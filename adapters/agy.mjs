@@ -1,0 +1,26 @@
+// Antigravity CLI 어댑터: `agy -p --output-format json`. 세션은 --conversation <id>로 이어간다.
+// 프롬프트는 -p 인자로만 받는다 (stdin 불가). --mode plan = 파일 수정 불가.
+import { run } from './_spawn.mjs';
+
+export default {
+  name: 'agy', label: 'Antigravity', bin: 'agy',
+  async models() {
+    const { out } = await run(this.bin, ['models'], { timeoutMs: 60000 });
+    return out.split('\n').filter(l => l.includes('\t')).map(l => { const [id, name] = l.split('\t'); return { id: id.trim(), name: name.trim() }; });
+  },
+  async turn({ prompt, sessionId, cwd, model, timeoutMs }) {
+    const args = ['--output-format', 'json', '--mode', 'plan'];
+    if (sessionId) args.push('--conversation', sessionId);
+    if (model) args.push('--model', model);
+    args.push('-p', prompt);
+    const { code, out, err } = await run(this.bin, args, { cwd, timeoutMs });
+    // agy는 응답 문자열 안의 줄바꿈을 이스케이프하지 않는다 → 제어문자를 이스케이프한 뒤 파싱
+    let d;
+    try { d = JSON.parse(out.trim().replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/\t/g, '\\t')); }
+    catch { throw new Error(`agy 출력 파싱 실패 (exit ${code}): ${(err || out).slice(0, 600)}`); }
+    if (d.status && d.status !== 'SUCCESS') throw new Error(`agy 오류: ${d.status} ${String(d.response ?? '').slice(0, 300)}`);
+    const u = d.usage ?? {};
+    const usage = { model: model || null, input: u.input_tokens ?? 0, cached: u.cache_read_tokens ?? 0, output: (u.output_tokens ?? 0) + (u.thinking_tokens ?? 0) };
+    return { text: String(d.response ?? '').trim(), sessionId: d.conversation_id ?? sessionId, usage };
+  },
+};

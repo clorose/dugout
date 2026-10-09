@@ -1,0 +1,360 @@
+#!/usr/bin/env node
+// ai-debate: 대화방에서 코딩 CLI들이 사용자 메시지를 두고 합의할 때까지 토론한다.
+//
+//   debate "메시지" [--with claude,codex] [--first codex] [--max-rounds 6]
+//                   [--cwd DIR] [--timeout 600] [--title 방이름]
+//       새 방을 만들고 메시지를 첫 메시지로 보낸 뒤 토론을 진행한다.
+//   debate --room <방 ID 또는 폴더> ["메시지"]
+//       기존 방에 메시지를 보내고 토론을 진행한다. 메시지가 없으면 쌓인 메시지만 처리한다.
+//
+// 방 = ~/.ai-debate/<ID>/ 폴더 (lib/room.mjs 참고). 토론이 끝나도 방은 남고,
+// 다음 메시지가 오면 참가자들이 이전 대화를 기억한 채 이어간다.
+// 진행 중 참여/퇴장: <방>/control/ 에 {"op":"join"|"leave","who":"glm"} JSON. 다음 턴 전에 반영.
+// 진행 중 사용자 메시지: <방>/inbox/ 에 .txt. 다음 턴 전에 반영. (웹 UI가 이 파일들을 쓴다)
+// 종료: 참가자가 [제안]으로 결론 문안을 내면 번호가 붙고, 현재 참가자 전원이 최신 제안에 [찬성 N]하면 합의.
+//       아니면 --max-rounds 에서 멈추고 마지막 제안과 찬반 상태를 남긴다.
+// 용어: 턴 = 한 명이 한 번 말하기, 라운드 = 모두가 한 번씩 말하기, 토론 = 메시지 하나를 두고 끝날 때까지.
+
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { getAdapter, adapters } from './adapters/index.mjs';
+import { run } from './adapters/_spawn.mjs';
+import {
+  ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
+  applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock,
+} from './lib/room.mjs';
+
+// ---------- 인자 ----------
+function parseArgs(argv) {
+  const o = { with: 'claude,codex', first: null, maxRounds: 6, cwd: process.cwd(), timeout: 600, title: null, room: null, text: null, lang: null };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const next = () => { const v = argv[++i]; if (v == null || v.startsWith('--')) fail(`${a} 뒤에 값이 필요합니다.`); return v; };
+    if (a === '--with') o.with = next();
+    else if (a === '--first') o.first = next();
+    else if (a === '--max-rounds') o.maxRounds = posInt(a, next());
+    else if (a === '--cwd') o.cwd = resolve(next());
+    else if (a === '--timeout') o.timeout = posInt(a, next());
+    else if (a === '--title') o.title = next();
+    else if (a === '--lang') o.lang = next();
+    else if (a === '--room') o.room = next();
+    else if (a === '-h' || a === '--help') { usage(); process.exit(0); }
+    else if (a.startsWith('--')) { console.error(`알 수 없는 옵션: ${a}`); usage(); process.exit(2); }
+    else o.text = o.text == null ? a : `${o.text} ${a}`;
+  }
+  if (!o.room && !o.text) { usage(); process.exit(2); }
+  return o;
+}
+function fail(msg) { console.error(msg); process.exit(2); }
+function posInt(opt, v) { return /^[1-9]\d*$/.test(v) ? Number(v) : fail(`${opt}는 1 이상의 정수여야 합니다: ${v}`); }
+function usage() {
+  console.error(`사용법:
+  debate "메시지" [옵션]           새 방을 만들고 메시지로 토론 시작
+  debate --room ID ["메시지"]      기존 방에 이어서 말하기
+
+새 방 옵션:
+  --with a,b         고정 멤버 (기본 claude,codex). 모델 지정: claude:opus,codex:gpt-5.1
+  --first NAME       먼저 말할 쪽 (기본: --with 의 첫 번째)
+  --max-rounds N     메시지 하나당 최대 라운드 수 (기본 6). 1라운드 = 모두가 한 번씩 말하기
+  --cwd DIR          참가자가 파일을 읽을 작업 폴더 (기본: 현재 폴더)
+  --timeout SEC      턴당 제한 시간 (기본 600)
+  --title 이름       방 이름 (기본: 첫 메시지 앞부분)
+  --lang en          토론은 영어로 하고 제안 문안만 사용자 언어로 (토큰 절약). 기본: 사용자 언어로 토론
+  --lang compact     압축 모드. 토론은 AI끼리만 읽는 압축 메모(영어)로, 제안 문안만 사용자 언어의 온전한 문장으로
+참가 가능: ${Object.keys(adapters).join(', ')}
+방 폴더: ${ROOT}`);
+}
+
+// ---------- 프롬프트 ----------
+function briefing(me, others, joinedLate, lang) {
+  return `당신은 "${me.label}"입니다. 사용자와 ${others.map(o => `"${o.label}"`).join(', ')}이(가) 있는 대화방에 ${joinedLate ? '대화 도중에 들어왔습니다' : '참여하고 있습니다'}.
+사용자가 [사용자] 메시지로 주제나 질문을 던지면, AI 참가자들이 토론해서 합의된 결론을 냅니다.
+항상 가장 최근 [사용자] 메시지에 답하는 것이 목표입니다. 이전 논의는 맥락으로만 쓰세요.
+토론 중에도 사용자 메시지가 들어올 수 있습니다. 사용자 메시지는 반드시 반영하세요.
+참가자는 들어오거나 나갈 수 있으며, 그때마다 [알림]으로 알려드립니다.
+
+규칙:
+- 자기 입장을 근거와 함께 밝히고, 다른 참가자의 최신 발언에 직접 답하세요. 상대가 맞으면 인정하세요.
+${lang === 'compact' ? '' : '- 구체적이고 간결하게 (300단어 이내). 새 정보가 없으면 같은 말을 반복하지 마세요.\n'}- 작업 폴더의 파일을 읽어 사실을 확인할 수 있습니다. 확인한 내용은 출처(파일 경로)를 적으세요.
+- 파일을 수정하지 마세요. 토론만 합니다.
+- 발언 맨 끝에 아래 형식의 JSON 블록을 반드시 붙이세요. 제안과 찬반은 이 블록으로만 판단합니다.
+  \`\`\`json
+  {"proposal": null, "vote": null}
+  \`\`\`
+  - proposal: 결론을 낼 때가 됐다고 보면 합의 결론 문안(문자열). 문안을 고칠 때도 고친 전체 문안을 적습니다. 설득만 할 때는 null.
+  - vote: 현재 제안에 동의하면 "찬성", 동의하지 않으면 "반대", 아직 표시하지 않으려면 null. 찬반은 항상 현재 제안에 대한 것입니다. 이유는 본문에 쓰세요.
+- 새 제안이 나오면 이전 찬반은 모두 초기화됩니다.
+- 제안한 사람도 자동으로 찬성 처리되지 않습니다. 다른 참가자의 찬성 이유를 읽고, 서로 같은 내용에 동의한 게 맞으면 자기 차례에 찬성하세요. 이상하면 반대하거나 문안을 고치세요.
+- 현재 참가자 전원이 현재 제안에 찬성하면 토론이 끝납니다. 진심으로 동의하지 않으면 찬성하지 마세요.
+- 매 차례 [제안 현황]으로 현재 제안 문안과 찬반 상태를 알려드립니다.
+${lang === 'compact' ? COMPACT_RULES
+  : lang === 'en' ? '- 토론 본문은 영어로 쓰세요. 단, JSON의 proposal 문안은 사용자 메시지가 쓰인 언어로 쓰세요. 사용자에게 결론으로 보이는 글입니다.'
+  : '- 사용자 메시지가 쓰인 언어로 답하세요.'}`;
+}
+// 압축 모드: 토론 본문은 사람이 아니라 다른 AI가 읽으므로 문장 대신 메모로 쓰게 해서 출력 토큰을 줄인다
+const COMPACT_RULES = `- 압축 모드입니다. 토론 본문은 사람이 아니라 다른 AI 참가자만 읽습니다. 영어로, 문장 대신 압축된 메모로 쓰세요.
+  - 인사, 맺음말, 상대 발언 되풀이, 배경 설명, 꾸밈말 금지. 관사·접속사는 빼도 됩니다.
+  - 한 줄에 하나씩: "pos:" 입장, "why:" 근거, "re <참가자>:" 반박·동의, "q <참가자>:" 질문, "src:" 확인한 파일 경로.
+  - 120단어 이내. 새 정보가 없으면 "no new info"만 쓰세요.
+- 단, JSON의 proposal 문안은 사용자가 읽는 결론입니다. 사용자 메시지가 쓰인 언어로, 압축하지 말고 온전한 문장으로 쓰세요.`;
+
+// ---------- 방 준비 ----------
+const o = parseArgs(process.argv.slice(2));
+let dir;
+if (o.room) {
+  dir = existsSync(o.room) ? resolve(o.room) : join(ROOT, o.room);
+  if (!isRoom(dir)) { console.error(`방을 찾을 수 없습니다: ${o.room}`); process.exit(2); }
+} else {
+  const title = o.title ?? o.text.split('\n')[0].slice(0, 30);
+  dir = join(ROOT, newRoomId(title));
+  try { createRoom(dir, { title, cwd: o.cwd, maxRounds: o.maxRounds, first: o.first, timeout: o.timeout, with: o.with, lang: o.lang }); }
+  catch (e) { console.error(e.message); process.exit(2); }
+  console.log(`방: ${dir}`);
+}
+if (o.text) postToInbox(dir, o.text);
+
+if (!acquireLock(dir)) {
+  console.log('이 방은 이미 토론 중입니다. 메시지는 다음 턴에 전달됩니다.');
+  process.exit(0);
+}
+
+const state = loadState(dir);
+const members = state.members;
+for (const m of members) m.adapter = getAdapter(m.id);
+const history = loadHistory(dir);
+const echo = true;
+const add = entry => appendHistory(dir, history, entry, { echo });
+const save = () => saveState(dir, state);
+
+let aborted = false;
+process.on('SIGINT', () => { aborted = true; run.current?.kill('SIGTERM'); });
+process.on('SIGTERM', () => { aborted = true; run.current?.kill('SIGTERM'); });
+
+// ---------- 제안/투표 (state에 저장돼 방이 이어져도 유지) ----------
+// 토론의 첫 제안은 "제안", 그다음부터는 앞 제안을 고친 것으로 보고 "수정안 N"
+const label = id => members.find(m => m.id === id)?.label ?? id;
+const proposalName = n => n === 1 ? '제안' : `수정안 ${n - 1}`;
+function resetVotes(reason) {
+  if (!state.proposal || Object.keys(state.votes).length === 0) return;
+  state.votes = {};
+  add({ kind: 'system', event: 'reset', text: `${reason} ${state.proposal.name}의 찬반이 초기화됐습니다. 다시 표시해 주세요.` });
+}
+function tallyLine() {
+  const agree = members.filter(m => state.votes[m.id] === 'agree').map(m => m.label);
+  const object = members.filter(m => state.votes[m.id] === 'object').map(m => m.label);
+  const pending = members.filter(m => !state.votes[m.id]).map(m => m.label);
+  return `찬성: ${agree.join(', ') || '없음'}\n반대: ${object.join(', ') || '없음'}\n미표시: ${pending.join(', ') || '없음'}`;
+}
+// 매 차례 붙이는 현황. 대화가 길어져 처음 안내를 잊어도 형식은 지키도록 끝에 한 줄 다시 알린다
+const FORMAT_HINT = state.lang === 'compact'
+  ? '(압축 메모로 쓰고, 발언 맨 끝에 {"proposal", "vote"} JSON 블록을 붙이세요. proposal 문안만 온전한 문장으로.)'
+  : '(발언 맨 끝에 {"proposal", "vote"} JSON 블록을 붙이세요.)';
+function statusBlock() {
+  if (!state.proposal) return `[제안 현황]\n아직 제안이 없습니다.\n${FORMAT_HINT}`;
+  return `[제안 현황]\n현재 제안: ${state.proposal.name} (${label(state.proposal.by)})\n${state.proposal.text}\n\n${tallyLine()}\n${FORMAT_HINT}`;
+}
+// 발언 끝의 JSON 블록을 떼어 본문과 판단 정보로 나눈다. 블록이 깨졌으면 bad
+function parseReply(raw) {
+  const m = [...raw.matchAll(/```json\s*\n([\s\S]*?)```/g)].pop();
+  if (!m) return { text: raw.trim(), meta: null, bad: false };
+  const text = (raw.slice(0, m.index) + raw.slice(m.index + m[0].length)).trim();
+  try { return { text, meta: JSON.parse(escapeNewlinesInStrings(m[1])), bad: false }; } catch { return { text, meta: null, bad: true }; }
+}
+// 모델이 문자열 안에 줄바꿈을 그대로 넣는 경우가 많아서, 따옴표 안의 줄바꿈만 \n 으로 바꾼다
+function escapeNewlinesInStrings(src) {
+  let out = '', inStr = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (inStr && c === '\\') { out += c + (src[++i] ?? ''); continue; }
+    if (c === '"') inStr = !inStr;
+    out += inStr && c === '\n' ? '\\n' : inStr && c === '\r' ? '' : c;
+  }
+  return out;
+}
+// 판단 정보를 반영하고, 기록용 메모를 돌려준다
+function tally(me, meta, bad) {
+  if (bad) return '형식 오류 · 집계 안 됨';
+  if (!meta) return null;
+  const text = typeof meta.proposal === 'string' ? meta.proposal.trim() : '';
+  if (text) {
+    const id = ++state.proposalCount;
+    state.proposal = { id, name: proposalName(id), by: me.id, text };
+    state.votes = {}; // 제안자도 다른 사람들의 찬성 이유를 들은 뒤 직접 찬성해야 한다
+    return `${state.proposal.name} 등록`;
+  }
+  const kind = ['찬성', 'agree'].includes(meta.vote) ? '찬성' : ['반대', 'object'].includes(meta.vote) ? '반대' : null;
+  if (!kind || !state.proposal) return null;
+  state.votes[me.id] = kind === '찬성' ? 'agree' : 'object';
+  return kind;
+}
+const allAgree = () => state.proposal && members.every(m => state.votes[m.id] === 'agree');
+
+// ---------- 늦게 들어온 참가자용 요약 ----------
+// 전체 기록 대신 요약을 준다. 요약은 가장 최근에 말한 참가자가 자기 세션으로 만든다 (앞 대화를 이미 알고 있어 캐시로 싸다).
+// 기록이 짧으면 그냥 전체를 준다. 요약에 실패해도 전체 기록으로 진행한다.
+const SUMMARY_MIN_CHARS = 6000;
+async function summarizeFor(me) {
+  const by = history.findLast(e => e.kind === 'ai' && e.id !== me.id && members.some(m => m.id === e.id && m.sessionId));
+  const writer = by && members.find(m => m.id === by.id);
+  if (!writer) return null;
+  const since = history.slice(history.findLastIndex(e => e.kind === 'ai' && e.id === writer.id) + 1);
+  const prompt = `${since.length ? `${since.map(fmtEntry).join('\n\n')}\n\n` : ''}[진행 요청] 이번 차례는 토론 발언이 아닙니다.
+${me.label} 님이 대화에 새로 들어왔습니다. 지금까지의 대화를 ${me.label} 님이 바로 토론에 낄 수 있게 요약하세요.
+- 사용자가 던진 주제·질문과 추가 요구사항
+- 참가자별 핵심 입장과 근거, 서로 합의한 점과 아직 갈리는 점
+- 이전 토론의 결론(있다면)과 지금 토론의 진행 상황
+${state.lang === 'compact' ? '영어 압축 메모로, 200단어 이내로' : `${state.lang === 'en' ? '영어로' : '사용자 메시지가 쓰인 언어로'}, 500단어 이내로`} 쓰세요. 요약만 쓰고 JSON 블록은 붙이지 마세요.`;
+  state.speaking = writer.id; save();
+  try {
+    const res = await writer.adapter.turn({ prompt, sessionId: writer.sessionId, cwd: state.cwd, model: writer.model, timeoutMs: state.timeout * 1000 });
+    writer.sessionId = res.sessionId;
+    const summary = parseReply(res.text ?? '').text;
+    if (!summary) return null;
+    add({ kind: 'system', event: 'summary', id: writer.id, label: writer.label, usage: res.usage ?? null, summary, text: `${writer.label} 님이 ${me.label} 님에게 지금까지의 대화를 요약해 전달했습니다.` });
+    return { by: writer, summary };
+  } catch {
+    return null;
+  }
+}
+
+// ---------- 발언 요청 ----------
+// 처음 말하는 참가자(세션 없음)는 브리핑과 대화(길면 요약)를, 이어 말하는 참가자는 자기 마지막 발언 이후 기록만 받는다
+async function buildPrompt(me, others) {
+  let prompt;
+  if (!me.sessionId) {
+    const joinedLate = history.some(e => e.kind === 'ai');
+    const full = history.map(fmtEntry).join('\n\n');
+    const sum = joinedLate && full.length > SUMMARY_MIN_CHARS ? await summarizeFor(me) : null;
+    if (sum) {
+      // 요약 + 답해야 할 최근 사용자 메시지와 마지막 발언은 원문으로
+      const lastUser = history.findLast(e => e.kind === 'user');
+      const lastAi = history.findLast(e => e.kind === 'ai');
+      const recent = [lastUser, lastAi && history.indexOf(lastAi) > history.indexOf(lastUser) ? lastAi : null].filter(Boolean);
+      prompt = `${briefing(me, others, joinedLate, state.lang)}\n\n지금까지의 대화 요약 (${sum.by.label} 작성):\n\n${sum.summary}\n\n최근 대화 원문:\n\n${recent.map(fmtEntry).join('\n\n')}\n\n이제 당신 차례입니다.`;
+    } else {
+      prompt = `${briefing(me, others, joinedLate, state.lang)}\n\n지금까지의 대화:\n\n${full}\n\n이제 당신 차례입니다.`;
+    }
+  } else {
+    const since = history.slice(history.findLastIndex(e => e.kind === 'ai' && e.id === me.id) + 1);
+    prompt = since.map(fmtEntry).join('\n\n') + `\n\n현재 참가자: ${members.map(m => m.label).join(', ')}\n이에 답하세요.`;
+  }
+  return `${prompt}\n\n${statusBlock()}`;
+}
+// 실패하면 기다렸다 다시 부르고, 그래도 안 되면 세션을 버리고 새로 시작한다
+// (CLI가 오래된 세션을 정리하면 이어가기가 계속 실패해서 방이 고장 난다). 시간 초과는 이미 오래 기다렸으니 다시 부르지 않는다.
+const RETRY_WAIT = [10, 30]; // 초
+const sleep = async ms => { for (const end = Date.now() + ms; Date.now() < end && !aborted;) await new Promise(r => setTimeout(r, 300)); };
+async function speak(me, others) {
+  let prompt = await buildPrompt(me, others);
+  for (let attempt = 0; ; attempt++) {
+    if (aborted) throw new Error('중단됨');
+    state.speaking = me.id; save();
+    try {
+      return await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000 });
+    } catch (e) {
+      if (aborted || e.timeout) throw e;
+      if (attempt < RETRY_WAIT.length) {
+        add({ kind: 'system', event: 'retry', text: `${me.label} 응답 실패, ${RETRY_WAIT[attempt]}초 뒤 다시 시도합니다. (${e.message.slice(0, 200)})` });
+        await sleep(RETRY_WAIT[attempt] * 1000);
+        continue;
+      }
+      if (!me.sessionId) throw e;
+      add({ kind: 'system', event: 'session-reset', text: `${me.label} 님의 이전 세션을 이어갈 수 없어 새 세션으로 다시 시작합니다.` });
+      me.sessionId = null; save();
+      prompt = await buildPrompt(me, others);
+    }
+  }
+}
+
+// ---------- 루프 ----------
+// 받은 메시지마다 토론 하나: 합의하거나 최대 라운드에 닿을 때까지 이어가고 대기 상태로 돌아간다.
+function control(onLeave) {
+  for (const ev of applyControl(dir, state, history, { echo })) {
+    if (ev.op === 'join') ev.member.adapter = getAdapter(ev.member.id);
+    else { delete state.votes[ev.member.id]; onLeave?.(ev.index); }
+    resetVotes(`${ev.member.label} 님이 ${ev.op === 'join' ? '들어와서' : '나가서'}`);
+  }
+}
+function endRound(status, extra = '') {
+  const text = status === 'consensus' ? `합의 도달 (${state.proposal.name})`
+    : status === 'max-rounds' ? '최대 라운드 도달. 합의 없이 멈춤'
+    : status === 'aborted' ? '중단됨'
+    : `오류: ${extra}`;
+  const withProposal = state.proposal && (status === 'consensus' || status === 'max-rounds');
+  add({ kind: 'end', status, text, proposal: withProposal ? { id: state.proposal.id, name: state.proposal.name, text: state.proposal.text } : null, tally: withProposal && status !== 'consensus' ? tallyLine() : null });
+}
+
+state.pid = process.pid;
+try {
+  rounds: while (!aborted) {
+    control();
+    const msgs = drainInbox(dir);
+    if (!msgs.length) break;
+    for (const t of msgs) add({ kind: 'user', text: t });
+    // 새 토론은 제안 없이 시작 (이전 결론은 기록에 남아 있다)
+    state.proposal = null; state.proposalCount = 0; state.votes = {};
+    state.status = 'running'; save();
+
+    const maxRounds = state.maxRounds ?? 6;
+    let rounds = 0, lapTurns = 0; // lapTurns = 이번 라운드에서 말한 횟수. 현재 인원만큼 말하면 한 라운드
+    let nextIdx = Math.max(0, members.findIndex(m => m.id === state.first));
+    while (!aborted) {
+      control(i => { if (i < nextIdx) nextIdx--; });
+      const more = drainInbox(dir);
+      if (more.length) {
+        for (const t of more) add({ kind: 'user', text: t });
+        resetVotes('사용자 메시지가 들어와서');
+        rounds = 0; lapTurns = 0; // 사용자가 더 말하면 라운드를 새로 센다
+      }
+      if (lapTurns >= members.length) { rounds++; lapTurns = 0; }
+      if (rounds >= maxRounds) { endRound('max-rounds'); break; }
+      if (nextIdx >= members.length) nextIdx = 0;
+      const me = members[nextIdx++];
+      const others = members.filter(p => p !== me);
+      state.turn++; lapTurns++;
+
+      const t0 = Date.now();
+      let res;
+      try {
+        res = await speak(me, others);
+      } catch (e) {
+        state.speaking = null;
+        if (aborted) break;
+        // 손님이 실패하면 퇴장 처리하고 계속, 고정 멤버가 실패하면 이번 토론 중단
+        if (!me.base) {
+          members.splice(members.indexOf(me), 1); nextIdx--;
+          delete state.votes[me.id];
+          add({ kind: 'system', event: 'leave', who: me.id, text: `${me.label} 님이 오류로 나갔습니다. (${e.message.slice(0, 200)})` });
+          save();
+          continue;
+        }
+        endRound('error', `${me.label} 응답 실패: ${e.message.slice(0, 300)}`);
+        break;
+      }
+      me.sessionId = res.sessionId;
+      // 빈 응답(도구만 쓰다 끝난 경우 등)은 발언으로 남기지 않고 차례만 넘긴다
+      if (!res.text?.trim()) {
+        state.speaking = null;
+        add({ kind: 'system', id: me.id, label: me.label, usage: res.usage ?? null, text: `${me.label} 님의 응답이 비어 있어 이번 차례를 건너뜁니다.` }); // 쓴 토큰은 집계에 넣는다
+        save();
+        continue;
+      }
+      const { text, meta, bad } = parseReply(res.text);
+      const vote = tally(me, meta, bad);
+      const proposed = /등록$/.test(vote ?? '') ? { name: state.proposal.name, text: state.proposal.text } : null;
+      add({ kind: 'ai', id: me.id, label: me.label, turn: state.turn, text, proposal: proposed, vote, took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
+      state.speaking = null; save();
+
+      // 현재 참가자 전원이 최신 제안에 찬성하면 합의. 그사이 사용자 메시지가 왔으면 반영하러 계속한다
+      if (allAgree() && !hasInbox(dir)) { endRound('consensus'); break; }
+    }
+    if (aborted) { endRound('aborted'); break rounds; }
+  }
+} catch (e) {
+  add({ kind: 'end', status: 'error', text: `오류: ${e.message}` });
+  process.exitCode = 1;
+} finally {
+  state.status = 'idle'; state.speaking = null; state.pid = null; save();
+  releaseLock(dir);
+  console.log(`\n대기 중. 이어서 말하기: debate --room ${dir.split('/').pop()} "메시지"`);
+}
