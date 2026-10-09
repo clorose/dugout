@@ -87,17 +87,32 @@ function listRooms() {
   }).sort((a, b) => b.mtime - a.mtime);
 }
 
-// 작업 폴더 고르기용: 최근에 쓴 폴더 + 프로젝트 폴더(AI_DEBATE_PROJECTS, 기본 ~/20_Dev) 아래 폴더
-// 프로젝트는 최근에 작업한 순서로 (폴더와 git 기록 중 늦은 수정 시각)
-const PROJECTS = process.env.AI_DEBATE_PROJECTS || join(homedir(), '20_Dev');
+// 작업 폴더 고르기용: 최근에 쓴 폴더 + 프로젝트 폴더
+// 프로젝트 = 홈의 번호 폴더(~/10_AI, ~/20_Dev …) 아래 3단계까지에서 .git, package.json 같은 표시가 있는 폴더.
+// ~/20_Dev 바로 아래 폴더는 표시가 없어도 넣는다. AI_DEBATE_PROJECTS(쉼표 구분)로 찾을 곳을 바꿀 수 있다.
+// 최근에 작업한 순서로 (폴더와 git 기록 중 늦은 수정 시각). 훑는 데 시간이 들어서 1분 캐시
+const SCAN_ROOTS = process.env.AI_DEBATE_PROJECTS?.split(',').map(s => s.trim().replace(/^~/, homedir())).filter(Boolean)
+  ?? readdirSync(homedir()).filter(n => /^\d\d_/.test(n)).map(n => join(homedir(), n));
+const ALWAYS = join(homedir(), '20_Dev');
+const MARKERS = ['.git', 'package.json', 'pyproject.toml', 'requirements.txt', 'Cargo.toml', 'go.mod', 'CLAUDE.md', 'AGENTS.md'];
+const SKIP = new Set(['node_modules', 'venv', '.venv', '__pycache__', 'dist', 'build']);
 const tilde = p => p.startsWith(homedir()) ? '~' + p.slice(homedir().length) : p;
 const mtime = p => { try { return statSync(p).mtimeMs; } catch { return 0; } };
 const activity = p => Math.max(mtime(p), mtime(join(p, '.git', 'index')));
+const subdirs = p => { try { return readdirSync(p, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith('.') && !SKIP.has(d.name)).map(d => join(p, d.name)); } catch { return []; } };
+const isProject = p => MARKERS.some(m => existsSync(join(p, m)));
+function scanProjects() {
+  const found = new Set(subdirs(ALWAYS));
+  const walk = (p, depth) => { for (const d of subdirs(p)) { if (isProject(d)) found.add(d); else if (depth < 3) walk(d, depth + 1); } };
+  for (const r of SCAN_ROOTS) walk(r, 1);
+  return [...found].map(p => [p, activity(p)]).sort((a, b) => b[1] - a[1]).map(([p]) => p);
+}
+let projectCache = { at: 0, list: [] };
 function listFolders() {
   // 작업 폴더 없이 만든 방은 방 폴더가 cwd라 최근 목록에서 뺀다
   const recent = [...new Set(listRooms().map(r => loadState(dirOf(r.id))?.cwd).filter(c => c && !c.startsWith(ROOT)))];
-  let projects = [];
-  try { projects = readdirSync(PROJECTS, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith('.')).map(d => join(PROJECTS, d.name)).map(p => [p, activity(p)]).sort((a, b) => b[1] - a[1]).map(([p]) => p); } catch {}
+  if (Date.now() - projectCache.at > 60e3) projectCache = { at: Date.now(), list: scanProjects() };
+  const projects = projectCache.list;
   return { recent: recent.map(tilde), projects: projects.filter(p => !recent.includes(p)).map(tilde) };
 }
 
