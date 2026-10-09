@@ -530,7 +530,8 @@ async function loadFolders() { try { const r = await (await fetch('/api/folders'
 const cwdIn = $('#cwd'), cwdPop = $('#cwdPop');
 function renderFolders() {
   const q = cwdIn.value.trim().toLowerCase();
-  const hit = p => !q || p.toLowerCase().includes(q);
+  // 폴더 이름으로 거른다 (경로로 거르면 "dev" 같은 입력에 전부 걸린다). '/'를 쓰면 경로 전체로
+  const hit = p => !q || (q.includes('/') ? p : p.split('/').pop()).toLowerCase().includes(q);
   const groups = [['최근', FOLDERS.recent.filter(hit)], ['프로젝트', FOLDERS.projects.filter(hit)]].filter(([, l]) => l.length);
   let i = 0;
   cwdPop.innerHTML = groups.length

@@ -88,12 +88,16 @@ function listRooms() {
 }
 
 // 작업 폴더 고르기용: 최근에 쓴 폴더 + 프로젝트 폴더(AI_DEBATE_PROJECTS, 기본 ~/20_Dev) 아래 폴더
+// 프로젝트는 최근에 작업한 순서로 (폴더와 git 기록 중 늦은 수정 시각)
 const PROJECTS = process.env.AI_DEBATE_PROJECTS || join(homedir(), '20_Dev');
 const tilde = p => p.startsWith(homedir()) ? '~' + p.slice(homedir().length) : p;
+const mtime = p => { try { return statSync(p).mtimeMs; } catch { return 0; } };
+const activity = p => Math.max(mtime(p), mtime(join(p, '.git', 'index')));
 function listFolders() {
-  const recent = [...new Set(listRooms().map(r => loadState(dirOf(r.id))?.cwd).filter(c => c && c !== ROOT))];
+  // 작업 폴더 없이 만든 방은 방 폴더가 cwd라 최근 목록에서 뺀다
+  const recent = [...new Set(listRooms().map(r => loadState(dirOf(r.id))?.cwd).filter(c => c && !c.startsWith(ROOT)))];
   let projects = [];
-  try { projects = readdirSync(PROJECTS, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith('.')).map(d => join(PROJECTS, d.name)).sort((a, b) => a.localeCompare(b)); } catch {}
+  try { projects = readdirSync(PROJECTS, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith('.')).map(d => join(PROJECTS, d.name)).map(p => [p, activity(p)]).sort((a, b) => b[1] - a[1]).map(([p]) => p); } catch {}
   return { recent: recent.map(tilde), projects: projects.filter(p => !recent.includes(p)).map(tilde) };
 }
 
