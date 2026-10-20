@@ -4,12 +4,14 @@
 //   debate "메시지" [--with claude,codex] [--first codex] [--max-rounds 6]
 //                   [--cwd DIR] [--timeout 600] [--title 방이름]
 //       새 방을 만들고 메시지를 첫 메시지로 보낸 뒤 토론을 진행한다.
+//   debate "메시지" --solo [--with claude]
+//       1:1 작업 방. AI 하나가 작업 폴더의 파일을 고치며 사용자와 대화한다 (토론·투표 없음).
 //   debate --room <방 ID 또는 폴더> ["메시지"]
 //       기존 방에 메시지를 보내고 토론을 진행한다. 메시지가 없으면 쌓인 메시지만 처리한다.
 //
 // 방 = ~/.ai-debate/<ID>/ 폴더 (lib/room.mjs 참고). 토론이 끝나도 방은 남고,
 // 다음 메시지가 오면 참가자들이 이전 대화를 기억한 채 이어간다.
-// 진행 중 참여/퇴장: <방>/control/ 에 {"op":"join"|"leave","who":"glm"} JSON. 다음 턴 전에 반영.
+// 진행 중 참여/퇴장: <방>/control/ 에 {"op":"join","who":"glm"} (CLI 이름) / {"op":"leave","who":"glm-2"} (참가자 ID) JSON. 다음 턴 전에 반영.
 // 진행 중 사용자 메시지: <방>/inbox/ 에 .txt. 다음 턴 전에 반영. (웹 UI가 이 파일들을 쓴다)
 // 종료: 참가자가 [제안]으로 결론 문안을 내면 번호가 붙고, 현재 참가자 전원이 최신 제안에 [찬성 N]하면 합의.
 //       아니면 --max-rounds 에서 멈추고 마지막 제안과 찬반 상태를 남긴다.
@@ -21,12 +23,12 @@ import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
-  applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock,
+  applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf,
 } from './lib/room.mjs';
 
 // ---------- 인자 ----------
 function parseArgs(argv) {
-  const o = { with: 'claude,codex', first: null, maxRounds: 6, cwd: process.cwd(), timeout: 600, title: null, room: null, text: null, lang: null };
+  const o = { with: null, first: null, maxRounds: 6, cwd: process.cwd(), timeout: 600, title: null, room: null, text: null, lang: null, solo: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => { const v = argv[++i]; if (v == null || v.startsWith('--')) fail(`${a} 뒤에 값이 필요합니다.`); return v; };
@@ -38,11 +40,13 @@ function parseArgs(argv) {
     else if (a === '--title') o.title = next();
     else if (a === '--lang') o.lang = next();
     else if (a === '--room') o.room = next();
+    else if (a === '--solo') o.solo = true;
     else if (a === '-h' || a === '--help') { usage(); process.exit(0); }
     else if (a.startsWith('--')) { console.error(`알 수 없는 옵션: ${a}`); usage(); process.exit(2); }
     else o.text = o.text == null ? a : `${o.text} ${a}`;
   }
   if (!o.room && !o.text) { usage(); process.exit(2); }
+  o.with ??= o.solo ? 'claude' : 'claude,codex';
   return o;
 }
 function fail(msg) { console.error(msg); process.exit(2); }
@@ -53,8 +57,9 @@ function usage() {
   debate --room ID ["메시지"]      기존 방에 이어서 말하기
 
 새 방 옵션:
-  --with a,b         고정 멤버 (기본 claude,codex). 모델 지정: claude:opus,codex:gpt-5.1
-  --first NAME       먼저 말할 쪽 (기본: --with 의 첫 번째)
+  --with a,b         참가자 (기본 claude,codex). 모델 지정: claude:opus,codex:gpt-5.1. 같은 CLI를 여러 번 넣어도 된다 (claude:opus,claude:sonnet)
+  --solo             1:1 작업 방 (--with 에 하나만, 기본 claude). 작업 폴더의 파일을 고친다
+  --first ID         먼저 말할 참가자 ID (기본: --with 의 첫 번째. 같은 CLI 두 번째부터는 claude-2 식)
   --max-rounds N     메시지 하나당 최대 라운드 수 (기본 6). 1라운드 = 모두가 한 번씩 말하기
   --cwd DIR          참가자가 파일을 읽을 작업 폴더 (기본: 현재 폴더)
   --timeout SEC      턴당 제한 시간 (기본 600)
@@ -91,6 +96,18 @@ ${lang === 'compact' ? COMPACT_RULES
   : lang === 'en' ? '- 토론 본문은 영어로 쓰세요. 단, JSON의 proposal 문안은 사용자 메시지가 쓰인 언어로 쓰세요. 사용자에게 결론으로 보이는 글입니다.'
   : '- 사용자 메시지가 쓰인 언어로 답하세요.'}`;
 }
+// 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
+function soloBriefing(me) {
+  return `당신은 "${me.label}"입니다. 사용자와 1:1로 대화하며 작업 폴더(${state.cwd})에서 일합니다.
+사용자는 웹 메신저로 대화하고 있어서 당신의 터미널 출력은 볼 수 없습니다. 답장만 보입니다.
+
+규칙:
+- 사용자의 요청대로 파일을 읽고 고치세요. 요청이 모호하거나 되돌리기 어려운 변경이면 먼저 물어보세요.
+- 파일을 고쳤으면 답장 끝에 고친 파일 경로와 무엇을 바꿨는지 짧게 정리하세요.
+- 할 수 없는 일(권한이 없는 명령 등)은 했다고 하지 말고 할 수 없다고 말하세요.
+- 사용자 메시지가 쓰인 언어로 답하세요.`;
+}
+
 // 압축 모드: 토론 본문은 사람이 아니라 다른 AI가 읽으므로 문장 대신 메모로 쓰게 해서 출력 토큰을 줄인다
 const COMPACT_RULES = `- 압축 모드입니다. 토론 본문은 사람이 아니라 다른 AI 참가자만 읽습니다. 영어로, 문장 대신 압축된 메모로 쓰세요.
   - 인사, 맺음말, 상대 발언 되풀이, 배경 설명, 꾸밈말 금지. 관사·접속사는 빼도 됩니다.
@@ -107,7 +124,7 @@ if (o.room) {
 } else {
   const title = o.title ?? o.text.split('\n')[0].slice(0, 30);
   dir = join(ROOT, newRoomId(title));
-  try { createRoom(dir, { title, cwd: o.cwd, maxRounds: o.maxRounds, first: o.first, timeout: o.timeout, with: o.with, lang: o.lang }); }
+  try { createRoom(dir, { title, cwd: o.cwd, maxRounds: o.maxRounds, first: o.first, timeout: o.timeout, with: o.with, lang: o.lang, mode: o.solo ? 'solo' : 'debate' }); }
   catch (e) { console.error(e.message); process.exit(2); }
   console.log(`방: ${dir}`);
 }
@@ -120,7 +137,8 @@ if (!acquireLock(dir)) {
 
 const state = loadState(dir);
 const members = state.members;
-for (const m of members) m.adapter = getAdapter(m.id);
+const solo = state.mode === 'solo';
+for (const m of members) m.adapter = getAdapter(cliOf(m));
 const history = loadHistory(dir);
 const echo = true;
 const add = entry => appendHistory(dir, history, entry, { echo });
@@ -220,6 +238,10 @@ ${state.lang === 'compact' ? '영어 압축 메모로, 200단어 이내로' : `$
 // ---------- 발언 요청 ----------
 // 처음 말하는 참가자(세션 없음)는 브리핑과 대화(길면 요약)를, 이어 말하는 참가자는 자기 마지막 발언 이후 기록만 받는다
 async function buildPrompt(me, others) {
+  if (solo) {
+    if (me.sessionId) return history.slice(history.findLastIndex(e => e.kind === 'ai' && e.id === me.id) + 1).map(fmtEntry).join('\n\n');
+    return `${soloBriefing(me)}\n\n지금까지의 대화:\n\n${history.map(fmtEntry).join('\n\n')}`;
+  }
   let prompt;
   if (!me.sessionId) {
     const joinedLate = history.some(e => e.kind === 'ai');
@@ -250,7 +272,7 @@ async function speak(me, others) {
     if (aborted) throw new Error('중단됨');
     state.speaking = me.id; save();
     try {
-      return await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000 });
+      return await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, write: solo });
     } catch (e) {
       if (aborted || e.timeout) throw e;
       if (attempt < RETRY_WAIT.length) {
@@ -270,11 +292,22 @@ async function speak(me, others) {
 // 받은 메시지마다 토론 하나: 합의하거나 최대 라운드에 닿을 때까지 이어가고 대기 상태로 돌아간다.
 function control(onLeave) {
   for (const ev of applyControl(dir, state, history, { echo })) {
-    if (ev.op === 'join') ev.member.adapter = getAdapter(ev.member.id);
+    if (ev.op === 'join') ev.member.adapter = getAdapter(ev.member.cli);
     else { delete state.votes[ev.member.id]; onLeave?.(ev.index); }
     resetVotes(`${ev.member.label} 님이 ${ev.op === 'join' ? '들어와서' : '나가서'}`);
   }
 }
+// 1:1 작업: 쌓인 사용자 메시지에 한 번 답한다. 그사이 온 메시지는 다음 차례에 받는다
+async function soloTurn() {
+  const me = members[0];
+  state.turn++;
+  const t0 = Date.now();
+  const res = await speak(me, []);
+  me.sessionId = res.sessionId;
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text: res.text?.trim() || '(응답이 비어 있습니다)', took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
+  state.speaking = null; save();
+}
+
 function endRound(status, extra = '') {
   const text = status === 'consensus' ? `합의 도달 (${state.proposal.name})`
     : status === 'max-rounds' ? '최대 라운드 도달. 합의 없이 멈춤'
@@ -291,6 +324,12 @@ try {
     const msgs = drainInbox(dir);
     if (!msgs.length) break;
     for (const t of msgs) add({ kind: 'user', text: t });
+    if (solo) {
+      state.status = 'running'; save();
+      try { await soloTurn(); }
+      catch (e) { state.speaking = null; if (aborted) { endRound('aborted'); break; } endRound('error', `${members[0].label} 응답 실패: ${e.message.slice(0, 300)}`); }
+      continue;
+    }
     // 새 토론은 제안 없이 시작 (이전 결론은 기록에 남아 있다)
     state.proposal = null; state.proposalCount = 0; state.votes = {};
     state.status = 'running'; save();
@@ -342,7 +381,7 @@ try {
       const { text, meta, bad } = parseReply(res.text);
       const vote = tally(me, meta, bad);
       const proposed = /등록$/.test(vote ?? '') ? { name: state.proposal.name, text: state.proposal.text } : null;
-      add({ kind: 'ai', id: me.id, label: me.label, turn: state.turn, text, proposal: proposed, vote, took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
+      add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text, proposal: proposed, vote, took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
       state.speaking = null; save();
 
       // 현재 참가자 전원이 최신 제안에 찬성하면 합의. 그사이 사용자 메시지가 왔으면 반영하러 계속한다

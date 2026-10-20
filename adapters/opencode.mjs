@@ -29,9 +29,9 @@ export function makeOpencode({ name, label, defaultModel }) {
       return out.split('\n').map(s => s.trim()).filter(s => s.includes('/') && (!provider || s.startsWith(provider + '/')))
         .map(id => ({ id, name: id.split('/').pop() }));
     },
-    async turn({ prompt, sessionId, cwd, model, timeoutMs }) {
-      // plan 에이전트 = 파일 수정 불가 (읽기만). 오류 원인을 받기 위해 ERROR 로그를 stderr로.
-      const args = ['run', '--format', 'json', '--agent', 'plan', '--print-logs', '--log-level', 'ERROR'];
+    async turn({ prompt, sessionId, cwd, model, timeoutMs, write }) {
+      // plan 에이전트 = 파일 수정 불가 (읽기만), build = 수정 가능 (1:1 작업 방). 오류 원인을 받기 위해 ERROR 로그를 stderr로.
+      const args = ['run', '--format', 'json', '--agent', write ? 'build' : 'plan', '--print-logs', '--log-level', 'ERROR'];
       if (sessionId) args.push('-s', sessionId);
       const m = await resolveModel(model || defaultModel);
       if (m) args.push('-m', m);

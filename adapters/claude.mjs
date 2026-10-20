@@ -19,14 +19,16 @@ export default {
     return [['fable', 'Fable 5.1'], ['opus', 'Opus 5.5'], ['sonnet', 'Sonnet 5.5'], ['haiku', 'Haiku 5.5']].map(([id, name]) => ({ id, name }));
   },
 
-  // { prompt, sessionId, cwd, model, timeoutMs } -> { text, sessionId, usage }
-  async turn({ prompt, sessionId, cwd, model, timeoutMs }) {
+  // { prompt, sessionId, cwd, model, timeoutMs, write } -> { text, sessionId, usage }
+  // write: 1:1 작업 방. 파일 수정 도구를 주고 수정은 묻지 않고 받아들인다 (셸 명령은 아직 주지 않는다)
+  async turn({ prompt, sessionId, cwd, model, timeoutMs, write }) {
     const args = ['-p', '--output-format', 'json'];
     if (sessionId) args.push('--resume', sessionId);
     if (model) args.push('--model', model);
-    // 읽기 도구만 준다 (다른 참가자들도 각 CLI의 읽기 전용 모드로 파일을 읽는다).
+    // 토론에서는 읽기 도구만 준다 (다른 참가자들도 각 CLI의 읽기 전용 모드로 파일을 읽는다).
     // --tools는 가변 인자라 반드시 마지막에 두고 프롬프트는 stdin으로 넘긴다.
-    args.push('--tools', 'Read', 'Grep', 'Glob');
+    if (write) args.push('--permission-mode', 'acceptEdits');
+    args.push('--tools', 'Read', 'Grep', 'Glob', ...(write ? ['Edit', 'Write'] : []));
 
     const { code, out, err } = await run(this.bin, args, { cwd, stdin: prompt, timeoutMs });
     let data;

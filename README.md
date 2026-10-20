@@ -1,6 +1,7 @@
 # ai-debate
 
-Claude Code, Codex 같은 코딩 CLI를 번갈아 호출해 합의할 때까지 토론시킨다.
+Claude Code, Codex 같은 코딩 CLI를 웹 메신저에서 쓴다. 여럿을 번갈아 불러 합의할 때까지 토론시키거나(토론),
+하나와 1:1로 대화하며 작업 폴더의 파일을 고치게 한다(1:1 작업). 같은 CLI를 모델을 달리해 여러 명 넣을 수도 있다.
 훅, 데몬, app-server 없이 각 CLI의 공식 헤드리스 모드만 쓴다.
 
 ## 설치
@@ -18,6 +19,8 @@ cd ~/20_Dev/ai-debate && npm link     # 또는: alias debate='node ~/20_Dev/ai-d
 debate "redis vs memcached, 세션 저장소로 뭐가 나은가"        # 새 방 + 첫 메시지
 debate "소켓 세션 검증 설계 리뷰" --cwd ~/20_Dev/wizord --first codex
 debate "주제" --with claude:opus,codex:gpt-5.1 --max-rounds 4 --title "모델 비교"
+debate "주제" --with claude:opus,claude:sonnet,codex                 # 같은 CLI 여러 명 (Claude 1, Claude 2)
+debate "ranking-routes.ts 정렬 고쳐줘" --solo --cwd ~/20_Dev/wizord  # 1:1 작업 방: AI 하나가 파일을 고친다
 debate "주제" --lang en                                        # 토론은 영어로, 결론 문안만 한국어로
 debate "주제" --lang compact                                   # 압축 모드: AI끼리 영어 압축 메모로 토론, 결론 문안만 한국어 문장으로
 debate --room <방 ID> "그럼 캐시 만료는?"                       # 기존 방에 이어서
@@ -47,22 +50,32 @@ tail -f ~/.ai-debate/<방 ID>/transcript.md                     # 다른 터미�
 - `--max-rounds`에 닿으면 합의 없이 멈추고, 마지막 제안과 찬반 상태를 남긴다.
 - 새 메시지로 시작하는 토론은 제안 없이 시작한다. 이전 결론은 기록에 남아 맥락으로 쓰인다.
 
+## 방식
+
+- **토론**: 둘 이상이 합의할 때까지 토론한다. 파일은 읽기만 한다.
+- **1:1 작업**(`--solo`, UI의 "1:1 작업"): AI 하나와 일반 대화를 한다. 찬반·JSON 블록 없이 사용자 메시지마다 답하고, 작업 폴더의 파일을 고친다.
+  Claude는 파일 수정 도구만(셸 명령 없음), Codex는 작업 폴더 안 쓰기 샌드박스, Antigravity는 accept-edits, OpenCode·GLM은 build 에이전트.
+
 ## 참가자
 
-| id | CLI | 역할 | 비고 |
-| --- | --- | --- | --- |
-| claude | `claude -p` | 고정 멤버 | |
-| codex | `codex exec` | 고정 멤버 | read-only 샌드박스 |
-| glm | `opencode run` | 손님 | Z.ai 코딩 플랜, 실행 시 최신 GLM 모델 자동 선택 |
-| agy | `agy -p` | 손님 | Antigravity, plan 모드 |
-| opencode | `opencode run` | 손님 | opencode 기본 모델 |
-| cursor | `cursor-agent -p` | 손님 | 먼저 `cursor-agent login` 필요, 실호출 미검증 |
+| CLI 이름 | CLI | 비고 |
+| --- | --- | --- |
+| claude | `claude -p` | |
+| codex | `codex exec` | 토론은 read-only 샌드박스 |
+| glm | `opencode run` | Z.ai 코딩 플랜, 실행 시 최신 GLM 모델 자동 선택 |
+| agy | `agy -p` | Antigravity, 토론은 plan 모드 |
+| opencode | `opencode run` | opencode 기본 모델 |
+| cursor | `cursor-agent -p` | 먼저 `cursor-agent login` 필요, 실호출 미검증 |
 
-손님은 언제든 참여하고 나갈 수 있다. 웹 UI의 초대/내보내기 버튼, 또는 방 폴더에 파일을 넣으면 된다.
+참가자는 자리 단위다. 같은 CLI를 여러 번 넣을 수 있고, 자리마다 모델을 따로 정한다. 참가자 ID는 `claude`, `claude-2`…, 이름은 Claude 1, Claude 2…
+방을 만들 때 고른 순서가 말하는 순서다(`--first`로 바꿀 수 있다).
+
+토론 중에도 참여하고 나갈 수 있다. 웹 UI의 초대/내보내기 버튼, 또는 방 폴더에 파일을 넣으면 된다. 토론은 둘 이상이 남아 있어야 해서 둘일 때는 내보낼 수 없다.
+1:1 작업 방에는 초대할 수 없다.
 
 ```bash
-echo '{"op":"join","who":"glm"}'  > <방 폴더>/control/join-glm.json
-echo '{"op":"leave","who":"glm"}' > <방 폴더>/control/leave-glm.json
+echo '{"op":"join","who":"glm"}'    > <방 폴더>/control/join-glm.json     # who = CLI 이름 (같은 CLI면 glm-2로 들어온다)
+echo '{"op":"leave","who":"glm-2"}' > <방 폴더>/control/leave-glm-2.json  # who = 참가자 ID
 ```
 
 - 들어온 참가자는 브리핑과 지금까지의 대화를 받고 다음 차례부터 발언한다. 기록이 길면(6000자 초과) 전체 대신
@@ -70,15 +83,17 @@ echo '{"op":"leave","who":"glm"}' > <방 폴더>/control/leave-glm.json
 - 기존 참가자에게는 참여/퇴장이 [알림]으로 전달된다.
 - 응답이 실패하면 10초, 30초 뒤 다시 부른다. 그래도 안 되면 이전 세션을 버리고 새 세션으로 다시 시작한다(CLI가 오래된 세션을 정리한 경우).
   시간 초과는 다시 부르지 않는다.
-- 그래도 실패하면 손님은 자동 퇴장 처리되고 토론은 계속된다. 고정 멤버 오류는 그 토론을 끝낸다.
+- 그래도 실패하면 나중에 초대된 참가자는 자동 퇴장 처리되고 토론은 계속된다. 방을 만들 때 고른 참가자의 오류는 그 토론을 끝낸다.
 
 ## 참가자 추가
 
 `adapters/<name>.mjs`를 만들고 `adapters/index.mjs`에 등록한다. 어댑터는 메서드 하나만 구현한다.
 
 ```js
-async turn({ prompt, sessionId, cwd, model, timeoutMs }) -> { text, sessionId, usage }
+async turn({ prompt, sessionId, cwd, model, timeoutMs, write }) -> { text, sessionId, usage }
 ```
+
+`write`는 1:1 작업 방에서 true다. 파일을 고칠 수 있는 모드로 부르면 된다.
 
 비대화형 모드만 있으면 된다. 세션 이어가기가 없는 CLI는 `sessionId`를 무시하고 매 턴 전체 기록을 프롬프트에 넣으면 된다.
 OpenCode로 붙는 모델은 `makeOpencode({ name, label, defaultModel })` 한 줄로 추가된다.
@@ -90,6 +105,14 @@ debate-ui                                     # 또는 node ~/20_Dev/ai-debate/u
 ```
 
 슬랙 형태. 왼쪽 채널 목록(접기 가능), 가운데 대화, 오른쪽 위 참가자 버튼으로 대화상대 패널을 열어 초대/내보내기.
+새 채널(+)은 대화상자 없이 가운데 화면에서 바로 시작한다. 위쪽 참가자 칩(번호·이름·모델)을 끌어서 말하는 순서를 바꾸고, 칩을 누르면 모델 바꾸기·빼기, "+ 참가자"로 같은 AI도 또 넣는다.
+입력창 아래 줄에 토론/1:1 작업, 작업 폴더, ⋯(이름·언어·라운드), 시작 버튼이 있다. 같은 AI가 여럿이면 번호는 칩 순서를 따른다(Claude 1, Claude 2).
+작업 폴더는 화면 가운데 창에서 고른다(경로를 직접 입력하지 않는다). 왼쪽은 ★ 즐겨찾기, 최근 작업, 홈의 번호 폴더(`~/10_AI`, `~/20_Dev` …) 묶음이고,
+오른쪽은 고른 묶음의 바로 아래 폴더를 숫자 → 영어 → 한글 순으로 보여 준다(글자 여백, A–Z 이동).
+줄을 누르면 선택되고, 하위 폴더가 있으면 오른쪽에 칸이 열린다(열 보기, 지나온 칸은 남는다). 고르기는 아래 "이 폴더 고르기"(두 번 눌러도 됨).
+폰에서는 한 칸씩 보이고 위쪽 경로(홈 › 10_AI › …)로 돌아온다. node_modules 같은 빌드·패키지 폴더는 뺀다. 열 때마다 새로 읽고, 커밋 안 한 변경 수는 뒤따라 채운다.
+줄마다 ★(즐겨찾기)와 숨기기가 있고, "정리"를 누르면 한꺼번에 숨기거나 묶음을 통째로 숨긴다. 즐겨찾기·숨김은 `~/.ai-debate/folders.json`에 저장돼 어느 기기에서 열어도 같다.
+서버는 홈 안의 실제로 있는 폴더만 받는다. 1:1 작업은 작업 폴더가 있어야 한다(처음엔 가장 최근 폴더가 골라져 있다).
 찬반은 메시지 아래 칩으로, 제안 문안은 인용 블록으로, 결론은 대화 끝 블록으로 보인다. 새 방은 이름·첫 메시지 모두 비워도 된다.
 메시지의 아바타나 이름을 누르면 프로필 카드가 열리고, 거기서 그 참가자의 모델을 바꿀 수 있다. 토론 중이어도 다음 차례부터 적용되고 앞 대화는 그대로 이어진다.
 AI가 말할 때마다 모델과 토큰(입력·캐시·출력)을 기록한다. 메시지에 마우스를 올리면 그 턴의 토큰, 결론 블록에 그 토론의 합계, 대화상대 패널에 채널 합계가 보인다. Antigravity는 모델 이름을 알려 주지 않아 비어 있다.
@@ -99,5 +122,6 @@ CLI로 만든 방도 같은 폴더라 UI에 그대로 보인다. 메시지가 �
 ## TODO
 
 - 휴지통 화면: 삭제한 방 목록 보기, 복구, 바로 비우기
-- 같은 CLI 여러 명 참가 (Claude 1, Claude 2…): 지금은 참가자를 어댑터 이름(`claude`)으로 구분해서 표·기록이 겹친다. 참가자 ID와 어댑터를 분리해야 한다
+- 토론 결론에서 바로 1:1 작업으로 넘기기: 결론 블록에 "이 결론으로 작업" 버튼. 토론에 참가한 AI가 세션을 이어 가서 결론 문안에 없는 맥락까지 안고 작업한다
+- 1:1 작업 방의 셸 명령: Claude는 지금 파일 수정만 된다 (테스트·git 실행 불가). 밖에서 접속하는 경우를 생각해 인증과 함께 정한다
 - 실제 CLI로 확인: 늦게 들어온 참가자 요약, 응답 실패 재시도·세션 재시작, 압축 모드(형식을 지키는지, 토큰이 얼마나 주는지)

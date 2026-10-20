@@ -79,7 +79,7 @@ function listRooms() {
     const last = h.findLast(e => e.kind === 'user' || e.kind === 'ai' || e.kind === 'end');
     return {
       id, title: st.title || h.find(e => e.kind === 'user')?.text.slice(0, 30) || '새 대화방',
-      members: st.members.map(m => ({ id: m.id, label: m.label })),
+      members: st.members.map(m => ({ id: m.id, cli: m.cli ?? m.id, label: m.label })), mode: st.mode ?? 'debate',
       last: last && { kind: last.kind, label: last.label, text: last.text, ts: last.ts },
       running: !!lockHolder(dir) && st.status === 'running',
       mtime: last?.ts ?? st.created ?? statSync(dir).mtimeMs,
@@ -87,33 +87,64 @@ function listRooms() {
   }).sort((a, b) => b.mtime - a.mtime);
 }
 
-// 작업 폴더 고르기용: 최근에 쓴 폴더 + 프로젝트 폴더
-// 프로젝트 = 홈의 번호 폴더(~/10_AI, ~/20_Dev …) 아래 3단계까지에서 .git, package.json 같은 표시가 있는 폴더.
-// ~/20_Dev 바로 아래 폴더는 표시가 없어도 넣는다. AI_DEBATE_PROJECTS(쉼표 구분)로 찾을 곳을 바꿀 수 있다.
-// 최근에 작업한 순서로 (폴더와 git 기록 중 늦은 수정 시각). 훑는 데 시간이 들어서 1분 캐시
-const SCAN_ROOTS = process.env.AI_DEBATE_PROJECTS?.split(',').map(s => s.trim().replace(/^~/, homedir())).filter(Boolean)
-  ?? readdirSync(homedir()).filter(n => /^\d\d_/.test(n)).map(n => join(homedir(), n));
-const ALWAYS = join(homedir(), '20_Dev');
-const MARKERS = ['.git', 'package.json', 'pyproject.toml', 'requirements.txt', 'Cargo.toml', 'go.mod', 'CLAUDE.md', 'AGENTS.md'];
-const SKIP = new Set(['node_modules', 'venv', '.venv', '__pycache__', 'dist', 'build']);
-const tilde = p => p.startsWith(homedir()) ? '~' + p.slice(homedir().length) : p;
-const mtime = p => { try { return statSync(p).mtimeMs; } catch { return 0; } };
-const activity = p => Math.max(mtime(p), mtime(join(p, '.git', 'index')));
-const subdirs = p => { try { return readdirSync(p, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith('.') && !SKIP.has(d.name)).map(d => join(p, d.name)); } catch { return []; } };
-const isProject = p => MARKERS.some(m => existsSync(join(p, m)));
-function scanProjects() {
-  const found = new Set(subdirs(ALWAYS));
-  const walk = (p, depth) => { for (const d of subdirs(p)) { if (isProject(d)) found.add(d); else if (depth < 3) walk(d, depth + 1); } };
-  for (const r of SCAN_ROOTS) walk(r, 1);
-  return [...found].map(p => [p, activity(p)]).sort((a, b) => b[1] - a[1]).map(([p]) => p);
+// ---------- 작업 폴더 ----------
+// 묶음 = 홈의 번호 폴더(~/10_AI, ~/20_Dev …). 묶음 바로 아래 폴더를 요청할 때마다 읽어서 가나다순으로 준다 (캐시 없음).
+// AI_DEBATE_PROJECTS(쉼표 구분)로 묶음을 바꿀 수 있다.
+// 즐겨찾기·숨긴 폴더·숨긴 묶음은 ~/.ai-debate/folders.json (서버에 있어서 어느 기기에서 열어도 같다). 경로는 ~/… 꼴로 저장
+const HOME = homedir();
+const tilde = p => p === HOME || p.startsWith(HOME + '/') ? '~' + p.slice(HOME.length) : p;
+const untilde = p => p.replace(/^~(?=$|\/)/, HOME);
+const groupRoots = () => process.env.AI_DEBATE_PROJECTS?.split(',').map(s => untilde(s.trim())).filter(Boolean)
+  ?? readdirSync(HOME).filter(n => /^\d\d_/.test(n)).map(n => join(HOME, n));
+const isDir = p => { try { return statSync(p).isDirectory(); } catch { return false; } };
+// 숫자 → 영어 → 한글 → 나머지 순, 같은 종류 안에서는 대소문자 무시
+const kindOf = n => /^\d/.test(n) ? 0 : /^[a-z]/i.test(n) ? 1 : /^[\uac00-\ud7a3\u3131-\u318e]/.test(n) ? 2 : 3;
+const byName = (a, b) => kindOf(a) - kindOf(b) || a.localeCompare(b, 'ko', { sensitivity: 'base', numeric: true });
+// 숨김 폴더와 빌드·패키지 폴더는 고를 일이 없어서 뺀다
+const SKIP = new Set(['node_modules', 'venv', '.venv', '__pycache__', 'dist', 'build', 'target']);
+const subdirs = p => { try { return readdirSync(p, { withFileTypes: true }).filter(d => !d.name.startsWith('.') && !SKIP.has(d.name) && (d.isDirectory() || (d.isSymbolicLink() && isDir(join(p, d.name))))).map(d => d.name).sort(byName); } catch { return []; } };
+// kids = 안으로 들어갈 하위 폴더가 있는지 (› 표시용)
+const folderInfo = p => ({ path: tilde(p), name: p.split('/').pop(), git: existsSync(join(p, '.git')), guide: ['CLAUDE.md', 'AGENTS.md'].find(f => existsSync(join(p, f))) ?? null, kids: subdirs(p).length > 0 });
+
+const PREFS = join(ROOT, 'folders.json');
+const loadPrefs = () => { try { const j = JSON.parse(readFileSync(PREFS, 'utf8')); return { favorites: j.favorites ?? [], hidden: j.hidden ?? [], hiddenRoots: j.hiddenRoots ?? [] }; } catch { return { favorites: [], hidden: [], hiddenRoots: [] }; } };
+function savePrefs(b) {
+  const list = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string'))] : [];
+  const prefs = { favorites: list(b.favorites), hidden: list(b.hidden), hiddenRoots: list(b.hiddenRoots) };
+  writeFileSync(PREFS, JSON.stringify(prefs, null, 2));
+  return prefs;
 }
-let projectCache = { at: 0, list: [] };
+
 function listFolders() {
-  // 작업 폴더 없이 만든 방은 방 폴더가 cwd라 최근 목록에서 뺀다
-  const recent = [...new Set(listRooms().map(r => loadState(dirOf(r.id))?.cwd).filter(c => c && !c.startsWith(ROOT)))];
-  if (Date.now() - projectCache.at > 60e3) projectCache = { at: Date.now(), list: scanProjects() };
-  const projects = projectCache.list;
-  return { recent: recent.map(tilde), projects: projects.filter(p => !recent.includes(p)).map(tilde) };
+  // 최근 = 방에서 쓴 폴더, 마지막 대화 순. 작업 폴더 없이 만든 방은 방 폴더가 cwd라 뺀다
+  const recent = [];
+  for (const r of listRooms()) {
+    const cwd = loadState(dirOf(r.id))?.cwd;
+    if (cwd && !cwd.startsWith(ROOT) && isDir(cwd) && !recent.some(x => x.path === tilde(cwd))) recent.push({ ...folderInfo(cwd), at: r.mtime });
+  }
+  const prefs = loadPrefs();
+  // 하위 폴더가 없는 묶음은 뺀다
+  const groups = groupRoots().filter(isDir).map(r => ({ path: tilde(r), name: r.split('/').pop(), folders: subdirs(r).map(n => folderInfo(join(r, n))) })).filter(g => g.folders.length).sort((a, b) => byName(a.name, b.name));
+  const favorites = prefs.favorites.map(untilde).filter(isDir).map(folderInfo);
+  // prefs.favorites(경로 문자열)가 폴더 정보를 덮어쓰지 않게 prefs를 먼저 펼친다
+  return { ...prefs, groups, recent: recent.slice(0, 5), favorites };
+}
+// 커밋 안 한 변경 수. 폴더마다 git을 불러야 해서 목록과 따로 받는다
+function gitDirty(p) {
+  return new Promise(r => {
+    const child = spawn('git', ['status', '--porcelain'], { cwd: p, stdio: ['ignore', 'pipe', 'ignore'] });
+    let out = ''; const t = setTimeout(() => child.kill(), 5000);
+    child.stdout.on('data', d => out += d);
+    child.on('error', () => { clearTimeout(t); r(null); });
+    child.on('close', code => { clearTimeout(t); r(code === 0 ? out.split('\n').filter(Boolean).length : null); });
+  });
+}
+// 방을 만들 때 받는 작업 폴더: 홈 안의 실제로 있는 폴더만
+function checkCwd(raw) {
+  const p = resolve(untilde(raw));
+  if (p !== HOME && !p.startsWith(HOME + '/')) throw new Error(`홈 폴더 안의 폴더만 고를 수 있습니다: ${raw}`);
+  if (!isDir(p)) throw new Error(`없는 폴더입니다: ${raw}`);
+  return p;
 }
 
 // 참가자별 고를 수 있는 모델 (CLI 호출이 느려서 10분 캐시)
@@ -139,6 +170,16 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? '최신 모델 자동' : (a.defaultModel ?? null) })));
   if (req.method === 'GET' && p === '/api/rooms') return json(res, 200, listRooms());
   if (req.method === 'GET' && p === '/api/folders') return json(res, 200, listFolders());
+  // 하위 폴더로 들어갈 때: 그 폴더 바로 아래를 가나다순으로
+  if (req.method === 'GET' && p === '/api/folders/children') {
+    let dir; try { dir = checkCwd(url.searchParams.get('path') ?? ''); } catch (e) { return json(res, 400, { error: e.message }); }
+    return json(res, 200, subdirs(dir).map(n => folderInfo(join(dir, n))));
+  }
+  if (req.method === 'GET' && p === '/api/folders/status') {
+    let dir; try { dir = checkCwd(url.searchParams.get('path') ?? ''); } catch (e) { return json(res, 400, { error: e.message }); }
+    return json(res, 200, { dirty: existsSync(join(dir, '.git')) ? await gitDirty(dir) : null });
+  }
+  if (req.method === 'POST' && p === '/api/folders/prefs') return json(res, 200, savePrefs(await readBody(req)));
   const mm = p.match(/^\/api\/models\/([^/]+)$/);
   if (req.method === 'GET' && mm) {
     const ad = adapters[mm[1]];
@@ -150,12 +191,18 @@ const server = http.createServer(async (req, res) => {
     const b = await readBody(req);
     const text = b.text?.trim();
     const title = b.title?.trim() || (text ? text.split('\n')[0].slice(0, 30) : null);
+    // seats = [{ cli, model }] 말하는 순서대로. 같은 CLI가 여러 번 와도 된다. 없으면 기본 멤버
+    const seats = Array.isArray(b.seats) && b.seats.length ? b.seats : BASE.map(cli => ({ cli }));
+    const bad = seats.find(x => !adapters[x?.cli]);
+    if (bad) return json(res, 400, { error: `알 수 없는 참가자: ${bad?.cli}` });
     const id = newRoomId(title);
     try {
+      // 작업 폴더를 안 고르면 방 폴더 (다른 방 기록을 읽지 않게). 1:1 작업은 폴더가 있어야 한다
+      if (b.mode === 'solo' && !b.cwd?.trim()) throw new Error('1:1 작업은 작업 폴더를 골라야 합니다.');
+      const cwd = b.cwd?.trim() ? checkCwd(b.cwd.trim()) : dirOf(id);
       createRoom(dirOf(id), {
-        title, with: BASE.join(','), first: b.first || null, maxRounds: b.maxRounds, lang: b.lang || null,
-        // 작업 폴더를 안 고르면 방 폴더 (다른 방 기록을 읽지 않게)
-        cwd: b.cwd?.trim() ? resolve(b.cwd.trim().replace(/^~/, homedir())) : dirOf(id),
+        title, with: seats.map(x => x.model ? `${x.cli}:${x.model}` : x.cli).join(','), mode: b.mode || 'debate',
+        maxRounds: b.maxRounds, lang: b.lang || null, cwd,
       });
     } catch (e) { return json(res, 400, { error: e.message }); }
     if (text) { postToInbox(dirOf(id), text); ensureRunner(id); }
@@ -191,8 +238,12 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && (action === 'join' || action === 'leave')) {
       const b = await readBody(req);
-      if (!adapters[b.who]) return json(res, 400, { error: `알 수 없는 참가자: ${b.who}` });
-      if (action === 'leave' && BASE.includes(b.who)) return json(res, 400, { error: '고정 멤버는 나갈 수 없습니다.' });
+      // join의 who는 CLI 이름 (같은 CLI를 또 넣을 수 있다), leave의 who는 참가자 ID
+      const st = loadState(dir);
+      if (action === 'join' && !adapters[b.who]) return json(res, 400, { error: `알 수 없는 참가자: ${b.who}` });
+      if (action === 'join' && st.mode === 'solo') return json(res, 400, { error: '1:1 작업 방에는 초대할 수 없습니다.' });
+      if (action === 'leave' && !st.members.some(m => m.id === b.who)) return json(res, 400, { error: `참가자가 아닙니다: ${b.who}` });
+      if (action === 'leave' && st.members.length <= 2) return json(res, 400, { error: '토론은 둘 이상이 있어야 합니다.' });
       postControl(dir, action, b.who, b.model);
       // 토론 중이 아니면 바로 반영 (토론 중이면 다음 턴 전에 토론 프로세스가 반영)
       if (acquireLock(dir)) {

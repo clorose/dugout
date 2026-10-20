@@ -11,6 +11,7 @@
     --accent:#2563eb; --link:#2563eb; --me:#2563eb;
   }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; font:15px/1.46668 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; color:var(--text); background:var(--main); display:flex; height:100vh; height:100dvh; overflow:hidden; }
   button { font:inherit; cursor:pointer; border:0; background:none; color:inherit; }
   button:disabled { opacity:.4; cursor:default; }
@@ -137,35 +138,174 @@
   #people h2 small { font-weight:400; }
   .info { margin:16px; font-size:13px; color:var(--muted); line-height:1.6; word-break:break-all; }
 
-  dialog { border:0; border-radius:14px; padding:0; width:min(520px, calc(100vw - 32px)); color:var(--text); box-shadow:0 24px 60px rgba(15,23,42,.16), 0 0 0 1px rgba(15,23,42,.06); }
-  dialog::backdrop { background:rgba(15,23,42,.16); backdrop-filter:blur(2px); }
-  dialog form { padding:22px 22px 18px; display:grid; gap:14px; }
-  dialog h3 { margin:0; font-size:17px; font-weight:700; }
-  .compose { border:1px solid var(--line); border-radius:10px; transition:border-color .15s, box-shadow .15s; }
+  /* 새 채널: 가운데 화면에서 바로 시작 (대화상자 아님) */
+  #newView { flex:1; display:flex; flex-direction:column; min-width:0; }
+  #newView > header { height:50px; padding:0 12px 0 14px; display:flex; gap:10px; align-items:center; border-bottom:1px solid var(--line); }
+  #newView > header .nv-title { font-weight:700; font-size:16px; color:var(--muted); }
+  #newBack { display:none; }
+  .nv-wrap { flex:1; overflow:auto; display:grid; place-items:center; padding:24px 16px; }
+  #newForm { width:min(640px, 100%); display:grid; gap:14px; }
+  #whoNote, #newErr { text-align:center; }
+  #newHead { margin:0; font-size:26px; text-align:center; letter-spacing:-.01em; }
+  .nameIn { width:min(260px, 100%); border:1px solid var(--line); border-radius:6px; outline:0; background:#fff; padding:5px 10px; font-size:14px; }
+  .nameIn:focus { border-color:var(--accent); }
+  /* 참가자 칩: 번호 · 얼굴 · 이름 · 모델. 끌어서 순서를 바꾸고, 누르면 모델 · 빼기 메뉴 */
+  .chipsrow { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+  .schip-wrap { position:relative; }
+  .schip { display:inline-flex; align-items:center; gap:7px; height:40px; padding:0 8px 0 6px; border-radius:10px; border:1px solid var(--line); background:#fff; text-align:left; }
+  .schip:hover, .schip.on { border-color:#c7d2fe; background:#f5f8ff; }
+  .schip .ord { font-size:12px; font-weight:800; color:var(--accent); }
+  .schip .av { width:26px; height:26px; min-width:26px; font-size:12px; }
+  .schip b { display:block; font-size:13px; line-height:1.2; }
+  .schip small { display:block; font-size:11px; color:var(--muted); line-height:1.2; }
+  .schip svg { width:14px; height:14px; color:var(--muted); }
+  .schip[data-seat] { touch-action:none; cursor:grab; }
+  .schip.dragging { position:relative; z-index:20; cursor:grabbing; box-shadow:0 8px 24px rgba(15,23,42,.18); background:#fff; }
+  .schip-wrap.drop .schip { border:1.5px dashed var(--accent); background:#f5f8ff; }
+  .schip.add-chip { border-style:dashed; color:var(--muted); font-size:13px; padding:0 12px; }
+  .pop.menu { min-width:220px; max-height:320px; overflow:auto; }
+  .pop button.opt { width:100%; text-align:left; align-items:center; }
+  .pop button.opt:disabled { opacity:.35; cursor:default; background:none; }
+  .pop .opt .tx { flex:1; min-width:0; }
+  .pop .opt .av { width:24px; height:24px; min-width:24px; font-size:11px; }
+  .pop .opt .ck { color:var(--accent); font-weight:800; }
+  .pop .opt.danger { color:#dc2626; }
+  .pop .sepl { height:1px; background:var(--line); margin:4px 6px; }
+  /* 작업 폴더: 화면 가운데 창 */
+  #cwdDlg { border:0; border-radius:14px; padding:0; width:min(760px, calc(100vw - 32px)); height:min(80dvh, 760px); color:var(--text); overflow:hidden; box-shadow:0 24px 60px rgba(15,23,42,.16), 0 0 0 1px rgba(15,23,42,.06); }
+  #cwdDlg::backdrop { background:rgba(15,23,42,.16); backdrop-filter:blur(2px); }
+  .fhead { display:flex; align-items:center; padding:10px 10px 10px 16px; border-bottom:1px solid var(--line); }
+  .fhead b { flex:1; font-size:16px; }
+  .fhead button { font-size:13px; color:var(--muted); padding:4px 10px; border-radius:6px; }
+  .fhead button:hover { background:var(--hover); color:var(--text); }
+  .compose { border:1px solid #d4d4d8; border-radius:14px; transition:border-color .15s, box-shadow .15s; }
   .compose:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.12); }
-  .compose textarea { display:block; width:100%; min-height:104px; border:0; outline:0; resize:vertical; padding:12px 14px; background:transparent; line-height:1.5; }
-  .rows { background:var(--side); border-radius:10px; }
-  .row { display:flex; align-items:center; gap:12px; min-height:44px; padding:0 14px; }
-  .row + .row { border-top:1px solid var(--line); }
-  .row > span { flex:none; width:84px; font-size:13px; color:var(--muted); }
-  .row > input:not(.num) { flex:1; min-width:0; border:0; outline:0; background:transparent; padding:10px 0; font-size:14px; }
-  .row > input.num { width:64px; border:1px solid var(--line); border-radius:6px; outline:0; background:#fff; padding:4px 8px; font-size:14px; }
-  .row > input.num:focus { border-color:var(--accent); }
-  .seg { display:inline-flex; padding:2px; border-radius:8px; background:#e9e9ec; }
+  .compose textarea { display:block; width:100%; min-height:88px; border:0; outline:0; resize:none; padding:14px 16px 6px; background:transparent; line-height:1.5; }
+  .tools { display:flex; align-items:center; gap:6px; padding:6px 8px 8px; flex-wrap:wrap; }
+  .tools .sp { flex:1; }
+  .pill { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 10px; border-radius:999px; border:1px solid var(--line); font-size:13px; background:#fff; white-space:nowrap; }
+  .pill:hover { background:var(--hover); }
+  .pill svg { width:14px; height:14px; color:var(--muted); }
+  .pill .faces { display:flex; }
+  .pill .faces .av { width:20px; height:20px; min-width:20px; font-size:10px; border-radius:5px; border:2px solid #fff; margin-left:-6px; }
+  .pill .faces .av:first-child { margin-left:0; }
+  .go { height:32px; padding:0 14px; border-radius:8px; display:inline-flex; align-items:center; gap:6px; }
+  .go svg { width:14px; height:14px; }
+  .seg { display:inline-flex; padding:2px; border-radius:8px; background:#ececef; }
+  .seg button, .seg label span { display:block; padding:4px 12px; border-radius:6px; font-size:13px; color:var(--muted); }
   .seg label { position:relative; cursor:pointer; }
   .seg input { position:absolute; opacity:0; pointer-events:none; }
-  .seg span { display:block; padding:4px 12px; border-radius:6px; font-size:13px; color:var(--muted); }
-  .seg input:checked + span { background:#fff; color:var(--text); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .seg button.on, .seg input:checked + span { background:#fff; color:var(--text); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.08); }
   .seg input:focus-visible + span { outline:2px solid var(--accent); outline-offset:1px; }
-  dialog, .rows { overflow:visible; }
-  .picker { position:relative; }
-  .pop { position:absolute; left:8px; right:8px; top:calc(100% + 4px); z-index:10; margin:0; padding:4px; list-style:none; max-height:260px; overflow:auto; background:#fff; border-radius:10px; box-shadow:0 12px 32px rgba(15,23,42,.16), 0 0 0 1px rgba(15,23,42,.06); }
-  .pop .grp { padding:6px 10px 2px; font-size:11.5px; font-weight:700; color:var(--muted); }
-  .pop .opt { display:flex; align-items:baseline; gap:8px; padding:6px 10px; border-radius:6px; cursor:pointer; font-size:14px; }
+  .pop { position:absolute; left:8px; top:calc(100% + 6px); z-index:10; min-width:280px; padding:6px; background:#fff; border-radius:12px; box-shadow:0 12px 32px rgba(15,23,42,.18), 0 0 0 1px rgba(15,23,42,.06); }
+  .pop.wide { width:min(460px, calc(100vw - 64px)); padding:8px; }
+  .pop .grp { padding:6px 10px 2px; font-size:11.5px; font-weight:700; color:var(--muted); list-style:none; }
+  .pop .opt { display:flex; align-items:baseline; gap:8px; padding:6px 10px; border-radius:6px; cursor:pointer; font-size:14px; list-style:none; }
   .pop .opt small { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .pop .opt.on { background:var(--hover); }
-  .pop .opt:hover { background:var(--side-hover); }
-  .pop .none { padding:8px 10px; font-size:13px; color:var(--muted); }
+  .pop .opt.on, .pop .opt:hover { background:var(--side-hover); }
+  .pop .none { padding:8px 10px; font-size:13px; color:var(--muted); list-style:none; }
+  /* 작업 폴더 고르기: 왼쪽 묶음 | 오른쪽 그 묶음의 가나다 목록 */
+  #cwdWrap { width:100%; height:100%; display:flex; flex-direction:column; overflow:hidden; }
+  .fbar { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--line); }
+  .fbar svg { width:16px; height:16px; color:var(--muted); flex:none; }
+  .fbar input { flex:1; min-width:0; border:0; outline:0; font-size:14px; background:transparent; }
+  .tidy { height:26px; padding:0 9px; border-radius:7px; font-size:12.5px; color:var(--muted); border:1px solid var(--line); white-space:nowrap; }
+  .tidy.on { background:var(--text); color:#fff; border-color:var(--text); }
+  .fbody { display:flex; flex:1; min-height:0; position:relative; }
+  .froots { width:150px; min-width:150px; background:var(--side); border-right:1px solid var(--line); padding:6px; overflow:auto; }
+  .froots button { display:flex; align-items:center; gap:6px; width:100%; padding:7px 9px; border-radius:7px; text-align:left; font-size:13.5px; font-weight:600; color:var(--side-text); }
+  .froots button small { margin-left:auto; font-weight:500; color:var(--muted); font-size:11.5px; }
+  .froots button:hover { background:var(--side-hover); }
+  .froots button.on { background:#fff; color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.06), 0 0 0 1px var(--line); }
+  .froots button.off { color:#a1a1aa; font-weight:500; }
+  .froots button.quiet { font-weight:500; color:var(--muted); font-size:12.5px; }
+  .froots .gap { height:1px; background:var(--line); margin:6px 4px; }
+  .flist { flex:1; min-width:0; overflow:auto; position:relative; padding-right:28px; }
+  /* 열 보기: 들어갈 때마다 오른쪽에 칸이 생기고 지나온 칸은 남는다. 칸들이 폭을 나눠 쓴다 */
+  .flist.cols { display:flex; flex-direction:column; overflow:hidden; padding-right:0; }
+  .fcrumbs { display:flex; align-items:center; gap:2px; flex-wrap:wrap; padding:6px 10px; border-bottom:1px solid var(--line); font-size:12.5px; }
+  .fcrumbs button { color:var(--accent); font-weight:700; padding:1px 4px; border-radius:5px; }
+  .fcrumbs button:hover { background:#eef2ff; }
+  .fcrumbs .cur { font-weight:700; padding:1px 4px; }
+  .fcrumbs .sl { color:var(--muted); }
+  .fcols { flex:1; display:flex; min-height:0; overflow-x:auto; }
+  .fcol { flex:1 1 0; min-width:180px; overflow:auto; border-right:1px solid var(--line); position:relative; }
+  .fcol:last-child { border-right:0; }
+  .frow .chev { color:var(--muted); font-size:13px; padding:0 4px; flex:none; }
+  .frow.path { background:#e8ecf3; }
+  /* 앞 칸은 좁아서 이름만 (변경 수 · 지침 파일은 마지막 칸에서) */
+  .fcol:not(:last-child) .frow .meta { display:none; }
+  .ffoot .go { margin-left:8px; }
+  .fcrumbs .home, .fcrumbs .home + .sl { display:none; }
+  .fcrumbs.solo, .fcrumbs.phone-only { display:none; }
+  .tools .go { margin-left:auto; }
+  /* 폰: 한 칸씩. 첫 화면은 묶음 목록(home), 묶음을 고르면 그 목록, 위쪽 '홈'으로 돌아온다 */
+  @media (max-width:720px) {
+    .fcol:not(:last-child) { display:none; }
+    .frow { min-height:42px; }
+    #cwdWrap.home .flist { display:none; }
+    #cwdWrap.home .froots { width:100%; min-width:0; }
+    #cwdWrap:not(.home) .froots { display:none; }
+    .fcrumbs.solo, .fcrumbs.phone-only { display:flex; }
+    .fcrumbs .home, .fcrumbs .home + .sl { display:inline; }
+  }
+  .fsec { position:sticky; top:0; z-index:1; display:flex; align-items:center; gap:6px; padding:7px 12px 5px; background:rgba(255,255,255,.96); font-size:12px; font-weight:800; border-bottom:1px solid var(--line); }
+  .fsec .cnt { color:var(--muted); font-weight:500; }
+  .fsec .sp { flex:1; }
+  .fsec button { font-size:11.5px; font-weight:600; color:var(--muted); padding:1px 6px; border-radius:5px; }
+  .fsec button:hover { background:var(--side-hover); color:var(--text); }
+  .frows { padding:3px 4px; }
+  .frow { display:flex; align-items:center; gap:6px; min-height:34px; padding:2px 4px 2px 0; border-radius:7px; cursor:pointer; }
+  .frow:hover { background:var(--side-hover); }
+  .frow.sel { background:#eef2ff; }
+  .frow.sel .nm { color:var(--accent); font-weight:700; }
+  .frow .lt { width:18px; flex:none; text-align:center; font-size:11px; font-weight:800; color:var(--muted); }
+  .frow .nm { flex:1; min-width:0; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .frow .nm small { color:var(--muted); font-size:11.5px; margin-left:6px; }
+  .frow .nm mark { background:#fde68a; color:inherit; border-radius:2px; }
+  .frow.nogit .nm { color:#71717a; }
+  .frow.hid .nm { color:#a1a1aa; }
+  .frow .meta { display:flex; gap:6px; font-size:11.5px; color:var(--muted); white-space:nowrap; }
+  .frow .meta .d { color:#b45309; font-weight:600; }
+  .frow .meta .g { color:#0f766e; }
+  /* 안 보일 때는 자리도 차지하지 않게 (좁은 칸에서 이름이 잘리지 않도록) */
+  .frow .ic { width:26px; height:26px; border-radius:6px; display:none; place-items:center; color:#a1a1aa; flex:none; }
+  .frow .ic svg { width:15px; height:15px; }
+  .frow:hover .ic, .tidying .frow .ic, .frow .ic.fav { display:grid; }
+  .frow .ic.fav { color:#f59e0b; }
+  .frow .ic:hover { background:#e4e4e7; color:var(--text); }
+  .tidying .frow { cursor:default; }
+  .tidying .frow .ic { color:var(--text); }
+  .frow .ic.fav, .tidying .frow .ic.fav { color:#f59e0b; }
+  .fsec > button { font-size:12px; font-weight:800; color:var(--accent); padding:1px 4px; }
+  .fsec > span:not(.cnt):not(.sp) { color:var(--muted); font-weight:500; }
+  .fsec .pickhere { color:#fff; background:var(--accent); font-weight:700; padding:2px 10px; border-radius:6px; }
+  .fsec .pickhere:hover { background:var(--accent); color:#fff; opacity:.9; }
+  .hidbtn { display:block; width:100%; text-align:left; padding:4px 10px 6px 22px; font-size:12px; color:var(--muted); }
+  .hidbtn:hover { color:var(--text); }
+  /* 목록 높이에 맞춰 글자 간격을 줄인다 */
+  .az { position:absolute; right:12px; top:38px; bottom:6px; display:flex; flex-direction:column; justify-content:space-between; font-size:10px; font-weight:700; color:var(--accent); text-align:center; z-index:2; }
+  .az:empty { display:none; }
+  .az button { padding:0 4px; line-height:1; min-height:0; }
+  .az button:disabled { color:#d4d4d8; cursor:default; opacity:1; }
+  .fempty { padding:14px 12px; color:var(--muted); font-size:13px; }
+  .ffoot { padding:7px 12px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); display:flex; gap:8px; }
+  .ffoot .sp { flex:1; }
+  .ffoot b { color:var(--text); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  @media (max-width:720px) {
+    .froots { width:112px; min-width:112px; }
+    #cwdDlg { width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; border-radius:0; }
+    #newBack { display:grid; }
+    #newHead { font-size:21px; }
+  }
+  .adv { display:grid; gap:10px; padding:12px 14px; background:var(--side); border-radius:10px; font-size:13px; }
+  .adv .r { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .adv .r > span { color:var(--muted); }
+  .adv input.num { width:64px; border:1px solid var(--line); border-radius:6px; outline:0; background:#fff; padding:4px 8px; font-size:14px; }
+  .note-line { font-size:12.5px; color:var(--muted); padding:0 4px; }
+  /* 같은 CLI가 여럿이면 아바타 귀퉁이에 번호 */
+  .av { position:relative; }
+  .av sub { position:absolute; right:-4px; bottom:-4px; min-width:14px; height:14px; padding:0 3px; border-radius:7px; background:#fff; color:var(--text); font-size:9.5px; line-height:14px; font-weight:800; box-shadow:0 0 0 1px var(--line); }
   [data-who] { cursor:pointer; }
   .head .name[data-who]:hover { text-decoration:underline; }
   .profile { position:fixed; z-index:20; width:280px; padding:16px; background:#fff; border-radius:12px; box-shadow:0 12px 32px rgba(15,23,42,.16), 0 0 0 1px rgba(15,23,42,.06); }
@@ -218,6 +358,36 @@
 </aside>
 
 <div id="main">
+  <section id="newView" hidden>
+    <header>
+      <button class="icon-btn" id="newBack" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="nv-title">새 채널</div>
+    </header>
+    <div class="nv-wrap">
+      <form id="newForm">
+        <h2 id="newHead"></h2>
+        <div class="chipsrow" id="seatChips"></div>
+        <div class="compose">
+          <textarea name="text"></textarea>
+          <div class="tools">
+            <div class="seg" id="modeSeg"></div>
+            <button type="button" class="pill" id="cwdBtn"></button>
+            <button type="button" class="pill" id="advBtn" title="이름 · 언어 · 라운드" aria-label="채널 설정"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+            <span class="sp"></span>
+            <button class="btn go" id="create"></button>
+          </div>
+        </div>
+        <div class="adv" id="adv" hidden>
+          <div class="r"><span>이름</span><input class="nameIn" name="title" placeholder="비우면 메시지 앞부분" autocomplete="off"></div>
+          <div class="r debate-only"><span>토론 언어</span><div class="seg"><label><input type="radio" name="lang" value="" checked><span>사용자 언어</span></label><label><input type="radio" name="lang" value="en"><span>영어</span></label><label title="AI끼리는 영어 압축 메모로 토론하고 결론만 문장으로 받습니다 (토큰 절약)"><input type="radio" name="lang" value="compact"><span>압축</span></label></div></div>
+          <div class="r debate-only"><span>메시지당 최대 라운드</span><input class="num" name="maxRounds" type="number" value="6" min="1"></div>
+        </div>
+        <div class="note-line" id="whoNote"></div>
+        <div class="err-text" id="newErr"></div>
+      </form>
+    </div>
+  </section>
+
   <section id="chat">
     <header>
       <button class="icon-btn" id="back" aria-label="목록으로">
@@ -244,29 +414,20 @@
     <header>대화상대<button class="icon-btn" id="closePeople" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <div class="list">
       <h2>참여 중</h2><div id="inRoom"></div>
-      <h2>초대하기</h2><div id="invite"></div>
+      <h2 id="inviteHead">초대하기</h2><div id="invite"></div>
       <h2>토큰 사용량 <small>입력 · 출력</small></h2><div id="usage"></div>
       <div class="info" id="roomInfo"></div>
     </div>
   </aside>
 </div>
 
-<dialog id="newDlg">
-  <form method="dialog" id="newForm">
-    <h3>새 채널</h3>
-    <div class="compose"><textarea name="text" placeholder="무엇을 토론할까요? 비워 두면 빈 채널로 만들어집니다"></textarea></div>
-    <div class="rows">
-      <label class="row"><span>이름</span><input name="title" placeholder="비우면 메시지 앞부분"></label>
-      <div class="row picker"><span>작업 폴더</span><input name="cwd" id="cwd" autocomplete="off" spellcheck="false" placeholder="선택 안 함 (프로젝트 지침 없이)"><ul class="pop" id="cwdPop" hidden></ul></div>
-    </div>
-    <div class="rows">
-      <div class="row"><span>먼저 말할 쪽</span><div class="seg"><label><input type="radio" name="first" value="claude" checked><span>Claude</span></label><label><input type="radio" name="first" value="codex"><span>Codex</span></label></div></div>
-      <div class="row"><span>토론 언어</span><div class="seg"><label><input type="radio" name="lang" value="" checked><span>사용자 언어</span></label><label><input type="radio" name="lang" value="en"><span>영어</span></label><label title="AI끼리는 영어 압축 메모로 토론하고 결론만 문장으로 받습니다 (토큰 절약)"><input type="radio" name="lang" value="compact"><span>압축</span></label></div></div>
-      <label class="row"><span>최대 라운드</span><input class="num" name="maxRounds" type="number" value="6" min="1"></label>
-    </div>
-    <div class="err-text" id="newErr"></div>
-    <div class="actions"><button type="button" class="btn ghost" id="cancelNew">취소</button><button class="btn" id="create">만들기</button></div>
-  </form>
+<dialog id="cwdDlg">
+  <div id="cwdWrap">
+    <div class="fhead"><b>작업 폴더</b><button type="button" id="cwdClose">닫기</button></div>
+    <div class="fbar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="cwdQ" autocomplete="off" spellcheck="false" placeholder="폴더 이름으로 거르기"><button type="button" class="tidy" id="tidyBtn">정리</button></div>
+    <div class="fbody"><div class="froots" id="fRoots"></div><div class="flist" id="fList"></div><div class="az" id="fAz"></div></div>
+    <div class="ffoot" id="fFoot"></div>
+  </div>
 </dialog>
 
 <script>
@@ -276,10 +437,14 @@ let ADAPTERS = [], current = null, es = null, autoscroll = true;
 const input = $('#input');
 
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const colorOf = id => COLORS[id] ?? '#64748b';
+// 참가자 ID(claude, claude-2…)와 CLI 이름(claude)은 다르다. 색은 CLI 이름으로 고른다
+const memberOf = id => curState?.members.find(m => m.id === id);
+const cliOf = id => memberOf(id)?.cli ?? String(id).replace(/-\d+$/, '');
+const colorOf = id => COLORS[id] ?? COLORS[cliOf(id)] ?? '#64748b';
 const initial = label => [...(label || '?')][0].toUpperCase();
-const av = (id, label, cls = '') => `<div class="av ${cls}" style="background:${colorOf(id)}">${esc(initial(label))}</div>`;
-const labelOf = id => ADAPTERS.find(a => a.id === id)?.label ?? id;
+// 같은 CLI가 여럿이면 이름 끝 번호(Claude 2)를 아바타 귀퉁이에 붙인다
+const av = (id, label, cls = '') => `<div class="av ${cls}" style="background:${colorOf(id)}">${esc(initial(label))}${/ \d+$/.test(label ?? '') ? `<sub>${label.match(/\d+$/)[0]}</sub>` : ''}</div>`;
+const labelOf = id => memberOf(id)?.label ?? ADAPTERS.find(a => a.id === id)?.label ?? id;
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 const hm = ts => new Date(ts).toLocaleTimeString('ko-KR', { hour:'numeric', minute:'2-digit' });
@@ -363,18 +528,19 @@ function renderRoom({ state, history }) {
       html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.kind === 'end' ? 'end' : ''));
     }
   }
-  return html.join('') || '<div class="placeholder">메시지를 보내면 토론이 시작됩니다</div>';
+  return html.join('') || `<div class="placeholder">${state.mode === 'solo' ? `메시지를 보내면 ${esc(state.members[0]?.label)}가 작업을 시작합니다` : '메시지를 보내면 토론이 시작됩니다'}</div>`;
 }
 
 // ---------- 대화상대 패널 ----------
 function renderPeople(state, history = []) {
   const members = state?.members ?? [];
+  const solo = state.mode === 'solo';
   $('#inRoom').innerHTML = members.map(m => `<div class="person">${av(m.id, m.label)}<div class="name">${esc(m.label)}${m.model ? `<small>${esc(m.model.split('/').pop())}</small>` : ''}</div>
-    ${m.base ? '<span class="tag">고정</span>' : `<button class="btn ghost sm" data-leave="${m.id}">내보내기</button>`}</div>`).join('') || '<div class="person" style="color:var(--muted)">—</div>';
-  const inIds = new Set(members.map(m => m.id));
-  $('#invite').innerHTML = ADAPTERS.filter(a => !a.base && !inIds.has(a.id)).map(a => `<div class="person">${av(a.id, a.label)}<div class="name">${esc(a.label)}${a.model ? `<small>${esc(a.model)}</small>` : ''}</div>
-      <button class="btn sm" data-join="${a.id}">초대</button></div>`).join('') || '<div class="person" style="color:var(--muted)">모두 참여 중</div>';
-  $('#roomInfo').innerHTML = `작업 폴더<br>${esc(state.cwd)}<br><br>메시지당 최대 ${state.maxRounds ?? 6}라운드${state.lang === 'en' ? ' · 영어 토론' : state.lang === 'compact' ? ' · 압축 모드' : ''}`;
+    ${!solo && members.length > 2 ? `<button class="btn ghost sm" data-leave="${m.id}">내보내기</button>` : ''}</div>`).join('') || '<div class="person" style="color:var(--muted)">—</div>';
+  $('#inviteHead').hidden = $('#invite').hidden = solo;
+  $('#invite').innerHTML = ADAPTERS.map(a => { const n = members.filter(m => (m.cli ?? m.id) === a.id).length; return `<div class="person">${av(a.id, a.label)}<div class="name">${esc(a.label)}<small>${n ? `참여 중 ${n}명 · 한 명 더 넣을 수 있습니다` : esc(a.model ?? '기본 모델')}</small></div>
+      <button class="btn sm" data-join="${a.id}">초대</button></div>`; }).join('');
+  $('#roomInfo').innerHTML = `작업 폴더<br>${esc(state.cwd)}<br><br>${solo ? '1:1 작업 · 작업 폴더의 파일을 고칠 수 있습니다' : `메시지당 최대 ${state.maxRounds ?? 6}라운드${state.lang === 'en' ? ' · 영어 토론' : state.lang === 'compact' ? ' · 압축 모드' : ''}`}`;
   const used = Object.entries(Object.groupBy(history.filter(e => e.usage), e => e.id));
   $('#usage').innerHTML = used.length ? `<table>${used.map(([id, es]) => {
     const u = sumUsage(es), models = [...new Set(es.map(e => e.usage.model).filter(Boolean))].join(', ');
@@ -391,7 +557,7 @@ function applyView({ state, history, running }) {
   curState = state;
   const title = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || '새 채널';
   $('#title').innerHTML = `<span class="hash">#</span>${esc(title)}`;
-  $('#typing').textContent = running ? (state.speaking ? `${labelOf(state.speaking)} 님이 입력 중…` : '토론 중') : '';
+  $('#typing').textContent = running ? (state.speaking ? `${labelOf(state.speaking)} 님이 ${state.mode === 'solo' ? '작업' : '입력'} 중…` : state.mode === 'solo' ? '작업 중' : '토론 중') : '';
   $('#stop').hidden = !running;
   input.disabled = false;
   input.placeholder = `#${title}에 메시지 보내기`;
@@ -411,6 +577,7 @@ async function refreshList() {
 }
 
 function open(id) {
+  showNew(false);
   current = id; autoscroll = true;
   document.body.classList.add('in-room');
   if (es) es.close();
@@ -437,7 +604,9 @@ $('#roomList').onclick = e => { if (longPressed) return; const ch = e.target.clo
 
 // 프로필 카드: 메시지의 아바타나 이름을 누르면 열리고, 여기서 모델을 바꾼다
 let profile = null;
+// CLI별 모델 목록 (CLI 호출이 느려서 한 번만 받는다)
 const MODELS = {};
+const modelsOf = cli => MODELS[cli] ??= fetch(`/api/models/${encodeURIComponent(cli)}`).then(r => r.json()).catch(() => []);
 function closeProfile() { profile?.remove(); profile = null; }
 async function showProfile(who, anchor) {
   closeProfile();
@@ -446,7 +615,7 @@ async function showProfile(who, anchor) {
   const r = (anchor.closest('.m')?.querySelector('.gut .av') ?? anchor).getBoundingClientRect();
   profile = document.createElement('div');
   profile.className = 'profile';
-  profile.innerHTML = `<div class="top">${av(who, labelOf(who))}<div><b>${esc(labelOf(who))}</b><small>${m ? (m.base ? '고정 멤버' : '손님') : '나간 참가자'}</small></div></div>`
+  profile.innerHTML = `<div class="top">${av(who, labelOf(who))}<div><b>${esc(labelOf(who))}</b><small>${m ? (curState.mode === 'solo' ? '1:1 작업' : m.base ? '처음부터 참가' : '초대받아 참가') : '나간 참가자'}</small></div></div>`
     + (m ? `<label>모델<select disabled><option>불러오는 중…</option></select></label><div class="note">다음 차례부터 적용되고, 앞 대화는 그대로 기억합니다.</div>` : '');
   document.body.append(profile);
   // 슬랙처럼 아바타 오른쪽에 위를 맞춰 띄우고, 화면 아래로 넘치면 위로 올린다 (카드 높이는 목록을 불러온 뒤 기준)
@@ -455,9 +624,8 @@ async function showProfile(who, anchor) {
   profile.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px';
   if (!m) return;
   const card = profile, sel = card.querySelector('select');
-  MODELS[who] ??= await (await fetch(`/api/models/${encodeURIComponent(who)}`)).json().catch(() => []);
+  const list = [...await modelsOf(cliOf(who))];
   if (card !== profile) return; // 그사이 닫힘
-  const list = [...MODELS[who]];
   if (m.model && !list.some(x => x.id === m.model)) list.unshift({ id: m.model, name: m.model.split('/').pop() });
   sel.innerHTML = `<option value="">기본 모델</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === m.model ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   sel.disabled = false;
@@ -522,46 +690,285 @@ try { if (localStorage.getItem('ai-debate:collapsed')) document.body.classList.a
 $('#collapse').onclick = () => setCollapsed(true);
 $('#expand').onclick = () => setCollapsed(false);
 
-$('#newBtn').onclick = () => { $('#newErr').textContent = ''; loadFolders(); $('#newDlg').showModal(); };
-
-// 작업 폴더: 최근 폴더와 프로젝트 폴더를 보여주고, 입력하면 걸러 준다. 목록에 없는 경로도 직접 쓸 수 있다.
-let FOLDERS = { recent: [], projects: [] }, folderSel = -1;
-async function loadFolders() { try { const r = await (await fetch('/api/folders')).json(); if (Array.isArray(r.recent)) FOLDERS = r; } catch {} }
-const cwdIn = $('#cwd'), cwdPop = $('#cwdPop');
-function renderFolders() {
-  const q = cwdIn.value.trim().toLowerCase();
-  // 폴더 이름으로 거른다 (경로로 거르면 "dev" 같은 입력에 전부 걸린다). '/'를 쓰면 경로 전체로
-  const hit = p => !q || (q.includes('/') ? p : p.split('/').pop()).toLowerCase().includes(q);
-  const groups = [['최근', FOLDERS.recent.filter(hit)], ['프로젝트', FOLDERS.projects.filter(hit)]].filter(([, l]) => l.length);
-  let i = 0;
-  cwdPop.innerHTML = groups.length
-    ? groups.map(([g, l]) => `<li class="grp">${g}</li>` + l.map(p => `<li class="opt ${i === folderSel ? 'on' : ''}" data-i="${i++}" data-path="${esc(p)}">${esc(p.split('/').pop())}<small>${esc(p)}</small></li>`).join('')).join('')
-    : '<li class="none">맞는 폴더가 없습니다. 입력한 경로를 그대로 씁니다.</li>';
-  cwdPop.hidden = false;
-  cwdPop.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+// ---------- 새 채널 ----------
+// 가운데 화면에서 바로 시작한다. 참가자 = 자리 목록. 자리마다 CLI와 모델이 따로라 같은 CLI를 여러 번 넣을 수 있다 (Claude 1, Claude 2).
+// 자리 순서 = 말하는 순서 (칩을 끌어서 바꾼다). mode: debate(둘 이상이 토론) | solo(하나와 1:1 작업, 파일 수정)
+let seats = [], mode = 'debate', openMenu = null;
+const ICON_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>';
+const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const MODELS_READY = {};
+const adLabel = cli => ADAPTERS.find(a => a.id === cli)?.label ?? cli;
+const seatName = i => { const same = seats.filter(x => x.cli === seats[i].cli); return adLabel(seats[i].cli) + (same.length > 1 ? ` ${same.indexOf(seats[i]) + 1}` : ''); };
+const modelLabel = x => x.model ? (MODELS_READY[x.cli]?.find(m => m.id === x.model)?.name ?? x.model) : (ADAPTERS.find(a => a.id === x.cli)?.model ?? '기본 모델');
+function showNew(on) {
+  $('#newView').hidden = !on; $('#chat').hidden = on;
+  if (on) $('#people').classList.remove('open');
 }
-const pickFolder = p => { cwdIn.value = p; cwdPop.hidden = true; folderSel = -1; };
-cwdIn.onfocus = () => { folderSel = -1; renderFolders(); };
-cwdIn.oninput = () => { folderSel = -1; renderFolders(); };
-cwdIn.onblur = () => setTimeout(() => cwdPop.hidden = true, 120);
-cwdIn.onkeydown = e => {
-  const opts = [...cwdPop.querySelectorAll('.opt')];
-  if (cwdPop.hidden || !opts.length) return;
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); folderSel = (folderSel + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length; renderFolders(); }
-  else if (e.key === 'Enter' && folderSel >= 0) { e.preventDefault(); pickFolder(opts[folderSel].dataset.path); }
-  else if (e.key === 'Escape') { e.preventDefault(); cwdPop.hidden = true; }
+function setMode(m) {
+  mode = m;
+  if (m === 'solo') { seats = seats.slice(0, 1); if (!cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? ''); }
+  else if (seats.length < 2) seats.push({ cli: seats[0]?.cli === 'codex' ? 'claude' : 'codex', model: null });
+}
+// 자리 메뉴: 모델 고르기 · 빼기
+function seatMenu(i) {
+  const x = seats[i], list = MODELS_READY[x.cli];
+  if (!list) modelsOf(x.cli).then(l => { MODELS_READY[x.cli] = l; renderSeats(); });
+  const opt = (id, name) => `<button type="button" class="opt" data-model="${i}" data-m="${esc(id)}"><span class="tx">${esc(name)}</span>${(x.model ?? '') === id ? '<span class="ck">✓</span>' : ''}</button>`;
+  return `<div class="pop menu"><div class="grp">${esc(seatName(i))} 모델</div>${opt('', '기본 모델')}${list ? list.map(m => opt(m.id, m.name)).join('') : '<div class="none">불러오는 중…</div>'}`
+    + (mode === 'debate' ? `<div class="sepl"></div><button type="button" class="opt danger" data-rm="${i}" ${seats.length > 2 ? '' : 'disabled'}>빼기</button>` : '') + '</div>';
+}
+// 추가 메뉴: 같은 AI도 계속 넣을 수 있다. 1:1 작업이면 바꾸기
+const addMenu = () => `<div class="pop menu"><div class="grp">${mode === 'solo' ? '누구와 작업할까요' : '참가자 추가 · 같은 AI도 여러 번 넣을 수 있습니다'}</div>`
+  + ADAPTERS.map(a => { const n = seats.filter(x => x.cli === a.id).length; return `<button type="button" class="opt" data-add="${a.id}">${av(a.id, a.label)}<span class="tx">${esc(a.label)}<small>${n && mode === 'debate' ? ` 지금 ${n}명 · 넣으면 ${esc(a.label)} ${n + 1}` : ''}</small></span></button>`; }).join('') + '</div>';
+function renderSeats() {
+  const solo = mode === 'solo';
+  $('#newHead').textContent = solo ? `${seatName(0)}에게 무엇을 시킬까요?` : '무엇을 토론할까요?';
+  $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" ${solo ? '' : `data-seat="${i}"`} data-menu="seat${i}">${solo ? '' : `<span class="ord">${i + 1}</span>`}${av(x.cli, seatName(i))}<span><b>${esc(seatName(i))}</b><small>${esc(modelLabel(x))}</small></span>${ICON_DOWN}</button>${openMenu === `seat${i}` ? seatMenu(i) : ''}</span>`).join('')
+    + `<span class="schip-wrap"><button type="button" class="schip add-chip ${openMenu === 'add' ? 'on' : ''}" data-menu="add">${solo ? '바꾸기' : '+ 참가자'}</button>${openMenu === 'add' ? addMenu() : ''}</span>`;
+  $('#modeSeg').innerHTML = [['debate', '토론'], ['solo', '1:1 작업']].map(([v, t]) => `<button type="button" data-mode="${v}" class="${mode === v ? 'on' : ''}">${t}</button>`).join('');
+  $('#whoNote').textContent = solo ? (cwdValue ? `1:1 작업: ${cwdValue} 의 파일을 고칩니다.` : '1:1 작업은 작업 폴더를 골라야 합니다.')
+    : seats.length < 2 ? '토론은 둘 이상 있어야 합니다.' : `말하는 순서: ${seats.map((_, i) => seatName(i)).join(' → ')} · 칩을 끌어서 바꿉니다`;
+  const text = $('#newForm').text.value.trim();
+  // 첫 메시지가 있으면 바로 시작, 비어 있으면 빈 채널만 만든다
+  $('#create').innerHTML = text ? `${solo ? '작업 시작' : '토론 시작'} <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg>` : '만들기';
+  $('#create').disabled = solo ? seats.length !== 1 || !cwdValue : seats.length < 2;
+  $('#newForm').text.placeholder = solo ? '예: 랭킹 결론대로 ranking-routes.ts 고쳐줘' : '예: 랭킹 페이지 기준을 정하자. 코드부터 확인해줘';
+  for (const r of document.querySelectorAll('#adv .debate-only')) r.hidden = solo;
+}
+let dragJustEnded = false;
+$('#seatChips').onclick = e => {
+  if (dragJustEnded) return; // 끌기가 끝난 뒤 따라오는 클릭은 무시
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.menu) openMenu = openMenu === d.menu ? null : d.menu;
+  else if (d.model !== undefined) { seats[d.model].model = d.m || null; openMenu = null; }
+  else if (d.rm !== undefined) { seats.splice(Number(d.rm), 1); openMenu = null; }
+  else if (d.add) { if (mode === 'solo') seats = [{ cli: d.add, model: null }]; else seats.push({ cli: d.add, model: null }); openMenu = null; }
+  renderSeats();
 };
-cwdPop.onmousedown = e => { const o = e.target.closest('.opt'); if (o) { e.preventDefault(); pickFolder(o.dataset.path); } };
-$('#cancelNew').onclick = () => $('#newDlg').close();
+// 칩을 끌어서 말하는 순서를 바꾼다. pointer 이벤트라 마우스와 터치 모두 된다.
+// 6px 넘게 움직여야 끌기로 보고, 그보다 적으면 그냥 누른 것(자리 메뉴 열기)으로 둔다
+let drag = null;
+$('#seatChips').addEventListener('pointerdown', e => {
+  const chip = e.target.closest('.schip[data-seat]');
+  if (!chip || e.button) return;
+  drag = { chip, from: Number(chip.dataset.seat), x0: e.clientX, y0: e.clientY, on: false, to: null };
+});
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+  if (!drag.on) { if (Math.hypot(dx, dy) < 6) return; drag.on = true; openMenu = null; renderSeats(); drag.chip = $(`#seatChips .schip[data-seat="${drag.from}"]`); drag.chip.classList.add('dragging'); }
+  drag.chip.style.transform = `translate(${dx}px, ${dy}px)`;
+  // 포인터에서 가장 가까운 칩 자리에 놓는다
+  const chips = [...document.querySelectorAll('#seatChips .schip[data-seat]')];
+  let best = null, bd = Infinity;
+  for (const c of chips) { const r = c.parentElement.getBoundingClientRect(); const dist = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)); if (dist < bd) { bd = dist; best = c; } }
+  for (const c of chips) c.parentElement.classList.toggle('drop', c === best && c !== drag.chip);
+  drag.to = best ? Number(best.dataset.seat) : null;
+});
+addEventListener('pointerup', () => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.on) return;
+  dragJustEnded = true; setTimeout(() => { dragJustEnded = false; }, 0);
+  if (d.to !== null && d.to !== d.from) { const [m] = seats.splice(d.from, 1); seats.splice(d.to, 0, m); }
+  renderSeats();
+});
+$('#modeSeg').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { setMode(b.dataset.mode); openMenu = null; syncCwd(); renderSeats(); } };
+$('#advBtn').onclick = () => { $('#adv').hidden = !$('#adv').hidden; };
+$('#newForm').text.oninput = renderSeats;
+// 메뉴 밖을 누르거나 Esc를 누르면 메뉴를 닫는다
+$('#newView').addEventListener('mousedown', e => { if (openMenu && !e.target.closest('.schip-wrap')) { openMenu = null; renderSeats(); } });
+$('#newView').addEventListener('keydown', e => { if (e.key === 'Escape' && openMenu) { openMenu = null; renderSeats(); } });
+$('#newBack').onclick = () => document.body.classList.remove('in-room');
+
+$('#newBtn').onclick = () => {
+  if (es) { es.close(); es = null; }
+  current = null; refreshList();
+  document.body.classList.add('in-room');
+  $('#newForm').reset(); $('#newErr').textContent = ''; $('#adv').hidden = true;
+  seats = [{ cli: 'claude', model: null }, { cli: 'codex', model: null }]; mode = 'debate'; openMenu = null;
+  cwdValue = ''; syncCwd(); renderSeats(); loadFolders();
+  showNew(true); $('#newForm').text.focus();
+};
+
+// ---------- 작업 폴더 ----------
+// 왼쪽 = 즐겨찾기 · 최근 작업 · 묶음(홈의 번호 폴더), 오른쪽 = 고른 묶음의 폴더를 가나다순으로. 순서가 늘 같아서 눈으로 찾을 수 있다.
+// 경로를 직접 입력하지 않는다. 입력칸은 거르기만 하고, 폴더는 목록에서 눌러야 정해진다.
+// 즐겨찾기 · 숨긴 폴더 · 숨긴 묶음은 서버(folders.json)에 저장한다.
+let FOLDERS = { groups: [], recent: [], favorites: [], hidden: [], hiddenRoots: [] };
+// fSel = 창 안에서 선택한 폴더. "이 폴더 고르기"(또는 두 번 누르기)를 해야 작업 폴더가 된다
+let cwdValue = '', fView = null, fq = '', tidy = false, fSel = '';
+// fHome = 폰에서 묶음 목록(첫 화면)을 보고 있는지. PC에서는 쓰지 않는다
+let fHome = true;
+const showHid = {}, DIRTY = {};
+const ICON_STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>';
+const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7M6.3 7.6C4.2 9.1 3 12 3 12s4 6 9 6a8.9 8.9 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+async function loadFolders() {
+  try { const r = await (await fetch('/api/folders')).json(); if (Array.isArray(r.groups)) FOLDERS = r; } catch {}
+  if (mode === 'solo' && !cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? '');
+  if ($('#cwdDlg').open) { if (!fView || (fView[0] !== '@' && !FOLDERS.groups.some(g => g.path === fView))) fView = startView(); renderPicker(); }
+}
+const savePrefs = () => fetch('/api/folders/prefs', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ favorites: FOLDERS.favorites.map(f => f.path), hidden: FOLDERS.hidden, hiddenRoots: FOLDERS.hiddenRoots }) });
+const groupOf = p => p.split('/').slice(0, -1).join('/');
+const visibleGroups = () => FOLDERS.groups.filter(g => tidy || !FOLDERS.hiddenRoots.includes(g.path));
+// 이 경로가 속한 묶음 (묶음 자신이거나 그 아래)
+const rootOf = p => FOLDERS.groups.find(g => p === g.path || p.startsWith(g.path + '/'));
+// 하위 폴더 목록 (창을 열 때마다 비우고, 들어갈 때 받는다)
+let CHILDREN = {};
+// 처음 보여 줄 칸: 고른 폴더가 있는 곳 > 즐겨찾기 > 최근 > 첫 묶음
+const startView = () => cwdValue && rootOf(groupOf(cwdValue)) ? groupOf(cwdValue)
+  : FOLDERS.favorites.length ? '@fav' : FOLDERS.recent.length ? '@recent' : visibleGroups()[0]?.path ?? '@recent';
+const ago = ts => { const m = (Date.now() - ts) / 6e4; return m < 1 ? '방금' : m < 60 ? `${Math.floor(m)}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
+const hlName = n => { if (!fq) return esc(n); const i = n.toLowerCase().indexOf(fq.toLowerCase()); return i < 0 ? esc(n) : esc(n.slice(0, i)) + `<mark>${esc(n.slice(i, i + fq.length))}</mark>` + esc(n.slice(i + fq.length)); };
+// 폴더 한 줄: [글자] 이름 · 변경 수 · 지침 파일 · ★ · 숨기기 · (하위 폴더 있으면) ›
+// 줄 전체를 누르면 선택되고, open이면 하위 폴더 칸도 열린다. 작은 버튼을 눌러 들어갈 필요가 없다
+function frow(f, { lt = null, sub = '', hideBtn = true, open = false, onPath = false } = {}) {
+  const fav = FOLDERS.favorites.some(x => x.path === f.path), hid = FOLDERS.hidden.includes(f.path), d = DIRTY[f.path];
+  return `<div class="frow ${fSel === f.path ? 'sel' : onPath ? 'path' : ''} ${f.git ? '' : 'nogit'} ${hid ? 'hid' : ''}" ${tidy ? '' : `data-sel="${esc(f.path)}"${open && f.kids ? ' data-open' : ''}`} title="${esc(f.path)}"${lt?.id ? ` id="${lt.id}"` : ''}>
+    ${lt ? `<span class="lt">${esc(lt.ch)}</span>` : '<span class="lt"></span>'}<span class="nm">${hlName(f.name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+    <span class="meta">${d ? `<span class="d">변경 ${d}</span>` : ''}${f.guide ? `<span class="g">${f.guide}</span>` : ''}</span>
+    <button type="button" class="ic ${fav ? 'fav' : ''}" data-fav="${esc(f.path)}" title="${fav ? '즐겨찾기에서 빼기' : '즐겨찾기'}">${ICON_STAR}</button>
+    ${hideBtn ? `<button type="button" class="ic" data-hide="${esc(f.path)}" title="${hid ? '다시 보이기' : '목록에서 숨기기'}">${hid ? ICON_EYE : ICON_EYE_OFF}</button>` : ''}
+    ${open && f.kids ? '<span class="chev">›</span>' : ''}</div>`;
+}
+// 커밋 안 한 변경 수는 보이는 git 폴더만, 여섯 개씩 나눠 받는다
+let dirtyQueue = [], dirtyRunning = 0;
+function wantDirty(list) {
+  for (const f of list) if (f.git && !(f.path in DIRTY) && !dirtyQueue.includes(f.path)) dirtyQueue.push(f.path);
+  while (dirtyRunning < 6 && dirtyQueue.length) {
+    const p = dirtyQueue.shift(); dirtyRunning++;
+    fetch(`/api/folders/status?path=${encodeURIComponent(p)}`).then(r => r.json()).catch(() => ({})).then(r => {
+      DIRTY[p] = r.dirty ?? null; dirtyRunning--;
+      if ($('#cwdDlg').open) renderPicker(); else wantDirty([]);
+    });
+  }
+}
+function renderPicker() {
+  const groups = visibleGroups();
+  $('#cwdWrap').classList.toggle('tidying', tidy);
+  $('#tidyBtn').textContent = tidy ? '정리 끝' : '정리';
+  $('#tidyBtn').classList.toggle('on', tidy);
+  const shownCount = g => g.folders.filter(f => !FOLDERS.hidden.includes(f.path)).length;
+  $('#fRoots').innerHTML = `<button type="button" class="${fView === '@fav' ? 'on' : ''}" data-view="@fav">★ 즐겨찾기<small>${FOLDERS.favorites.length}</small></button>
+    <button type="button" class="${fView === '@recent' ? 'on' : ''}" data-view="@recent">최근 작업<small>${FOLDERS.recent.length}</small></button><div class="gap"></div>`
+    + groups.map(g => `<button type="button" class="${fView === g.path || fView.startsWith(g.path + '/') ? 'on' : ''} ${FOLDERS.hiddenRoots.includes(g.path) ? 'off' : ''}" data-view="${esc(g.path)}">${esc(g.name)}<small>${shownCount(g)}</small></button>`).join('')
+    + (!tidy && FOLDERS.hiddenRoots.length ? `<div class="gap"></div><button type="button" class="quiet" data-tidy>숨긴 묶음 ${FOLDERS.hiddenRoots.length}개</button>` : '')
+    + (mode === 'debate' ? `<div class="gap"></div><button type="button" class="quiet ${cwdValue === '' ? 'on' : ''}" data-pick="">폴더 없이</button>` : '');
+  let html = '', shown = [], az = '', colsMode = false;
+  if (fq) {
+    // 거르기: 숨기지 않은 묶음 전체에서, 묶음별 가나다순 그대로
+    const q = fq.toLowerCase();
+    for (const g of groups.filter(g => !FOLDERS.hiddenRoots.includes(g.path))) {
+      const hits = g.folders.filter(f => f.name.toLowerCase().includes(q) && !FOLDERS.hidden.includes(f.path));
+      if (hits.length) { html += `<div class="fsec">${esc(g.name)} <span class="cnt">${hits.length}</span></div><div class="frows">${hits.map(f => frow(f)).join('')}</div>`; shown.push(...hits); }
+    }
+    html ||= '<div class="fempty">맞는 폴더가 없습니다.</div>';
+  } else if (fView === '@fav') {
+    shown = FOLDERS.favorites;
+    html = `<div class="fsec">즐겨찾기 <span class="cnt">${shown.length}</span></div><div class="frows">${shown.map(f => frow(f, { sub: groupOf(f.path).split('/').pop(), hideBtn: false })).join('')}</div>`
+      + (shown.length ? '' : '<div class="fempty">폴더 줄의 ★를 누르면 여기에 모입니다.</div>');
+  } else if (fView === '@recent') {
+    shown = FOLDERS.recent;
+    html = `<div class="fsec">최근 작업 <span class="cnt">${shown.length}</span></div><div class="frows">${shown.map(f => frow(f, { sub: `${groupOf(f.path).split('/').pop()} · ${ago(f.at)}`, hideBtn: false })).join('')}</div>`
+      + (shown.length ? '' : '<div class="fempty">아직 작업 폴더를 고른 방이 없습니다.</div>');
+  } else if (rootOf(fView)) {
+    // 열 보기: 묶음부터 지금 단계까지 칸을 하나씩. 각 칸은 그 폴더의 바로 아래를 가나다순으로
+    const root = rootOf(fView);
+    const chain = [root.path, ...fView.slice(root.path.length + 1).split('/').filter(Boolean).map((_, i, a) => root.path + '/' + a.slice(0, i + 1).join('/'))];
+    const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+    // 숫자는 #, 한글은 초성, 영어는 대문자
+    const first = ch => /\d/.test(ch) ? '#' : /[가-힣]/.test(ch) ? CHO[Math.floor((ch.charCodeAt(0) - 0xac00) / 588)] : ch.toUpperCase();
+    const cols = chain.map((path, ci) => {
+      const folders = path === root.path ? root.folders : CHILDREN[path];
+      const name = path.split('/').pop();
+      if (!folders) {
+        fetch(`/api/folders/children?path=${encodeURIComponent(path)}`).then(r => r.json()).catch(() => []).then(l => { CHILDREN[path] = Array.isArray(l) ? l : []; renderPicker(); });
+        return `<div class="fcol"><div class="fsec">${esc(name)}</div><div class="fempty">불러오는 중…</div></div>`;
+      }
+      const vis = folders.filter(f => !FOLDERS.hidden.includes(f.path)), hid = folders.filter(f => FOLDERS.hidden.includes(f.path));
+      const off = ci === 0 && FOLDERS.hiddenRoots.includes(root.path);
+      const letters = new Set(), last = ci === chain.length - 1;
+      // 글자는 그 글자로 시작하는 첫 줄의 왼쪽 여백에. A–Z 이동은 칸이 하나일 때만
+      const rows = vis.map((f, i) => { const ch = first(f.name[0]), isFirst = i === 0 || first(vis[i - 1].name[0]) !== ch; if (isFirst) letters.add(ch);
+        return frow(f, { lt: { ch: isFirst ? ch : '', id: isFirst && chain.length === 1 ? `fl-${ch}` : '' }, open: true, onPath: chain[ci + 1] === f.path }); }).join('');
+      const openHid = showHid[path] || tidy;
+      if (chain.length === 1 && vis.length > 12) az = [...(letters.has('#') ? ['#'] : []), ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...[...CHO].filter(c => letters.has(c))].map(L => `<button type="button" data-az="${L}" ${letters.has(L) ? '' : 'disabled'}>${L}</button>`).join('');
+      if (last) shown = openHid ? folders : vis;
+      return `<div class="fcol"${chain.length === 1 ? ' style="padding-right:28px"' : ''}><div class="fsec">${esc(name)} <span class="cnt">${vis.length}</span><span class="sp"></span>${ci === 0 && tidy ? `<button type="button" data-hideroot="${esc(root.path)}">${off ? '묶음 보이기' : '묶음 통째로 숨기기'}</button>` : ''}</div><div class="frows">${rows || '<div class="fempty">하위 폴더가 없습니다.</div>'}</div>`
+        + (hid.length ? `<button type="button" class="hidbtn" data-showhid="${esc(path)}">${openHid ? '▾' : '▸'} 숨긴 폴더 ${hid.length}개</button>${openHid ? `<div class="frows">${hid.map(f => frow(f, { open: true })).join('')}</div>` : ''}` : '') + '</div>';
+    });
+    // 경로 줄: 폰에서는 칸이 하나만 보여서 여기로 돌아온다. ‹ = 한 단계 위
+    // 폰에서는 칸이 하나뿐이라 묶음 단계에서도 '홈'으로 돌아갈 줄이 필요하다 (PC는 두 단계부터)
+    const crumbs = `<div class="fcrumbs ${chain.length > 1 ? '' : 'solo'}"><button type="button" data-view="${esc(chain.at(-2) ?? '')}" ${chain.length > 1 ? '' : 'data-home'} title="위로">‹</button><button type="button" class="home" data-home>홈</button><span class="sl">›</span>${chain.map((p, i) => `${i ? '<span class="sl">›</span>' : ''}${i === chain.length - 1 ? `<span class="cur">${esc(p.split('/').pop())}</span>` : `<button type="button" data-view="${esc(p)}">${esc(p.split('/').pop())}</button>`}`).join('')}</div>`;
+    html = `${crumbs}<div class="fcols">${cols.join('')}</div>`;
+    colsMode = true;
+  } else html = '<div class="fempty">폴더가 없습니다.</div>';
+  // 다시 그려도 스크롤 위치를 지킨다 (칸마다). 새 칸이 생기면 오른쪽 끝이 보이게
+  if (!colsMode) html = `<div class="fcrumbs phone-only"><button type="button" data-home>‹ 홈</button></div>` + html;
+  $('#cwdWrap').classList.toggle('home', fHome && !fq);
+  const list = $('#fList'), top = list.scrollTop, colTops = [...list.querySelectorAll('.fcol')].map(c => c.scrollTop), nCols = colTops.length;
+  list.classList.toggle('cols', colsMode);
+  list.innerHTML = html;
+  list.scrollTop = top;
+  list.querySelectorAll('.fcol').forEach((c, i) => { if (colTops[i] !== undefined) c.scrollTop = colTops[i]; });
+  const fc = list.querySelector('.fcols'); if (fc && fc.children.length > nCols) fc.scrollLeft = fc.scrollWidth;
+  $('#fAz').innerHTML = az;
+  $('#fFoot').innerHTML = tidy ? `눈 아이콘으로 숨기거나 다시 보이게 합니다. 어느 기기에서 열어도 같습니다. (숨긴 폴더 ${FOLDERS.hidden.length}개 · 숨긴 묶음 ${FOLDERS.hiddenRoots.length}개)`
+    : `${fSel ? `<b>${esc(fSel)}</b>` : '폴더를 고르세요'}<span class="sp"></span><button type="button" class="btn go" data-choose ${fSel ? '' : 'disabled'}>이 폴더 고르기</button>`;
+  wantDirty(shown);
+}
+function setCwd(p) { cwdValue = p; syncCwd(); renderSeats(); }
+const syncCwd = () => { $('#cwdBtn').innerHTML = `${ICON_FOLDER}${cwdValue ? esc(cwdValue.split('/').pop()) : mode === 'solo' ? '폴더를 고르세요' : '작업 폴더'}${ICON_DOWN}`; $('#cwdBtn').title = cwdValue || '폴더 없이 (프로젝트 파일을 읽지 않습니다)'; };
+$('#cwdQ').oninput = e => { fq = e.target.value.trim(); $('#fList').scrollTop = 0; renderPicker(); };
+// Enter = 거른 결과의 첫 폴더
+const chooseFolder = p => { if (mode === 'solo' && !p) return; setCwd(p); $('#cwdDlg').close(); };
+$('#cwdQ').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const r = $('#fList [data-sel]'); if (r) chooseFolder(r.dataset.sel); } };
+// 두 번 누르면 바로 고른다
+$('#cwdWrap').addEventListener('dblclick', e => { const r = e.target.closest('[data-sel]'); if (r && !e.target.closest('button')) chooseFolder(r.dataset.sel); });
+// 폴더 버튼 → 화면 가운데 창. 열 때마다 목록을 새로 읽는다
+$('#cwdBtn').onclick = () => {
+  fq = ''; $('#cwdQ').value = ''; tidy = false; CHILDREN = {}; fSel = cwdValue; fView = startView(); fHome = !cwdValue;
+  $('#cwdDlg').showModal(); renderPicker(); loadFolders();
+};
+$('#cwdClose').onclick = () => $('#cwdDlg').close();
+// 창 바깥(배경)을 누르면 닫는다
+$('#cwdDlg').addEventListener('click', e => { if (e.target === $('#cwdDlg')) $('#cwdDlg').close(); });
+$('#tidyBtn').onclick = () => { tidy = !tidy; renderPicker(); };
+$('#cwdWrap').onclick = e => {
+  const b = e.target.closest('[data-fav],[data-hide],[data-hideroot],[data-showhid],[data-home],[data-view],[data-tidy],[data-az],[data-choose],[data-pick],[data-sel]'); if (!b) return;
+  const d = b.dataset;
+  const toggle = (list, v) => list.includes(v) ? list.filter(x => x !== v) : [...list, v];
+  if (d.fav) {
+    const info = FOLDERS.favorites.find(f => f.path === d.fav);
+    FOLDERS.favorites = info ? FOLDERS.favorites.filter(f => f !== info)
+      : [...FOLDERS.favorites, [...FOLDERS.groups.flatMap(g => g.folders), ...Object.values(CHILDREN).flat(), ...FOLDERS.recent].find(f => f.path === d.fav)].filter(Boolean);
+    savePrefs();
+  }
+  else if (d.hide) { FOLDERS.hidden = toggle(FOLDERS.hidden, d.hide); savePrefs(); }
+  else if (d.hideroot) { FOLDERS.hiddenRoots = toggle(FOLDERS.hiddenRoots, d.hideroot); savePrefs(); }
+  else if (d.showhid) showHid[d.showhid] = !showHid[d.showhid];
+  else if ('home' in d) fHome = true;
+  else if (d.view) { fView = d.view; fHome = false; fq = ''; $('#cwdQ').value = ''; $('#fList').scrollTop = 0; }
+  else if ('tidy' in d) tidy = true;
+  else if (d.az) { const el = document.getElementById(`fl-${d.az}`), col = el?.closest('.fcol'); if (el && col) col.scrollTop = el.offsetTop - 34; return; }
+  else if ('choose' in d) { if (fSel) chooseFolder(fSel); return; }
+  else if (d.pick !== undefined) { chooseFolder(d.pick); return; }
+  // 줄을 누르면 선택. 하위 폴더가 있으면 오른쪽에 칸을 연다
+  else if (d.sel !== undefined) { fSel = d.sel; if ('open' in d) fView = d.sel; else if (rootOf(fView) && !fq) fView = groupOf(d.sel); } // 하위 폴더 없는 줄이면 그보다 깊은 칸은 닫는다
+  renderPicker();
+};
+
 $('#newForm').onsubmit = async e => {
   e.preventDefault();
   const f = new FormData(e.target);
-  const body = { title: f.get('title'), text: f.get('text'), first: f.get('first'), maxRounds: f.get('maxRounds'), cwd: f.get('cwd'), lang: f.get('lang') };
+  const body = { title: f.get('title'), text: f.get('text'), mode, seats, cwd: cwdValue, lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
   $('#create').disabled = true;
   const r = await (await fetch('/api/rooms', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body) })).json();
   $('#create').disabled = false;
   if (r.error) { $('#newErr').textContent = r.error; return; }
-  $('#newDlg').close(); e.target.reset();
+  e.target.reset();
   open(r.id);
 };
 

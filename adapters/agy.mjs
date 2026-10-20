@@ -1,5 +1,5 @@
 // Antigravity CLI 어댑터: `agy -p --output-format json`. 세션은 --conversation <id>로 이어간다.
-// 프롬프트는 -p 인자로만 받는다 (stdin 불가). --mode plan = 파일 수정 불가.
+// 프롬프트는 -p 인자로만 받는다 (stdin 불가). --mode plan = 파일 수정 불가, accept-edits = 수정 허용(1:1 작업 방).
 import { run } from './_spawn.mjs';
 
 export default {
@@ -8,8 +8,8 @@ export default {
     const { out } = await run(this.bin, ['models'], { timeoutMs: 60000 });
     return out.split('\n').filter(l => l.includes('\t')).map(l => { const [id, name] = l.split('\t'); return { id: id.trim(), name: name.trim() }; });
   },
-  async turn({ prompt, sessionId, cwd, model, timeoutMs }) {
-    const args = ['--output-format', 'json', '--mode', 'plan'];
+  async turn({ prompt, sessionId, cwd, model, timeoutMs, write }) {
+    const args = ['--output-format', 'json', '--mode', write ? 'accept-edits' : 'plan'];
     if (sessionId) args.push('--conversation', sessionId);
     if (model) args.push('--model', model);
     args.push('-p', prompt);
