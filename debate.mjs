@@ -23,7 +23,7 @@ import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
-  applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf,
+  applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, relabel,
 } from './lib/room.mjs';
 
 // ---------- 인자 ----------
@@ -361,7 +361,7 @@ try {
         if (aborted) break;
         // 손님이 실패하면 퇴장 처리하고 계속, 고정 멤버가 실패하면 이번 토론 중단
         if (!me.base) {
-          members.splice(members.indexOf(me), 1); nextIdx--;
+          members.splice(members.indexOf(me), 1); nextIdx--; relabel(members);
           delete state.votes[me.id];
           add({ kind: 'system', event: 'leave', who: me.id, text: `${me.label} 님이 오류로 나갔습니다. (${e.message.slice(0, 200)})` });
           save();
