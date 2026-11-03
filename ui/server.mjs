@@ -7,13 +7,13 @@
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, renameSync, rmSync, existsSync, openSync, closeSync, watchFile, unwatchFile } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, applyControl,
-  postToInbox, postControl, hasInbox, lockHolder, acquireLock, releaseLock,
+  postToInbox, postControl, hasInbox, lockHolder, acquireLock, releaseLock, hasTask, postTask, docTarget,
 } from '../lib/room.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -38,9 +38,9 @@ function ensureRunner(id) {
   closeSync(err);
   child.unref();
 }
-// 토론 프로세스가 끝나는 순간 들어온 메시지가 남지 않게 주기적으로 확인
+// 토론 프로세스가 끝나는 순간 들어온 메시지·작업이 남지 않게 주기적으로 확인
 setInterval(() => {
-  for (const id of readdirSync(ROOT)) if (isRoom(dirOf(id)) && hasInbox(dirOf(id))) ensureRunner(id);
+  for (const id of readdirSync(ROOT)) if (isRoom(dirOf(id)) && (hasInbox(dirOf(id)) || hasTask(dirOf(id)))) ensureRunner(id);
 }, 2000);
 
 // 삭제한 방은 휴지통(~/.ai-debate/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 ~/.ai-debate로 옮기면 복구.
@@ -209,7 +209,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 201, { id });
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|message|stop|join|leave|delete|model)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|message|stop|join|leave|delete|model|summary|doc|work)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: '방이 없습니다.' });
@@ -219,7 +219,7 @@ const server = http.createServer(async (req, res) => {
       const files = [join(dir, 'history.jsonl'), join(dir, 'state.json')];
       const send = () => {
         const st = loadState(dir);
-        res.write(`data: ${JSON.stringify({ state: publicState(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running' })}\n\n`);
+        res.write(`data: ${JSON.stringify({ state: publicState(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), cwd: st && tilde(st.cwd), noCwd: !!st && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();
@@ -265,6 +265,54 @@ const server = http.createServer(async (req, res) => {
         finally { releaseLock(dir); }
       }
       return json(res, 200, { ok: true });
+    }
+    // 결론 정리 요청. writer = 정리할 참가자 ID (없으면 결론을 제안한 사람), dest = 저장할 작업 폴더 (작업 폴더 없이 한 토론만)
+    if (req.method === 'POST' && action === 'summary') {
+      const b = await readBody(req);
+      const st = loadState(dir);
+      if (st.mode === 'solo') return json(res, 400, { error: '1:1 작업 방에는 정리할 결론이 없습니다.' });
+      if (lockHolder(dir) || hasTask(dir)) return json(res, 400, { error: '진행 중인 일이 끝난 뒤에 정리할 수 있습니다.' });
+      if (!docTarget(loadHistory(dir))) return json(res, 400, { error: '정리할 결론이 없습니다.' });
+      if (b.writer && !st.members.some(m => m.id === b.writer)) return json(res, 400, { error: `참가자가 아닙니다: ${b.writer}` });
+      let dest = null;
+      if (b.dest) { try { dest = checkCwd(b.dest); } catch (e) { return json(res, 400, { error: e.message }); } }
+      else if (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) return json(res, 400, { error: '작업 폴더 없이 한 토론이라 저장할 폴더를 골라야 합니다.' });
+      postTask(dir, { op: 'doc', writer: b.writer || null, dest });
+      ensureRunner(id);
+      return json(res, 200, { ok: true });
+    }
+    // 정리한 문서 보기. 기록에 남은 문서만 (아무 경로나 읽지 않게)
+    const docOf = ts => loadHistory(dir).find(e => e.kind === 'doc' && e.ts === Number(ts));
+    if (req.method === 'GET' && action === 'doc') {
+      const d = docOf(url.searchParams.get('ts'));
+      if (!d) return json(res, 404, { error: '문서가 없습니다.' });
+      try { return json(res, 200, { name: d.name, path: tilde(d.path), text: readFileSync(d.path, 'utf8') }); }
+      catch { return json(res, 404, { error: `파일이 없습니다. 옮겼거나 지웠습니다: ${tilde(d.path)}` }); }
+    }
+    // 이 문서로 작업: 정리한 참가자와 1:1 작업 방을 만들고 문서대로 하라고 보낸다.
+    // 같은 폴더에서 토론했고 CLI가 세션을 가를 수 있으면(Claude) 토론 세션을 갈라서 이어 간다 → 문서에 없는 맥락까지 안고 작업한다.
+    // 아니면 새 세션이 문서를 읽고 시작한다 (Claude 세션은 폴더별로 저장돼서 다른 폴더에서는 이어 갈 수 없다)
+    if (req.method === 'POST' && action === 'work') {
+      const b = await readBody(req);
+      const d = docOf(b.ts);
+      if (!d) return json(res, 404, { error: '문서가 없습니다.' });
+      if (!existsSync(d.path)) return json(res, 400, { error: `파일이 없습니다. 옮겼거나 지웠습니다: ${tilde(d.path)}` });
+      const st = loadState(dir);
+      const src = st.members.find(m => m.id === d.id);
+      const cli = src?.cli ?? d.cli ?? d.id.replace(/-\d+$/, '');
+      if (!adapters[cli]) return json(res, 400, { error: `알 수 없는 참가자: ${cli}` });
+      const title = `${d.title} 작업`;
+      const nid = newRoomId(title);
+      try { createRoom(dirOf(nid), { title, with: src?.model ? `${cli}:${src.model}` : cli, mode: 'solo', cwd: d.cwd }); }
+      catch (e) { return json(res, 400, { error: e.message }); }
+      const inherit = !!(src?.sessionId && adapters[cli].canFork && resolve(st.cwd) === resolve(d.cwd));
+      const ns = loadState(dirOf(nid));
+      ns.from = { room: id, doc: d.ts };
+      if (inherit) Object.assign(ns.members[0], { sessionId: src.sessionId, fork: true });
+      saveState(dirOf(nid), ns);
+      postToInbox(dirOf(nid), `${relative(d.cwd, d.path)} 대로 작업해줘.`);
+      ensureRunner(nid);
+      return json(res, 201, { id: nid, inherit });
     }
     if (req.method === 'POST' && action === 'delete') {
       try { await trashRoom(id); return json(res, 200, { ok: true }); }

@@ -326,6 +326,27 @@
   .actions .btn.ghost { border:0; background:none; color:var(--muted); }
   .actions .btn.ghost:hover { color:var(--text); background:var(--hover); }
   .err-text { color:#b91c1c; font-size:13px; }
+  /* 결론 정리: 파일을 보낸 메시지 모양 */
+  .file { margin-top:4px; border:1px solid var(--line); border-radius:8px; overflow:hidden; max-width:440px; background:#fff; }
+  .file .top { display:flex; gap:10px; align-items:center; padding:10px 12px; }
+  .file .ico { width:36px; height:40px; min-width:36px; border-radius:4px; background:#eef2ff; color:var(--accent); display:grid; place-items:center; font-size:11px; font-weight:800; }
+  .file .fx { min-width:0; }
+  .file .fn { font-weight:700; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .file .fp { font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .file .pv { padding:8px 12px; border-top:1px solid var(--line); font-size:13px; color:#3f3f46; background:#fafafa; }
+  .file .pv ul { margin:2px 0 0; padding-left:18px; }
+  .file .fa { display:flex; gap:6px; padding:8px 12px; border-top:1px solid var(--line); }
+  .file select.btn { padding-right:6px; }
+  .doing { display:flex; align-items:center; gap:6px; padding:4px 20px 4px 64px; font-size:13px; color:var(--muted); }
+  .doing.next { opacity:.5; }
+  .doing .av { width:20px; height:20px; min-width:20px; border-radius:5px; font-size:10px; }
+  #docDlg { border:0; border-radius:14px; padding:0; width:min(760px, calc(100vw - 32px)); height:min(84dvh, 900px); color:var(--text); box-shadow:0 24px 60px rgba(15,23,42,.16), 0 0 0 1px rgba(15,23,42,.06); }
+  #docDlg[open] { display:flex; flex-direction:column; }
+  #docDlg::backdrop { background:rgba(15,23,42,.16); }
+  #docDlg .fhead b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #docPath { padding:0 16px 8px; margin-top:-6px; font-size:12px; color:var(--muted); overflow-wrap:anywhere; border-bottom:1px solid var(--line); }
+  #docDlg .fhead:has(+ #docPath) { border-bottom:0; }
+  #docBody { flex:1; padding:14px 18px 18px; overflow:auto; }
 
   @media (max-width:900px) { #people.open { position:fixed; inset:0 0 0 auto; background:#fff; z-index:5; box-shadow:-6px 0 20px rgba(0,0,0,.12); } }
   @media (max-width:720px) {
@@ -430,6 +451,12 @@
   </div>
 </dialog>
 
+<dialog id="docDlg">
+  <div class="fhead"><b id="docName"></b><button type="button" id="docClose">닫기</button></div>
+  <div id="docPath"></div>
+  <div class="text" id="docBody"></div>
+</dialog>
+
 <script>
 const $ = s => document.querySelector(s);
 const COLORS = { claude:'#d97706', codex:'#059669', glm:'#0284c7', agy:'#7c3aed', opencode:'#475569', cursor:'#db2777', me:'#4a5568' };
@@ -509,7 +536,66 @@ function debateUsage(history, i) {
   return ai.length ? `<div class="tally">이번 토론 토큰 · ${usageText(sumUsage(ai))}</div>` : '';
 }
 
-function renderRoom({ state, history }) {
+// ---------- 결론 정리 ----------
+// 마지막 토론의 결론 아래에 "정리" 카드. 정리하는 동안은 누가 쓰고 누가 검토하는지, 끝나면 파일 메시지(docCard)가 올라온다
+let docWriter = {}, docAsked = {};
+// lib/room.mjs docTarget과 같은 조건
+function docTarget(history) {
+  const i = history.findLastIndex(e => e.kind === 'end');
+  if (i < 0 || !history[i].proposal || history.slice(i + 1).some(e => e.kind === 'user' || e.kind === 'doc')) return null;
+  return history[i];
+}
+function docOffer({ state, history, running, pendingTask, cwd, noCwd }) {
+  if (!docTarget(history)) return '';
+  const ms = state.members;
+  const t = running && state.task;
+  if (t) {
+    const w = ms.find(m => m.id === t.writer), r = ms.find(m => m.id === t.reviewer);
+    return `<div class="doing">${av(t.writer, w?.label)}${esc(w?.label)} 님이 ${t.step === 'write' ? '결론을 정리하는 중…' : '정리했습니다'}</div>`
+      + (r ? `<div class="doing ${t.step === 'write' ? 'next' : ''}">${av(t.reviewer, r.label)}${t.step === 'write' ? `다음: ${esc(r.label)} 님이 검토` : `${esc(r.label)} 님이 검토하는 중…`}</div>` : '');
+  }
+  const w = ms.find(m => m.id === docWriter[current]) ?? ms.find(m => m.id === state.proposal?.by) ?? ms[0];
+  const r = ms[(ms.indexOf(w) + 1) % ms.length];
+  const busy = pendingTask || running || docAsked[current] === history.length;
+  return `<div class="m"><div class="gut">${av(w.id, w.label)}</div><div class="body"><div class="head"><span class="name">${esc(w.label)}</span><span class="time">정리${r !== w ? ` · 검토는 ${esc(r.label)}` : ''}</span></div>
+    <div class="file"><div class="top"><div class="ico">MD</div><div class="fx"><div class="fn">결론을 문서로 정리</div><div class="fp">${noCwd ? '작업 폴더 없이 한 토론 · 저장할 폴더를 고르세요' : `${esc(cwd)}/docs/debate/ 에 저장`}</div></div></div>
+    <div class="fa"><button type="button" class="btn sm" data-doc="go" ${busy ? 'disabled' : ''}>${pendingTask || docAsked[current] === history.length ? '요청함…' : noCwd ? '폴더 골라서 정리' : '정리'}</button>
+    <select class="btn ghost sm" data-doc="writer" title="정리할 AI" ${busy ? 'disabled' : ''}>${ms.map(m => `<option value="${esc(m.id)}" ${m === w ? 'selected' : ''}>정리: ${esc(m.label)}</option>`).join('')}</select></div></div></div></div>`;
+}
+function docCard(e) {
+  const n = e.todos?.length ?? 0;
+  return `<div class="file"><div class="top"><div class="ico">MD</div><div class="fx"><div class="fn">${esc(e.name)}</div><div class="fp" title="${esc(e.where)}">${esc(e.where)} · 정리 ${esc(e.label)}${e.reviewer ? ` · 검토 ${esc(e.reviewer.label)}` : ''}</div></div></div>`
+    + (n ? `<div class="pv"><b>할 일 ${n}개</b><ul>${e.todos.slice(0, 5).map(t => `<li>${esc(t)}</li>`).join('')}</ul>${n > 5 ? `외 ${n - 5}개` : ''}</div>` : '')
+    + `<div class="fa"><button type="button" class="btn sm" data-doc="work" data-ts="${e.ts}">이 문서로 작업</button><button type="button" class="btn ghost sm" data-doc="open" data-ts="${e.ts}">열기</button></div></div>`;
+}
+async function askDoc(dest) {
+  const n = lastView.history.length;
+  docAsked[current] = n; applyView(lastView);
+  const r = await post('summary', { writer: docWriter[current], dest });
+  if (r.error) { delete docAsked[current]; applyView(lastView); $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }
+}
+$('#log').addEventListener('change', e => { const s = e.target.closest('[data-doc="writer"]'); if (s) { docWriter[current] = s.value; applyView(lastView); } });
+$('#log').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-doc]'); if (!b || b.disabled) return;
+  const act = b.dataset.doc;
+  if (act === 'go') { if (lastView.noCwd) openPicker(askDoc); else askDoc(); }
+  else if (act === 'open') {
+    const r = await (await fetch(`/api/rooms/${encodeURIComponent(current)}/doc?ts=${b.dataset.ts}`)).json();
+    if (r.error) return $('#log').insertAdjacentHTML('beforeend', sys(r.error));
+    $('#docName').textContent = r.name; $('#docPath').textContent = r.path; $('#docBody').innerHTML = md(r.text);
+    $('#docDlg').showModal(); $('#docBody').scrollTop = 0;
+  } else if (act === 'work') {
+    b.disabled = true; b.textContent = '방 만드는 중…';
+    const r = await post('work', { ts: Number(b.dataset.ts) });
+    if (r.error) { b.disabled = false; b.textContent = '이 문서로 작업'; return $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }
+    open(r.id);
+  }
+});
+$('#docClose').onclick = () => $('#docDlg').close();
+$('#docDlg').addEventListener('click', e => { if (e.target === $('#docDlg')) $('#docDlg').close(); });
+
+function renderRoom(view) {
+  const { state, history } = view;
   const html = [];
   for (let i = 0; i < history.length; i++) {
     const e = history[i], prev = history[i - 1];
@@ -520,6 +606,8 @@ function renderRoom({ state, history }) {
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
       html.push(msg({ id:e.id, label:e.label, model:e.usage?.model ?? member?.model, ts:e.ts, html:bodyHtml(e.text, e.proposal), vote:e.vote, cont, title:`턴 ${e.turn} · ${e.took}초${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+    } else if (e.kind === 'doc') {
+      html.push(msg({ id:e.id, label:e.label, model:e.usage?.model, ts:e.ts, html:docCard(e), cont:false, title: e.usage ? usageText(e.usage) : '' }));
     } else if (e.kind === 'end' && e.proposal) {
       const ok = e.status === 'consensus';
       html.push(`${sys(e.text, 'end')}<div class="att ${ok ? 'ok' : 'open'}"><div class="ah">${ok ? `✅ 결론 · ${esc(e.proposal.name)}` : `⚠️ 합의 못 함 · 마지막 ${esc(e.proposal.name)}`}</div>
@@ -528,6 +616,7 @@ function renderRoom({ state, history }) {
       html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.kind === 'end' ? 'end' : ''));
     }
   }
+  if (html.length && state.mode !== 'solo') html.push(docOffer(view));
   return html.join('') || `<div class="placeholder">${state.mode === 'solo' ? `메시지를 보내면 ${esc(state.members[0]?.label)}가 작업을 시작합니다` : '메시지를 보내면 토론이 시작됩니다'}</div>`;
 }
 
@@ -552,18 +641,21 @@ function renderPeople(state, history = []) {
   $('#peopleBtn .cnt').textContent = members.length;
 }
 
-let curState = null;
-function applyView({ state, history, running }) {
-  curState = state;
+let curState = null, lastView = null;
+function applyView(view) {
+  const { state, history, running } = view;
+  curState = state; lastView = view;
   const title = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || '새 채널';
   $('#title').innerHTML = `<span class="hash">#</span>${esc(title)}`;
-  $('#typing').textContent = running ? (state.speaking ? `${labelOf(state.speaking)} 님이 ${state.mode === 'solo' ? '작업' : '입력'} 중…` : state.mode === 'solo' ? '작업 중' : '토론 중') : '';
+  $('#typing').textContent = !running ? ''
+    : state.task && state.speaking ? `${labelOf(state.speaking)} 님이 ${state.task.step === 'write' ? '결론을 정리하는' : '문서를 검토하는'} 중…`
+    : state.speaking ? `${labelOf(state.speaking)} 님이 ${state.mode === 'solo' ? '작업' : '입력'} 중…` : state.mode === 'solo' ? '작업 중' : '토론 중';
   $('#stop').hidden = !running;
   input.disabled = false;
   input.placeholder = `#${title}에 메시지 보내기`;
   syncSend();
   const log = $('#log');
-  log.innerHTML = renderRoom({ state, history });
+  log.innerHTML = renderRoom(view);
   if (autoscroll) log.scrollTop = log.scrollHeight;
   renderPeople(state, history);
 }
@@ -855,7 +947,7 @@ function renderPicker() {
     <button type="button" class="${fView === '@recent' ? 'on' : ''}" data-view="@recent">최근 작업<small>${FOLDERS.recent.length}</small></button><div class="gap"></div>`
     + groups.map(g => `<button type="button" class="${fView === g.path || fView.startsWith(g.path + '/') ? 'on' : ''} ${FOLDERS.hiddenRoots.includes(g.path) ? 'off' : ''}" data-view="${esc(g.path)}">${esc(g.name)}<small>${shownCount(g)}</small></button>`).join('')
     + (!tidy && FOLDERS.hiddenRoots.length ? `<div class="gap"></div><button type="button" class="quiet" data-tidy>숨긴 묶음 ${FOLDERS.hiddenRoots.length}개</button>` : '')
-    + (mode === 'debate' ? `<div class="gap"></div><button type="button" class="quiet ${cwdValue === '' ? 'on' : ''}" data-pick="">폴더 없이</button>` : '');
+    + (mode === 'debate' && !pickFor ? `<div class="gap"></div><button type="button" class="quiet ${cwdValue === '' ? 'on' : ''}" data-pick="">폴더 없이</button>` : '');
   let html = '', shown = [], az = '', colsMode = false;
   if (fq) {
     // 거르기: 숨기지 않은 묶음 전체에서, 묶음별 가나다순 그대로
@@ -923,16 +1015,25 @@ function setCwd(p) { cwdValue = p; syncCwd(); renderSeats(); }
 const syncCwd = () => { $('#cwdBtn').innerHTML = `${ICON_FOLDER}${cwdValue ? esc(cwdValue.split('/').pop()) : mode === 'solo' ? '폴더를 고르세요' : '작업 폴더'}${ICON_DOWN}`; $('#cwdBtn').title = cwdValue || '폴더 없이 (프로젝트 파일을 읽지 않습니다)'; };
 $('#cwdQ').oninput = e => { fq = e.target.value.trim(); $('#fList').scrollTop = 0; renderPicker(); };
 // Enter = 거른 결과의 첫 폴더
-const chooseFolder = p => { if (mode === 'solo' && !p) return; setCwd(p); $('#cwdDlg').close(); };
+const chooseFolder = p => {
+  if (pickFor) { if (!p) return; const f = pickFor; $('#cwdDlg').close(); f(p); return; }
+  if (mode === 'solo' && !p) return; setCwd(p); $('#cwdDlg').close();
+};
 $('#cwdQ').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const r = $('#fList [data-sel]'); if (r) chooseFolder(r.dataset.sel); } };
 // 두 번 누르면 바로 고른다
 $('#cwdWrap').addEventListener('dblclick', e => { const r = e.target.closest('[data-sel]'); if (r && !e.target.closest('button')) chooseFolder(r.dataset.sel); });
 // 폴더 버튼 → 화면 가운데 창. 열 때마다 목록을 새로 읽는다
-$('#cwdBtn').onclick = () => {
-  fq = ''; $('#cwdQ').value = ''; tidy = false; CHILDREN = {}; fSel = cwdValue; fView = startView(); fHome = !cwdValue;
+// pickFor = 새 채널의 작업 폴더가 아니라 다른 데 쓸 폴더를 고를 때 (결론 문서를 저장할 폴더). 고르면 이 함수로 넘긴다
+let pickFor = null;
+function openPicker(cb = null) {
+  pickFor = cb;
+  $('#cwdWrap .fhead b').textContent = cb ? '문서를 저장할 폴더' : '작업 폴더';
+  fq = ''; $('#cwdQ').value = ''; tidy = false; CHILDREN = {}; fSel = cb ? '' : cwdValue; fView = startView(); fHome = cb ? true : !cwdValue;
   $('#cwdDlg').showModal(); renderPicker(); loadFolders();
-};
+}
+$('#cwdBtn').onclick = () => openPicker();
 $('#cwdClose').onclick = () => $('#cwdDlg').close();
+$('#cwdDlg').addEventListener('close', () => { pickFor = null; });
 // 창 바깥(배경)을 누르면 닫는다
 $('#cwdDlg').addEventListener('click', e => { if (e.target === $('#cwdDlg')) $('#cwdDlg').close(); });
 $('#tidyBtn').onclick = () => { tidy = !tidy; renderPicker(); };

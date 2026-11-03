@@ -15,15 +15,18 @@
 // 진행 중 사용자 메시지: <방>/inbox/ 에 .txt. 다음 턴 전에 반영. (웹 UI가 이 파일들을 쓴다)
 // 종료: 참가자가 [제안]으로 결론 문안을 내면 번호가 붙고, 현재 참가자 전원이 최신 제안에 [찬성 N]하면 합의.
 //       아니면 --max-rounds 에서 멈추고 마지막 제안과 찬반 상태를 남긴다.
+// 결론 정리: <방>/task.json 에 {"op":"doc"} 이 있으면 사용자 메시지를 다 처리한 뒤 한 명이 결론을 문서로 쓰고 다른 한 명이 검토한다.
+//       문서는 작업 폴더의 docs/debate/ 에 저장하고 기록에 kind:'doc' 으로 남긴다.
 // 용어: 턴 = 한 명이 한 번 말하기, 라운드 = 모두가 한 번씩 말하기, 토론 = 메시지 하나를 두고 끝날 때까지.
 
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { homedir } from 'node:os';
 import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
-  applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, relabel,
+  applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, relabel, takeTask, docTarget,
 } from './lib/room.mjs';
 
 // ---------- 인자 ----------
@@ -239,6 +242,9 @@ ${state.lang === 'compact' ? '영어 압축 메모로, 200단어 이내로' : `$
 // 처음 말하는 참가자(세션 없음)는 브리핑과 대화(길면 요약)를, 이어 말하는 참가자는 자기 마지막 발언 이후 기록만 받는다
 async function buildPrompt(me, others) {
   if (solo) {
+    // 토론 세션을 이어받아 처음 말하는 경우: 토론 규칙 대신 1:1 작업 규칙을 알린다
+    if (me.sessionId && !history.some(e => e.kind === 'ai' && e.id === me.id))
+      return `[진행 요청] 토론은 끝났습니다. 지금부터는 토론이 아니라 1:1 작업입니다. 찬반이나 JSON 블록은 붙이지 마세요.\n\n${soloBriefing(me)}\n\n${history.map(fmtEntry).join('\n\n')}`;
     if (me.sessionId) return history.slice(history.findLastIndex(e => e.kind === 'ai' && e.id === me.id) + 1).map(fmtEntry).join('\n\n');
     return `${soloBriefing(me)}\n\n지금까지의 대화:\n\n${history.map(fmtEntry).join('\n\n')}`;
   }
@@ -272,7 +278,10 @@ async function speak(me, others) {
     if (aborted) throw new Error('중단됨');
     state.speaking = me.id; save();
     try {
-      return await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, write: solo });
+      // fork = 토론 방에서 넘겨받은 세션. 첫 차례에 갈라서 원래 방의 세션은 그대로 둔다
+      const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, write: solo, fork: me.fork });
+      delete me.fork;
+      return res;
     } catch (e) {
       if (aborted || e.timeout) throw e;
       if (attempt < RETRY_WAIT.length) {
@@ -308,6 +317,101 @@ async function soloTurn() {
   state.speaking = null; save();
 }
 
+// ---------- 결론 정리 ----------
+// 정리하는 사람이 자기 세션으로 문서를 쓰고, 다른 한 명이 검토해서 고친 전체 문서를 돌려준다. 파일은 이 스크립트가 쓴다
+// (토론 중인 CLI는 읽기 전용이라 직접 못 쓴다). 검토가 실패하면 초안을 그대로 저장한다.
+const tilde = p => p.startsWith(homedir() + '/') ? '~' + p.slice(homedir().length) : p;
+const sinceOwn = me => history.slice(history.findLastIndex(e => e.kind === 'ai' && e.id === me.id) + 1).map(fmtEntry).join('\n\n');
+// 답에서 문서만 꺼낸다: ```markdown 블록이 있으면 그 안, 없으면 JSON 블록을 뗀 본문
+// 문서 안에 코드 블록이 있을 수 있어서 마지막 ``` 까지를 블록으로 본다
+function docOf(raw) {
+  const m = raw.match(/```(?:markdown|md)\s*\n([\s\S]*)```/);
+  if (m) return { doc: m[1].trim(), note: (raw.slice(0, m.index) + raw.slice(m.index + m[0].length)).trim() };
+  const text = parseReply(raw).text;
+  const i = text.search(/^# /m);
+  return { doc: (i > 0 ? text.slice(i) : text).trim(), note: '' };
+}
+const todosOf = doc => {
+  const sec = doc.split(/^## /m).find(x => /^할 일/.test(x));
+  return sec ? sec.split('\n').slice(1).map(l => l.match(/^\s*[-*] (?:\[[ x]\] )?(.+)/)?.[1]?.trim()).filter(t => t && t !== '없음') : [];
+};
+async function writeDoc(task) {
+  const end = docTarget(history);
+  if (!end) return;
+  const writer = members.find(m => m.id === task.writer) ?? members.find(m => m.id === state.proposal?.by) ?? members[0];
+  const reviewer = members.find(m => m.id === task.reviewer && m !== writer) ?? members[(members.indexOf(writer) + 1) % members.length];
+  const dest = task.dest || state.cwd;
+  const ask = `[진행 요청] 이번 차례는 토론 발언이 아닙니다.
+방금 합의한 결론을 마크다운 문서로 정리하세요. 나중에 사용자와, 이 결론대로 작업할 AI가 읽습니다. 파일은 만들지 말고 문서 내용만 답하세요.
+
+결론 (${end.proposal.name}):
+${end.proposal.text}
+
+형식:
+# 짧은 제목
+## 질문
+사용자가 무엇을 물었는지
+## 결론
+위 결론 문안 그대로
+## 근거
+토론에서 나온 핵심 근거. 확인한 파일이 있으면 경로를 적으세요
+## 할 일
+- [ ] 이 결론대로 작업할 사람이 바로 할 수 있는 일, 한 줄에 하나. 할 일이 없으면 "- 없음"
+## 남은 쟁점
+합의하지 못했거나 나중에 정할 것. 없으면 이 절을 빼세요
+
+사용자 메시지가 쓰인 언어로 쓰고, JSON 블록은 붙이지 마세요.`;
+  const call = async (me, prompt) => {
+    state.speaking = me.id; state.task = { op: 'doc', writer: writer.id, reviewer: reviewer === writer ? null : reviewer.id, step: me === writer ? 'write' : 'review' }; save();
+    const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000 });
+    me.sessionId = res.sessionId;
+    return res;
+  };
+  state.status = 'running'; save();
+  try {
+    const w = await call(writer, `${sinceOwn(writer)}\n\n${ask}`);
+    let { doc } = docOf(w.text ?? '');
+    if (!doc) throw new Error('빈 문서');
+    let reviewed = null;
+    if (reviewer !== writer) {
+      try {
+        const r = await call(reviewer, `${sinceOwn(reviewer)}\n\n[진행 요청] 이번 차례는 토론 발언이 아닙니다.
+${writer.label} 님이 방금 합의한 결론을 문서로 정리했습니다. 토론 내용과 맞는지 검토하세요.
+- 틀리거나 빠진 곳이 있으면 고친 문서 전체를, 고칠 곳이 없으면 문서 전체를 그대로 \`\`\`markdown 블록 하나에 넣어 답하세요.
+- 블록 밖에는 무엇을 고쳤는지 한두 줄만 쓰세요 (고친 게 없으면 "고칠 곳 없음").
+- JSON 블록은 붙이지 마세요.
+
+${writer.label} 님의 초안:
+
+${doc}`);
+        const out = docOf(r.text ?? '');
+        if (out.doc.startsWith('#')) doc = out.doc;
+        reviewed = { id: reviewer.id, label: reviewer.label, note: out.note.slice(0, 300) };
+        add({ kind: 'system', event: 'review', id: reviewer.id, label: reviewer.label, usage: r.usage ?? null, text: `${reviewer.label} 님이 검토했습니다.${out.note ? ` ${out.note.slice(0, 300)}` : ''}` });
+      } catch (e) {
+        add({ kind: 'system', text: `${reviewer.label} 님의 검토가 실패해서 초안을 그대로 저장합니다. (${e.message.slice(0, 200)})` });
+      }
+    }
+    // 저장: <작업 폴더>/docs/debate/<날짜>-<제목>.md. 제목 줄 아래에 어느 토론에서 나왔는지 한 줄
+    const title = doc.match(/^# (.+)/m)?.[1].trim() || state.title || '결론';
+    const date = new Date().toLocaleDateString('sv');
+    const slug = title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'debate';
+    const folder = join(dest, 'docs', 'debate');
+    mkdirSync(folder, { recursive: true });
+    let name = `${date}-${slug}.md`;
+    for (let i = 2; existsSync(join(folder, name)); i++) name = `${date}-${slug}-${i}.md`;
+    const by = `> 토론 #${state.title || '대화방'} · ${end.proposal.name} · 정리 ${writer.label}${reviewed ? ` · 검토 ${reviewed.label}` : ''}`;
+    const body = /^# .+\n/.test(doc) ? doc.replace(/^(# .+\n)/, `$1\n${by}\n`) : `${by}\n\n${doc}`;
+    writeFileSync(join(folder, name), body.trimEnd() + '\n');
+    const path = join(folder, name);
+    add({ kind: 'doc', id: writer.id, cli: writer.cli, label: writer.label, reviewer: reviewed && { id: reviewed.id, label: reviewed.label }, title, name, path, where: tilde(folder), cwd: dest, todos: todosOf(doc), usage: w.usage ?? null, text: `${writer.label} 님이 결론을 문서로 정리했습니다: ${tilde(path)}` });
+  } catch (e) {
+    add({ kind: 'system', event: 'doc-error', text: `결론 정리 실패: ${e.message.slice(0, 300)}` });
+  } finally {
+    state.task = null; state.speaking = null; state.status = 'idle'; save();
+  }
+}
+
 function endRound(status, extra = '') {
   const text = status === 'consensus' ? `합의 도달 (${state.proposal.name})`
     : status === 'max-rounds' ? '최대 라운드 도달. 합의 없이 멈춤'
@@ -322,7 +426,12 @@ try {
   rounds: while (!aborted) {
     control();
     const msgs = drainInbox(dir);
-    if (!msgs.length) break;
+    if (!msgs.length) {
+      // 사용자 메시지를 다 처리했으면 쌓인 작업 (결론 정리)
+      const task = takeTask(dir);
+      if (task?.op === 'doc' && !solo) { await writeDoc(task); continue; }
+      break;
+    }
     for (const t of msgs) add({ kind: 'user', text: t });
     if (solo) {
       state.status = 'running'; save();
