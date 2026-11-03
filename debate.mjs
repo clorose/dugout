@@ -445,6 +445,7 @@ try {
 
     const maxRounds = state.maxRounds ?? 6;
     let rounds = 0, lapTurns = 0; // lapTurns = 이번 라운드에서 말한 횟수. 현재 인원만큼 말하면 한 라운드
+    let extraTurn = false; // 최대 라운드에서 제안자 표만 남았을 때 준 추가 차례 (토론마다 한 번)
     let nextIdx = Math.max(0, members.findIndex(m => m.id === state.first));
     while (!aborted) {
       control(i => { if (i < nextIdx) nextIdx--; });
@@ -452,10 +453,18 @@ try {
       if (more.length) {
         for (const t of more) add({ kind: 'user', text: t });
         resetVotes('사용자 메시지가 들어와서');
-        rounds = 0; lapTurns = 0; // 사용자가 더 말하면 라운드를 새로 센다
+        rounds = 0; lapTurns = 0; extraTurn = false; // 사용자가 더 말하면 라운드를 새로 센다
       }
       if (lapTurns >= members.length) { rounds++; lapTurns = 0; }
-      if (rounds >= maxRounds) { endRound('max-rounds'); break; }
+      // 최대 라운드에 닿았어도 나머지 전원이 찬성하고 제안자 표만 남았으면 제안자에게 한 번 더 차례를 준다
+      // (제안한 차례의 찬성은 세지 않아서, 다들 동의했는데 표 하나 때문에 합의 못 함으로 끝나지 않게)
+      if (rounds >= maxRounds) {
+        const p = state.proposal && members.find(m => m.id === state.proposal.by);
+        const onlyProposer = p && !state.votes[p.id] && members.every(m => m === p || state.votes[m.id] === 'agree');
+        if (!onlyProposer || extraTurn) { endRound('max-rounds'); break; }
+        extraTurn = true; nextIdx = members.indexOf(p);
+        add({ kind: 'system', event: 'extra', text: `최대 라운드에 닿았지만 ${p.label} 님의 표만 남아서 한 번 더 차례를 줍니다.` });
+      }
       if (nextIdx >= members.length) nextIdx = 0;
       const me = members[nextIdx++];
       const others = members.filter(p => p !== me);
