@@ -1,9 +1,12 @@
 // 공용: 자식 프로세스 실행. stdin으로 프롬프트를 넘기고 stdout/stderr를 모은다.
 import { spawn } from 'node:child_process';
 
-export function run(cmd, args, { cwd, stdin = '', timeoutMs, env } = {}) {
+// sandbox = 감싸서 실행할 명령 (격리된 참가자, lib/sandbox.mjs). 예: ['bwrap', ..., '--']
+export function run(cmd, args, { cwd, stdin = '', timeoutMs, env, sandbox } = {}) {
+  if (sandbox) { args = [...sandbox.slice(1), cmd, ...args]; cmd = sandbox[0]; }
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
+    // PWD도 맞춘다. 물려받은 PWD로 다시 이동하는 CLI가 있다 (OpenCode: 격리 폴더 대신 원래 폴더로 가려다 실패)
+    const child = spawn(cmd, args, { cwd, env: { ...process.env, ...(cwd && { PWD: cwd }), ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '', err = '';
     let killed = false;
     const timer = timeoutMs ? setTimeout(() => { killed = true; child.kill('SIGTERM'); }, timeoutMs) : null;

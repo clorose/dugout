@@ -4,12 +4,12 @@ import { run } from './_spawn.mjs';
 
 export default {
   name: 'cursor', label: 'Cursor', bin: 'cursor-agent',
-  async turn({ prompt, sessionId, cwd, model, timeoutMs }) {
+  async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs }) {
     const args = ['-p', '--output-format', 'json'];
     if (sessionId) args.push('--resume', sessionId);
     if (model) args.push('--model', model);
     args.push(prompt);
-    const { code, out, err } = await run(this.bin, args, { cwd, timeoutMs });
+    const { code, out, err } = await run(this.bin, args, { cwd, timeoutMs, sandbox });
     if (/sign in/i.test(out) && !out.trim().startsWith('{')) throw new Error('Cursor 로그인이 필요합니다. 터미널에서 `cursor-agent login`을 실행하세요.');
     let d;
     try { d = JSON.parse(out.trim().split('\n').filter(l => l.startsWith('{')).pop()); }

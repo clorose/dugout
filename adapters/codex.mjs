@@ -21,19 +21,19 @@ export default {
     } catch { return []; }
   },
 
-  async turn({ prompt, sessionId, cwd, model, timeoutMs, write }) {
+  async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs, write }) {
     const dir = mkdtempSync(join(tmpdir(), 'debate-codex-'));
     const lastFile = join(dir, 'last.md');
     const common = ['--json', '--skip-git-repo-check', '-o', lastFile];
     // write = 1:1 작업 방: 작업 폴더 안에서만 쓸 수 있는 샌드박스. 토론은 read-only.
     // resume는 -s를 받지 않아서 설정 덮어쓰기(-c)로 넘긴다. -m은 받아서 이어 가며 모델을 바꿀 수 있다. 프롬프트 '-' = stdin.
-    const sandbox = write ? 'workspace-write' : 'read-only';
+    const mode = write ? 'workspace-write' : 'read-only';
     const args = sessionId
-      ? ['exec', 'resume', sessionId, ...common, '-c', `sandbox_mode="${sandbox}"`, ...(model ? ['-m', model] : []), '-']
-      : ['exec', ...common, '-s', sandbox, ...(model ? ['-m', model] : []), '-'];
+      ? ['exec', 'resume', sessionId, ...common, '-c', `sandbox_mode="${mode}"`, ...(model ? ['-m', model] : []), '-']
+      : ['exec', ...common, '-s', mode, ...(model ? ['-m', model] : []), '-'];
 
     try {
-      const { code, out, err } = await run(this.bin, args, { cwd, stdin: prompt, timeoutMs });
+      const { code, out, err } = await run(this.bin, args, { cwd, stdin: prompt, timeoutMs, sandbox });
       let threadId = sessionId, lastMsg = '';
       const usage = { model: model || configModel(), input: 0, cached: 0, output: 0 };
       for (const line of out.split('\n')) {

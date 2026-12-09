@@ -11,13 +11,14 @@ import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, readdir
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
-import { ROOT, newRoomId, isRoom, createRoom, loadState, loadHistory, postToInbox, postControl, applyControlIfIdle, hasInbox, lockHolder, acquireLock, releaseLock } from '../lib/room.mjs';
+import { ROOT, newRoomId, isRoom, createRoom, loadState, saveState, loadHistory, postToInbox, postControl, applyControlIfIdle, hasInbox, lockHolder, acquireLock, releaseLock } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
 import { groupRoots, subdirs, isDir, tilde, checkCwd } from '../lib/folders.mjs';
 import { adapters, BASE } from '../adapters/index.mjs';
 import { makeRest, connectGateway } from './api.mjs';
 import { render } from './format.mjs';
-import { CHOICES, parseSeats, findMembers, showSeat } from './members.mjs';
+import { CHOICES, parseSeats, findMembers, showSeat, cliFor } from './members.mjs';
+import { canIsolate } from '../lib/sandbox.mjs';
 
 const HOME_DIR = join(ROOT, '.discord'); // config.json(토큰), room.lock(봇은 하나만)
 const CONFIG = join(HOME_DIR, 'config.json');
@@ -73,7 +74,7 @@ function folderFor(channel) {
 }
 
 // ---------- 채널별 기본 참가자 ----------
-const SEATS = join(HOME_DIR, 'seats.json'); // { 채널 ID: [{ cli, model }] }
+const SEATS = join(HOME_DIR, 'seats.json'); // { 채널 ID: [{ cli, model, isolated }] }
 const seatsOf = channel => readJson(SEATS)?.[channel] ?? BASE.map(cli => ({ cli, model: null }));
 const saveSeats = (channel, seats) => writeFileSync(SEATS, JSON.stringify({ ...readJson(SEATS), [channel]: seats }, null, 2));
 
@@ -180,14 +181,26 @@ function deliver(room, text) {
 const commandOf = msg => { const m = msg.content.trim().match(/^!([\p{L}]+)(?:\s+([\s\S]*))?$/u); return m && { name: m[1].normalize('NFC').toLowerCase(), args: m[2]?.trim() ?? '' }; };
 const seen = msg => rest('PUT', `/channels/${msg.channel_id}/messages/${msg.id}/reactions/${encodeURIComponent('👀')}/@me`).catch(() => {});
 
+const HELP_ISOLATE = '-# 격리된 참가자는 파일을 못 읽고 대화만 보고 말합니다. 다른 참가자가 인용한 내용은 전달됩니다.';
 async function channelCommand({ name, args }, channel) {
-  if (name !== '참가') return say(channel, `채널에서는 \`!참가\`만 쓸 수 있습니다. 예: \`!참가 클로드 GLM 제미나이\`\n\`!초대\`, \`!내보내기\`, \`!중단\`은 토론 스레드에서 씁니다.`);
+  if ((name === '격리' || name === '격리해제') && args) {
+    if (name === '격리' && !canIsolate()) return say(channel, '격리는 macOS나 bubblewrap(bwrap)이 설치된 Linux에서만 됩니다.');
+    const seats = seatsOf(channel), clis = args.split(/[\s,]+/).filter(Boolean).map(w => [w, cliFor(w)]);
+    const miss = clis.find(([, cli]) => !seats.some(s => s.cli === cli));
+    if (miss) return say(channel, `이 채널 참가자에 없습니다: ${miss[0]}\n지금 참가자: ${seats.map(s => showSeat(s)).join(', ')}`);
+    for (const s of seats) if (clis.some(([, cli]) => cli === s.cli)) s.isolated = name === '격리';
+    saveSeats(channel, seats);
+    return say(channel, `이 채널의 참가자 (말하는 순서): **${seatsOf(channel).map(s => showSeat(s)).join(', ')}**\n-# 다음 토론부터 적용\n${HELP_ISOLATE}`);
+  }
+  if (name !== '참가') return say(channel, `채널에서 쓸 수 있는 명령: \`!참가 클로드 GLM 제미나이\`, \`!격리 GLM\`, \`!격리해제 GLM\`\n\`!초대\`, \`!내보내기\`, \`!중단\`은 토론 스레드에서 씁니다.`);
   if (args) {
     let seats; try { seats = await parseSeats(args); } catch (e) { return say(channel, e.message); }
     if (seats.length < 2) return say(channel, '토론은 둘 이상이 있어야 합니다.');
-    saveSeats(channel, seats);
+    // 참가자를 다시 정해도 격리해 둔 CLI는 격리를 유지한다
+    const was = new Set(seatsOf(channel).filter(s => s.isolated).map(s => s.cli));
+    saveSeats(channel, seats.map(s => ({ ...s, isolated: was.has(s.cli) || undefined })));
   }
-  return say(channel, `이 채널의 참가자 (말하는 순서): **${seatsOf(channel).map(showSeat).join(', ')}**\n-# 다음 토론부터 적용 · 부를 수 있는 참가자: ${CHOICES} · 모델은 클로드:opus처럼`);
+  return say(channel, `이 채널의 참가자 (말하는 순서): **${seatsOf(channel).map(s => showSeat(s)).join(', ')}**\n-# 다음 토론부터 적용 · 부를 수 있는 참가자: ${CHOICES} · 모델은 클로드:opus처럼`);
 }
 
 async function threadCommand({ name, args }, msg, dir) {
@@ -197,7 +210,13 @@ async function threadCommand({ name, args }, msg, dir) {
     const pid = lockHolder(dir);
     if (pid) process.kill(pid, 'SIGINT'); else await reply('진행 중인 토론이 없습니다.');
   } else if (name === '참가' && !args) {
-    await reply(`지금 참가자: **${members.map(m => showSeat({ cli: m.cli ?? m.id, model: m.model }).replace(adapters[m.cli ?? m.id].label, m.label)).join(', ')}**\n-# 초대할 수 있는 참가자: ${CHOICES}`);
+    await reply(`지금 참가자: **${members.map(m => showSeat({ cli: m.cli ?? m.id, model: m.model, isolated: m.isolated }, m.label)).join(', ')}**\n-# 초대할 수 있는 참가자: ${CHOICES}`);
+  } else if ((name === '격리' || name === '격리해제') && args) {
+    if (name === '격리' && !canIsolate()) return reply('격리는 macOS나 bubblewrap(bwrap)이 설치된 Linux에서만 됩니다.');
+    let who; try { who = findMembers(args, members); } catch (e) { return reply(e.message); }
+    for (const m of who) postControl(dir, 'isolate', m.id, null, { on: name === '격리' });
+    applyControlIfIdle(dir);
+    await seen(msg);
   } else if ((name === '초대' || name === '내보내기') && args) {
     try {
       if (name === '초대') for (const s of await parseSeats(args)) postControl(dir, 'join', s.cli, s.model);
@@ -209,7 +228,7 @@ async function threadCommand({ name, args }, msg, dir) {
     } catch (e) { return reply(e.message); }
     applyControlIfIdle(dir); // 들어오고 나간 알림은 방 기록에서 올라온다
     await seen(msg);
-  } else await reply('스레드에서 쓸 수 있는 명령: `!참가`, `!초대 GLM`, `!내보내기 코덱스`, `!중단`');
+  } else await reply('스레드에서 쓸 수 있는 명령: `!참가`, `!초대 GLM`, `!내보내기 코덱스`, `!격리 GLM`, `!격리해제 GLM`, `!중단`');
 }
 
 async function onMessage(msg) {
@@ -245,10 +264,12 @@ async function onMessage(msg) {
   const thread = await rest('POST', `/channels/${ch.id}/messages/${msg.id}/threads`, { name: title, auto_archive_duration: 10080 });
   try {
     const dir = join(ROOT, newRoomId(title));
-    const st = createRoom(dir, { title, cwd: folder.cwd ?? dir, with: seatsOf(ch.id).map(s => s.model ? `${s.cli}:${s.model}` : s.cli).join(',') });
+    const seats = seatsOf(ch.id);
+    const st = createRoom(dir, { title, cwd: folder.cwd ?? dir, with: seats.map(s => s.model ? `${s.cli}:${s.model}` : s.cli).join(',') });
+    if (seats.some(s => s.isolated) && canIsolate()) { st.members.forEach((m, i) => { if (seats[i].isolated) m.isolated = true; }); saveState(dir, st); }
     const fresh = { dir, link: { channel: ch.id, thread: thread.id, sent: 0, part: 0, pending: [] } };
     saveLink(fresh);
-    await say(thread.id, `-# ${st.members.map(m => m.label).join(', ')} · ${folder.cwd ? `작업 폴더 ${tilde(folder.cwd)}` : '작업 폴더 없음'} · 멈추려면 !중단${skipped.length ? ` · 전달 안 된 파일: ${skipped.join(', ')}` : ''}`).catch(e => log(e.message));
+    await say(thread.id, `-# ${st.members.map(m => m.label + (m.isolated ? ' 🔒' : '')).join(', ')} · ${folder.cwd ? `작업 폴더 ${tilde(folder.cwd)}` : '작업 폴더 없음'} · 멈추려면 !중단${skipped.length ? ` · 전달 안 된 파일: ${skipped.join(', ')}` : ''}`).catch(e => log(e.message));
     links.set(thread.id, fresh);
     deliver(fresh, text);
     log('새 토론:', dir);

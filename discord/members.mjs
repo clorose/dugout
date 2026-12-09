@@ -12,7 +12,7 @@ const NAMES = {
 };
 export const CHOICES = Object.keys(NAMES).map(cli => NAMES[cli][0]).join(', ');
 const flat = s => s.normalize('NFC').toLowerCase().replace(/[\s_-]+/g, '');
-const cliFor = word => Object.keys(NAMES).find(cli => [cli, ...NAMES[cli]].some(n => flat(n) === flat(word)));
+export const cliFor = word => Object.keys(NAMES).find(cli => [cli, ...NAMES[cli]].some(n => flat(n) === flat(word)));
 const words = text => text.split(/[\s,]+/).filter(Boolean);
 
 // 모델은 CLI가 알려 준 목록에서 찾는다. 틀린 이름으로 시작하면 토론 도중에야 오류가 난다
@@ -52,4 +52,4 @@ export function findMembers(text, members) {
   });
 }
 
-export const showSeat = ({ cli, model }) => adapters[cli].label + (model ? ` (${model.split('/').pop()})` : '');
+export const showSeat = ({ cli, model, isolated }, label = adapters[cli].label) => label + (model ? ` (${model.split('/').pop()})` : '') + (isolated ? ' 🔒' : '');

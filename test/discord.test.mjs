@@ -93,7 +93,9 @@ function fakeDiscord() {
 const FAKE_CLI = `#!/usr/bin/env node
 const { readFileSync, writeFileSync } = require('fs');
 const p = readFileSync(0, 'utf8'), name = process.argv[1].split('/').pop(), first = p.includes('아직 제안이 없습니다');
-const reply = (first ? name + ' 의견 @everyone' : name + ' 동의') + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
+let secret; try { readFileSync(process.env.SECRET, 'utf8'); secret = '읽음'; } catch { secret = '막힘'; }
+const note = '\\n비밀 파일 ' + secret + (p.includes('격리돼 있어') ? ' · 격리 안내 받음' : '');
+const reply = (first ? name + ' 의견 @everyone' : name + ' 동의') + note + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
 setTimeout(() => {
   if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's', usage: {} }));
   else {
@@ -106,15 +108,17 @@ setTimeout(() => {
 `;
 
 test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시작', { timeout: 90000 }, async t => {
-  const tmp = mkdtempSync(join(tmpdir(), 'debate-')), root = join(tmp, 'rooms'), bin = join(tmp, 'bin');
-  for (const p of [join(root, '.discord'), bin, join(tmp, '20_Dev', 'Wizord')]) mkdirSync(p, { recursive: true });
+  // home = 테스트용 홈. 가짜 CLI(bin)는 홈 밖에 둔다 (Linux 격리는 홈을 통째로 가린다)
+  const tmp = mkdtempSync(join(tmpdir(), 'debate-')), home = join(tmp, 'home'), root = join(tmp, 'rooms'), bin = join(tmp, 'bin');
+  for (const p of [join(root, '.discord'), bin, join(home, '20_Dev', 'Wizord')]) mkdirSync(p, { recursive: true });
+  const SECRET = join(home, '20_Dev', 'Wizord', 'secret.txt'); writeFileSync(SECRET, 'x');
   writeFileSync(join(root, '.discord', 'config.json'), JSON.stringify({ token: 'TOKEN' }));
   for (const n of ['claude', 'codex']) writeFileSync(join(bin, n), FAKE_CLI, { mode: 0o755 });
   const d = fakeDiscord(); await d.listen();
   let bot, out = '';
   const start = async () => {
     d.ready = false;
-    bot = spawn(process.execPath, [BOT], { env: { ...process.env, HOME: tmp, PATH: `${bin}:${process.env.PATH}`, AI_DEBATE_ROOT: root, AI_DEBATE_PROJECTS: join(tmp, '20_Dev'), DISCORD_API: d.url } });
+    bot = spawn(process.execPath, [BOT], { env: { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, AI_DEBATE_ROOT: root, AI_DEBATE_PROJECTS: join(home, '20_Dev'), DISCORD_API: d.url, SECRET } });
     bot.stdout.on('data', c => out += c); bot.stderr.on('data', c => out += c);
     await until(() => d.ready, '봇 접속');
   };
@@ -156,7 +160,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   // 봇이 꺼진 동안 나온 발언은 다시 켜면 올라오고, 올린 것은 다시 올리지 않는다
   await stop();
   const before = inThread(th).length;
-  await new Promise(r => spawn(process.execPath, [join(BOT, '../../debate.mjs'), '--room', join(root, rooms()[0]), '터미널에서 보냄'], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, AI_DEBATE_ROOT: root }, stdio: 'ignore' }).on('exit', r));
+  await new Promise(r => spawn(process.execPath, [join(BOT, '../../debate.mjs'), '--room', join(root, rooms()[0]), '터미널에서 보냄'], { env: { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, AI_DEBATE_ROOT: root, AI_DEBATE_PROJECTS: join(home, '20_Dev'), SECRET }, stdio: 'ignore' }).on('exit', r));
   await start();
   await until(() => ends(th).length === 3, '밀린 결론');
   assert.equal(inThread(th)[before].content, '**다른 곳에서 보낸 내 메시지**\n터미널에서 보냄');
@@ -176,7 +180,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user('12', '!참가 클로드'); await said('12', '둘 이상');
   d.user('12', '!참가 클로드 모르는애'); await said('12', '모르는 참가자입니다: 모르는애');
   d.user('12', '!참가 클로드:없는거 코덱스'); await said('12', '모델이 없습니다');
-  d.user('12', '!참여 코덱스'); await said('12', '채널에서는');
+  d.user('12', '!참여 코덱스'); await said('12', '채널에서 쓸 수 있는 명령');
   d.user('12', '!참가 GPT, 클쨩:opus Claude:haiku'); await said('12', '**Codex, Claude (opus), Claude (haiku)**');
   assert.equal(rooms().length, 2);
   const th3 = d.user('12', '셋이서');
@@ -187,6 +191,27 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user(th3, '!내보내기 코덱스'); await said(th3, '먼저 다른 참가자를');
   d.user(th3, '!초대 z.ai AGY'); await said(th3, 'GLM 님이 들어왔습니다'); await said(th3, 'Antigravity 님이 들어왔습니다');
   d.user(th3, '!참가'); await said(th3, '**Codex, Claude (opus), GLM, Antigravity**');
+
+  // 격리: 격리된 참가자는 파일을 못 읽고, 격리 안내를 받는다. 나머지는 그대로 읽는다
+  const spoke = (to, who) => inThread(to).filter(m => m.as === who).map(m => m.content).join('\n');
+  assert.match(spoke(th, 'Codex'), /비밀 파일 읽음/);
+  d.user(th, '!격리 짚쨩'); await said(th, 'Codex 님을 격리했습니다');
+  d.user(th, '!참가'); await said(th, '**Claude, Codex 🔒**');
+  d.user(th, '격리 뒤에'); await until(() => ends(th).length === 4, '격리 뒤 결론');
+  const after = inThread(th).slice(inThread(th).findIndex(m => m.content.includes('격리했습니다')));
+  assert.match(after.filter(m => m.as === 'Codex').map(m => m.content).join(), /비밀 파일 막힘 · 격리 안내 받음/);
+  assert.match(after.filter(m => m.as === 'Claude').map(m => m.content).join(), /비밀 파일 읽음/);
+  assert.doesNotMatch(after.filter(m => m.as === 'Claude').map(m => m.content).join(), /격리 안내/);
+  d.user(th, '!격리해제 코덱스'); await said(th, 'Codex 님의 격리를 풀었습니다');
+
+  // 채널 기본값: 다음 토론부터 격리된 채로 시작한다
+  d.user('12', '!격리 GLM'); await said('12', '이 채널 참가자에 없습니다: GLM');
+  d.user('12', '!격리 GPT'); await said('12', '**Codex 🔒, Claude (opus), Claude (haiku)**');
+  const th4 = d.user('12', '격리된 채로');
+  await until(() => ends(th4).length === 1, '격리 채널 결론');
+  assert.match(inThread(th4)[0].content, /^-# Codex 🔒, Claude 1, Claude 2/);
+  assert.match(spoke(th4, 'Codex'), /비밀 파일 막힘 · 격리 안내 받음/);
+  assert.match(spoke(th4, 'Claude 1'), /비밀 파일 읽음/);
   assert.equal(d.identify.length, 2);
   assert.ok(!out.includes('TOKEN'));
 });

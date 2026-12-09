@@ -29,13 +29,15 @@ export function makeOpencode({ name, label, defaultModel }) {
       return out.split('\n').map(s => s.trim()).filter(s => s.includes('/') && (!provider || s.startsWith(provider + '/')))
         .map(id => ({ id, name: id.split('/').pop() }));
     },
-    async turn({ prompt, sessionId, cwd, model, timeoutMs, write }) {
+    async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs, write }) {
       // plan 에이전트 = 파일 수정 불가 (읽기만), build = 수정 가능 (1:1 작업 방). 오류 원인을 받기 위해 ERROR 로그를 stderr로.
-      const args = ['run', '--format', 'json', '--agent', write ? 'build' : 'plan', '--print-logs', '--log-level', 'ERROR'];
+      const args = ['run', '--format', 'json', '--agent', write ? 'build' : 'plan', '--print-logs', '--log-level', 'error'];
+      // 보통은 따로 떠 있는 OpenCode 서버가 일을 해서 샌드박스 밖이다 → 격리할 때는 이 프로세스 안에서 돌린다
+      if (sandbox) args.push('--standalone');
       if (sessionId) args.push('-s', sessionId);
       const m = await resolveModel(model || defaultModel);
       if (m) args.push('-m', m);
-      const { code, out, err } = await run(this.bin, args, { cwd, stdin: prompt, timeoutMs });
+      const { code, out, err } = await run(this.bin, args, { cwd, stdin: prompt, timeoutMs, sandbox });
       const cause = () => err.match(/error="([^"]+)"/)?.[1] ?? '';
       let sid = sessionId, lastMsg = null; const texts = new Map();
       const usage = { model: m ?? null, input: 0, cached: 0, output: 0 };

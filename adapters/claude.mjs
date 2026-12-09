@@ -24,7 +24,7 @@ export default {
   // { prompt, sessionId, cwd, model, timeoutMs, write, fork } -> { text, sessionId, usage }
   // write: 1:1 작업 방. 파일 수정 도구를 주고 수정은 묻지 않고 받아들인다 (셸 명령은 아직 주지 않는다)
   // fork: 이어 가되 새 세션 ID로 (원래 세션에는 이번 대화가 붙지 않는다)
-  async turn({ prompt, sessionId, cwd, model, timeoutMs, write, fork }) {
+  async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs, write, fork }) {
     const args = ['-p', '--output-format', 'json'];
     if (sessionId) args.push('--resume', sessionId, ...(fork ? ['--fork-session'] : []));
     if (model) args.push('--model', model);
@@ -33,7 +33,7 @@ export default {
     if (write) args.push('--permission-mode', 'acceptEdits');
     args.push('--tools', 'Read', 'Grep', 'Glob', ...(write ? ['Edit', 'Write'] : []));
 
-    const { code, out, err } = await run(this.bin, args, { cwd, stdin: prompt, timeoutMs });
+    const { code, out, err } = await run(this.bin, args, { cwd, stdin: prompt, timeoutMs, sandbox });
     let data;
     try { data = JSON.parse(out); } catch { throw new Error(`claude 출력 파싱 실패 (exit ${code}): ${err || out}`.slice(0, 800)); }
     if (data.is_error) throw new Error(`claude 오류: ${data.result}`);

@@ -8,12 +8,12 @@ export default {
     const { out } = await run(this.bin, ['models'], { timeoutMs: 60000 });
     return out.split('\n').filter(l => l.includes('\t')).map(l => { const [id, name] = l.split('\t'); return { id: id.trim(), name: name.trim() }; });
   },
-  async turn({ prompt, sessionId, cwd, model, timeoutMs, write }) {
+  async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs, write }) {
     const args = ['--output-format', 'json', '--mode', write ? 'accept-edits' : 'plan'];
     if (sessionId) args.push('--conversation', sessionId);
     if (model) args.push('--model', model);
     args.push('-p', prompt);
-    const { code, out, err } = await run(this.bin, args, { cwd, timeoutMs });
+    const { code, out, err } = await run(this.bin, args, { cwd, timeoutMs, sandbox });
     // agy는 응답 문자열 안의 줄바꿈을 이스케이프하지 않는다 → 제어문자를 이스케이프한 뒤 파싱
     let d;
     try { d = JSON.parse(out.trim().replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/\t/g, '\\t')); }

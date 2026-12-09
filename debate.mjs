@@ -24,6 +24,7 @@ import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
+import { isolation } from './lib/sandbox.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
   applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, relabel, takeTask, docTarget,
@@ -75,6 +76,9 @@ function usage() {
 
 // ---------- 프롬프트 ----------
 function briefing(me, others, joinedLate, lang) {
+  const files = me.isolated
+    ? '- 당신은 격리돼 있어 파일을 읽을 수 없습니다. 다른 참가자가 대화에 인용한 내용과 자기 지식만으로 말하고, 확인하지 못한 사실은 확인하지 못했다고 밝히세요.\n'
+    : '- 작업 폴더의 파일을 읽어 사실을 확인할 수 있습니다. 확인한 내용은 출처(파일 경로)를 적으세요.\n';
   return `당신은 "${me.label}"입니다. 사용자와 ${others.map(o => `"${o.label}"`).join(', ')}이(가) 있는 대화방에 ${joinedLate ? '대화 도중에 들어왔습니다' : '참여하고 있습니다'}.
 사용자가 [사용자] 메시지로 주제나 질문을 던지면, AI 참가자들이 토론해서 합의된 결론을 냅니다.
 항상 가장 최근 [사용자] 메시지에 답하는 것이 목표입니다. 이전 논의는 맥락으로만 쓰세요.
@@ -83,8 +87,7 @@ function briefing(me, others, joinedLate, lang) {
 
 규칙:
 - 자기 입장을 근거와 함께 밝히고, 다른 참가자의 최신 발언에 직접 답하세요. 상대가 맞으면 인정하세요.
-${lang === 'compact' ? '' : '- 구체적이고 간결하게 (300단어 이내). 새 정보가 없으면 같은 말을 반복하지 마세요.\n'}- 작업 폴더의 파일을 읽어 사실을 확인할 수 있습니다. 확인한 내용은 출처(파일 경로)를 적으세요.
-- 파일을 수정하지 마세요. 토론만 합니다.
+${lang === 'compact' ? '' : '- 구체적이고 간결하게 (300단어 이내). 새 정보가 없으면 같은 말을 반복하지 마세요.\n'}${files}- 파일을 수정하지 마세요. 토론만 합니다.
 - 발언 맨 끝에 아래 형식의 JSON 블록을 반드시 붙이세요. 제안과 찬반은 이 블록으로만 판단합니다.
   \`\`\`json
   {"proposal": null, "vote": null}
@@ -227,7 +230,7 @@ ${me.label} 님이 대화에 새로 들어왔습니다. 지금까지의 대화�
 ${state.lang === 'compact' ? '영어 압축 메모로, 200단어 이내로' : `${state.lang === 'en' ? '영어로' : '사용자 메시지가 쓰인 언어로'}, 500단어 이내로`} 쓰세요. 요약만 쓰고 JSON 블록은 붙이지 마세요.`;
   state.speaking = writer.id; save();
   try {
-    const res = await writer.adapter.turn({ prompt, sessionId: writer.sessionId, cwd: state.cwd, model: writer.model, timeoutMs: state.timeout * 1000 });
+    const res = await writer.adapter.turn({ prompt, sessionId: writer.sessionId, cwd: state.cwd, model: writer.model, timeoutMs: state.timeout * 1000, ...where(writer) });
     writer.sessionId = res.sessionId;
     const summary = parseReply(res.text ?? '').text;
     if (!summary) return null;
@@ -268,6 +271,11 @@ async function buildPrompt(me, others) {
   }
   return `${prompt}\n\n${statusBlock()}`;
 }
+// 격리된 참가자는 샌드박스 안, 빈 폴더에서 실행한다
+const where = me => {
+  if (!me.isolated) return {};
+  return isolation(`${dir.split('/').pop()}-${me.id}`, state.cwd, cliOf(me));
+};
 // 실패하면 기다렸다 다시 부르고, 그래도 안 되면 세션을 버리고 새로 시작한다
 // (CLI가 오래된 세션을 정리하면 이어가기가 계속 실패해서 방이 고장 난다). 시간 초과는 이미 오래 기다렸으니 다시 부르지 않는다.
 const RETRY_WAIT = [10, 30]; // 초
@@ -279,7 +287,7 @@ async function speak(me, others) {
     state.speaking = me.id; save();
     try {
       // fork = 토론 방에서 넘겨받은 세션. 첫 차례에 갈라서 원래 방의 세션은 그대로 둔다
-      const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, write: solo, fork: me.fork });
+      const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, write: solo, fork: me.fork, ...where(me) });
       delete me.fork;
       return res;
     } catch (e) {
@@ -363,7 +371,7 @@ ${end.proposal.text}
 사용자 메시지가 쓰인 언어로 쓰고, JSON 블록은 붙이지 마세요.`;
   const call = async (me, prompt) => {
     state.speaking = me.id; state.task = { op: 'doc', writer: writer.id, reviewer: reviewer === writer ? null : reviewer.id, step: me === writer ? 'write' : 'review' }; save();
-    const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000 });
+    const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, ...where(me) });
     me.sessionId = res.sessionId;
     return res;
   };
