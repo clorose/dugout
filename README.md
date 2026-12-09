@@ -7,7 +7,7 @@ Claude Code, Codex 같은 코딩 CLI를 웹 메신저에서 쓴다. 여럿을 �
 ## 설치
 
 ```bash
-cd ~/20_Dev/ai-debate && npm link     # dugout, dugout-ui 명령이 생긴다
+cd ~/20_Dev/dugout && npm link     # dugout, dugout-ui 명령이 생긴다
 ```
 
 ## 사용
@@ -101,7 +101,7 @@ OpenCode로 붙는 모델은 `makeOpencode({ name, label, defaultModel })` 한 �
 ## 웹 UI
 
 ```bash
-dugout-ui                                     # 또는 node ~/20_Dev/ai-debate/ui/server.mjs → http://localhost:4747
+dugout-ui                                     # 또는 node ~/20_Dev/dugout/ui/server.mjs → http://localhost:4747
 ```
 
 슬랙 형태. 왼쪽 채널 목록(접기 가능), 가운데 대화, 오른쪽 위 참가자 버튼으로 대화상대 패널을 열어 초대/내보내기.
