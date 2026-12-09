@@ -1,12 +1,13 @@
-// Discord에서 쓴 참가자 이름을 알아듣는다: "클로드 즈푸 제미나이", "클로드:opus, 코덱스"
+// Discord에서 쓴 참가자 이름을 알아듣는다: "클로드 GLM 제미나이", "클로드:opus, 코덱스"
 import { adapters } from '../adapters/index.mjs';
 
 // 앞의 것이 안내에 보이는 이름. 여기 없는 CLI는 Discord에서 부를 수 없다 (Cursor는 아직 안 쓴다)
 const NAMES = {
-  claude: ['클로드'],
-  codex: ['코덱스'],
-  glm: ['즈푸', '지푸', 'zhipu'],
-  agy: ['제미나이', 'gemini', 'antigravity', '안티그래비티'],
+// 영어 이름은 대소문자·띄어쓰기를 가리지 않는다 (CLI 이름 claude, codex, glm, agy, opencode도 받는다)
+  claude: ['클로드', '클쨩', '클코', '클로드코드', 'claudecode'],
+  codex: ['코덱스', '지피티', 'gpt', '챗지피티', 'chatgpt', 'openai'],
+  glm: ['GLM', '지엘엠', 'zai', 'z.ai', '즈푸', '지푸', 'zhipu'],
+  agy: ['제미나이', '제미니', '잼민이', 'gemini', '안티그래비티', 'antigravity', '에이지와이'],
   opencode: ['오픈코드'],
 };
 export const CHOICES = Object.keys(NAMES).map(cli => NAMES[cli][0]).join(', ');

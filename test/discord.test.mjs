@@ -174,10 +174,10 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   // 참가자 정하기: 채널 기본값, 스레드 초대·내보내기
   const said = (to, text) => until(() => d.sent.find(m => m.to === to && m.content.includes(text)), text);
   d.user('12', '!참가 클로드'); await said('12', '둘 이상');
-  d.user('12', '!참가 클로드 제미니'); await said('12', '모르는 참가자입니다: 제미니');
+  d.user('12', '!참가 클로드 모르는애'); await said('12', '모르는 참가자입니다: 모르는애');
   d.user('12', '!참가 클로드:없는거 코덱스'); await said('12', '모델이 없습니다');
   d.user('12', '!참여 코덱스'); await said('12', '채널에서는');
-  d.user('12', '!참가 코덱스, 클로드:opus 클로드:haiku'); await said('12', '**Codex, Claude (opus), Claude (haiku)**');
+  d.user('12', '!참가 GPT, 클쨩:opus Claude:haiku'); await said('12', '**Codex, Claude (opus), Claude (haiku)**');
   assert.equal(rooms().length, 2);
   const th3 = d.user('12', '셋이서');
   await until(() => ends(th3).length === 1, '셋 결론');
@@ -185,7 +185,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user(th3, '!내보내기 클로드'); await said(th3, '번호를 붙여');
   d.user(th3, '!내보내기 클로드2'); await said(th3, 'Claude 2 님이 나갔습니다');
   d.user(th3, '!내보내기 코덱스'); await said(th3, '먼저 다른 참가자를');
-  d.user(th3, '!초대 즈푸 제미나이'); await said(th3, 'GLM 님이 들어왔습니다'); await said(th3, 'Antigravity 님이 들어왔습니다');
+  d.user(th3, '!초대 z.ai AGY'); await said(th3, 'GLM 님이 들어왔습니다'); await said(th3, 'Antigravity 님이 들어왔습니다');
   d.user(th3, '!참가'); await said(th3, '**Codex, Claude (opus), GLM, Antigravity**');
   assert.equal(d.identify.length, 2);
   assert.ok(!out.includes('TOKEN'));
