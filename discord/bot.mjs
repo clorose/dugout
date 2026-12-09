@@ -1,0 +1,277 @@
+#!/usr/bin/env node
+// Discord에서 토론하기.
+//   node discord/bot.mjs --setup   봇 토큰 저장 (처음 한 번)
+//   node discord/bot.mjs           실행
+//
+// 채널 = 프로젝트 폴더(이름으로 찾는다), 스레드 = 토론방.
+// 채널에 쓴 메시지로 스레드와 방을 만들고, 방 폴더의 기록을 스레드로 옮긴다. 스레드에 쓴 글은 방의 inbox로 들어간다.
+// 토론은 debate.mjs가 따로 돌리므로 봇이 꺼져도 계속되고, 봇이 다시 켜지면 밀린 발언을 마저 올린다.
+// 봇 주인의 메시지만 받는다.
+import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, readdirSync, statSync, chmodSync } from 'node:fs';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
+import { ROOT, newRoomId, isRoom, createRoom, loadState, loadHistory, postToInbox, postControl, applyControlIfIdle, hasInbox, lockHolder, acquireLock, releaseLock } from '../lib/room.mjs';
+import { ensureRunner } from '../lib/runner.mjs';
+import { groupRoots, subdirs, isDir, tilde, checkCwd } from '../lib/folders.mjs';
+import { adapters, BASE } from '../adapters/index.mjs';
+import { makeRest, connectGateway } from './api.mjs';
+import { render } from './format.mjs';
+import { CHOICES, parseSeats, findMembers, showSeat } from './members.mjs';
+
+const HOME_DIR = join(ROOT, '.discord'); // config.json(토큰), room.lock(봇은 하나만)
+const CONFIG = join(HOME_DIR, 'config.json');
+const log = (...a) => console.log(new Date().toLocaleTimeString('sv'), ...a);
+const die = msg => { console.error(msg); process.exit(1); };
+const readJson = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+if (typeof WebSocket === 'undefined') die('Node 22 이상이 필요합니다.');
+mkdirSync(HOME_DIR, { recursive: true, mode: 0o700 });
+
+// 채널 보기, 메시지, 스레드(만들기·쓰기), 기록 읽기, 반응, 웹훅 관리
+const PERMS = [10, 11, 35, 38, 16, 6, 29].reduce((a, b) => a | 1n << BigInt(b), 0n);
+const inviteUrl = id => `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot&permissions=${PERMS}`;
+
+// ---------- 설정 ----------
+if (process.argv.includes('--setup')) {
+  process.stdout.write('봇 토큰을 붙여 넣고 Enter (화면에는 안 보입니다): ');
+  const rl = createInterface({ input: process.stdin, output: new Writable({ write: (c, e, cb) => cb() }), terminal: process.stdin.isTTY });
+  const token = (await rl.question('')).trim(); rl.close(); console.log();
+  let app; try { app = await makeRest(token)('GET', '/applications/@me'); } catch (e) { die(`토큰을 확인하지 못했습니다. ${e.message}`); }
+  writeFileSync(CONFIG, JSON.stringify({ ...readJson(CONFIG), token }, null, 2), { mode: 0o600 });
+  chmodSync(CONFIG, 0o600);
+  console.log(`저장했습니다: ${tilde(CONFIG)}\n\n아래 주소로 봇을 서버에 초대하세요:\n${inviteUrl(app.id)}`);
+  process.exit(0);
+}
+
+const config = readJson(CONFIG);
+if (!config?.token) die('봇 토큰이 없습니다. 먼저 실행하세요: node discord/bot.mjs --setup');
+if (!acquireLock(HOME_DIR)) die(`Discord 봇이 이미 켜져 있습니다 (pid ${lockHolder(HOME_DIR)}).`);
+process.on('exit', () => releaseLock(HOME_DIR));
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(0));
+
+const rest = makeRest(config.token);
+let app; try { app = await rest('GET', '/applications/@me'); } catch (e) { die(`Discord에 접속하지 못했습니다. ${e.message}`); }
+// 팀 소유 앱은 owner가 사람이 아니라서 설정에 직접 적어야 한다
+const OWNER = config.owner ?? (app.team ? null : app.owner?.id);
+if (!OWNER) die(`팀 소유 봇입니다. ${tilde(CONFIG)}에 "owner": "내 Discord 사용자 ID"를 넣으세요.`);
+
+// ---------- 채널 → 작업 폴더 ----------
+// Discord 채널 이름은 소문자에 공백이 없어서 글자와 숫자만 맞춰 본다 (30_TRPG = 30-trpg). 맥의 한글 폴더 이름은 풀어쓰기일 수 있어 NFC로
+const norm = s => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+const FREE = ['토론', 'debate']; // 작업 폴더 없이 토론하는 채널
+// → { cwd } | { error } | null (토론 채널이 아님)
+function folderFor(channel) {
+  const name = norm(channel);
+  const set = Object.entries(config.folders ?? {}).find(([k]) => norm(k) === name)?.[1];
+  if (set) { try { return { cwd: checkCwd(set) }; } catch (e) { return { error: e.message }; } }
+  if (FREE.includes(name)) return { cwd: null };
+  const hits = groupRoots().filter(isDir).flatMap(r => [r, ...subdirs(r).map(n => join(r, n))]).filter(p => norm(p.split('/').pop()) === name);
+  if (hits.length > 1) return { error: `이름이 같은 폴더가 여럿입니다: ${hits.map(tilde).join(', ')}\n${tilde(CONFIG)}의 "folders"에 {"${channel}": "경로"}로 정해 주세요.` };
+  return hits.length ? { cwd: hits[0] } : null;
+}
+
+// ---------- 채널별 기본 참가자 ----------
+const SEATS = join(HOME_DIR, 'seats.json'); // { 채널 ID: [{ cli, model }] }
+const seatsOf = channel => readJson(SEATS)?.[channel] ?? BASE.map(cli => ({ cli, model: null }));
+const saveSeats = (channel, seats) => writeFileSync(SEATS, JSON.stringify({ ...readJson(SEATS), [channel]: seats }, null, 2));
+
+// ---------- 방 ↔ 스레드 ----------
+// 방 폴더의 discord.json = { channel, thread, sent: 올린 기록 수, part: 올리던 기록에서 보낸 조각 수, pending: 기록에 아직 안 나온 내 Discord 메시지 }
+const links = new Map(); // 스레드 ID → { dir, link }
+const linkFile = dir => join(dir, 'discord.json');
+const saveLink = ({ dir, link }) => { if (!isRoom(dir)) return; const tmp = `${linkFile(dir)}.tmp`; writeFileSync(tmp, JSON.stringify(link)); renameSync(tmp, linkFile(dir)); };
+for (const id of readdirSync(ROOT)) {
+  const dir = join(ROOT, id), link = isRoom(dir) && readJson(linkFile(dir));
+  if (link && !link.closed) links.set(link.thread, { dir, link });
+}
+
+// ---------- 보내기 ----------
+// 참가자마다 웹훅을 하나씩 둬서 이름과 아바타가 따로 보이게 한다 (채널마다 처음 말할 때 만든다)
+const hooks = new Map(); // 채널 ID → Promise<웹훅 목록>
+async function hookFor(channel, cli) {
+  if (!hooks.has(channel)) hooks.set(channel, await rest('GET', `/channels/${channel}/webhooks`));
+  const list = hooks.get(channel), name = adapters[cli]?.label ?? cli;
+  let h = list.find(h => h.application_id === app.id && h.token && h.name === name);
+  if (!h) {
+    const png = new URL(`./avatars/${cli}.png`, import.meta.url);
+    const avatar = existsSync(png) ? `data:image/png;base64,${readFileSync(png, 'base64')}` : undefined;
+    list.push(h = await rest('POST', `/channels/${channel}/webhooks`, { name, avatar }));
+  }
+  return h;
+}
+const say = (channel, content, ping) => rest('POST', `/channels/${channel}/messages`, { content, flags: 4, allowed_mentions: { parse: [], users: ping ? [OWNER] : [] } });
+async function post(link, { content, as, ping }) {
+  if (!as) return say(link.thread, content, ping);
+  for (let retry = false; ; retry = true) {
+    const h = await hookFor(link.channel, as.cli);
+    // flags 4 = 링크 미리보기 끄기. AI가 쓴 글의 멘션은 모두 무시한다
+    try { return await rest('POST', `/webhooks/${h.id}/${h.token}?wait=true&thread_id=${link.thread}`, { content, username: as.label, flags: 4, allowed_mentions: { parse: [] } }, { auth: false }); }
+    catch (e) { if (e.code !== 10015 || retry) throw e; hooks.delete(link.channel); } // 누가 웹훅을 지웠으면 다시 만든다
+  }
+}
+
+// 방 기록에서 아직 안 올린 것을 순서대로 올린다. 조각마다 어디까지 올렸는지 저장해서 다시 켜도 이어진다
+async function pump(room) {
+  const { dir, link } = room;
+  const history = loadHistory(dir);
+  while (link.sent < history.length) {
+    const e = history[link.sent];
+    const mine = e.kind === 'user' ? link.pending.indexOf(e.text) : -1;
+    const parts = mine >= 0 ? [] : render(e, OWNER); // Discord에서 쓴 글은 이미 스레드에 있다
+    while (link.part < parts.length) {
+      try { await post(link, parts[link.part]); }
+      catch (err) {
+        if (err.code === 10003) { link.closed = true; saveLink(room); links.delete(link.thread); log('스레드가 지워져 연결을 끊음:', dir); return; }
+        if (err.status !== 400) throw err;
+        log('Discord가 받지 않은 메시지를 건너뜀:', err.message); // 다시 보내도 같아서 뒤 발언까지 막힌다
+      }
+      link.part++; saveLink(room);
+    }
+    if (mine >= 0) link.pending.splice(mine, 1);
+    link.sent++; link.part = 0; saveLink(room);
+  }
+}
+async function tick(room) {
+  const { dir, link } = room;
+  if (room.busy || Date.now() < (room.waitUntil ?? 0) || !isRoom(dir)) return;
+  room.busy = true;
+  try {
+    // 토론 프로세스가 끝나는 순간 들어온 메시지가 남지 않게
+    if (hasInbox(dir)) ensureRunner(dir);
+    const size = statSync(join(dir, 'history.jsonl')).size;
+    if (size !== room.size) { await pump(room); room.size = size; }
+    // 누가 생각 중이면 "입력 중" 표시 (10초 동안 보인다)
+    if (lockHolder(dir) && Date.now() - (room.typedAt ?? 0) > 8000 && loadState(dir)?.speaking) {
+      room.typedAt = Date.now();
+      await rest('POST', `/channels/${link.thread}/typing`).catch(() => {});
+    }
+    room.fails = 0;
+  } catch (e) {
+    room.fails = (room.fails ?? 0) + 1;
+    const wait = Math.min(60, 2 ** room.fails);
+    room.waitUntil = Date.now() + wait * 1000;
+    log(`스레드에 올리지 못함, ${wait}초 뒤 다시 시도:`, e.message);
+  } finally { room.busy = false; }
+}
+setInterval(() => { for (const room of links.values()) tick(room); }, 1000);
+
+// ---------- 받기 ----------
+// Discord는 긴 글을 붙여 넣으면 message.txt로 바꾼다 → 글 파일은 본문에 붙인다
+async function textOf(msg) {
+  const out = [msg.content.trim()], skipped = [];
+  for (const a of msg.attachments ?? []) {
+    if (!/^text\//.test(a.content_type ?? '') || a.size > 200_000) { skipped.push(a.filename); continue; }
+    const res = await fetch(a.url, { signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) throw new Error(`첨부 파일을 받지 못했습니다: ${a.filename}`);
+    out.push((await res.text()).trim());
+  }
+  return { text: out.filter(Boolean).join('\n\n'), skipped };
+}
+function deliver(room, text) {
+  room.link.pending.push(text); saveLink(room);
+  postToInbox(room.dir, text);
+  ensureRunner(room.dir);
+}
+
+// ---------- 명령 ----------
+// "!초대 즈푸"처럼 느낌표에 글자가 바로 붙은 메시지. 모르는 명령도 토론으로 넘기지 않는다 (오타로 토론이 시작되지 않게)
+const commandOf = msg => { const m = msg.content.trim().match(/^!([\p{L}]+)(?:\s+([\s\S]*))?$/u); return m && { name: m[1].normalize('NFC').toLowerCase(), args: m[2]?.trim() ?? '' }; };
+const seen = msg => rest('PUT', `/channels/${msg.channel_id}/messages/${msg.id}/reactions/${encodeURIComponent('👀')}/@me`).catch(() => {});
+
+async function channelCommand({ name, args }, channel) {
+  if (name !== '참가') return say(channel, `채널에서는 \`!참가\`만 쓸 수 있습니다. 예: \`!참가 클로드 즈푸 제미나이\`\n\`!초대\`, \`!내보내기\`, \`!중단\`은 토론 스레드에서 씁니다.`);
+  if (args) {
+    let seats; try { seats = await parseSeats(args); } catch (e) { return say(channel, e.message); }
+    if (seats.length < 2) return say(channel, '토론은 둘 이상이 있어야 합니다.');
+    saveSeats(channel, seats);
+  }
+  return say(channel, `이 채널의 참가자 (말하는 순서): **${seatsOf(channel).map(showSeat).join(', ')}**\n-# 다음 토론부터 적용 · 부를 수 있는 참가자: ${CHOICES} · 모델은 클로드:opus처럼`);
+}
+
+async function threadCommand({ name, args }, msg, dir) {
+  const reply = text => say(msg.channel_id, text);
+  const { members } = loadState(dir);
+  if (name === '중단' || name === 'stop') {
+    const pid = lockHolder(dir);
+    if (pid) process.kill(pid, 'SIGINT'); else await reply('진행 중인 토론이 없습니다.');
+  } else if (name === '참가' && !args) {
+    await reply(`지금 참가자: **${members.map(m => showSeat({ cli: m.cli ?? m.id, model: m.model }).replace(adapters[m.cli ?? m.id].label, m.label)).join(', ')}**\n-# 초대할 수 있는 참가자: ${CHOICES}`);
+  } else if ((name === '초대' || name === '내보내기') && args) {
+    try {
+      if (name === '초대') for (const s of await parseSeats(args)) postControl(dir, 'join', s.cli, s.model);
+      else {
+        const out = new Set(findMembers(args, members));
+        if (members.length - out.size < 2) return reply('토론은 둘 이상이 있어야 합니다. 먼저 다른 참가자를 초대해 주세요.');
+        for (const m of out) postControl(dir, 'leave', m.id);
+      }
+    } catch (e) { return reply(e.message); }
+    applyControlIfIdle(dir); // 들어오고 나간 알림은 방 기록에서 올라온다
+    await seen(msg);
+  } else await reply('스레드에서 쓸 수 있는 명령: `!참가`, `!초대 즈푸`, `!내보내기 코덱스`, `!중단`');
+}
+
+async function onMessage(msg) {
+  if (msg.author?.id !== OWNER || msg.webhook_id || !msg.guild_id || ![0, 19].includes(msg.type)) return;
+  const room = links.get(msg.channel_id);
+  if (room && !isRoom(room.dir)) { links.delete(msg.channel_id); return say(msg.channel_id, '이 토론방은 지워졌습니다. 채널에서 새로 시작해 주세요.'); }
+
+  const command = commandOf(msg);
+
+  // 스레드에 쓴 글: 진행 중이면 끼어들기, 끝났으면 이어서 토론
+  if (room) {
+    if (command) return threadCommand(command, msg, room.dir);
+    const { text, skipped } = await textOf(msg);
+    if (text) {
+      deliver(room, text);
+      await seen(msg);
+    }
+    if (skipped.length) await say(msg.channel_id, `-# 글 파일만 전달할 수 있어서 뺐습니다: ${skipped.join(', ')}`);
+    return;
+  }
+
+  // 채널에 쓴 글: 새 토론
+  const ch = await rest('GET', `/channels/${msg.channel_id}`);
+  if (ch.type !== 0) return;
+  const folder = folderFor(ch.name);
+  if (!folder) return;
+  if (command) return channelCommand(command, ch.id);
+  if (folder.error) return say(ch.id, folder.error);
+  const { text, skipped } = await textOf(msg);
+  if (!text) return say(ch.id, '글이 있어야 토론을 시작할 수 있습니다.');
+
+  const title = [...text.split('\n')[0]].slice(0, 30).join('');
+  const thread = await rest('POST', `/channels/${ch.id}/messages/${msg.id}/threads`, { name: title, auto_archive_duration: 10080 });
+  try {
+    const dir = join(ROOT, newRoomId(title));
+    const st = createRoom(dir, { title, cwd: folder.cwd ?? dir, with: seatsOf(ch.id).map(s => s.model ? `${s.cli}:${s.model}` : s.cli).join(',') });
+    const fresh = { dir, link: { channel: ch.id, thread: thread.id, sent: 0, part: 0, pending: [] } };
+    saveLink(fresh);
+    await say(thread.id, `-# ${st.members.map(m => m.label).join(', ')} · ${folder.cwd ? `작업 폴더 ${tilde(folder.cwd)}` : '작업 폴더 없음'} · 멈추려면 !중단${skipped.length ? ` · 전달 안 된 파일: ${skipped.join(', ')}` : ''}`).catch(e => log(e.message));
+    links.set(thread.id, fresh);
+    deliver(fresh, text);
+    log('새 토론:', dir);
+  } catch (e) { await say(thread.id, `토론을 시작하지 못했습니다. ${e.message}`); }
+}
+
+// 온 순서대로 하나씩 처리한다
+let queue = Promise.resolve();
+const enqueue = msg => queue = queue.then(() => onMessage(msg)).catch(async e => {
+  log('메시지 처리 실패:', e.message);
+  await say(msg.channel_id, `메시지를 처리하지 못했습니다. ${e.message}`).catch(() => {});
+});
+
+let gateway;
+for (let i = 0; !gateway; i++) {
+  try { gateway = (await rest('GET', '/gateway/bot')).url; }
+  catch (e) { if (i >= 5) die(`Discord에 접속하지 못했습니다. ${e.message}`); await sleep(1000 * 2 ** i); }
+}
+connectGateway({
+  token: config.token, url: gateway, log, onFatal: die,
+  onEvent(type, d) {
+    if (type === 'READY') log(`연결됨: ${d.user.username}${d.guilds.length ? '' : `\n아직 들어간 서버가 없습니다. 초대 주소:\n${inviteUrl(app.id)}`}`);
+    if (type === 'RESUMED') log('다시 연결됨');
+    if (type === 'MESSAGE_CREATE') enqueue(d);
+  },
+});

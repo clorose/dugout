@@ -1,0 +1,51 @@
+// 대화 기록 한 건을 Discord 메시지로 바꾼다.
+export const LIMIT = 2000;
+
+// 긴 글을 줄 단위로 나눈다. 코드 블록 중간에서 잘리면 닫고 다음 조각에서 다시 연다
+export function split(text, max = LIMIT) {
+  const out = []; let cur = '', fence = null;
+  const room = () => max - (fence ? 4 : 0);
+  const flush = () => { if (cur.trim()) out.push(fence ? `${cur}\n\`\`\`` : cur); cur = fence ?? ''; };
+  for (let line of text.split('\n')) {
+    const mark = line.match(/^\s*```(.*)$/);
+    // 여는 줄은 다음 조각에서 그대로 다시 쓰므로 언어 이름만 남긴다
+    const opens = mark && !fence && !mark[1].includes('`');
+    const closes = mark && fence && !mark[1].trim();
+    const extra = opens ? 4 : 0; // 이 줄로 블록이 열리면 닫는 자리도 남겨 둔다
+    const limit = closes ? max : room(); // 닫는 줄은 남겨 둔 자리에 들어간다
+    if (cur && cur !== fence && cur.length + 1 + line.length + extra > limit) flush();
+    while (line.length + (cur ? cur.length + 1 : 0) + extra > (closes ? max : room())) {
+      let n = room() - (cur ? cur.length + 1 : 0);
+      if (/[\uD800-\uDBFF]/.test(line[n - 1])) n--; // 이모지 중간에서 자르지 않게
+      cur += (cur ? '\n' : '') + line.slice(0, n); line = line.slice(n); flush();
+    }
+    cur += (cur ? '\n' : '') + line;
+    if (opens) fence = '```' + mark[1].trim().slice(0, 20); else if (closes) fence = null;
+  }
+  if (cur.trim() && cur !== fence) out.push(fence ? `${cur}\n\`\`\`` : cur);
+  return out;
+}
+const quote = text => split(text, LIMIT - 4).map(t => `>>> ${t}`);
+const small = text => split(text.replace(/\s*\n\s*/g, ' · '), LIMIT - 3).map(t => `-# ${t}`);
+
+// → [{ content, as?: 참가자, ping?: true }]  as가 없으면 봇 이름으로 보낸다
+export function render(e, owner) {
+  if (e.kind === 'ai') {
+    const as = { cli: e.cli ?? e.id.replace(/-\d+$/, ''), label: e.label };
+    const parts = split(e.text);
+    if (e.proposal) parts.push(`**📌 ${e.proposal.name}**`, ...quote(e.proposal.text));
+    else if (e.vote) parts.push(e.vote === '찬성' ? '👍 **찬성**' : e.vote === '반대' ? '👎 **반대**' : `-# ${e.vote}`);
+    return parts.map(content => ({ content, as }));
+  }
+  if (e.kind === 'user') return split(`**다른 곳에서 보낸 내 메시지**\n${e.text}`).map(content => ({ content }));
+  if (e.kind === 'end') {
+    // 직접 멈춘 토론은 알리지 않는다
+    const ping = e.status !== 'aborted';
+    const icon = { consensus: '✅', 'max-rounds': '⏸️', aborted: '⏹️' }[e.status] ?? '⚠️';
+    const parts = split(`${ping ? `<@${owner}> ` : ''}${icon} **${e.text}**`).map((content, i) => ({ content, ping: ping && i === 0 }));
+    if (e.proposal) parts.push(...quote(e.proposal.text).map(content => ({ content })));
+    if (e.tally) parts.push(...small(e.tally).map(content => ({ content })));
+    return parts;
+  }
+  return small(e.text ?? '').map(content => ({ content }));
+}

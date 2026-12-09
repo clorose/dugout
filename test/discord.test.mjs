@@ -1,0 +1,192 @@
+// Discord 연동 테스트: 가짜 Discord 서버와 가짜 claude·codex로 봇을 실제로 띄운다.   node --test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { split, render } from '../discord/format.mjs';
+
+const BOT = fileURLToPath(new URL('../discord/bot.mjs', import.meta.url));
+const until = async (f, what, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 50)); } assert.fail(`기다리다 끝남: ${what}`); };
+
+test('긴 글 나누기', () => {
+  const code = '앞\n```js\n' + 'const a = 1;\n'.repeat(500) + '```\n뒤';
+  for (const src of [code, '가'.repeat(5000), '😀'.repeat(3000), '```\n' + 'x'.repeat(5000) + '\n```', '짧다']) {
+    const parts = split(src);
+    for (const p of parts) {
+      assert.ok(p.length <= 2000 && p.trim(), `길이 ${p.length}`);
+      assert.equal((p.match(/^```/gm) ?? []).length % 2, 0, '코드 블록이 닫혀 있다');
+      assert.ok(p.isWellFormed());
+      assert.ok(!/^```\w*\n```$/.test(p), '빈 코드 블록');
+    }
+    const bare = s => s.replace(/```\w*/g, '').replace(/\n/g, '');
+    assert.equal(bare(parts.join('')), bare(src));
+  }
+  for (let n = 1980; n < 2005; n++) for (const p of split('```\n' + 'x'.repeat(n) + '\n```')) assert.ok(p.length <= 2000 && !/^```\n```$/.test(p));
+  assert.ok(render({ kind: 'end', status: 'consensus', text: '합의', proposal: { text: '가\n'.repeat(3000) } }, '1').every(p => p.content.length <= 2000));
+});
+
+// ---------- 가짜 Discord ----------
+function fakeDiscord() {
+  const d = { sent: [], threads: [], hooks: [], identify: [], resumes: 0, reactions: [], fail: 0, dropHook: false, socks: new Set() };
+  let seq = 0, n = 1000;
+  const channels = { 10: 'wizord', 11: 'general', 12: '토론' };
+  const server = http.createServer(async (req, res) => {
+    let raw = ''; for await (const c of req) raw += c;
+    const body = raw ? JSON.parse(raw) : null, p = req.url.split('?')[0];
+    const ok = (o, code = 200) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    let m;
+    if (p === '/applications/@me') return ok({ id: '99', owner: { id: '1' } });
+    if (p === '/gateway/bot') return ok({ url: d.ws });
+    if ((m = p.match(/^\/channels\/(\d+)\/webhooks$/))) {
+      if (req.method === 'GET') return ok(d.hooks.filter(h => h.channel === m[1]));
+      const h = { id: String(++n), token: 't' + n, name: body.name, avatar: body.avatar, application_id: '99', channel: m[1] };
+      d.hooks.push(h); return ok(h);
+    }
+    if ((m = p.match(/^\/webhooks\/(\d+)\/\w+$/))) {
+      if (d.fail-- > 0) return ok({ retry_after: 0.05 }, 429);
+      if (d.dropHook) { d.dropHook = false; d.hooks = []; }
+      if (!d.hooks.some(h => h.id === m[1])) return ok({ code: 10015, message: 'Unknown Webhook' }, 404);
+      assert.equal(req.headers.authorization, undefined);
+      d.sent.push({ to: new URL(req.url, 'http://x').searchParams.get('thread_id'), as: body.username, ...body }); return ok({});
+    }
+    if ((m = p.match(/^\/channels\/(\d+)\/messages\/(\d+)\/threads$/))) { d.threads.push({ id: m[2], parent: m[1], name: body.name }); return ok({ id: m[2] }); }
+    if ((m = p.match(/^\/channels\/(\d+)\/messages$/))) { d.sent.push({ to: m[1], as: null, ...body }); return ok({}); }
+    if (p.includes('/reactions/')) { d.reactions.push(p.split('/')[4]); res.writeHead(204); return res.end(); }
+    if (p.endsWith('/typing')) { res.writeHead(204); return res.end(); }
+    if ((m = p.match(/^\/channels\/(\d+)$/))) return ok({ id: m[1], type: 0, name: channels[m[1]] });
+    ok({ message: 'no route ' + p }, 404);
+  });
+  const frame = o => { const b = Buffer.from(JSON.stringify(o)); return Buffer.concat([b.length < 126 ? Buffer.from([0x81, b.length]) : Buffer.from([0x81, 126, b.length >> 8, b.length & 255]), b]); };
+  server.on('upgrade', (req, s) => {
+    s.write(`HTTP/1.1 101 x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')}\r\n\r\n`);
+    d.socks.add(s); s.on('close', () => d.socks.delete(s)); s.on('error', () => {});
+    s.write(frame({ op: 10, d: { heartbeat_interval: 300 } }));
+    let buf = Buffer.alloc(0);
+    s.on('data', c => {
+      buf = Buffer.concat([buf, c]);
+      while (buf.length >= 6) {
+        let len = buf[1] & 127, o = 2; if (len === 126) { len = buf.readUInt16BE(2); o = 4; }
+        if (buf.length < o + 4 + len) return;
+        const mask = buf.subarray(o, o + 4), data = Buffer.from(buf.subarray(o + 4, o + 4 + len)).map((x, i) => x ^ mask[i % 4]), op = buf[0] & 15;
+        buf = buf.subarray(o + 4 + len);
+        if (op !== 1) { s.end(); return; }
+        const msg = JSON.parse(data);
+        if (msg.op === 1) s.write(frame({ op: 11 }));
+        if (msg.op === 2) { d.identify.push(msg.d); s.write(frame({ op: 0, t: 'READY', s: ++seq, d: { session_id: 'S', resume_gateway_url: d.ws, user: { username: 'bot' }, guilds: [{}] } })); d.ready = true; }
+        if (msg.op === 6) { d.resumes++; s.write(frame({ op: 0, t: 'RESUMED', s: ++seq, d: {} })); d.ready = true; }
+      }
+    });
+  });
+  d.user = (channel, content, extra = {}) => { const id = String(++n); for (const s of d.socks) s.write(frame({ op: 0, t: 'MESSAGE_CREATE', s: ++seq, d: { id, channel_id: channel, guild_id: '5', type: 0, author: { id: '1' }, content, attachments: [], ...extra } })); return id; };
+  d.drop = () => { d.ready = false; for (const s of d.socks) s.destroy(); };
+  d.listen = () => new Promise(r => server.listen(0, '127.0.0.1', () => { const { port } = server.address(); d.url = `http://127.0.0.1:${port}`; d.ws = `ws://127.0.0.1:${port}`; r(); }));
+  d.close = () => { d.drop(); server.closeAllConnections(); server.close(); };
+  return d;
+}
+
+// 첫 차례의 claude는 제안, 그다음부터는 모두 찬성. "느리게"가 들어 있으면 오래 생각한다
+const FAKE_CLI = `#!/usr/bin/env node
+const { readFileSync, writeFileSync } = require('fs');
+const p = readFileSync(0, 'utf8'), name = process.argv[1].split('/').pop(), first = p.includes('아직 제안이 없습니다');
+const reply = (first ? name + ' 의견 @everyone' : name + ' 동의') + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
+setTimeout(() => {
+  if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's', usage: {} }));
+  else {
+    const i = process.argv.indexOf('-o'); if (i > 0) writeFileSync(process.argv[i + 1], reply);
+    console.log(JSON.stringify({ type: 'thread.started', thread_id: 't' }));
+    console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: reply } }));
+    console.log(JSON.stringify({ type: 'turn.completed', usage: {} }));
+  }
+}, p.includes('느리게') ? 8000 : 100);
+`;
+
+test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시작', { timeout: 90000 }, async t => {
+  const tmp = mkdtempSync(join(tmpdir(), 'debate-')), root = join(tmp, 'rooms'), bin = join(tmp, 'bin');
+  for (const p of [join(root, '.discord'), bin, join(tmp, '20_Dev', 'Wizord')]) mkdirSync(p, { recursive: true });
+  writeFileSync(join(root, '.discord', 'config.json'), JSON.stringify({ token: 'TOKEN' }));
+  for (const n of ['claude', 'codex']) writeFileSync(join(bin, n), FAKE_CLI, { mode: 0o755 });
+  const d = fakeDiscord(); await d.listen();
+  let bot, out = '';
+  const start = async () => {
+    d.ready = false;
+    bot = spawn(process.execPath, [BOT], { env: { ...process.env, HOME: tmp, PATH: `${bin}:${process.env.PATH}`, AI_DEBATE_ROOT: root, AI_DEBATE_PROJECTS: join(tmp, '20_Dev'), DISCORD_API: d.url } });
+    bot.stdout.on('data', c => out += c); bot.stderr.on('data', c => out += c);
+    await until(() => d.ready, '봇 접속');
+  };
+  const stop = () => new Promise(r => { bot.once('exit', r); bot.kill(); });
+  t.after(async () => { if (bot.exitCode == null && !bot.signalCode) await stop(); d.close(); rmSync(tmp, { recursive: true, force: true }); if (process.env.VERBOSE) console.log(out); });
+  const rooms = () => readdirSync(root).filter(n => !n.startsWith('.'));
+  const inThread = id => d.sent.filter(m => m.to === id);
+  const ends = id => inThread(id).filter(m => m.content.startsWith('<@1>'));
+  await start();
+
+  // 남의 메시지, 봇, 프로젝트가 아닌 채널은 무시
+  d.user('10', '남', { author: { id: '2' } }); d.user('10', '웹훅', { webhook_id: '7' }); d.user('11', '잡담');
+  d.fail = 1; // 첫 발언은 429를 한 번 받는다
+  const th = d.user('10', '랭킹 기준은?');
+  await until(() => ends(th).length === 1, '결론');
+  await until(() => inThread(th).at(-1).content.startsWith('>>> '), '결론 문안');
+  assert.equal(d.threads.length, 1); assert.equal(rooms().length, 1);
+  assert.equal(d.threads[0].name, '랭킹 기준은?');
+  assert.match(JSON.parse(readFileSync(join(root, rooms()[0], 'state.json'))).cwd, /20_Dev\/Wizord$/);
+  assert.deepEqual(inThread(th).map(m => [m.as, m.content.split('\n')[0]]), [
+    [null, '-# Claude, Codex · 작업 폴더 ~/20_Dev/Wizord · 멈추려면 !중단'],
+    ['Claude', 'claude 의견 @everyone'], ['Claude', '**📌 제안**'], ['Claude', '>>> 결론 문안'],
+    ['Codex', 'codex 동의'], ['Codex', '👍 **찬성**'], ['Claude', 'claude 동의'], ['Claude', '👍 **찬성**'],
+    [null, '<@1> ✅ **합의 도달 (제안)**'], [null, '>>> 결론 문안'],
+  ]);
+  assert.ok(d.sent.filter(m => m.as).every(m => m.allowed_mentions.parse.length === 0 && !m.allowed_mentions.users));
+  assert.deepEqual(ends(th)[0].allowed_mentions.users, ['1']);
+  assert.deepEqual(d.hooks.map(h => h.name), ['Claude', 'Codex']);
+  assert.ok(d.hooks.every(h => h.avatar.startsWith('data:image/png')));
+
+  // 연결이 끊겼다 이어지고, 웹훅이 지워져도 같은 스레드에서 계속된다
+  d.drop(); await until(() => d.ready, '재접속'); assert.equal(d.resumes, 1);
+  d.dropHook = true;
+  const follow = d.user(th, '그럼 동점은?');
+  await until(() => ends(th).length === 2, '두 번째 결론');
+  assert.ok(d.reactions.includes(follow)); assert.equal(rooms().length, 1);
+  assert.ok(!d.sent.some(m => m.content.includes('다른 곳에서')));
+
+  // 봇이 꺼진 동안 나온 발언은 다시 켜면 올라오고, 올린 것은 다시 올리지 않는다
+  await stop();
+  const before = inThread(th).length;
+  await new Promise(r => spawn(process.execPath, [join(BOT, '../../debate.mjs'), '--room', join(root, rooms()[0]), '터미널에서 보냄'], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, AI_DEBATE_ROOT: root }, stdio: 'ignore' }).on('exit', r));
+  await start();
+  await until(() => ends(th).length === 3, '밀린 결론');
+  assert.equal(inThread(th)[before].content, '**다른 곳에서 보낸 내 메시지**\n터미널에서 보냄');
+
+  // 폴더 없는 채널에서 시작하고 중단
+  const th2 = d.user('12', '느리게 생각해 줘');
+  await until(() => rooms().length === 2, '두 번째 방');
+  const dir2 = join(root, rooms().find(n => n.includes('느리게')));
+  await until(() => { try { return JSON.parse(readFileSync(join(dir2, 'state.json'))).speaking; } catch {} }, '생각 중');
+  await new Promise(r => setTimeout(r, 500));
+  d.user(th2, '!중단');
+  const last = await until(() => inThread(th2).find(m => m.content.includes('중단됨')), '중단');
+  assert.deepEqual(last.allowed_mentions.users, []);
+
+  // 참가자 정하기: 채널 기본값, 스레드 초대·내보내기
+  const said = (to, text) => until(() => d.sent.find(m => m.to === to && m.content.includes(text)), text);
+  d.user('12', '!참가 클로드'); await said('12', '둘 이상');
+  d.user('12', '!참가 클로드 제미니'); await said('12', '모르는 참가자입니다: 제미니');
+  d.user('12', '!참가 클로드:없는거 코덱스'); await said('12', '모델이 없습니다');
+  d.user('12', '!참여 코덱스'); await said('12', '채널에서는');
+  d.user('12', '!참가 코덱스, 클로드:opus 클로드:haiku'); await said('12', '**Codex, Claude (opus), Claude (haiku)**');
+  assert.equal(rooms().length, 2);
+  const th3 = d.user('12', '셋이서');
+  await until(() => ends(th3).length === 1, '셋 결론');
+  assert.deepEqual([...new Set(inThread(th3).filter(m => m.as).map(m => m.as))].sort(), ['Claude 1', 'Claude 2', 'Codex']);
+  d.user(th3, '!내보내기 클로드'); await said(th3, '번호를 붙여');
+  d.user(th3, '!내보내기 클로드2'); await said(th3, 'Claude 2 님이 나갔습니다');
+  d.user(th3, '!내보내기 코덱스'); await said(th3, '먼저 다른 참가자를');
+  d.user(th3, '!초대 즈푸 제미나이'); await said(th3, 'GLM 님이 들어왔습니다'); await said(th3, 'Antigravity 님이 들어왔습니다');
+  d.user(th3, '!참가'); await said(th3, '**Codex, Claude (opus), GLM, Antigravity**');
+  assert.equal(d.identify.length, 2);
+  assert.ok(!out.includes('TOKEN'));
+});

@@ -6,18 +6,18 @@
 
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, renameSync, rmSync, existsSync, openSync, closeSync, watchFile, unwatchFile } from 'node:fs';
+import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, renameSync, rmSync, existsSync, watchFile, unwatchFile } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { homedir } from 'node:os';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
-  ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, applyControl,
-  postToInbox, postControl, hasInbox, lockHolder, acquireLock, releaseLock, hasTask, postTask, docTarget,
+  ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, applyControlIfIdle,
+  postToInbox, postControl, hasInbox, lockHolder, hasTask, postTask, docTarget,
 } from '../lib/room.mjs';
+import { ensureRunner } from '../lib/runner.mjs';
+import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const DEBATE = join(here, '..', 'debate.mjs');
 const PORT = Number(process.argv[process.argv.indexOf('--port') + 1]) || 4747;
 mkdirSync(ROOT, { recursive: true });
 
@@ -28,19 +28,9 @@ const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'appli
 const readBody = req => new Promise(r => { let b = ''; req.on('data', d => b += d); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
 const publicState = st => st && ({ ...st, members: st.members.map(({ sessionId, ...m }) => m) });
 
-// 이 방에 토론 프로세스가 없으면 띄운다.
-// 서버와 분리해서 띄운다 (node --watch로 서버가 재시작돼도 진행 중인 토론은 끝까지 간다). 오류 출력은 방 폴더의 stderr.log로.
-function ensureRunner(id) {
-  const dir = dirOf(id);
-  if (lockHolder(dir)) return;
-  const err = openSync(join(dir, 'stderr.log'), 'a');
-  const child = spawn(process.execPath, [DEBATE, '--room', dir], { stdio: ['ignore', 'ignore', err], detached: true });
-  closeSync(err);
-  child.unref();
-}
 // 토론 프로세스가 끝나는 순간 들어온 메시지·작업이 남지 않게 주기적으로 확인
 setInterval(() => {
-  for (const id of readdirSync(ROOT)) if (isRoom(dirOf(id)) && (hasInbox(dirOf(id)) || hasTask(dirOf(id)))) ensureRunner(id);
+  for (const id of readdirSync(ROOT)) if (isRoom(dirOf(id)) && (hasInbox(dirOf(id)) || hasTask(dirOf(id)))) ensureRunner(dirOf(id));
 }, 2000);
 
 // 삭제한 방은 휴지통(~/.ai-debate/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 ~/.ai-debate로 옮기면 복구.
@@ -91,18 +81,6 @@ function listRooms() {
 // 묶음 = 홈의 번호 폴더(~/10_AI, ~/20_Dev …). 묶음 바로 아래 폴더를 요청할 때마다 읽어서 가나다순으로 준다 (캐시 없음).
 // AI_DEBATE_PROJECTS(쉼표 구분)로 묶음을 바꿀 수 있다.
 // 즐겨찾기·숨긴 폴더·숨긴 묶음은 ~/.ai-debate/folders.json (서버에 있어서 어느 기기에서 열어도 같다). 경로는 ~/… 꼴로 저장
-const HOME = homedir();
-const tilde = p => p === HOME || p.startsWith(HOME + '/') ? '~' + p.slice(HOME.length) : p;
-const untilde = p => p.replace(/^~(?=$|\/)/, HOME);
-const groupRoots = () => process.env.AI_DEBATE_PROJECTS?.split(',').map(s => untilde(s.trim())).filter(Boolean)
-  ?? readdirSync(HOME).filter(n => /^\d\d_/.test(n)).map(n => join(HOME, n));
-const isDir = p => { try { return statSync(p).isDirectory(); } catch { return false; } };
-// 숫자 → 영어 → 한글 → 나머지 순, 같은 종류 안에서는 대소문자 무시
-const kindOf = n => /^\d/.test(n) ? 0 : /^[a-z]/i.test(n) ? 1 : /^[\uac00-\ud7a3\u3131-\u318e]/.test(n) ? 2 : 3;
-const byName = (a, b) => kindOf(a) - kindOf(b) || a.localeCompare(b, 'ko', { sensitivity: 'base', numeric: true });
-// 숨김 폴더와 빌드·패키지 폴더는 고를 일이 없어서 뺀다
-const SKIP = new Set(['node_modules', 'venv', '.venv', '__pycache__', 'dist', 'build', 'target']);
-const subdirs = p => { try { return readdirSync(p, { withFileTypes: true }).filter(d => !d.name.startsWith('.') && !SKIP.has(d.name) && (d.isDirectory() || (d.isSymbolicLink() && isDir(join(p, d.name))))).map(d => d.name).sort(byName); } catch { return []; } };
 // kids = 안으로 들어갈 하위 폴더가 있는지 (› 표시용)
 const folderInfo = p => ({ path: tilde(p), name: p.split('/').pop(), git: existsSync(join(p, '.git')), guide: ['CLAUDE.md', 'AGENTS.md'].find(f => existsSync(join(p, f))) ?? null, kids: subdirs(p).length > 0 });
 
@@ -139,14 +117,6 @@ function gitDirty(p) {
     child.on('close', code => { clearTimeout(t); r(code === 0 ? out.split('\n').filter(Boolean).length : null); });
   });
 }
-// 방을 만들 때 받는 작업 폴더: 홈 안의 실제로 있는 폴더만
-function checkCwd(raw) {
-  const p = resolve(untilde(raw));
-  if (p !== HOME && !p.startsWith(HOME + '/')) throw new Error(`홈 폴더 안의 폴더만 고를 수 있습니다: ${raw}`);
-  if (!isDir(p)) throw new Error(`없는 폴더입니다: ${raw}`);
-  return p;
-}
-
 // 참가자별 고를 수 있는 모델 (CLI 호출이 느려서 10분 캐시)
 const modelCache = new Map();
 async function listModels(ad) {
@@ -205,7 +175,7 @@ const server = http.createServer(async (req, res) => {
         maxRounds: b.maxRounds, lang: b.lang || null, cwd,
       });
     } catch (e) { return json(res, 400, { error: e.message }); }
-    if (text) { postToInbox(dirOf(id), text); ensureRunner(id); }
+    if (text) { postToInbox(dirOf(id), text); ensureRunner(dirOf(id)); }
     return json(res, 201, { id });
   }
 
@@ -233,7 +203,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       if (!b.text?.trim()) return json(res, 400, { error: '빈 메시지' });
       postToInbox(dir, b.text.trim());
-      ensureRunner(id);
+      ensureRunner(dirOf(id));
       return json(res, 200, { ok: true });
     }
     if (req.method === 'POST' && (action === 'join' || action === 'leave')) {
@@ -245,25 +215,14 @@ const server = http.createServer(async (req, res) => {
       if (action === 'leave' && !st.members.some(m => m.id === b.who)) return json(res, 400, { error: `참가자가 아닙니다: ${b.who}` });
       if (action === 'leave' && st.members.length <= 2) return json(res, 400, { error: '토론은 둘 이상이 있어야 합니다.' });
       postControl(dir, action, b.who, b.model);
-      // 토론 중이 아니면 바로 반영 (토론 중이면 다음 턴 전에 토론 프로세스가 반영)
-      if (acquireLock(dir)) {
-        try {
-          const st = loadState(dir); const h = loadHistory(dir);
-          for (const ev of applyControl(dir, st, h)) if (ev.op === 'leave') { delete st.votes?.[ev.member.id]; }
-          saveState(dir, st);
-        } finally { releaseLock(dir); }
-      }
+      applyControlIfIdle(dir);
       return json(res, 200, { ok: true });
     }
     if (req.method === 'POST' && action === 'model') {
       const b = await readBody(req);
       if (!loadState(dir)?.members.some(m => m.id === b.who)) return json(res, 400, { error: `참가자가 아닙니다: ${b.who}` });
       postControl(dir, 'model', b.who, b.model);
-      // 토론 중이 아니면 바로 반영 (토론 중이면 다음 차례 전에 토론 프로세스가 반영)
-      if (acquireLock(dir)) {
-        try { const st = loadState(dir); applyControl(dir, st, loadHistory(dir)); saveState(dir, st); }
-        finally { releaseLock(dir); }
-      }
+      applyControlIfIdle(dir);
       return json(res, 200, { ok: true });
     }
     // 결론 정리 요청. writer = 정리할 참가자 ID (없으면 결론을 제안한 사람), dest = 저장할 작업 폴더 (작업 폴더 없이 한 토론만)
@@ -278,7 +237,7 @@ const server = http.createServer(async (req, res) => {
       if (b.dest) { try { dest = checkCwd(b.dest); } catch (e) { return json(res, 400, { error: e.message }); } }
       else if (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) return json(res, 400, { error: '작업 폴더 없이 한 토론이라 저장할 폴더를 골라야 합니다.' });
       postTask(dir, { op: 'doc', writer: b.writer || null, dest });
-      ensureRunner(id);
+      ensureRunner(dirOf(id));
       return json(res, 200, { ok: true });
     }
     // 정리한 문서 보기. 기록에 남은 문서만 (아무 경로나 읽지 않게)
@@ -311,7 +270,7 @@ const server = http.createServer(async (req, res) => {
       if (inherit) Object.assign(ns.members[0], { sessionId: src.sessionId, fork: true });
       saveState(dirOf(nid), ns);
       postToInbox(dirOf(nid), `${relative(d.cwd, d.path)} 대로 작업해줘.`);
-      ensureRunner(nid);
+      ensureRunner(dirOf(nid));
       return json(res, 201, { id: nid, inherit });
     }
     if (req.method === 'POST' && action === 'delete') {
