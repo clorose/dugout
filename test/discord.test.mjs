@@ -177,11 +177,13 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
 
   // 참가자 정하기: 채널 기본값, 스레드 초대·내보내기
   const said = (to, text) => until(() => d.sent.find(m => m.to === to && m.content.includes(text)), text);
-  d.user('12', '!참가 클로드'); await said('12', '둘 이상');
-  d.user('12', '!참가 클로드 모르는애'); await said('12', '모르는 참가자입니다: 모르는애');
-  d.user('12', '!참가 클로드:없는거 코덱스'); await said('12', '모델이 없습니다');
-  d.user('12', '!참여 코덱스'); await said('12', '채널에서 쓸 수 있는 명령');
-  d.user('12', '!참가 GPT, 클쨩:opus Claude:haiku'); await said('12', '**Codex, Claude (opus), Claude (haiku)**');
+  d.user('12', '!초대 모르는애'); await said('12', '모르는 참가자입니다: 모르는애');
+  d.user('12', '!초대 클로드:없는거'); await said('12', '모델이 없습니다');
+  d.user('12', '!참가 코덱스'); await said('12', '채널에서 쓸 수 있는 명령');
+  d.user('12', '!초대'); await said('12', '채널에 쓰면 다음 토론부터');
+  d.user('12', '!내보내기 클로드'); await said('12', '둘 이상');
+  d.user('12', '!초대 클쨩:opus, Claude:haiku'); await said('12', '**Claude 1, Codex, Claude 2 (opus), Claude 3 (haiku)**');
+  d.user('12', '!내보내기 클로드1'); await said('12', '**Codex, Claude 1 (opus), Claude 2 (haiku)**');
   assert.equal(rooms().length, 2);
   const th3 = d.user('12', '셋이서');
   await until(() => ends(th3).length === 1, '셋 결론');
@@ -197,7 +199,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.match(spoke(th, 'Codex'), /비밀 파일 읽음/);
   d.user(th, '!격리 짚쨩'); await said(th, 'Codex 님을 격리했습니다');
   d.user(th, '!참가자'); await said(th, '**Claude, Codex 🔒**');
-  d.user('12', '!참가자'); await said('12', '바꾸려면 !참가');
+  d.user('12', '!참가자'); await said('12', '다음 토론부터 이 참가자들이 말합니다');
   d.user(th, '격리 뒤에'); await until(() => ends(th).length === 4, '격리 뒤 결론');
   const after = inThread(th).slice(inThread(th).findIndex(m => m.content.includes('격리했습니다')));
   assert.match(after.filter(m => m.as === 'Codex').map(m => m.content).join(), /비밀 파일 막힘 · 격리 안내 받음/);
@@ -206,8 +208,8 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user(th, '!격리해제 코덱스'); await said(th, 'Codex 님의 격리를 풀었습니다');
 
   // 채널 기본값: 다음 토론부터 격리된 채로 시작한다
-  d.user('12', '!격리 GLM'); await said('12', '이 채널 참가자에 없습니다: GLM');
-  d.user('12', '!격리 GPT'); await said('12', '**Codex 🔒, Claude (opus), Claude (haiku)**');
+  d.user('12', '!격리 GLM'); await said('12', '이 채널에 없는 참가자입니다: GLM');
+  d.user('12', '!격리 GPT'); await said('12', '**Codex 🔒, Claude 1 (opus), Claude 2 (haiku)**');
   const th4 = d.user('12', '격리된 채로');
   await until(() => ends(th4).length === 1, '격리 채널 결론');
   assert.match(inThread(th4)[0].content, /^-# Codex 🔒, Claude 1, Claude 2/);
