@@ -47,5 +47,11 @@ export function render(e, owner) {
     if (e.tally) parts.push(...small(e.tally).map(content => ({ content })));
     return parts;
   }
+  // 작업 모드에서 차례가 끝남: 주인을 불러 바뀐 파일을 보여 준다
+  if (e.event === 'changes') {
+    const [head, ...files] = (e.text ?? '').split('\n');
+    return split(`<@${owner}> 📝 **${head}**${files.length ? `\n\`\`\`diff\n${files.join('\n')}\n\`\`\`` : ''}\n-# 합치려면 !머지 · 버리려면 !버리기 · 더 시킬 일은 그냥 쓰세요`)
+      .map((content, i) => ({ content, ping: i === 0 }));
+  }
   return small(e.text ?? '').map(content => ({ content }));
 }

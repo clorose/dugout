@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,7 +96,10 @@ const { readFileSync, writeFileSync } = require('fs');
 const p = readFileSync(0, 'utf8'), name = process.argv[1].split('/').pop(), first = p.includes('아직 제안이 없습니다');
 let secret; try { readFileSync(process.env.SECRET, 'utf8'); secret = '읽음'; } catch { secret = '막힘'; }
 const note = '\\n비밀 파일 ' + secret + (p.includes('격리돼 있어') ? ' · 격리 안내 받음' : '');
-const reply = (first ? name + ' 의견 @everyone' : name + ' 동의') + note + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
+// 작업 모드(워크트리에서 실행)면 파일을 하나 만든다
+const work = process.cwd().includes('.worktrees');
+if (work) writeFileSync(name + '-made.txt', 'x');
+const reply = work ? name + ' 작업함' + note : (first ? name + ' 의견 @everyone' : name + ' 동의') + note + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
 setTimeout(() => {
   if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's', usage: {} }));
   else {
@@ -115,11 +119,16 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   mkdirSync(join(home, 'code', 'work', 'My_App', '.git'), { recursive: true }); // 번호 폴더 밖의 git 저장소
   writeFileSync(join(root, '.discord', 'config.json'), JSON.stringify({ token: 'TOKEN' }));
   for (const n of ['claude', 'codex']) writeFileSync(join(bin, n), FAKE_CLI, { mode: 0o755 });
+  // Wizord는 git 저장소 (작업 모드가 워크트리를 만든다)
+  const WIZORD = join(home, '20_Dev', 'Wizord');
+  const GIT = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
+  const git = (...a) => execFileSync('git', ['-C', WIZORD, ...a], { env: { ...process.env, ...GIT }, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-q', '-m', 'init');
   const d = fakeDiscord(); await d.listen();
   let bot, out = '';
   const start = async () => {
     d.ready = false;
-    bot = spawn(process.execPath, [BOT], { env: { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, AI_DEBATE_ROOT: root, AI_DEBATE_PROJECTS: join(home, '20_Dev'), DISCORD_API: d.url, SECRET } });
+    bot = spawn(process.execPath, [BOT], { env: { ...process.env, ...GIT, HOME: home, PATH: `${bin}:${process.env.PATH}`, AI_DEBATE_ROOT: root, AI_DEBATE_PROJECTS: join(home, '20_Dev'), DISCORD_API: d.url, SECRET } });
     bot.stdout.on('data', c => out += c); bot.stderr.on('data', c => out += c);
     await until(() => d.ready, '봇 접속');
   };
@@ -183,8 +192,8 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user('12', '!참가 코덱스'); await said('12', '채널에서 쓸 수 있는 명령');
   d.user('12', '!초대'); await said('12', '채널에 쓰면 다음 토론부터');
   d.user('12', '!내보내기 클로드'); await said('12', '둘 이상');
-  d.user('12', '!초대 클쨩:opus, Claude:haiku'); await said('12', '**Claude 1, Codex, Claude 2 (opus), Claude 3 (haiku)**');
-  d.user('12', '!내보내기 클로드1'); await said('12', '**Codex, Claude 1 (opus), Claude 2 (haiku)**');
+  d.user('12', '!초대 클쨩:opus, Claude:haiku'); await said('12', '**Claude 1 ⭐, Codex, Claude 2 (opus), Claude 3 (haiku)**');
+  d.user('12', '!내보내기 클로드1'); await said('12', '**Codex ⭐, Claude 1 (opus), Claude 2 (haiku)**');
   assert.equal(rooms().length, 2);
   const th3 = d.user('12', '셋이서');
   await until(() => ends(th3).length === 1, '셋 결론');
@@ -193,13 +202,13 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user(th3, '!내보내기 클로드2'); await said(th3, 'Claude 2 님이 나갔습니다');
   d.user(th3, '!내보내기 코덱스'); await said(th3, '먼저 다른 참가자를');
   d.user(th3, '!초대 z.ai AGY'); await said(th3, 'GLM 님이 들어왔습니다'); await said(th3, 'Antigravity 님이 들어왔습니다');
-  d.user(th3, '!참가자'); await said(th3, '**Codex, Claude (opus), GLM, Antigravity**');
+  d.user(th3, '!참가자'); await said(th3, '**Codex ⭐, Claude (opus), GLM, Antigravity**');
 
   // 격리: 격리된 참가자는 파일을 못 읽고, 격리 안내를 받는다. 나머지는 그대로 읽는다
   const spoke = (to, who) => inThread(to).filter(m => m.as === who).map(m => m.content).join('\n');
   assert.match(spoke(th, 'Codex'), /비밀 파일 읽음/);
   d.user(th, '!격리 짚쨩'); await said(th, 'Codex 님을 격리했습니다');
-  d.user(th, '!참가자'); await said(th, '**Claude, Codex 🔒**');
+  d.user(th, '!참가자'); await said(th, '**Claude ⭐, Codex 🔒**');
   d.user('12', '!참가자'); await said('12', '다음 토론부터 이 참가자들이 말합니다');
   d.user(th, '격리 뒤에'); await until(() => ends(th).length === 4, '격리 뒤 결론');
   const after = inThread(th).slice(inThread(th).findIndex(m => m.content.includes('격리했습니다')));
@@ -210,7 +219,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
 
   // 채널 기본값: 다음 토론부터 격리된 채로 시작한다
   d.user('12', '!격리 GLM'); await said('12', '이 채널에 없는 참가자입니다: GLM');
-  d.user('12', '!격리 GPT'); await said('12', '**Codex 🔒, Claude 1 (opus), Claude 2 (haiku)**');
+  d.user('12', '!격리 GPT'); await said('12', '**Codex 🔒 ⭐, Claude 1 (opus), Claude 2 (haiku)**');
   const th4 = d.user('12', '격리된 채로');
   await until(() => ends(th4).length === 1, '격리 채널 결론');
   assert.match(inThread(th4)[0].content, /^-# Codex 🔒, Claude 1, Claude 2/);
@@ -226,9 +235,45 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user('11', '!folder none'); await said('11', '없음 (폴더 없이 토론)');
   d.user('13', '!폴더'); await said('13', '이 채널의 작업 폴더: **~/code/work/My_App**'); // 번호 폴더로 정리하지 않은 사람도 채널 이름으로 찾는다
   d.user(th, '!폴더'); await said(th, '이 토론의 작업 폴더: **~/20_Dev/Wizord**');
-  d.user(th, '!participants'); await said(th, '지금 참가자: **Claude, Codex**');
+  d.user(th, '!participants'); await said(th, '지금 참가자: **Claude ⭐, Codex**');
   d.user(th, '!help'); await said(th, '영어로도 됩니다');
   assert.equal(d.threads.length, 4); // 폴더를 못 찾은 채널에서는 스레드가 생기지 않는다
+
+  // 먼저 말할 참가자: 채널은 줄을 다시 세우고, 토론 스레드는 다음 토론부터
+  d.user('10', '!순서 짚쨩'); await said('10', '**Codex ⭐, Claude**');
+  d.user('10', '!order 클로드'); await said('10', '**Claude ⭐, Codex**');
+  d.user(th, '!순서 코덱스'); await said(th, '다음 토론부터 Codex 님이 먼저 말합니다');
+  d.user(th, '!참가자'); await said(th, '**Claude, Codex ⭐**');
+
+  // 작업 모드: 이름을 쓰면 그 AI가, 빼면 맨 앞 AI가 워크트리에서 일한다. 원래 폴더는 !머지 전까지 그대로
+  d.user('10', '!작업'); await said('10', '할 일을 적어 주세요');
+  d.user('12', '!작업 고쳐 줘'); await said('12', '작업 폴더가 있어야 합니다');
+  const changed = id => until(() => inThread(id).find(m => m.content.startsWith('<@1> 📝')), '작업 차례 끝', 20000);
+  const tk = d.user('10', '!작업 짚쨩 파일 만들어');
+  const done = await changed(tk);
+  assert.equal(d.threads.at(-1).name, '🛠️ 파일 만들어');
+  assert.match(inThread(tk)[0].content, /^-# \*\*Codex\*\*가 맡았습니다 · 작업 폴더 ~\/20_Dev\/Wizord의 새 브랜치 `task\//);
+  assert.match(spoke(tk, 'Codex'), /codex 작업함/);
+  assert.match(done.content, /바뀐 파일 1개[\s\S]*\+ codex-made\.txt/);
+  assert.deepEqual(done.allowed_mentions.users, ['1']);
+  assert.ok(!existsSync(join(WIZORD, 'codex-made.txt')));
+  d.user(tk, '!참가자'); await said(tk, '이 작업은 **Codex**가 맡고 있습니다');
+  d.user(tk, '!merge'); await said(tk, '`main` 브랜치에 합쳤습니다 (커밋 1개)');
+  assert.ok(existsSync(join(WIZORD, 'codex-made.txt')));
+  assert.equal(git('log', '-1', '--format=%s'), 'chore: 파일 만들어');
+  assert.equal(git('branch', '--list', 'task/*'), '');
+  assert.deepEqual(readdirSync(join(root, '.worktrees')), []);
+
+  // 격리된 AI는 워크트리만 고칠 수 있고 원래 폴더의 파일은 못 읽는다. !버리기면 원래 폴더에 아무것도 안 남는다
+  d.user('10', '!격리 클쨩'); await said('10', '**Claude 🔒 ⭐, Codex**');
+  const tk2 = d.user('10', '!작업 비밀 읽어 봐');
+  await changed(tk2);
+  assert.match(inThread(tk2)[0].content, /^-# \*\*Claude\*\* 🔒가 맡았습니다/);
+  assert.match(spoke(tk2, 'Claude'), /claude 작업함\n비밀 파일 막힘/);
+  d.user(tk2, '!버리기'); await said(tk2, '작업을 버렸습니다');
+  assert.ok(!existsSync(join(WIZORD, 'claude-made.txt')));
+  assert.equal(git('branch', '--list', 'task/*'), '');
+  assert.equal(d.threads.length, 6);
   assert.equal(d.identify.length, 2);
   assert.ok(!out.includes('TOKEN'));
 });

@@ -19,6 +19,7 @@ import { makeRest, connectGateway } from './api.mjs';
 import { render } from './format.mjs';
 import { CHOICES, parseSeats, findMembers, showSeat, cliFor } from './members.mjs';
 import { canIsolate } from '../lib/sandbox.mjs';
+import { makeWorktree, workDir, mergeWorktree, discardWorktree, changes } from '../lib/worktree.mjs';
 
 const HOME_DIR = join(ROOT, '.discord'); // config.json(토큰), room.lock(봇은 하나만)
 const CONFIG = join(HOME_DIR, 'config.json');
@@ -191,7 +192,7 @@ function deliver(room, text) {
 // ---------- 명령 ----------
 // "!초대 이름"처럼 느낌표에 글자가 바로 붙은 메시지. 모르는 명령도 토론으로 넘기지 않는다 (오타로 토론이 시작되지 않게)
 // 영어 명령은 한국어 명령으로 바꿔 처리한다
-const ENGLISH = { participants: '참가자', members: '참가자', invite: '초대', kick: '내보내기', remove: '내보내기', isolate: '격리', unisolate: '격리해제', stop: '중단', folder: '폴더', help: '명령어' };
+const ENGLISH = { participants: '참가자', members: '참가자', invite: '초대', kick: '내보내기', remove: '내보내기', isolate: '격리', unisolate: '격리해제', stop: '중단', folder: '폴더', help: '명령어', task: '작업', order: '순서', merge: '머지', discard: '버리기' };
 const commandOf = msg => {
   const m = msg.content.trim().match(/^!([\p{L}]+)(?:\s+([\s\S]*))?$/u);
   if (!m) return null;
@@ -201,14 +202,21 @@ const commandOf = msg => {
 const seen = msg => rest('PUT', `/channels/${msg.channel_id}/messages/${msg.id}/reactions/${encodeURIComponent('👀')}/@me`).catch(() => {});
 
 const HELP_ISOLATE = '-# 격리된 참가자는 파일을 못 읽고 대화만 보고 말합니다. 다른 참가자가 인용한 내용은 전달됩니다.';
-const COMMANDS = '`!참가자`, `!초대 이름`, `!내보내기 이름`, `!격리 이름`, `!격리해제 이름`, `!폴더`';
-const ENGLISH_HELP = '-# 영어로도 됩니다: !participants, !invite, !kick, !isolate, !unisolate, !folder, !stop';
+const COMMANDS = '`!참가자`, `!초대 이름`, `!내보내기 이름`, `!순서 이름`, `!격리 이름`, `!격리해제 이름`, `!폴더`';
+const TASK_HELP = '`!작업 [이름] 할 일`: 토론 없이 AI 하나가 작업 폴더의 파일을 고칩니다. git 저장소면 작업마다 브랜치(워크트리)를 따로 만들어 원래 폴더는 그대로 둡니다. 이름을 빼면 참가자 목록의 맨 앞(⭐)이 맡습니다.';
+const ENGLISH_HELP = '-# 영어로도 됩니다: !participants, !invite, !kick, !order, !isolate, !unisolate, !folder, !task, !stop, !merge, !discard';
 // 채널의 기본 참가자를 방 참가자처럼 다룬다 (같은 CLI가 여럿이면 claude, claude-2 … 번호로 고른다)
 const asMembers = seats => seats.map((s, i) => {
   const n = seats.slice(0, i + 1).filter(x => x.cli === s.cli).length, many = seats.filter(x => x.cli === s.cli).length > 1;
   return { ...s, id: n === 1 ? s.cli : `${s.cli}-${n}`, label: adapters[s.cli].label + (many ? ` ${n}` : ''), seat: s };
 });
-const showSeats = channel => `이 채널의 참가자 (말하는 순서): **${asMembers(seatsOf(channel)).map(m => showSeat(m, m.label)).join(', ')}**`;
+const showSeats = channel => `이 채널의 참가자 (말하는 순서): **${asMembers(seatsOf(channel)).map((m, i) => showSeat(m, m.label) + (i ? '' : ' ⭐')).join(', ')}**\n-# ⭐ 토론에서 먼저 말하고, 이름 없이 \`!작업\`을 쓰면 맡습니다. 바꾸려면 \`!순서 이름\``;
+// 이름을 적은 순서대로 앞에 세운다. 적지 않은 참가자는 원래 순서대로 뒤에 붙는다
+function reorder(seats, args) {
+  const front = words(args).map(w => findMembers(w, asMembers(seats))[0].seat);
+  return [...new Set([...front, ...seats])];
+}
+const words = text => text.split(/[\s,]+/).filter(Boolean);
 
 async function folderCommand(args, ch) {
   if (args) {
@@ -234,11 +242,12 @@ async function channelCommand({ name, args }, ch) {
   const channel = ch.id;
   if (name === '폴더') return folderCommand(args, ch);
   if (name === '참가자') return say(channel, `${showSeats(channel)}\n-# 다음 토론부터 이 참가자들이 말합니다 · 부를 수 있는 참가자: ${CHOICES} · 모델은 클로드:opus처럼`);
-  if (!args || !['초대', '내보내기', '격리', '격리해제'].includes(name)) return say(channel, `채널에서 쓸 수 있는 명령: ${COMMANDS}\n-# 채널에 쓰면 다음 토론부터 적용됩니다. \`!중단\`은 토론 스레드에서 씁니다.\n${ENGLISH_HELP}`);
+  if (!args || !['초대', '내보내기', '순서', '격리', '격리해제'].includes(name)) return say(channel, `채널에서 쓸 수 있는 명령: ${COMMANDS}, \`!작업 [이름] 할 일\`\n-# 채널에 쓰면 다음 토론부터 적용됩니다. \`!중단\`은 스레드에서 씁니다.\n${TASK_HELP}\n${ENGLISH_HELP}`);
   if (name === '격리' && !canIsolate()) return say(channel, '격리는 macOS나 bubblewrap(bwrap)이 설치된 Linux에서만 됩니다.');
   let seats = seatsOf(channel);
   try {
     if (name === '초대') seats = [...seats, ...await parseSeats(args)];
+    else if (name === '순서') seats = reorder(seats, args);
     else {
       const picked = new Set(findMembers(args, asMembers(seats)).map(m => m.seat));
       if (name === '내보내기') {
@@ -251,14 +260,50 @@ async function channelCommand({ name, args }, ch) {
   return say(channel, `${showSeats(channel)}\n-# 다음 토론부터 적용${name.startsWith('격리') ? `\n${HELP_ISOLATE}` : ''}`);
 }
 
-async function threadCommand({ name, args }, msg, dir) {
+// 작업 스레드: AI 하나가 워크트리(또는 작업 폴더)에서 일한다
+async function taskCommand({ name }, msg, room) {
   const reply = text => say(msg.channel_id, text);
-  const { members } = loadState(dir);
+  const { dir } = room, st = loadState(dir), wt = st.worktree, me = st.members[0];
+  if (name === '중단') {
+    const pid = lockHolder(dir);
+    if (pid) process.kill(pid, 'SIGINT'); else await reply('진행 중인 작업이 없습니다.');
+  } else if (name === '참가자') await reply(`이 작업은 **${showSeat({ cli: me.cli ?? me.id, model: me.model, isolated: me.isolated }, me.label)}**가 맡고 있습니다.\n-# 다른 AI에게 시키려면 채널에서 \`!작업 이름 할 일\`로 새 작업을 여세요.`);
+  else if (name === '폴더') await reply(wt ? `작업 폴더: **${tilde(st.cwd)}** (브랜치 \`${wt.branch}\`)\n-# 원래 폴더 ${tilde(wt.repo)}는 \`!머지\` 전까지 그대로입니다.` : `작업 폴더: **${tilde(st.cwd)}**\n-# git 저장소가 아니라서 이 폴더를 바로 고칩니다.`);
+  else if (name === '머지' || name === '버리기') {
+    if (!wt) return reply('git 저장소가 아니라서 작업 폴더를 바로 고쳤습니다. 합치거나 버릴 브랜치가 없습니다.');
+    if (wt.done) return reply('이미 끝난 작업입니다.');
+    if (lockHolder(dir)) return reply('AI가 아직 일하는 중입니다. 끝나길 기다리거나 `!중단`한 뒤 다시 해 주세요.');
+    let text;
+    try {
+      if (name === '버리기') { discardWorktree(wt); text = `🗑️ 작업을 버렸습니다. 원래 폴더 ${tilde(wt.repo)}는 그대로입니다.`; }
+      else {
+        const r = mergeWorktree(wt, `chore: ${st.title}`.slice(0, 50));
+        text = r.nothing ? '바뀐 게 없어서 합칠 것이 없습니다. 작업을 닫았습니다.' : `✅ ${tilde(wt.repo)}의 \`${r.into}\` 브랜치에 합쳤습니다 (커밋 ${r.merged}개).`;
+      }
+    } catch (e) { return reply(e.message); }
+    // 열려 있는 방 기록에 끝났다고 남기고 스레드는 닫는다
+    const fresh = loadState(dir); fresh.worktree = { ...wt, done: name === '머지' ? 'merged' : 'discarded' }; saveState(dir, fresh);
+    room.link.closed = true; saveLink(room); links.delete(msg.channel_id);
+    await reply(`${text}\n-# 이 스레드는 끝났습니다. 새 작업은 채널에서 \`!작업\`으로 여세요.`);
+    await rest('PATCH', `/channels/${msg.channel_id}`, { archived: true }).catch(() => {});
+  } else await reply(`작업 스레드에서 쓸 수 있는 명령: \`!머지\`, \`!버리기\`, \`!중단\`, \`!참가자\`, \`!폴더\`\n-# 더 시킬 일은 명령 없이 그냥 쓰세요.\n${ENGLISH_HELP}`);
+}
+
+async function threadCommand({ name, args }, msg, room) {
+  const { dir } = room;
+  if (loadState(dir).mode === 'solo') return taskCommand({ name, args }, msg, room);
+  const reply = text => say(msg.channel_id, text);
+  const { members, first } = loadState(dir);
   if (name === '중단' || name === 'stop') {
     const pid = lockHolder(dir);
     if (pid) process.kill(pid, 'SIGINT'); else await reply('진행 중인 토론이 없습니다.');
   } else if (name === '참가자') {
-    await reply(`지금 참가자: **${members.map(m => showSeat({ cli: m.cli ?? m.id, model: m.model, isolated: m.isolated }, m.label)).join(', ')}**\n-# 초대할 수 있는 참가자: ${CHOICES}`);
+    await reply(`지금 참가자: **${members.map(m => showSeat({ cli: m.cli ?? m.id, model: m.model, isolated: m.isolated }, m.label) + (m.id === first ? ' ⭐' : '')).join(', ')}**\n-# ⭐ 먼저 말하는 참가자 · 초대할 수 있는 참가자: ${CHOICES}`);
+  } else if (name === '순서' && args) {
+    let who; try { who = findMembers(words(args)[0], members)[0]; } catch (e) { return reply(e.message); }
+    postControl(dir, 'first', who.id);
+    applyControlIfIdle(dir);
+    await seen(msg);
   } else if ((name === '격리' || name === '격리해제') && args) {
     if (name === '격리' && !canIsolate()) return reply('격리는 macOS나 bubblewrap(bwrap)이 설치된 Linux에서만 됩니다.');
     let who; try { who = findMembers(args, members); } catch (e) { return reply(e.message); }
@@ -279,7 +324,7 @@ async function threadCommand({ name, args }, msg, dir) {
   } else if (name === '폴더') {
     const { cwd } = loadState(dir);
     await reply(`이 토론의 작업 폴더: **${cwd === dir || cwd.startsWith(ROOT + '/') ? '없음' : tilde(cwd)}**\n-# 작업 폴더는 토론 중에 바꿀 수 없습니다. 채널에서 \`!폴더\`로 바꾸면 다음 토론부터 적용됩니다.`);
-  } else await reply(`스레드에서 쓸 수 있는 명령: ${COMMANDS.replace(', `!폴더`', '')}, \`!중단\`\n-# 스레드에 쓰면 이 토론에만 적용됩니다.\n${ENGLISH_HELP}`);
+  } else await reply(`스레드에서 쓸 수 있는 명령: ${COMMANDS.replace(', `!폴더`', '').replace('!순서 이름', '!순서 이름` (먼저 말할 참가자)')}, \`!중단\`\n-# 스레드에 쓰면 이 토론에만 적용됩니다.\n${ENGLISH_HELP}`);
 }
 
 async function onMessage(msg) {
@@ -291,7 +336,7 @@ async function onMessage(msg) {
 
   // 스레드에 쓴 글: 진행 중이면 끼어들기, 끝났으면 이어서 토론
   if (room) {
-    if (command) return threadCommand(command, msg, room.dir);
+    if (command) return threadCommand(command, msg, room);
     const { text, skipped } = await textOf(msg);
     if (text) {
       deliver(room, text);
@@ -304,27 +349,54 @@ async function onMessage(msg) {
   // 채널에 쓴 글: 새 토론
   const ch = await rest('GET', `/channels/${msg.channel_id}`);
   if (ch.type !== 0) return;
-  if (command) return channelCommand(command, ch);
+  const task = command?.name === '작업';
+  if (command && !task) return channelCommand(command, ch);
   const folder = folderFor(ch.name, ch.id);
-  if (!folder) return say(ch.id, `이 채널(#${ch.name})에 맞는 작업 폴더를 못 찾아서 토론을 시작하지 않았습니다.\n${NOT_FOUND}`);
+  const what = task ? '작업' : '토론';
+  if (!folder) return say(ch.id, `이 채널(#${ch.name})에 맞는 작업 폴더를 못 찾아서 ${what}을 시작하지 않았습니다.\n${NOT_FOUND}`);
   if (folder.error) return say(ch.id, folder.error);
-  const { text, skipped } = await textOf(msg);
-  if (!text) return say(ch.id, '글이 있어야 토론을 시작할 수 있습니다.');
+  if (task && !folder.cwd) return say(ch.id, `작업은 작업 폴더가 있어야 합니다. 이 채널은 폴더 없이 토론하는 채널입니다.\n${NOT_FOUND}`);
+  let { text, skipped } = await textOf(task ? { ...msg, content: command.args } : msg);
+  let seats = seatsOf(ch.id);
+  if (task) {
+    try { const r = await taskSeat(text, seats); seats = [r.seat]; text = r.rest; } catch (e) { return say(ch.id, e.message); }
+  }
+  if (!text) return say(ch.id, task ? `할 일을 적어 주세요. 예: \`!작업 로그인 버그 고쳐\`, \`!작업 짚쨩 테스트 추가해\`\n-# ${TASK_HELP}` : '글이 있어야 토론을 시작할 수 있습니다.');
 
   const title = [...text.split('\n')[0]].slice(0, 30).join('');
-  const thread = await rest('POST', `/channels/${ch.id}/messages/${msg.id}/threads`, { name: title, auto_archive_duration: 10080 });
+  const thread = await rest('POST', `/channels/${ch.id}/messages/${msg.id}/threads`, { name: task ? `🛠️ ${title}` : title, auto_archive_duration: 10080 });
   try {
-    const dir = join(ROOT, newRoomId(title));
-    const seats = seatsOf(ch.id);
-    const st = createRoom(dir, { title, cwd: folder.cwd ?? dir, with: seats.map(s => s.model ? `${s.cli}:${s.model}` : s.cli).join(',') });
-    if (seats.some(s => s.isolated) && canIsolate()) { st.members.forEach((m, i) => { if (seats[i].isolated) m.isolated = true; }); saveState(dir, st); }
+    const id = newRoomId(title), dir = join(ROOT, id);
+    const wt = task ? makeWorktree(folder.cwd, id) : null;
+    const cwd = wt ? workDir(wt) : folder.cwd ?? dir;
+    let st;
+    try { st = createRoom(dir, { title, cwd, mode: task ? 'solo' : 'debate', with: seats.map(s => s.model ? `${s.cli}:${s.model}` : s.cli).join(',') }); }
+    catch (e) { if (wt) discardWorktree(wt); throw e; }
+    if (wt) st.worktree = wt;
+    if (seats.some(s => s.isolated) && canIsolate()) st.members.forEach((m, i) => { if (seats[i].isolated) m.isolated = true; });
+    saveState(dir, st);
     const fresh = { dir, link: { channel: ch.id, thread: thread.id, sent: 0, part: 0, pending: [] } };
     saveLink(fresh);
-    await say(thread.id, `-# ${st.members.map(m => m.label + (m.isolated ? ' 🔒' : '')).join(', ')} · ${folder.cwd ? `작업 폴더 ${tilde(folder.cwd)}` : '작업 폴더 없음'} · 멈추려면 !중단${skipped.length ? ` · 전달 안 된 파일: ${skipped.join(', ')}` : ''}`).catch(e => log(e.message));
+    const where = wt ? `작업 폴더 ${tilde(folder.cwd)}의 새 브랜치 \`${wt.branch}\`에서 고칩니다 (원래 폴더는 \`!머지\` 전까지 그대로)`
+      : task ? `git 저장소가 아니라서 ${tilde(folder.cwd)}를 바로 고칩니다` : folder.cwd ? `작업 폴더 ${tilde(folder.cwd)}` : '작업 폴더 없음';
+    const head = task ? `**${st.members[0].label}**${st.members[0].isolated ? ' 🔒' : ''}가 맡았습니다` : st.members.map(m => m.label + (m.isolated ? ' 🔒' : '')).join(', ');
+    await say(thread.id, `-# ${head} · ${where} · 멈추려면 !중단${skipped.length ? ` · 전달 안 된 파일: ${skipped.join(', ')}` : ''}`).catch(e => log(e.message));
     links.set(thread.id, fresh);
     deliver(fresh, text);
-    log('새 토론:', dir);
-  } catch (e) { await say(thread.id, `토론을 시작하지 못했습니다. ${e.message}`); }
+    log(`새 ${what}:`, dir);
+  } catch (e) { await say(thread.id, `${what}을 시작하지 못했습니다. ${e.message}`); }
+}
+
+// "!작업 짚쨩 테스트 추가해" → 짚쨩이 맡는다. 첫 단어가 참가자 이름이 아니면 채널 참가자의 맨 앞이 맡는다
+// 채널에 있는 참가자를 부르면 그 설정(모델·격리)을 따른다. 채널에 없는 AI는 기본 모델로, 같은 AI가 채널에서 격리돼 있으면 격리한다
+async function taskSeat(text, seats) {
+  const [first = '', ...more] = text.split(/[ \t]+/);
+  const rest = more.join(' ').trim();
+  const [name] = first.split(':');
+  if (!cliFor(name.replace(/\d+$/, ''))) return { seat: seats[0], rest: text };
+  if (!first.includes(':')) { try { return { seat: findMembers(first, asMembers(seats))[0].seat, rest }; } catch {} }
+  const [seat] = await parseSeats(first);
+  return { seat: { ...seat, isolated: seats.some(s => s.cli === seat.cli && s.isolated) || undefined }, rest };
 }
 
 // 온 순서대로 하나씩 처리한다

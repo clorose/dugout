@@ -25,6 +25,7 @@ import { homedir } from 'node:os';
 import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
+import { changes, commitsOf, gitDirOf } from './lib/worktree.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
   applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, relabel, takeTask, docTarget,
@@ -111,7 +112,10 @@ function soloBriefing(me) {
 - 사용자의 요청대로 파일을 읽고 고치세요. 요청이 모호하거나 되돌리기 어려운 변경이면 먼저 물어보세요.
 - 파일을 고쳤으면 답장 끝에 고친 파일 경로와 무엇을 바꿨는지 짧게 정리하세요.
 - 할 수 없는 일(권한이 없는 명령 등)은 했다고 하지 말고 할 수 없다고 말하세요.
-- 사용자 메시지가 쓰인 언어로 답하세요.`;
+- 사용자 메시지가 쓰인 언어로 답하세요.${state.worktree ? `
+
+이 폴더는 이 작업만을 위한 git 워크트리입니다 (브랜치 ${state.worktree.branch}). 원래 폴더(${state.worktree.repo})는 건드리지 마세요.
+- 커밋하지 마세요. 사용자가 \`!머지\`를 쓰면 바뀐 파일을 한 번에 커밋해 원래 폴더의 브랜치에 합치고, \`!버리기\`를 쓰면 버립니다.` : ''}`;
 }
 
 // 압축 모드: 토론 본문은 사람이 아니라 다른 AI가 읽으므로 문장 대신 메모로 쓰게 해서 출력 토큰을 줄인다
@@ -271,10 +275,13 @@ async function buildPrompt(me, others) {
   }
   return `${prompt}\n\n${statusBlock()}`;
 }
-// 격리된 참가자는 샌드박스 안, 빈 폴더에서 실행한다
+// 격리된 참가자는 샌드박스 안, 빈 폴더에서 실행한다. 작업 모드(워크트리)면 워크트리만 열고 거기서 실행한다
 const where = me => {
   if (!me.isolated) return {};
-  return isolation(`${dir.split('/').pop()}-${me.id}`, state.cwd, cliOf(me));
+  const key = `${dir.split('/').pop()}-${me.id}`;
+  const wt = state.worktree;
+  if (wt) return isolation(key, wt.repo, cliOf(me), { work: state.cwd, open: [wt.path, gitDirOf(wt)] });
+  return isolation(key, state.cwd, cliOf(me));
 };
 // 실패하면 기다렸다 다시 부르고, 그래도 안 되면 세션을 버리고 새로 시작한다
 // (CLI가 오래된 세션을 정리하면 이어가기가 계속 실패해서 방이 고장 난다). 시간 초과는 이미 오래 기다렸으니 다시 부르지 않는다.
@@ -326,6 +333,16 @@ async function soloTurn() {
   me.sessionId = res.sessionId;
   add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text: res.text?.trim() || '(응답이 비어 있습니다)', took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
   state.speaking = null; save();
+  if (state.worktree) reportChanges();
+}
+// 작업 모드: 차례가 끝날 때마다 지금까지 바뀐 파일을 알린다 (Discord에서는 주인을 멘션한다)
+function reportChanges() {
+  const list = changes(state.worktree), n = commitsOf(state.worktree);
+  const mark = { A: '+', D: '-', R: '→' };
+  const text = list.length
+    ? `차례 끝 · 바뀐 파일 ${list.length}개${n ? ` · 커밋 ${n}개` : ''}\n${list.slice(0, 20).map(c => `${mark[c.status] ?? '~'} ${c.file}`).join('\n')}${list.length > 20 ? `\n… 외 ${list.length - 20}개` : ''}`
+    : '차례 끝 · 바뀐 파일 없음';
+  add({ kind: 'system', event: 'changes', ping: true, files: list, commits: n, text });
 }
 
 // ---------- 결론 정리 ----------
