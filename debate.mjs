@@ -280,7 +280,9 @@ const where = me => {
   if (!me.isolated) return {};
   const key = `${dir.split('/').pop()}-${me.id}`;
   const wt = state.worktree;
-  if (wt) return isolation(key, wt.repo, cliOf(me), { work: state.cwd, open: [wt.path, gitDirOf(wt)] });
+  // 토론으로 돌아와 리뷰할 때도 격리된 참가자는 파일을 못 읽는다 (바뀐 내용은 리뷰 요청에 담겨 온다)
+  if (wt && solo) return isolation(key, wt.repo, cliOf(me), { work: state.cwd, open: [wt.path, gitDirOf(wt)] });
+  if (wt) return isolation(key, wt.repo, cliOf(me));
   return isolation(key, state.cwd, cliOf(me));
 };
 // 실패하면 기다렸다 다시 부르고, 그래도 안 되면 세션을 버리고 새로 시작한다

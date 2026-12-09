@@ -53,5 +53,7 @@ export function render(e, owner) {
     return split(`<@${owner}> 📝 **${head}**${files.length ? `\n\`\`\`diff\n${files.join('\n')}\n\`\`\`` : ''}\n-# 합치려면 !머지 · 버리려면 !버리기 · 더 시킬 일은 그냥 쓰세요`)
       .map((content, i) => ({ content, ping: i === 0 }));
   }
+  // 모드 전환 알림은 눈에 띄게 (리뷰용 diff는 AI에게만 넘기고 스레드에는 올리지 않는다)
+  if (e.event === 'mode') return split(`🔀 **${e.text}**`).map(content => ({ content }));
   return small(e.text ?? '').map(content => ({ content }));
 }

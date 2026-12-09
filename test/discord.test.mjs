@@ -95,9 +95,9 @@ const FAKE_CLI = `#!/usr/bin/env node
 const { readFileSync, writeFileSync } = require('fs');
 const p = readFileSync(0, 'utf8'), name = process.argv[1].split('/').pop(), first = p.includes('아직 제안이 없습니다');
 let secret; try { readFileSync(process.env.SECRET, 'utf8'); secret = '읽음'; } catch { secret = '막힘'; }
-const note = '\\n비밀 파일 ' + secret + (p.includes('격리돼 있어') ? ' · 격리 안내 받음' : '');
-// 작업 모드(워크트리에서 실행)면 파일을 하나 만든다
-const work = process.cwd().includes('.worktrees');
+const note = '\\n비밀 파일 ' + secret + (p.includes('격리돼 있어') ? ' · 격리 안내 받음' : '') + (p.includes('diff\\n') && p.includes('claude-made.txt') ? ' · diff 받음' : '');
+// 작업 모드면 파일을 하나 만든다. 리뷰할 때 diff를 받았으면 알린다
+const work = p.includes('1:1로 대화하며');
 if (work) writeFileSync(name + '-made.txt', 'x');
 const reply = work ? name + ' 작업함' + note : (first ? name + ' 의견 @everyone' : name + ' 동의') + note + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
 setTimeout(() => {
@@ -136,7 +136,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   t.after(async () => { if (bot.exitCode == null && !bot.signalCode) await stop(); d.close(); rmSync(tmp, { recursive: true, force: true }); if (process.env.VERBOSE) console.log(out); });
   const rooms = () => readdirSync(root).filter(n => !n.startsWith('.'));
   const inThread = id => d.sent.filter(m => m.to === id);
-  const ends = id => inThread(id).filter(m => m.content.startsWith('<@1>'));
+  const ends = id => inThread(id).filter(m => m.content.startsWith('<@1>') && !m.content.includes('📝')); // 📝 = 작업 차례 끝
   await start();
 
   // 남의 메시지, 봇, 프로젝트가 아닌 채널은 무시
@@ -273,7 +273,28 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user(tk2, '!버리기'); await said(tk2, '작업을 버렸습니다');
   assert.ok(!existsSync(join(WIZORD, 'claude-made.txt')));
   assert.equal(git('branch', '--list', 'task/*'), '');
-  assert.equal(d.threads.length, 6);
+
+  // 같은 스레드에서 토론 → 작업 → 토론(리뷰) → 머지. 원래 폴더의 커밋 안 된 변경도 가져가서 토론이 본 코드에서 작업한다
+  writeFileSync(join(WIZORD, 'dirty.txt'), '커밋 안 함');
+  const th5 = d.user('10', '구조 정하자');
+  await until(() => ends(th5).length === 1, '구조 결론');
+  d.user(th5, '!작업'); await said(th5, '🔀 **작업 모드로 바꿨습니다. Claude 🔒가 맡습니다');
+  await said(th5, '커밋 안 된 변경 1개도 가져감');
+  const r5 = await changed(th5);
+  assert.match(r5.content, /바뀐 파일 1개[\s\S]*\+ claude-made\.txt/);
+  d.user(th5, '!참가자'); await said(th5, '이 작업은 **Claude 🔒**가 맡고 있습니다');
+  d.user(th5, '!토론'); await said(th5, '🔀 **토론 모드로 바꿨습니다. Claude, Codex가 Claude의 작업을 리뷰합니다 · 바뀐 파일 1개');
+  await until(() => ends(th5).length === 2, '리뷰 결론');
+  const review = inThread(th5).slice(inThread(th5).findIndex(m => m.content.includes('토론 모드로 바꿨습니다')));
+  assert.match(review.filter(m => m.as === 'Codex').map(m => m.content).join(), /diff 받음/);
+  assert.match(review.filter(m => m.as === 'Claude').map(m => m.content).join(), /비밀 파일 막힘 · 격리 안내 받음 · diff 받음/);
+  assert.ok(!review.some(m => m.content.includes('+x'))); // diff는 스레드에 올리지 않는다
+  d.user(th5, '!폴더'); await said(th5, '(브랜치 `task/');
+  d.user(th5, '!머지'); await said(th5, '`main` 브랜치에 합쳤습니다');
+  assert.ok(existsSync(join(WIZORD, 'claude-made.txt')));
+  assert.equal(git('status', '--porcelain'), '');
+  assert.equal(git('stash', 'list'), '');
+  assert.equal(d.threads.length, 7);
   assert.equal(d.identify.length, 2);
   assert.ok(!out.includes('TOKEN'));
 });

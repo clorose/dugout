@@ -8,10 +8,10 @@
 // 토론은 debate.mjs가 따로 돌리므로 봇이 꺼져도 계속되고, 봇이 다시 켜지면 밀린 발언을 마저 올린다.
 // 봇 주인의 메시지만 받는다.
 import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, readdirSync, statSync, chmodSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, basename } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
-import { ROOT, newRoomId, isRoom, createRoom, loadState, saveState, loadHistory, postToInbox, postControl, applyControlIfIdle, hasInbox, lockHolder, acquireLock, releaseLock } from '../lib/room.mjs';
+import { ROOT, newRoomId, isRoom, createRoom, loadState, saveState, loadHistory, appendHistory, makeMember, relabel, cliOf, postToInbox, postControl, applyControlIfIdle, hasInbox, lockHolder, acquireLock, releaseLock } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
 import { projectFolders, tilde, checkCwd } from '../lib/folders.mjs';
 import { adapters, BASE } from '../adapters/index.mjs';
@@ -19,7 +19,7 @@ import { makeRest, connectGateway } from './api.mjs';
 import { render } from './format.mjs';
 import { CHOICES, parseSeats, findMembers, showSeat, cliFor } from './members.mjs';
 import { canIsolate } from '../lib/sandbox.mjs';
-import { makeWorktree, workDir, mergeWorktree, discardWorktree, changes } from '../lib/worktree.mjs';
+import { makeWorktree, workDir, mergeWorktree, discardWorktree, changes, diffOf } from '../lib/worktree.mjs';
 
 const HOME_DIR = join(ROOT, '.discord'); // config.json(토큰), room.lock(봇은 하나만)
 const CONFIG = join(HOME_DIR, 'config.json');
@@ -192,7 +192,7 @@ function deliver(room, text) {
 // ---------- 명령 ----------
 // "!초대 이름"처럼 느낌표에 글자가 바로 붙은 메시지. 모르는 명령도 토론으로 넘기지 않는다 (오타로 토론이 시작되지 않게)
 // 영어 명령은 한국어 명령으로 바꿔 처리한다
-const ENGLISH = { participants: '참가자', members: '참가자', invite: '초대', kick: '내보내기', remove: '내보내기', isolate: '격리', unisolate: '격리해제', stop: '중단', folder: '폴더', help: '명령어', task: '작업', order: '순서', merge: '머지', discard: '버리기' };
+const ENGLISH = { participants: '참가자', members: '참가자', invite: '초대', kick: '내보내기', remove: '내보내기', isolate: '격리', unisolate: '격리해제', stop: '중단', folder: '폴더', help: '명령어', task: '작업', order: '순서', merge: '머지', discard: '버리기', debate: '토론', review: '토론' };
 const commandOf = msg => {
   const m = msg.content.trim().match(/^!([\p{L}]+)(?:\s+([\s\S]*))?$/u);
   if (!m) return null;
@@ -204,7 +204,7 @@ const seen = msg => rest('PUT', `/channels/${msg.channel_id}/messages/${msg.id}/
 const HELP_ISOLATE = '-# 격리된 참가자는 파일을 못 읽고 대화만 보고 말합니다. 다른 참가자가 인용한 내용은 전달됩니다.';
 const COMMANDS = '`!참가자`, `!초대 이름`, `!내보내기 이름`, `!순서 이름`, `!격리 이름`, `!격리해제 이름`, `!폴더`';
 const TASK_HELP = '`!작업 [이름] 할 일`: 토론 없이 AI 하나가 작업 폴더의 파일을 고칩니다. git 저장소면 작업마다 브랜치(워크트리)를 따로 만들어 원래 폴더는 그대로 둡니다. 이름을 빼면 참가자 목록의 맨 앞(⭐)이 맡습니다.';
-const ENGLISH_HELP = '-# 영어로도 됩니다: !participants, !invite, !kick, !order, !isolate, !unisolate, !folder, !task, !stop, !merge, !discard';
+const ENGLISH_HELP = '-# 영어로도 됩니다: !participants, !invite, !kick, !order, !isolate, !unisolate, !folder, !task, !debate(!review), !stop, !merge, !discard';
 // 채널의 기본 참가자를 방 참가자처럼 다룬다 (같은 CLI가 여럿이면 claude, claude-2 … 번호로 고른다)
 const asMembers = seats => seats.map((s, i) => {
   const n = seats.slice(0, i + 1).filter(x => x.cli === s.cli).length, many = seats.filter(x => x.cli === s.cli).length > 1;
@@ -261,7 +261,7 @@ async function channelCommand({ name, args }, ch) {
 }
 
 // 작업 스레드: AI 하나가 워크트리(또는 작업 폴더)에서 일한다
-async function taskCommand({ name }, msg, room) {
+async function taskCommand({ name, args }, msg, room) {
   const reply = text => say(msg.channel_id, text);
   const { dir } = room, st = loadState(dir), wt = st.worktree, me = st.members[0];
   if (name === '중단') {
@@ -286,12 +286,73 @@ async function taskCommand({ name }, msg, room) {
     room.link.closed = true; saveLink(room); links.delete(msg.channel_id);
     await reply(`${text}\n-# 이 스레드는 끝났습니다. 새 작업은 채널에서 \`!작업\`으로 여세요.`);
     await rest('PATCH', `/channels/${msg.channel_id}`, { archived: true }).catch(() => {});
-  } else await reply(`작업 스레드에서 쓸 수 있는 명령: \`!머지\`, \`!버리기\`, \`!중단\`, \`!참가자\`, \`!폴더\`\n-# 더 시킬 일은 명령 없이 그냥 쓰세요.\n${ENGLISH_HELP}`);
+  } else if (name === '토론') await switchMode(room, msg, 'debate', args);
+  else await reply(`작업 스레드에서 쓸 수 있는 명령: \`!토론 [할 말]\`(다른 AI들이 리뷰), \`!머지\`, \`!버리기\`, \`!중단\`, \`!참가자\`, \`!폴더\`\n-# 더 시킬 일은 명령 없이 그냥 쓰세요.\n${ENGLISH_HELP}`);
+}
+
+// 같은 스레드에서 토론 ↔ 작업을 바꾼다. 워크트리는 처음 작업으로 바꿀 때 만들어 !머지·!버리기까지 유지한다
+// 바꿀 때마다 세션을 새로 시작한다 (실행 폴더가 바뀌어 이어 갈 수 없는 CLI가 있고, 규칙도 바뀐다). 앞 기록은 새 세션이 다시 받는다
+const carriedNote = wt => { const n = Object.keys(wt?.carried ?? {}).length; return n ? ` · 원래 폴더의 커밋 안 된 변경 ${n}개도 가져감` : ''; };
+const lastProposer = (st, history) => st.proposal?.by ?? history.findLast(e => e.kind === 'ai' && e.proposal)?.id;
+async function switchMode(room, msg, to, args) {
+  const reply = text => say(msg.channel_id, text);
+  const { dir } = room;
+  if (loadState(dir).worktree?.done) return reply('이미 끝난 작업입니다. 새 작업은 채널에서 `!작업`으로 여세요.');
+  if (!acquireLock(dir)) return reply(`${loadState(dir).mode === 'solo' ? 'AI가 일하는' : '토론하는'} 중입니다. 끝나길 기다리거나 \`!중단\`한 뒤 다시 해 주세요.`);
+  let text;
+  try {
+    const st = loadState(dir), history = loadHistory(dir);
+    const taken = new Set([...st.members, ...(st.debaters ?? [])].map(m => m.id).concat(history.filter(e => e.id).map(e => e.id)));
+    if (to === 'solo') {
+      if (!st.worktree && (st.cwd === dir || st.cwd.startsWith(ROOT + '/'))) return reply('작업 폴더 없이 토론한 스레드라서 작업으로 바꿀 수 없습니다. 작업 폴더가 있는 채널에서 `!작업`으로 여세요.');
+      // 첫 단어가 이름이면 그 AI, 아니면 결론을 제안한 AI가 맡는다
+      const [first = '', ...more] = args.split(/[ \t]+/);
+      let worker, rest = args;
+      if (first && cliFor(first.split(':')[0].replace(/\d+$/, ''))) {
+        rest = more.join(' ').trim();
+        try { if (first.includes(':')) throw 0; worker = findMembers(first, st.members)[0]; }
+        catch {
+          const [seat] = await parseSeats(first);
+          worker = makeMember(seat.model ? `${seat.cli}:${seat.model}` : seat.cli, true, taken);
+          if (st.members.some(m => cliOf(m) === seat.cli && m.isolated)) worker.isolated = true;
+        }
+      } else worker = st.members.find(m => m.id === lastProposer(st, history)) ?? st.members[0];
+      if (!st.worktree) {
+        const wt = makeWorktree(st.cwd, basename(dir));
+        if (wt) { st.worktree = wt; st.cwd = workDir(wt); }
+      }
+      st.debaters = st.members.map(m => ({ ...m, sessionId: null }));
+      st.members = [{ ...worker, sessionId: null }]; relabel(st.members);
+      st.mode = 'solo';
+      const wt = st.worktree;
+      appendHistory(dir, history, { kind: 'system', event: 'mode', text: `작업 모드로 바꿨습니다. ${st.members[0].label}${st.members[0].isolated ? ' 🔒' : ''}가 맡습니다 · ${wt ? `브랜치 ${wt.branch}에서 고칩니다${carriedNote(wt)}` : 'git 저장소가 아니라서 작업 폴더를 바로 고칩니다'}` });
+      text = rest || '위 토론의 결론대로 작업해 줘.';
+    } else {
+      // 토론할 참가자: 작업으로 바꾸기 전 참가자, 처음부터 작업이었으면 채널 참가자
+      const worker = st.members[0];
+      const members = st.debaters ?? seatsOf(room.link.channel).map(s => Object.assign(makeMember(s.model ? `${s.cli}:${s.model}` : s.cli, true, taken), s.isolated ? { isolated: true } : {}));
+      if (members.length < 2) return reply('토론은 둘 이상이 있어야 합니다. 채널에서 `!초대`로 참가자를 늘려 주세요.');
+      st.members = members.map(m => ({ ...m, sessionId: null })); relabel(st.members);
+      st.debaters = null; st.mode = 'debate'; st.first = st.members[0].id;
+      st.proposal = null; st.proposalCount = 0; st.votes = {};
+      const files = st.worktree ? changes(st.worktree) : [];
+      const diff = st.worktree ? diffOf(st.worktree) : '';
+      appendHistory(dir, history, { kind: 'system', event: 'mode', diff: diff || undefined,
+        text: `토론 모드로 바꿨습니다. ${st.members.map(m => m.label).join(', ')}가 ${worker.label}의 작업을 리뷰합니다${st.worktree ? ` · 바뀐 파일 ${files.length}개` : ''}` });
+      text = args || (diff ? '작업한 내용을 리뷰해 줘. 바뀐 내용은 바로 위 [알림]의 diff야.' : '작업한 내용을 리뷰해 줘.');
+    }
+    saveState(dir, st);
+  } catch (e) { return reply(e.message); }
+  finally { releaseLock(dir); }
+  deliver(room, text);
+  await seen(msg);
 }
 
 async function threadCommand({ name, args }, msg, room) {
   const { dir } = room;
   if (loadState(dir).mode === 'solo') return taskCommand({ name, args }, msg, room);
+  if (name === '작업') return switchMode(room, msg, 'solo', args);
+  if (['머지', '버리기', '폴더'].includes(name) && loadState(dir).worktree) return taskCommand({ name, args }, msg, room);
   const reply = text => say(msg.channel_id, text);
   const { members, first } = loadState(dir);
   if (name === '중단' || name === 'stop') {
@@ -324,7 +385,7 @@ async function threadCommand({ name, args }, msg, room) {
   } else if (name === '폴더') {
     const { cwd } = loadState(dir);
     await reply(`이 토론의 작업 폴더: **${cwd === dir || cwd.startsWith(ROOT + '/') ? '없음' : tilde(cwd)}**\n-# 작업 폴더는 토론 중에 바꿀 수 없습니다. 채널에서 \`!폴더\`로 바꾸면 다음 토론부터 적용됩니다.`);
-  } else await reply(`스레드에서 쓸 수 있는 명령: ${COMMANDS.replace(', `!폴더`', '').replace('!순서 이름', '!순서 이름` (먼저 말할 참가자)')}, \`!중단\`\n-# 스레드에 쓰면 이 토론에만 적용됩니다.\n${ENGLISH_HELP}`);
+  } else await reply(`스레드에서 쓸 수 있는 명령: ${COMMANDS.replace(', `!폴더`', '').replace('!순서 이름', '!순서 이름` (먼저 말할 참가자)')}, \`!중단\`, \`!작업 [이름] [할 말]\`(이 스레드에서 작업으로 바꾸기)\n-# 스레드에 쓰면 이 토론에만 적용됩니다.\n${ENGLISH_HELP}`);
 }
 
 async function onMessage(msg) {
@@ -377,7 +438,7 @@ async function onMessage(msg) {
     saveState(dir, st);
     const fresh = { dir, link: { channel: ch.id, thread: thread.id, sent: 0, part: 0, pending: [] } };
     saveLink(fresh);
-    const where = wt ? `작업 폴더 ${tilde(folder.cwd)}의 새 브랜치 \`${wt.branch}\`에서 고칩니다 (원래 폴더는 \`!머지\` 전까지 그대로)`
+    const where = wt ? `작업 폴더 ${tilde(folder.cwd)}의 새 브랜치 \`${wt.branch}\`에서 고칩니다 (원래 폴더는 \`!머지\` 전까지 그대로)${carriedNote(wt)}`
       : task ? `git 저장소가 아니라서 ${tilde(folder.cwd)}를 바로 고칩니다` : folder.cwd ? `작업 폴더 ${tilde(folder.cwd)}` : '작업 폴더 없음';
     const head = task ? `**${st.members[0].label}**${st.members[0].isolated ? ' 🔒' : ''}가 맡았습니다` : st.members.map(m => m.label + (m.isolated ? ' 🔒' : '')).join(', ');
     await say(thread.id, `-# ${head} · ${where} · 멈추려면 !중단${skipped.length ? ` · 전달 안 된 파일: ${skipped.join(', ')}` : ''}`).catch(e => log(e.message));
