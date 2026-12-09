@@ -22,7 +22,9 @@ export default {
   },
 
   // { prompt, sessionId, cwd, model, timeoutMs, write, fork } -> { text, sessionId, usage }
-  // write: 1:1 작업 방. 파일 수정 도구를 주고 수정은 묻지 않고 받아들인다 (셸 명령은 아직 주지 않는다)
+  // write: 1:1 작업 방. 파일 수정 도구와 셸을 주고 묻지 않고 받아들인다 (폰에서는 하나하나 허락할 수 없다)
+  //   격리 안 함: Claude Code 자체 샌드박스를 켠다. 셸 명령은 작업 폴더와 임시 폴더에만 쓸 수 있고, 샌드박스를 끄고 실행하는 것은 막는다
+  //   격리함: 이미 ai-debate 샌드박스 안이라 셸만 허용한다 (맥은 샌드박스 안에서 샌드박스를 또 켤 수 없다)
   // fork: 이어 가되 새 세션 ID로 (원래 세션에는 이번 대화가 붙지 않는다)
   async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs, write, fork }) {
     const args = ['-p', '--output-format', 'json'];
@@ -30,8 +32,12 @@ export default {
     if (model) args.push('--model', model);
     // 토론에서는 읽기 도구만 준다 (다른 참가자들도 각 CLI의 읽기 전용 모드로 파일을 읽는다).
     // --tools는 가변 인자라 반드시 마지막에 두고 프롬프트는 stdin으로 넘긴다.
-    if (write) args.push('--permission-mode', 'acceptEdits');
-    args.push('--tools', 'Read', 'Grep', 'Glob', ...(write ? ['Edit', 'Write'] : []));
+    if (write) {
+      args.push('--permission-mode', 'acceptEdits');
+      if (sandbox) args.push('--allowedTools', 'Bash');
+      else args.push('--settings', JSON.stringify({ sandbox: { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false } }));
+    }
+    args.push('--tools', 'Read', 'Grep', 'Glob', ...(write ? ['Edit', 'Write', 'Bash'] : []));
 
     const { code, out, err } = await run(this.bin, args, { cwd, stdin: prompt, timeoutMs, sandbox });
     let data;
