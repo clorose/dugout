@@ -168,11 +168,11 @@ CLI로 만든 방도 같은 폴더라 UI에 그대로 보인다. 메시지가 �
 
 1. https://discord.com/developers/applications 에서 New Application으로 앱을 만든다.
 2. Bot 화면에서 **Message Content Intent**를 켜고 저장한다. Reset Token을 눌러 토큰을 복사한다.
-3. `pnpm discord --setup`을 실행해 토큰을 붙여 넣는다. 토큰은 `~/.ai-debate/.discord/config.json`에 나만 읽을 수 있게 저장된다.
+3. `pnpm discord:setup`을 실행해 토큰을 붙여 넣는다. 토큰은 `~/.ai-debate/.discord/config.json`에 나만 읽을 수 있게 저장된다.
 4. 출력된 주소로 봇을 **나만 있는 서버**에 초대한다. 토론 내용에 작업 폴더의 코드가 나올 수 있고, 채널을 볼 수 있는 사람은 모두 읽는다.
 5. 프로젝트 폴더와 같은 이름의 채널을 만든다. `#토론`(또는 `#debate`)은 작업 폴더 없이 토론한다.
 
-그다음부터는 `pnpm discord`로 켠다.
+그다음부터는 `pnpm discord`로 켠다. 봇 코드가 바뀌면(`git pull` 등) 알아서 다시 켜진다. 토론·작업은 따로 도는 프로세스라 봇이 다시 켜져도 끊기지 않는다.
 
 - 채널 이름과 같은 이름의 폴더를 홈 아래 3단계까지의 git 저장소, 전에 쓴 작업 폴더, 홈의 번호 폴더(`~/10_AI`처럼 두 자리 숫자로 시작하는 폴더와 그 바로 아래)에서 찾는다. 대소문자와 `-`·`_`·공백 차이는 무시한다. 찾을 곳을 직접 정하려면 `AI_DEBATE_PROJECTS=~/work,~/side`처럼 쉼표로 적는다(번호 폴더 대신 쓴다).
 - 앱을 만든 사람의 메시지만 받는다. 채널 이름으로 작업 폴더를 못 찾으면 토론을 시작하지 않고 `!폴더`로 정하라고 안내한다. `!폴더`로 정한 폴더는 채널 이름보다 먼저 쓴다(`~/.ai-debate/.discord/folders.json`).

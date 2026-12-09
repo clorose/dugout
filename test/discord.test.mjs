@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync, existsSync, cpSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -297,4 +297,25 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.equal(d.threads.length, 7);
   assert.equal(d.identify.length, 2);
   assert.ok(!out.includes('TOKEN'));
+});
+
+test('코드가 바뀌면 봇이 알아서 다시 켜진다 (--watch)', { timeout: 30000 }, async t => {
+  const tmp = mkdtempSync(join(tmpdir(), 'debate-watch-')), root = join(tmp, 'rooms');
+  mkdirSync(join(root, '.discord'), { recursive: true });
+  writeFileSync(join(root, '.discord', 'config.json'), JSON.stringify({ token: 'TOKEN' }));
+  // 봇이 불러오는 파일을 임시 폴더에 복사해서 그 파일을 고친다 (저장소 파일은 건드리지 않는다)
+  const app = join(tmp, 'app');
+  for (const d of ['discord', 'lib', 'adapters']) cpSync(fileURLToPath(new URL(`../${d}`, import.meta.url)), join(app, d), { recursive: true });
+  const d = fakeDiscord(); await d.listen();
+  let out = '';
+  const bot = spawn(process.execPath, ['--watch', join(app, 'discord', 'bot.mjs')], { env: { ...process.env, HOME: join(tmp, 'home'), AI_DEBATE_ROOT: root, DISCORD_API: d.url } });
+  bot.stdout.on('data', c => out += c); bot.stderr.on('data', c => out += c);
+  t.after(() => { bot.kill(); d.close(); rmSync(tmp, { recursive: true, force: true }); });
+  await until(() => d.identify.length === 1, '처음 접속');
+  const f = join(app, 'discord', 'format.mjs');
+  writeFileSync(f, readFileSync(f, 'utf8') + '\n// 바뀜\n');
+  await until(() => d.identify.length === 2, `다시 접속\n${out}`);
+  await new Promise(r => setTimeout(r, 1500));
+  assert.doesNotMatch(out, /이미 켜져 있습니다/);
+  assert.equal(bot.exitCode, null);
 });

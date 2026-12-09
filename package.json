@@ -4,7 +4,7 @@
   "description": "두 개 이상의 코딩 CLI(Claude Code, Codex 등)를 번갈아 호출해 합의할 때까지 토론시키는 헤드리스 루프",
   "type": "module",
   "bin": { "debate": "./debate.mjs" },
-  "scripts": { "discord": "node discord/bot.mjs", "test": "node --test" },
+  "scripts": { "discord": "node --watch discord/bot.mjs", "discord:setup": "node discord/bot.mjs --setup", "test": "node --test" },
   "engines": { "node": ">=20" },
   "license": "MIT"
 }
