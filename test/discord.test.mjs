@@ -215,6 +215,18 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.match(inThread(th4)[0].content, /^-# Codex 🔒, Claude 1, Claude 2/);
   assert.match(spoke(th4, 'Codex'), /비밀 파일 막힘 · 격리 안내 받음/);
   assert.match(spoke(th4, 'Claude 1'), /비밀 파일 읽음/);
+
+  // 작업 폴더: 못 찾으면 안내하고, !폴더로 정한다. 영어 명령도 받는다
+  await said('11', '맞는 작업 폴더를 못 찾아서 토론을 시작하지 않았습니다');
+  d.user('11', '!folder'); await said('11', '맞는 작업 폴더를 못 찾았습니다');
+  d.user('11', '!폴더 없는폴더'); await said('11', '"없는폴더" 폴더를 찾지 못했습니다');
+  d.user('11', '!폴더 /etc'); await said('11', '홈 폴더 안의 폴더만');
+  d.user('11', '!폴더 wizord'); await said('11', '이 채널의 작업 폴더: **~/20_Dev/Wizord**');
+  d.user('11', '!folder none'); await said('11', '없음 (폴더 없이 토론)');
+  d.user(th, '!폴더'); await said(th, '이 토론의 작업 폴더: **~/20_Dev/Wizord**');
+  d.user(th, '!participants'); await said(th, '지금 참가자: **Claude, Codex**');
+  d.user(th, '!help'); await said(th, '영어로도 됩니다');
+  assert.equal(d.threads.length, 4); // 폴더를 못 찾은 채널에서는 스레드가 생기지 않는다
   assert.equal(d.identify.length, 2);
   assert.ok(!out.includes('TOKEN'));
 });

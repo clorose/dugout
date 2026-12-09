@@ -62,14 +62,24 @@ if (!OWNER) die(`팀 소유 봇입니다. ${tilde(CONFIG)}에 "owner": "내 Disc
 // Discord 채널 이름은 소문자에 공백이 없어서 글자와 숫자만 맞춰 본다 (30_TRPG = 30-trpg). 맥의 한글 폴더 이름은 풀어쓰기일 수 있어 NFC로
 const norm = s => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 const FREE = ['토론', 'debate']; // 작업 폴더 없이 토론하는 채널
-// → { cwd } | { error } | null (토론 채널이 아님)
-function folderFor(channel) {
+// 채널마다 !폴더로 정한 작업 폴더: { 채널 ID: "~/경로" | "none"(폴더 없이 토론) }
+const FOLDERS = join(HOME_DIR, 'folders.json');
+const savedFolder = channel => readJson(FOLDERS)?.[channel];
+const saveFolder = (channel, value) => writeFileSync(FOLDERS, JSON.stringify({ ...readJson(FOLDERS), [channel]: value }, null, 2));
+// 이름이 같은 폴더 (번호 폴더와 그 바로 아래)
+const byFolderName = name => groupRoots().filter(isDir).flatMap(r => [r, ...subdirs(r).map(n => join(r, n))]).filter(p => norm(p.split('/').pop()) === norm(name));
+const NOT_FOUND = '`!폴더 경로`(예: `!폴더 ~/20_Dev/wizord`)나 `!폴더 폴더이름`으로 지정해 주세요. 폴더 없이 토론하려면 `!폴더 없음`.';
+// → { cwd } | { error } | null (못 찾음)
+function folderFor(channel, id) {
+  const saved = savedFolder(id);
+  if (saved === 'none') return { cwd: null };
+  if (saved) { try { return { cwd: checkCwd(saved) }; } catch (e) { return { error: `${e.message}\n${NOT_FOUND}` }; } }
   const name = norm(channel);
   const set = Object.entries(config.folders ?? {}).find(([k]) => norm(k) === name)?.[1];
   if (set) { try { return { cwd: checkCwd(set) }; } catch (e) { return { error: e.message }; } }
   if (FREE.includes(name)) return { cwd: null };
-  const hits = groupRoots().filter(isDir).flatMap(r => [r, ...subdirs(r).map(n => join(r, n))]).filter(p => norm(p.split('/').pop()) === name);
-  if (hits.length > 1) return { error: `이름이 같은 폴더가 여럿입니다: ${hits.map(tilde).join(', ')}\n${tilde(CONFIG)}의 "folders"에 {"${channel}": "경로"}로 정해 주세요.` };
+  const hits = byFolderName(channel);
+  if (hits.length > 1) return { error: `이름이 같은 폴더가 여럿입니다: ${hits.map(tilde).join(', ')}\n${NOT_FOUND}` };
   return hits.length ? { cwd: hits[0] } : null;
 }
 
@@ -178,11 +188,19 @@ function deliver(room, text) {
 
 // ---------- 명령 ----------
 // "!초대 이름"처럼 느낌표에 글자가 바로 붙은 메시지. 모르는 명령도 토론으로 넘기지 않는다 (오타로 토론이 시작되지 않게)
-const commandOf = msg => { const m = msg.content.trim().match(/^!([\p{L}]+)(?:\s+([\s\S]*))?$/u); return m && { name: m[1].normalize('NFC').toLowerCase(), args: m[2]?.trim() ?? '' }; };
+// 영어 명령은 한국어 명령으로 바꿔 처리한다
+const ENGLISH = { participants: '참가자', members: '참가자', invite: '초대', kick: '내보내기', remove: '내보내기', isolate: '격리', unisolate: '격리해제', stop: '중단', folder: '폴더', help: '명령어' };
+const commandOf = msg => {
+  const m = msg.content.trim().match(/^!([\p{L}]+)(?:\s+([\s\S]*))?$/u);
+  if (!m) return null;
+  const name = m[1].normalize('NFC').toLowerCase();
+  return { name: ENGLISH[name] ?? name, args: m[2]?.trim() ?? '' };
+};
 const seen = msg => rest('PUT', `/channels/${msg.channel_id}/messages/${msg.id}/reactions/${encodeURIComponent('👀')}/@me`).catch(() => {});
 
 const HELP_ISOLATE = '-# 격리된 참가자는 파일을 못 읽고 대화만 보고 말합니다. 다른 참가자가 인용한 내용은 전달됩니다.';
-const COMMANDS = '`!참가자`, `!초대 이름`, `!내보내기 이름`, `!격리 이름`, `!격리해제 이름`';
+const COMMANDS = '`!참가자`, `!초대 이름`, `!내보내기 이름`, `!격리 이름`, `!격리해제 이름`, `!폴더`';
+const ENGLISH_HELP = '-# 영어로도 됩니다: !participants, !invite, !kick, !isolate, !unisolate, !folder, !stop';
 // 채널의 기본 참가자를 방 참가자처럼 다룬다 (같은 CLI가 여럿이면 claude, claude-2 … 번호로 고른다)
 const asMembers = seats => seats.map((s, i) => {
   const n = seats.slice(0, i + 1).filter(x => x.cli === s.cli).length, many = seats.filter(x => x.cli === s.cli).length > 1;
@@ -190,9 +208,31 @@ const asMembers = seats => seats.map((s, i) => {
 });
 const showSeats = channel => `이 채널의 참가자 (말하는 순서): **${asMembers(seatsOf(channel)).map(m => showSeat(m, m.label)).join(', ')}**`;
 
-async function channelCommand({ name, args }, channel) {
+async function folderCommand(args, ch) {
+  if (args) {
+    if (['없음', 'none'].includes(args.toLowerCase())) saveFolder(ch.id, 'none');
+    else {
+      let p;
+      if (/^[~/.]/.test(args)) { try { p = checkCwd(args); } catch (e) { return say(ch.id, e.message); } }
+      else {
+        const hits = byFolderName(args);
+        if (hits.length !== 1) return say(ch.id, hits.length ? `이름이 같은 폴더가 여럿입니다: ${hits.map(tilde).join(', ')}\n경로로 지정해 주세요. 예: \`!폴더 ${tilde(hits[0])}\`` : `"${args}" 폴더를 찾지 못했습니다. 경로로 지정해 주세요. 예: \`!폴더 ~/20_Dev/${args}\``);
+        p = hits[0];
+      }
+      saveFolder(ch.id, tilde(p));
+    }
+  }
+  const f = folderFor(ch.name, ch.id);
+  if (!f) return say(ch.id, `이 채널(#${ch.name})에 맞는 작업 폴더를 못 찾았습니다.\n${NOT_FOUND}`);
+  if (f.error) return say(ch.id, f.error);
+  return say(ch.id, `이 채널의 작업 폴더: **${f.cwd ? tilde(f.cwd) : '없음 (폴더 없이 토론)'}**${args ? '\n-# 다음 토론부터 적용' : '\n-# 바꾸려면 !폴더 경로'}`);
+}
+
+async function channelCommand({ name, args }, ch) {
+  const channel = ch.id;
+  if (name === '폴더') return folderCommand(args, ch);
   if (name === '참가자') return say(channel, `${showSeats(channel)}\n-# 다음 토론부터 이 참가자들이 말합니다 · 부를 수 있는 참가자: ${CHOICES} · 모델은 클로드:opus처럼`);
-  if (!args || !['초대', '내보내기', '격리', '격리해제'].includes(name)) return say(channel, `채널에서 쓸 수 있는 명령: ${COMMANDS}\n-# 채널에 쓰면 다음 토론부터 적용됩니다. \`!중단\`은 토론 스레드에서 씁니다.`);
+  if (!args || !['초대', '내보내기', '격리', '격리해제'].includes(name)) return say(channel, `채널에서 쓸 수 있는 명령: ${COMMANDS}\n-# 채널에 쓰면 다음 토론부터 적용됩니다. \`!중단\`은 토론 스레드에서 씁니다.\n${ENGLISH_HELP}`);
   if (name === '격리' && !canIsolate()) return say(channel, '격리는 macOS나 bubblewrap(bwrap)이 설치된 Linux에서만 됩니다.');
   let seats = seatsOf(channel);
   try {
@@ -234,7 +274,10 @@ async function threadCommand({ name, args }, msg, dir) {
     } catch (e) { return reply(e.message); }
     applyControlIfIdle(dir); // 들어오고 나간 알림은 방 기록에서 올라온다
     await seen(msg);
-  } else await reply(`스레드에서 쓸 수 있는 명령: ${COMMANDS}, \`!중단\`\n-# 스레드에 쓰면 이 토론에만 적용됩니다.`);
+  } else if (name === '폴더') {
+    const { cwd } = loadState(dir);
+    await reply(`이 토론의 작업 폴더: **${cwd === dir || cwd.startsWith(ROOT + '/') ? '없음' : tilde(cwd)}**\n-# 작업 폴더는 토론 중에 바꿀 수 없습니다. 채널에서 \`!폴더\`로 바꾸면 다음 토론부터 적용됩니다.`);
+  } else await reply(`스레드에서 쓸 수 있는 명령: ${COMMANDS.replace(', `!폴더`', '')}, \`!중단\`\n-# 스레드에 쓰면 이 토론에만 적용됩니다.\n${ENGLISH_HELP}`);
 }
 
 async function onMessage(msg) {
@@ -259,9 +302,9 @@ async function onMessage(msg) {
   // 채널에 쓴 글: 새 토론
   const ch = await rest('GET', `/channels/${msg.channel_id}`);
   if (ch.type !== 0) return;
-  const folder = folderFor(ch.name);
-  if (!folder) return;
-  if (command) return channelCommand(command, ch.id);
+  if (command) return channelCommand(command, ch);
+  const folder = folderFor(ch.name, ch.id);
+  if (!folder) return say(ch.id, `이 채널(#${ch.name})에 맞는 작업 폴더를 못 찾아서 토론을 시작하지 않았습니다.\n${NOT_FOUND}`);
   if (folder.error) return say(ch.id, folder.error);
   const { text, skipped } = await textOf(msg);
   if (!text) return say(ch.id, '글이 있어야 토론을 시작할 수 있습니다.');
