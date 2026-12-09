@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// ai-debate: 대화방에서 코딩 CLI들이 사용자 메시지를 두고 합의할 때까지 토론한다.
+// dugout: 대화방에서 코딩 CLI들이 사용자 메시지를 두고 합의할 때까지 토론한다.
 //
-//   debate "메시지" [--with claude,codex] [--first codex] [--max-rounds 6]
+//   dugout "메시지" [--with claude,codex] [--first codex] [--max-rounds 6]
 //                   [--cwd DIR] [--timeout 600] [--title 방이름]
 //       새 방을 만들고 메시지를 첫 메시지로 보낸 뒤 토론을 진행한다.
-//   debate "메시지" --solo [--with claude]
+//   dugout "메시지" --solo [--with claude]
 //       1:1 작업 방. AI 하나가 작업 폴더의 파일을 고치며 사용자와 대화한다 (토론·투표 없음).
-//   debate --room <방 ID 또는 폴더> ["메시지"]
+//   dugout --room <방 ID 또는 폴더> ["메시지"]
 //       기존 방에 메시지를 보내고 토론을 진행한다. 메시지가 없으면 쌓인 메시지만 처리한다.
 //
-// 방 = ~/.ai-debate/<ID>/ 폴더 (lib/room.mjs 참고). 토론이 끝나도 방은 남고,
+// 방 = ~/.dugout/<ID>/ 폴더 (lib/room.mjs 참고). 토론이 끝나도 방은 남고,
 // 다음 메시지가 오면 참가자들이 이전 대화를 기억한 채 이어간다.
 // 진행 중 참여/퇴장: <방>/control/ 에 {"op":"join","who":"glm"} (CLI 이름) / {"op":"leave","who":"glm-2"} (참가자 ID) JSON. 다음 턴 전에 반영.
 // 진행 중 사용자 메시지: <방>/inbox/ 에 .txt. 다음 턴 전에 반영. (웹 UI가 이 파일들을 쓴다)
@@ -58,8 +58,8 @@ function fail(msg) { console.error(msg); process.exit(2); }
 function posInt(opt, v) { return /^[1-9]\d*$/.test(v) ? Number(v) : fail(`${opt}는 1 이상의 정수여야 합니다: ${v}`); }
 function usage() {
   console.error(`사용법:
-  debate "메시지" [옵션]           새 방을 만들고 메시지로 토론 시작
-  debate --room ID ["메시지"]      기존 방에 이어서 말하기
+  dugout "메시지" [옵션]           새 방을 만들고 메시지로 토론 시작
+  dugout --room ID ["메시지"]      기존 방에 이어서 말하기
 
 새 방 옵션:
   --with a,b         참가자 (기본 claude,codex). 모델 지정: claude:opus,codex:gpt-5.1. 같은 CLI를 여러 번 넣어도 된다 (claude:opus,claude:sonnet)
@@ -543,5 +543,5 @@ try {
 } finally {
   state.status = 'idle'; state.speaking = null; state.pid = null; save();
   releaseLock(dir);
-  console.log(`\n대기 중. 이어서 말하기: debate --room ${dir.split('/').pop()} "메시지"`);
+  console.log(`\n대기 중. 이어서 말하기: dugout --room ${dir.split('/').pop()} "메시지"`);
 }

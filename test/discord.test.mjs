@@ -128,7 +128,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   let bot, out = '';
   const start = async () => {
     d.ready = false;
-    bot = spawn(process.execPath, [BOT], { env: { ...process.env, ...GIT, HOME: home, PATH: `${bin}:${process.env.PATH}`, AI_DEBATE_ROOT: root, AI_DEBATE_PROJECTS: join(home, '20_Dev'), DISCORD_API: d.url, SECRET } });
+    bot = spawn(process.execPath, [BOT], { env: { ...process.env, ...GIT, HOME: home, PATH: `${bin}:${process.env.PATH}`, DUGOUT_ROOT: root, DUGOUT_PROJECTS: join(home, '20_Dev'), DISCORD_API: d.url, SECRET } });
     bot.stdout.on('data', c => out += c); bot.stderr.on('data', c => out += c);
     await until(() => d.ready, '봇 접속');
   };
@@ -170,7 +170,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   // 봇이 꺼진 동안 나온 발언은 다시 켜면 올라오고, 올린 것은 다시 올리지 않는다
   await stop();
   const before = inThread(th).length;
-  await new Promise(r => spawn(process.execPath, [join(BOT, '../../debate.mjs'), '--room', join(root, rooms()[0]), '터미널에서 보냄'], { env: { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, AI_DEBATE_ROOT: root, AI_DEBATE_PROJECTS: join(home, '20_Dev'), SECRET }, stdio: 'ignore' }).on('exit', r));
+  await new Promise(r => spawn(process.execPath, [join(BOT, '../../debate.mjs'), '--room', join(root, rooms()[0]), '터미널에서 보냄'], { env: { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, DUGOUT_ROOT: root, DUGOUT_PROJECTS: join(home, '20_Dev'), SECRET }, stdio: 'ignore' }).on('exit', r));
   await start();
   await until(() => ends(th).length === 3, '밀린 결론');
   assert.equal(inThread(th)[before].content, '**다른 곳에서 보낸 내 메시지**\n터미널에서 보냄');
@@ -308,7 +308,7 @@ test('코드가 바뀌면 봇이 알아서 다시 켜진다 (--watch)', { timeou
   for (const d of ['discord', 'lib', 'adapters']) cpSync(fileURLToPath(new URL(`../${d}`, import.meta.url)), join(app, d), { recursive: true });
   const d = fakeDiscord(); await d.listen();
   let out = '';
-  const bot = spawn(process.execPath, ['--watch', join(app, 'discord', 'bot.mjs')], { env: { ...process.env, HOME: join(tmp, 'home'), AI_DEBATE_ROOT: root, DISCORD_API: d.url } });
+  const bot = spawn(process.execPath, ['--watch', join(app, 'discord', 'bot.mjs')], { env: { ...process.env, HOME: join(tmp, 'home'), DUGOUT_ROOT: root, DISCORD_API: d.url } });
   bot.stdout.on('data', c => out += c); bot.stderr.on('data', c => out += c);
   t.after(() => { bot.kill(); d.close(); rmSync(tmp, { recursive: true, force: true }); });
   await until(() => d.identify.length === 1, '처음 접속');

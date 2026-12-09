@@ -1,4 +1,4 @@
-# ai-debate
+# dugout
 
 ## 참가자 현황
 

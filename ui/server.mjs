@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// ai-debate 웹 UI 서버. 의존성 없음.
+// dugout 웹 UI 서버. 의존성 없음.
 //   node --watch ui/server.mjs [--port 4747]   (--watch: 서버 코드가 바뀌면 자동 재시작)
-// 방 폴더(~/.ai-debate)를 읽어 목록을 보여주고, 메시지가 오면 토론 프로세스(debate.mjs --room)를 띄우며,
+// 방 폴더(~/.dugout)를 읽어 목록을 보여주고, 메시지가 오면 토론 프로세스(debate.mjs --room)를 띄우며,
 // 방의 변화를 SSE로 브라우저에 밀어준다. 대기 중인 방은 파일일 뿐이라 자원을 쓰지 않는다.
 
 import http from 'node:http';
@@ -33,7 +33,7 @@ setInterval(() => {
   for (const id of readdirSync(ROOT)) if (isRoom(dirOf(id)) && (hasInbox(dirOf(id)) || hasTask(dirOf(id)))) ensureRunner(dirOf(id));
 }, 2000);
 
-// 삭제한 방은 휴지통(~/.ai-debate/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 ~/.ai-debate로 옮기면 복구.
+// 삭제한 방은 휴지통(~/.dugout/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 ~/.dugout로 옮기면 복구.
 const TRASH = join(ROOT, '.trash');
 const TRASH_DAYS = 30;
 function purgeTrash() {
@@ -79,8 +79,8 @@ function listRooms() {
 
 // ---------- 작업 폴더 ----------
 // 묶음 = 홈의 번호 폴더(~/10_AI, ~/20_Dev …). 묶음 바로 아래 폴더를 요청할 때마다 읽어서 가나다순으로 준다 (캐시 없음).
-// AI_DEBATE_PROJECTS(쉼표 구분)로 묶음을 바꿀 수 있다.
-// 즐겨찾기·숨긴 폴더·숨긴 묶음은 ~/.ai-debate/folders.json (서버에 있어서 어느 기기에서 열어도 같다). 경로는 ~/… 꼴로 저장
+// DUGOUT_PROJECTS(쉼표 구분)로 묶음을 바꿀 수 있다.
+// 즐겨찾기·숨긴 폴더·숨긴 묶음은 ~/.dugout/folders.json (서버에 있어서 어느 기기에서 열어도 같다). 경로는 ~/… 꼴로 저장
 // kids = 안으로 들어갈 하위 폴더가 있는지 (› 표시용)
 const folderInfo = p => ({ path: tilde(p), name: p.split('/').pop(), git: existsSync(join(p, '.git')), guide: ['CLAUDE.md', 'AGENTS.md'].find(f => existsSync(join(p, f))) ?? null, kids: subdirs(p).length > 0 });
 
@@ -286,4 +286,4 @@ const server = http.createServer(async (req, res) => {
   json(res, 404, { error: 'not found' });
 });
 
-server.listen(PORT, '127.0.0.1', () => console.log(`ai-debate UI: http://localhost:${PORT}`));
+server.listen(PORT, '127.0.0.1', () => console.log(`dugout UI: http://localhost:${PORT}`));

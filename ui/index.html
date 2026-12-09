@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ai-debate</title>
+<title>dugout</title>
 <style>
   :root {
     --side:#f7f7f8; --side-text:#3f3f46; --side-hover:#ececef; --side-active:#2563eb; --side-head:#18181b;
@@ -367,7 +367,7 @@
 <body>
 <aside id="rooms">
   <header>
-    <h1>ai-debate</h1>
+    <h1>dugout</h1>
     <button class="icon-btn" id="newBtn" title="새 채널" aria-label="새 채널">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     </button>
@@ -776,9 +776,9 @@ $('#people').onclick = async e => {
 $('#stop').onclick = () => current && post('stop');
 function setCollapsed(on) {
   document.body.classList.toggle('collapsed', on);
-  try { localStorage.setItem('ai-debate:collapsed', on ? '1' : ''); } catch {}
+  try { localStorage.setItem('dugout:collapsed', on ? '1' : ''); } catch {}
 }
-try { if (localStorage.getItem('ai-debate:collapsed')) document.body.classList.add('collapsed'); } catch {}
+try { if (localStorage.getItem('dugout:collapsed')) document.body.classList.add('collapsed'); } catch {}
 $('#collapse').onclick = () => setCollapsed(true);
 $('#expand').onclick = () => setCollapsed(false);
 

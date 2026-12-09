@@ -1,9 +1,9 @@
 {
-  "name": "ai-debate",
+  "name": "dugout",
   "version": "0.1.0",
-  "description": "두 개 이상의 코딩 CLI(Claude Code, Codex 등)를 번갈아 호출해 합의할 때까지 토론시키는 헤드리스 루프",
+  "description": "여러 프로젝트의 코딩 AI(Claude Code, Codex 등)를 한곳에서 지켜보고 지시하는 관리 앱. 웹과 Discord에서 쓴다",
   "type": "module",
-  "bin": { "debate": "./debate.mjs" },
+  "bin": { "dugout": "./debate.mjs", "dugout-ui": "./ui/server.mjs" },
   "scripts": { "discord": "node --watch discord/bot.mjs", "discord:setup": "node discord/bot.mjs --setup", "test": "node --test" },
   "engines": { "node": ">=20" },
   "license": "MIT"
