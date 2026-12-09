@@ -134,7 +134,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   };
   const stop = () => new Promise(r => { bot.once('exit', r); bot.kill(); });
   t.after(async () => { if (bot.exitCode == null && !bot.signalCode) await stop(); d.close(); rmSync(tmp, { recursive: true, force: true }); if (process.env.VERBOSE) console.log(out); });
-  const rooms = () => readdirSync(root).filter(n => !n.startsWith('.'));
+  const rooms = () => readdirSync(root).filter(n => existsSync(join(root, n, 'history.jsonl'))); // 방 = 기록 파일이 있는 폴더
   const inThread = id => d.sent.filter(m => m.to === id);
   const ends = id => inThread(id).filter(m => m.content.startsWith('<@1>') && !m.content.includes('📝')); // 📝 = 작업 차례 끝
   await start();
