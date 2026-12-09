@@ -13,7 +13,7 @@ import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { ROOT, newRoomId, isRoom, createRoom, loadState, saveState, loadHistory, postToInbox, postControl, applyControlIfIdle, hasInbox, lockHolder, acquireLock, releaseLock } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
-import { groupRoots, subdirs, isDir, tilde, checkCwd } from '../lib/folders.mjs';
+import { projectFolders, tilde, checkCwd } from '../lib/folders.mjs';
 import { adapters, BASE } from '../adapters/index.mjs';
 import { makeRest, connectGateway } from './api.mjs';
 import { render } from './format.mjs';
@@ -67,7 +67,9 @@ const FOLDERS = join(HOME_DIR, 'folders.json');
 const savedFolder = channel => readJson(FOLDERS)?.[channel];
 const saveFolder = (channel, value) => writeFileSync(FOLDERS, JSON.stringify({ ...readJson(FOLDERS), [channel]: value }, null, 2));
 // 이름이 같은 폴더 (번호 폴더와 그 바로 아래)
-const byFolderName = name => groupRoots().filter(isDir).flatMap(r => [r, ...subdirs(r).map(n => join(r, n))]).filter(p => norm(p.split('/').pop()) === norm(name));
+// 이름이 같은 프로젝트 폴더 (번호 폴더, 홈 아래 git 저장소, 전에 쓴 작업 폴더 중에서)
+const recentFolders = () => readdirSync(ROOT).map(id => loadState(join(ROOT, id))?.cwd).filter(c => c && !c.startsWith(ROOT + '/'));
+const byFolderName = name => projectFolders(recentFolders()).filter(p => norm(p.split('/').pop()) === norm(name));
 const NOT_FOUND = '`!폴더 경로`(예: `!폴더 ~/20_Dev/wizord`)나 `!폴더 폴더이름`으로 지정해 주세요. 폴더 없이 토론하려면 `!폴더 없음`.';
 // → { cwd } | { error } | null (못 찾음)
 function folderFor(channel, id) {

@@ -34,7 +34,7 @@ test('긴 글 나누기', () => {
 function fakeDiscord() {
   const d = { sent: [], threads: [], hooks: [], identify: [], resumes: 0, reactions: [], fail: 0, dropHook: false, socks: new Set() };
   let seq = 0, n = 1000;
-  const channels = { 10: 'wizord', 11: 'general', 12: '토론' };
+  const channels = { 10: 'wizord', 11: 'general', 12: '토론', 13: 'my-app' };
   const server = http.createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
     const body = raw ? JSON.parse(raw) : null, p = req.url.split('?')[0];
@@ -112,6 +112,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   const tmp = mkdtempSync(join(tmpdir(), 'debate-')), home = join(tmp, 'home'), root = join(tmp, 'rooms'), bin = join(tmp, 'bin');
   for (const p of [join(root, '.discord'), bin, join(home, '20_Dev', 'Wizord')]) mkdirSync(p, { recursive: true });
   const SECRET = join(home, '20_Dev', 'Wizord', 'secret.txt'); writeFileSync(SECRET, 'x');
+  mkdirSync(join(home, 'code', 'work', 'My_App', '.git'), { recursive: true }); // 번호 폴더 밖의 git 저장소
   writeFileSync(join(root, '.discord', 'config.json'), JSON.stringify({ token: 'TOKEN' }));
   for (const n of ['claude', 'codex']) writeFileSync(join(bin, n), FAKE_CLI, { mode: 0o755 });
   const d = fakeDiscord(); await d.listen();
@@ -223,6 +224,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user('11', '!폴더 /etc'); await said('11', '홈 폴더 안의 폴더만');
   d.user('11', '!폴더 wizord'); await said('11', '이 채널의 작업 폴더: **~/20_Dev/Wizord**');
   d.user('11', '!folder none'); await said('11', '없음 (폴더 없이 토론)');
+  d.user('13', '!폴더'); await said('13', '이 채널의 작업 폴더: **~/code/work/My_App**'); // 번호 폴더로 정리하지 않은 사람도 채널 이름으로 찾는다
   d.user(th, '!폴더'); await said(th, '이 토론의 작업 폴더: **~/20_Dev/Wizord**');
   d.user(th, '!participants'); await said(th, '지금 참가자: **Claude, Codex**');
   d.user(th, '!help'); await said(th, '영어로도 됩니다');
