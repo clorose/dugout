@@ -7,7 +7,7 @@ Claude Code, Codex 같은 코딩 CLI를 웹 메신저에서 쓴다. 여럿을 �
 ## 설치
 
 ```bash
-cd ~/20_Dev/dugout && npm link     # dugout, dugout-ui 명령이 생긴다
+cd ~/20_Dev/dugout && pnpm add -g "link:$PWD" # dugout, dugout-ui 명령이 생긴다
 ```
 
 ## 사용
