@@ -15,6 +15,7 @@ import {
   postToInbox, postControl, hasInbox, lockHolder, hasTask, postTask, docTarget,
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
+import { listRooms, dashboard } from '../lib/dashboard.mjs';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -59,22 +60,6 @@ async function trashRoom(id) {
   for (let i = 2; existsSync(dest); i++) dest = join(TRASH, `${id}-${i}`);
   renameSync(dir, dest);
   writeFileSync(join(dest, 'deleted-at'), String(Date.now()));
-}
-
-function listRooms() {
-  return readdirSync(ROOT).filter(id => isRoom(dirOf(id))).map(id => {
-    const dir = dirOf(id);
-    const st = loadState(dir) ?? { members: [] };
-    const h = loadHistory(dir);
-    const last = h.findLast(e => e.kind === 'user' || e.kind === 'ai' || e.kind === 'end');
-    return {
-      id, title: st.title || h.find(e => e.kind === 'user')?.text.slice(0, 30) || '새 대화방',
-      members: st.members.map(m => ({ id: m.id, cli: m.cli ?? m.id, label: m.label })), mode: st.mode ?? 'debate',
-      last: last && { kind: last.kind, label: last.label, text: last.text, ts: last.ts },
-      running: !!lockHolder(dir) && st.status === 'running',
-      mtime: last?.ts ?? st.created ?? statSync(dir).mtimeMs,
-    };
-  }).sort((a, b) => b.mtime - a.mtime);
 }
 
 // ---------- 작업 폴더 ----------
@@ -139,6 +124,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? '최신 모델 자동' : (a.defaultModel ?? null) })));
   if (req.method === 'GET' && p === '/api/rooms') return json(res, 200, listRooms());
+  if (req.method === 'GET' && p === '/api/dashboard') return json(res, 200, dashboard());
   if (req.method === 'GET' && p === '/api/folders') return json(res, 200, listFolders());
   // 하위 폴더로 들어갈 때: 그 폴더 바로 아래를 가나다순으로
   if (req.method === 'GET' && p === '/api/folders/children') {

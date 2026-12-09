@@ -139,6 +139,33 @@
   .info { margin:16px; font-size:13px; color:var(--muted); line-height:1.6; word-break:break-all; }
 
   /* 새 채널: 가운데 화면에서 바로 시작 (대화상자 아님) */
+  /* 대시보드: 프로젝트별 현황 */
+  #dash { flex:1; display:flex; flex-direction:column; min-width:0; }
+  #dash > header { height:50px; padding:0 12px 0 14px; display:flex; gap:10px; align-items:center; border-bottom:1px solid var(--line); }
+  #dash > header .dt { font-weight:800; font-size:17px; flex:1; }
+  #dashExpand { display:none; } body.collapsed #dashExpand { display:grid; }
+  #dashBack { display:none; }
+  .dsum { display:flex; gap:6px; flex-wrap:wrap; padding:12px 20px 4px; }
+  .dsum span { font-size:13px; font-weight:600; padding:2px 10px; border-radius:999px; background:#f2f2f4; color:var(--muted); }
+  .dsum span.on { color:var(--text); }
+  #dashBody { flex:1; overflow:auto; padding:4px 0 24px; }
+  .proj { margin:10px 20px; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .proj > .ph { display:flex; align-items:baseline; gap:8px; padding:8px 12px; background:#fafafa; border-bottom:1px solid var(--line); }
+  .proj > .ph b { font-size:15px; }
+  .proj > .ph .pp { flex:1; min-width:0; font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .proj > .ph .pn { font-size:12.5px; color:var(--muted); white-space:nowrap; }
+  .dr { display:flex; gap:10px; padding:8px 12px; cursor:pointer; align-items:flex-start; }
+  .dr + .dr { border-top:1px solid var(--line); }
+  .dr:hover { background:var(--hover); }
+  .dr .ic { width:22px; text-align:center; flex-shrink:0; }
+  .dr .dx { flex:1; min-width:0; }
+  .dr .dt1 { display:flex; gap:8px; align-items:baseline; }
+  .dr .dn { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .dr .ds { font-size:12.5px; color:var(--muted); white-space:nowrap; }
+  .dr .ds.working { color:#b45309; font-weight:600; } .dr .ds.merge { color:var(--accent); font-weight:600; }
+  .dr .dp { font-size:13.5px; color:var(--muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ch.dash-link .hash { opacity:1; }
+
   #newView { flex:1; display:flex; flex-direction:column; min-width:0; }
   #newView > header { height:50px; padding:0 12px 0 14px; display:flex; gap:10px; align-items:center; border-bottom:1px solid var(--line); }
   #newView > header .nv-title { font-weight:700; font-size:16px; color:var(--muted); }
@@ -360,6 +387,8 @@
     .m { padding:6px 12px 4px; }
     .sys { margin:10px 12px; } .att { margin-left:56px; margin-right:12px; }
     #chat > footer { padding:0 12px 6px; }
+    #dashBack { display:grid; } #dashExpand, body.collapsed #dashExpand { display:none; }
+    .proj { margin:10px 12px; } .dsum { padding:12px 12px 4px; }
     #people.open { width:100%; }
   }
 </style>
@@ -379,6 +408,15 @@
 </aside>
 
 <div id="main">
+  <section id="dash">
+    <header>
+      <button class="icon-btn" id="dashBack" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="icon-btn" id="dashExpand" title="사이드바 펼치기" aria-label="사이드바 펼치기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 10l2 2-2 2"/></svg></button>
+      <div class="dt">대시보드</div>
+    </header>
+    <div class="dsum" id="dashSum"></div>
+    <div id="dashBody"></div>
+  </section>
   <section id="newView" hidden>
     <header>
       <button class="icon-btn" id="newBack" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -409,7 +447,7 @@
     </div>
   </section>
 
-  <section id="chat">
+  <section id="chat" hidden>
     <header>
       <button class="icon-btn" id="back" aria-label="목록으로">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
@@ -665,11 +703,42 @@ async function refreshList() {
   const items = await (await fetch('/api/rooms')).json();
   const row = r => `<div class="ch ${r.id === current ? 'active' : ''} ${r.running ? 'unread' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}">
     <span class="hash">#</span><span class="t">${esc(r.title)}</span>${r.running ? '<span class="live" title="토론 중"></span>' : ''}</div>`;
-  $('#roomList').innerHTML = `<div class="sec">채널</div>${items.map(row).join('') || '<div class="empty-list">아직 채널이 없습니다</div>'}`;
+  $('#roomList').innerHTML = `<div class="ch dash-link ${current === null && !$('#dash').hidden ? 'active' : ''}" data-dash><span class="hash">▦</span><span class="t">대시보드</span></div><div class="sec">채널</div>${items.map(row).join('') || '<div class="empty-list">아직 채널이 없습니다</div>'}`;
 }
 
+// ---------- 대시보드 ----------
+const dur = ts => { const m = Math.round((Date.now() - ts) / 6e4); return m < 1 ? '방금' : m < 60 ? `${m}분` : m < 1440 ? `${Math.round(m / 60)}시간` : `${Math.round(m / 1440)}일`; };
+const DASH = {
+  working: { ic: '⏳', text: r => `${r.speaking ? `${esc(r.speaking)} 일하는 중` : '일하는 중'}${r.since ? ` · ${dur(r.since)}째` : ''}` },
+  merge: { ic: '📝', text: r => `머지 대기 · 바뀐 파일 ${r.files}개${r.commits ? ` · 커밋 ${r.commits}개` : ''}` },
+  done: { ic: '✅', text: r => `끝남 · ${ago(r.mtime)}` },
+  new: { ic: '·', text: () => '아직 대화 없음' },
+};
+function showDash() {
+  if (es) { es.close(); es = null; }
+  current = null;
+  $('#dash').hidden = false; $('#chat').hidden = true; $('#newView').hidden = true;
+  $('#people').classList.remove('open');
+  document.title = 'dugout';
+  refreshDash(); refreshList();
+}
+async function refreshDash() {
+  if ($('#dash').hidden) return;
+  const projects = await (await fetch('/api/dashboard')).json();
+  const n = st => projects.reduce((a, p) => a + p.rooms.filter(r => r.status === st).length, 0);
+  $('#dashSum').innerHTML = [['working', '일하는 중'], ['merge', '머지 대기']].map(([k, t]) => `<span class="${n(k) ? 'on' : ''}">${DASH[k].ic} ${t} ${n(k)}</span>`).join('') + `<span>프로젝트 ${projects.filter(p => p.path).length}</span>`;
+  const row = r => `<div class="dr" data-id="${esc(r.id)}"><div class="ic">${DASH[r.status].ic}</div><div class="dx">
+    <div class="dt1"><span class="dn"># ${esc(r.title)}</span><span class="ds ${r.status}">${DASH[r.status].text(r)}</span></div>
+    ${r.reply?.text ? `<div class="dp">${r.reply.label ? `${esc(r.reply.label)}: ` : ''}${esc(r.reply.text)}</div>` : ''}</div></div>`;
+  $('#dashBody').innerHTML = projects.map(p => `<div class="proj"><div class="ph"><b>${esc(p.name)}</b><span class="pp">${esc(p.path ?? '')}</span>${p.total > p.rooms.length ? `<span class="pn">채널 ${p.total}개</span>` : ''}</div>${p.rooms.map(row).join('')}</div>`).join('')
+    || '<div class="placeholder">아직 채널이 없습니다. 왼쪽 위 + 로 새로 만드세요</div>';
+}
+$('#dashBody').onclick = e => { const r = e.target.closest('[data-id]'); if (r) open(r.dataset.id); };
+$('#dashBack').onclick = () => document.body.classList.remove('in-room');
+$('#dashExpand').onclick = () => setCollapsed(false);
+
 function open(id) {
-  showNew(false);
+  showNew(false); $('#dash').hidden = true;
   current = id; autoscroll = true;
   document.body.classList.add('in-room');
   if (es) es.close();
@@ -692,7 +761,7 @@ $('#send').onclick = async () => {
   if (r.error) { input.value = text; grow(); syncSend(); $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }
 };
 
-$('#roomList').onclick = e => { if (longPressed) return; const ch = e.target.closest('[data-id]'); if (ch) open(ch.dataset.id); };
+$('#roomList').onclick = e => { if (longPressed) return; if (e.target.closest('[data-dash]')) { document.body.classList.add('in-room'); return showDash(); } const ch = e.target.closest('[data-id]'); if (ch) open(ch.dataset.id); };
 
 // 프로필 카드: 메시지의 아바타나 이름을 누르면 열리고, 여기서 모델을 바꾼다
 let profile = null;
@@ -749,7 +818,7 @@ function showCtx(ch, x, y) {
     if (!confirm(`#${title} 채널을 삭제할까요?\n휴지통으로 옮겨지고 30일 뒤 완전히 지워집니다.`)) return;
     const r = await (await fetch(`/api/rooms/${encodeURIComponent(id)}/delete`, { method:'POST' })).json();
     if (r.error) return alert(r.error);
-    if (id === current) location.reload(); else refreshList();
+    if (id === current) showDash(); else { refreshList(); refreshDash(); }
   };
 }
 $('#roomList').oncontextmenu = e => { const ch = e.target.closest('[data-id]'); if (!ch) return; e.preventDefault(); showCtx(ch, e.clientX, e.clientY); };
@@ -794,6 +863,7 @@ const seatName = i => { const same = seats.filter(x => x.cli === seats[i].cli); 
 const modelLabel = x => x.model ? (MODELS_READY[x.cli]?.find(m => m.id === x.model)?.name ?? x.model) : (ADAPTERS.find(a => a.id === x.cli)?.model ?? '기본 모델');
 function showNew(on) {
   $('#newView').hidden = !on; $('#chat').hidden = on;
+  if (on) $('#dash').hidden = true;
   if (on) $('#people').classList.remove('open');
 }
 function setMode(m) {
@@ -872,7 +942,7 @@ $('#newForm').text.oninput = renderSeats;
 // 메뉴 밖을 누르거나 Esc를 누르면 메뉴를 닫는다
 $('#newView').addEventListener('mousedown', e => { if (openMenu && !e.target.closest('.schip-wrap')) { openMenu = null; renderSeats(); } });
 $('#newView').addEventListener('keydown', e => { if (e.key === 'Escape' && openMenu) { openMenu = null; renderSeats(); } });
-$('#newBack').onclick = () => document.body.classList.remove('in-room');
+$('#newBack').onclick = () => { document.body.classList.remove('in-room'); showDash(); };
 
 $('#newBtn').onclick = () => {
   if (es) { es.close(); es = null; }
@@ -1075,7 +1145,8 @@ $('#newForm').onsubmit = async e => {
 
 (async () => {
   ADAPTERS = await (await fetch('/api/adapters')).json();
-  await refreshList(); setInterval(refreshList, 5000);
+  await refreshList(); refreshDash();
+  setInterval(() => { refreshList(); refreshDash(); }, 5000);
 })();
 </script>
 </body>
