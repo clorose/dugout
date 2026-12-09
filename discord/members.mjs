@@ -7,7 +7,7 @@ const NAMES = {
 // 영어 이름은 대소문자·띄어쓰기를 가리지 않는다 (CLI 이름 claude, codex, glm, agy도 받는다)
   claude: ['클로드', '클쨩', '클코', '클로드코드', 'claudecode'],
   codex: ['코덱스', '지피티', '짚쨩', 'gpt', '챗지피티', 'chatgpt', 'openai'],
-  glm: ['GLM', '지엘엠', 'zai', 'z.ai', '중국', '즈푸', '지푸', 'zhipu'],
+  glm: ['GLM', '지엘엠', 'zai', 'z.ai', '즈푸', '지푸', 'zhipu'],
   agy: ['제미나이', '제미니', '잼민이', 'gemini', '안티그래비티', 'antigravity', '에이지와이'],
 };
 export const CHOICES = Object.keys(NAMES).map(cli => NAMES[cli][0]).join(', ');
