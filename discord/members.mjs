@@ -1,14 +1,14 @@
 // Discord에서 쓴 참가자 이름을 알아듣는다: "클로드 GLM 제미나이", "클로드:opus, 코덱스"
 import { adapters } from '../adapters/index.mjs';
 
-// 앞의 것이 안내에 보이는 이름. 여기 없는 CLI는 Discord에서 부를 수 없다 (Cursor는 아직 안 쓴다)
+// 앞의 것이 안내에 보이는 이름. 여기 없는 CLI는 Discord에서 부를 수 없다
+// (Cursor는 아직 안 쓴다. OpenCode는 모델이 아니라 여러 모델을 부르는 도구라서 이름만으로는 누가 말하는지 알 수 없다)
 const NAMES = {
-// 영어 이름은 대소문자·띄어쓰기를 가리지 않는다 (CLI 이름 claude, codex, glm, agy, opencode도 받는다)
+// 영어 이름은 대소문자·띄어쓰기를 가리지 않는다 (CLI 이름 claude, codex, glm, agy도 받는다)
   claude: ['클로드', '클쨩', '클코', '클로드코드', 'claudecode'],
-  codex: ['코덱스', '지피티', 'gpt', '챗지피티', 'chatgpt', 'openai'],
+  codex: ['코덱스', '지피티', '짚쨩', 'gpt', '챗지피티', 'chatgpt', 'openai'],
   glm: ['GLM', '지엘엠', 'zai', 'z.ai', '즈푸', '지푸', 'zhipu'],
   agy: ['제미나이', '제미니', '잼민이', 'gemini', '안티그래비티', 'antigravity', '에이지와이'],
-  opencode: ['오픈코드'],
 };
 export const CHOICES = Object.keys(NAMES).map(cli => NAMES[cli][0]).join(', ');
 const flat = s => s.normalize('NFC').toLowerCase().replace(/[\s_-]+/g, '');
