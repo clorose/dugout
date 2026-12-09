@@ -190,13 +190,14 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user(th3, '!내보내기 클로드2'); await said(th3, 'Claude 2 님이 나갔습니다');
   d.user(th3, '!내보내기 코덱스'); await said(th3, '먼저 다른 참가자를');
   d.user(th3, '!초대 z.ai AGY'); await said(th3, 'GLM 님이 들어왔습니다'); await said(th3, 'Antigravity 님이 들어왔습니다');
-  d.user(th3, '!참가'); await said(th3, '**Codex, Claude (opus), GLM, Antigravity**');
+  d.user(th3, '!참가자'); await said(th3, '**Codex, Claude (opus), GLM, Antigravity**');
 
   // 격리: 격리된 참가자는 파일을 못 읽고, 격리 안내를 받는다. 나머지는 그대로 읽는다
   const spoke = (to, who) => inThread(to).filter(m => m.as === who).map(m => m.content).join('\n');
   assert.match(spoke(th, 'Codex'), /비밀 파일 읽음/);
   d.user(th, '!격리 짚쨩'); await said(th, 'Codex 님을 격리했습니다');
-  d.user(th, '!참가'); await said(th, '**Claude, Codex 🔒**');
+  d.user(th, '!참가자'); await said(th, '**Claude, Codex 🔒**');
+  d.user('12', '!참가자'); await said('12', '바꾸려면 !참가');
   d.user(th, '격리 뒤에'); await until(() => ends(th).length === 4, '격리 뒤 결론');
   const after = inThread(th).slice(inThread(th).findIndex(m => m.content.includes('격리했습니다')));
   assert.match(after.filter(m => m.as === 'Codex').map(m => m.content).join(), /비밀 파일 막힘 · 격리 안내 받음/);

@@ -178,7 +178,14 @@ function deliver(room, text) {
 
 // ---------- 명령 ----------
 // "!초대 GLM"처럼 느낌표에 글자가 바로 붙은 메시지. 모르는 명령도 토론으로 넘기지 않는다 (오타로 토론이 시작되지 않게)
-const commandOf = msg => { const m = msg.content.trim().match(/^!([\p{L}]+)(?:\s+([\s\S]*))?$/u); return m && { name: m[1].normalize('NFC').toLowerCase(), args: m[2]?.trim() ?? '' }; };
+// !참가자 = !참가 (목록 보기는 !참가자가 자연스럽다)
+const ALIAS = { 참가자: '참가' };
+const commandOf = msg => {
+  const m = msg.content.trim().match(/^!([\p{L}]+)(?:\s+([\s\S]*))?$/u);
+  if (!m) return null;
+  const name = m[1].normalize('NFC').toLowerCase();
+  return { name: ALIAS[name] ?? name, args: m[2]?.trim() ?? '' };
+};
 const seen = msg => rest('PUT', `/channels/${msg.channel_id}/messages/${msg.id}/reactions/${encodeURIComponent('👀')}/@me`).catch(() => {});
 
 const HELP_ISOLATE = '-# 격리된 참가자는 파일을 못 읽고 대화만 보고 말합니다. 다른 참가자가 인용한 내용은 전달됩니다.';
@@ -192,7 +199,7 @@ async function channelCommand({ name, args }, channel) {
     saveSeats(channel, seats);
     return say(channel, `이 채널의 참가자 (말하는 순서): **${seatsOf(channel).map(s => showSeat(s)).join(', ')}**\n-# 다음 토론부터 적용\n${HELP_ISOLATE}`);
   }
-  if (name !== '참가') return say(channel, `채널에서 쓸 수 있는 명령: \`!참가 클로드 GLM 제미나이\`, \`!격리 GLM\`, \`!격리해제 GLM\`\n\`!초대\`, \`!내보내기\`, \`!중단\`은 토론 스레드에서 씁니다.`);
+  if (name !== '참가') return say(channel, `채널에서 쓸 수 있는 명령: \`!참가자\`, \`!참가 클로드 GLM 제미나이\`, \`!격리 GLM\`, \`!격리해제 GLM\`\n\`!초대\`, \`!내보내기\`, \`!중단\`은 토론 스레드에서 씁니다.`);
   if (args) {
     let seats; try { seats = await parseSeats(args); } catch (e) { return say(channel, e.message); }
     if (seats.length < 2) return say(channel, '토론은 둘 이상이 있어야 합니다.');
@@ -200,7 +207,7 @@ async function channelCommand({ name, args }, channel) {
     const was = new Set(seatsOf(channel).filter(s => s.isolated).map(s => s.cli));
     saveSeats(channel, seats.map(s => ({ ...s, isolated: was.has(s.cli) || undefined })));
   }
-  return say(channel, `이 채널의 참가자 (말하는 순서): **${seatsOf(channel).map(s => showSeat(s)).join(', ')}**\n-# 다음 토론부터 적용 · 부를 수 있는 참가자: ${CHOICES} · 모델은 클로드:opus처럼`);
+  return say(channel, `이 채널의 참가자 (말하는 순서): **${seatsOf(channel).map(s => showSeat(s)).join(', ')}**\n-# 바꾸려면 !참가 클로드 GLM · 부를 수 있는 참가자: ${CHOICES} · 모델은 클로드:opus처럼`);
 }
 
 async function threadCommand({ name, args }, msg, dir) {
@@ -228,7 +235,7 @@ async function threadCommand({ name, args }, msg, dir) {
     } catch (e) { return reply(e.message); }
     applyControlIfIdle(dir); // 들어오고 나간 알림은 방 기록에서 올라온다
     await seen(msg);
-  } else await reply('스레드에서 쓸 수 있는 명령: `!참가`, `!초대 GLM`, `!내보내기 코덱스`, `!격리 GLM`, `!격리해제 GLM`, `!중단`');
+  } else await reply('스레드에서 쓸 수 있는 명령: `!참가자`, `!초대 GLM`, `!내보내기 코덱스`, `!격리 GLM`, `!격리해제 GLM`, `!중단`');
 }
 
 async function onMessage(msg) {
