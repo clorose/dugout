@@ -308,11 +308,14 @@ async function speak(me, others) {
 // ---------- 루프 ----------
 // 받은 메시지마다 토론 하나: 합의하거나 최대 라운드에 닿을 때까지 이어가고 대기 상태로 돌아간다.
 function control(onLeave) {
+  const before = history.length;
   for (const ev of applyControl(dir, state, history, { echo })) {
     if (ev.op === 'join') ev.member.adapter = getAdapter(ev.member.cli);
     else { delete state.votes[ev.member.id]; onLeave?.(ev.index); }
     resetVotes(`${ev.member.label} 님이 ${ev.op === 'join' ? '들어와서' : '나가서'}`);
   }
+  // 반영했으면 바로 저장한다 (기록에는 들어왔다고 나오는데 참가자 목록에는 없는 틈이 생기지 않게)
+  if (history.length !== before) save();
 }
 // 1:1 작업: 쌓인 사용자 메시지에 한 번 답한다. 그사이 온 메시지는 다음 차례에 받는다
 async function soloTurn() {
