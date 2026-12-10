@@ -188,6 +188,30 @@
   .dempty .ico svg { width:20px; height:20px; }
   .dempty b { display:block; color:var(--text); font-size:15px; margin-bottom:4px; }
   .dmore { margin:8px 8px 0; }
+  /* 한 번에 지시 */
+  .cmd { margin:16px 8px 4px; }
+  .cmd .composer { background:#fff; }
+  .cmd textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 2px; min-height:52px; max-height:200px; background:transparent; }
+  .cmd .bar { align-items:center; gap:10px; }
+  .cmd .hint { font-size:12px; color:var(--muted); margin-right:auto; padding-left:6px; }
+  .plan { margin-top:10px; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .plan .pi { display:grid; grid-template-columns:150px 1fr auto; gap:6px 10px; align-items:center; padding:8px 10px; }
+  @media (max-width:720px) { .plan .pi { grid-template-columns:96px 1fr auto; } }
+  .plan .pi + .pi { border-top:1px solid var(--line); }
+  .plan .pn { font-weight:700; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .plan .pn.none { color:#b91c1c; }
+  .plan input { width:100%; height:30px; padding:0 8px; border:1px solid var(--line); border-radius:6px; font-size:14px; outline:0; }
+  .plan input:focus { border-color:#868686; box-shadow:0 0 0 1px #868686; }
+  .plan .to { grid-column:2 / 4; font-size:12.5px; color:var(--muted); margin-top:-2px; }
+  .plan .to.merge { color:var(--merge); font-weight:600; } .plan .to.err { color:#b91c1c; }
+  .plan .rm { width:26px; height:26px; border-radius:6px; display:grid; place-items:center; color:var(--muted); }
+  .plan .rm:hover { background:var(--hover); color:var(--text); }
+  .plan .rm svg { width:14px; height:14px; }
+  .plan .pf { display:flex; gap:6px; justify-content:flex-end; padding:8px 10px; background:var(--side); border-top:1px solid var(--line); }
+  .plan .pf .msg { margin-right:auto; font-size:13px; color:var(--muted); align-self:center; }
+  .res { margin-top:10px; font-size:14px; }
+  .res div { padding:3px 2px; } .res .ok b { color:var(--text); } .res .no { color:#b91c1c; }
+  .res a { color:var(--link); cursor:pointer; }
   .dskel { height:48px; margin:6px 8px; border-radius:8px; background:linear-gradient(90deg,#f4f4f6,#ececef,#f4f4f6); background-size:200% 100%; animation:sk 1.2s linear infinite; }
   @keyframes sk { to { background-position:-200% 0; } }
   @media (prefers-reduced-motion:reduce) { .dskel { animation:none; } }
@@ -452,7 +476,14 @@
       <div class="dt">대시보드</div>
       <label class="dsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dashQ" type="search" placeholder="모든 채널 검색" autocomplete="off" spellcheck="false" aria-label="모든 채널 검색"></label>
     </header>
-    <div id="dashBody"><div class="dwrap" id="dashList"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div></div>
+    <div id="dashBody"><div class="dwrap">
+      <form id="cmdForm" class="cmd">
+        <div class="composer"><textarea id="cmdIn" rows="2" placeholder="여러 프로젝트에 한 번에 지시 · 예: 1/ wizord 커밋해 2/ 마작 테스트 돌려" aria-label="여러 프로젝트에 한 번에 지시"></textarea>
+        <div class="bar"><span class="hint">⌘ Enter로 나누기</span><button type="submit" class="btn sm" id="cmdGo" disabled>나누기</button></div></div>
+        <div id="cmdPlan"></div>
+      </form>
+      <div id="dashList"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div>
+    </div></div>
   </section>
   <section id="newView" hidden>
     <header>
@@ -758,6 +789,50 @@ function dashRow(r) {
     <span class="l1">${r.projectName ? `<span class="pj">${esc(r.projectName)}</span>` : ''}<span class="tt"># ${esc(r.title)}</span>${right}</span>${line2}${acts}</span></div>`;
 }
 const SECTIONS = [['waiting', '답 기다림'], ['merge', '머지 대기'], ['working', '일하는 중']];
+
+// ---------- 한 번에 지시: 나누기 → 확인 → 보내기 ----------
+const cmdIn = $('#cmdIn');
+let PLAN = null;
+const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function renderPlan() {
+  if (!PLAN) return $('#cmdPlan').innerHTML = '';
+  const ok = PLAN.filter(it => !it.error);
+  const to = it => it.error ? `<div class="to err">${esc(it.error)}</div>`
+    : it.merge ? `<div class="to merge">→ #${esc(it.target.title)} 작업을 바로 머지합니다</div>`
+    : `<div class="to">→ ${it.target ? `#${esc(it.target.title)}에 이어서` : '새 작업 채널을 열어서 (브랜치를 따로 만듭니다)'}</div>`;
+  $('#cmdPlan').innerHTML = `<div class="plan">${PLAN.map((it, i) => `<div class="pi"><span class="pn ${it.name ? '' : 'none'}">${esc(it.name ?? '프로젝트 없음')}</span>
+    <input data-i="${i}" value="${esc(it.text)}" ${it.error || it.merge ? 'disabled' : ''} aria-label="${esc(it.name ?? '')}에 보낼 지시"><button type="button" class="rm" data-rm="${i}" aria-label="빼기">${X}</button>${to(it)}</div>`).join('')}
+    <div class="pf"><span class="msg">${PLAN.length - ok.length ? `보낼 수 없는 ${PLAN.length - ok.length}개는 빼고 보냅니다` : ''}</span><button type="button" class="btn ghost sm" data-cancel>취소</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${ok.length}개 보내기</button></div></div>`;
+}
+const syncCmd = () => { $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 200) + 'px'; };
+cmdIn.oninput = syncCmd;
+cmdIn.onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing) { e.preventDefault(); $('#cmdForm').requestSubmit(); } };
+$('#cmdForm').onsubmit = async e => {
+  e.preventDefault();
+  const text = cmdIn.value.trim(); if (!text) return;
+  $('#cmdGo').disabled = true; $('#cmdGo').textContent = '나누는 중…'; PLAN = null;
+  $('#cmdPlan').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
+  const r = await (await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  $('#cmdGo').textContent = '나누기'; syncCmd();
+  if (r.error) return $('#cmdPlan').innerHTML = `<div class="res"><div class="no">${esc(r.error)}</div></div>`;
+  PLAN = r.items; renderPlan();
+};
+$('#cmdPlan').oninput = e => { const i = e.target.dataset.i; if (i != null) PLAN[i].text = e.target.value; };
+$('#cmdPlan').onclick = async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.rm != null) { PLAN.splice(Number(t.dataset.rm), 1); if (!PLAN.length) PLAN = null; return renderPlan(); }
+  if ('cancel' in t.dataset) { PLAN = null; return renderPlan(); }
+  if ('open' in t.dataset) return open(t.dataset.open);
+  if ('send' in t.dataset) {
+    const items = PLAN.filter(it => !it.error && it.text.trim());
+    t.disabled = true; t.textContent = '보내는 중…';
+    const r = await (await fetch('/api/dispatch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+    PLAN = null;
+    $('#cmdPlan').innerHTML = `<div class="res">${r.error ? `<div class="no">${esc(r.error)}</div>` : r.results.map(x => `<div class="${x.ok ? 'ok' : 'no'}"><b>${esc(x.name)}</b> · ${esc(x.text)}${x.id ? ` <button type="button" class="res-open" data-open="${esc(x.id)}" style="color:var(--link)">열기</button>` : ''}</div>`).join('')}</div>`;
+    if (!r.error && r.results.every(x => x.ok)) { cmdIn.value = ''; syncCmd(); }
+    refresh();
+  }
+};
 function renderDash() {
   const d = DASHDATA; if (!d) return;
   // 버튼을 누르는 중이거나 오류를 보여 주는 동안은 다시 그리지 않는다 (5초마다 새로 받아도 그 줄이 사라지지 않게)

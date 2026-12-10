@@ -16,6 +16,7 @@ import {
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand } from '../lib/engine.mjs';
+import { plan, dispatch } from '../lib/dispatch.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
@@ -128,6 +129,17 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? '최신 모델 자동' : (a.defaultModel ?? null) })));
   if (req.method === 'GET' && p === '/api/dashboard') return json(res, 200, dashboard());
+  // 한 번에 지시: 나눈 결과를 먼저 돌려주고(plan), 사용자가 확인한 항목만 보낸다(dispatch)
+  if (req.method === 'POST' && p === '/api/plan') {
+    const b = await readBody(req);
+    if (!b.text?.trim()) return json(res, 400, { error: '지시를 적어 주세요.' });
+    try { return json(res, 200, await plan(b.text.trim())); } catch (e) { return json(res, 500, { error: e.message }); }
+  }
+  if (req.method === 'POST' && p === '/api/dispatch') {
+    const b = await readBody(req);
+    if (!Array.isArray(b.items) || !b.items.length) return json(res, 400, { error: '보낼 지시가 없습니다.' });
+    return json(res, 200, await dispatch(b.items));
+  }
   if (req.method === 'GET' && p === '/api/search') return json(res, 200, searchRooms(url.searchParams.get('q'), { offset: Number(url.searchParams.get('offset')) || 0 }));
   if (req.method === 'GET' && p === '/api/folders') return json(res, 200, listFolders());
   // 하위 폴더로 들어갈 때: 그 폴더 바로 아래를 가나다순으로
