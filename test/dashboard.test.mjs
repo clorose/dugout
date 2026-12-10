@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-dash-'));
 process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열린 세션을 읽지 않게
 mkdirSync(join(process.env.DUGOUT_ROOT, '.index'), { recursive: true }); // 처음 실행이 아닌 상태로 시작
 const { ROOT, INDEX, createRoom, loadState, saveState, appendHistory, markSeen } = await import('../lib/room.mjs');
 const { makeWorktree } = await import('../lib/worktree.mjs');

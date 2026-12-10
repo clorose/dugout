@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-scale-'));
 process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열린 세션을 읽지 않게
 mkdirSync(join(process.env.DUGOUT_ROOT, '.index'), { recursive: true });
 const { ROOT, createRoom, appendHistory } = await import('../lib/room.mjs');
 const { dashboard, searchRooms } = await import('../lib/dashboard.mjs');
