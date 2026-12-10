@@ -11,10 +11,11 @@ import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
-  ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, applyControlIfIdle, markSeen, INDEX,
+  ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, applyControlIfIdle, markSeen, INDEX,
   postToInbox, postControl, hasInbox, lockHolder, hasTask, postTask, docTarget,
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
+import { roomCommand } from '../lib/engine.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
@@ -168,7 +169,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 201, { id });
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|message|stop|join|leave|delete|model|summary|doc|work)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|message|stop|join|leave|delete|model|summary|doc|work|merge|discard)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: '방이 없습니다.' });
@@ -263,6 +264,14 @@ const server = http.createServer(async (req, res) => {
       postToInbox(dirOf(nid), `${relative(d.cwd, d.path)} 대로 작업해줘.`);
       ensureRunner(dirOf(nid));
       return json(res, 201, { id: nid, inherit });
+    }
+    // 작업 브랜치 합치기·버리기 (Discord의 !머지 · !버리기와 같은 엔진 명령). 결과는 방 기록에도 남긴다
+    if (req.method === 'POST' && (action === 'merge' || action === 'discard')) {
+      const r = await roomCommand(dir, { name: action === 'merge' ? '머지' : '버리기', args: '' });
+      if (!r.closed) return json(res, 400, { error: r.text ?? '할 수 없습니다.' });
+      const text = r.text.split('\n')[0].replace(/^(✅|🗑️)\s*/u, '');
+      appendHistory(dir, loadHistory(dir), { kind: 'system', event: action, text });
+      return json(res, 200, { ok: true, text });
     }
     if (req.method === 'POST' && action === 'delete') {
       try { await trashRoom(id); return json(res, 200, { ok: true }); }
