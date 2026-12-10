@@ -139,32 +139,63 @@
   .info { margin:16px; font-size:13px; color:var(--muted); line-height:1.6; word-break:break-all; }
 
   /* 새 채널: 가운데 화면에서 바로 시작 (대화상자 아님) */
-  /* 대시보드: 프로젝트별 현황 */
+  /* 대시보드: 손댈 것만 (답 기다림 · 머지 대기 · 일하는 중). 나머지는 검색 */
+  :root { --wait:#2563eb; --wait-bg:#eef3ff; --merge:#7c3aed; --merge-bg:#f4effe; --work:#b45309; --work-bg:#fff5e6; --done:#6b6b73; --done-bg:#f2f2f4; }
   #dash { flex:1; display:flex; flex-direction:column; min-width:0; }
   #dash > header { height:50px; padding:0 12px 0 14px; display:flex; gap:10px; align-items:center; border-bottom:1px solid var(--line); }
   #dash > header .dt { font-weight:800; font-size:17px; flex:1; }
   #dashExpand { display:none; } body.collapsed #dashExpand { display:grid; }
   #dashBack { display:none; }
-  .dsum { display:flex; gap:6px; flex-wrap:wrap; padding:12px 20px 4px; }
-  .dsum span { font-size:13px; font-weight:600; padding:2px 10px; border-radius:999px; background:#f2f2f4; color:var(--muted); }
-  .dsum span.on { color:var(--text); }
-  #dashBody { flex:1; overflow:auto; padding:4px 0 24px; }
-  .proj { margin:10px 20px; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
-  .proj > .ph { display:flex; align-items:baseline; gap:8px; padding:8px 12px; background:#fafafa; border-bottom:1px solid var(--line); }
-  .proj > .ph b { font-size:15px; }
-  .proj > .ph .pp { flex:1; min-width:0; font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .proj > .ph .pn { font-size:12.5px; color:var(--muted); white-space:nowrap; }
-  .dr { display:flex; gap:10px; padding:8px 12px; cursor:pointer; align-items:flex-start; }
-  .dr + .dr { border-top:1px solid var(--line); }
+  .dsearch { position:relative; width:280px; }
+  .dsearch svg { position:absolute; left:9px; top:50%; width:15px; height:15px; transform:translateY(-50%); color:var(--muted); pointer-events:none; }
+  .dsearch input { width:100%; height:32px; padding:0 10px 0 30px; border:1px solid var(--line); border-radius:6px; background:var(--side); font-size:14px; outline:0; }
+  .dsearch input:focus { background:#fff; border-color:#868686; box-shadow:0 0 0 1px #868686; }
+  .dsearch input::placeholder { color:var(--muted); }
+  #dashBody { flex:1; overflow:auto; }
+  .dwrap { max-width:880px; padding:8px 20px 40px; }
+  .dsec { margin-top:18px; }
+  .dsec > h2 { display:flex; align-items:center; gap:8px; margin:0 0 4px; padding:0 8px; font-size:13px; font-weight:700; color:var(--muted); }
+  .dsec > h2 .n { font-variant-numeric:tabular-nums; font-weight:700; color:var(--text); }
+  .dr { display:flex; gap:12px; width:100%; text-align:left; padding:9px 8px; border-radius:8px; align-items:flex-start; }
   .dr:hover { background:var(--hover); }
-  .dr .ic { width:22px; text-align:center; flex-shrink:0; }
+  .dr:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .dr .ic { width:30px; height:30px; min-width:30px; border-radius:7px; display:grid; place-items:center; }
+  .dr .ic svg { width:16px; height:16px; }
+  .dr.waiting .ic { background:var(--wait-bg); color:var(--wait); }
+  .dr.merge .ic { background:var(--merge-bg); color:var(--merge); }
+  .dr.working .ic { background:var(--work-bg); color:var(--work); }
+  .dr.done .ic, .dr.new .ic { background:var(--done-bg); color:var(--done); }
   .dr .dx { flex:1; min-width:0; }
-  .dr .dt1 { display:flex; gap:8px; align-items:baseline; }
-  .dr .dn { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
-  .dr .ds { font-size:12.5px; color:var(--muted); white-space:nowrap; }
-  .dr .ds.working { color:#b45309; font-weight:600; } .dr .ds.merge { color:var(--accent); font-weight:600; }
-  .dr .dp { font-size:13.5px; color:var(--muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .ch.dash-link .hash { opacity:1; }
+  .dr .l1 { display:flex; align-items:baseline; gap:6px; min-width:0; }
+  .dr .pj { font-size:13px; color:var(--muted); white-space:nowrap; }
+  .dr .pj::after { content:'/'; margin-left:6px; color:#c4c4ca; }
+  .dr .tt { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1; }
+  .dr.waiting .tt { color:var(--side-head); }
+  .dr .tm { font-size:12.5px; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .dr .l2 { margin-top:2px; font-size:14px; color:#52525b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dr .l2 b { font-weight:600; color:var(--text); }
+  .dr .st { font-size:12.5px; font-weight:600; white-space:nowrap; }
+  .dr.merge .st { color:var(--merge); } .dr.working .st { color:var(--work); }
+  .live-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--work); margin-right:5px; vertical-align:1px; animation:pulse 1.6s ease-out infinite; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(180,83,9,.45); } 100% { box-shadow:0 0 0 6px rgba(180,83,9,0); } }
+  @media (prefers-reduced-motion:reduce) { .live-dot { animation:none; } }
+  .dempty { margin:64px auto 0; max-width:360px; text-align:center; color:var(--muted); font-size:14px; }
+  .dempty .ico { width:40px; height:40px; margin:0 auto 12px; border-radius:10px; display:grid; place-items:center; background:var(--done-bg); color:var(--done); }
+  .dempty .ico svg { width:20px; height:20px; }
+  .dempty b { display:block; color:var(--text); font-size:15px; margin-bottom:4px; }
+  .dmore { margin:8px 8px 0; }
+  .dskel { height:48px; margin:6px 8px; border-radius:8px; background:linear-gradient(90deg,#f4f4f6,#ececef,#f4f4f6); background-size:200% 100%; animation:sk 1.2s linear infinite; }
+  @keyframes sk { to { background-position:-200% 0; } }
+  @media (prefers-reduced-motion:reduce) { .dskel { animation:none; } }
+  /* 사이드바: 대시보드 · 손댈 것 · 최근 (전체 목록은 두지 않고 검색으로) */
+  .ch .ico { width:14px; height:14px; display:grid; place-items:center; flex-shrink:0; opacity:.8; }
+  .ch .ico svg { width:14px; height:14px; }
+  .ch .badge { min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--wait); color:#fff; font-size:11px; font-weight:700; display:grid; place-items:center; font-variant-numeric:tabular-nums; }
+  .ch.active .badge { background:#fff; color:var(--side-active); }
+  .ch .sdot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .sdot.waiting { background:var(--wait); } .sdot.merge { background:var(--merge); } .sdot.working { background:var(--work); }
+  .ch.more { color:var(--muted); font-size:14px; }
+  ::selection { background:#cfe0ff; }
 
   #newView { flex:1; display:flex; flex-direction:column; min-width:0; }
   #newView > header { height:50px; padding:0 12px 0 14px; display:flex; gap:10px; align-items:center; border-bottom:1px solid var(--line); }
@@ -388,7 +419,9 @@
     .sys { margin:10px 12px; } .att { margin-left:56px; margin-right:12px; }
     #chat > footer { padding:0 12px 6px; }
     #dashBack { display:grid; } #dashExpand, body.collapsed #dashExpand { display:none; }
-    .proj { margin:10px 12px; } .dsum { padding:12px 12px 4px; }
+    #dash > header .dt { display:none; } .dsearch { flex:1; width:auto; }
+    .dwrap { padding:4px 8px 32px; }
+    .dr .pj { max-width:40%; overflow:hidden; text-overflow:ellipsis; }
     #people.open { width:100%; }
   }
 </style>
@@ -413,9 +446,9 @@
       <button class="icon-btn" id="dashBack" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
       <button class="icon-btn" id="dashExpand" title="사이드바 펼치기" aria-label="사이드바 펼치기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 10l2 2-2 2"/></svg></button>
       <div class="dt">대시보드</div>
+      <label class="dsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dashQ" type="search" placeholder="모든 채널 검색" autocomplete="off" spellcheck="false" aria-label="모든 채널 검색"></label>
     </header>
-    <div class="dsum" id="dashSum"></div>
-    <div id="dashBody"></div>
+    <div id="dashBody"><div class="dwrap" id="dashList"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div></div>
   </section>
   <section id="newView" hidden>
     <header>
@@ -698,42 +731,78 @@ function applyView(view) {
   renderPeople(state, history);
 }
 
-// ---------- 채널 목록 ----------
-async function refreshList() {
-  const items = await (await fetch('/api/rooms')).json();
-  const row = r => `<div class="ch ${r.id === current ? 'active' : ''} ${r.running ? 'unread' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}">
-    <span class="hash">#</span><span class="t">${esc(r.title)}</span>${r.running ? '<span class="live" title="토론 중"></span>' : ''}</div>`;
-  $('#roomList').innerHTML = `<div class="ch dash-link ${current === null && !$('#dash').hidden ? 'active' : ''}" data-dash><span class="hash">▦</span><span class="t">대시보드</span></div><div class="sec">채널</div>${items.map(row).join('') || '<div class="empty-list">아직 채널이 없습니다</div>'}`;
+// ---------- 대시보드 · 채널 목록 ----------
+// 서버가 주는 건 손댈 방(답 기다림 · 머지 대기 · 일하는 중)과 최근 방 몇 개뿐이다. 나머지는 검색으로 찾는다
+const ICON = {
+  waiting: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>',
+  merge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 3.5 5 10 5"/></svg>',
+  working: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg>',
+  done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  dash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 13h5l1.5 3h3l1.5-3h5"/><path d="M5.5 6h13L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg>',
+};
+ICON.new = ICON.done;
+const dur = ts => { const m = Math.round((Date.now() - ts) / 6e4); return m < 1 ? '방금' : m < 60 ? `${m}분` : m < 1440 ? `${Math.round(m / 60)}시간` : `${Math.round(m / 1440)}일`; };
+let DASHDATA = null;
+
+function dashRow(r) {
+  const right = r.status === 'working' ? `<span class="st"><span class="live-dot"></span>${r.speaking ? `${esc(r.speaking)} · ` : ''}${r.since ? `${dur(r.since)}째` : '일하는 중'}</span>`
+    : r.status === 'merge' ? `<span class="st">바뀐 파일 ${r.files}개${r.commits ? ` · 커밋 ${r.commits}개` : ''}</span>`
+    : `<span class="tm">${ago(r.reply?.ts ?? r.mtime)}</span>`;
+  const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
+  return `<button type="button" class="dr ${r.status}" data-id="${esc(r.id)}"><span class="ic">${ICON[r.status]}</span><span class="dx">
+    <span class="l1">${r.projectName ? `<span class="pj">${esc(r.projectName)}</span>` : ''}<span class="tt"># ${esc(r.title)}</span>${right}</span>${line2}</span></button>`;
+}
+const SECTIONS = [['waiting', '답 기다림'], ['merge', '머지 대기'], ['working', '일하는 중']];
+function renderDash() {
+  const d = DASHDATA; if (!d) return;
+  const html = SECTIONS.filter(([k]) => d[k].length).map(([k, t]) => `<section class="dsec"><h2>${t} <span class="n">${d[k].length}</span></h2>${d[k].map(dashRow).join('')}</section>`).join('');
+  $('#dashList').innerHTML = html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>지금 손댈 게 없습니다</b>AI가 답하거나 작업을 마치면 여기에 올라옵니다. 지난 채널은 위에서 검색하세요.</div>`;
 }
 
-// ---------- 대시보드 ----------
-const dur = ts => { const m = Math.round((Date.now() - ts) / 6e4); return m < 1 ? '방금' : m < 60 ? `${m}분` : m < 1440 ? `${Math.round(m / 60)}시간` : `${Math.round(m / 1440)}일`; };
-const DASH = {
-  working: { ic: '⏳', text: r => `${r.speaking ? `${esc(r.speaking)} 일하는 중` : '일하는 중'}${r.since ? ` · ${dur(r.since)}째` : ''}` },
-  merge: { ic: '📝', text: r => `머지 대기 · 바뀐 파일 ${r.files}개${r.commits ? ` · 커밋 ${r.commits}개` : ''}` },
-  done: { ic: '✅', text: r => `끝남 · ${ago(r.mtime)}` },
-  new: { ic: '·', text: () => '아직 대화 없음' },
+// 검색: 입력이 있으면 손댈 것 대신 검색 결과를 30개씩 보여 준다
+let searchQ = '', searchRows = [], searchTotal = 0, searchTimer = null;
+async function runSearch(more = false) {
+  const q = searchQ;
+  const r = await (await fetch(`/api/search?q=${encodeURIComponent(q)}&offset=${more ? searchRows.length : 0}`)).json();
+  if (q !== searchQ) return; // 그사이 입력이 바뀜
+  searchRows = more ? [...searchRows, ...r.rooms] : r.rooms; searchTotal = r.total;
+  $('#dashList').innerHTML = `<section class="dsec"><h2>"${esc(q)}" 검색 결과 <span class="n">${searchTotal}</span></h2>${searchRows.map(dashRow).join('') || '<div class="dempty"><b>찾은 채널이 없습니다</b>채널 이름이나 프로젝트 폴더 이름으로 찾아 보세요.</div>'}</section>`
+    + (searchRows.length < searchTotal ? `<button type="button" class="btn ghost sm dmore" data-more>${searchTotal - searchRows.length}개 더 보기</button>` : '');
+}
+$('#dashQ').oninput = e => {
+  searchQ = e.target.value.trim(); clearTimeout(searchTimer);
+  if (!searchQ) return renderDash();
+  searchTimer = setTimeout(() => runSearch(), 200);
 };
+$('#dashQ').onkeydown = e => { if (e.key === 'Escape') { e.target.value = ''; searchQ = ''; renderDash(); } };
+
+async function refresh() {
+  DASHDATA = await (await fetch('/api/dashboard')).json();
+  if (!$('#dash').hidden && !searchQ) renderDash();
+  const d = DASHDATA, todo = [...d.waiting, ...d.merge, ...d.working];
+  const n = d.waiting.length + d.merge.length;
+  const row = r => `<div class="ch ${r.id === current ? 'active' : ''} ${r.status === 'waiting' ? 'unread' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}">
+    <span class="hash">#</span><span class="t">${esc(r.title)}</span>${SECTIONS.some(([k]) => k === r.status) ? `<span class="sdot ${r.status}"></span>` : ''}</div>`;
+  $('#roomList').innerHTML = `<div class="ch dash-link ${current === null && !$('#dash').hidden ? 'active' : ''}" data-dash><span class="ico">${ICON.dash}</span><span class="t">대시보드</span>${n ? `<span class="badge">${n}</span>` : ''}</div>`
+    + (todo.length ? `<div class="sec">손댈 것</div>${todo.map(row).join('')}` : '')
+    + `<div class="sec">최근</div>${d.recent.map(row).join('') || '<div class="empty-list">최근 채널이 없습니다</div>'}`
+    + `<div class="ch more" data-find><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span><span class="t">모든 채널 검색</span></div>`;
+}
+const refreshList = refresh, refreshDash = refresh;
+
 function showDash() {
   if (es) { es.close(); es = null; }
   current = null;
   $('#dash').hidden = false; $('#chat').hidden = true; $('#newView').hidden = true;
   $('#people').classList.remove('open');
   document.title = 'dugout';
-  refreshDash(); refreshList();
+  if (searchQ) runSearch(); else renderDash();
+  refresh();
 }
-async function refreshDash() {
-  if ($('#dash').hidden) return;
-  const projects = await (await fetch('/api/dashboard')).json();
-  const n = st => projects.reduce((a, p) => a + p.rooms.filter(r => r.status === st).length, 0);
-  $('#dashSum').innerHTML = [['working', '일하는 중'], ['merge', '머지 대기']].map(([k, t]) => `<span class="${n(k) ? 'on' : ''}">${DASH[k].ic} ${t} ${n(k)}</span>`).join('') + `<span>프로젝트 ${projects.filter(p => p.path).length}</span>`;
-  const row = r => `<div class="dr" data-id="${esc(r.id)}"><div class="ic">${DASH[r.status].ic}</div><div class="dx">
-    <div class="dt1"><span class="dn"># ${esc(r.title)}</span><span class="ds ${r.status}">${DASH[r.status].text(r)}</span></div>
-    ${r.reply?.text ? `<div class="dp">${r.reply.label ? `${esc(r.reply.label)}: ` : ''}${esc(r.reply.text)}</div>` : ''}</div></div>`;
-  $('#dashBody').innerHTML = projects.map(p => `<div class="proj"><div class="ph"><b>${esc(p.name)}</b><span class="pp">${esc(p.path ?? '')}</span>${p.total > p.rooms.length ? `<span class="pn">채널 ${p.total}개</span>` : ''}</div>${p.rooms.map(row).join('')}</div>`).join('')
-    || '<div class="placeholder">아직 채널이 없습니다. 왼쪽 위 + 로 새로 만드세요</div>';
-}
-$('#dashBody').onclick = e => { const r = e.target.closest('[data-id]'); if (r) open(r.dataset.id); };
+$('#dashBody').onclick = e => {
+  if (e.target.closest('[data-more]')) return runSearch(true);
+  const r = e.target.closest('[data-id]'); if (r) open(r.dataset.id);
+};
 $('#dashBack').onclick = () => document.body.classList.remove('in-room');
 $('#dashExpand').onclick = () => setCollapsed(false);
 
@@ -761,7 +830,7 @@ $('#send').onclick = async () => {
   if (r.error) { input.value = text; grow(); syncSend(); $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }
 };
 
-$('#roomList').onclick = e => { if (longPressed) return; if (e.target.closest('[data-dash]')) { document.body.classList.add('in-room'); return showDash(); } const ch = e.target.closest('[data-id]'); if (ch) open(ch.dataset.id); };
+$('#roomList').onclick = e => { if (longPressed) return; if (e.target.closest('[data-dash],[data-find]')) { document.body.classList.add('in-room'); showDash(); if (e.target.closest('[data-find]')) $('#dashQ').focus(); return; } const ch = e.target.closest('[data-id]'); if (ch) open(ch.dataset.id); };
 
 // 프로필 카드: 메시지의 아바타나 이름을 누르면 열리고, 여기서 모델을 바꾼다
 let profile = null;
@@ -818,7 +887,7 @@ function showCtx(ch, x, y) {
     if (!confirm(`#${title} 채널을 삭제할까요?\n휴지통으로 옮겨지고 30일 뒤 완전히 지워집니다.`)) return;
     const r = await (await fetch(`/api/rooms/${encodeURIComponent(id)}/delete`, { method:'POST' })).json();
     if (r.error) return alert(r.error);
-    if (id === current) showDash(); else { refreshList(); refreshDash(); }
+    if (id === current) showDash(); else refresh();
   };
 }
 $('#roomList').oncontextmenu = e => { const ch = e.target.closest('[data-id]'); if (!ch) return; e.preventDefault(); showCtx(ch, e.clientX, e.clientY); };
@@ -1145,8 +1214,8 @@ $('#newForm').onsubmit = async e => {
 
 (async () => {
   ADAPTERS = await (await fetch('/api/adapters')).json();
-  await refreshList(); refreshDash();
-  setInterval(() => { refreshList(); refreshDash(); }, 5000);
+  await refresh();
+  setInterval(refresh, 5000);
 })();
 </script>
 </body>

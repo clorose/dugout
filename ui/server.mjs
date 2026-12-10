@@ -11,11 +11,11 @@ import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
-  ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, applyControlIfIdle,
+  ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, applyControlIfIdle, markSeen, INDEX,
   postToInbox, postControl, hasInbox, lockHolder, hasTask, postTask, docTarget,
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
-import { listRooms, dashboard } from '../lib/dashboard.mjs';
+import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -29,9 +29,11 @@ const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'appli
 const readBody = req => new Promise(r => { let b = ''; req.on('data', d => b += d); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
 const publicState = st => st && ({ ...st, members: st.members.map(({ sessionId, ...m }) => m) });
 
-// 토론 프로세스가 끝나는 순간 들어온 메시지·작업이 남지 않게 주기적으로 확인
+// 토론 프로세스가 끝나는 순간 들어온 메시지·작업이 남지 않게 주기적으로 확인.
+// 메시지·작업을 넣으면 최근 바뀐 방 표시(.index)가 남으니 그것만 본다 (전체 방을 훑지 않는다)
 setInterval(() => {
-  for (const id of readdirSync(ROOT)) if (isRoom(dirOf(id)) && (hasInbox(dirOf(id)) || hasTask(dirOf(id)))) ensureRunner(dirOf(id));
+  let ids = []; try { ids = readdirSync(INDEX); } catch {}
+  for (const id of ids) if (isRoom(dirOf(id)) && (hasInbox(dirOf(id)) || hasTask(dirOf(id)))) ensureRunner(dirOf(id));
 }, 2000);
 
 // 삭제한 방은 휴지통(~/.dugout/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 ~/.dugout로 옮기면 복구.
@@ -80,10 +82,11 @@ function savePrefs(b) {
 
 function listFolders() {
   // 최근 = 방에서 쓴 폴더, 마지막 대화 순. 작업 폴더 없이 만든 방은 방 폴더가 cwd라 뺀다
+  // (전체 방이 아니라 최근에 바뀐 방에서만 고른다)
   const recent = [];
-  for (const r of listRooms()) {
-    const cwd = loadState(dirOf(r.id))?.cwd;
-    if (cwd && !cwd.startsWith(ROOT) && isDir(cwd) && !recent.some(x => x.path === tilde(cwd))) recent.push({ ...folderInfo(cwd), at: r.mtime });
+  for (const r of indexedRooms()) {
+    const cwd = r.project && untilde(r.project);
+    if (cwd && isDir(cwd) && !recent.some(x => x.path === tilde(cwd))) recent.push({ ...folderInfo(cwd), at: r.mtime });
   }
   const prefs = loadPrefs();
   // 하위 폴더가 없는 묶음은 뺀다
@@ -123,8 +126,8 @@ const server = http.createServer(async (req, res) => {
     return res.end(readFileSync(join(here, 'index.html')));
   }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? '최신 모델 자동' : (a.defaultModel ?? null) })));
-  if (req.method === 'GET' && p === '/api/rooms') return json(res, 200, listRooms());
   if (req.method === 'GET' && p === '/api/dashboard') return json(res, 200, dashboard());
+  if (req.method === 'GET' && p === '/api/search') return json(res, 200, searchRooms(url.searchParams.get('q'), { offset: Number(url.searchParams.get('offset')) || 0 }));
   if (req.method === 'GET' && p === '/api/folders') return json(res, 200, listFolders());
   // 하위 폴더로 들어갈 때: 그 폴더 바로 아래를 가나다순으로
   if (req.method === 'GET' && p === '/api/folders/children') {
@@ -173,7 +176,9 @@ const server = http.createServer(async (req, res) => {
     if (action === 'events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
       const files = [join(dir, 'history.jsonl'), join(dir, 'state.json')];
+      // 열어 둔 동안은 새로 온 답도 본 것이다
       const send = () => {
+        markSeen(dir);
         const st = loadState(dir);
         res.write(`data: ${JSON.stringify({ state: publicState(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), cwd: st && tilde(st.cwd), noCwd: !!st && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
