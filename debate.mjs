@@ -15,7 +15,7 @@
 // 진행 중 사용자 메시지: <방>/inbox/ 에 .txt. 다음 턴 전에 반영. (웹 UI가 이 파일들을 쓴다)
 // 종료: 참가자가 [제안]으로 결론 문안을 내면 번호가 붙고, 현재 참가자 전원이 최신 제안에 [찬성 N]하면 합의.
 //       아니면 --max-rounds 에서 멈추고 마지막 제안과 찬반 상태를 남긴다.
-// 결론 정리: <방>/task.json 에 {"op":"doc"} 이 있으면 사용자 메시지를 다 처리한 뒤 한 명이 결론을 문서로 쓰고 다른 한 명이 검토한다.
+// 결론 정리: <방>/task.json 에 {"op":"doc"} 이 있으면 사용자 메시지를 다 처리한 뒤 한 명이 결론을 문서로 쓴다.
 //       문서는 작업 폴더의 docs/debate/ 에 저장하고 기록에 kind:'doc' 으로 남긴다.
 // 용어: 턴 = 한 명이 한 번 말하기, 라운드 = 모두가 한 번씩 말하기, 토론 = 메시지 하나를 두고 끝날 때까지.
 
@@ -348,8 +348,8 @@ function reportChanges() {
 }
 
 // ---------- 결론 정리 ----------
-// 정리하는 사람이 자기 세션으로 문서를 쓰고, 다른 한 명이 검토해서 고친 전체 문서를 돌려준다. 파일은 이 스크립트가 쓴다
-// (토론 중인 CLI는 읽기 전용이라 직접 못 쓴다). 검토가 실패하면 초안을 그대로 저장한다.
+// 정리하는 사람이 자기 세션으로 문서를 쓴다. 결론 문안은 이미 다 같이 찬성한 것이라 따로 검토하지 않는다.
+// 파일은 이 스크립트가 쓴다 (토론 중인 CLI는 읽기 전용이라 직접 못 쓴다).
 const tilde = p => p.startsWith(homedir() + '/') ? '~' + p.slice(homedir().length) : p;
 const sinceOwn = me => history.slice(history.findLastIndex(e => e.kind === 'ai' && e.id === me.id) + 1).map(fmtEntry).join('\n\n');
 // 답에서 문서만 꺼낸다: ```markdown 블록이 있으면 그 안, 없으면 JSON 블록을 뗀 본문
@@ -369,7 +369,6 @@ async function writeDoc(task) {
   const end = docTarget(history);
   if (!end) return;
   const writer = members.find(m => m.id === task.writer) ?? members.find(m => m.id === state.proposal?.by) ?? members[0];
-  const reviewer = members.find(m => m.id === task.reviewer && m !== writer) ?? members[(members.indexOf(writer) + 1) % members.length];
   const dest = task.dest || state.cwd;
   const ask = `[진행 요청] 이번 차례는 토론 발언이 아닙니다.
 방금 합의한 결론을 마크다운 문서로 정리하세요. 나중에 사용자와, 이 결론대로 작업할 AI가 읽습니다. 파일은 만들지 말고 문서 내용만 답하세요.
@@ -392,7 +391,7 @@ ${end.proposal.text}
 
 사용자 메시지가 쓰인 언어로 쓰고, JSON 블록은 붙이지 마세요.`;
   const call = async (me, prompt) => {
-    state.speaking = me.id; state.task = { op: 'doc', writer: writer.id, reviewer: reviewer === writer ? null : reviewer.id, step: me === writer ? 'write' : 'review' }; save();
+    state.speaking = me.id; state.task = { op: 'doc', writer: writer.id, step: 'write' }; save();
     const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, ...where(me) });
     me.sessionId = res.sessionId;
     return res;
@@ -402,26 +401,6 @@ ${end.proposal.text}
     const w = await call(writer, `${sinceOwn(writer)}\n\n${ask}`);
     let { doc } = docOf(w.text ?? '');
     if (!doc) throw new Error('빈 문서');
-    let reviewed = null;
-    if (reviewer !== writer) {
-      try {
-        const r = await call(reviewer, `${sinceOwn(reviewer)}\n\n[진행 요청] 이번 차례는 토론 발언이 아닙니다.
-${writer.label} 님이 방금 합의한 결론을 문서로 정리했습니다. 토론 내용과 맞는지 검토하세요.
-- 틀리거나 빠진 곳이 있으면 고친 문서 전체를, 고칠 곳이 없으면 문서 전체를 그대로 \`\`\`markdown 블록 하나에 넣어 답하세요.
-- 블록 밖에는 무엇을 고쳤는지 한두 줄만 쓰세요 (고친 게 없으면 "고칠 곳 없음").
-- JSON 블록은 붙이지 마세요.
-
-${writer.label} 님의 초안:
-
-${doc}`);
-        const out = docOf(r.text ?? '');
-        if (out.doc.startsWith('#')) doc = out.doc;
-        reviewed = { id: reviewer.id, label: reviewer.label, note: out.note.slice(0, 300) };
-        add({ kind: 'system', event: 'review', id: reviewer.id, label: reviewer.label, usage: r.usage ?? null, text: `${reviewer.label} 님이 검토했습니다.${out.note ? ` ${out.note.slice(0, 300)}` : ''}` });
-      } catch (e) {
-        add({ kind: 'system', text: `${reviewer.label} 님의 검토가 실패해서 초안을 그대로 저장합니다. (${e.message.slice(0, 200)})` });
-      }
-    }
     // 저장: <작업 폴더>/docs/debate/<날짜>-<제목>.md. 제목 줄 아래에 어느 토론에서 나왔는지 한 줄
     const title = doc.match(/^# (.+)/m)?.[1].trim() || state.title || '결론';
     const date = new Date().toLocaleDateString('sv');
@@ -430,11 +409,11 @@ ${doc}`);
     mkdirSync(folder, { recursive: true });
     let name = `${date}-${slug}.md`;
     for (let i = 2; existsSync(join(folder, name)); i++) name = `${date}-${slug}-${i}.md`;
-    const by = `> 토론 #${state.title || '대화방'} · ${end.proposal.name} · 정리 ${writer.label}${reviewed ? ` · 검토 ${reviewed.label}` : ''}`;
+    const by = `> 토론 #${state.title || '대화방'} · ${end.proposal.name} · 정리 ${writer.label}`;
     const body = /^# .+\n/.test(doc) ? doc.replace(/^(# .+\n)/, `$1\n${by}\n`) : `${by}\n\n${doc}`;
     writeFileSync(join(folder, name), body.trimEnd() + '\n');
     const path = join(folder, name);
-    add({ kind: 'doc', id: writer.id, cli: writer.cli, label: writer.label, reviewer: reviewed && { id: reviewed.id, label: reviewed.label }, title, name, path, where: tilde(folder), cwd: dest, todos: todosOf(doc), usage: w.usage ?? null, text: `${writer.label} 님이 결론을 문서로 정리했습니다: ${tilde(path)}` });
+    add({ kind: 'doc', id: writer.id, cli: writer.cli, label: writer.label, title, name, path, where: tilde(folder), cwd: dest, todos: todosOf(doc), usage: w.usage ?? null, text: `${writer.label} 님이 결론을 문서로 정리했습니다: ${tilde(path)}` });
   } catch (e) {
     add({ kind: 'system', event: 'doc-error', text: `결론 정리 실패: ${e.message.slice(0, 300)}` });
   } finally {

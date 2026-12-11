@@ -653,7 +653,7 @@ function debateUsage(history, i) {
 }
 
 // ---------- 결론 정리 ----------
-// 마지막 토론의 결론 아래에 "정리" 카드. 정리하는 동안은 누가 쓰고 누가 검토하는지, 끝나면 파일 메시지(docCard)가 올라온다
+// 마지막 토론의 결론 아래에 "정리" 카드. 정리하는 동안은 누가 쓰는지, 끝나면 파일 메시지(docCard)가 올라온다
 let docWriter = {}, docAsked = {};
 // lib/room.mjs docTarget과 같은 조건
 function docTarget(history) {
@@ -666,14 +666,12 @@ function docOffer({ state, history, running, pendingTask, cwd, noCwd }) {
   const ms = state.members;
   const t = running && state.task;
   if (t) {
-    const w = ms.find(m => m.id === t.writer), r = ms.find(m => m.id === t.reviewer);
-    return `<div class="doing">${av(t.writer, w?.label)}${esc(w?.label)} 님이 ${t.step === 'write' ? '결론을 정리하는 중…' : '정리했습니다'}</div>`
-      + (r ? `<div class="doing ${t.step === 'write' ? 'next' : ''}">${av(t.reviewer, r.label)}${t.step === 'write' ? `다음: ${esc(r.label)} 님이 검토` : `${esc(r.label)} 님이 검토하는 중…`}</div>` : '');
+    const w = ms.find(m => m.id === t.writer);
+    return `<div class="doing">${av(t.writer, w?.label)}${esc(w?.label)} 님이 결론을 정리하는 중…</div>`;
   }
   const w = ms.find(m => m.id === docWriter[current]) ?? ms.find(m => m.id === state.proposal?.by) ?? ms[0];
-  const r = ms[(ms.indexOf(w) + 1) % ms.length];
   const busy = pendingTask || running || docAsked[current] === history.length;
-  return `<div class="m"><div class="gut">${av(w.id, w.label)}</div><div class="body"><div class="head"><span class="name">${esc(w.label)}</span><span class="time">정리${r !== w ? ` · 검토는 ${esc(r.label)}` : ''}</span></div>
+  return `<div class="m"><div class="gut">${av(w.id, w.label)}</div><div class="body"><div class="head"><span class="name">${esc(w.label)}</span><span class="time">정리</span></div>
     <div class="file"><div class="top"><div class="ico">MD</div><div class="fx"><div class="fn">결론을 문서로 정리</div><div class="fp">${noCwd ? '작업 폴더 없이 한 토론 · 저장할 폴더를 고르세요' : `${esc(cwd)}/docs/debate/ 에 저장`}</div></div></div>
     <div class="fa"><button type="button" class="btn sm" data-doc="go" ${busy ? 'disabled' : ''}>${pendingTask || docAsked[current] === history.length ? '요청함…' : noCwd ? '폴더 골라서 정리' : '정리'}</button>
     <select class="btn ghost sm" data-doc="writer" title="정리할 AI" ${busy ? 'disabled' : ''}>${ms.map(m => `<option value="${esc(m.id)}" ${m === w ? 'selected' : ''}>정리: ${esc(m.label)}</option>`).join('')}</select></div></div></div></div>`;
@@ -764,7 +762,7 @@ function applyView(view) {
   const title = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || '새 채널';
   $('#title').innerHTML = `<span class="hash">#</span>${esc(title)}`;
   $('#typing').textContent = !running ? ''
-    : state.task && state.speaking ? `${labelOf(state.speaking)} 님이 ${state.task.step === 'write' ? '결론을 정리하는' : '문서를 검토하는'} 중…`
+    : state.task && state.speaking ? `${labelOf(state.speaking)} 님이 ${'결론을 정리하는'} 중…`
     : state.speaking ? `${labelOf(state.speaking)} 님이 ${state.mode === 'solo' ? '작업' : '입력'} 중…` : state.mode === 'solo' ? '작업 중' : '토론 중';
   $('#stop').hidden = !running;
   input.disabled = false;
