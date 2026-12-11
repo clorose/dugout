@@ -849,12 +849,19 @@ $('#cmdPlan').onclick = async e => {
     refresh();
   }
 };
-// 열려 있는 Claude Code 세션 줄 (dugout이 열 수 없어서 누를 곳이 없다)
+// 열려 있는 Claude Code 줄. Orca 채팅·터미널이면 [답장]으로 그 창에 바로 보낸다 (사용자가 직접 친 것과 같다)
+// ~/.claude/sessions에서 읽은 줄(Orca가 꺼져 있을 때)은 보기만 된다
 function sessionRow(x) {
-  const right = x.status === 'working' ? `<span class="st"><span class="live-dot"></span>일하는 중${x.since ? ` · ${dur(x.since)}째` : ''}</span>` : `<span class="tm">대기 · ${x.since ? ago(x.since) : ''}</span>`;
-  return `<div class="dr cc ${x.status === 'working' ? 'working' : 'idle'}"><span class="ic">${ICON.term}</span><span class="dx">
-    <span class="l1"><span class="pj">${esc(x.projectName)}</span><span class="tt">${esc(x.where ?? '')} 세션</span>${right}</span>
-    ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</span></div>`;
+  const key = `orca:${x.id}`;
+  // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
+  const right = x.status === 'working' ? `<span class="st"><span class="live-dot"></span>일하는 중${!x.canReply && x.since ? ` · ${dur(x.since)}째` : ''}</span>` : `<span class="tm">${x.since ? ago(x.since) : ''}</span>`;
+  const where = x.canReply ? `${x.kind === 'terminal' ? '터미널' : '채팅'}${x.branch && !['main', x.projectName].includes(x.branch) ? ` · ${x.branch}` : ''}` : `${x.where ?? ''} 세션`;
+  const open = x.canReply && REPLY_OPEN.has(key);
+  const reply = open ? `<div class="rep"><textarea rows="1" data-reply placeholder="${x.status === 'working' ? '지금 차례가 끝나면 들어갑니다' : '답장'} · Enter로 보내기" aria-label="${esc(x.projectName)} ${esc(x.title ?? '')}에 답장">${esc(DRAFTS[key] ?? '')}</textarea><button type="button" class="btn sm" data-act="send" ${DRAFTS[key]?.trim() ? '' : 'disabled'}>보내기</button></div>` : '';
+  const acts = x.canReply ? `<div class="acts">${open ? '' : '<button type="button" class="btn ghost sm" data-act="reply">답장</button>'}<span class="aerr" role="alert"></span></div>` : '';
+  return `<div class="dr cc ${x.status === 'working' ? 'working' : 'idle'}"${x.canReply ? ` data-id="${esc(key)}" data-agent="${esc(x.id)}"` : ''}><span class="ic">${ICON.term}</span><span class="dx">
+    <span class="l1"><span class="pj">${esc(x.projectName ?? '')}</span><span class="tt">${esc(x.title ?? '')} <span style="color:var(--muted)">${esc(where)}</span></span>${right}</span>
+    ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}${reply}${acts}</span></div>`;
 }
 function renderDash() {
   const d = DASHDATA; if (!d) return;
@@ -862,7 +869,7 @@ function renderDash() {
   if ($('#dashList .armed, #dashList .aerr:not(:empty), #dashList .acts button:disabled, #dashList .rep button:disabled.sending')) return;
   if (document.activeElement?.matches?.('#dashList [data-reply]')) return; // 답장을 쓰는 중
   const html = SECTIONS.filter(([k]) => d[k].length).map(([k, t]) => `<section class="dsec"><h2>${t} <span class="n">${d[k].length}</span></h2>${d[k].map(dashRow).join('')}</section>`).join('')
-    + (d.sessions?.length ? `<section class="dsec"><h2>열려 있는 Claude Code <span class="n">${d.sessions.length}</span><span class="sub">Orca·터미널에서 연 세션 · 보기만 됩니다</span></h2>${d.sessions.map(sessionRow).join('')}</section>` : '');
+    + (d.sessions?.length ? `<section class="dsec"><h2>열려 있는 Claude Code <span class="n">${d.sessions.length}</span><span class="sub">${d.sessions[0]?.canReply ? 'Orca 채팅·터미널 · 답장하면 그 창에 들어갑니다' : 'Orca·터미널에서 연 세션 · 보기만 됩니다'}</span></h2>${d.sessions.map(sessionRow).join('')}</section>` : '');
   $('#dashList').innerHTML = html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>지금 손댈 게 없습니다</b>AI가 답하거나 작업을 마치면 여기에 올라옵니다. 지난 채널은 위에서 검색하세요.</div>`;
 }
 
@@ -913,7 +920,8 @@ async function sendReply(row) {
   const id = row.dataset.id, ta = row.querySelector('[data-reply]'), b = row.querySelector('[data-act="send"]'), err = row.querySelector('.aerr');
   const text = ta.value.trim(); if (!text) return;
   ta.disabled = true; b.disabled = true; b.classList.add('sending'); b.textContent = '보내는 중…'; err.textContent = '';
-  const r = await (await fetch(`/api/rooms/${encodeURIComponent(id)}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const url = row.dataset.agent ? `/api/agents/${encodeURIComponent(row.dataset.agent)}/message` : `/api/rooms/${encodeURIComponent(id)}/message`;
+  const r = await (await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
   b.classList.remove('sending');
   if (r.error) { ta.disabled = false; b.disabled = false; b.textContent = '보내기'; err.textContent = r.error; return; }
   delete DRAFTS[id]; REPLY_OPEN.delete(id);
@@ -952,9 +960,9 @@ $('#dashBody').onclick = e => {
   const b = e.target.closest('[data-act]');
   if (b?.dataset.act === 'reply') { const id = b.closest('[data-id]').dataset.id; REPLY_OPEN.add(id); renderDash(); $(`#dashList [data-id="${CSS.escape(id)}"] [data-reply]`)?.focus(); return; }
   if (b) { if (!b.disabled) rowAct(b); return; }
-  const r = e.target.closest('[data-id]'); if (r) open(r.dataset.id);
+  const r = e.target.closest('[data-id]'); if (r && !r.dataset.agent) open(r.dataset.id);
 };
-$('#dashBody').onkeydown = e => { const r = e.target.closest('.dr'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(r.dataset.id); } };
+$('#dashBody').onkeydown = e => { const r = e.target.closest('.dr'); if (r && e.target === r && !r.dataset.agent && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(r.dataset.id); } };
 $('#dashBack').onclick = () => document.body.classList.remove('in-room');
 $('#dashExpand').onclick = () => setCollapsed(false);
 

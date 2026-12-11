@@ -18,6 +18,8 @@ import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand } from '../lib/engine.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
+import { openSessions } from '../lib/sessions.mjs';
+import { orcaAgents, sendToAgent } from '../lib/orca.mjs';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -128,7 +130,16 @@ const server = http.createServer(async (req, res) => {
     return res.end(readFileSync(join(here, 'index.html')));
   }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? '최신 모델 자동' : (a.defaultModel ?? null) })));
-  if (req.method === 'GET' && p === '/api/dashboard') return json(res, 200, dashboard());
+  // Claude Code 묶음: Orca가 켜져 있으면 Orca의 채팅·터미널(답장 가능), 아니면 ~/.claude/sessions(보기만)
+  if (req.method === 'GET' && p === '/api/dashboard') {
+    const agents = await orcaAgents();
+    return json(res, 200, dashboard(undefined, agents ? agents.map(({ text, pane, ...a }) => ({ ...a, canReply: true })) : openSessions()));
+  }
+  const am = p.match(/^\/api\/agents\/([\w-]+)\/message$/);
+  if (req.method === 'POST' && am) {
+    const b = await readBody(req);
+    try { return json(res, 200, await sendToAgent(am[1], b.text)); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
   // 한 번에 지시: 나눈 결과를 먼저 돌려주고(plan), 사용자가 확인한 항목만 보낸다(dispatch)
   if (req.method === 'POST' && p === '/api/plan') {
     const b = await readBody(req);

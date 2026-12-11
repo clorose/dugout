@@ -16,7 +16,8 @@ import { ensureRunner } from '../lib/runner.mjs';
 import { projectFolders, tilde, checkCwd } from '../lib/folders.mjs';
 import { adapters } from '../adapters/index.mjs';
 import { makeRest, connectGateway } from './api.mjs';
-import { render } from './format.mjs';
+import { render, split } from './format.mjs';
+import { orcaAgents, sendToAgent } from '../lib/orca.mjs';
 import { parseCommand, projectCommand, roomCommand, prepareRoom, openRoom, sendToRoom, hasSeats, seatsOf, saveSeats } from '../lib/engine.mjs';
 
 const HOME_DIR = join(ROOT, '.discord'); // config.json(토큰), room.lock(봇은 하나만)
@@ -231,7 +232,8 @@ async function roomProject(room) {
 }
 
 async function onMessage(msg) {
-  if (msg.author?.id !== OWNER || msg.webhook_id || !msg.guild_id || ![0, 19].includes(msg.type)) return;
+  if (msg.author?.id !== OWNER || msg.webhook_id || ![0, 19].includes(msg.type)) return;
+  if (!msg.guild_id) return onDirect(msg);
   const room = links.get(msg.channel_id);
   if (room && !isRoom(room.dir)) { links.delete(msg.channel_id); return say(msg.channel_id, '이 토론방은 지워졌습니다. 채널에서 새로 시작해 주세요.'); }
 
@@ -275,6 +277,56 @@ async function onMessage(msg) {
     deliver(fresh, plan.text);
     log(`새 ${what}:`, dir);
   } catch (e) { await say(thread.id, `${what}을 시작하지 못했습니다. ${e.message}`); }
+}
+
+// ---------- Orca 채팅 알림 ----------
+// Orca의 채팅·터미널이 일을 마치면 주인에게 DM으로 마지막 답을 보낸다. 그 DM에 답장하면 그 채팅에 그대로 들어간다.
+// orca.json = { 알림 메시지 ID: Orca 세션 ID } (최근 것만 남긴다)
+const ORCA_MAP = join(HOME_DIR, 'orca.json');
+const KEEP_MSGS = 500;
+let dm = null; // 주인과의 DM 채널 ID
+const dmChannel = async () => dm ??= (await rest('POST', '/users/@me/channels', { recipient_id: OWNER })).id;
+const notified = readJson(ORCA_MAP) ?? {};
+function remember(ids, agent) {
+  for (const id of ids) notified[id] = agent;
+  const keys = Object.keys(notified);
+  for (const k of keys.slice(0, Math.max(0, keys.length - KEEP_MSGS))) delete notified[k];
+  writeFileSync(ORCA_MAP, JSON.stringify(notified));
+}
+async function notifyDone(a) {
+  const ch = await dmChannel();
+  const head = `✅ **${a.projectName ?? '?'}**${a.branch && a.branch !== 'main' ? ` · ${a.branch}` : ''} · ${a.title ?? ''}`;
+  const parts = split(`${head}\n${a.text?.trim() || '-# (마지막 답을 못 읽었습니다)'}`);
+  const tail = '-# 이 메시지에 답장하면 그 Orca 채팅으로 보냅니다';
+  if (parts.at(-1).length + tail.length + 1 <= 2000) parts[parts.length - 1] += `\n${tail}`; else parts.push(tail);
+  const ids = [];
+  for (const content of parts.slice(0, 5)) ids.push((await rest('POST', `/channels/${ch}/messages`, { content, flags: 4, allowed_mentions: { parse: [] } })).id);
+  remember(ids, a.id);
+}
+// 5초마다 상태를 보고, 일하는 중 → 끝남으로 바뀐 것만 알린다 (봇을 켤 때 이미 끝나 있던 것은 알리지 않는다)
+const lastState = new Map();
+let watching = false;
+setInterval(async () => {
+  if (watching) return; watching = true;
+  try {
+    const list = await orcaAgents();
+    if (!list) return;
+    for (const a of list) {
+      const was = lastState.get(a.id);
+      lastState.set(a.id, a.status);
+      if (was === 'working' && a.status !== 'working') await notifyDone(a).catch(e => log('Orca 알림 실패:', e.message));
+    }
+  } finally { watching = false; }
+}, 5000);
+// DM에 쓴 글: 알림에 답장한 것만 그 채팅으로 보낸다
+async function onDirect(msg) {
+  const agent = notified[msg.message_reference?.message_id];
+  if (!agent) return say(msg.channel_id, '-# 보낼 곳을 모르겠습니다. 받은 알림 메시지에 답장으로 써 주세요.');
+  const { text, skipped } = await textOf(msg);
+  if (!text) return;
+  try { await sendToAgent(agent, text); await seen(msg); }
+  catch (e) { await say(msg.channel_id, `보내지 못했습니다. ${e.message}`); }
+  if (skipped.length) await say(msg.channel_id, `-# 글 파일만 전달할 수 있어서 뺐습니다: ${skipped.join(', ')}`);
 }
 
 // 온 순서대로 하나씩 처리한다

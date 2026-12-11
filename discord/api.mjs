@@ -26,7 +26,7 @@ export function makeRest(token) {
 
 // ---------- 게이트웨이 ----------
 // 맥에서 Discord로 나가는 연결 하나로 메시지를 받는다. 끊기면 이어받고(Resume), 안 되면 새로 접속한다.
-const INTENTS = 1 | 1 << 9 | 1 << 15; // 서버, 서버 메시지, 메시지 내용
+const INTENTS = 1 | 1 << 9 | 1 << 12 | 1 << 15; // 서버, 서버 메시지, DM, 메시지 내용
 const FATAL = {
   4004: '봇 토큰이 틀렸습니다. --setup으로 다시 넣으세요.',
   4014: '개발자 포털의 Bot 화면에서 Message Content Intent를 켜야 합니다.',
