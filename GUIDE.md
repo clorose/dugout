@@ -17,7 +17,7 @@
 - `lib/dispatch.mjs`: 한 번에 지시. Haiku가 프로젝트별로 나누고(`plan`), 확인 후 보낸다(`dispatch`). "커밋/머지"는 AI에게 넘기지 않고 dugout이 직접 머지한다
 - `lib/orca.mjs`: Orca 채팅·터미널 목록과 답장(채팅 `orca agent send`, 터미널 `orca terminal send --enter`). Orca가 없으면 `lib/sessions.mjs`로 보기만
 - `lib/worktree.mjs`: 작업 방의 워크트리(`task/<방 ID>`), 머지·버리기
-- `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(Orca 채팅이 끝나면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹
+- `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(Orca 채팅이 끝나면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹(세 칸: 왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화나 Orca 답. 라이트·다크 테마)
 - 데이터: `~/.dugout/<방 ID>/`. 환경 변수로 바꾼다: `DUGOUT_ROOT`(방 폴더), `DUGOUT_CLAUDE_DIR`(`~/.claude`), `DUGOUT_ORCA`(orca 실행 파일)
 
 ## 작업 순서
@@ -69,7 +69,7 @@
 
 - Discord: `#대시보드`, 한 번에 지시, `!모델`, `!정리`·[이 문서로 작업] 버튼
 - 웹: 새 채널의 1:1 작업도 워크트리로, 토론↔작업 전환
-- 대시보드: Orca 채팅도 안 본 답이 있으면 답 기다림으로 올리기, 답장칸에 마지막 답 전문 펼치기, 시안(`shared/design/`) 반영
+- 대시보드: Orca 채팅도 안 본 답이 있으면 답 기다림으로 올리기
 - 조건 붙은 지시("테스트 통과하면 커밋"), 하루 일지를 앨리스 mdx 초안으로, 돌아왔을 때 프로젝트별 한 줄 요약
 - 휴지통 화면, 실제 CLI로 재시도·세션 재시작·압축 모드 확인
 

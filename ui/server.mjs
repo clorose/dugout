@@ -135,6 +135,13 @@ const server = http.createServer(async (req, res) => {
     const agents = await orcaAgents();
     return json(res, 200, dashboard(undefined, agents ? agents.map(({ text, pane, ...a }) => ({ ...a, canReply: true })) : openSessions()));
   }
+  // Orca 채팅 하나의 마지막 답 전문 (목록에는 첫 줄만 보낸다)
+  const ag = p.match(/^\/api\/agents\/([\w-]+)$/);
+  if (req.method === 'GET' && ag) {
+    const a = (await orcaAgents() ?? []).find(x => x.id === ag[1]);
+    if (!a) return json(res, 404, { error: '그 Orca 채팅을 찾지 못했습니다. 닫혔을 수 있습니다.' });
+    return json(res, 200, { id: a.id, agent: a.agent, title: a.title, status: a.status, text: a.text });
+  }
   const am = p.match(/^\/api\/agents\/([\w-]+)\/message$/);
   if (req.method === 'POST' && am) {
     const b = await readBody(req);
