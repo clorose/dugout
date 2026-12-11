@@ -19,7 +19,7 @@ import { roomCommand } from '../lib/engine.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { openSessions } from '../lib/sessions.mjs';
-import { orcaAgents, sendToAgent } from '../lib/orca.mjs';
+import { orcaAgents, agentDetail, sendToAgent } from '../lib/orca.mjs';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -138,9 +138,8 @@ const server = http.createServer(async (req, res) => {
   // Orca 채팅 하나의 마지막 답 전문 (목록에는 첫 줄만 보낸다)
   const ag = p.match(/^\/api\/agents\/([\w-]+)$/);
   if (req.method === 'GET' && ag) {
-    const a = (await orcaAgents() ?? []).find(x => x.id === ag[1]);
-    if (!a) return json(res, 404, { error: '그 Orca 채팅을 찾지 못했습니다. 닫혔을 수 있습니다.' });
-    return json(res, 200, { id: a.id, agent: a.agent, title: a.title, status: a.status, text: a.text });
+    const a = await agentDetail(ag[1]);
+    return a ? json(res, 200, a) : json(res, 404, { error: '그 Orca 채팅을 찾지 못했습니다. 닫혔을 수 있습니다.' });
   }
   const am = p.match(/^\/api\/agents\/([\w-]+)\/message$/);
   if (req.method === 'POST' && am) {

@@ -24,7 +24,7 @@ else { console.log(JSON.stringify({ ok: false, error: { message: 'nope' } })); p
 `);
 chmodSync(FAKE, 0o755);
 process.env.DUGOUT_ORCA = FAKE;
-const { orcaAgents, sendToAgent } = await import('../lib/orca.mjs');
+const { orcaAgents, agentDetail, sendToAgent } = await import('../lib/orca.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const calls = () => existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
 
@@ -56,4 +56,10 @@ test('Orca가 없으면 null', async () => {
   process.env.DUGOUT_ORCA = join(tmp, 'missing');
   assert.equal(await orcaAgents(), null);
   process.env.DUGOUT_ORCA = FAKE;
+});
+
+test('채팅 하나를 열면 마지막 답 전문을 준다. 없는 채팅은 null', async () => {
+  assert.deepEqual(await agentDetail('c1'), { id: 'c1', agent: 'claude', title: '정리', status: 'idle', text: '**끝났어**\n자세히는…' });
+  assert.equal(await agentDetail('r1'), null); // 다른 맥의 채팅
+  assert.equal(await agentDetail('없음'), null);
 });
