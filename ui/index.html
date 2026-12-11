@@ -161,6 +161,13 @@
   .dr .acts .btn.armed { background:#b91c1c; border-color:#b91c1c; color:#fff; }
   .dr .aerr { flex-basis:100%; font-size:13px; color:#b91c1c; white-space:pre-line; }
   .dr .aerr:empty { display:none; }
+  .dr .acts:not(:has(button)):has(.aerr:empty) { display:none; }
+  .dr .rep { display:flex; gap:6px; align-items:flex-end; margin-top:8px; cursor:auto; }
+  .dr .rep textarea { flex:1; min-width:0; resize:none; min-height:34px; max-height:160px; padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; font-size:14px; line-height:1.4; outline:0; }
+  .dr .rep textarea:focus { border-color:#868686; box-shadow:0 0 0 1px #868686; }
+  .dr .rep textarea::placeholder { color:var(--muted); }
+  .dr .rep textarea:disabled { background:var(--side); }
+  .dr .rep .btn { height:34px; }
   .dr:hover { background:var(--hover); }
   .dr:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
   .dr .ic { width:30px; height:30px; min-width:30px; border-radius:7px; display:grid; place-items:center; }
@@ -788,9 +795,14 @@ function dashRow(r) {
     : r.status === 'merge' ? `<span class="st">바뀐 파일 ${r.files}개${r.commits ? ` · 커밋 ${r.commits}개` : ''}</span>`
     : `<span class="tm">${ago(r.reply?.ts ?? r.mtime)}</span>`;
   const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
-  const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">머지</button><button type="button" class="btn ghost sm" data-act="discard">버리기</button><span class="aerr" role="alert"></span></div>` : '';
+  // 답장: 답 기다림은 입력칸을 펼쳐 두고, 나머지는 [답장]을 눌러 연다
+  const replyOpen = r.status === 'waiting' || REPLY_OPEN.has(r.id);
+  const reply = replyOpen ? `<div class="rep"><textarea rows="1" data-reply placeholder="${r.status === 'working' ? '끼어들기' : '답장'} · Enter로 보내기" aria-label="#${esc(r.title)}에 답장">${esc(DRAFTS[r.id] ?? '')}</textarea><button type="button" class="btn sm" data-act="send" ${DRAFTS[r.id]?.trim() ? '' : 'disabled'}>보내기</button></div>` : '';
+  const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">머지</button><button type="button" class="btn ghost sm" data-act="discard">버리기</button>${replyOpen ? '' : '<button type="button" class="btn ghost sm" data-act="reply">답장</button>'}<span class="aerr" role="alert"></span></div>`
+    : !replyOpen && r.status === 'working' ? `<div class="acts"><button type="button" class="btn ghost sm" data-act="reply">답장</button><span class="aerr" role="alert"></span></div>`
+    : `<div class="acts"><span class="aerr" role="alert"></span></div>`;
   return `<div class="dr ${r.status}" data-id="${esc(r.id)}" role="link" tabindex="0"><span class="ic">${ICON[r.status]}</span><span class="dx">
-    <span class="l1">${r.projectName ? `<span class="pj">${esc(r.projectName)}</span>` : ''}<span class="tt"># ${esc(r.title)}</span>${right}</span>${line2}${acts}</span></div>`;
+    <span class="l1">${r.projectName ? `<span class="pj">${esc(r.projectName)}</span>` : ''}<span class="tt"># ${esc(r.title)}</span>${right}</span>${line2}${reply}${acts}</span></div>`;
 }
 const SECTIONS = [['waiting', '답 기다림'], ['merge', '머지 대기'], ['working', '일하는 중']];
 
@@ -847,7 +859,8 @@ function sessionRow(x) {
 function renderDash() {
   const d = DASHDATA; if (!d) return;
   // 버튼을 누르는 중이거나 오류를 보여 주는 동안은 다시 그리지 않는다 (5초마다 새로 받아도 그 줄이 사라지지 않게)
-  if ($('#dashList .armed, #dashList .aerr:not(:empty), #dashList .acts button:disabled')) return;
+  if ($('#dashList .armed, #dashList .aerr:not(:empty), #dashList .acts button:disabled, #dashList .rep button:disabled.sending')) return;
+  if (document.activeElement?.matches?.('#dashList [data-reply]')) return; // 답장을 쓰는 중
   const html = SECTIONS.filter(([k]) => d[k].length).map(([k, t]) => `<section class="dsec"><h2>${t} <span class="n">${d[k].length}</span></h2>${d[k].map(dashRow).join('')}</section>`).join('')
     + (d.sessions?.length ? `<section class="dsec"><h2>열려 있는 Claude Code <span class="n">${d.sessions.length}</span><span class="sub">Orca·터미널에서 연 세션 · 보기만 됩니다</span></h2>${d.sessions.map(sessionRow).join('')}</section>` : '');
   $('#dashList').innerHTML = html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>지금 손댈 게 없습니다</b>AI가 답하거나 작업을 마치면 여기에 올라옵니다. 지난 채널은 위에서 검색하세요.</div>`;
@@ -893,6 +906,30 @@ function showDash() {
   if (searchQ) runSearch(); else renderDash();
   refresh();
 }
+// 방별 답장: 쓰던 글은 방마다 기억한다 (5초마다 다시 그려도 지워지지 않게)
+const DRAFTS = {}, REPLY_OPEN = new Set();
+const growTa = t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; };
+async function sendReply(row) {
+  const id = row.dataset.id, ta = row.querySelector('[data-reply]'), b = row.querySelector('[data-act="send"]'), err = row.querySelector('.aerr');
+  const text = ta.value.trim(); if (!text) return;
+  ta.disabled = true; b.disabled = true; b.classList.add('sending'); b.textContent = '보내는 중…'; err.textContent = '';
+  const r = await (await fetch(`/api/rooms/${encodeURIComponent(id)}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  b.classList.remove('sending');
+  if (r.error) { ta.disabled = false; b.disabled = false; b.textContent = '보내기'; err.textContent = r.error; return; }
+  delete DRAFTS[id]; REPLY_OPEN.delete(id);
+  ta.blur(); refresh();
+}
+$('#dashBody').addEventListener('input', e => {
+  const ta = e.target.closest('[data-reply]'); if (!ta) return;
+  const row = ta.closest('[data-id]'); DRAFTS[row.dataset.id] = ta.value; growTa(ta);
+  row.querySelector('[data-act="send"]').disabled = !ta.value.trim();
+});
+$('#dashBody').addEventListener('keydown', e => {
+  const ta = e.target.closest('[data-reply]'); if (!ta) return;
+  e.stopPropagation(); // 줄 열기(Enter)로 번지지 않게
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendReply(ta.closest('[data-id]')); }
+  if (e.key === 'Escape') ta.blur();
+}, true);
 // 머지 대기 줄의 버튼. 버리기는 한 번 더 눌러야 실행한다 (되돌릴 수 없어서)
 async function rowAct(b) {
   const row = b.closest('[data-id]'), act = b.dataset.act, err = row.querySelector('.aerr');
@@ -911,7 +948,10 @@ async function rowAct(b) {
 }
 $('#dashBody').onclick = e => {
   if (e.target.closest('[data-more]')) return runSearch(true);
-  const b = e.target.closest('[data-act]'); if (b) { if (!b.disabled) rowAct(b); return; }
+  if (e.target.closest('.rep')) { const b = e.target.closest('[data-act="send"]'); if (b && !b.disabled) sendReply(b.closest('[data-id]')); return; } // 입력칸을 눌러도 방이 열리지 않게
+  const b = e.target.closest('[data-act]');
+  if (b?.dataset.act === 'reply') { const id = b.closest('[data-id]').dataset.id; REPLY_OPEN.add(id); renderDash(); $(`#dashList [data-id="${CSS.escape(id)}"] [data-reply]`)?.focus(); return; }
+  if (b) { if (!b.disabled) rowAct(b); return; }
   const r = e.target.closest('[data-id]'); if (r) open(r.dataset.id);
 };
 $('#dashBody').onkeydown = e => { const r = e.target.closest('.dr'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(r.dataset.id); } };
