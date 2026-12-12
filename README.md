@@ -151,14 +151,14 @@ dugout-ui                                     # 또는 node <dugout 폴더>/ui/s
 
   | 출처 | 보기 | 답장 | 필요한 것 |
   | --- | --- | --- | --- |
-  | tmux 칸 (Claude Code, Codex, Antigravity, OpenCode) | ✓ | ✓ 붙여 넣기 + Enter | tmux |
+  | tmux 칸 (Claude Code, Codex, Antigravity, OpenCode, GLM) | ✓ | ✓ 붙여 넣기 + Enter | tmux |
   | Orca 채팅·터미널 | ✓ | ✓ `orca agent send` · `orca terminal send` | Orca |
   | 그 밖의 Claude Code 세션 (아무 터미널, `~/.claude/sessions`) | ✓ | 보기만 | 없음 |
 
   tmux 칸은 화면도 같이 보이고, 폴더 신뢰·권한 묻기 같은 선택 창에는 ↑ ↓ Enter Esc 버튼으로 답한다. Claude Code는 세션 기록으로 마지막 답과 상태(일하는 중·끝남)를 정확히 읽고, 다른 CLI는 화면이 바뀌는지로 짐작한다.
   열린 세션이 일을 마쳤는데 아직 안 열어 봤으면 답 기다림에도 올라온다. 열어 보거나 답장하면 내려간다. dugout이 처음 본 세션은 본 것으로 친다(켜기 전부터 있던 답이 한꺼번에 뜨지 않게). 본 시각은 `~/.dugout/sessions-seen.json`에 둔다.
   터미널에서 직접 켠 AI에도 답장하려면 tmux 안에서 켠다(`tmux new -s 이름` 후 `claude`).
-- 새 채널에서 "터미널 세션"을 고르면 CLI 하나를 작업 폴더에서 tmux 백그라운드 세션으로 띄운다(tmux와 그 CLI가 있을 때만 보인다). Claude Code와 Codex는 첫 메시지도 같이 넘긴다. 띄운 세션은 [터미널에서 보기]의 `tmux attach -t …`로 아무 터미널에서 붙어 볼 수 있고, [세션 닫기]로 끈다.
+- 새 채널에서 "터미널 세션"을 고르면 CLI 하나를 작업 폴더에서 tmux 백그라운드 세션으로 띄운다(tmux와 그 CLI가 있을 때만 보인다). Claude Code, Codex, OpenCode, GLM은 첫 메시지도 같이 넘긴다. GLM은 OpenCode를 자기만의 서버(`--standalone`)로 띄우고 Z.ai 코딩 플랜의 최신 GLM 모델을 쓴다(대화형 OpenCode에는 모델 옵션이 없어서 설정 환경 변수로 넘긴다). 그래서 dugout이 띄운 GLM만 GLM으로 보이고, 직접 켠 OpenCode는 안에서 GLM을 골라도 OpenCode로 보인다. 띄운 세션은 [터미널에서 보기]의 `tmux attach -t …`로 아무 터미널에서 붙어 볼 수 있고, [세션 닫기]로 끈다.
 - 새 지시: "1/ my-app 커밋 2/ api-server 테스트 돌려"처럼 쓰고 [나누기](⌘Enter)를 누르면 Claude Haiku가 프로젝트별로 나눈다. 고치거나 뺀 뒤 보내면 그 프로젝트의 안 끝난 작업 방으로, 없으면 새 작업 방(git 저장소면 워크트리)으로 간다. "커밋/머지"는 AI에게 넘기지 않고 dugout이 직접 머지한다.
   어느 프로젝트인지 애매하면(블로그가 여럿) 고르지 않고 후보를 보여 주며 묻는다. 못 찾으면 "블로그가 어느 프로젝트인가요?"라고 묻고 최근에 일한 프로젝트를 먼저 보여 준다. 고를 때 "다음부터 이 말이면 이 프로젝트"를 켜 두면 별칭으로 저장된다(`~/.dugout/aliases.json`). 별칭은 AI의 메모리가 아니라 dugout이 갖고 있어서, 나누는 AI가 바뀌어도 같다. 확인 화면에서 줄마다 프로젝트를 바꿀 수도 있다.
 - 웹에서 방을 열거나 답하면 본 것으로 친다. 방 안에서는 오른쪽 위 참가자 버튼으로 대화상대 패널을 열어 초대/내보내기.

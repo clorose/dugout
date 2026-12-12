@@ -5,7 +5,7 @@
 import { run } from './_spawn.mjs';
 
 const resolved = new Map();
-async function resolveModel(spec) {
+export async function resolveModel(spec) {
   if (!spec?.startsWith('latest:')) return spec;
   if (resolved.has(spec)) return resolved.get(spec);
   const prefix = spec.slice(7);

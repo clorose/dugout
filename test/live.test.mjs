@@ -39,6 +39,7 @@ test('칸 안의 AI CLI를 찾는다 (셸만 있는 칸은 뺀다)', async () =>
   assert.equal(agentOf('node /x/bin/codex --yolo'), 'codex');
   assert.equal(agentOf('/Users/u/.local/share/claude/versions/2.1.346'), 'claude');
   assert.equal(agentOf('vim notes.md'), null);
+  assert.equal(agentOf('opencode run -m zai-coding-plan/glm-5.4'), 'glm');
   const panes = await tmuxPanes(table);
   assert.deepEqual(panes.map(p => [p.paneId, p.agent, p.agentPid]), [['%1', 'claude', 101], ['%2', 'codex', 201]]);
   assert.equal(hostOf(401, table), 'orca');
@@ -48,6 +49,10 @@ test('칸 안의 AI CLI를 찾는다 (셸만 있는 칸은 뺀다)', async () =>
 
 test('화면 미리보기는 테두리·입력칸을 건너뛴 마지막 글 줄', async () => {
   assert.equal(screenLine(await capture('%2')), '테스트 5개 통과했어');
+  // OpenCode: 위쪽 탭 줄, 모델 줄, 오른쪽 옆 칸, 아래 경로 줄은 건너뛴다
+  const oc = [' • 숫자 6만 답하기     • 숫자 9만 답하기     +', '  ┃  숫자 9만 답해', '     9                                    1% used',
+    '     Build · GLM-5.4 · 10.0s · 266.7 tok/s', '  ┃', '  ┃  Build · GLM-5.4 Z.AI Coding Plan', '  ╹▀▀▀▀', '  ~/dugout-tmux-test            12.3K (1%)  ctrl+p commands'].join('\n');
+  assert.equal(screenLine(oc), '9');
 });
 
 test('보내기는 붙여 넣기 + Enter, 키는 정해 둔 것만, 띄우기는 백그라운드 세션', async () => {
@@ -59,6 +64,7 @@ test('보내기는 붙여 넣기 + Enter, 키는 정해 둔 것만, 띄우기는
   const r = await startSession({ cli: 'claude', cwd: '/tmp/p/my-app', text: "it's 테스트" });
   assert.equal(r.id, 'tmux:%9');
   await assert.rejects(startSession({ cli: 'cursor', cwd: '/tmp' }), /띄울 수 없는 CLI/);
+  await startSession({ cli: 'opencode', cwd: '/tmp/p/x', text: '안녕' });
   const c = calls();
   assert.deepEqual(c[0], ['load-buffer', '-b', 'dugout-send', '-', '첫 줄\n둘째 줄']);
   assert.deepEqual(c[1], ['paste-buffer', '-p', '-d', '-b', 'dugout-send', '-t', '%2']);
@@ -67,6 +73,8 @@ test('보내기는 붙여 넣기 + Enter, 키는 정해 둔 것만, 띄우기는
   const ns = c.find(x => x[0] === 'new-session');
   assert.equal(ns.at(-1), `'claude' 'it'\\''s 테스트'`, '첫 메시지를 셸에 안전하게 넘긴다');
   assert.ok(ns.includes('-d') && ns.includes('/tmp/p/my-app'));
+  // OpenCode는 첫 메시지를 --prompt 뒤에 넘긴다
+  assert.equal(c.filter(x => x[0] === 'new-session').at(-1).at(-1), `'opencode' '--prompt' '안녕'`);
 });
 
 test('세 출처를 합친다: 같은 세션은 답장할 수 있는 쪽 하나만', () => {
