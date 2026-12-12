@@ -32,7 +32,7 @@
 4. `pnpm test`
 5. 화면 확인은 복사한 데이터로 임시 서버를 띄워서 한다. 끝나면 서버와, 테스트로 시작된 토론 프로세스를 끈다.
    ```bash
-   rsync -a --exclude .discord --exclude inbox --exclude task.json ~/.dugout/ <scratchpad>/root/
+   rsync -a --exclude .discord --exclude 'inbox/*' --exclude task.json ~/.dugout/ <scratchpad>/root/
    DUGOUT_ROOT=<scratchpad>/root DUGOUT_ORCA=/nonexistent DUGOUT_TMUX=/nonexistent DUGOUT_CLAUDE_DIR=/nonexistent node ui/server.mjs --port 4790
    ```
    `.discord`에는 봇 토큰이 있다. `inbox`와 `task.json`은 아직 처리 안 된 지시라서, 같이 복사하면 서버를 켜자마자 실제 프로젝트에서 AI가 돈다. 환경 변수 뒤의 셋을 빼면 열린 세션은 진짜가 뜨고, 거기서 답장하면 사용자의 실제 채팅에 들어간다. 복사한 방도 작업 폴더는 실제 프로젝트라서, 보내기·머지 시험은 버려도 되는 저장소로 만든 방에서만 한다.
