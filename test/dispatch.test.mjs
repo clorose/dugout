@@ -42,7 +42,8 @@ test('나누고, 이어 받을 방을 찾고, 보낸다', async () => {
   ])}` };
   const { items } = await plan('1/ wizord 커밋 2/ 마작 테스트 3/ 블로그 글 다듬어 4/ ?', { ai });
   assert.match(asked, /augment_mahjong: /);
-  assert.equal(items[0].error, '어느 프로젝트인지 못 찾았습니다.');
+  assert.equal(items[0].error, '어느 프로젝트인가요? 골라 주세요.');
+  assert.ok(items[0].candidates.some(c => c.endsWith('augment_mahjong')), '못 찾으면 최근에 일한 프로젝트를 먼저 보여 준다');
   assert.deepEqual([items[1].name, items[1].merge, items[1].target?.id, items[1].error], ['wizord', true, 'w1', null]);
   assert.deepEqual([items[2].name, items[2].target?.id], ['augment_mahjong', 'm1']);
   assert.deepEqual([items[3].name, items[3].target], ['blog', null]);
@@ -74,6 +75,10 @@ test('블로그가 여럿이면 고르지 않고 묻는다. 별칭을 등록하�
   assert.deepEqual(r.items[0].candidates.map(c => c.split('/').pop()).sort(), ['beauty-blog', 'my-blog']);
   assert.equal(r.items[0].path, null);
   assert.match(r.items[0].error, /"블로그"가 여러 개입니다/);
+  assert.equal(r.items[0].ambiguous, true);
+  r = await plan('x', { ai: ai([{ said: '블로그', path: null, candidates: [], text: 'x', merge: false }]) });
+  assert.equal(r.items[0].error, '"블로그"가 어느 프로젝트인가요? 골라 주세요.');
+  assert.ok(!r.items[0].ambiguous);
   assert.ok(r.projects.some(p => p.name === 'beauty-blog'), '고를 수 있는 프로젝트 목록도 준다');
   // 별칭 저장 → 다음 나누기에서는 AI가 틀리게 골라도 별칭이 이긴다. 안내문에도 별칭이 들어간다
   saveAlias('뷰티 블로그', b);

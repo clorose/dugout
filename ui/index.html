@@ -1021,8 +1021,8 @@ function projectSelect(it, i) {
   const opt = (p, sel) => `<option value="${esc(p.path)}" ${sel ? 'selected' : ''}>${esc(p.name)}</option>`;
   const cands = PROJECTS.filter(p => it.candidates?.includes(p.path));
   const rest = PROJECTS.filter(p => !it.candidates?.includes(p.path));
-  return `<select class="pn ${it.path ? '' : 'none'}" data-proj="${i}" aria-label="보낼 프로젝트">${it.path ? '' : `<option value="" selected disabled>${cands.length ? '골라 주세요' : '프로젝트 없음'}</option>`}`
-    + (cands.length ? `<optgroup label="후보">${cands.map(p => opt(p, p.path === it.path)).join('')}</optgroup><optgroup label="다른 프로젝트">${rest.map(p => opt(p, p.path === it.path)).join('')}</optgroup>` : rest.map(p => opt(p, p.path === it.path)).join(''))
+  return `<select class="pn ${it.path ? '' : 'none'}" data-proj="${i}" aria-label="보낼 프로젝트">${it.path ? '' : '<option value="" selected disabled>골라 주세요</option>'}`
+    + (cands.length ? `<optgroup label="${it.ambiguous ? '후보' : '최근 프로젝트'}">${cands.map(p => opt(p, p.path === it.path)).join('')}</optgroup><optgroup label="다른 프로젝트">${rest.map(p => opt(p, p.path === it.path)).join('')}</optgroup>` : rest.map(p => opt(p, p.path === it.path)).join(''))
     + '</select>';
 }
 function renderPlan() {
@@ -1034,7 +1034,7 @@ function renderPlan() {
   const alias = (it, i) => it.askAlias && it.path ? `<label class="to alias"><input type="checkbox" data-alias="${i}" ${it.remember ? 'checked' : ''}> 다음부터 "${esc(it.said)}"라고 하면 ${esc(it.name)}로 보내기</label>` : '';
   $('#cmdPlan').innerHTML = `<div class="plan">${PLAN.map((it, i) => `<div class="pi">${projectSelect(it, i)}
     <input data-i="${i}" value="${esc(it.text)}" ${it.merge && !it.error ? 'disabled' : ''} aria-label="${esc(it.name ?? '')}에 보낼 지시"><button type="button" class="rm" data-rm="${i}" aria-label="빼기">${X}</button>${to(it)}${alias(it, i)}</div>`).join('')}
-    <div class="pf"><span class="msg">${PLAN.length - ok.length ? `보낼 수 없는 ${PLAN.length - ok.length}개는 빼고 보냅니다` : ''}</span><button type="button" class="btn ghost sm" data-cancel>취소</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${ok.length}개 보내기</button></div></div>`;
+    <div class="pf"><span class="msg">${(n => n ? `프로젝트를 골라야 하는 ${n}개가 있습니다 · ` : '')(PLAN.filter(it => !it.path).length)}${(n => n ? `보낼 수 없는 ${n}개는 빼고 보냅니다` : '')(PLAN.filter(it => it.path && it.error).length)}</span><button type="button" class="btn ghost sm" data-cancel>취소</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${ok.length}개 보내기</button></div></div>`;
 }
 const syncCmd = () => { $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; };
 cmdIn.oninput = syncCmd;
