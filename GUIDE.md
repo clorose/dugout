@@ -21,7 +21,7 @@
 - `lib/tmux.mjs`: tmux 칸에서 AI CLI 찾기(GLM은 `opencode --standalone` + `OPENCODE_CONFIG_CONTENT`로 띄우고 세션 이름 `dugout-glm-…`으로 가린다), 화면(capture-pane), 보내기(paste-buffer + Enter), 선택 창 키, 띄우기(new-session -d). 테스트는 `DUGOUT_TMUX`로 가짜 tmux
 - `lib/orca.mjs`: Orca 채팅·터미널 목록과 답장(채팅 `orca agent send`, 터미널 `orca terminal send --enter`) / `lib/sessions.mjs`: `~/.claude/sessions`로 Claude Code 세션 상태·마지막 답
 - `lib/worktree.mjs`: 작업 방의 워크트리(`task/<방 ID>`), 머지·버리기
-- `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(Orca 채팅이 끝나고 10분 동안 이어서 시키거나 열어 보지 않으면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹(세 칸: 왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화나 열린 세션의 답·화면. 라이트·다크 테마)
+- `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(`!알림 켜기`를 쓴 경우에만, Orca 채팅이 끝나고 10분 동안 이어서 시키거나 열어 보지 않으면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹(세 칸: 왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화나 열린 세션의 답·화면. 라이트·다크 테마)
 - 데이터: `~/.dugout/<방 ID>/`. 환경 변수로 바꾼다: `DUGOUT_ROOT`(방 폴더), `DUGOUT_PROJECTS`(프로젝트를 찾을 폴더), `DUGOUT_CLAUDE_DIR`(`~/.claude`), `DUGOUT_ORCA`(orca 실행 파일), `DUGOUT_TMUX`(tmux 실행 파일), `DUGOUT_NOTIFY_WAIT`(Discord 채팅 알림을 기다리는 시간, 밀리초)
 
 ## 작업 순서
@@ -54,6 +54,7 @@
 - 패키지 매니저는 pnpm이다. npm 명령을 쓰거나 문서에 적지 않는다. `pnpm-lock.yaml`은 커밋하지 않는다(의존성이 없다).
 - 셸의 `ls`는 eza 별칭이라 멈추거나 옵션이 다르다. `/bin/ls`를 쓴다.
 - `ui/lab-summary.html`은 옛 시안 파일이다. 커밋하지 않는다.
+- 대화·코드를 외부(Discord 등)로 보내는 기능은 기본을 꺼짐으로 두고, 사용자가 켠 경우에만 보낸다.
 - Orca `agent list`는 채팅의 마지막 답을 200자로 줄인다. 전문이 필요하면 `lib/orca.mjs`의 `fullAnswer`(`agent read`)를 쓴다.
 - 같은 시각(밀리초)에 쓴 기록이 있어서, 순서는 시각이 아니라 기록 순번으로 비교한다.
 - 경로는 realpath로 비교한다(`/var`와 `/private/var`). 이름 바꾸기 전 방은 작업 폴더가 `~/.ai-debate/<방 ID>`로 남아 있다.

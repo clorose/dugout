@@ -348,9 +348,12 @@ test('Orca 채팅 알림: 이어서 시키거나 열어 본 채팅은 빼고, �
   const polled = async () => { const n = () => existsSync(join(tmp, 'calls')) ? readFileSync(join(tmp, 'calls'), 'utf8').length : 0, at = n(); await until(() => n() >= at + 4, '상태 확인', 20000); };
   set(['이어서', 'working'], ['열어봄', 'working'], ['놔둠', 'working'], ['원래끝', 'done']);
   const d = fakeDiscord(); await d.listen();
+  // 기본은 꺼짐: 켜기 전에는 Orca를 읽지도 않는다
   const bot = spawn(process.execPath, [BOT], { env: { ...process.env, HOME: join(tmp, 'home'), DUGOUT_ROOT: root, DISCORD_API: d.url, DUGOUT_ORCA: ORCA, DUGOUT_TMUX: '/nonexistent', DUGOUT_NOTIFY_WAIT: '7000' } });
   t.after(() => { bot.kill(); d.close(); rmSync(tmp, { recursive: true, force: true }); });
-  await until(() => d.ready, '봇 접속'); await polled();
+  await until(() => d.ready, '봇 접속');
+  await new Promise(r => setTimeout(r, 6000)); assert.ok(!existsSync(join(tmp, 'calls')));
+  d.user('900', '!알림 켜기', { guild_id: undefined }); await until(() => d.sent.length, '켜짐'); d.sent.length = 0; await polled();
   set(['이어서', 'done'], ['열어봄', 'done'], ['놔둠', 'done'], ['원래끝', 'done']); await polled();
   set(['이어서', 'working'], ['열어봄', 'done'], ['놔둠', 'done'], ['원래끝', 'done']);
   writeFileSync(join(root, 'sessions-seen.json'), JSON.stringify({ '열어봄': Date.now() }));

@@ -315,20 +315,22 @@ async function notifyDone(a) {
   for (const content of parts.slice(0, 5)) ids.push((await rest('POST', `/channels/${ch}/messages`, { content, flags: 4, allowed_mentions: { parse: [] } })).id);
   remember(ids, a.id);
 }
-// 알림은 !알림 끄기로 끈다. notify.json = { off: true }
+// 답에는 코드와 작업 내용이 들어 있어서 기본은 꺼짐이다. 사용자가 !알림 켜기를 쓴 경우에만 Discord로 보낸다. notify.json = { on: true }
 const NOTIFY = join(HOME_DIR, 'notify.json');
 const WAIT = Number(process.env.DUGOUT_NOTIFY_WAIT ?? 10 * 60_000); // 대화 중인 채팅의 답까지 다 보내지 않게 기다리는 시간
 function notifyCommand(args, msg) {
-  const off = ['끄기', '없음', 'off'].includes(args.toLowerCase());
-  if (off || ['켜기', 'on'].includes(args.toLowerCase())) writeFileSync(NOTIFY, JSON.stringify({ off }));
-  return say(msg.channel_id, readJson(NOTIFY)?.off ? '채팅 알림이 꺼져 있습니다.\n-# 켜려면 `!알림 켜기` · 밀린 답은 `!브리핑`으로 봅니다'
+  const on = ['켜기', 'on'].includes(args.toLowerCase());
+  if (on || ['끄기', '없음', 'off'].includes(args.toLowerCase())) writeFileSync(NOTIFY, JSON.stringify({ on }));
+  return say(msg.channel_id, !readJson(NOTIFY)?.on ? '채팅 알림이 꺼져 있습니다. 열린 채팅의 답을 Discord로 보내지 않습니다.\n-# 켜려면 `!알림 켜기` (모든 Orca 채팅의 마지막 답이 이 DM에 올라옵니다)'
     : `채팅이 끝나고 ${Math.round(WAIT / 60_000)}분 동안 이어서 시키거나 열어 보지 않으면 DM으로 알립니다.\n-# 끄려면 \`!알림 끄기\``);
 }
 // 5초마다 상태를 보고, 일하는 중 → 끝남으로 바뀐 것만 알린다 (봇을 켤 때 이미 끝나 있던 것은 알리지 않는다)
 const lastState = new Map(), pending = new Map(); // pending: 채팅 ID → 끝난 시각. 다시 일하거나 닫히면 지운다
 let watching = false;
 setInterval(async () => {
-  if (watching) return; watching = true;
+  if (watching) return;
+  if (readJson(NOTIFY)?.on !== true) { lastState.clear(); pending.clear(); return; } // 꺼져 있으면 채팅을 읽지도 않는다
+  watching = true;
   try {
     const list = await orcaAgents();
     if (!list) return;
@@ -340,7 +342,7 @@ setInterval(async () => {
       const done = pending.get(a.id);
       if (done == null || Date.now() - done < WAIT) continue;
       pending.delete(a.id);
-      if (readJson(NOTIFY)?.off || sessionSeenAt(a.id) >= done) continue;
+      if (readJson(NOTIFY)?.on !== true || sessionSeenAt(a.id) >= done) continue;
       await notifyDone(a).catch(e => log('Orca 알림 실패:', e.message));
     }
     for (const id of pending.keys()) if (!list.some(a => a.id === id)) pending.delete(id);
