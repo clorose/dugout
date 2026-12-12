@@ -17,8 +17,10 @@ import { ensureRunner } from '../lib/runner.mjs';
 import { projectFolders, tilde, checkCwd } from '../lib/folders.mjs';
 import { adapters } from '../adapters/index.mjs';
 import { makeRest, connectGateway } from './api.mjs';
-import { render, split } from './format.mjs';
-import { orcaAgents, sendToAgent } from '../lib/orca.mjs';
+import { render, renderBriefing, split } from './format.mjs';
+import { sessionSeenAt } from '../lib/live.mjs';
+import { briefing, reply, parseReplies, parseTime, dayOf, isDue } from '../lib/briefing.mjs';
+import { orcaAgents, fullAnswer, sendToAgent } from '../lib/orca.mjs';
 import { parseCommand, projectCommand, roomCommand, prepareRoom, openRoom, sendToRoom, hasSeats, seatsOf, saveSeats } from '../lib/engine.mjs';
 
 const AVATARS = join(ROOT, '.discord', 'avatars.json'); // 웹훅 ID → 올린 아바타 그림의 해시
@@ -246,6 +248,8 @@ async function onMessage(msg) {
   if (room && !isRoom(room.dir)) { links.delete(msg.channel_id); return say(msg.channel_id, '이 토론방은 지워졌습니다. 채널에서 새로 시작해 주세요.'); }
 
   const command = commandOf(msg);
+  if (command?.name === '브리핑') return briefingCommand(command.args, msg);
+  if (command?.name === '알림') return notifyCommand(command.args, msg);
 
   // 스레드에 쓴 글: 진행 중이면 끼어들기, 끝났으면 이어서 토론
   if (room) {
@@ -288,8 +292,8 @@ async function onMessage(msg) {
 }
 
 // ---------- Orca 채팅 알림 ----------
-// Orca의 채팅·터미널이 일을 마치면 주인에게 DM으로 마지막 답을 보낸다. 그 DM에 답장하면 그 채팅에 그대로 들어간다.
-// orca.json = { 알림 메시지 ID: Orca 세션 ID } (최근 것만 남긴다)
+// Orca의 채팅·터미널이 일을 마치고, 사용자가 10분 동안 이어서 시키지도 웹에서 열어 보지도 않으면 주인에게 DM으로 마지막 답을 보낸다. 그 DM에 답장하면 그 채팅에 그대로 들어간다.
+// orca.json = { 알림 메시지 ID: Orca 세션 ID | { brief: 브리핑 항목들 } } (최근 것만 남긴다)
 const ORCA_MAP = join(HOME_DIR, 'orca.json');
 const KEEP_MSGS = 500;
 let dm = null; // 주인과의 DM 채널 ID
@@ -304,15 +308,24 @@ function remember(ids, agent) {
 async function notifyDone(a) {
   const ch = await dmChannel();
   const head = `✅ **${a.projectName ?? '?'}**${a.branch && a.branch !== 'main' ? ` · ${a.branch}` : ''} · ${a.title ?? ''}`;
-  const parts = split(`${head}\n${a.text?.trim() || '-# (마지막 답을 못 읽었습니다)'}`);
+  const parts = split(`${head}\n${(await fullAnswer(a))?.trim() || '-# (마지막 답을 못 읽었습니다)'}`);
   const tail = '-# 이 메시지에 답장하면 그 Orca 채팅으로 보냅니다';
   if (parts.at(-1).length + tail.length + 1 <= 2000) parts[parts.length - 1] += `\n${tail}`; else parts.push(tail);
   const ids = [];
   for (const content of parts.slice(0, 5)) ids.push((await rest('POST', `/channels/${ch}/messages`, { content, flags: 4, allowed_mentions: { parse: [] } })).id);
   remember(ids, a.id);
 }
+// 알림은 !알림 끄기로 끈다. notify.json = { off: true }
+const NOTIFY = join(HOME_DIR, 'notify.json');
+const WAIT = Number(process.env.DUGOUT_NOTIFY_WAIT ?? 10 * 60_000); // 대화 중인 채팅의 답까지 다 보내지 않게 기다리는 시간
+function notifyCommand(args, msg) {
+  const off = ['끄기', '없음', 'off'].includes(args.toLowerCase());
+  if (off || ['켜기', 'on'].includes(args.toLowerCase())) writeFileSync(NOTIFY, JSON.stringify({ off }));
+  return say(msg.channel_id, readJson(NOTIFY)?.off ? '채팅 알림이 꺼져 있습니다.\n-# 켜려면 `!알림 켜기` · 밀린 답은 `!브리핑`으로 봅니다'
+    : `채팅이 끝나고 ${Math.round(WAIT / 60_000)}분 동안 이어서 시키거나 열어 보지 않으면 DM으로 알립니다.\n-# 끄려면 \`!알림 끄기\``);
+}
 // 5초마다 상태를 보고, 일하는 중 → 끝남으로 바뀐 것만 알린다 (봇을 켤 때 이미 끝나 있던 것은 알리지 않는다)
-const lastState = new Map();
+const lastState = new Map(), pending = new Map(); // pending: 채팅 ID → 끝난 시각. 다시 일하거나 닫히면 지운다
 let watching = false;
 setInterval(async () => {
   if (watching) return; watching = true;
@@ -322,14 +335,72 @@ setInterval(async () => {
     for (const a of list) {
       const was = lastState.get(a.id);
       lastState.set(a.id, a.status);
-      if (was === 'working' && a.status !== 'working') await notifyDone(a).catch(e => log('Orca 알림 실패:', e.message));
+      if (a.status === 'working') { pending.delete(a.id); continue; }
+      if (was === 'working') pending.set(a.id, Date.now());
+      const done = pending.get(a.id);
+      if (done == null || Date.now() - done < WAIT) continue;
+      pending.delete(a.id);
+      if (readJson(NOTIFY)?.off || sessionSeenAt(a.id) >= done) continue;
+      await notifyDone(a).catch(e => log('Orca 알림 실패:', e.message));
     }
+    for (const id of pending.keys()) if (!list.some(a => a.id === id)) pending.delete(id);
   } finally { watching = false; }
 }, 5000);
+
+// ---------- 브리핑 ----------
+// !브리핑: 안 본 답과 남은 일을 정리해 DM으로 보낸다. !브리핑 9시: 매일 그 시각에. !브리핑 끄기
+const BRIEF = join(HOME_DIR, 'briefing.json'); // { time: "09:00", last: 마지막으로 보낸 날 }
+const saveBrief = v => writeFileSync(BRIEF, JSON.stringify(v));
+let briefingNow = null; // 겹쳐 돌지 않게
+async function sendBriefing(asked) {
+  const b = await briefing({ todo: true });
+  if (!b.items.length && !b.todos.length) return asked && say(await dmChannel(), '📋 안 본 답도, 남은 일도 없습니다.');
+  const ch = await dmChannel(), ids = [];
+  for (const content of split(renderBriefing(b))) ids.push((await say(ch, content)).id);
+  remember(ids, { brief: b.items.map(({ kind, id, title }) => ({ kind, id, title })) });
+}
+const runBriefing = asked => briefingNow ??= sendBriefing(asked).finally(() => { briefingNow = null; });
+async function briefingCommand(args, msg) {
+  const at = msg.channel_id, cfg = readJson(BRIEF);
+  if (['끄기', '없음', 'off'].includes(args.toLowerCase())) { saveBrief({}); return say(at, '매일 보내는 브리핑을 껐습니다. `!브리핑`을 쓰면 그때 한 번 보냅니다.'); }
+  if (args) {
+    const time = parseTime(args);
+    if (!time) return say(at, '시각을 24시간제로 적어 주세요. 예: `!브리핑 9시`, `!브리핑 21:30` · 끄려면 `!브리핑 끄기`');
+    // 오늘 그 시각이 이미 지났으면 내일부터
+    const now = new Date();
+    saveBrief({ time, last: isDue({ time }, now) ? dayOf(now) : undefined });
+    return say(at, `매일 ${time}에 브리핑을 DM으로 보냅니다.\n-# 끄려면 \`!브리핑 끄기\` · 그 시각에 컴퓨터가 자고 있으면 깨어났을 때 보냅니다`);
+  }
+  await seen(msg);
+  // 정리에 시간이 걸려서 기다리지 않는다 (그사이 다른 메시지를 받는다)
+  runBriefing(true).then(() => msg.guild_id && say(at, `-# 브리핑을 DM으로 보냈습니다.${cfg?.time ? '' : ' 매일 받으려면 `!브리핑 9시`'}`)).catch(async e => { log('브리핑 실패:', e.message); await say(at, `브리핑을 만들지 못했습니다. ${e.message}`).catch(() => {}); });
+}
+let briefRetry = 0;
+setInterval(() => {
+  const cfg = readJson(BRIEF), now = new Date();
+  if (!isDue(cfg, now) || briefingNow || Date.now() < briefRetry) return;
+  briefRetry = Date.now() + 10 * 60_000; // 실패하면 10분 뒤 다시
+  runBriefing(false).then(() => { const c = readJson(BRIEF); if (c?.time) saveBrief({ ...c, last: dayOf(now) }); briefRetry = 0; }).catch(e => log('브리핑 실패, 10분 뒤 다시:', e.message));
+}, 20_000);
+async function replyBriefing(items, msg) {
+  const { text } = await textOf(msg);
+  const list = parseReplies(text, items.length);
+  if (!list.length) return say(msg.channel_id, '-# 몇 번에 보낼지 모르겠습니다. `1/ 응 2/ 커밋해`처럼 번호를 붙여 주세요.');
+  const out = [];
+  for (const { n, text } of list) {
+    const it = items[n - 1];
+    try { out.push(`✅ ${n}. ${it.title} · ${await reply(it, text)}`); } catch (e) { out.push(`❌ ${n}. ${it.title} · ${e.message}`); }
+  }
+  for (const part of split(out.join('\n'))) await say(msg.channel_id, part);
+}
 // DM에 쓴 글: 알림에 답장한 것만 그 채팅으로 보낸다
 async function onDirect(msg) {
+  const command = commandOf(msg);
+  if (command?.name === '브리핑') return briefingCommand(command.args, msg);
+  if (command?.name === '알림') return notifyCommand(command.args, msg);
   const agent = notified[msg.message_reference?.message_id];
-  if (!agent) return say(msg.channel_id, '-# 보낼 곳을 모르겠습니다. 받은 알림 메시지에 답장으로 써 주세요.');
+  if (!agent) return say(msg.channel_id, '-# 보낼 곳을 모르겠습니다. 받은 알림이나 브리핑에 답장으로 써 주세요. 브리핑은 `!브리핑`으로 받습니다.');
+  if (agent.brief) return replyBriefing(agent.brief, msg);
   const { text, skipped } = await textOf(msg);
   if (!text) return;
   try { await sendToAgent(agent, text); await seen(msg); }

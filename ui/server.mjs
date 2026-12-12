@@ -17,6 +17,7 @@ import {
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand } from '../lib/engine.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
+import { briefing, reply } from '../lib/briefing.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { liveSessions, sessionDetail, sendToSession, keyToSession, closeSession, markSessionSeen, CLIS } from '../lib/live.mjs';
@@ -176,6 +177,14 @@ async function handle(req, res) {
     const b = await readBody(req);
     if (!Array.isArray(b.items) || !b.items.length) return json(res, 400, { error: '보낼 지시가 없습니다.' });
     return json(res, 200, await dispatch(b.items));
+  }
+  // 브리핑: 안 본 답을 한 줄씩 정리하고 답장 초안을 쓴다. 답장은 그 답이 나온 방·세션으로 간다
+  if (req.method === 'POST' && p === '/api/briefing') {
+    try { return json(res, 200, await briefing()); } catch (e) { return json(res, 500, { error: e.message }); }
+  }
+  if (req.method === 'POST' && p === '/api/briefing/reply') {
+    const b = await readBody(req);
+    try { return json(res, 200, { ok: true, text: await reply(b, b.text) }); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 프로젝트 별칭: 한 번에 지시에서 "뷰티 블로그"처럼 부르는 이름 (path 없이 보내면 지운다)
   if (req.method === 'GET' && p === '/api/aliases') return json(res, 200, loadAliases());

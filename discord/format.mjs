@@ -65,3 +65,16 @@ export function render(e, owner) {
   if (e.event === 'mode') return split(`🔀 **${e.text}**`).map(content => ({ content }));
   return small(e.text ?? '').map(content => ({ content }));
 }
+
+// 브리핑 DM. 번호는 답장할 때 쓴다 ("1/ 응 2/ 커밋해")
+export function renderBriefing({ items, todos, more }) {
+  const out = [];
+  if (items.length) {
+    out.push(`📋 **브리핑** · 안 본 답 ${items.length + more}개`);
+    items.forEach((x, i) => out.push(`**${i + 1}. ${x.projectName ?? x.title}** ${x.ask ? '❓ ' : ''}${x.line}${x.projectName ? `\n-# ${x.title}${x.status === 'merge' ? ' · 머지 대기' : ''}${x.canReply ? '' : ' · 보기만'}` : ''}${x.draft ? `\n> ${x.draft.replace(/\n/g, '\n> ')}` : ''}`));
+    if (more) out.push(`-# 오래된 ${more}개는 뺐습니다. 웹에서 볼 수 있습니다.`);
+  }
+  if (todos.length) out.push(`${items.length ? '' : '📋 **브리핑** · 안 본 답 없음\n'}**남은 일**\n${todos.map(t => `- **${t.projectName}** ${t.line}`).join('\n')}`);
+  if (items.some(x => x.canReply)) out.push('-# 이 메시지에 답장하면 그 AI에게 갑니다. 예: `1/ 응 그렇게 해 2/ 머지해` · 인용한 줄은 답장 초안입니다');
+  return out.join('\n');
+}

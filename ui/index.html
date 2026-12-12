@@ -165,6 +165,22 @@
   .plan .rm svg { width:14px; height:14px; }
   .plan .pf { display:flex; gap:6px; justify-content:flex-end; padding:8px 10px; background:var(--side); border-top:1px solid var(--line); }
   .plan .pf .msg { margin-right:auto; font-size:13px; color:var(--muted); align-self:center; }
+  /* 브리핑 */
+  #briefBody { padding:4px 16px 16px; overflow:auto; flex:1; min-height:0; }
+  #briefDlg[open] { display:flex; flex-direction:column; }
+  #briefBody .dskel { margin:12px 0 0; }
+  .bi { padding:14px 0; } .bi + .bi { border-top:1px solid var(--line); }
+  .bi .h { display:flex; align-items:center; gap:8px; min-width:0; font-size:12.5px; color:var(--muted); }
+  .bi .h b { color:var(--tx-2); white-space:nowrap; } .bi .h .t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; } .bi .h .tm { margin-left:auto; white-space:nowrap; }
+  .bi .ln { margin-top:4px; font-size:15px; line-height:1.5; font-weight:600; overflow-wrap:anywhere; }
+  .bi .lk { display:flex; gap:12px; margin-top:4px; font-size:12.5px; } .bi .lk button { color:var(--link); min-height:24px; padding:0; }
+  .bi .full { margin-top:8px; max-height:300px; overflow:auto; padding:10px 12px; border-radius:8px; background:var(--soft); font-size:13.5px; overflow-wrap:anywhere; }
+  .bi .rp { display:flex; gap:8px; align-items:flex-end; margin-top:8px; }
+  .bi textarea { flex:1; min-width:0; resize:none; padding:7px 10px; border:1px solid var(--line-2); border-radius:8px; background:var(--bg); font-size:14px; line-height:20px; outline:0; }
+  .bi textarea:focus { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .bi .st { margin-top:6px; font-size:13px; color:var(--muted); white-space:pre-line; } .bi .st.err { color:var(--red); } .bi .st:empty { display:none; }
+  #briefFoot { display:flex; align-items:center; gap:10px; padding:10px 16px; border-top:1px solid var(--line); } #briefFoot[hidden] { display:none; }
+  #briefFoot span { margin-right:auto; font-size:12.5px; color:var(--muted); }
   .res { margin-top:10px; font-size:14px; }
   .res div { padding:3px 2px; } .res .ok b { color:var(--text); } .res .no { color:var(--red); }
   .res a { color:var(--link); cursor:pointer; }
@@ -539,9 +555,9 @@
   #agentErr:empty { display:none; }
 
   /* 새 지시: 화면 가운데 창 */
-  #cmdDlg { border:0; border-radius:14px; padding:0; width:min(680px, calc(100vw - 32px)); max-height:min(80dvh, 720px); margin-top:12vh; color:var(--text); background:var(--raise); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); }
-  #cmdDlg::backdrop { background:var(--backdrop); }
-  #cmdDlg .fhead b { font-size:14px; }
+  #cmdDlg, #briefDlg { border:0; border-radius:14px; padding:0; width:min(680px, calc(100vw - 32px)); max-height:min(80dvh, 720px); margin-top:12vh; color:var(--text); background:var(--raise); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); }
+  #cmdDlg::backdrop, #briefDlg::backdrop { background:var(--backdrop); }
+  #cmdDlg .fhead b, #briefDlg .fhead b { font-size:14px; }
   .cmd { margin:0; padding:12px; }
   .cmd .composer { background:var(--bg); }
   .cmd textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 2px; min-height:72px; max-height:240px; background:transparent; }
@@ -576,7 +592,7 @@
     #people.open { width:100%; }
     #roomActs .aerr, #title .pjn { display:none; }
     .fl { height:40px; font-size:14px; }
-    #cmdDlg { margin-top:0; width:100vw; max-width:none; max-height:none; height:100dvh; border-radius:0; }
+    #cmdDlg, #briefDlg { margin-top:0; width:100vw; max-width:none; max-height:none; height:100dvh; border-radius:0; }
   }
 </style>
 </head>
@@ -584,6 +600,7 @@
 <aside id="side">
   <div class="brand"><b>dugout</b></div>
   <button type="button" class="newcmd" id="cmdBtn" title="여러 프로젝트에 한 번에 지시"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>새 지시<kbd>⌘K</kbd></button>
+  <button type="button" class="newch" id="briefBtn" title="안 본 답을 한 줄씩 정리하고 답장 초안을 씁니다"><svg class="i" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h8"/></svg>브리핑</button>
   <button type="button" class="newch" id="newBtn"><svg class="i" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>새 채널</button>
   <nav class="nav" id="filters" aria-label="상태별"></nav>
   <div class="nav-h" id="projHead" hidden>프로젝트</div>
@@ -692,6 +709,12 @@
     <div class="bar"><span class="hint">⌘ Enter로 나누기 · 보내기 전에 확인합니다</span><button type="submit" class="btn sm" id="cmdGo" disabled>나누기</button></div></div>
     <div id="cmdPlan"></div>
   </form>
+</dialog>
+
+<dialog id="briefDlg">
+  <div class="fhead"><b>브리핑 · 안 본 답 정리</b><button type="button" id="briefAgain">다시 정리</button><button type="button" id="briefClose">닫기</button></div>
+  <div id="briefBody" aria-live="polite"></div>
+  <div id="briefFoot" hidden><span>칸에 적힌 글은 AI가 쓴 초안입니다</span><button type="button" class="btn sm" id="briefAll"></button></div>
 </dialog>
 
 <dialog id="cwdDlg">
@@ -1096,6 +1119,63 @@ function openCmd() { if (!$('#cmdDlg').open) $('#cmdDlg').showModal(); cmdIn.foc
 $('#cmdBtn').onclick = openCmd;
 $('#cmdClose').onclick = () => $('#cmdDlg').close();
 $('#cmdDlg').addEventListener('click', e => { if (e.target === $('#cmdDlg')) $('#cmdDlg').close(); });
+
+// ---------- 브리핑: 안 본 답 한 줄 정리 + 답장 초안 ----------
+// 답장은 그 답이 나온 채널·세션으로 간다. 창을 닫았다 열어도 쓰던 답장이 남고, [다시 정리]를 눌러야 새로 정리한다
+let BRIEF = null, briefBusy = false;
+const briefLeft = () => (BRIEF?.items ?? []).filter(x => x.canReply && !x.sent && !x.sending && x.draft.trim());
+function syncBriefFoot() { const n = briefLeft().length; $('#briefFoot').hidden = n < 2; $('#briefAll').textContent = `적힌 답장 ${n}개 보내기`; }
+const fitBrief = ta => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 160) + 'px'; };
+function renderBrief() {
+  const d = BRIEF, box = $('#briefBody');
+  $('#briefAgain').disabled = briefBusy;
+  if (briefBusy) { box.innerHTML = '<p class="hint" style="color:var(--muted);font-size:13px;margin:12px 0 0">안 본 답을 읽고 정리하는 중입니다. 10초쯤 걸립니다.</p><div class="dskel"></div><div class="dskel"></div>'; $('#briefFoot').hidden = true; return; }
+  if (d.error) { box.innerHTML = `<div class="err-text" style="padding:16px 0">${esc(d.error)}</div>`; $('#briefFoot').hidden = true; return; }
+  // 다시 그려도 쓰던 칸의 커서와 스크롤을 지킨다
+  const ae = box.contains(document.activeElement) ? document.activeElement : null, at = ae?.dataset.i, sel = at != null && [ae.selectionStart, ae.selectionEnd], top = box.scrollTop;
+  box.innerHTML = d.items.length ? d.items.map((x, i) => `<div class="bi">
+    <div class="h"><b>${esc(x.projectName ?? '프로젝트 없음')}</b><span class="t">${esc(x.title)}</span>${x.ask ? '<span class="pill-st waiting">물어봄</span>' : ''}${x.status === 'merge' ? '<span class="pill-st merge">머지 대기</span>' : ''}<span class="tm">${x.at ? esc(ago(x.at)) : ''}</span></div>
+    <div class="ln">${esc(x.line)}</div>
+    <div class="lk"><button type="button" data-full="${i}" aria-expanded="${!!x.open}">${x.open ? '답 접기' : '답 전체 보기'}</button><button type="button" data-go="${i}">열기</button></div>
+    ${x.open ? `<div class="full text">${md(x.text ?? '')}</div>` : ''}
+    ${x.sent ? '' : x.canReply ? `<div class="rp"><textarea rows="1" data-i="${i}" placeholder="답장" aria-label="${esc(x.title)}에 답장" ${x.sending ? 'disabled' : ''}>${esc(x.draft)}</textarea><button type="button" class="btn sm" data-send="${i}" ${x.draft.trim() && !x.sending ? '' : 'disabled'}>${x.sending ? '보내는 중…' : '보내기'}</button></div>` : ''}
+    <div class="st ${x.err ? 'err' : ''}">${esc(x.err ?? x.sent ?? (x.canReply ? '' : '보기만 되는 세션입니다. 그 터미널에서 답하세요.'))}</div></div>`).join('')
+    + (d.more ? `<div class="bi" style="color:var(--muted);font-size:13px">오래된 ${d.more}개는 뺐습니다. 답 기다림 목록에서 볼 수 있습니다.</div>` : '')
+    : `<div class="dempty" style="margin:40px auto"><div class="ico">${ICON.done}</div><b>안 본 답이 없습니다</b>채널이나 열린 세션에서 AI가 답하면 여기서 정리해 줍니다.</div>`;
+  for (const ta of box.querySelectorAll('textarea')) fitBrief(ta);
+  if (sel) { const ta = box.querySelector(`textarea[data-i="${at}"]`); if (ta && !ta.disabled) { ta.focus({ preventScroll: true }); ta.setSelectionRange(...sel); } }
+  box.scrollTop = top;
+  syncBriefFoot();
+}
+async function loadBrief() {
+  if (briefBusy) return;
+  briefBusy = true; renderBrief();
+  BRIEF = await (await fetch('/api/briefing', { method: 'POST' }).catch(() => new Response('x'))).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  briefBusy = false; renderBrief();
+}
+async function sendBrief(x) {
+  x.sending = true; x.err = null; renderBrief();
+  const r = await (await fetch('/api/briefing/reply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: x.kind, id: x.id, text: x.draft }) }).catch(() => new Response('x'))).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  x.sending = false;
+  if (r.error) x.err = r.error; else x.sent = `“${x.draft.trim()}” · ${r.text}`;
+  renderBrief();
+}
+// 다 보냈거나, 비었거나, 실패한 브리핑은 다시 열 때 새로 정리한다
+const briefStale = () => !BRIEF || BRIEF.error || !BRIEF.items.some(x => !x.sent);
+$('#briefBtn').onclick = () => { $('#briefDlg').showModal(); if (briefStale()) loadBrief(); else renderBrief(); };
+$('#briefAgain').onclick = loadBrief;
+$('#briefClose').onclick = () => $('#briefDlg').close();
+$('#briefDlg').addEventListener('click', e => { if (e.target === $('#briefDlg')) $('#briefDlg').close(); });
+$('#briefDlg').addEventListener('close', () => refresh());
+$('#briefBody').oninput = e => { const i = e.target.dataset.i; if (i == null) return; BRIEF.items[i].draft = e.target.value; fitBrief(e.target); $(`#briefBody [data-send="${i}"]`).disabled = !e.target.value.trim(); syncBriefFoot(); };
+$('#briefBody').onkeydown = e => { const i = e.target.dataset.i; if (i != null && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.target.value.trim()) sendBrief(BRIEF.items[i]); } };
+$('#briefBody').onclick = e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.full != null) { const x = BRIEF.items[t.dataset.full]; x.open = !x.open; renderBrief(); }
+  else if (t.dataset.go != null) { const x = BRIEF.items[t.dataset.go]; $('#briefDlg').close(); x.kind === 'room' ? open(x.id) : openAgent(x.id); }
+  else if (t.dataset.send != null) sendBrief(BRIEF.items[t.dataset.send]);
+};
+$('#briefAll').onclick = async () => { for (const x of briefLeft()) await sendBrief(x); };
 
 // ---------- 찾기: 입력이 있으면 목록 대신 검색 결과를 30개씩 ----------
 let searchQ = '', searchRows = [], searchTotal = 0, searchTimer = null;

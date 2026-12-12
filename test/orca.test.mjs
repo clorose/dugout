@@ -19,6 +19,7 @@ if (a[0] === 'agent' && a[1] === 'list') ok({ agents: [
   { orcaSessionId: 'r1', kind: 'chat', agent: 'claude', state: 'done', worktreeId: 'r::/x', hostId: 'other', paneKey: 'p', title: '원격' },
 ] });
 else if (a[0] === 'terminal' && a[1] === 'list') ok({ terminals: [{ handle: 'term_A', tabId: 'tab1', leafId: 'leaf1', writable: true }, { handle: 'term_B', tabId: 'tab2', leafId: 'leaf2', writable: true }] });
+else if (a[1] === 'read') ok({ entries: [{ kind: 'message', role: 'assistant', text: '예전 답' }, { kind: 'message', role: 'assistant', text: '**끝났어**\\n\\n자세히는… 여기까지가 전문' }, { kind: 'tool', name: 'Bash' }, { kind: 'message', role: 'user', text: '/compact' }] });
 else if (a[1] === 'send') ok({ accepted: true });
 else { console.log(JSON.stringify({ ok: false, error: { message: 'nope' } })); process.exit(1); }
 `);
@@ -32,7 +33,7 @@ test('이 맥의 채팅·터미널만, 일하는 중 먼저 읽는다', async ()
   const list = await orcaAgents();
   assert.deepEqual(list.map(a => [a.id, a.kind, a.projectName, a.status]), [['t1', 'terminal', 'd100_fantasy', 'working'], ['c1', 'chat', 'wizord', 'idle']]);
   assert.equal(list[1].reply.text, '끝났어');
-  assert.equal(list[1].text, '**끝났어**\n자세히는…'); // 알림에는 전문을 쓴다
+  assert.equal(list[1].text, '**끝났어**\n자세히는…');
   assert.equal(list[0].reply, null);
 });
 
@@ -59,7 +60,7 @@ test('Orca가 없으면 null', async () => {
 });
 
 test('채팅 하나를 열면 마지막 답 전문을 준다. 없는 채팅은 null', async () => {
-  assert.deepEqual(await agentDetail('c1'), { id: 'c1', agent: 'claude', title: '정리', status: 'idle', text: '**끝났어**\n자세히는…' });
+  assert.deepEqual(await agentDetail('c1'), { id: 'c1', agent: 'claude', title: '정리', status: 'idle', text: '**끝났어**\n\n자세히는… 여기까지가 전문' }); // 목록은 줄인 글, 열면 전문
   assert.equal(await agentDetail('r1'), null); // 다른 맥의 채팅
   assert.equal(await agentDetail('없음'), null);
 });

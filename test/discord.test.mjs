@@ -63,7 +63,8 @@ function fakeDiscord() {
       d.sent.push({ to: new URL(req.url, 'http://x').searchParams.get('thread_id'), as: body.username, ...body }); return ok({});
     }
     if ((m = p.match(/^\/channels\/(\d+)\/messages\/(\d+)\/threads$/))) { d.threads.push({ id: m[2], parent: m[1], name: body.name }); return ok({ id: m[2] }); }
-    if ((m = p.match(/^\/channels\/(\d+)\/messages$/))) { d.sent.push({ to: m[1], as: null, ...body }); return ok({}); }
+    if ((m = p.match(/^\/channels\/(\d+)\/messages$/))) { const id = String(++n); d.sent.push({ id, to: m[1], as: null, ...body }); return ok({ id }); }
+    if (p === '/users/@me/channels') return ok({ id: '900' });
     if (p.includes('/reactions/')) { d.reactions.push(p.split('/')[4]); res.writeHead(204); return res.end(); }
     if (p.endsWith('/typing')) { res.writeHead(204); return res.end(); }
     if ((m = p.match(/^\/channels\/(\d+)$/))) return ok({ id: m[1], type: 0, name: channels[m[1]] });
@@ -108,7 +109,8 @@ const work = p.includes('1:1로 대화하며');
 if (work) writeFileSync(name + '-made.txt', 'x');
 // 의장 요청: 모두 말했으면 끝내고 결론을 쓴다 (못 끝내는 때는 토론 쪽에서 무시한다)
 const chair = p.includes('[진행 요청] 다음 진행') || p.includes('반드시 end를');
-const reply = chair ? '\\\`\\\`\\\`json\\n' + JSON.stringify({ end: true, conclusion: '결론 문안', worker: null }) + '\\n\\\`\\\`\\\`' : work ? name + ' 작업함' + note : (first ? name + ' 의견 @everyone' : name + ' 동의') + note + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
+const brief = p.includes('돌아온 사용자가 빨리');
+const reply = brief ? JSON.stringify({ items: [{ n: 1, line: '정리된 한 줄', ask: true, draft: '초안이야' }], todos: [{ n: 1, line: '할 일 한 줄' }] }) : chair ? '\\\`\\\`\\\`json\\n' + JSON.stringify({ end: true, conclusion: '결론 문안', worker: null }) + '\\n\\\`\\\`\\\`' : work ? name + ' 작업함' + note : (first ? name + ' 의견 @everyone' : name + ' 동의') + note + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
 setTimeout(() => {
   if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's', usage: {} }));
   else {
@@ -137,7 +139,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   let bot, out = '';
   const start = async () => {
     d.ready = false;
-    bot = spawn(process.execPath, [BOT], { env: { ...process.env, ...GIT, HOME: home, PATH: `${bin}:${process.env.PATH}`, DUGOUT_ROOT: root, DUGOUT_PROJECTS: join(home, '20_Dev'), DISCORD_API: d.url, SECRET } });
+    bot = spawn(process.execPath, [BOT], { env: { ...process.env, ...GIT, HOME: home, PATH: `${bin}:${process.env.PATH}`, DUGOUT_ROOT: root, DUGOUT_PROJECTS: join(home, '20_Dev'), DISCORD_API: d.url, SECRET, DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' } });
     bot.stdout.on('data', c => out += c); bot.stderr.on('data', c => out += c);
     await until(() => d.ready, '봇 접속');
   };
@@ -177,6 +179,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.dropHook = true;
   const follow = d.user(th, '그럼 동점은?');
   await until(() => ends(th).length === 2, '두 번째 결론');
+  await until(() => inThread(th).at(-1).content.startsWith('>>> '), '두 번째 결론 문안');
   assert.ok(d.reactions.includes(follow)); assert.equal(rooms().length, 1);
   assert.ok(!d.sent.some(m => m.content.includes('다른 곳에서')));
 
@@ -312,8 +315,48 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.equal(git('status', '--porcelain'), '');
   assert.equal(git('stash', 'list'), '');
   assert.equal(d.threads.length, 7);
+
+  // 브리핑: 안 본 답과 TODO.md의 남은 일을 DM으로, 그 DM에 번호로 답장하면 그 방으로
+  writeFileSync(join(WIZORD, 'TODO.md'), '- 랭킹 화면');
+  const dm = text => until(() => d.sent.find(m => m.to === '900' && m.content.includes(text)), text);
+  d.user('10', '!브리핑');
+  const b = await dm('📋 **브리핑**');
+  assert.match(b.content, /\*\*1\. .*\*\* ❓ 정리된 한 줄[\s\S]*> 초안이야[\s\S]*\*\*남은 일\*\*\n- \*\*Wizord\*\* 할 일 한 줄/);
+  await said('10', '브리핑을 DM으로 보냈습니다');
+  const direct = (text, ref) => d.user('900', text, { guild_id: undefined, ...(ref && { message_reference: { message_id: ref } }) });
+  direct('그래', b.id); await dm('몇 번에 보낼지 모르겠습니다');
+  const briefed = JSON.parse(readFileSync(join(root, '.discord', 'orca.json')))[b.id].brief[0];
+  direct('1/ 브리핑에서 답장', b.id); await dm('✅ 1. ');
+  await until(() => readFileSync(join(root, briefed.id, 'history.jsonl'), 'utf8').includes('브리핑에서 답장'), '방에 들어감');
+  direct('!브리핑 저녁'); await dm('24시간제로');
+  direct('!브리핑 9시'); await dm('매일 09:00에');
+  direct('!알림 끄기'); await dm('알림이 꺼져 있습니다');
+  direct('!notify on'); await dm('10분 동안 이어서');
+  direct('!브리핑 끄기'); await dm('껐습니다');
+  assert.deepEqual(JSON.parse(readFileSync(join(root, '.discord', 'briefing.json'))), {});
   assert.equal(d.identify.length, 2);
   assert.ok(!out.includes('TOKEN'));
+});
+
+test('Orca 채팅 알림: 이어서 시키거나 열어 본 채팅은 빼고, 기다린 뒤에만 DM', { timeout: 60000 }, async t => {
+  const tmp = mkdtempSync(join(tmpdir(), 'debate-notify-')), root = join(tmp, 'rooms'), AGENTS = join(tmp, 'agents.json'), ORCA = join(tmp, 'orca');
+  mkdirSync(join(root, '.discord'), { recursive: true });
+  writeFileSync(join(root, '.discord', 'config.json'), JSON.stringify({ token: 'TOKEN' }));
+  // 가짜 Orca: 파일에 적은 상태를 그대로 준다
+  const set = (...l) => writeFileSync(AGENTS, JSON.stringify({ ok: true, result: { agents: l.map(([id, state]) => ({ orcaSessionId: id, kind: 'terminal', agent: 'claude', state, repo: 'app', title: id, hostId: 'local', lastAssistantMessage: `${id} 답` })) } }));
+  writeFileSync(ORCA, `#!/bin/sh\necho x >> ${join(tmp, 'calls')}\ncat ${AGENTS}\n`, { mode: 0o755 });
+  const polled = async () => { const n = () => existsSync(join(tmp, 'calls')) ? readFileSync(join(tmp, 'calls'), 'utf8').length : 0, at = n(); await until(() => n() >= at + 4, '상태 확인', 20000); };
+  set(['이어서', 'working'], ['열어봄', 'working'], ['놔둠', 'working'], ['원래끝', 'done']);
+  const d = fakeDiscord(); await d.listen();
+  const bot = spawn(process.execPath, [BOT], { env: { ...process.env, HOME: join(tmp, 'home'), DUGOUT_ROOT: root, DISCORD_API: d.url, DUGOUT_ORCA: ORCA, DUGOUT_TMUX: '/nonexistent', DUGOUT_NOTIFY_WAIT: '7000' } });
+  t.after(() => { bot.kill(); d.close(); rmSync(tmp, { recursive: true, force: true }); });
+  await until(() => d.ready, '봇 접속'); await polled();
+  set(['이어서', 'done'], ['열어봄', 'done'], ['놔둠', 'done'], ['원래끝', 'done']); await polled();
+  set(['이어서', 'working'], ['열어봄', 'done'], ['놔둠', 'done'], ['원래끝', 'done']);
+  writeFileSync(join(root, 'sessions-seen.json'), JSON.stringify({ '열어봄': Date.now() }));
+  const sent = () => d.sent.filter(m => m.to === '900').map(m => m.content);
+  await until(() => sent().length, '알림', 20000); await polled();
+  assert.equal(sent().length, 1); assert.match(sent()[0], /놔둠 답/);
 });
 
 test('코드가 바뀌면 봇이 알아서 다시 켜진다 (--watch)', { timeout: 30000 }, async t => {
