@@ -1,6 +1,6 @@
 # dugout 작업 지침
 
-새 세션은 이 파일만 읽고 시작한다. 기능 설명은 `README.md`, 코드가 원본이다.
+새 세션은 이 파일을 읽고 시작한다. 남은 일은 `TODO.md`, 기능 설명은 `README.md`, 코드가 원본이다.
 
 ## 목표
 
@@ -21,7 +21,7 @@
 - `lib/orca.mjs`: Orca 채팅·터미널 목록과 답장(채팅 `orca agent send`, 터미널 `orca terminal send --enter`) / `lib/sessions.mjs`: `~/.claude/sessions`로 Claude Code 세션 상태·마지막 답
 - `lib/worktree.mjs`: 작업 방의 워크트리(`task/<방 ID>`), 머지·버리기
 - `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(Orca 채팅이 끝나면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹(세 칸: 왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화나 열린 세션의 답·화면. 라이트·다크 테마)
-- 데이터: `~/.dugout/<방 ID>/`. 환경 변수로 바꾼다: `DUGOUT_ROOT`(방 폴더), `DUGOUT_CLAUDE_DIR`(`~/.claude`), `DUGOUT_ORCA`(orca 실행 파일)
+- 데이터: `~/.dugout/<방 ID>/`. 환경 변수로 바꾼다: `DUGOUT_ROOT`(방 폴더), `DUGOUT_PROJECTS`(프로젝트를 찾을 폴더), `DUGOUT_CLAUDE_DIR`(`~/.claude`), `DUGOUT_ORCA`(orca 실행 파일), `DUGOUT_TMUX`(tmux 실행 파일)
 
 ## 작업 순서
 
@@ -35,7 +35,8 @@
    DUGOUT_ROOT=<scratchpad>/root node ui/server.mjs --port 4790
    ```
    화면은 Impeccable로 찍고 검사한다: `impeccable shot <url>`(1440px, 390px), `impeccable detect --json --changed`.
-6. main에 fast-forward 머지하고 브랜치를 지운다. 원격 푸시는 요청이 있을 때만.
+6. `TODO.md`에서 끝낸 줄을 지운다.
+7. main에 fast-forward 머지하고 브랜치를 지운다. 원격 푸시는 요청이 있을 때만.
 
 ## 품질 확인
 
@@ -68,16 +69,6 @@
 - 시안은 `shared/design/<a|b…>/`에 둔다(gitignore). 명령은 design-brief 스킬 순서로 쓰고, 예시 데이터는 지어낸 것을 쓴다(실제 대화를 외부 AI로 보내지 않는다).
 - 사용자가 "너가 만들어"라고 하면 직접 만들거나 GLM에 맡긴다. GLM은 `opencode run --agent build -m zai-coding-plan/glm-5.4`로 백그라운드에서 돌리고, 한 시안에 2시간 넘게 걸릴 수 있다. 돌리는 동안 `caffeinate -i -w <pid>`로 맥이 잠들지 않게 한다.
 - 디자인 평가 결과는 `.impeccable/critique/`에 남는다.
-
-## 남은 일
-
-- Discord: `#대시보드`, 한 번에 지시, `!모델`, `!정리`·[이 문서로 작업] 버튼
-- 웹: 새 채널의 1:1 작업도 워크트리로, 토론↔작업 전환
-- Discord 봇: 열린 세션 알림·답장이 아직 Orca만 본다 (`lib/live.mjs`로 바꾸기). 새 토론에 의장이 아직 없다(`!의장`)
-- 조건 붙은 지시("테스트 통과하면 커밋"), 하루 일지를 앨리스 mdx 초안으로, 돌아왔을 때 프로젝트별 한 줄 요약
-- 휴지통 화면, 실제 CLI로 재시도·세션 재시작·압축 모드 확인
-- 웹: 의장 토론을 회의처럼 보여 주기 (의장석·참가자 자리, 지금 말하는 사람 강조, 지목은 화살표, 경고는 ⚠️, 쟁점별 합의·갈린 점 칸). 재료는 기록의 `kind: 'chair'`(`next`, `warn`)와 결론
-- npm 배포(`@clorose/dugout`): 준비는 `feat/npm-publish` 브랜치에 있다(올릴 파일, `dugout-discord` 명령, README 설치법). 남은 것: `pnpm login`, GitHub 저장소를 공개할지(지금 비공개) 아니면 패키지에서 저장소 링크를 뺄지 사용자가 정하기, 그다음 `pnpm publish` 후 브랜치 머지
 
 ## 사용자에게 먼저 물을 것
 
