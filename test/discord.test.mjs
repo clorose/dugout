@@ -342,9 +342,9 @@ test('Orca 채팅 알림: 이어서 시키거나 열어 본 채팅은 빼고, �
   const tmp = mkdtempSync(join(tmpdir(), 'debate-notify-')), root = join(tmp, 'rooms'), AGENTS = join(tmp, 'agents.json'), ORCA = join(tmp, 'orca');
   mkdirSync(join(root, '.discord'), { recursive: true });
   writeFileSync(join(root, '.discord', 'config.json'), JSON.stringify({ token: 'TOKEN' }));
-  // 가짜 Orca: 파일에 적은 상태를 그대로 준다
+  // 가짜 Orca: 파일에 적은 상태를 그대로 준다. 읽었다는 표시는 다 읽은 뒤에 남긴다 (먼저 남기면 테스트가 그사이 상태를 바꾼다)
   const set = (...l) => writeFileSync(AGENTS, JSON.stringify({ ok: true, result: { agents: l.map(([id, state]) => ({ orcaSessionId: id, kind: 'terminal', agent: 'claude', state, repo: 'app', title: id, hostId: 'local', lastAssistantMessage: `${id} 답` })) } }));
-  writeFileSync(ORCA, `#!/bin/sh\necho x >> ${join(tmp, 'calls')}\ncat ${AGENTS}\n`, { mode: 0o755 });
+  writeFileSync(ORCA, `#!/bin/sh\ncat ${AGENTS}\necho x >> ${join(tmp, 'calls')}\n`, { mode: 0o755 });
   const polled = async () => { const n = () => existsSync(join(tmp, 'calls')) ? readFileSync(join(tmp, 'calls'), 'utf8').length : 0, at = n(); await until(() => n() >= at + 4, '상태 확인', 20000); };
   set(['이어서', 'working'], ['열어봄', 'working'], ['놔둠', 'working'], ['원래끝', 'done']);
   const d = fakeDiscord(); await d.listen();
