@@ -76,6 +76,7 @@
 - Discord 봇: 열린 세션 알림·답장이 아직 Orca만 본다 (`lib/live.mjs`로 바꾸기)
 - 조건 붙은 지시("테스트 통과하면 커밋"), 하루 일지를 앨리스 mdx 초안으로, 돌아왔을 때 프로젝트별 한 줄 요약
 - 휴지통 화면, 실제 CLI로 재시도·세션 재시작·압축 모드 확인
+- npm 배포(`@clorose/dugout`): 준비는 `feat/npm-publish` 브랜치에 있다(올릴 파일, `dugout-discord` 명령, README 설치법). 남은 것: `pnpm login`, GitHub 저장소를 공개할지(지금 비공개) 아니면 패키지에서 저장소 링크를 뺄지 사용자가 정하기, 그다음 `pnpm publish` 후 브랜치 머지
 
 ## 사용자에게 먼저 물을 것
 
