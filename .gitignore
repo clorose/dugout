@@ -2,3 +2,5 @@
 node_modules/
 /local/
 /shared/
+pnpm-lock.yaml
+/ui/lab-summary.html

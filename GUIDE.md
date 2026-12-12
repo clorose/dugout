@@ -6,7 +6,7 @@
 
 - dugout은 **에이전트 관리 앱**이다. 여러 프로젝트에서 도는 코딩 AI(dugout 방, tmux·Orca·터미널에 열린 세션)를 한 화면에서 보고, 답을 읽고, 바로 다음 일을 시킨다. 토론은 그 안의 기능 하나다.
 - 화면은 웹 UI와 Discord 두 개다. 기능은 공통 엔진(`lib/`)에 한 번만 만들고, 웹과 Discord는 엔진을 부르기만 한다.
-- 사용자가 쓰는 방식: 여러 프로젝트(wizord, augment_mahjong "마작", d100_fantasy "판타지", aliceinhelloworld "앨리스")에 일을 걸어 두고, 끝나면 대시보드 한 곳에서 "1/ wizord 커밋 2/ 마작 테스트 돌려…"처럼 한 번에 다음 지시를 내린다. 밖에서는 노트북을 덮어 두고 폰(Discord, 원격 조작)으로 굴린다.
+- 쓰임새: 여러 프로젝트에 일을 걸어 두고, 끝나면 대시보드 한 곳에서 여러 프로젝트에 한 번에 다음 지시를 내린다. 밖에서는 폰(Discord, 원격 조작)으로 한다.
 - 기능 하나가 끝났다는 건: 엔진에 들어가고, 테스트가 있고, 화면에서 확인했고, main에 머지된 상태다.
 
 ## 구조
@@ -32,12 +32,12 @@
 4. `pnpm test`
 5. 화면 확인은 복사한 데이터로 임시 서버를 띄워서 한다. 끝나면 서버와, 테스트로 시작된 토론 프로세스를 끈다.
    ```bash
-   rsync -a --exclude .discord ~/.dugout/ <scratchpad>/root/   # .discord에는 봇 토큰이 있다
+   rsync -a --exclude .discord --exclude inbox --exclude task.json ~/.dugout/ <scratchpad>/root/
    DUGOUT_ROOT=<scratchpad>/root DUGOUT_ORCA=/nonexistent DUGOUT_TMUX=/nonexistent DUGOUT_CLAUDE_DIR=/nonexistent node ui/server.mjs --port 4790
    ```
-   뒤의 셋을 빼면 열린 세션은 진짜가 뜨고, 거기서 답장하면 사용자의 실제 채팅에 들어간다. 복사한 방도 작업 폴더는 실제 프로젝트라서, 보내기·머지 시험은 버려도 되는 저장소로 만든 방에서만 한다.
+   `.discord`에는 봇 토큰이 있다. `inbox`와 `task.json`은 아직 처리 안 된 지시라서, 같이 복사하면 서버를 켜자마자 실제 프로젝트에서 AI가 돈다. 환경 변수 뒤의 셋을 빼면 열린 세션은 진짜가 뜨고, 거기서 답장하면 사용자의 실제 채팅에 들어간다. 복사한 방도 작업 폴더는 실제 프로젝트라서, 보내기·머지 시험은 버려도 되는 저장소로 만든 방에서만 한다.
    열린 세션에 보내는 시험은 테스트용 채팅을 띄워서 한다: `orca agent launch --agent claude --model haiku --surface chat --json`. 새 채팅은 말을 걸기 전에는 목록에 안 나오므로 첫 글은 `orca agent send orca_session_id:<sessionId> "…"`로 직접 보낸다. 끝나면 탭을 닫아 달라고 사용자에게 알린다.
-   화면은 Impeccable로 찍고 검사한다(PATH에 없어서 전체 경로로): `~/.claude/skills/impeccable/scripts/impeccable shot <url>`(1440px, 390px), 같은 파일의 `detect --json ui/index.html`. `shot`은 늘 `.impeccable/shots/`의 같은 이름에 덮어쓰므로, 여러 화면을 찍을 때는 한 장 찍을 때마다 옮겨 둔다.
+   화면은 Impeccable로 찍고 검사한다(PATH에 없어서 전체 경로로): `~/.claude/skills/impeccable/scripts/impeccable shot <url>`(1440px, 390px), 같은 파일의 `detect --json ui/index.html`. `shot`은 같은 이름에 덮어쓰므로 여러 화면을 찍을 때는 `--out <폴더>`를 화면마다 다르게 준다.
 6. `TODO.md`에서 끝낸 줄을 지운다.
 7. main에 fast-forward 머지하고 브랜치를 지운다. 원격 푸시는 요청이 있을 때만. main은 `~/20_Dev/dugout`에 체크아웃돼 있어서 워크트리에서는 이렇게 한다.
    ```bash
@@ -51,18 +51,17 @@
 - `pnpm test`가 통과한다. `test/scale.test.mjs`(방 1만 개, 대시보드 50ms 안)가 실패하면 어딘가 전체 방을 훑고 있다.
 - 목록·화면·서버 처리는 항목 수에 상한이 없다고 보고 만든다. 화면에는 손댈 것만 두고 나머지는 검색으로 찾는다. 서버는 바뀐 것만 처리한다.
 - 같은 기능이 웹과 Discord에 따로 구현되지 않고 엔진을 거친다.
-- 답장하는 곳에는 그 AI의 마지막 답 전문이 같이 보여야 한다. 사용자는 채팅 화면을 안 보고 대시보드에서 답한다.
+- 답장하는 곳에는 그 AI의 마지막 답 전문이 같이 보여야 한다.
 - 5초마다 다시 그려도 쓰던 글, 누르는 중인 버튼, 줄 위치가 바뀌지 않는다.
 - 데스크톱(1440px)과 폰(390px) 둘 다 확인한다. 확인 못 한 건 못 했다고 보고한다.
 
 ## 주의할 점
 
 - **4747 서버를 켜지 않는다.** 사용자가 `dugout-ui`로 직접 켠다. 확인용은 4790 임시 서버만.
-- 패키지 매니저는 pnpm이다. npm 명령을 쓰거나 문서에 적지 않는다. `pnpm-lock.yaml`은 커밋하지 않는다(의존성이 없다).
+- 패키지 매니저는 pnpm이다. npm 명령을 쓰거나 문서에 적지 않는다.
 - 셸의 `ls`는 eza 별칭이라 멈추거나 옵션이 다르다. `/bin/ls`를 쓴다.
-- `ui/lab-summary.html`은 옛 시안 파일이다. 커밋하지 않는다.
 - 대화·코드를 외부(Discord 등)로 보내는 기능은 기본을 꺼짐으로 두고, 꺼져 있으면 보낼 내용을 읽지도 않는다(`test/discord.test.mjs`가 확인한다). 문제가 생기면 먼저 끄고 나서 설명한다.
-- Haiku에게 초안을 시키면 근거 없이 "머지해 줘"를 쓰기도 한다. `lib/briefing.mjs`의 프롬프트를 고치면 실제 답 몇 개로 다시 확인한다. 초안은 사용자가 확인한 뒤에만 보낸다.
+- `lib/briefing.mjs`의 프롬프트를 고치면 실제 답 몇 개로 다시 확인한다(근거 없이 머지를 권하는 초안이 나오지 않는지). 초안은 사용자가 확인한 뒤에만 보낸다.
 - Discord 결론은 메시지 여러 개로 나뉘어 올라온다. 테스트에서는 마지막 메시지까지 기다린 뒤 봇을 끈다.
 - Orca `agent list`는 채팅의 마지막 답을 200자로 줄인다. 전문이 필요하면 `lib/orca.mjs`의 `fullAnswer`(`agent read`)를 쓴다.
 - 같은 시각(밀리초)에 쓴 기록이 있어서, 순서는 시각이 아니라 기록 순번으로 비교한다.
@@ -78,7 +77,8 @@
 ## 디자인 시안
 
 - 시안은 `shared/design/<a|b…>/`에 둔다(gitignore). 명령은 design-brief 스킬 순서로 쓰고, 예시 데이터는 지어낸 것을 쓴다(실제 대화를 외부 AI로 보내지 않는다).
-- 사용자가 "너가 만들어"라고 하면 직접 만든다. 하위 에이전트나 다른 AI에 넘기지 않는다. GLM은 사용자가 맡기라고 할 때만 쓰고, `opencode run --agent build -m zai-coding-plan/glm-5.4`로 백그라운드에서 돌리고, 한 시안에 2시간 넘게 걸릴 수 있다. 돌리는 동안 `caffeinate -i -w <pid>`로 맥이 잠들지 않게 한다.
+- 시안은 직접 만든다. 하위 에이전트나 다른 AI에는 사용자가 맡기라고 할 때만 넘긴다.
+- GLM에 맡길 때: `opencode run --agent build -m zai-coding-plan/glm-5.4`를 백그라운드에서 돌린다. 2시간 넘게 걸릴 수 있으니 `caffeinate -i -w <pid>`로 맥이 잠들지 않게 한다.
 - 디자인 평가 결과는 `.impeccable/critique/`에 남는다.
 
 ## 사용자에게 먼저 물을 것
@@ -86,4 +86,4 @@
 - 대화·코드·파일을 외부로 보내는 기능을 만들거나 켜기: 무엇이, 어디로, 어느 범위까지 나가고 어떻게 끄는지를 따로 묻는다. 완료 보고에 섞어 알리지 않는다
 - 사용자의 실제 채팅·터미널·Discord에 테스트 메시지 보내기 (테스트용 채팅을 따로 열어서 쓴다)
 - Discord 채널 만들기·바꾸기, 저장소·원격 브랜치 삭제, 원격 푸시, 외부 공개
-- 실제 프로젝트(wizord 등)로 지시를 보내 보기
+- 실제 프로젝트로 지시를 보내 보기
