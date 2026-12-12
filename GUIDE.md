@@ -32,10 +32,12 @@
 4. `pnpm test`
 5. 화면 확인은 복사한 데이터로 임시 서버를 띄워서 한다. 끝나면 서버와, 테스트로 시작된 토론 프로세스를 끈다.
    ```bash
-   cp -R ~/.dugout <scratchpad>/root
-   DUGOUT_ROOT=<scratchpad>/root node ui/server.mjs --port 4790
+   rsync -a --exclude .discord ~/.dugout/ <scratchpad>/root/   # .discord에는 봇 토큰이 있다
+   DUGOUT_ROOT=<scratchpad>/root DUGOUT_ORCA=/nonexistent DUGOUT_TMUX=/nonexistent DUGOUT_CLAUDE_DIR=/nonexistent node ui/server.mjs --port 4790
    ```
-   화면은 Impeccable로 찍고 검사한다(PATH에 없어서 전체 경로로): `~/.claude/skills/impeccable/scripts/impeccable shot <url>`(1440px, 390px), 같은 파일의 `detect --json ui/index.html`.
+   뒤의 셋을 빼면 열린 세션은 진짜가 뜨고, 거기서 답장하면 사용자의 실제 채팅에 들어간다. 복사한 방도 작업 폴더는 실제 프로젝트라서, 보내기·머지 시험은 버려도 되는 저장소로 만든 방에서만 한다.
+   열린 세션에 보내는 시험은 테스트용 채팅을 띄워서 한다: `orca agent launch --agent claude --model haiku --surface chat --json`. 새 채팅은 말을 걸기 전에는 목록에 안 나오므로 첫 글은 `orca agent send orca_session_id:<sessionId> "…"`로 직접 보낸다. 끝나면 탭을 닫아 달라고 사용자에게 알린다.
+   화면은 Impeccable로 찍고 검사한다(PATH에 없어서 전체 경로로): `~/.claude/skills/impeccable/scripts/impeccable shot <url>`(1440px, 390px), 같은 파일의 `detect --json ui/index.html`. `shot`은 늘 `.impeccable/shots/`의 같은 이름에 덮어쓰므로, 여러 화면을 찍을 때는 한 장 찍을 때마다 옮겨 둔다.
 6. `TODO.md`에서 끝낸 줄을 지운다.
 7. main에 fast-forward 머지하고 브랜치를 지운다. 원격 푸시는 요청이 있을 때만. main은 `~/20_Dev/dugout`에 체크아웃돼 있어서 워크트리에서는 이렇게 한다.
    ```bash
@@ -76,7 +78,7 @@
 ## 디자인 시안
 
 - 시안은 `shared/design/<a|b…>/`에 둔다(gitignore). 명령은 design-brief 스킬 순서로 쓰고, 예시 데이터는 지어낸 것을 쓴다(실제 대화를 외부 AI로 보내지 않는다).
-- 사용자가 "너가 만들어"라고 하면 직접 만들거나 GLM에 맡긴다. GLM은 `opencode run --agent build -m zai-coding-plan/glm-5.4`로 백그라운드에서 돌리고, 한 시안에 2시간 넘게 걸릴 수 있다. 돌리는 동안 `caffeinate -i -w <pid>`로 맥이 잠들지 않게 한다.
+- 사용자가 "너가 만들어"라고 하면 직접 만든다. 하위 에이전트나 다른 AI에 넘기지 않는다. GLM은 사용자가 맡기라고 할 때만 쓰고, `opencode run --agent build -m zai-coding-plan/glm-5.4`로 백그라운드에서 돌리고, 한 시안에 2시간 넘게 걸릴 수 있다. 돌리는 동안 `caffeinate -i -w <pid>`로 맥이 잠들지 않게 한다.
 - 디자인 평가 결과는 `.impeccable/critique/`에 남는다.
 
 ## 사용자에게 먼저 물을 것
