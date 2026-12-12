@@ -17,6 +17,7 @@ import {
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand } from '../lib/engine.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
+import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { orcaAgents, agentDetail, sendToAgent } from '../lib/orca.mjs';
@@ -156,6 +157,12 @@ const server = http.createServer(async (req, res) => {
     const b = await readBody(req);
     if (!Array.isArray(b.items) || !b.items.length) return json(res, 400, { error: '보낼 지시가 없습니다.' });
     return json(res, 200, await dispatch(b.items));
+  }
+  // 프로젝트 별칭: 한 번에 지시에서 "뷰티 블로그"처럼 부르는 이름 (path 없이 보내면 지운다)
+  if (req.method === 'GET' && p === '/api/aliases') return json(res, 200, loadAliases());
+  if (req.method === 'POST' && p === '/api/aliases') {
+    const b = await readBody(req);
+    try { return json(res, 200, saveAlias(b.alias, b.path ? tilde(checkCwd(b.path)) : null)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if (req.method === 'GET' && p === '/api/search') return json(res, 200, searchRooms(url.searchParams.get('q'), { offset: Number(url.searchParams.get('offset')) || 0 }));
   if (req.method === 'GET' && p === '/api/folders') return json(res, 200, listFolders());

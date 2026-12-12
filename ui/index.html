@@ -539,6 +539,10 @@
   .cmd .bar { align-items:center; gap:10px; }
   .cmd .hint { font-size:12px; color:var(--muted); margin-right:auto; padding-left:6px; }
   .plan input { background:var(--bg); }
+  .plan select.pn { width:100%; height:30px; padding:0 6px; border:1px solid var(--line-2); border-radius:6px; background:var(--bg); color:var(--text); font:600 13px/1 var(--sans); }
+  .plan select.pn.none { color:var(--red); border-color:var(--red-line); }
+  .plan .to.alias { display:flex; align-items:center; gap:6px; color:var(--tx-2); cursor:pointer; }
+  .plan .to.alias input { width:auto; height:auto; margin:0; accent-color:var(--accent); }
   .plan .pf { background:var(--soft); }
   #cwdDlg, #docDlg { background:var(--raise); }
   .fsec { background:var(--raise); }
@@ -999,16 +1003,37 @@ for (const id of ['#back', '#agentBack', '#newBack']) $(id).onclick = () => scre
 
 // ---------- 새 지시: 나누기 → 확인 → 보내기 (가운데 창) ----------
 const cmdIn = $('#cmdIn');
-let PLAN = null;
+// PLAN = 나눈 항목들, PROJECTS = 고를 수 있는 프로젝트 (받을 방 포함). 사용자가 프로젝트를 바꾸면 받을 곳도 다시 잇는다
+let PLAN = null, PROJECTS = [];
 const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function pickProject(it, path) {
+  const d = PROJECTS.find(p => p.path === path);
+  if (!d) return;
+  // AI가 못 정한 것(애매하거나 못 찾음)을 사용자가 고르면 기억하기를 기본으로 켠다
+  if (it.remember === undefined) it.remember = !it.path;
+  it.path = d.path; it.name = d.name;
+  it.target = it.merge ? d.mergeTarget : d.target;
+  it.error = it.merge && !d.mergeTarget ? '머지할 작업이 없습니다.' : null;
+  // AI가 정하지 못했거나 사용자가 바꾼 것만 별칭으로 기억할지 묻는다
+  it.askAlias = !!it.said && it.said.toLowerCase() !== d.name.toLowerCase();
+}
+function projectSelect(it, i) {
+  const opt = (p, sel) => `<option value="${esc(p.path)}" ${sel ? 'selected' : ''}>${esc(p.name)}</option>`;
+  const cands = PROJECTS.filter(p => it.candidates?.includes(p.path));
+  const rest = PROJECTS.filter(p => !it.candidates?.includes(p.path));
+  return `<select class="pn ${it.path ? '' : 'none'}" data-proj="${i}" aria-label="보낼 프로젝트">${it.path ? '' : `<option value="" selected disabled>${cands.length ? '골라 주세요' : '프로젝트 없음'}</option>`}`
+    + (cands.length ? `<optgroup label="후보">${cands.map(p => opt(p, p.path === it.path)).join('')}</optgroup><optgroup label="다른 프로젝트">${rest.map(p => opt(p, p.path === it.path)).join('')}</optgroup>` : rest.map(p => opt(p, p.path === it.path)).join(''))
+    + '</select>';
+}
 function renderPlan() {
   if (!PLAN) return $('#cmdPlan').innerHTML = '';
-  const ok = PLAN.filter(it => !it.error);
+  const ok = PLAN.filter(it => !it.error && it.path);
   const to = it => it.error ? `<div class="to err">${esc(it.error)}</div>`
     : it.merge ? `<div class="to merge">→ #${esc(it.target.title)} 작업을 바로 머지합니다</div>`
     : `<div class="to">→ ${it.target ? `#${esc(it.target.title)}에 이어서` : '새 작업 채널을 열어서 (브랜치를 따로 만듭니다)'}</div>`;
-  $('#cmdPlan').innerHTML = `<div class="plan">${PLAN.map((it, i) => `<div class="pi"><span class="pn ${it.name ? '' : 'none'}">${esc(it.name ?? '프로젝트 없음')}</span>
-    <input data-i="${i}" value="${esc(it.text)}" ${it.error || it.merge ? 'disabled' : ''} aria-label="${esc(it.name ?? '')}에 보낼 지시"><button type="button" class="rm" data-rm="${i}" aria-label="빼기">${X}</button>${to(it)}</div>`).join('')}
+  const alias = (it, i) => it.askAlias && it.path ? `<label class="to alias"><input type="checkbox" data-alias="${i}" ${it.remember ? 'checked' : ''}> 다음부터 "${esc(it.said)}"라고 하면 ${esc(it.name)}로 보내기</label>` : '';
+  $('#cmdPlan').innerHTML = `<div class="plan">${PLAN.map((it, i) => `<div class="pi">${projectSelect(it, i)}
+    <input data-i="${i}" value="${esc(it.text)}" ${it.merge && !it.error ? 'disabled' : ''} aria-label="${esc(it.name ?? '')}에 보낼 지시"><button type="button" class="rm" data-rm="${i}" aria-label="빼기">${X}</button>${to(it)}${alias(it, i)}</div>`).join('')}
     <div class="pf"><span class="msg">${PLAN.length - ok.length ? `보낼 수 없는 ${PLAN.length - ok.length}개는 빼고 보냅니다` : ''}</span><button type="button" class="btn ghost sm" data-cancel>취소</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${ok.length}개 보내기</button></div></div>`;
 }
 const syncCmd = () => { $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; };
@@ -1022,17 +1047,24 @@ $('#cmdForm').onsubmit = async e => {
   const r = await (await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
   $('#cmdGo').textContent = '나누기'; syncCmd();
   if (r.error) return $('#cmdPlan').innerHTML = `<div class="res"><div class="no">${esc(r.error)}</div></div>`;
-  PLAN = r.items; renderPlan();
+  PLAN = r.items; PROJECTS = r.projects ?? []; renderPlan();
 };
 $('#cmdPlan').oninput = e => { const i = e.target.dataset.i; if (i != null) PLAN[i].text = e.target.value; };
+$('#cmdPlan').onchange = e => {
+  const d = e.target.dataset;
+  if (d.proj != null) { pickProject(PLAN[d.proj], e.target.value); renderPlan(); }
+  else if (d.alias != null) PLAN[d.alias].remember = e.target.checked;
+};
 $('#cmdPlan').onclick = async e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.rm != null) { PLAN.splice(Number(t.dataset.rm), 1); if (!PLAN.length) PLAN = null; return renderPlan(); }
   if ('cancel' in t.dataset) { PLAN = null; return renderPlan(); }
   if ('open' in t.dataset) { $('#cmdDlg').close(); return open(t.dataset.open); }
   if ('send' in t.dataset) {
-    const items = PLAN.filter(it => !it.error && it.text.trim());
+    const items = PLAN.filter(it => !it.error && it.path && it.text.trim());
     t.disabled = true; t.textContent = '보내는 중…';
+    // 기억하기로 한 별칭부터 저장한다 (실패해도 지시는 보낸다)
+    for (const it of items.filter(it => it.askAlias && it.remember)) await fetch('/api/aliases', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ alias: it.said, path: it.path }) }).catch(() => {});
     const r = await (await fetch('/api/dispatch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
     PLAN = null;
     $('#cmdPlan').innerHTML = `<div class="res">${r.error ? `<div class="no">${esc(r.error)}</div>` : r.results.map(x => `<div class="${x.ok ? 'ok' : 'no'}"><b>${esc(x.name)}</b> · ${esc(x.text)}${x.id ? ` <button type="button" class="res-open" data-open="${esc(x.id)}" style="color:var(--link)">열기</button>` : ''}</div>`).join('')}</div>`;

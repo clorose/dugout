@@ -18,6 +18,8 @@ test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { stdio: 'pipe' });
 const repo = name => { const p = join(tmp, 'dev', name); mkdirSync(p, { recursive: true }); writeFileSync(join(p, 'a.txt'), '1\n'); git(p, 'init', '-q'); git(p, 'add', '-A'); git(p, 'commit', '-qm', 'init'); return p; };
+// 별칭 테스트용 (프로젝트 후보 목록은 1분 동안 기억되니 먼저 만들어 둔다)
+const BLOGS = [repo('my-blog'), repo('beauty-blog')];
 
 test('나누고, 이어 받을 방을 찾고, 보낸다', async () => {
   const wiz = repo('wizord'), mj = repo('augment_mahjong'), blog = repo('blog');
@@ -61,4 +63,28 @@ test('나누고, 이어 받을 방을 찾고, 보낸다', async () => {
   // 같은 머지를 또 보내면 실패로 알려 준다
   const again = await dispatch([items[1]], { send: () => {} });
   assert.deepEqual([again.results[0].ok, again.results[0].text], [false, '머지할 작업이 없습니다.']);
+});
+
+test('블로그가 여럿이면 고르지 않고 묻는다. 별칭을 등록하면 AI보다 먼저 그 프로젝트로 간다', async () => {
+  const { saveAlias, loadAliases, resolveAlias } = await import('../lib/aliases.mjs');
+  const [a, b] = BLOGS;
+  const ai = out => async prompt => { ai.asked = prompt; return JSON.stringify(out); };
+  // 애매함: AI가 후보 둘을 돌려준다
+  let r = await plan('블로그 글 다듬어', { ai: ai([{ said: '블로그', path: null, candidates: [a, b], text: '글 다듬어', merge: false }]) });
+  assert.deepEqual(r.items[0].candidates.map(c => c.split('/').pop()).sort(), ['beauty-blog', 'my-blog']);
+  assert.equal(r.items[0].path, null);
+  assert.match(r.items[0].error, /"블로그"가 여러 개입니다/);
+  assert.ok(r.projects.some(p => p.name === 'beauty-blog'), '고를 수 있는 프로젝트 목록도 준다');
+  // 별칭 저장 → 다음 나누기에서는 AI가 틀리게 골라도 별칭이 이긴다. 안내문에도 별칭이 들어간다
+  saveAlias('뷰티 블로그', b);
+  assert.equal(resolveAlias('뷰티  블로그'), b, '공백 차이는 무시');
+  r = await plan('뷰티 블로그 글 다듬어', { ai: ai([{ said: '뷰티 블로그', path: a, candidates: [], text: '글 다듬어', merge: false }]) });
+  assert.equal(r.items[0].name, 'beauty-blog');
+  assert.match(ai.asked, /beauty-blog: .* · 별칭: 뷰티 블로그/);
+  // 같은 별칭을 다시 등록하면 바뀌고, 경로 없이 저장하면 지운다
+  saveAlias('뷰티 블로그', a); assert.equal(resolveAlias('뷰티 블로그'), a);
+  saveAlias('뷰티 블로그', null); assert.deepEqual(loadAliases(), {});
+  // 후보가 하나뿐이면 그냥 그 프로젝트
+  r = await plan('x', { ai: ai([{ said: '뷰티', path: null, candidates: [b], text: 'x', merge: false }]) });
+  assert.equal(r.items[0].name, 'beauty-blog');
 });
