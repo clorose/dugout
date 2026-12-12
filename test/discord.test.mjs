@@ -31,6 +31,13 @@ test('긴 글 나누기', () => {
   assert.ok(render({ kind: 'end', status: 'consensus', text: '합의', proposal: { text: '가\n'.repeat(3000) } }, '1').every(p => p.content.length <= 2000));
 });
 
+test('의장 메시지: 경고는 눈에 띄게, 지목은 작게, 그냥 계속이면 안 올린다', () => {
+  const as = { cli: 'chair', label: '의장' };
+  assert.deepEqual(render({ kind: 'chair', warn: '주제로 돌아가세요.', next: 'codex', text: '⚠️ 주제로 돌아가세요. 다음은 Codex 님.' }), [{ content: '⚠️ **논점 경고** 주제로 돌아가세요.\n-# 다음은 Codex 님', as }]);
+  assert.deepEqual(render({ kind: 'chair', warn: null, next: 'codex', text: '다음은 Codex 님.' }), [{ content: '-# 다음은 Codex 님.', as }]);
+  assert.deepEqual(render({ kind: 'chair', warn: null, next: null, text: '계속합니다.' }), []);
+});
+
 // ---------- 가짜 Discord ----------
 function fakeDiscord() {
   const d = { sent: [], threads: [], hooks: [], identify: [], resumes: 0, reactions: [], fail: 0, dropHook: false, socks: new Set() };
@@ -99,7 +106,9 @@ const note = '\\n비밀 파일 ' + secret + (p.includes('격리돼 있어') ? ' 
 // 작업 모드면 파일을 하나 만든다. 리뷰할 때 diff를 받았으면 알린다
 const work = p.includes('1:1로 대화하며');
 if (work) writeFileSync(name + '-made.txt', 'x');
-const reply = work ? name + ' 작업함' + note : (first ? name + ' 의견 @everyone' : name + ' 동의') + note + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
+// 의장 요청: 모두 말했으면 끝내고 결론을 쓴다 (못 끝내는 때는 토론 쪽에서 무시한다)
+const chair = p.includes('[진행 요청] 다음 진행') || p.includes('반드시 end를');
+const reply = chair ? '\\\`\\\`\\\`json\\n' + JSON.stringify({ end: true, conclusion: '결론 문안', worker: null }) + '\\n\\\`\\\`\\\`' : work ? name + ' 작업함' + note : (first ? name + ' 의견 @everyone' : name + ' 동의') + note + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
 setTimeout(() => {
   if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's', usage: {} }));
   else {
@@ -141,6 +150,10 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
 
   // 남의 메시지, 봇, 프로젝트가 아닌 채널은 무시
   d.user('10', '남', { author: { id: '2' } }); d.user('10', '웹훅', { webhook_id: '7' }); d.user('11', '잡담');
+  // 첫 토론은 의장 없이 찬반으로 (의장 흐름은 아래에서 따로 본다)
+  const reply = text => until(() => d.sent.find(m => m.to === '10' && m.content.includes(text)), text);
+  d.user('10', '!의장'); await reply('의장: **Claude**');
+  d.user('10', '!의장 없음'); await reply('의장: 없음');
   d.fail = 1; // 첫 발언은 429를 한 번 받는다
   const th = d.user('10', '랭킹 기준은?');
   await until(() => ends(th).length === 1, '결론');
@@ -197,7 +210,11 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.equal(rooms().length, 2);
   const th3 = d.user('12', '셋이서');
   await until(() => ends(th3).length === 1, '셋 결론');
-  assert.deepEqual([...new Set(inThread(th3).filter(m => m.as).map(m => m.as))].sort(), ['Claude 1', 'Claude 2', 'Codex']);
+  // 이 채널은 의장이 기본값(Claude)이다: 의장 이름으로 마무리를 알리고 결론을 낸다
+  assert.deepEqual([...new Set(inThread(th3).filter(m => m.as).map(m => m.as))].sort(), ['Claude 1', 'Claude 2', 'Codex', '의장']);
+  assert.match(inThread(th3)[0].content, /· 의장 Claude ·/);
+  assert.ok(inThread(th3).some(m => m.as === '의장' && m.content === '🔨 쟁점이 정리돼 토론을 마칩니다.'));
+  assert.ok(ends(th3)[0].content.includes('의장이 토론을 마치고 결론을 냈습니다'));
   d.user(th3, '!내보내기 클로드'); await said(th3, '번호를 붙여');
   d.user(th3, '!내보내기 클로드2'); await said(th3, 'Claude 2 님이 나갔습니다');
   d.user(th3, '!내보내기 코덱스'); await said(th3, '먼저 다른 참가자를');

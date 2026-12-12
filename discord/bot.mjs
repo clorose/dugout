@@ -9,6 +9,7 @@
 // 봇 주인의 메시지만 받는다.
 import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, readdirSync, statSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { ROOT, isRoom, loadState, loadHistory, hasInbox, lockHolder, acquireLock, releaseLock } from '../lib/room.mjs';
@@ -20,6 +21,7 @@ import { render, split } from './format.mjs';
 import { orcaAgents, sendToAgent } from '../lib/orca.mjs';
 import { parseCommand, projectCommand, roomCommand, prepareRoom, openRoom, sendToRoom, hasSeats, seatsOf, saveSeats } from '../lib/engine.mjs';
 
+const AVATARS = join(ROOT, '.discord', 'avatars.json'); // 웹훅 ID → 올린 아바타 그림의 해시
 const HOME_DIR = join(ROOT, '.discord'); // config.json(토큰), room.lock(봇은 하나만)
 const CONFIG = join(HOME_DIR, 'config.json');
 const log = (...a) => console.log(new Date().toLocaleTimeString('sv'), ...a);
@@ -100,12 +102,16 @@ for (const id of readdirSync(ROOT)) {
 const hooks = new Map(); // 채널 ID → Promise<웹훅 목록>
 async function hookFor(channel, cli) {
   if (!hooks.has(channel)) hooks.set(channel, await rest('GET', `/channels/${channel}/webhooks`));
-  const list = hooks.get(channel), name = adapters[cli]?.label ?? cli;
+  const list = hooks.get(channel), name = cli === 'chair' ? '의장' : adapters[cli]?.label ?? cli;
   let h = list.find(h => h.application_id === app.id && h.token && h.name === name);
-  if (!h) {
-    const png = new URL(`./avatars/${cli}.png`, import.meta.url);
-    const avatar = existsSync(png) ? `data:image/png;base64,${readFileSync(png, 'base64')}` : undefined;
-    list.push(h = await rest('POST', `/channels/${channel}/webhooks`, { name, avatar }));
+  const png = new URL(`./avatars/${cli}.png`, import.meta.url);
+  const img = existsSync(png) ? readFileSync(png) : null, avatar = img && `data:image/png;base64,${img.toString('base64')}`;
+  if (!h) list.push(h = await rest('POST', `/channels/${channel}/webhooks`, { name, avatar }));
+  // 아바타 그림이 바뀌었으면 이미 있는 웹훅에도 반영한다 (웹훅마다 마지막으로 올린 그림의 해시를 기억한다)
+  const sha = img && createHash('sha1').update(img).digest('hex'), seen = readJson(AVATARS) ?? {};
+  if (sha && seen[h.id] !== sha) {
+    try { await rest('PATCH', `/webhooks/${h.id}`, { avatar }); } catch (e) { log('아바타를 바꾸지 못함:', e.message); }
+    writeFileSync(AVATARS, JSON.stringify({ ...seen, [h.id]: sha }));
   }
   return h;
 }

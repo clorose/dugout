@@ -37,6 +37,14 @@ export function render(e, owner) {
     else if (e.vote) parts.push(e.vote === '찬성' ? '👍 **찬성**' : e.vote === '반대' ? '👎 **반대**' : `-# ${e.vote}`);
     return parts.map(content => ({ content, as }));
   }
+  // 의장: 경고는 눈에 띄게, 다음 발언자 지목은 작게, 그냥 계속이면 올리지 않는다
+  if (e.kind === 'chair') {
+    const as = { cli: 'chair', label: '의장' };
+    if (e.warn) return split(`⚠️ **논점 경고** ${e.warn}${e.next ? `\n-# 다음은 ${e.text.match(/다음은 (.+) 님\./)?.[1] ?? e.next} 님` : ''}`).map(content => ({ content, as }));
+    if (e.text?.startsWith('쟁점이 정리돼')) return [{ content: `🔨 ${e.text}`, as }];
+    if (e.next) return small(e.text).map(content => ({ content, as }));
+    return [];
+  }
   if (e.kind === 'user') return split(`**다른 곳에서 보낸 내 메시지**\n${e.text}`).map(content => ({ content }));
   if (e.kind === 'end') {
     // 직접 멈춘 토론은 알리지 않는다
