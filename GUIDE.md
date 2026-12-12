@@ -26,7 +26,7 @@
 
 ## 작업 순서
 
-1. 브랜치를 만든다(`feat/…`, `fix/…`, `docs/…`). 봇이 이 폴더 파일을 그대로 실행하므로 main에서 바로 고치지 않는다.
+1. 브랜치를 만든다(`feat/…`, `fix/…`, `docs/…`). Discord 봇이 main 체크아웃(`~/20_Dev/dugout`)의 파일을 `node --watch`로 실행하므로, **main에 머지하는 순간 실제 봇이 새 코드로 다시 시작한다.** main에서 바로 고치지 않는다.
 2. 기능은 `lib/`에 넣고 웹(`ui/server.mjs` 라우트 + `ui/index.html`)과 Discord가 그걸 부르게 한다.
 3. 테스트를 붙인다(`test/*.test.mjs`). 진짜 `~/.claude`나 `~/.dugout`를 읽지 않게 임시 폴더를 환경 변수로 넘긴다.
 4. `pnpm test`
@@ -35,9 +35,14 @@
    cp -R ~/.dugout <scratchpad>/root
    DUGOUT_ROOT=<scratchpad>/root node ui/server.mjs --port 4790
    ```
-   화면은 Impeccable로 찍고 검사한다: `impeccable shot <url>`(1440px, 390px), `impeccable detect --json --changed`.
+   화면은 Impeccable로 찍고 검사한다(PATH에 없어서 전체 경로로): `~/.claude/skills/impeccable/scripts/impeccable shot <url>`(1440px, 390px), 같은 파일의 `detect --json ui/index.html`.
 6. `TODO.md`에서 끝낸 줄을 지운다.
-7. main에 fast-forward 머지하고 브랜치를 지운다. 원격 푸시는 요청이 있을 때만.
+7. main에 fast-forward 머지하고 브랜치를 지운다. 원격 푸시는 요청이 있을 때만. main은 `~/20_Dev/dugout`에 체크아웃돼 있어서 워크트리에서는 이렇게 한다.
+   ```bash
+   git -C ~/20_Dev/dugout merge --ff-only <작업 브랜치>
+   git checkout <워크트리 브랜치> && git merge --ff-only main && git branch -d <작업 브랜치>
+   ```
+8. 웹 쪽이 바뀌었으면 `dugout-ui`를 다시 켜야 보인다고 알린다.
 
 ## 품질 확인
 
@@ -54,10 +59,12 @@
 - 패키지 매니저는 pnpm이다. npm 명령을 쓰거나 문서에 적지 않는다. `pnpm-lock.yaml`은 커밋하지 않는다(의존성이 없다).
 - 셸의 `ls`는 eza 별칭이라 멈추거나 옵션이 다르다. `/bin/ls`를 쓴다.
 - `ui/lab-summary.html`은 옛 시안 파일이다. 커밋하지 않는다.
-- 대화·코드를 외부(Discord 등)로 보내는 기능은 기본을 꺼짐으로 두고, 사용자가 켠 경우에만 보낸다.
+- 대화·코드를 외부(Discord 등)로 보내는 기능은 기본을 꺼짐으로 두고, 꺼져 있으면 보낼 내용을 읽지도 않는다(`test/discord.test.mjs`가 확인한다). 문제가 생기면 먼저 끄고 나서 설명한다.
+- Haiku에게 초안을 시키면 근거 없이 "머지해 줘"를 쓰기도 한다. `lib/briefing.mjs`의 프롬프트를 고치면 실제 답 몇 개로 다시 확인한다. 초안은 사용자가 확인한 뒤에만 보낸다.
+- Discord 결론은 메시지 여러 개로 나뉘어 올라온다. 테스트에서는 마지막 메시지까지 기다린 뒤 봇을 끈다.
 - Orca `agent list`는 채팅의 마지막 답을 200자로 줄인다. 전문이 필요하면 `lib/orca.mjs`의 `fullAnswer`(`agent read`)를 쓴다.
 - 같은 시각(밀리초)에 쓴 기록이 있어서, 순서는 시각이 아니라 기록 순번으로 비교한다.
-- 경로는 realpath로 비교한다(`/var`와 `/private/var`). 이름 바꾸기 전 방은 작업 폴더가 `~/.ai-debate/<방 ID>`로 남아 있다.
+- 경로는 realpath로 비교한다(`/var`와 `/private/var`).
 - 세션 기록은 수백 MB일 수 있다. 끝부분만 읽는다(`lib/sessions.mjs`는 256KB).
 - `!작업` 워크트리는 원래 폴더의 커밋 안 된 변경까지 가져가서 시작한다. `!머지`는 남의 stash를 건드리지 않는다. 이 동작을 깨지 않는다.
 - 작업에서 `!토론`으로 바꿀 때만 리뷰하는 AI에게 diff를 넘긴다. 파일로 두지 않고 프롬프트에 바로 넣고, 4만 자쯤 넘으면 앞부분만 넣는다.
@@ -65,7 +72,6 @@
 - Orca: 한 번도 말을 안 건 새 채팅은 `orca agent list`에 안 나온다. 채팅 탭은 CLI로 닫히지 않는다. 일을 시작한 시각은 안 줘서 "몇 분째"를 붙이지 않는다.
 - `claude -p --resume`으로 열린 세션에 보내지 않는다. 열린 창에 안 보이고 두 프로세스가 같은 기록에 쓴다. Orca나 tmux로 보낸다.
 - tmux: 새 폴더의 Claude는 폴더 신뢰, Codex는 훅 확인 선택 창이 먼저 뜬다. 화면을 보고 키 버튼으로 답한다. 시험은 버려도 되는 폴더·세션에서만 하고 사용자 세션에는 보내지 않는다.
-- 규칙을 CLAUDE.md나 메모리에 더하기 전에 테스트나 코드로 막을 수 있는지 먼저 본다.
 
 ## 디자인 시안
 
@@ -75,6 +81,7 @@
 
 ## 사용자에게 먼저 물을 것
 
+- 대화·코드·파일을 외부로 보내는 기능을 만들거나 켜기: 무엇이, 어디로, 어느 범위까지 나가고 어떻게 끄는지를 따로 묻는다. 완료 보고에 섞어 알리지 않는다
 - 사용자의 실제 채팅·터미널·Discord에 테스트 메시지 보내기 (테스트용 채팅을 따로 열어서 쓴다)
 - Discord 채널 만들기·바꾸기, 저장소·원격 브랜치 삭제, 원격 푸시, 외부 공개
 - 실제 프로젝트(wizord 등)로 지시를 보내 보기
