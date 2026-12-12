@@ -104,7 +104,9 @@ async function hookFor(channel, cli) {
   if (!hooks.has(channel)) hooks.set(channel, await rest('GET', `/channels/${channel}/webhooks`));
   const list = hooks.get(channel), name = cli === 'chair' ? '의장' : adapters[cli]?.label ?? cli;
   let h = list.find(h => h.application_id === app.id && h.token && h.name === name);
-  const png = new URL(`./avatars/${cli}.png`, import.meta.url);
+  // ~/.dugout/.discord/avatars/<cli>.png가 있으면 그걸 쓴다 (저장소에 넣지 않을 그림, 예: 공식 로고). 없으면 저장소의 공개용 그림
+  const local = join(HOME_DIR, 'avatars', `${cli}.png`);
+  const png = existsSync(local) ? local : new URL(`./avatars/${cli}.png`, import.meta.url);
   const img = existsSync(png) ? readFileSync(png) : null, avatar = img && `data:image/png;base64,${img.toString('base64')}`;
   if (!h) list.push(h = await rest('POST', `/channels/${channel}/webhooks`, { name, avatar }));
   // 아바타 그림이 바뀌었으면 이미 있는 웹훅에도 반영한다 (웹훅마다 마지막으로 올린 그림의 해시를 기억한다)
