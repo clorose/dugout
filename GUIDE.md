@@ -4,7 +4,7 @@
 
 ## 목표
 
-- dugout은 **에이전트 관리 앱**이다. 여러 프로젝트에서 도는 코딩 AI(dugout 방, Orca 채팅·터미널)를 한 화면에서 보고, 답을 읽고, 바로 다음 일을 시킨다. 토론은 그 안의 기능 하나다.
+- dugout은 **에이전트 관리 앱**이다. 여러 프로젝트에서 도는 코딩 AI(dugout 방, tmux·Orca·터미널에 열린 세션)를 한 화면에서 보고, 답을 읽고, 바로 다음 일을 시킨다. 토론은 그 안의 기능 하나다.
 - 화면은 웹 UI와 Discord 두 개다. 기능은 공통 엔진(`lib/`)에 한 번만 만들고, 웹과 Discord는 엔진을 부르기만 한다.
 - 사용자가 쓰는 방식: 여러 프로젝트(wizord, augment_mahjong "마작", d100_fantasy "판타지", aliceinhelloworld "앨리스")에 일을 걸어 두고, 끝나면 대시보드 한 곳에서 "1/ wizord 커밋 2/ 마작 테스트 돌려…"처럼 한 번에 다음 지시를 내린다. 밖에서는 노트북을 덮어 두고 폰(Discord, 원격 조작)으로 굴린다.
 - 기능 하나가 끝났다는 건: 엔진에 들어가고, 테스트가 있고, 화면에서 확인했고, main에 머지된 상태다.
@@ -15,9 +15,11 @@
 - `lib/room.mjs`, `lib/runner.mjs`: 방 상태와 토론 실행. 방에 무언가 쓰면 `touchRoom`이 `~/.dugout/.index/`에 표시를 남긴다
 - `lib/dashboard.mjs`: 손댈 것(답 기다림·머지 대기·일하는 중)과 검색. `.index`만 읽는다
 - `lib/dispatch.mjs`: 한 번에 지시. Haiku가 프로젝트별로 나누고(`plan`), 확인 후 보낸다(`dispatch`). "커밋/머지"는 AI에게 넘기지 않고 dugout이 직접 머지한다
-- `lib/orca.mjs`: Orca 채팅·터미널 목록과 답장(채팅 `orca agent send`, 터미널 `orca terminal send --enter`). Orca가 없으면 `lib/sessions.mjs`로 보기만
+- `lib/live.mjs`: 열린 세션 = Orca + tmux + 그 밖의 Claude Code 세션을 합친다. 같은 세션은 답장할 수 있는 쪽만 남긴다(프로세스 조상으로 Orca·tmux를 가린다). id는 Orca 그대로, `tmux:%N`, `cc:<세션 ID>`(보기만)
+- `lib/tmux.mjs`: tmux 칸에서 AI CLI 찾기, 화면(capture-pane), 보내기(paste-buffer + Enter), 선택 창 키, 띄우기(new-session -d). 테스트는 `DUGOUT_TMUX`로 가짜 tmux
+- `lib/orca.mjs`: Orca 채팅·터미널 목록과 답장(채팅 `orca agent send`, 터미널 `orca terminal send --enter`) / `lib/sessions.mjs`: `~/.claude/sessions`로 Claude Code 세션 상태·마지막 답
 - `lib/worktree.mjs`: 작업 방의 워크트리(`task/<방 ID>`), 머지·버리기
-- `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(Orca 채팅이 끝나면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹(세 칸: 왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화나 Orca 답. 라이트·다크 테마)
+- `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(Orca 채팅이 끝나면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹(세 칸: 왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화나 열린 세션의 답·화면. 라이트·다크 테마)
 - 데이터: `~/.dugout/<방 ID>/`. 환경 변수로 바꾼다: `DUGOUT_ROOT`(방 폴더), `DUGOUT_CLAUDE_DIR`(`~/.claude`), `DUGOUT_ORCA`(orca 실행 파일)
 
 ## 작업 순서
@@ -56,7 +58,8 @@
 - 작업에서 `!토론`으로 바꿀 때만 리뷰하는 AI에게 diff를 넘긴다. 파일로 두지 않고 프롬프트에 바로 넣고, 4만 자쯤 넘으면 앞부분만 넣는다.
 - 결론 정리는 한 명이 쓰고 바로 저장한다. 다른 참가자 검토 단계는 넣지 않는다.
 - Orca: 한 번도 말을 안 건 새 채팅은 `orca agent list`에 안 나온다. 채팅 탭은 CLI로 닫히지 않는다. 일을 시작한 시각은 안 줘서 "몇 분째"를 붙이지 않는다.
-- `claude -p --resume`으로 열린 세션에 보내지 않는다. 열린 창에 안 보이고 두 프로세스가 같은 기록에 쓴다. Orca로 보낸다.
+- `claude -p --resume`으로 열린 세션에 보내지 않는다. 열린 창에 안 보이고 두 프로세스가 같은 기록에 쓴다. Orca나 tmux로 보낸다.
+- tmux: 새 폴더의 Claude는 폴더 신뢰, Codex는 훅 확인 선택 창이 먼저 뜬다. 화면을 보고 키 버튼으로 답한다. 시험은 버려도 되는 폴더·세션에서만 하고 사용자 세션에는 보내지 않는다.
 - 규칙을 CLAUDE.md나 메모리에 더하기 전에 테스트나 코드로 막을 수 있는지 먼저 본다.
 
 ## 디자인 시안
@@ -69,7 +72,8 @@
 
 - Discord: `#대시보드`, 한 번에 지시, `!모델`, `!정리`·[이 문서로 작업] 버튼
 - 웹: 새 채널의 1:1 작업도 워크트리로, 토론↔작업 전환
-- 대시보드: Orca 채팅도 안 본 답이 있으면 답 기다림으로 올리기
+- 대시보드: Orca 채팅·tmux 세션도 안 본 답이 있으면 답 기다림으로 올리기
+- Discord 봇: 열린 세션 알림·답장이 아직 Orca만 본다 (`lib/live.mjs`로 바꾸기)
 - 조건 붙은 지시("테스트 통과하면 커밋"), 하루 일지를 앨리스 mdx 초안으로, 돌아왔을 때 프로젝트별 한 줄 요약
 - 휴지통 화면, 실제 CLI로 재시도·세션 재시작·압축 모드 확인
 

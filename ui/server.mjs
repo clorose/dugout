@@ -5,7 +5,7 @@
 // 방의 변화를 SSE로 브라우저에 밀어준다. 대기 중인 방은 파일일 뿐이라 자원을 쓰지 않는다.
 
 import http from 'node:http';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, renameSync, rmSync, existsSync, watchFile, unwatchFile } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,8 +19,8 @@ import { roomCommand } from '../lib/engine.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
-import { openSessions } from '../lib/sessions.mjs';
-import { orcaAgents, agentDetail, sendToAgent } from '../lib/orca.mjs';
+import { liveSessions, sessionDetail, sendToSession, keyToSession, closeSession, CLIS } from '../lib/live.mjs';
+import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -121,6 +121,8 @@ async function listModels(ad) {
   return list;
 }
 
+// 그 명령이 PATH에 있는지 (띄울 수 있는 CLI만 보여 준다)
+const onPath = cmd => new Promise(r => execFile('/bin/sh', ['-c', `command -v ${cmd}`], err => r(!err)));
 // ---------- 라우팅 ----------
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -132,20 +134,28 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? '최신 모델 자동' : (a.defaultModel ?? null) })));
   // Claude Code 묶음: Orca가 켜져 있으면 Orca의 채팅·터미널(답장 가능), 아니면 ~/.claude/sessions(보기만)
-  if (req.method === 'GET' && p === '/api/dashboard') {
-    const agents = await orcaAgents();
-    return json(res, 200, dashboard(undefined, agents ? agents.map(({ text, pane, ...a }) => ({ ...a, canReply: true })) : openSessions()));
+  // 열린 세션 = Orca 채팅·터미널 + tmux 칸 + 그 밖의 Claude Code 세션 (lib/live.mjs)
+  if (req.method === 'GET' && p === '/api/dashboard') return json(res, 200, dashboard(undefined, await liveSessions()));
+  // 대화형 세션 띄우기 (tmux). 띄울 수 있는 CLI 목록은 설치된 것만
+  if (req.method === 'GET' && p === '/api/sessions/clis') {
+    if (!await hasTmux()) return json(res, 200, { tmux: false, clis: [] });
+    const clis = await Promise.all(Object.entries(CLIS).map(async ([id, c]) => (await onPath(c.cmd[0])) ? { id, label: c.label, firstArg: c.firstArg } : null));
+    return json(res, 200, { tmux: true, clis: clis.filter(Boolean) });
   }
-  // Orca 채팅 하나의 마지막 답 전문 (목록에는 첫 줄만 보낸다)
-  const ag = p.match(/^\/api\/agents\/([\w-]+)$/);
-  if (req.method === 'GET' && ag) {
-    const a = await agentDetail(ag[1]);
-    return a ? json(res, 200, a) : json(res, 404, { error: '그 Orca 채팅을 찾지 못했습니다. 닫혔을 수 있습니다.' });
-  }
-  const am = p.match(/^\/api\/agents\/([\w-]+)\/message$/);
-  if (req.method === 'POST' && am) {
+  if (req.method === 'POST' && p === '/api/sessions') {
     const b = await readBody(req);
-    try { return json(res, 200, await sendToAgent(am[1], b.text)); } catch (e) { return json(res, 400, { error: e.message }); }
+    try { return json(res, 201, await startSession({ cli: b.cli, cwd: checkCwd(b.cwd ?? ''), text: b.text })); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // 세션 하나: 마지막 답 전문(GET), 답장(message), 선택 창 키(keys, tmux만), 닫기(close, tmux만)
+  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|keys|close))?$/);
+  if (sm) {
+    const id = decodeURIComponent(sm[1]), act = sm[2];
+    try {
+      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); return d ? json(res, 200, d) : json(res, 404, { error: '그 세션을 찾지 못했습니다. 닫혔을 수 있습니다.' }); }
+      if (req.method === 'POST' && act === 'message') return json(res, 200, await sendToSession(id, (await readBody(req)).text));
+      if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
+      if (req.method === 'POST' && act === 'close') return json(res, 200, await closeSession(id));
+    } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 한 번에 지시: 나눈 결과를 먼저 돌려주고(plan), 사용자가 확인한 항목만 보낸다(dispatch)
   if (req.method === 'POST' && p === '/api/plan') {
