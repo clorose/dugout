@@ -218,6 +218,7 @@ async function handle(req, res) {
       createRoom(dirOf(id), {
         title, with: seats.map(x => x.model ? `${x.cli}:${x.model}` : x.cli).join(','), mode: b.mode || 'debate',
         maxRounds: b.maxRounds, lang: b.lang || null, cwd,
+        chair: b.mode !== 'solo' && b.chair && adapters[String(b.chair).split(':')[0]] ? b.chair : null,
       });
     } catch (e) { return json(res, 400, { error: e.message }); }
     if (text) { postToInbox(dirOf(id), text); ensureRunner(dirOf(id)); }

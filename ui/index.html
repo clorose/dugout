@@ -527,6 +527,10 @@
   #agentView .bar { align-items:center; gap:10px; }
   #agentView .bar .hint { margin-right:auto; padding-left:6px; font-size:12px; color:var(--muted); }
   #agentActs { display:flex; gap:6px; }
+  .chairln { margin:6px 0 6px 52px; font-size:12.5px; color:var(--muted); }
+  .chairln b { font-weight:600; color:var(--tx-2); margin-right:4px; }
+  .chairln.warn { color:var(--text); background:color-mix(in srgb, var(--amber) 12%, transparent); border-left:3px solid var(--amber); padding:6px 10px; border-radius:0 6px 6px 0; }
+  .chair-chip { border-style:dashed; }
   #agentBody pre.screen { margin:0; max-height:420px; overflow:auto; padding:10px 12px; border-radius:8px; background:var(--soft); border:1px solid var(--line-2); font:12px/1.45 var(--mono); color:var(--text); white-space:pre; }
   @media (max-width:720px) { #agentActs [data-attach] { display:none; } #agentView .keys + .btn { margin-left:0; } #agentView .bar:has(.keys:not([hidden])) .hint { display:none; } }
   #agentView .keys { display:flex; gap:4px; }
@@ -719,7 +723,7 @@ const colorOf = id => COLORS[id] ?? COLORS[cliOf(id)] ?? '#64748b';
 const initial = label => [...(label || '?')][0].toUpperCase();
 // 같은 CLI가 여럿이면 이름 끝 번호(Claude 2)를 아바타 귀퉁이에 붙인다
 const av = (id, label, cls = '') => `<div class="av ${cls}" style="background:${colorOf(id)}">${esc(initial(label))}${/ \d+$/.test(label ?? '') ? `<sub>${label.match(/\d+$/)[0]}</sub>` : ''}</div>`;
-const labelOf = id => memberOf(id)?.label ?? ADAPTERS.find(a => a.id === id)?.label ?? id;
+const labelOf = id => id === 'chair' ? '의장' : memberOf(id)?.label ?? ADAPTERS.find(a => a.id === id)?.label ?? id;
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 const hm = ts => new Date(ts).toLocaleTimeString('ko-KR', { hour:'numeric', minute:'2-digit' });
@@ -852,11 +856,14 @@ function renderRoom(view) {
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
       html.push(msg({ id:e.id, label:e.label, model:e.usage?.model ?? member?.model, ts:e.ts, html:bodyHtml(e.text, e.proposal), vote:e.vote, cont, title:`턴 ${e.turn} · ${e.took}초${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+    } else if (e.kind === 'chair') {
+      // 의장: 경고는 눈에 띄게, 지목·계속은 작은 한 줄로
+      html.push(`<div class="chairln ${e.warn ? 'warn' : ''}" title="${e.took != null ? `${e.took}초` : ''}${e.usage ? ` · ${usageText(e.usage)}` : ''}"><b>의장</b> ${esc(e.text)}</div>`);
     } else if (e.kind === 'doc') {
       html.push(msg({ id:e.id, label:e.label, model:e.usage?.model, ts:e.ts, html:docCard(e), cont:false, title: e.usage ? usageText(e.usage) : '' }));
     } else if (e.kind === 'end' && e.proposal) {
       const ok = e.status === 'consensus';
-      html.push(`${sys(e.text, 'end')}<div class="att ${ok ? 'ok' : 'open'}"><div class="ah">${ok ? `✅ 결론 · ${esc(e.proposal.name)}` : `⚠️ 합의 못 함 · 마지막 ${esc(e.proposal.name)}`}</div>
+      html.push(`${sys(e.text, 'end')}<div class="att ${ok ? 'ok' : 'open'}"><div class="ah">${ok ? `✅ ${e.proposal.name === '의장 결론' ? '의장 결론' : `결론 · ${esc(e.proposal.name)}`}` : `⚠️ 합의 못 함 · 마지막 ${esc(e.proposal.name)}`}</div>
         <div class="text">${md(e.proposal.text)}</div>${e.tally ? `<div class="tally">${esc(e.tally)}</div>` : ''}${debateUsage(history, i)}</div>`);
     } else {
       html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.kind === 'end' ? 'end' : ''));
@@ -1372,7 +1379,7 @@ $('#stop').onclick = () => current && post('stop');
 // ---------- 새 채널 ----------
 // 가운데 화면에서 바로 시작한다. 참가자 = 자리 목록. 자리마다 CLI와 모델이 따로라 같은 CLI를 여러 번 넣을 수 있다 (Claude 1, Claude 2).
 // 자리 순서 = 말하는 순서 (칩을 끌어서 바꾼다). mode: debate(둘 이상이 토론) | solo(하나와 1:1 작업, 파일 수정)
-let seats = [], mode = 'debate', openMenu = null;
+let seats = [], mode = 'debate', openMenu = null, chair = 'claude'; // chair = 의장 CLI (토론만, null = 의장 없이 찬반 투표)
 const ICON_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>';
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const MODELS_READY = {};
@@ -1403,16 +1410,21 @@ const addMenu = () => mode === 'live'
   ? `<div class="pop menu"><div class="grp">어느 CLI를 띄울까요</div>${LIVE.clis.map(c => `<button type="button" class="opt" data-add="${c.id}">${av(c.id, c.label)}<span class="tx">${esc(c.label)}</span></button>`).join('')}</div>`
   : `<div class="pop menu"><div class="grp">${mode === 'solo' ? '누구와 작업할까요' : '참가자 추가 · 같은 AI도 여러 번 넣을 수 있습니다'}</div>`
   + ADAPTERS.map(a => { const n = seats.filter(x => x.cli === a.id).length; return `<button type="button" class="opt" data-add="${a.id}">${av(a.id, a.label)}<span class="tx">${esc(a.label)}<small>${n && mode === 'debate' ? ` 지금 ${n}명 · 넣으면 ${esc(a.label)} ${n + 1}` : ''}</small></span></button>`; }).join('') + '</div>';
+const chairMenu = () => `<div class="pop menu"><div class="grp">의장 · 토론하지 않고 진행만 합니다</div>`
+  + ADAPTERS.map(a => `<button type="button" class="opt" data-chair="${a.id}">${av(a.id, a.label)}<span class="tx">${esc(a.label)}</span>${chair === a.id ? '<span class="ck">✓</span>' : ''}</button>`).join('')
+  + `<div class="sepl"></div><button type="button" class="opt" data-chair=""><span class="tx">의장 없음<small> 참가자 찬반으로 끝냅니다</small></span>${chair ? '' : '<span class="ck">✓</span>'}</button></div>`;
 function renderSeats() {
   const solo = solo1(), live = mode === 'live';
   const liveCli = LIVE.clis.find(c => c.id === seats[0]?.cli);
   $('#newHead').textContent = live ? `${liveCli?.label ?? seats[0]?.cli} 세션을 띄웁니다` : solo ? `${seatName(0)}에게 무엇을 시킬까요?` : '무엇을 토론할까요?';
   $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" ${solo ? '' : `data-seat="${i}"`} data-menu="seat${i}">${solo ? '' : `<span class="ord">${i + 1}</span>`}${av(x.cli, seatName(i))}<span><b>${esc(live ? (liveCli?.label ?? x.cli) : seatName(i))}</b><small>${esc(live ? 'tmux · 대화형' : modelLabel(x))}</small></span>${ICON_DOWN}</button>${openMenu === `seat${i}` ? seatMenu(i) : ''}</span>`).join('')
-    + `<span class="schip-wrap"><button type="button" class="schip add-chip ${openMenu === 'add' ? 'on' : ''}" data-menu="add">${solo ? '바꾸기' : '+ 참가자'}</button>${openMenu === 'add' ? addMenu() : ''}</span>`;
+    + `<span class="schip-wrap"><button type="button" class="schip add-chip ${openMenu === 'add' ? 'on' : ''}" data-menu="add">${solo ? '바꾸기' : '+ 참가자'}</button>${openMenu === 'add' ? addMenu() : ''}</span>`
+    // 의장: 토론하지 않고 진행만 한다. 참가자와 같은 AI여도 세션이 따로다
+    + (mode === 'debate' ? `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="의장은 토론하지 않고 진행만 합니다: 다음 발언자, 논점 경고, 끝낼 때와 결론">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>의장</b><small>${chair ? esc(ADAPTERS.find(a => a.id === chair)?.label ?? chair) : '없음 · 찬반 투표'}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>` : '');
   $('#modeSeg').innerHTML = [['debate', '토론'], ['solo', '1:1 작업'], ...(LIVE.tmux && LIVE.clis.length ? [['live', '터미널 세션']] : [])].map(([v, t]) => `<button type="button" data-mode="${v}" class="${mode === v ? 'on' : ''}">${t}</button>`).join('');
   $('#whoNote').textContent = live ? (cwdValue ? `${cwdValue} 에서 tmux 세션으로 띄웁니다. 열린 세션 목록에 올라오고, 거기서 보고 답장합니다.${$('#newForm').text.value.trim() && !liveCli?.firstArg ? ' 이 CLI는 첫 메시지를 받지 않아서, 띄운 뒤 답장으로 보내세요.' : ''}` : '작업 폴더를 골라야 합니다.')
     : solo ? (cwdValue ? `1:1 작업: ${cwdValue} 의 파일을 고칩니다.` : '1:1 작업은 작업 폴더를 골라야 합니다.')
-    : seats.length < 2 ? '토론은 둘 이상 있어야 합니다.' : `말하는 순서: ${seats.map((_, i) => seatName(i)).join(' → ')} · 칩을 끌어서 바꿉니다`;
+    : seats.length < 2 ? '토론은 둘 이상 있어야 합니다.' : `말하는 순서: ${seats.map((_, i) => seatName(i)).join(' → ')} · 칩을 끌어서 바꿉니다${chair ? ' · 의장이 순서를 바꾸고 끝낼 때를 정합니다' : ''}`;
   const text = $('#newForm').text.value.trim();
   // 첫 메시지가 있으면 바로 시작, 비어 있으면 빈 채널만 만든다
   $('#create').innerHTML = live ? '세션 띄우기' : text ? `${solo ? '작업 시작' : '토론 시작'} <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg>` : '만들기';
@@ -1426,7 +1438,8 @@ $('#seatChips').onclick = e => {
   if (dragJustEnded) return; // 끌기가 끝난 뒤 따라오는 클릭은 무시
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
-  if (d.menu) openMenu = openMenu === d.menu ? null : d.menu;
+  if (d.chair !== undefined) { chair = d.chair || null; openMenu = null; }
+  else if (d.menu) openMenu = openMenu === d.menu ? null : d.menu;
   else if (d.model !== undefined) { seats[d.model].model = d.m || null; openMenu = null; }
   else if (d.rm !== undefined) { seats.splice(Number(d.rm), 1); openMenu = null; }
   else if (d.add) { if (solo1()) seats = [{ cli: d.add, model: null }]; else seats.push({ cli: d.add, model: null }); openMenu = null; }
@@ -1471,7 +1484,7 @@ $('#newBtn').onclick = () => {
   if (es) { es.close(); es = null; }
   current = null; currentAgent = null; markSel(); screen('detail');
   $('#newForm').reset(); $('#newErr').textContent = ''; $('#adv').hidden = true;
-  seats = [{ cli: 'claude', model: null }, { cli: 'codex', model: null }]; mode = 'debate'; openMenu = null;
+  seats = [{ cli: 'claude', model: null }, { cli: 'codex', model: null }]; mode = 'debate'; openMenu = null; chair = 'claude';
   cwdValue = ''; syncCwd(); renderSeats(); loadFolders();
   showNew(true); $('#newForm').text.focus();
 };
@@ -1666,7 +1679,7 @@ $('#newForm').onsubmit = async e => {
     FILTER = 'agents'; PROJECT = null; renderDash();
     return openAgent(r.id);
   }
-  const body = { title: f.get('title'), text: f.get('text'), mode, seats, cwd: cwdValue, lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
+  const body = { title: f.get('title'), text: f.get('text'), mode, seats, chair: mode === 'debate' ? chair : null, cwd: cwdValue, lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
   $('#create').disabled = true;
   const r = await (await fetch('/api/rooms', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body) })).json();
   $('#create').disabled = false;

@@ -13,7 +13,9 @@
 // 다음 메시지가 오면 참가자들이 이전 대화를 기억한 채 이어간다.
 // 진행 중 참여/퇴장: <방>/control/ 에 {"op":"join","who":"glm"} (CLI 이름) / {"op":"leave","who":"glm-2"} (참가자 ID) JSON. 다음 턴 전에 반영.
 // 진행 중 사용자 메시지: <방>/inbox/ 에 .txt. 다음 턴 전에 반영. (웹 UI가 이 파일들을 쓴다)
-// 종료: 참가자가 [제안]으로 결론 문안을 내면 번호가 붙고, 현재 참가자 전원이 최신 제안에 [찬성 N]하면 합의.
+// 의장이 있으면: 토론자가 말할 때마다 의장이 다음 발언자·논점 경고·끝낼지를 정하고, 끝낼 때 결론을 쓴다 (투표 없음).
+//       --max-rounds는 의장이 끝내지 않을 때의 안전장치다. 닿으면 의장에게 결론을 쓰게 한다.
+// 종료(의장 없음): 참가자가 [제안]으로 결론 문안을 내면 번호가 붙고, 현재 참가자 전원이 최신 제안에 [찬성 N]하면 합의.
 //       아니면 --max-rounds 에서 멈추고 마지막 제안과 찬반 상태를 남긴다.
 // 결론 정리: <방>/task.json 에 {"op":"doc"} 이 있으면 사용자 메시지를 다 처리한 뒤 한 명이 결론을 문서로 쓴다.
 //       문서는 작업 폴더의 docs/debate/ 에 저장하고 기록에 kind:'doc' 으로 남긴다.
@@ -33,7 +35,7 @@ import {
 
 // ---------- 인자 ----------
 function parseArgs(argv) {
-  const o = { with: null, first: null, maxRounds: 6, cwd: process.cwd(), timeout: 600, title: null, room: null, text: null, lang: null, solo: false };
+  const o = { with: null, first: null, maxRounds: 6, cwd: process.cwd(), timeout: 600, title: null, room: null, text: null, lang: null, solo: false, chair: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => { const v = argv[++i]; if (v == null || v.startsWith('--')) fail(`${a} 뒤에 값이 필요합니다.`); return v; };
@@ -46,6 +48,7 @@ function parseArgs(argv) {
     else if (a === '--lang') o.lang = next();
     else if (a === '--room') o.room = next();
     else if (a === '--solo') o.solo = true;
+    else if (a === '--chair') o.chair = next();
     else if (a === '-h' || a === '--help') { usage(); process.exit(0); }
     else if (a.startsWith('--')) { console.error(`알 수 없는 옵션: ${a}`); usage(); process.exit(2); }
     else o.text = o.text == null ? a : `${o.text} ${a}`;
@@ -64,6 +67,7 @@ function usage() {
 새 방 옵션:
   --with a,b         참가자 (기본 claude,codex). 모델 지정: claude:opus,codex:gpt-5.1. 같은 CLI를 여러 번 넣어도 된다 (claude:opus,claude:sonnet)
   --solo             1:1 작업 방 (--with 에 하나만, 기본 claude). 작업 폴더의 파일을 고친다
+  --chair CLI        의장 (예: claude, claude:opus). 토론하지 않고 진행만 한다: 다음 발언자, 논점 경고, 끝낼 때와 결론. 없으면 찬반 투표로 끝낸다
   --first ID         먼저 말할 참가자 ID (기본: --with 의 첫 번째. 같은 CLI 두 번째부터는 claude-2 식)
   --max-rounds N     메시지 하나당 최대 라운드 수 (기본 6). 1라운드 = 모두가 한 번씩 말하기
   --cwd DIR          참가자가 파일을 읽을 작업 폴더 (기본: 현재 폴더)
@@ -76,6 +80,22 @@ function usage() {
 }
 
 // ---------- 프롬프트 ----------
+// 의장 없는 토론: 참가자가 결론을 제안하고 찬반으로 끝낸다
+const VOTE_RULES = `- 발언 맨 끝에 아래 형식의 JSON 블록을 반드시 붙이세요. 제안과 찬반은 이 블록으로만 판단합니다.
+
+  \`\`\`json
+  {"proposal": null, "vote": null}
+  \`\`\`
+  - proposal: 결론을 낼 때가 됐다고 보면 합의 결론 문안(문자열). 문안을 고칠 때도 고친 전체 문안을 적습니다. 설득만 할 때는 null.
+  - vote: 현재 제안에 동의하면 "찬성", 동의하지 않으면 "반대", 아직 표시하지 않으려면 null. 찬반은 항상 현재 제안에 대한 것입니다. 이유는 본문에 쓰세요.
+- 새 제안이 나오면 이전 찬반은 모두 초기화됩니다.
+- 제안한 사람도 자동으로 찬성 처리되지 않습니다. 다른 참가자의 찬성 이유를 읽고, 서로 같은 내용에 동의한 게 맞으면 자기 차례에 찬성하세요. 이상하면 반대하거나 문안을 고치세요.
+- 현재 참가자 전원이 현재 제안에 찬성하면 토론이 끝납니다. 진심으로 동의하지 않으면 찬성하지 마세요.
+- 매 차례 [제안 현황]으로 현재 제안 문안과 찬반 상태를 알려드립니다.`;
+// 의장이 있는 토론: 의장이 진행하고 끝내며 결론을 쓴다. 토론자는 JSON 블록을 붙이지 않는다
+const CHAIR_RULES = `- 이 토론은 [의장]이 진행합니다. 의장은 의견을 내지 않고, 다음에 누가 말할지, 논점에서 벗어났는지, 언제 끝낼지를 정하고 결론을 씁니다.
+- [의장]의 경고나 요청이 있으면 그에 맞춰 답하세요. 의장이 짚은 쟁점에 집중하세요.
+- 제안이나 찬반 JSON 블록은 붙이지 마세요. 합의됐다고 보면 본문에 "합의: …"로 한 줄 적으면 의장이 참고합니다.`;
 function briefing(me, others, joinedLate, lang) {
   const files = me.isolated
     ? '- 당신은 격리돼 있어 파일을 읽을 수 없습니다. 다른 참가자가 대화에 인용한 내용과 자기 지식만으로 말하고, 확인하지 못한 사실은 확인하지 못했다고 밝히세요.\n'
@@ -89,18 +109,9 @@ function briefing(me, others, joinedLate, lang) {
 규칙:
 - 자기 입장을 근거와 함께 밝히고, 다른 참가자의 최신 발언에 직접 답하세요. 상대가 맞으면 인정하세요.
 ${lang === 'compact' ? '' : '- 구체적이고 간결하게 (300단어 이내). 새 정보가 없으면 같은 말을 반복하지 마세요.\n'}${files}- 파일을 수정하지 마세요. 토론만 합니다.
-- 발언 맨 끝에 아래 형식의 JSON 블록을 반드시 붙이세요. 제안과 찬반은 이 블록으로만 판단합니다.
-  \`\`\`json
-  {"proposal": null, "vote": null}
-  \`\`\`
-  - proposal: 결론을 낼 때가 됐다고 보면 합의 결론 문안(문자열). 문안을 고칠 때도 고친 전체 문안을 적습니다. 설득만 할 때는 null.
-  - vote: 현재 제안에 동의하면 "찬성", 동의하지 않으면 "반대", 아직 표시하지 않으려면 null. 찬반은 항상 현재 제안에 대한 것입니다. 이유는 본문에 쓰세요.
-- 새 제안이 나오면 이전 찬반은 모두 초기화됩니다.
-- 제안한 사람도 자동으로 찬성 처리되지 않습니다. 다른 참가자의 찬성 이유를 읽고, 서로 같은 내용에 동의한 게 맞으면 자기 차례에 찬성하세요. 이상하면 반대하거나 문안을 고치세요.
-- 현재 참가자 전원이 현재 제안에 찬성하면 토론이 끝납니다. 진심으로 동의하지 않으면 찬성하지 마세요.
-- 매 차례 [제안 현황]으로 현재 제안 문안과 찬반 상태를 알려드립니다.
-${lang === 'compact' ? COMPACT_RULES
-  : lang === 'en' ? '- 토론 본문은 영어로 쓰세요. 단, JSON의 proposal 문안은 사용자 메시지가 쓰인 언어로 쓰세요. 사용자에게 결론으로 보이는 글입니다.'
+${state.chair ? CHAIR_RULES : VOTE_RULES}
+${lang === 'compact' ? (state.chair ? COMPACT_RULES.split('\n- 단,')[0] : COMPACT_RULES)
+  : lang === 'en' ? (state.chair ? '- 토론 본문은 영어로 쓰세요. 결론은 의장이 사용자 언어로 씁니다.' : '- 토론 본문은 영어로 쓰세요. 단, JSON의 proposal 문안은 사용자 메시지가 쓰인 언어로 쓰세요. 사용자에게 결론으로 보이는 글입니다.')
   : '- 사용자 메시지가 쓰인 언어로 답하세요.'}`;
 }
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
@@ -134,7 +145,7 @@ if (o.room) {
 } else {
   const title = o.title ?? o.text.split('\n')[0].slice(0, 30);
   dir = join(ROOT, newRoomId(title));
-  try { createRoom(dir, { title, cwd: o.cwd, maxRounds: o.maxRounds, first: o.first, timeout: o.timeout, with: o.with, lang: o.lang, mode: o.solo ? 'solo' : 'debate' }); }
+  try { createRoom(dir, { title, cwd: o.cwd, maxRounds: o.maxRounds, first: o.first, timeout: o.timeout, with: o.with, lang: o.lang, mode: o.solo ? 'solo' : 'debate', chair: o.chair && o.chair !== 'none' ? o.chair : null }); }
   catch (e) { console.error(e.message); process.exit(2); }
   console.log(`방: ${dir}`);
 }
@@ -178,6 +189,7 @@ const FORMAT_HINT = state.lang === 'compact'
   ? '(압축 메모로 쓰고, 발언 맨 끝에 {"proposal", "vote"} JSON 블록을 붙이세요. proposal 문안만 온전한 문장으로.)'
   : '(발언 맨 끝에 {"proposal", "vote"} JSON 블록을 붙이세요.)';
 function statusBlock() {
+  if (state.chair) return '(제안·찬반 JSON 블록은 붙이지 마세요. 진행은 의장이 합니다.)';
   if (!state.proposal) return `[제안 현황]\n아직 제안이 없습니다.\n${FORMAT_HINT}`;
   return `[제안 현황]\n현재 제안: ${state.proposal.name} (${label(state.proposal.by)})\n${state.proposal.text}\n\n${tallyLine()}\n${FORMAT_HINT}`;
 }
@@ -201,6 +213,7 @@ function escapeNewlinesInStrings(src) {
 }
 // 판단 정보를 반영하고, 기록용 메모를 돌려준다
 function tally(me, meta, bad) {
+  if (state.chair) return null; // 의장이 있으면 투표하지 않는다
   if (bad) return '형식 오류 · 집계 안 됨';
   if (!meta) return null;
   const text = typeof meta.proposal === 'string' ? meta.proposal.trim() : '';
@@ -314,6 +327,62 @@ async function speak(me, others) {
   }
 }
 
+// ---------- 의장 ----------
+// 토론자가 말할 때마다 한 번 부른다. 의장은 의견 없이 진행만 하고 JSON 블록 하나로 답한다.
+// 의장 세션은 토론자와 따로라서, 처음엔 브리핑과 전체 대화, 그다음부터는 지난번 이후 기록만 받는다
+const chairAdapter = state.chair && getAdapter(state.chair.cli);
+const chairBriefing = () => `당신은 이 대화방의 "의장"입니다. 참가자: ${members.map(m => `"${m.label}"`).join(', ')}. 사용자가 [사용자] 메시지로 주제를 던지면 참가자들이 토론합니다.
+당신은 토론하지 않습니다. 의견을 내거나 편들지 말고 진행만 합니다. 파일을 수정하지 마세요.
+매번 방금 나온 발언을 읽고 아래 JSON 블록 하나로만 답하세요. 다른 글은 쓰지 마세요.
+\`\`\`json
+{"warn": null, "next": null, "end": false, "conclusion": null, "worker": null}
+\`\`\`
+- warn: 방금 발언이 가장 최근 [사용자] 메시지의 논점에서 벗어났거나 근거 없이 같은 말을 되풀이하면, 누구에게 무엇으로 돌아가라는 경고 한두 문장. 괜찮으면 null. 사소한 것까지 경고하지 마세요.
+- next: 다음에 말할 참가자 이름. 방금 반박·질문을 받은 사람이나 아직 말하지 않은 사람을 고르세요. 정해진 순서대로면 null.
+- end: 쟁점이 정리됐거나(합의) 더 말해도 새 정보가 없으면 true. 모든 참가자가 한 번 이상 말하기 전에는, 그리고 사용자가 새로 물은 것에 아직 답이 없으면 끝내지 마세요.
+- conclusion: end가 true일 때 사용자에게 보일 결론. 사용자 메시지가 쓰인 언어로, 합의한 내용과 근거, 갈린 점이 있으면 무엇이 왜 갈렸는지까지 온전한 문장으로.
+- worker: end가 true일 때, 결론대로 작업한다면 맡기 좋은 참가자 이름. 없으면 null.
+- 경고·결론은 사용자 메시지가 쓰인 언어로 쓰세요.`;
+// → { warn, next(참가자), end, conclusion, worker(참가자) } | null(실패: 이번엔 의장 없이 순서대로)
+async function chairTurn(force = false) {
+  const c = state.chair;
+  const since = c.sessionId ? history.slice(c.seen ?? 0) : history;
+  const ask = force ? '[진행 요청] 최대 라운드에 닿았습니다. 이번에는 반드시 end를 true로 하고 conclusion을 쓰세요.'
+    : `[진행 요청] 다음 진행을 JSON 블록으로만 답하세요. 현재 참가자: ${members.map(m => m.label).join(', ')}`;
+  const prompt = `${c.sessionId ? '' : `${chairBriefing()}\n\n지금까지의 대화:\n\n`}${since.map(fmtEntry).join('\n\n')}\n\n${ask}`;
+  state.speaking = 'chair'; save();
+  const t0 = Date.now();
+  try {
+    const res = await chairAdapter.turn({ prompt, sessionId: c.sessionId, cwd: state.cwd, model: c.model, timeoutMs: state.timeout * 1000 });
+    c.sessionId = res.sessionId; c.seen = history.length;
+    const { meta } = parseReply(res.text ?? '');
+    const find = name => typeof name === 'string' && members.find(m => m.label === name.trim() || m.id === name.trim());
+    // 모두 한 번 이상 말했고 쌓인 사용자 메시지가 없을 때만 끝낼 수 있다 (최대 라운드에서는 무조건 끝낸다)
+    const spoke = new Set(history.slice(history.findLastIndex(e => e.kind === 'user')).filter(e => e.kind === 'ai').map(e => e.id));
+    const canEnd = force || (!hasInbox(dir) && members.every(m => spoke.has(m.id)));
+    const r = {
+      warn: typeof meta?.warn === 'string' && meta.warn.trim() ? meta.warn.trim() : null,
+      next: find(meta?.next) || null,
+      end: canEnd && meta?.end === true && typeof meta.conclusion === 'string' && !!meta.conclusion.trim(),
+      conclusion: typeof meta?.conclusion === 'string' ? meta.conclusion.trim() : null,
+      worker: find(meta?.worker) || null,
+    };
+    // 의장의 판단도 기록에 남긴다 (토론자가 경고·지목을 읽고, 화면에는 작게 보인다). 쓴 토큰도 여기에 붙는다
+    const text = r.end ? '쟁점이 정리돼 토론을 마칩니다.' : [r.warn && `⚠️ ${r.warn}`, r.next && `다음은 ${r.next.label} 님.`].filter(Boolean).join(' ') || '계속합니다.';
+    add({ kind: 'chair', id: 'chair', label: '의장', warn: r.warn, next: r.next?.id ?? null, text, took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
+    return r;
+  } catch (e) {
+    if (aborted) throw e;
+    add({ kind: 'system', event: 'chair-fail', text: `의장이 응답하지 못해 이번엔 순서대로 진행합니다. (${e.message.slice(0, 200)})` });
+    return null;
+  } finally { state.speaking = null; save(); }
+}
+// 의장이 끝내면: 결론을 제안 자리에 넣어 둔다 (결론 표시·정리 문서·작업 담당이 그대로 쓴다)
+function chairConclude(r) {
+  state.proposal = { id: 1, name: '의장 결론', by: (r.worker ?? members[0]).id, text: r.conclusion, chair: true };
+  endRound('consensus');
+}
+
 // ---------- 루프 ----------
 // 받은 메시지마다 토론 하나: 합의하거나 최대 라운드에 닿을 때까지 이어가고 대기 상태로 돌아간다.
 function control(onLeave) {
@@ -422,7 +491,7 @@ ${end.proposal.text}
 }
 
 function endRound(status, extra = '') {
-  const text = status === 'consensus' ? `합의 도달 (${state.proposal.name})`
+  const text = status === 'consensus' ? (state.proposal.chair ? '의장이 토론을 마치고 결론을 냈습니다' : `합의 도달 (${state.proposal.name})`)
     : status === 'max-rounds' ? '최대 라운드 도달. 합의 없이 멈춤'
     : status === 'aborted' ? '중단됨'
     : `오류: ${extra}`;
@@ -467,6 +536,12 @@ try {
       if (lapTurns >= members.length) { rounds++; lapTurns = 0; }
       // 최대 라운드에 닿았어도 나머지 전원이 찬성하고 제안자 표만 남았으면 제안자에게 한 번 더 차례를 준다
       // (제안한 차례의 찬성은 세지 않아서, 다들 동의했는데 표 하나 때문에 합의 못 함으로 끝나지 않게)
+      if (rounds >= maxRounds && state.chair) {
+        // 의장이 끝내지 않았으면 결론을 쓰게 한다. 그것도 안 되면 합의 없이 멈춘다
+        const r = await chairTurn(true);
+        if (r?.end) chairConclude(r); else endRound('max-rounds');
+        break;
+      }
       if (rounds >= maxRounds) {
         const p = state.proposal && members.find(m => m.id === state.proposal.by);
         const onlyProposer = p && !state.votes[p.id] && members.every(m => m === p || state.votes[m.id] === 'agree');
@@ -511,6 +586,14 @@ try {
       add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text, proposal: proposed, vote, took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
       state.speaking = null; save();
 
+      if (state.chair) {
+        // 의장 차례: 끝낼지, 다음은 누구인지. 사용자 메시지가 쌓였으면 끝내지 않고 반영하러 계속한다
+        const r = await chairTurn();
+        if (aborted) break;
+        if (r?.end) { chairConclude(r); break; }
+        if (r?.next && r.next !== me) nextIdx = members.indexOf(r.next);
+        continue;
+      }
       // 현재 참가자 전원이 최신 제안에 찬성하면 합의. 그사이 사용자 메시지가 왔으면 반영하러 계속한다
       if (allAgree() && !hasInbox(dir)) { endRound('consensus'); break; }
     }
