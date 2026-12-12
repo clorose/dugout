@@ -92,3 +92,20 @@ test('세 출처를 합친다: 같은 세션은 답장할 수 있는 쪽 하나�
   // Orca가 꺼져 있으면 Orca 안의 Claude도 보기만으로 보인다
   assert.ok(mergeSessions({ orca: null, panes: [], claude, table, now }).some(x => x.id === 'cc:s-orca'));
 });
+
+test('안 본 답: 처음 보는 세션은 본 것으로, 그 뒤에 끝난 답만 답 기다림', async () => {
+  const { markUnseen, markSessionSeen } = await import('../lib/live.mjs');
+  const now = 1_000_000;
+  // 처음 봄: 이미 끝나 있던 세션도 본 것으로 친다, 일하는 중인 세션도 지금 본 것
+  let r = markUnseen([{ id: 'a', status: 'idle', reply: { ts: now - 5000 } }, { id: 'b', status: 'working', since: now - 100 }], {}, now);
+  assert.deepEqual(r.list.map(x => x.unseen), [false, false]);
+  assert.ok(r.changed);
+  // b가 끝났다 → 답 기다림. 닫힌 세션(c)은 표에서 빠진다
+  r = markUnseen([{ id: 'a', status: 'idle', reply: { ts: now - 5000 } }, { id: 'b', status: 'idle', since: now + 3000 }], { ...r.seen, c: 1 }, now + 4000);
+  assert.deepEqual(r.list.map(x => x.unseen), [false, true]);
+  assert.deepEqual(Object.keys(r.seen).sort(), ['a', 'b']);
+  // 열어 보면 내려간다
+  markSessionSeen('b', now + 5000);
+  const saved = JSON.parse(readFileSync(join(process.env.DUGOUT_ROOT, 'sessions-seen.json'), 'utf8'));
+  assert.equal(markUnseen([{ id: 'b', status: 'idle', since: now + 3000 }], saved, now + 6000).list[0].unseen, false);
+});

@@ -600,7 +600,7 @@
 <div id="main">
   <section id="emptyView">
     <div><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 13h5l1.5 3h3l1.5-3h5"/><path d="M5.5 6h13L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg></div>
-    <b>목록에서 하나를 고르세요</b>채널을 고르면 대화 전체가, Orca 채팅을 고르면 마지막 답과 답장 칸이 여기에 열립니다.
+    <b>목록에서 하나를 고르세요</b>채널을 고르면 대화 전체가, 열린 세션을 고르면 마지막 답과 답장 칸이 여기에 열립니다.
     <div class="keys"><span><kbd>⌘K</kbd> 새 지시</span><span><kbd>/</kbd> 찾기</span><span><kbd>J</kbd><kbd>K</kbd> 위아래</span></div></div>
   </section>
 
@@ -945,7 +945,7 @@ const whereOf = x => x.source === 'tmux' ? `tmux · ${AGENT_LABEL[x.agent] ?? x.
 function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
   const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? `${dur(x.since)}째` : '일하는 중') : x.since ? ago(x.since) : '';
-  return `<div class="dr ${x.status === 'working' ? 'working' : 'idle'} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0"><span class="dot"></span>
+  return `<div class="dr ${x.status === 'working' ? 'working' : x.unseen ? 'waiting' : 'idle'} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0"><span class="dot"></span>
     <div class="l0">${x.projectName ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${esc(whereOf(x))}</span><span class="tm">${esc(tm)}</span></div>
     <div class="tt">${esc(x.title ?? '제목 없음')}</div>
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
@@ -953,8 +953,11 @@ function sessionRow(x) {
 const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : '터미널'))].join(' · ');
 
 // 처음 고를 목록: 손댈 것이 있는 첫 칸, 없으면 Claude Code, 그것도 없으면 최근
-const firstFilter = d => ['waiting', 'merge', 'working'].find(k => d[k].length) ?? (d.sessions?.length ? 'agents' : 'recent');
-const listOf = (d, k) => k === 'agents' ? (d.sessions ?? []) : d[k] ?? [];
+const firstFilter = d => ['waiting', 'merge', 'working'].find(k => listOf(d, k).length) ?? (d.sessions?.length ? 'agents' : 'recent');
+// 답 기다림 = 안 본 답이 있는 방 + 안 본 답이 있는 열린 세션 (최근 순)
+const unseenSessions = d => (d.sessions ?? []).filter(x => x.unseen);
+const listOf = (d, k) => k === 'agents' ? (d.sessions ?? []) : k === 'waiting' ? [...d.waiting, ...unseenSessions(d)].sort((a, b) => (b.source ? b.reply?.ts ?? b.since : b.mtime) - (a.source ? a.reply?.ts ?? a.since : a.mtime)) : d[k] ?? [];
+const rowOf = x => x.source ? sessionRow(x) : dashRow(x);
 const rooms = d => [...d.waiting, ...d.merge, ...d.working, ...d.recent];
 function projectsOf(d) {
   const n = {};
@@ -980,17 +983,17 @@ function renderDash() {
   let html, n;
   if (PROJECT) {
     // 프로젝트: 그 프로젝트의 방과 Claude Code를 상태별로
-    const secs = [...['waiting', 'merge', 'working', 'recent'].map(k => [k, d[k].filter(r => r.projectName === PROJECT)]), ['agents', (d.sessions ?? []).filter(x => x.projectName === PROJECT)]].filter(([, l]) => l.length);
+    const secs = [...['waiting', 'merge', 'working', 'recent'].map(k => [k, listOf(d, k).filter(r => r.projectName === PROJECT)]), ['agents', (d.sessions ?? []).filter(x => x.projectName === PROJECT && !x.unseen)]].filter(([, l]) => l.length);
     n = secs.reduce((a, [, l]) => a + l.length, 0);
     setHead(PROJECT, n);
-    html = secs.map(([k, l]) => `<section class="dsec"><h3><span class="dot ${k}"></span>${FILTERS.find(f => f[0] === k)[1]} · ${l.length}</h3>${l.map(k === 'agents' ? sessionRow : dashRow).join('')}</section>`).join('');
+    html = secs.map(([k, l]) => `<section class="dsec"><h3><span class="dot ${k}"></span>${FILTERS.find(f => f[0] === k)[1]} · ${l.length}</h3>${l.map(rowOf).join('')}</section>`).join('');
   } else {
     const l = listOf(d, FILTER);
     n = l.length;
     setHead(FILTERS.find(f => f[0] === FILTER)[1], n, FILTER === 'agents' ? sourcesWord(l) : FILTER === 'recent' ? '나머지는 찾기로' : '');
-    html = l.map(FILTER === 'agents' ? sessionRow : dashRow).join('');
+    html = l.map(rowOf).join('');
   }
-  const empty = FILTER === 'waiting' ? ['답을 기다리는 채널이 없습니다', 'AI가 답하면 여기에 올라옵니다.'] : FILTER === 'merge' ? ['머지할 작업이 없습니다', '1:1 작업이 끝나 바뀐 파일이 남으면 여기에 올라옵니다.']
+  const empty = FILTER === 'waiting' ? ['답을 기다리는 곳이 없습니다', '채널이나 열린 세션에서 AI가 답하면 여기에 올라옵니다.'] : FILTER === 'merge' ? ['머지할 작업이 없습니다', '1:1 작업이 끝나 바뀐 파일이 남으면 여기에 올라옵니다.']
     : FILTER === 'working' ? ['일하는 AI가 없습니다', '새 지시나 새 채널로 일을 시켜 보세요.']
     : FILTER === 'agents' ? ['열린 세션이 없습니다', '새 채널에서 "터미널 세션"을 고르면 tmux로 띄울 수 있습니다. Orca나 터미널에서 켠 Claude Code도 여기에 보입니다.'] : ['비어 있습니다', '지난 채널은 위에서 찾으세요.'];
   const list = $('#dashList'), top = $('#dashBody').scrollTop;
@@ -1112,7 +1115,10 @@ async function refresh() {
   // 채널 화면 위쪽의 머지 · 버리기 (머지 대기일 때만)
   if (current) renderRoomActs();
   // 열어 둔 tmux 세션은 화면을 따라 그린다 (쓰던 답장은 그대로)
-  if (currentAgent?.startsWith('tmux:') && !$('#agentView').hidden) loadAgent(currentAgent, true);
+  if (currentAgent && !$('#agentView').hidden) {
+    if (currentAgent.startsWith('tmux:')) loadAgent(currentAgent, true);
+    else if (DASHDATA?.sessions?.find(x => x.id === currentAgent)?.unseen) loadAgent(currentAgent, true); // 열어 둔 동안 새 답이 오면 그 답을 보여 주고 본 것으로
+  }
 }
 const refreshList = refresh;
 
@@ -1186,6 +1192,7 @@ async function openAgent(id) {
   const ta = $('#agentIn'); ta.value = AGENT_DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? '답장 · Enter로 보내기' : '보기만 됩니다'; syncAgent();
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
   await loadAgent(id, false);
+  if (x?.unseen) refresh(); // 열면 본 것이 된다 (답 기다림에서 내려간다)
   if (can && matchMedia('(min-width:721px)').matches) ta.focus();
 }
 // 열린 세션 하나를 다시 읽는다. quiet = 5초마다 새로 그릴 때 (스크롤 위치를 지킨다)

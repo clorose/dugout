@@ -19,7 +19,7 @@ import { roomCommand } from '../lib/engine.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
-import { liveSessions, sessionDetail, sendToSession, keyToSession, closeSession, CLIS } from '../lib/live.mjs';
+import { liveSessions, sessionDetail, sendToSession, keyToSession, closeSession, markSessionSeen, CLIS } from '../lib/live.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
@@ -124,7 +124,12 @@ async function listModels(ad) {
 // 그 명령이 PATH에 있는지 (띄울 수 있는 CLI만 보여 준다)
 const onPath = cmd => new Promise(r => execFile('/bin/sh', ['-c', `command -v ${cmd}`], err => r(!err)));
 // ---------- 라우팅 ----------
-const server = http.createServer(async (req, res) => {
+// 요청 하나에서 난 예외로 서버 전체가 꺼지지 않게 한다 (잘못 인코딩된 주소 등)
+const server = http.createServer((req, res) => handle(req, res).catch(e => {
+  console.error(e);
+  if (!res.headersSent) json(res, 400, { error: '요청을 처리하지 못했습니다.' }); else res.end();
+}));
+async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
 
@@ -147,12 +152,16 @@ const server = http.createServer(async (req, res) => {
     try { return json(res, 201, await startSession({ cli: b.cli, cwd: checkCwd(b.cwd ?? ''), text: b.text })); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 세션 하나: 마지막 답 전문(GET), 답장(message), 선택 창 키(keys, tmux만), 닫기(close, tmux만)
-  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|keys|close))?$/);
+  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|keys|close|seen))?$/);
   if (sm) {
-    const id = decodeURIComponent(sm[1]), act = sm[2];
+    // tmux 칸 id에 %가 있어서, 인코딩 안 하고 보낸 주소(tmux:%0)도 그대로 받는다 (잘못된 인코딩으로 서버가 죽지 않게)
+    let id = sm[1]; try { id = decodeURIComponent(id); } catch {}
+    const act = sm[2];
     try {
-      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); return d ? json(res, 200, d) : json(res, 404, { error: '그 세션을 찾지 못했습니다. 닫혔을 수 있습니다.' }); }
-      if (req.method === 'POST' && act === 'message') return json(res, 200, await sendToSession(id, (await readBody(req)).text));
+      // 열어 보면 본 것이다 (답 기다림에서 내려간다). 열어 둔 동안은 화면이 seen으로 계속 알린다
+      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); if (d) markSessionSeen(id); return d ? json(res, 200, d) : json(res, 404, { error: '그 세션을 찾지 못했습니다. 닫혔을 수 있습니다.' }); }
+      if (req.method === 'POST' && act === 'seen') { markSessionSeen(id); return json(res, 200, { ok: true }); }
+      if (req.method === 'POST' && act === 'message') { const r = await sendToSession(id, (await readBody(req)).text); markSessionSeen(id); return json(res, 200, r); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
       if (req.method === 'POST' && act === 'close') return json(res, 200, await closeSession(id));
     } catch (e) { return json(res, 400, { error: e.message }); }
@@ -330,6 +339,6 @@ const server = http.createServer(async (req, res) => {
     }
   }
   json(res, 404, { error: 'not found' });
-});
+}
 
 server.listen(PORT, '127.0.0.1', () => console.log(`dugout UI: http://localhost:${PORT}`));
