@@ -70,7 +70,7 @@ const saveFolder = (channel, value) => writeFileSync(FOLDERS, JSON.stringify({ .
 // 이름이 같은 프로젝트 폴더 (번호 폴더, 홈 아래 git 저장소, 전에 쓴 작업 폴더 중에서)
 const recentFolders = () => readdirSync(ROOT).map(id => loadState(join(ROOT, id))?.cwd).filter(c => c && !c.startsWith(ROOT + '/'));
 const byFolderName = name => projectFolders(recentFolders()).filter(p => norm(p.split('/').pop()) === norm(name));
-const NOT_FOUND = '`!폴더 경로`(예: `!폴더 ~/20_Dev/wizord`)나 `!폴더 폴더이름`으로 지정해 주세요. 폴더 없이 토론하려면 `!폴더 없음`.';
+const NOT_FOUND = '`!폴더 경로`(예: `!폴더 ~/code/my-app`)나 `!폴더 폴더이름`으로 지정해 주세요. 폴더 없이 토론하려면 `!폴더 없음`.';
 // → { cwd } | { error } | null (못 찾음)
 function folderFor(channel, id) {
   const saved = savedFolder(id);
