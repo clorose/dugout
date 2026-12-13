@@ -437,10 +437,11 @@
   .fl[aria-current="true"] { background:var(--soft); color:var(--text); box-shadow:inset 0 0 0 1px var(--line); }
   .fl .tx { line-height:1.4; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .fl .dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--muted); }
-  .dot.waiting { background:var(--red); } .dot.merge { background:var(--accent); } .dot.working { background:var(--amber); } .dot.agents, .dot.servers { background:var(--green); }
+  .dot.waiting { background:var(--red); } .dot.merge { background:var(--accent); } .dot.working { background:var(--amber); }
   .dot.recent { background:transparent; box-shadow:inset 0 0 0 1.5px var(--muted); }
   .fl .pj { flex:none; display:inline-grid; place-items:center; width:18px; height:18px; border-radius:5px; background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); font:600 10px/1 var(--sans); color:var(--tx-2); text-transform:uppercase; }
   .fl .c { margin-left:auto; font:500 12px/1 var(--sans); color:var(--muted); font-variant-numeric:tabular-nums; }
+  .fl.hot .c { color:var(--red); font-weight:700; }
   .fl .c.nb { display:inline-grid; place-items:center; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--red); color:var(--bg); font-weight:700; font-size:11px; }
   .fl.zero { color:var(--muted); }
   .side-foot { margin-top:auto; padding-top:16px; }
@@ -478,7 +479,6 @@
   .dr > .dot { position:absolute; left:12px; top:16px; width:8px; height:8px; border-radius:50%; background:var(--muted); }
   .dr.waiting > .dot { background:var(--red); } .dr.merge > .dot { background:var(--accent); }
   .dr.working > .dot { background:var(--amber); animation:pulse 1.8s ease-out infinite; }
-  .dr.idle > .dot { background:var(--green); }
   .dr.done > .dot, .dr.new > .dot { background:transparent; box-shadow:inset 0 0 0 1.5px var(--muted); }
   @keyframes pulse { 0% { box-shadow:0 0 0 0 var(--amber-line); } 100% { box-shadow:0 0 0 6px transparent; } }
   @media (prefers-reduced-motion:reduce) { .dr.working > .dot { animation:none; } }
@@ -499,8 +499,6 @@
   .dr .aerr:empty { display:none; }
   .dmore { margin:10px 8px 0; }
   /* 레포의 서버 줄. 대화 줄과 같은 모양이고, 주소와 켜기/끄기가 붙는다 */
-  .dr.srv > .dot { background:transparent; box-shadow:inset 0 0 0 1.5px var(--muted); }
-  .dr.srv.on > .dot { background:var(--green); box-shadow:none; }
   .dr.srv .ad { margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:13px/1.5 var(--mono); color:var(--text); }
   .dr.srv.idle .ad { font-family:var(--sans); color:var(--muted); }
   #srvView { flex:1; display:flex; flex-direction:column; min-width:0; }
@@ -520,9 +518,11 @@
   #srvErr { font-size:12.5px; color:var(--red); padding:4px 2px 0; white-space:pre-wrap; overflow-wrap:anywhere; max-height:120px; overflow:auto; }
   #srvErr.ok { color:var(--muted); }
   #srvErr:empty { display:none; }
-  .dsec > h3 .dot.srv { background:var(--green); }
   .fh { margin:14px 8px 4px; font:600 12px/1.4 var(--sans); color:var(--muted); }
-  .fl .up { width:6px; height:6px; border-radius:50%; background:var(--green); flex:none; }
+  .fl .up { flex:none; display:grid; color:var(--green); } .fl .up .ki { width:13px; height:13px; }
+  .ki { flex:none; width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; color:var(--muted); }
+  .fl .ki { margin:0 -3.5px; } .fl .up .ki { margin:0; color:inherit; } .ki.on { color:var(--green); }
+  .dr > .ki { position:absolute; left:9px; top:13px; }
   .dempty { margin:56px auto 0; max-width:300px; text-align:center; color:var(--muted); font-size:13px; }
   .dempty .ico { width:40px; height:40px; margin:0 auto 12px; border-radius:10px; display:grid; place-items:center; background:var(--soft); color:var(--muted); }
   .dempty .ico svg { width:20px; height:20px; }
@@ -994,6 +994,8 @@ function applyView(view) {
 // ---------- 왼쪽 메뉴 · 목록 ----------
 // 서버가 주는 건 손댈 방(답 기다림 · 머지 대기 · 일하는 중), 최근 방 몇 개, 열려 있는 Claude Code뿐이다. 나머지는 검색으로 찾는다
 const ICON = {
+  chat: '<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>',
+  plug: on => `<svg class="ki ${on ? 'on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>`,
   done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   merge: '<svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 3.5 5 10 5"/></svg>',
   trash: '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4.5h4V7M6 7l1 13h10l1-13"/></svg>',
@@ -1004,7 +1006,9 @@ let DASHDATA = null;
 let FILTER = null, PROJECT = null, picked = false;
 // 오른쪽에 열린 것: 채널이면 current(방 ID), Orca 채팅이면 currentAgent
 let currentAgent = null;
-const FILTERS = [['waiting', '답 기다림'], ['merge', '머지 대기'], ['working', '일하는 중'], ['agents', '열린 세션'], ['servers', '켜진 서버'], ['recent', '최근']];
+// 색 점은 상태(답 기다림·일하는 중), 아이콘은 종류(말풍선 = 세션, 플러그 = 서버)
+const markOf = (k, on) => k === 'agents' ? ICON.chat : k === 'servers' ? ICON.plug(on) : `<span class="dot ${k}"></span>`;
+const FILTERS = [['waiting', '답 기다림'], ['working', '일하는 중'], ['agents', '열린 세션'], ['servers', '켜진 서버'], ['recent', '최근']];
 const STATUS_WORD = { waiting: '답 기다림', merge: '머지 대기', working: '일하는 중', done: '끝남', new: '새 채널' };
 const modeWord = r => r.mode === 'solo' ? '1:1 작업' : '토론';
 const membersWord = r => (r.members ?? []).map(m => m.label).join(' · ');
@@ -1028,7 +1032,7 @@ const whereOf = x => x.source === 'tmux' ? `tmux · ${AGENT_LABEL[x.agent] ?? x.
 function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
   const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? `${dur(x.since)}째` : '일하는 중') : x.since ? ago(x.since) : '';
-  return `<div class="dr ${x.status === 'working' ? 'working' : x.unseen ? 'waiting' : 'idle'} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0"><span class="dot"></span>
+  return `<div class="dr ${x.status === 'working' ? 'working' : x.unseen ? 'waiting' : 'idle'} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${x.status === 'working' || x.unseen ? '<span class="dot"></span>' : ICON.chat}
     <div class="l0">${x.projectName ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${esc(whereOf(x))}</span><span class="tm">${esc(tm)}</span></div>
     <div class="tt">${esc(x.title ?? '제목 없음')}</div>
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
@@ -1036,10 +1040,12 @@ function sessionRow(x) {
 const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : '터미널'))].join(' · ');
 
 // 처음 고를 목록: 손댈 것이 있는 첫 칸, 없으면 Claude Code, 그것도 없으면 최근
-const firstFilter = d => ['waiting', 'merge', 'working'].find(k => listOf(d, k).length) ?? (d.sessions?.length ? 'agents' : 'recent');
-// 답 기다림 = 안 본 답이 있는 방(머지 대기인 방도) + 안 본 답이 있는 열린 세션 (최근 순)
+const firstFilter = d => ['waiting', 'working'].find(k => listOf(d, k).length) ?? (d.sessions?.length ? 'agents' : 'recent');
+// 답 기다림 = 안 본 답이 있는 방 + 머지 대기인 방 + 안 본 답이 있는 열린 세션 (최근 순)
 const unseenSessions = d => (d.sessions ?? []).filter(x => x.unseen);
 const srvList = () => PROJECT ? SRV.list : DASHDATA?.servers ?? [];
+// 머지 대기인 방은 읽고 나서도 머지하거나 버릴 때까지 답 기다림에 남는다 (needOf). 배지는 안 본 것만 센다 (unseenOf)
+const needOf = d => [...d.waiting, ...d.merge, ...unseenSessions(d)];
 const unseenOf = d => [...d.waiting, ...d.merge.filter(r => r.unseen), ...unseenSessions(d)];
 const timeOf = x => x.source ? x.reply?.ts ?? x.since : x.mtime;
 // 답 기다림에서 연 대화는 본 것이 되어도 오른쪽에 열려 있는 동안 그 자리에 둔다 (누르자마자 줄이 사라지면 무엇을 열었는지 놓친다).
@@ -1057,7 +1063,7 @@ const heldRow = d => {
 };
 function waitingRows(d) {
   const h = heldRow(d), at = x => h && x.id === h.id ? HELD.at : timeOf(x);
-  return [...unseenOf(d).filter(x => x.id !== h?.id), ...(h ? [h] : [])].sort((a, b) => at(b) - at(a));
+  return [...needOf(d).filter(x => x.id !== h?.id), ...(h ? [h] : [])].sort((a, b) => at(b) - at(a));
 }
 const listOf = (d, k) => k === 'agents' ? (d.sessions ?? []) : k === 'waiting' ? waitingRows(d) : k === 'working' ? [...d.working, ...(d.sessions ?? []).filter(x => x.status === 'working')] : d[k] ?? []; // 일하는 중 = 일하는 방 + 일하는 열린 세션
 const badge = n => n ? `<span class="c nb" aria-label="안 본 대화 ${n}개">${n > 99 ? '99+' : n}</span>` : '';
@@ -1086,7 +1092,7 @@ const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 let currentSrv = null;
 const isSrv = s => !!currentSrv && s.project === currentSrv.project && (s.id === currentSrv.id || (!!s.key && s.key === currentSrv.key));
 function serverRow(s) {
-  return `<div class="dr srv ${s.on ? 'on' : 'idle'} ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0"><span class="dot"></span>
+  return `<div class="dr srv ${s.on ? 'on' : 'idle'} ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0">${ICON.plug(s.on)}
     <div class="l0"><span class="pjn">${esc(PROJECT ? s.name : s.project)}</span>${PROJECT || s.name === '서버' ? '' : `·<span>${esc(s.name)}</span>`}${s.on && byWord(s) ? `·<span class="meta">${esc(byWord(s))}</span>` : ''}<span class="tm">${s.on && s.since ? `${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}</span></div>
     <div class="ad">${s.on ? s.ports.map(p => `localhost:${p}`).join(' ') : s.starting ? '켜는 중' : '꺼짐'}</div></div>`;
 }
@@ -1142,11 +1148,11 @@ function renderNav() {
   const d = DASHDATA; if (!d) return;
   // 다시 그려도 키보드로 고른 줄을 놓치지 않게 한다
   const ae = document.activeElement?.closest?.('#side .fl'), back = ae && ['f', 'p'].map(k => ae.dataset[k] != null && `#side [data-${k}="${CSS.escape(ae.dataset[k])}"]`).find(Boolean);
-  $('#filters').innerHTML = FILTERS.map(([k, t]) => { const c = k === 'waiting' ? unseenOf(d).length : listOf(d, k).length;
-    return `<button type="button" class="fl ${c ? '' : 'zero'}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}><span class="dot ${k}"></span><span class="tx">${t}</span>${k === 'waiting' && c ? badge(c) : `<span class="c">${c}</span>`}</button>`; }).join('');
+  $('#filters').innerHTML = FILTERS.map(([k, t]) => { const c = k === 'waiting' ? needOf(d).length : listOf(d, k).length;
+    return `<button type="button" class="fl ${c ? '' : 'zero'} ${k === 'waiting' && c ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}>${markOf(k, c)}<span class="tx">${t}</span><span class="c">${c}</span></button>`; }).join('');
   if (!dragging) { // 끄는 동안 다시 그리면 잡고 있던 줄이 사라진다
     const n = new Map(projectsOf(d)), up = new Set((d.servers ?? []).map(s => s.project)), show = navOrder(d), rest = (MORE ?? []).filter(p => !show.includes(p)), over = rest.length - NAV_ALL;
-    const row = p => `<button type="button" class="fl ${n.has(p) ? '' : 'zero'}" data-p="${esc(p)}" ${PROJECT === p && !searchQ ? 'aria-current="true"' : ''}><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${up.has(p) ? '<span class="up" title="서버가 켜져 있음"></span>' : ''}${badge(n.get(p))}</button>`;
+    const row = p => `<button type="button" class="fl ${n.has(p) ? '' : 'zero'}" data-p="${esc(p)}" ${PROJECT === p && !searchQ ? 'aria-current="true"' : ''}><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${up.has(p) ? `<span class="up" role="img" aria-label="서버가 켜져 있음" title="서버가 켜져 있음">${ICON.plug(true)}</span>` : ''}${badge(n.get(p))}</button>`;
     $('#projHead').hidden = false;
     $('#projects').innerHTML = show.map(row).join('');
     $('#projMore').innerHTML = rest.slice(0, NAV_ALL).map(row).join('') + `<button type="button" class="fl zero" data-morerepos aria-expanded="${!!MORE}"><span class="tx">${MORE ? '접기' : '전체 보기'}</span></button>${over > 0 ? `<div class="nav-h">${over}개 더 있음 · 이름으로 찾기</div>` : ''}`;
@@ -1184,21 +1190,21 @@ function renderDash() {
   let html, n;
   if (PROJECT) {
     // 프로젝트: 그 프로젝트의 방과 Claude Code를 상태별로
-    const unseen = new Set(unseenOf(d).map(x => x.id));
+    const need = new Set(needOf(d).map(x => x.id));
     const wait = new Set(listOf(d, 'waiting').map(x => x.id));
-    const secs = ['waiting', 'merge', 'working', 'recent', 'agents'].map(k => [k, listOf(d, k).filter(x => x.projectName === PROJECT && (k === 'waiting' || !wait.has(x.id)) && !(k === 'agents' && x.status === 'working'))]).filter(([, l]) => l.length);
+    const secs = ['waiting', 'working', 'recent', 'agents'].map(k => [k, listOf(d, k).filter(x => x.projectName === PROJECT && (k === 'waiting' || !wait.has(x.id)) && !(k === 'agents' && x.status === 'working'))]).filter(([, l]) => l.length);
     n = secs.reduce((a, [, l]) => a + l.length, 0);
     setHead(PROJECT, n);
-    html = secs.map(([k, l]) => `<section class="dsec"><h3><span class="dot ${k}"></span>${FILTERS.find(f => f[0] === k)[1]}${(c => c ? ` · ${c}` : '')(k === 'waiting' ? l.filter(x => unseen.has(x.id)).length : l.length)}</h3>${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}</section>`).join('');
+    html = secs.map(([k, l]) => `<section class="dsec"><h3>${markOf(k)}${FILTERS.find(f => f[0] === k)[1]}${(c => c ? ` · ${c}` : '')(k === 'waiting' ? l.filter(x => need.has(x.id)).length : l.length)}</h3>${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}</section>`).join('');
     const sv = SRV.project === PROJECT ? SRV.list : [];
-    if (sv.length) html += `<section class="dsec"><h3><span class="dot ${sv.some(s => s.on) ? 'srv' : 'recent'}"></span>서버 · ${sv.length}</h3>${sv.map(serverRow).join('')}</section>`;
+    if (sv.length) html += `<section class="dsec"><h3>${ICON.plug(sv.some(s => s.on))}서버 · ${sv.length}</h3>${sv.map(serverRow).join('')}</section>`;
   } else {
     const l = listOf(d, FILTER);
-    n = FILTER === 'waiting' ? unseenOf(d).length : l.length;
+    n = FILTER === 'waiting' ? needOf(d).length : l.length;
     setHead(FILTERS.find(f => f[0] === FILTER)[1], n, FILTER === 'agents' ? sourcesWord(l) : FILTER === 'recent' ? '나머지는 찾기로' : '');
     html = l.slice(0, shown).map(rowOf).join('') + moreBtn(l);
   }
-  const empty = PROJECT ? SRV.project === PROJECT ? ['아직 아무것도 없습니다', '이 레포에는 열린 대화도, 찾은 서버도 없습니다.'] : ['불러오는 중', ''] : FILTER === 'waiting' ? ['답을 기다리는 곳이 없습니다', '채널이나 열린 세션에서 AI가 답하면 여기에 올라옵니다.'] : FILTER === 'merge' ? ['머지할 작업이 없습니다', '1:1 작업이 끝나 바뀐 파일이 남으면 여기에 올라옵니다.']
+  const empty = PROJECT ? SRV.project === PROJECT ? ['아직 아무것도 없습니다', '이 레포에는 열린 대화도, 찾은 서버도 없습니다.'] : ['불러오는 중', ''] : FILTER === 'waiting' ? ['답을 기다리는 곳이 없습니다', '채널이나 열린 세션에서 AI가 답하거나, 머지할 작업이 남으면 여기에 올라옵니다.']
     : FILTER === 'working' ? ['일하는 AI가 없습니다', '채널이나 열린 세션에서 AI가 일하는 동안 여기에 나옵니다.']
     : FILTER === 'agents' ? ['열린 세션이 없습니다', '새 채널에서 "터미널 세션"을 고르면 tmux로 띄울 수 있습니다. Orca나 터미널에서 켠 Claude Code도 여기에 보입니다.'] : FILTER === 'servers' ? ['켜진 서버가 없습니다', '서버는 왼쪽에서 레포를 골라 켭니다. 터미널이나 AI가 켠 서버도 여기에 나옵니다.'] : ['비어 있습니다', '지난 채널은 위에서 찾으세요.'];
   const list = $('#dashList'), top = $('#dashBody').scrollTop;
@@ -1374,7 +1380,7 @@ async function runSearch(more = false) {
 function drawSearch(q) {
   // 이름이 맞는 레포를 먼저, 그 아래에 채널
   const words = q.toLowerCase().split(/\s+/), found = [...new Set([...projectsOf(DASHDATA ?? { waiting: [], merge: [], working: [], recent: [] }).map(([p]) => p), ...REPOS])].filter(p => words.every(w => p.toLowerCase().includes(w))).sort((a, b) => a.localeCompare(b));
-  const head = found.length ? `<section class="dsec"><h3>프로젝트 · ${found.length}</h3>${found.slice(0, 20).map(p => `<button type="button" class="fl" data-gop="${esc(p)}"><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${DASHDATA?.servers?.some(s => s.project === p) ? '<span class="up" title="서버가 켜져 있음"></span>' : ''}</button>`).join('')}</section>${searchRows.length ? '<h3 class="fh">채널</h3>' : ''}` : '';
+  const head = found.length ? `<section class="dsec"><h3>프로젝트 · ${found.length}</h3>${found.slice(0, 20).map(p => `<button type="button" class="fl" data-gop="${esc(p)}"><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${DASHDATA?.servers?.some(s => s.project === p) ? `<span class="up" role="img" aria-label="서버가 켜져 있음" title="서버가 켜져 있음">${ICON.plug(true)}</span>` : ''}</button>`).join('')}</section>${searchRows.length ? '<h3 class="fh">채널</h3>' : ''}` : '';
   setHead(`"${q}" 찾기`, searchTotal + found.length);
   renderNav();
   $('#dashList').innerHTML = (head + searchRows.map(dashRow).join('') || '<div class="dempty"><b>찾은 것이 없습니다</b>채널 이름이나 프로젝트 폴더 이름으로 찾아 보세요.</div>')
