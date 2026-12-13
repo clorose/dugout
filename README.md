@@ -194,6 +194,7 @@ tailscale serve status      # 주소 확인
 ```
 
 - 다른 기기에도 Tailscale을 깔고 같은 계정으로 로그인한다. Windows에서는 WSL 안이 아니라 Windows 자체에 깔아야 Windows 브라우저에서 열린다.
+- 웹 UI는 dugout 화면에서 온 요청만 받는다. 다른 웹페이지가 브라우저를 통해 지시를 보내면 막는다. 주소는 `localhost`와 `*.ts.net`만 받으니, 다른 이름으로 열려면 `DUGOUT_HOSTS=my-mac`처럼 넣고 켠다.
 - `tailscale funnel`(인터넷 공개)이나 `0.0.0.0`으로 열지 않는다. 로그인이 없어서 주소를 아는 누구나 AI에게 일을 시킬 수 있다.
 - 컴퓨터가 잠들면 끊긴다. 맥은 `caffeinate -i`를 켜 둔다(뚜껑을 닫으면 전원·외부 화면이 있어야 깨어 있다).
 

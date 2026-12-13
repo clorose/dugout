@@ -20,9 +20,10 @@
 - `lib/live.mjs`: 열린 세션 = Orca + tmux + 그 밖의 Claude Code 세션을 합친다. 같은 세션은 답장할 수 있는 쪽만 남긴다(프로세스 조상으로 Orca·tmux를 가린다). id는 Orca 그대로, `tmux:%N`, `cc:<세션 ID>`(보기만). 안 본 답(`unseen`)은 `sessions-seen.json`의 본 시각과 일을 마친 시각으로 가린다
 - `lib/tmux.mjs`: tmux 칸에서 AI CLI 찾기(GLM은 `opencode --standalone` + `OPENCODE_CONFIG_CONTENT`로 띄우고 세션 이름 `dugout-glm-…`으로 가린다), 화면(capture-pane), 보내기(paste-buffer + Enter), 선택 창 키, 띄우기(new-session -d). 테스트는 `DUGOUT_TMUX`로 가짜 tmux
 - `lib/orca.mjs`: Orca 채팅·터미널 목록과 답장(채팅 `orca agent send`, 터미널 `orca terminal send --enter`) / `lib/sessions.mjs`: `~/.claude/sessions`로 Claude Code 세션 상태·마지막 답
+- `lib/guard.mjs`: 웹 요청이 dugout 화면에서 온 것인지 확인한다(주소·보낸 화면). 모든 요청이 라우팅 전에 거친다
 - `lib/worktree.mjs`: 작업 방의 워크트리(`task/<방 ID>`), 머지·버리기
 - `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(`!알림 켜기`를 쓴 경우에만, Orca 채팅이 끝나고 10분 동안 이어서 시키거나 열어 보지 않으면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹(세 칸: 왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화나 열린 세션의 답·화면. 라이트·다크 테마)
-- 데이터: `~/.dugout/<방 ID>/`. 환경 변수로 바꾼다: `DUGOUT_ROOT`(방 폴더), `DUGOUT_PROJECTS`(프로젝트를 찾을 폴더), `DUGOUT_CLAUDE_DIR`(`~/.claude`), `DUGOUT_ORCA`(orca 실행 파일), `DUGOUT_TMUX`(tmux 실행 파일), `DUGOUT_NOTIFY_WAIT`(Discord 채팅 알림을 기다리는 시간, 밀리초)
+- 데이터: `~/.dugout/<방 ID>/`. 환경 변수로 바꾼다: `DUGOUT_ROOT`(방 폴더), `DUGOUT_PROJECTS`(프로젝트를 찾을 폴더), `DUGOUT_CLAUDE_DIR`(`~/.claude`), `DUGOUT_ORCA`(orca 실행 파일), `DUGOUT_TMUX`(tmux 실행 파일), `DUGOUT_NOTIFY_WAIT`(Discord 채팅 알림을 기다리는 시간, 밀리초), `DUGOUT_HOSTS`(웹 UI를 열 수 있게 더 허용할 주소)
 
 ## 작업 순서
 
@@ -60,6 +61,7 @@
 - **4747 서버를 켜지 않는다.** 사용자가 `dugout-ui`로 직접 켠다. 확인용은 4790 임시 서버만.
 - 패키지 매니저는 pnpm이다. npm 명령을 쓰거나 문서에 적지 않는다.
 - 셸의 `ls`는 eza 별칭이라 멈추거나 옵션이 다르다. `/bin/ls`를 쓴다.
+- 웹 UI에는 로그인이 없다. 새 API도 `lib/guard.mjs` 확인을 건너뛰지 않게 하고, AI 답을 화면에 넣을 때는 `esc`나 `md`를 거친다.
 - 대화·코드를 외부(Discord 등)로 보내는 기능은 기본을 꺼짐으로 두고, 꺼져 있으면 보낼 내용을 읽지도 않는다(`test/discord.test.mjs`가 확인한다). 문제가 생기면 먼저 끄고 나서 설명한다.
 - `lib/briefing.mjs`의 프롬프트를 고치면 실제 답 몇 개로 다시 확인한다(근거 없이 머지를 권하는 초안이 나오지 않는지). 초안은 사용자가 확인한 뒤에만 보낸다.
 - Discord 결론은 메시지 여러 개로 나뉘어 올라온다. 테스트에서는 마지막 메시지까지 기다린 뒤 봇을 끈다.

@@ -18,6 +18,7 @@ import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand } from '../lib/engine.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
 import { briefing, reply } from '../lib/briefing.mjs';
+import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { liveSessions, sessionDetail, sendToSession, keyToSession, closeSession, markSessionSeen, CLIS } from '../lib/live.mjs';
@@ -131,11 +132,14 @@ const server = http.createServer((req, res) => handle(req, res).catch(e => {
   if (!res.headersSent) json(res, 400, { error: '요청을 처리하지 못했습니다.' }); else res.end();
 }));
 async function handle(req, res) {
+  const no = blocked(req);
+  if (no) return json(res, 403, { error: no });
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
 
   if (req.method === 'GET' && p === '/') {
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    // 다른 페이지가 이 화면을 투명하게 깔아 놓고 누르게 하지 못하게 한다
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY' });
     return res.end(readFileSync(join(here, 'index.html')));
   }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? '최신 모델 자동' : (a.defaultModel ?? null) })));
