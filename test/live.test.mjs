@@ -22,7 +22,7 @@ else if (a[0] === 'new-session') console.log('%9');
 chmodSync(FAKE, 0o755);
 process.env.DUGOUT_TMUX = FAKE;
 const { tmuxPanes, agentOf, screenLine, sendText, sendKey, startSession, capture } = await import('../lib/tmux.mjs');
-const { mergeSessions, hostOf } = await import('../lib/live.mjs');
+const { mergeSessions, hostOf, sessionOfMark } = await import('../lib/live.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const calls = () => existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
 
@@ -116,4 +116,14 @@ test('안 본 답: 처음 보는 세션은 본 것으로, 그 뒤에 끝난 답�
   markSessionSeen('b', now + 5000);
   const saved = JSON.parse(readFileSync(join(process.env.DUGOUT_ROOT, 'sessions-seen.json'), 'utf8'));
   assert.equal(markUnseen([{ id: 'b', status: 'idle', since: now + 3000 }], saved, now + 6000).list[0].unseen, false);
+});
+
+test('서버에 남은 표시로 그걸 켠 대화를 찾는다', () => {
+  const list = [{ id: 'o1', source: 'orca', kind: 'terminal', pane: 't1:a' }, { id: 'o2', source: 'orca', kind: 'chat', pane: 'c1:b' }, { id: 'tmux:%1', source: 'tmux', claudeId: 's1' }];
+  const id = (mark, open = []) => sessionOfMark(mark, list, new Set(open))?.id ?? null;
+  assert.equal(id({ claude: 's9', orca: 't1:a' }, ['s9']), 'o1');
+  assert.equal(id({ claude: 'old', orca: 't1:a' }, ['s9']), null); // 같은 칸에서 새 대화를 시작했다
+  assert.equal(id({ claude: 's8', orca: 'c1:b' }), 'o2');
+  assert.equal(id({ claude: 's1', orca: null }), 'tmux:%1');
+  assert.equal(id(null), null);
 });

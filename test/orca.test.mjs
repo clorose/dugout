@@ -20,12 +20,14 @@ if (a[0] === 'agent' && a[1] === 'list') ok({ agents: [
 ] });
 else if (a[0] === 'terminal' && a[1] === 'list') ok({ terminals: [{ handle: 'term_A', tabId: 'tab1', leafId: 'leaf1', writable: true }, { handle: 'term_B', tabId: 'tab2', leafId: 'leaf2', writable: true }] });
 else if (a[1] === 'read') ok({ entries: [{ kind: 'message', role: 'assistant', text: '예전 답' }, { kind: 'message', role: 'assistant', text: '**끝났어**\\n\\n자세히는… 여기까지가 전문' }, { kind: 'tool', name: 'Bash' }, { kind: 'message', role: 'user', text: '/compact' }] });
+else if (a[0] === 'terminal' && a[1] === 'close') ok({ close: {} });
+else if (a[0] === 'repo') ok({ repos: [{ path: '/tmp/p/wizord', displayName: 'w' }, { path: '/tmp/p/d100_fantasy' }] });
 else if (a[1] === 'send') ok({ accepted: true });
 else { console.log(JSON.stringify({ ok: false, error: { message: 'nope' } })); process.exit(1); }
 `);
 chmodSync(FAKE, 0o755);
 process.env.DUGOUT_ORCA = FAKE;
-const { orcaAgents, agentDetail, sendToAgent } = await import('../lib/orca.mjs');
+const { orcaAgents, agentDetail, sendToAgent, closeAgent, orcaRepos } = await import('../lib/orca.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const calls = () => existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
 
@@ -63,4 +65,19 @@ test('채팅 하나를 열면 마지막 답 전문을 준다. 없는 채팅은 n
   assert.deepEqual(await agentDetail('c1'), { id: 'c1', agent: 'claude', title: '정리', status: 'idle', text: '**끝났어**\n\n자세히는… 여기까지가 전문' }); // 목록은 줄인 글, 열면 전문
   assert.equal(await agentDetail('r1'), null); // 다른 맥의 채팅
   assert.equal(await agentDetail('없음'), null);
+});
+
+test('터미널 세션만 그 칸 하나를 닫는다. 채팅은 거절한다', async () => {
+  rmSync(LOG, { force: true });
+  await closeAgent('t1');
+  await assert.rejects(closeAgent('c1'), /Orca에서 우클릭/);
+  await assert.rejects(closeAgent('nope'), /찾지 못했습니다/);
+  assert.deepEqual(calls().filter(a => a[1] === 'close'), [['terminal', 'close', '--terminal', 'term_A', '--json']]);
+});
+
+test('레포 이름은 Orca 순서대로, Orca가 없으면 빈 목록', async () => {
+  assert.deepEqual(await orcaRepos(), ['wizord', 'd100_fantasy']);
+  process.env.DUGOUT_ORCA = join(tmp, 'missing');
+  assert.deepEqual(await orcaRepos(), []);
+  process.env.DUGOUT_ORCA = FAKE;
 });

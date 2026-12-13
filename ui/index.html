@@ -428,19 +428,20 @@
   .newcmd kbd { margin-left:auto; background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.24); color:#fff; }
   .newch { display:flex; align-items:center; gap:8px; width:100%; height:30px; margin-top:6px; padding:0 10px; border-radius:7px; color:var(--tx-2); font:500 13px/1 var(--sans); border:1px solid var(--line-2); }
   .newch:hover { background:var(--hover); color:var(--text); }
+  #side > * { flex-shrink:0; }
   .nav { display:grid; gap:1px; margin-top:14px; }
   .nav-h { margin:20px 8px 4px; font:500 11px/16px var(--sans); color:var(--muted); letter-spacing:.02em; }
   .nav-h + .nav { margin-top:0; }
   .fl { display:flex; align-items:center; gap:10px; width:100%; min-width:0; height:30px; padding:0 8px; border-radius:6px; color:var(--tx-2); font:500 13px/1 var(--sans); text-align:left; }
   .fl:hover { background:var(--hover); color:var(--text); }
   .fl[aria-current="true"] { background:var(--soft); color:var(--text); box-shadow:inset 0 0 0 1px var(--line); }
-  .fl .tx { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fl .tx { line-height:1.4; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .fl .dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--muted); }
-  .dot.waiting { background:var(--red); } .dot.merge { background:var(--accent); } .dot.working { background:var(--amber); } .dot.agents { background:var(--green); }
+  .dot.waiting { background:var(--red); } .dot.merge { background:var(--accent); } .dot.working { background:var(--amber); } .dot.agents, .dot.servers { background:var(--green); }
   .dot.recent { background:transparent; box-shadow:inset 0 0 0 1.5px var(--muted); }
   .fl .pj { flex:none; display:inline-grid; place-items:center; width:18px; height:18px; border-radius:5px; background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); font:600 10px/1 var(--sans); color:var(--tx-2); text-transform:uppercase; }
   .fl .c { margin-left:auto; font:500 12px/1 var(--sans); color:var(--muted); font-variant-numeric:tabular-nums; }
-  .fl.hot .c { color:var(--red); font-weight:700; }
+  .fl .c.nb { display:inline-grid; place-items:center; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--red); color:var(--bg); font-weight:700; font-size:11px; }
   .fl.zero { color:var(--muted); }
   .side-foot { margin-top:auto; padding-top:16px; }
   .theme { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; padding:2px; border-radius:7px; background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); }
@@ -485,7 +486,7 @@
   .dr .l0 .pjn { color:var(--tx-2); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:45%; }
   .dr .l0 .meta { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1; }
   .dr .l0 .tm { margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums; }
-  .dr.waiting .l0 .tm { color:var(--red); font-weight:600; }
+  .dr.waiting .l0 .tm, .dr.unseen .l0 .tm { color:var(--red); font-weight:600; }
   .dr .tt { margin-top:3px; font:600 14px/1.35 var(--sans); color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .dr .l2 { margin-top:2px; font-size:13px; color:var(--tx-2); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
   .dr .l2 b { font-weight:600; color:var(--text); }
@@ -497,6 +498,31 @@
   .dr .aerr { flex-basis:100%; font-size:12.5px; color:var(--red); white-space:pre-line; }
   .dr .aerr:empty { display:none; }
   .dmore { margin:10px 8px 0; }
+  /* 레포의 서버 줄. 대화 줄과 같은 모양이고, 주소와 켜기/끄기가 붙는다 */
+  .dr.srv > .dot { background:transparent; box-shadow:inset 0 0 0 1.5px var(--muted); }
+  .dr.srv.on > .dot { background:var(--green); box-shadow:none; }
+  .dr.srv .ad { margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:13px/1.5 var(--mono); color:var(--text); }
+  .dr.srv.idle .ad { font-family:var(--sans); color:var(--muted); }
+  #srvView { flex:1; display:flex; flex-direction:column; min-width:0; }
+  #srvView .ah { flex:1; min-width:0; }
+  #srvView .ah b { display:block; font:650 16px/1.3 var(--sans); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #srvView .ah small { display:block; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #srvView a, #srvSub button { color:var(--link); text-decoration:underline; font:inherit; }
+  #srvBody { flex:1; overflow:auto; padding:18px 24px 24px; }
+  #srvBody .lbl { font-size:12px; color:var(--muted); margin-bottom:8px; }
+  #srvBody pre { margin:0; font:12.5px/1.55 var(--mono); color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; }
+  #srvView > footer { padding:0 20px 12px; }
+  #srvView .composer textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 4px; min-height:56px; background:transparent; }
+  #srvView .bar { align-items:center; gap:10px; }
+  #srvView .bar select { min-width:0; max-width:50%; height:28px; padding:0 6px; border-radius:6px; border:1px solid var(--line-2); background:var(--raise); color:var(--text); font:13px/1 var(--sans); }
+  #srvView .bar .hint { margin-right:auto; font-size:12px; color:var(--muted); display:flex; align-items:center; gap:5px; white-space:nowrap; }
+  #srvActs { display:flex; gap:6px; }
+  #srvErr { font-size:12.5px; color:var(--red); padding:4px 2px 0; white-space:pre-wrap; overflow-wrap:anywhere; max-height:120px; overflow:auto; }
+  #srvErr.ok { color:var(--muted); }
+  #srvErr:empty { display:none; }
+  .dsec > h3 .dot.srv { background:var(--green); }
+  .fh { margin:14px 8px 4px; font:600 12px/1.4 var(--sans); color:var(--muted); }
+  .fl .up { width:6px; height:6px; border-radius:50%; background:var(--green); flex:none; }
   .dempty { margin:56px auto 0; max-width:300px; text-align:center; color:var(--muted); font-size:13px; }
   .dempty .ico { width:40px; height:40px; margin:0 auto 12px; border-radius:10px; display:grid; place-items:center; background:var(--soft); color:var(--muted); }
   .dempty .ico svg { width:20px; height:20px; }
@@ -505,7 +531,7 @@
 
   /* 오른쪽 */
   #main { flex:1; display:flex; min-width:0; background:var(--bg); }
-  #chat > header, #newView > header, #agentView > header { height:56px; padding:0 14px 0 20px; display:flex; gap:10px; align-items:center; border-bottom:1px solid var(--line); }
+  #chat > header, #newView > header, #agentView > header, #srvView > header { height:56px; padding:0 14px 0 20px; display:flex; gap:10px; align-items:center; border-bottom:1px solid var(--line); }
   #title { font:650 16px/1.3 var(--sans); }
   #title .pjn { font-weight:500; color:var(--muted); font-size:13px; margin-right:8px; }
   #title .hash { display:none; }
@@ -571,23 +597,28 @@
   .plan .pf { background:var(--soft); }
   #cwdDlg, #docDlg { background:var(--raise); }
   .fsec { background:var(--raise); }
+  #projects .fl { cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
+  #projects .fl > * { pointer-events:none; }
+  #projects .sortable-ghost { opacity:.35; } .sortable-fallback { opacity:1 !important; background:var(--raise); box-shadow:0 6px 18px var(--shadow), inset 0 0 0 1px var(--line); }
+  #projects + .nav { margin-top:1px; }
+  .paneX { flex:none; margin-left:2px; }
   .froots { background:var(--side); }
   .pop, .profile, .ctx { background:var(--raise); }
   .compose { border-color:var(--line-2); background:var(--raise); }
   .seg { background:var(--soft); }
 
-  #agentBack, #listBack { display:none; }
+  #agentBack, #srvBack, #listBack { display:none; }
   /* 폰: 한 화면씩 (메뉴 → 목록 → 오른쪽) */
   @media (max-width:1100px) { #list { width:340px; } }
   @media (max-width:900px) { #people.open { position:fixed; inset:0 0 0 auto; z-index:5; box-shadow:-6px 0 20px var(--shadow); } }
   @media (max-width:720px) {
     #side, #list, #main { display:none; width:100%; min-width:0; border:0; }
     body[data-screen="nav"] #side, body[data-screen="list"] #list, body[data-screen="detail"] #main { display:flex; }
-    #listBack, #back, #newBack, #agentBack { display:grid; }
-    #chat > header, #newView > header, #agentView > header { padding:0 10px 0 6px; }
+    #listBack, #back, #newBack, #agentBack, #srvBack { display:grid; } .paneX { display:none; }
+    #chat > header, #newView > header, #agentView > header, #srvView > header { padding:0 10px 0 6px; }
     .m { padding:6px 12px 4px; }
     .sys { margin:10px 12px; } .att { margin-left:56px; margin-right:12px; }
-    #chat > footer, #agentView > footer { padding:0 12px 8px; }
+    #chat > footer, #agentView > footer, #srvView > footer { padding:0 12px 8px; }
     #agentBody { padding:14px 16px 20px; }
     #people.open { width:100%; }
     #roomActs .aerr, #title .pjn { display:none; }
@@ -604,7 +635,9 @@
   <button type="button" class="newch" id="newBtn"><svg class="i" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>새 채널</button>
   <nav class="nav" id="filters" aria-label="상태별"></nav>
   <div class="nav-h" id="projHead" hidden>프로젝트</div>
-  <nav class="nav" id="projects" aria-label="프로젝트별"></nav>
+  <nav class="nav" id="projects" aria-label="프로젝트별 · Alt와 위아래 화살표로 자리 옮기기"></nav>
+  <nav class="nav" id="projMore" aria-label="다른 프로젝트"></nav>
+  <div id="navSay" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
   <div class="side-foot">
     <div class="theme" id="themeSeg" role="group" aria-label="테마"><button type="button" data-theme="system">시스템</button><button type="button" data-theme="light">라이트</button><button type="button" data-theme="dark">다크</button></div>
   </div>
@@ -613,7 +646,7 @@
 <section id="list">
   <header>
     <div class="lh"><button type="button" class="icon-btn" id="listBack" aria-label="메뉴로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="listTitle">답 기다림</h2><span class="n" id="listCount">0</span><span class="sub" id="listSub"></span></div>
-    <label class="dsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dashQ" type="search" placeholder="모든 채널 찾기 · 제목, 프로젝트" autocomplete="off" spellcheck="false" aria-label="모든 채널 찾기"><kbd>/</kbd></label>
+    <label class="dsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dashQ" type="search" placeholder="채널 제목, 프로젝트 찾기" autocomplete="off" spellcheck="false" aria-label="채널과 프로젝트 찾기"><kbd>/</kbd></label>
   </header>
   <div id="dashBody"><div id="dashList"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div></div>
 </section>
@@ -622,7 +655,7 @@
   <section id="emptyView">
     <div><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 13h5l1.5 3h3l1.5-3h5"/><path d="M5.5 6h13L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg></div>
     <b>목록에서 하나를 고르세요</b>채널을 고르면 대화 전체가, 열린 세션을 고르면 마지막 답과 답장 칸이 여기에 열립니다.
-    <div class="keys"><span><kbd>⌘K</kbd> 새 지시</span><span><kbd>/</kbd> 찾기</span><span><kbd>J</kbd><kbd>K</kbd> 위아래</span></div></div>
+    <div class="keys"><span><kbd>⌘K</kbd> 새 지시</span><span><kbd>/</kbd> 찾기</span><span><kbd>J</kbd><kbd>K</kbd> 위아래</span><span><kbd>Esc</kbd> 닫기</span></div></div>
   </section>
 
   <section id="agentView" hidden>
@@ -630,6 +663,7 @@
       <button class="icon-btn" id="agentBack" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
       <div class="ah"><b id="agentTitle"></b><small id="agentSub"></small></div>
       <div id="agentActs"></div>
+      <button type="button" class="icon-btn paneX" data-pane-close aria-label="화면 닫기" title="화면 닫기 (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
     <div id="agentBody"></div>
     <footer>
@@ -638,6 +672,23 @@
         <div class="bar"><span class="hint" id="agentHint"></span><span class="keys" id="agentKeys" hidden><button type="button" class="btn ghost sm" data-key="Up" aria-label="위">↑</button><button type="button" class="btn ghost sm" data-key="Down" aria-label="아래">↓</button><button type="button" class="btn ghost sm" data-key="Enter">Enter</button><button type="button" class="btn ghost sm" data-key="Escape">Esc</button></span><button type="button" class="btn sm" id="agentSend" disabled>보내기</button></div>
       </div>
       <div id="agentErr" role="alert"></div>
+    </footer>
+  </section>
+
+  <section id="srvView" hidden>
+    <header>
+      <button class="icon-btn" id="srvBack" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="ah"><b id="srvTitle"></b><small id="srvSub"></small></div>
+      <div id="srvActs"></div>
+      <button type="button" class="icon-btn paneX" data-pane-close aria-label="화면 닫기" title="화면 닫기 (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div id="srvBody"></div>
+    <footer>
+      <div class="composer">
+        <textarea id="srvIn" rows="2" placeholder="예: 이 오류 고쳐 줘" aria-label="이 서버에 대해 시킬 일"></textarea>
+        <div class="bar"><select id="srvTo" aria-label="받을 대화"></select><label class="hint"><input type="checkbox" id="srvWith" checked> 로그 끝부분 붙이기</label><button type="button" class="btn sm" id="srvSend">보내기</button></div>
+      </div>
+      <div id="srvErr" role="alert"></div>
     </footer>
   </section>
 
@@ -680,6 +731,7 @@
       <div id="roomActs"></div>
       <button id="stop" class="btn ghost sm danger" hidden>중단</button>
       <button id="peopleBtn" title="대화상대" hidden><span class="faces"></span><span class="cnt"></span></button>
+      <button type="button" class="icon-btn paneX" data-pane-close aria-label="화면 닫기" title="화면 닫기 (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
     <div id="log"><div class="placeholder">왼쪽에서 채널을 고르거나 새로 만드세요</div></div>
     <footer>
@@ -732,6 +784,7 @@
   <div class="text" id="docBody"></div>
 </dialog>
 
+<script src="/vendor/sortable.min.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const COLORS = { claude:'#d97706', codex:'#059669', glm:'#0284c7', agy:'#7c3aed', opencode:'#475569', cursor:'#db2777', me:'#4a5568' };
@@ -951,7 +1004,7 @@ let DASHDATA = null;
 let FILTER = null, PROJECT = null, picked = false;
 // 오른쪽에 열린 것: 채널이면 current(방 ID), Orca 채팅이면 currentAgent
 let currentAgent = null;
-const FILTERS = [['waiting', '답 기다림'], ['merge', '머지 대기'], ['working', '일하는 중'], ['agents', '열린 세션'], ['recent', '최근']];
+const FILTERS = [['waiting', '답 기다림'], ['merge', '머지 대기'], ['working', '일하는 중'], ['agents', '열린 세션'], ['servers', '켜진 서버'], ['recent', '최근']];
 const STATUS_WORD = { waiting: '답 기다림', merge: '머지 대기', working: '일하는 중', done: '끝남', new: '새 채널' };
 const modeWord = r => r.mode === 'solo' ? '1:1 작업' : '토론';
 const membersWord = r => (r.members ?? []).map(m => m.label).join(' · ');
@@ -963,7 +1016,7 @@ function dashRow(r) {
     : r.status === 'working' && r.speaking ? `<span class="pill-st working">${esc(r.speaking)} 차례</span>` : '';
   const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
   const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}머지</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}버리기</button><span class="aerr" role="alert"></span></div>` : '';
-  return `<div class="dr ${r.status} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0"><span class="dot"></span>
+  return `<div class="dr ${r.status} ${r.unseen ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0"><span class="dot"></span>
     <div class="l0">${r.projectName ? `<span class="pjn">${esc(r.projectName)}</span>·` : ''}<span class="meta">${modeWord(r)} · ${esc(membersWord(r))}</span>${pill}<span class="tm">${tm}</span></div>
     <div class="tt">${esc(r.title)}</div>${line2}${acts}</div>`;
 }
@@ -984,25 +1037,143 @@ const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x
 
 // 처음 고를 목록: 손댈 것이 있는 첫 칸, 없으면 Claude Code, 그것도 없으면 최근
 const firstFilter = d => ['waiting', 'merge', 'working'].find(k => listOf(d, k).length) ?? (d.sessions?.length ? 'agents' : 'recent');
-// 답 기다림 = 안 본 답이 있는 방 + 안 본 답이 있는 열린 세션 (최근 순)
+// 답 기다림 = 안 본 답이 있는 방(머지 대기인 방도) + 안 본 답이 있는 열린 세션 (최근 순)
 const unseenSessions = d => (d.sessions ?? []).filter(x => x.unseen);
-const listOf = (d, k) => k === 'agents' ? (d.sessions ?? []) : k === 'waiting' ? [...d.waiting, ...unseenSessions(d)].sort((a, b) => (b.source ? b.reply?.ts ?? b.since : b.mtime) - (a.source ? a.reply?.ts ?? a.since : a.mtime)) : d[k] ?? [];
-const rowOf = x => x.source ? sessionRow(x) : dashRow(x);
+const srvList = () => PROJECT ? SRV.list : DASHDATA?.servers ?? [];
+const unseenOf = d => [...d.waiting, ...d.merge.filter(r => r.unseen), ...unseenSessions(d)];
+const timeOf = x => x.source ? x.reply?.ts ?? x.since : x.mtime;
+// 답 기다림에서 연 대화는 본 것이 되어도 오른쪽에 열려 있는 동안 그 자리에 둔다 (누르자마자 줄이 사라지면 무엇을 열었는지 놓친다).
+// 개수에서는 바로 뺀다. HELD = { x: 열 때의 줄, at: 열 때의 자리 }
+let HELD = null;
+function hold(id) {
+  const x = DASHDATA && unseenOf(DASHDATA).find(x => x.id === id);
+  if (x) HELD = { x, at: timeOf(x) }; else if ((current ?? currentAgent) !== id) HELD = null;
+}
+const heldRow = d => {
+  if (!HELD || HELD.x.id !== (current ?? currentAgent)) return null;
+  const { x } = HELD;
+  // 오래된 방은 보고 나면 최근 목록에도 없어서 열 때의 줄을 쓴다. 닫힌 세션은 다시 넣지 않는다
+  return x.source ? (d.sessions ?? []).find(s => s.id === x.id) ?? null : rooms(d).find(r => r.id === x.id) ?? { ...x, status: 'done' };
+};
+function waitingRows(d) {
+  const h = heldRow(d), at = x => h && x.id === h.id ? HELD.at : timeOf(x);
+  return [...unseenOf(d).filter(x => x.id !== h?.id), ...(h ? [h] : [])].sort((a, b) => at(b) - at(a));
+}
+const listOf = (d, k) => k === 'agents' ? (d.sessions ?? []) : k === 'waiting' ? waitingRows(d) : k === 'working' ? [...d.working, ...(d.sessions ?? []).filter(x => x.status === 'working')] : d[k] ?? []; // 일하는 중 = 일하는 방 + 일하는 열린 세션
+const badge = n => n ? `<span class="c nb" aria-label="안 본 대화 ${n}개">${n > 99 ? '99+' : n}</span>` : '';
+const rowOf = x => x.ports ? serverRow(x) : x.source ? sessionRow(x) : dashRow(x);
 const rooms = d => [...d.waiting, ...d.merge, ...d.working, ...d.recent];
 function projectsOf(d) {
+  // [이름, 안 본 답이 있는 대화 수]. 서버만 떠 있는 레포도 나온다
   const n = {};
-  for (const r of [...rooms(d), ...(d.sessions ?? [])]) if (r.projectName) n[r.projectName] = (n[r.projectName] ?? 0) + 1;
+  for (const r of [...rooms(d), ...(d.sessions ?? [])]) if (r.projectName) n[r.projectName] = 0;
+  for (const s of d.servers ?? []) n[s.project] = 0;
+  if (PROJECT) n[PROJECT] = 0;
+  for (const x of unseenOf(d)) if (x.projectName) n[x.projectName]++;
   return Object.entries(n).sort((a, b) => a[0].localeCompare(b[0]));
 }
+// ---------- 레포의 서버 ----------
+// SRV = 지금 보는 레포의 서버, 누르면 오른쪽에 열린다 (openServer)
+let SRV = { project: null, list: [] }, MORE = null; // MORE = 펼쳤을 때 레포 전체 (서버를 켤 수 있는 레포까지)
+const NAV_ALL = 200; // [전체 보기]로 더 보여 줄 프로젝트 수. 더 있으면 찾기로 연다
+const PAGE = 50; let shown = PAGE; // 목록에 한 번에 그리는 줄 수
+const allRepos = async () => (await (await fetch('/api/repos')).json()).repos;
+const BY = { dugout: 'dugout에서 켬', devdock: 'devdock에서 켬', terminal: '터미널에서 켬', claude: 'Claude가 켬', codex: 'Codex가 켬' };
+const byWord = s => s.owner ? `${s.owner.title ?? 'Claude'} 대화에서 켬` : s.by === 'claude' ? '닫힌 Claude 대화에서 켬' : s.by ? BY[s.by] ?? `${AGENT_LABEL[s.by] ?? s.by}가 켬` : '';
+const srvApi = (project, path, body) => fetch(`/api/repos/${encodeURIComponent(project)}/servers${path}`, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+// 켜고 끄면 id가 바뀌어서(key:… ↔ pid:…) 같은 서버인지는 key로 먼저 본다
+let currentSrv = null;
+const isSrv = s => !!currentSrv && s.project === currentSrv.project && (s.id === currentSrv.id || (!!s.key && s.key === currentSrv.key));
+function serverRow(s) {
+  return `<div class="dr srv ${s.on ? 'on' : 'idle'} ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0"><span class="dot"></span>
+    <div class="l0"><span class="pjn">${esc(PROJECT ? s.name : s.project)}</span>${PROJECT || s.name === '서버' ? '' : `·<span>${esc(s.name)}</span>`}${s.on && byWord(s) ? `·<span class="meta">${esc(byWord(s))}</span>` : ''}<span class="tm">${s.on && s.since ? `${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}</span></div>
+    <div class="ad">${s.on ? s.ports.map(p => `localhost:${p}`).join(' ') : s.starting ? '켜는 중' : '꺼짐'}</div></div>`;
+}
+async function loadServers() {
+  const p = PROJECT; if (!p) return;
+  const r = await srvApi(p, ''); if (p !== PROJECT || r.error) return;
+  SRV = { project: p, list: r.servers }; renderDash();
+}
+// ---------- 서버 하나: 로그를 보고, 켜고 끄고, 그 로그로 AI에게 일을 시킨다 ----------
+let srvNow = null, srvBusy = false, srvTimer = null;
+const SRV_DRAFTS = {}, srvDraft = () => `${currentSrv?.project}/${currentSrv?.key ?? currentSrv?.id}`;
+async function openServer(s) {
+  if (es) { es.close(); es = null; }
+  current = null; currentAgent = null; currentSrv = { project: s.project, key: s.key, id: s.id }; srvNow = s;
+  markSel(); showPane('srvView'); screen('detail');
+  $('#srvErr').textContent = ''; $('#srvIn').value = SRV_DRAFTS[srvDraft()] ?? ''; $('#srvTo').innerHTML = ''; $('#srvBody').innerHTML = '<div class="dskel"></div>';
+  drawServer(); await loadServer();
+}
+async function loadServer() {
+  const c = currentSrv; if (!c) return;
+  const r = await srvApi(c.project, ''); if (c !== currentSrv || r.error) return;
+  const s = r.servers.find(isSrv);
+  if (s) { srvNow = s; c.id = s.id; c.key ??= s.key; } else if (srvNow) srvNow = { ...srvNow, on: false, log: false, gone: true };
+  const log = srvNow.log ? (await srvApi(c.project, `/log?id=${encodeURIComponent(srvNow.id)}`)).text : null;
+  if (c !== currentSrv) return;
+  drawServer();
+  const b = $('#srvBody'), end = !b.querySelector('pre') || b.scrollHeight - b.scrollTop - b.clientHeight < 30, top = b.scrollTop;
+  srvNow.text = log ?? '';
+  b.innerHTML = log != null ? `<div class="lbl">로그${srvNow.on || srvNow.starting ? '' : ' · 마지막으로 켰을 때'}</div><pre>${esc(log || '(비어 있음)')}</pre>`
+    : `<div class="lbl">로그</div><div style="color:var(--muted)">${srvNow.on ? '켠 창에만 로그가 나오는 서버입니다. 여기서 껐다 켜면 로그가 보입니다.' : srvNow.gone ? '꺼졌습니다.' : '켜면 여기에 로그가 나옵니다.'}</div>`;
+  b.scrollTop = end ? b.scrollHeight : top;
+  // 켜는 중이면 주소가 나올 때까지 1초마다 본다
+  clearTimeout(srvTimer); if (srvNow.starting) srvTimer = setTimeout(() => c === currentSrv && loadServer().then(() => srvNow.on && refresh()), 1000);
+}
+function drawServer() {
+  const s = srvNow, d = DASHDATA; if (!s) return;
+  $('#srvTitle').textContent = s.name === '서버' ? s.project : `${s.project} · ${s.name}`;
+  const ports = s.on ? s.ports.map(p => isLocal ? `<a href="http://localhost:${p}" target="_blank" rel="noopener">localhost:${p}</a>` : `localhost:${p}`).join(' ') : s.starting ? '켜는 중' : '꺼짐';
+  $('#srvSub').innerHTML = [ports, !s.on ? '' : s.owner ? `<button type="button" data-owner="${esc(s.owner.id)}">${esc(s.owner.title ?? 'Claude')}</button> 대화에서 켬` : esc(byWord(s)), s.on && s.since ? `${dur(s.since)}${dur(s.since) === '방금' ? ' 켬' : '째'}` : '', esc(s.cmd.length > 60 ? s.dir : s.cmd)].filter(Boolean).join(' · ');
+  const up = s.on || s.starting, acts = $('#srvActs');
+  if (!srvBusy && !acts.querySelector('.armed')) acts.innerHTML = s.self ? '<small>지금 보는 화면</small>' : s.gone && !s.key ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-srv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>`;
+  // 받을 대화: 켠 대화가 먼저, 그다음 이 레포에서 답장할 수 있는 열린 세션과 1:1 작업 방
+  const to = $('#srvTo'), keep = to.value, opts = [...(d?.sessions ?? []).filter(x => x.canReply && (x.projectName === s.project || x.id === s.owner?.id)).map(x => [`s:${x.id}`, `${x.title ?? '제목 없음'}${x.id === s.owner?.id ? ' (켠 대화)' : ''}`, x.id === s.owner?.id]),
+    ...(d ? rooms(d) : []).filter(x => x.projectName === s.project && x.mode === 'solo' && !x.closed).map(x => [`r:${x.id}`, x.title, false])].sort((a, b) => b[2] - a[2]);
+  if (document.activeElement !== to) { to.innerHTML = opts.length ? opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('') : '<option value="">이 레포에 열린 대화가 없습니다</option>'; if (opts.some(o => o[0] === keep)) to.value = keep; }
+  to.disabled = !opts.length; syncSrv();
+}
+const syncSrv = () => { $('#srvSend').disabled = srvBusy || !$('#srvTo').value || !$('#srvIn').value.trim(); };
+let dragging = false;
+// 왼쪽 순서는 사용자가 정한 자리 그대로다 (lib/projects.mjs). 새 답은 자리가 아니라 배지로 알린다
+const navOrder = d => { const o = d.order ?? [], names = projectsOf(d).map(([p]) => p); return [...o, ...names.filter(p => !o.includes(p))]; };
 function renderNav() {
   const d = DASHDATA; if (!d) return;
-  $('#filters').innerHTML = FILTERS.map(([k, t]) => { const c = listOf(d, k).length;
-    return `<button type="button" class="fl ${c ? '' : 'zero'} ${k === 'waiting' && c ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}><span class="dot ${k}"></span><span class="tx">${t}</span><span class="c">${c}</span></button>`; }).join('');
-  const ps = projectsOf(d);
-  $('#projHead').hidden = !ps.length;
-  $('#projects').innerHTML = ps.map(([p, c]) => `<button type="button" class="fl" data-p="${esc(p)}" ${PROJECT === p && !searchQ ? 'aria-current="true"' : ''}><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span><span class="c">${c}</span></button>`).join('');
+  // 다시 그려도 키보드로 고른 줄을 놓치지 않게 한다
+  const ae = document.activeElement?.closest?.('#side .fl'), back = ae && ['f', 'p'].map(k => ae.dataset[k] != null && `#side [data-${k}="${CSS.escape(ae.dataset[k])}"]`).find(Boolean);
+  $('#filters').innerHTML = FILTERS.map(([k, t]) => { const c = k === 'waiting' ? unseenOf(d).length : listOf(d, k).length;
+    return `<button type="button" class="fl ${c ? '' : 'zero'}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}><span class="dot ${k}"></span><span class="tx">${t}</span>${k === 'waiting' && c ? badge(c) : `<span class="c">${c}</span>`}</button>`; }).join('');
+  if (!dragging) { // 끄는 동안 다시 그리면 잡고 있던 줄이 사라진다
+    const n = new Map(projectsOf(d)), up = new Set((d.servers ?? []).map(s => s.project)), show = navOrder(d), rest = (MORE ?? []).filter(p => !show.includes(p)), over = rest.length - NAV_ALL;
+    const row = p => `<button type="button" class="fl ${n.has(p) ? '' : 'zero'}" data-p="${esc(p)}" ${PROJECT === p && !searchQ ? 'aria-current="true"' : ''}><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${up.has(p) ? '<span class="up" title="서버가 켜져 있음"></span>' : ''}${badge(n.get(p))}</button>`;
+    $('#projHead').hidden = false;
+    $('#projects').innerHTML = show.map(row).join('');
+    $('#projMore').innerHTML = rest.slice(0, NAV_ALL).map(row).join('') + `<button type="button" class="fl zero" data-morerepos aria-expanded="${!!MORE}"><span class="tx">${MORE ? '접기' : '전체 보기'}</span></button>${over > 0 ? `<div class="nav-h">${over}개 더 있음 · 이름으로 찾기</div>` : ''}`;
+  }
+  if (back && !ae.isConnected) $(back)?.focus({ preventScroll: true });
 }
+// 프로젝트 옮기기: 마우스는 바로 끌고, 손가락은 꾹 누른 뒤 끈다 (그냥 밀면 스크롤). 키보드는 Alt+↑/↓
+async function moveProject(name, before) {
+  const shown = navOrder(DASHDATA), rest = shown.filter(p => p !== name), i = before == null ? rest.length : rest.indexOf(before);
+  DASHDATA.order = [...rest.slice(0, i), name, ...rest.slice(i)]; renderNav();
+  const r = await fetch('/api/projects/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, before, shown }) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  $('#navSay').textContent = r.error ?? `${name}, ${shown.length}개 중 ${i + 1}번째로 옮겼습니다`;
+  refresh();
+}
+if (window.Sortable) Sortable.create($('#projects'), {
+  draggable: '[data-p]', animation: 120, forceFallback: true, fallbackTolerance: 5, delay: 300, delayOnTouchOnly: true, touchStartThreshold: 6, scroll: $('#side'), bubbleScroll: true,
+  onStart: () => { dragging = true; },
+  onEnd: e => { dragging = false; if (e.oldIndex === e.newIndex) return renderNav(); moveProject(e.item.dataset.p, e.item.nextElementSibling?.dataset.p ?? null); },
+});
+$('#projects').addEventListener('keydown', e => {
+  const p = e.target.closest('[data-p]')?.dataset.p; if (!p || !e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  const l = navOrder(DASHDATA), i = l.indexOf(p);
+  if (e.key === 'ArrowUp' ? i > 0 : i < l.length - 1) moveProject(p, e.key === 'ArrowUp' ? l[i - 1] : l[i + 2] ?? null);
+});
 function setHead(title, n, sub = '') { $('#listTitle').textContent = title; $('#listCount').textContent = n; $('#listSub').textContent = sub; }
+const moreBtn = l => l.length > shown ? `<button type="button" class="btn ghost sm dmore" data-morerows>${l.length - shown}개 더 보기</button>` : '';
 function renderDash() {
   const d = DASHDATA; if (!d) return;
   renderNav();
@@ -1013,36 +1184,45 @@ function renderDash() {
   let html, n;
   if (PROJECT) {
     // 프로젝트: 그 프로젝트의 방과 Claude Code를 상태별로
-    const secs = [...['waiting', 'merge', 'working', 'recent'].map(k => [k, listOf(d, k).filter(r => r.projectName === PROJECT)]), ['agents', (d.sessions ?? []).filter(x => x.projectName === PROJECT && !x.unseen)]].filter(([, l]) => l.length);
+    const unseen = new Set(unseenOf(d).map(x => x.id));
+    const wait = new Set(listOf(d, 'waiting').map(x => x.id));
+    const secs = ['waiting', 'merge', 'working', 'recent', 'agents'].map(k => [k, listOf(d, k).filter(x => x.projectName === PROJECT && (k === 'waiting' || !wait.has(x.id)) && !(k === 'agents' && x.status === 'working'))]).filter(([, l]) => l.length);
     n = secs.reduce((a, [, l]) => a + l.length, 0);
     setHead(PROJECT, n);
-    html = secs.map(([k, l]) => `<section class="dsec"><h3><span class="dot ${k}"></span>${FILTERS.find(f => f[0] === k)[1]} · ${l.length}</h3>${l.map(rowOf).join('')}</section>`).join('');
+    html = secs.map(([k, l]) => `<section class="dsec"><h3><span class="dot ${k}"></span>${FILTERS.find(f => f[0] === k)[1]}${(c => c ? ` · ${c}` : '')(k === 'waiting' ? l.filter(x => unseen.has(x.id)).length : l.length)}</h3>${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}</section>`).join('');
+    const sv = SRV.project === PROJECT ? SRV.list : [];
+    if (sv.length) html += `<section class="dsec"><h3><span class="dot ${sv.some(s => s.on) ? 'srv' : 'recent'}"></span>서버 · ${sv.length}</h3>${sv.map(serverRow).join('')}</section>`;
   } else {
     const l = listOf(d, FILTER);
-    n = l.length;
+    n = FILTER === 'waiting' ? unseenOf(d).length : l.length;
     setHead(FILTERS.find(f => f[0] === FILTER)[1], n, FILTER === 'agents' ? sourcesWord(l) : FILTER === 'recent' ? '나머지는 찾기로' : '');
-    html = l.map(rowOf).join('');
+    html = l.slice(0, shown).map(rowOf).join('') + moreBtn(l);
   }
-  const empty = FILTER === 'waiting' ? ['답을 기다리는 곳이 없습니다', '채널이나 열린 세션에서 AI가 답하면 여기에 올라옵니다.'] : FILTER === 'merge' ? ['머지할 작업이 없습니다', '1:1 작업이 끝나 바뀐 파일이 남으면 여기에 올라옵니다.']
-    : FILTER === 'working' ? ['일하는 AI가 없습니다', '새 지시나 새 채널로 일을 시켜 보세요.']
-    : FILTER === 'agents' ? ['열린 세션이 없습니다', '새 채널에서 "터미널 세션"을 고르면 tmux로 띄울 수 있습니다. Orca나 터미널에서 켠 Claude Code도 여기에 보입니다.'] : ['비어 있습니다', '지난 채널은 위에서 찾으세요.'];
+  const empty = PROJECT ? SRV.project === PROJECT ? ['아직 아무것도 없습니다', '이 레포에는 열린 대화도, 찾은 서버도 없습니다.'] : ['불러오는 중', ''] : FILTER === 'waiting' ? ['답을 기다리는 곳이 없습니다', '채널이나 열린 세션에서 AI가 답하면 여기에 올라옵니다.'] : FILTER === 'merge' ? ['머지할 작업이 없습니다', '1:1 작업이 끝나 바뀐 파일이 남으면 여기에 올라옵니다.']
+    : FILTER === 'working' ? ['일하는 AI가 없습니다', '채널이나 열린 세션에서 AI가 일하는 동안 여기에 나옵니다.']
+    : FILTER === 'agents' ? ['열린 세션이 없습니다', '새 채널에서 "터미널 세션"을 고르면 tmux로 띄울 수 있습니다. Orca나 터미널에서 켠 Claude Code도 여기에 보입니다.'] : FILTER === 'servers' ? ['켜진 서버가 없습니다', '서버는 왼쪽에서 레포를 골라 켭니다. 터미널이나 AI가 켠 서버도 여기에 나옵니다.'] : ['비어 있습니다', '지난 채널은 위에서 찾으세요.'];
   const list = $('#dashList'), top = $('#dashBody').scrollTop;
   list.innerHTML = html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>${empty[0]}</b>${empty[1]}</div>`;
   $('#dashBody').scrollTop = top;
 }
 function pickFilter(f, p = null) {
-  FILTER = p ? null : f; PROJECT = p; picked = true;
+  FILTER = p ? null : f; PROJECT = p; picked = true; shown = PAGE;
   if (searchQ) { searchQ = ''; $('#dashQ').value = ''; }
   $('#dashBody').scrollTop = 0;
   renderDash(); screen('list');
+  if (p) loadServers();
 }
 $('#filters').onclick = e => { const b = e.target.closest('[data-f]'); if (b) pickFilter(b.dataset.f); };
-$('#projects').onclick = e => { const b = e.target.closest('[data-p]'); if (b) pickFilter(null, b.dataset.p); };
+$('#projects').onclick = $('#projMore').onclick = async e => {
+  if (e.target.closest('[data-morerepos]')) { MORE = MORE ? null : await allRepos(); return renderNav(); }
+  const b = e.target.closest('[data-p]'); if (b) pickFilter(null, b.dataset.p); };
 
 // 폰에서는 한 화면씩: 메뉴(nav) → 목록(list) → 오른쪽(detail)
 const screen = s => { document.body.dataset.screen = s; };
 $('#listBack').onclick = () => screen('nav');
-for (const id of ['#back', '#agentBack', '#newBack']) $(id).onclick = () => screen('list');
+for (const id of ['#srvBack', '#newBack']) $(id).onclick = () => screen('list');
+// 목록으로 나오면 대화를 닫은 것이다. 열어 둔 채로 두면 그 뒤에 온 답까지 본 것이 된다
+for (const id of ['#back', '#agentBack']) $(id).onclick = () => { showDash(); screen('list'); };
 
 // ---------- 새 지시: 나누기 → 확인 → 보내기 (가운데 창) ----------
 const cmdIn = $('#cmdIn');
@@ -1179,14 +1359,25 @@ $('#briefAll').onclick = async () => { for (const x of briefLeft()) await sendBr
 
 // ---------- 찾기: 입력이 있으면 목록 대신 검색 결과를 30개씩 ----------
 let searchQ = '', searchRows = [], searchTotal = 0, searchTimer = null;
+let REPOS = []; // 마지막으로 받은 레포 이름 (찾기용)
 async function runSearch(more = false) {
   const q = searchQ;
   const r = await (await fetch(`/api/search?q=${encodeURIComponent(q)}&offset=${more ? searchRows.length : 0}`)).json();
   if (q !== searchQ) return; // 그사이 입력이 바뀜
   searchRows = more ? [...searchRows, ...r.rooms] : r.rooms; searchTotal = r.total;
-  setHead(`"${q}" 찾기`, searchTotal);
+  drawSearch(q);
+  // 레포가 아주 많으면 처음 훑는 데 몇 초 걸린다. 채널을 먼저 보여 주고 레포는 받는 대로 붙인다
+  if (more) return;
+  REPOS = await allRepos().catch(() => REPOS);
+  if (q === searchQ) drawSearch(q);
+}
+function drawSearch(q) {
+  // 이름이 맞는 레포를 먼저, 그 아래에 채널
+  const words = q.toLowerCase().split(/\s+/), found = [...new Set([...projectsOf(DASHDATA ?? { waiting: [], merge: [], working: [], recent: [] }).map(([p]) => p), ...REPOS])].filter(p => words.every(w => p.toLowerCase().includes(w))).sort((a, b) => a.localeCompare(b));
+  const head = found.length ? `<section class="dsec"><h3>프로젝트 · ${found.length}</h3>${found.slice(0, 20).map(p => `<button type="button" class="fl" data-gop="${esc(p)}"><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${DASHDATA?.servers?.some(s => s.project === p) ? '<span class="up" title="서버가 켜져 있음"></span>' : ''}</button>`).join('')}</section>${searchRows.length ? '<h3 class="fh">채널</h3>' : ''}` : '';
+  setHead(`"${q}" 찾기`, searchTotal + found.length);
   renderNav();
-  $('#dashList').innerHTML = (searchRows.map(dashRow).join('') || '<div class="dempty"><b>찾은 채널이 없습니다</b>채널 이름이나 프로젝트 폴더 이름으로 찾아 보세요.</div>')
+  $('#dashList').innerHTML = (head + searchRows.map(dashRow).join('') || '<div class="dempty"><b>찾은 것이 없습니다</b>채널 이름이나 프로젝트 폴더 이름으로 찾아 보세요.</div>')
     + (searchRows.length < searchTotal ? `<button type="button" class="btn ghost sm dmore" data-more>${searchTotal - searchRows.length}개 더 보기</button>` : '');
 }
 $('#dashQ').oninput = e => {
@@ -1199,15 +1390,33 @@ $('#dashQ').onkeydown = e => { if (e.key === 'Escape') { e.target.value = ''; se
 async function refresh() {
   DASHDATA = await (await fetch('/api/dashboard')).json();
   renderDash();
+  look();
+  if (PROJECT) await loadServers();
+  if (currentSrv && !$('#srvView').hidden) await loadServer();
   // 채널 화면 위쪽의 머지 · 버리기 (머지 대기일 때만)
   if (current) renderRoomActs();
   // 열어 둔 tmux 세션은 화면을 따라 그린다 (쓰던 답장은 그대로)
   if (currentAgent && !$('#agentView').hidden) {
     if (currentAgent.startsWith('tmux:')) loadAgent(currentAgent, true);
-    else if (DASHDATA?.sessions?.find(x => x.id === currentAgent)?.unseen) loadAgent(currentAgent, true); // 열어 둔 동안 새 답이 오면 그 답을 보여 주고 본 것으로
+    else { const x = DASHDATA?.sessions?.find(x => x.id === currentAgent); if (x?.unseen && timeOf(x) !== agentAt) { agentAt = timeOf(x); loadAgent(currentAgent, true); } } // 열어 둔 동안 새 답이 오면 그 답을 보여 준다
   }
 }
 const refreshList = refresh;
+for (const b of document.querySelectorAll('[data-pane-close]')) b.onclick = () => { showDash(); screen('list'); };
+// 열어 둔 대화를 사용자가 정말 보고 있을 때만(탭이 보이고 창이 앞에 있을 때) 본 것으로 적는다.
+// PC에 띄워만 두고 자리를 비운 동안 온 답은 안 본 것으로 남아서 폰에도 배지가 뜬다
+let looked = '';
+async function look() {
+  if (document.visibilityState !== 'visible' || !document.hasFocus()) return;
+  const id = current ?? currentAgent; if (!id || !DASHDATA) return;
+  const x = DASHDATA.sessions?.find(s => s.id === id), was = unseenOf(DASHDATA).some(s => s.id === id);
+  const at = current ? lastView?.history?.findLast(e => e.kind === 'ai' || e.kind === 'end')?.ts : x?.unseen ? timeOf(x) : null;
+  if (!at || looked === id + at || (current && $('#chat').hidden)) return;
+  looked = id + at; hold(id);
+  await fetch(`/api/${current ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/seen`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ at }) }).catch(() => { looked = ''; });
+  if (was) refresh();
+}
+addEventListener('focus', look); document.addEventListener('visibilitychange', look);
 
 // 오른쪽을 비운다 (아무것도 안 고름)
 function showDash() {
@@ -1218,10 +1427,11 @@ function showDash() {
   renderDash();
 }
 function showPane(id) {
-  for (const s of ['emptyView', 'agentView', 'newView', 'chat']) $('#' + s).hidden = s !== id;
+  if (id !== 'srvView') currentSrv = null;
+  for (const s of ['emptyView', 'agentView', 'srvView', 'newView', 'chat']) $('#' + s).hidden = s !== id;
   if (id !== 'chat') $('#people').classList.remove('open');
 }
-const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent)); };
+const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
 
 // 머지 대기 방의 버튼 (목록 줄 · 채널 화면 위쪽). 버리기는 한 번 더 눌러야 실행한다 (되돌릴 수 없어서)
 async function rowAct(b) {
@@ -1252,21 +1462,50 @@ $('#roomActs').onclick = e => { const b = e.target.closest('[data-act]'); if (b 
 $('#dashBody').onclick = e => {
   if (longPressed) { longPressed = false; return; }
   if (e.target.closest('[data-more]')) return runSearch(true);
+  if (e.target.closest('[data-morerows]')) { shown += PAGE; return renderDash(); }
+  const go = e.target.closest('[data-gop]'); if (go) return pickFilter(null, go.dataset.gop);
   const b = e.target.closest('[data-act]');
   if (b) { if (!b.disabled) rowAct(b); return; }
   const r = e.target.closest('.dr');
-  if (r?.dataset.agent) openAgent(r.dataset.agent);
+  if (r?.dataset.sid) { const x = srvList().find(x => x.id === r.dataset.sid); if (x) openServer(x); }
+  else if (r?.dataset.agent) openAgent(r.dataset.agent);
   else if (r?.dataset.id) open(r.dataset.id);
 };
 $('#dashBody').onkeydown = e => { const r = e.target.closest('.dr'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } };
 
+$('#srvSub').onclick = e => { const b = e.target.closest('[data-owner]'); if (b) openAgent(b.dataset.owner); };
+$('#srvActs').onclick = async e => {
+  const b = e.target.closest('[data-srv]'), c = currentSrv; if (!b || b.disabled || !c) return;
+  const act = b.dataset.srv;
+  // 끄면 그 서버를 쓰던 AI의 일도 멈출 수 있다. 한 번 더 눌러야 끈다
+  if (act === 'stop' && !b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '정말 끄기'; setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '끄기'; } }, 4000); return; }
+  srvBusy = true; b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? '켜는 중…' : '끄는 중…'; $('#srvErr').className = ''; $('#srvErr').textContent = '';
+  const r = await srvApi(c.project, `/${act}`, act === 'start' ? { key: srvNow.key } : { id: srvNow.id });
+  srvBusy = false;
+  if (c === currentSrv && r.error) $('#srvErr').textContent = r.error.split('\n')[0];
+  await refresh();
+};
+$('#srvIn').oninput = () => { SRV_DRAFTS[srvDraft()] = $('#srvIn').value; syncSrv(); };
+$('#srvIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#srvSend').click(); } };
+$('#srvSend').onclick = async () => {
+  const c = currentSrv, to = $('#srvTo').value, err = $('#srvErr'), key = srvDraft(); let text = $('#srvIn').value.trim(); if (!c || !to || !text) return;
+  if ($('#srvWith').checked && srvNow.text) text += `\n\n${srvNow.name} 서버(${srvNow.dir}) 로그 끝부분:\n\`\`\`\n${srvNow.text.trimEnd().split('\n').slice(-40).join('\n').slice(-4000)}\n\`\`\``;
+  srvBusy = true; $('#srvSend').textContent = '보내는 중…'; syncSrv(); err.className = ''; err.textContent = '';
+  const r = await fetch(`/api/${to[0] === 's' ? 'sessions' : 'rooms'}/${encodeURIComponent(to.slice(2))}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  srvBusy = false; $('#srvSend').textContent = '보내기';
+  if (!r.error) delete SRV_DRAFTS[key];
+  if (c !== currentSrv) return;
+  if (r.error) err.textContent = r.error; else { $('#srvIn').value = ''; err.className = 'ok'; err.textContent = '보냈습니다.'; }
+  syncSrv();
+};
+
 // ---------- Orca 채팅 · 터미널: 마지막 답 전문 + 답장 ----------
 // 목록에는 첫 줄만 오고, 전문은 열 때 받는다 (수천 자라 5초마다 받지 않는다)
 const AGENT_DRAFTS = {};
-let agentLoad = 0;
+let agentLoad = 0, agentAt = null;
 async function openAgent(id) {
   if (es) { es.close(); es = null; }
-  current = null; currentAgent = id; markSel();
+  hold(id); current = null; currentAgent = id; markSel();
   showPane('agentView'); screen('detail');
   const x = DASHDATA?.sessions?.find(s => s.id === id);
   $('#agentTitle').textContent = x?.title ?? '제목 없음';
@@ -1274,12 +1513,13 @@ async function openAgent(id) {
   const can = x?.canReply !== false;
   $('#agentHint').textContent = !can ? '보기만 되는 세션입니다. tmux나 Orca 안에서 켜면 답장할 수 있어요.' : x?.status === 'working' ? (x.source === 'tmux' ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : 'Enter 보내기 · Shift+Enter 줄 바꿈';
   $('#agentKeys').hidden = x?.source !== 'tmux';
-  $('#agentActs').innerHTML = x?.source === 'tmux' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">터미널에서 보기</button><button type="button" class="btn ghost sm danger" data-close>세션 닫기</button>` : '';
+  $('#agentActs').innerHTML = (x?.source === 'tmux' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">터미널에서 보기</button>` : '')
+    + (x?.source === 'tmux' || (x?.source === 'orca' && x.kind === 'terminal') ? '<button type="button" class="btn ghost sm danger" data-close>세션 끝내기</button>' : x?.source === 'orca' ? '<small>끝내기는 Orca에서 우클릭</small>' : '');
   $('#agentErr').textContent = '';
   const ta = $('#agentIn'); ta.value = AGENT_DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? '답장 · Enter로 보내기' : '보기만 됩니다'; syncAgent();
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
   await loadAgent(id, false);
-  if (x?.unseen) refresh(); // 열면 본 것이 된다 (답 기다림에서 내려간다)
+  agentAt = x ? timeOf(x) : null; look();
   if (can && matchMedia('(min-width:721px)').matches) ta.focus();
 }
 // 열린 세션 하나를 다시 읽는다. quiet = 5초마다 새로 그릴 때 (스크롤 위치를 지킨다)
@@ -1306,11 +1546,13 @@ $('#agentActs').onclick = async e => {
   const at = e.target.closest('[data-attach]');
   if (at) { try { await navigator.clipboard.writeText(at.dataset.attach); at.textContent = '명령을 복사했어요'; } catch { at.textContent = at.dataset.attach; } setTimeout(() => { if (at.isConnected) at.textContent = '터미널에서 보기'; }, 2500); return; }
   const c = e.target.closest('[data-close]'); if (!c || c.disabled) return;
-  // 닫으면 그 칸의 AI도 끝난다. 한 번 더 눌러야 실행한다
-  if (!c.classList.contains('armed')) { c.classList.add('armed'); c.textContent = '정말 닫기'; setTimeout(() => { if (c.isConnected && !c.disabled) { c.classList.remove('armed'); c.textContent = '세션 닫기'; } }, 4000); return; }
-  c.disabled = true; c.textContent = '닫는 중…';
-  const r = await (await fetch(`/api/sessions/${encodeURIComponent(currentAgent)}/close`, { method: 'POST' })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
-  if (r.error) { $('#agentErr').textContent = r.error; c.disabled = false; c.classList.remove('armed'); c.textContent = '세션 닫기'; return; }
+  // 그 칸의 AI가 끝난다. 한 번 더 눌러야 실행한다
+  const id = currentAgent, busy = DASHDATA?.sessions?.find(s => s.id === id)?.status === 'working';
+  if (!c.classList.contains('armed')) { c.classList.add('armed'); c.textContent = busy ? '일하는 중입니다. 그래도 끝내기' : '정말 끝내기'; setTimeout(() => { if (c.isConnected && !c.disabled) { c.classList.remove('armed'); c.textContent = '세션 끝내기'; } }, 4000); return; }
+  c.disabled = true; c.textContent = '끝내는 중…';
+  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  if (currentAgent !== id) return refresh(); // 그사이 다른 대화를 열었으면 그 화면은 그대로 둔다
+  if (r.error) { $('#agentErr').textContent = r.error; c.disabled = false; c.classList.remove('armed'); c.textContent = '세션 끝내기'; return; }
   showDash(); screen('list'); refresh();
 };
 const syncAgent = () => { const ta = $('#agentIn'); $('#agentSend').disabled = ta.disabled || !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; };
@@ -1329,12 +1571,12 @@ $('#agentSend').onclick = async () => {
 
 function open(id) {
   showNew(false); showPane('chat'); screen('detail');
-  current = id; currentAgent = null; autoscroll = true; markSel();
+  hold(id); current = id; currentAgent = null; autoscroll = true; markSel();
   $('#roomActs').innerHTML = ''; renderRoomActs();
   if (es) es.close();
+  lastView = null;
   es = new EventSource(`/api/rooms/${encodeURIComponent(id)}/events`);
-  es.onmessage = e => { applyView(JSON.parse(e.data)); };
-  setTimeout(refresh, 600); // 열면 본 것이 된다 (답 기다림에서 내려간다)
+  es.onmessage = e => { applyView(JSON.parse(e.data)); look(); };
 }
 
 const post = (path, body) => fetch(`/api/rooms/${encodeURIComponent(current)}/${path}`, { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body ?? {}) }).then(r => r.json());
@@ -1343,10 +1585,13 @@ const post = (path, body) => fetch(`/api/rooms/${encodeURIComponent(current)}/${
 const typing = el => el && (el.matches('input, textarea, select') || el.isContentEditable);
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); return; }
+  // 글 쓰는 칸에서는 Esc 한 번에 칸에서 나오고, 한 번 더 누르면 대화를 닫는다 (쓰던 글은 남는다)
+  if (e.key === 'Escape' && !e.isComposing && ['input', 'agentIn', 'srvIn'].includes(e.target.id)) return e.target.blur();
   if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.key === '/') { e.preventDefault(); screen('list'); $('#dashQ').focus(); }
+  else if (e.key === 'Escape' && (!$('#chat').hidden || !$('#agentView').hidden || !$('#srvView').hidden) && !ctxMenu && !profile) { showDash(); screen('list'); }
   else if (e.key === 'j' || e.key === 'k') {
-    const rows = [...document.querySelectorAll('#dashList .dr[data-id], #dashList .dr[data-agent]')]; if (!rows.length) return;
+    const rows = [...document.querySelectorAll('#dashList .dr')]; if (!rows.length) return;
     const i = rows.findIndex(r => r.classList.contains('sel'));
     const r = rows[Math.max(0, Math.min(rows.length - 1, i < 0 ? 0 : i + (e.key === 'j' ? 1 : -1)))];
     r.click(); r.scrollIntoView({ block: 'nearest' });

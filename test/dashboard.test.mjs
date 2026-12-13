@@ -55,6 +55,10 @@ test('손댈 것만 나누고, 본 방과 답한 방은 최근으로', () => {
   assert.deepEqual([d.waiting[0].reply.label, d.waiting[0].reply.text], ['Claude', '답']);
   assert.deepEqual([d.working[0].speaking, d.working[0].reply.label, d.working[0].reply.text], ['Claude', '지시', '고쳐줘']);
   assert.equal(d.merge[0].files, 1);
+  assert.equal(d.merge[0].unseen, false);
+  markSeen(t, 1); // 안 봤으면 머지 대기여도 안 본 답이다 (배지로 센다)
+  assert.equal(dashboard().merge[0].unseen, true);
+  markSeen(t);
 });
 
 test('오래 조용한 표시는 지우되 손댈 것은 남긴다', () => {

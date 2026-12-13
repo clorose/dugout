@@ -14,12 +14,14 @@
 - `lib/engine.mjs`: 명령 파싱·처리(`parseCommand`, `projectCommand`, `roomCommand`, `openRoom`, `sendToRoom`)
 - `debate.mjs`: 토론 한 판. 의장(`state.chair`)이 있으면 토론자 차례마다 `chairTurn`이 다음 발언자·경고·끝내기를 정하고, 끝내면 결론을 `state.proposal`(`chair: true`, `by` = 작업 담당)에 넣는다. 없으면 찬반 투표. 테스트는 `test/chair.test.mjs`(가짜 CLI)
 - `lib/room.mjs`, `lib/runner.mjs`: 방 상태와 토론 실행. 방에 무언가 쓰면 `touchRoom`이 `~/.dugout/.index/`에 표시를 남긴다
+- `lib/projects.mjs`: 왼쪽 프로젝트 순서(`project-order.json`). 화면은 전체 순서가 아니라 "이것을 저것 앞으로"만 보낸다. PC와 폰이 서로의 순서를 덮어쓰지 않게 하기 위해서다
 - `lib/dashboard.mjs`: 손댈 것(답 기다림·머지 대기·일하는 중)과 검색. `.index`만 읽는다
 - `lib/dispatch.mjs`: 한 번에 지시. Haiku가 프로젝트별로 나누고(`plan`), 확인 후 보낸다(`dispatch`). "커밋/머지"는 AI에게 넘기지 않고 dugout이 직접 머지한다
 - `lib/briefing.mjs`: 브리핑. 안 본 답을 모아 Haiku가 한 줄 정리와 답장 초안을 쓰고(`briefing`), 답장은 그 방·세션으로 보낸다(`reply`). 웹 [브리핑]과 Discord `!브리핑`(DM, 매일 정해진 시각)이 같이 쓴다
 - `lib/live.mjs`: 열린 세션 = Orca + tmux + 그 밖의 Claude Code 세션을 합친다. 같은 세션은 답장할 수 있는 쪽만 남긴다(프로세스 조상으로 Orca·tmux를 가린다). id는 Orca 그대로, `tmux:%N`, `cc:<세션 ID>`(보기만). 안 본 답(`unseen`)은 `sessions-seen.json`의 본 시각과 일을 마친 시각으로 가린다
 - `lib/tmux.mjs`: tmux 칸에서 AI CLI 찾기(GLM은 `opencode --standalone` + `OPENCODE_CONFIG_CONTENT`로 띄우고 세션 이름 `dugout-glm-…`으로 가린다), 화면(capture-pane), 보내기(paste-buffer + Enter), 선택 창 키, 띄우기(new-session -d). 테스트는 `DUGOUT_TMUX`로 가짜 tmux
 - `lib/orca.mjs`: Orca 채팅·터미널 목록과 답장(채팅 `orca agent send`, 터미널 `orca terminal send --enter`) / `lib/sessions.mjs`: `~/.claude/sessions`로 Claude Code 세션 상태·마지막 답
+- `lib/servers.mjs`: 레포의 개발 서버 찾기·켜기·끄기·로그. 떠 있는 것은 `lsof`로 포트를 연 프로세스의 작업 폴더를 보고 레포에 묶고(워크트리는 원래 레포로), 꺼진 것은 `package.json` 같은 파일로 켜는 명령을 짐작한다. 끌 때는 그 서버를 띄운 프로세스까지 올라가되 대화형 셸·AI·레포 밖·다른 서버도 띄운 프로세스에서 멈춘다. 누가 켰는지는 서버 프로세스에 남은 환경 변수(Claude 세션 ID, Orca·tmux 칸)로 알고 `sessionOfMark`(`lib/live.mjs`)가 열린 대화와 잇는다. 환경 변수에는 토큰도 있으니 필요한 값만 뽑고 화면으로 보내지 않는다. 로그는 출력이 파일로 가는 서버만 읽는다. dugout이 켠 서버의 기록과 로그는 `~/.dugout/.servers/`. 테스트는 가짜 홈에서 진짜 서버를 켠다
 - `lib/guard.mjs`: 웹 요청이 dugout 화면에서 온 것인지 확인한다(주소·보낸 화면). 모든 요청이 라우팅 전에 거친다
 - `lib/worktree.mjs`: 작업 방의 워크트리(`task/<방 ID>`), 머지·버리기
 - `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(`!알림 켜기`를 쓴 경우에만, Orca 채팅이 끝나고 10분 동안 이어서 시키거나 열어 보지 않으면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹(세 칸: 왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화나 열린 세션의 답·화면. 라이트·다크 테마)

@@ -11,7 +11,7 @@ import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
-  ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, applyControlIfIdle, markSeen, INDEX,
+  ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, applyControlIfIdle, markSeen, seenAt, INDEX,
   postToInbox, postControl, hasInbox, lockHolder, hasTask, postTask, docTarget,
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
@@ -21,8 +21,11 @@ import { briefing, reply } from '../lib/briefing.mjs';
 import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
-import { liveSessions, sessionDetail, sendToSession, keyToSession, closeSession, markSessionSeen, CLIS } from '../lib/live.mjs';
+import { liveSessions, sessionDetail, sendToSession, sessionOfMark, keyToSession, closeSession, markSessionSeen, CLIS } from '../lib/live.mjs';
+import { openSessions } from '../lib/sessions.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
+import { allRunning, reposWithServers, serversOf, startServer, stopServer, serverLog } from '../lib/servers.mjs';
+import { projectOrder, moveProject } from '../lib/projects.mjs';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -125,6 +128,11 @@ async function listModels(ad) {
 
 // 그 명령이 PATH에 있는지 (띄울 수 있는 CLI만 보여 준다)
 const onPath = cmd => new Promise(r => execFile('/bin/sh', ['-c', `command -v ${cmd}`], err => r(!err)));
+// 서버마다 그걸 켠 대화를 붙인다 (닫힌 대화면 owner가 null)
+function withOwner(servers, sessions) {
+  const open = servers.some(s => s.mark) ? new Set(openSessions().map(s => s.id)) : null;
+  return servers.map(({ mark, ...s }) => { const x = sessionOfMark(mark, sessions, open); return { ...s, owner: x && { id: x.id, title: x.title } }; });
+}
 // ---------- 라우팅 ----------
 // 요청 하나에서 난 예외로 서버 전체가 꺼지지 않게 한다 (잘못 인코딩된 주소 등)
 const server = http.createServer((req, res) => handle(req, res).catch(e => {
@@ -142,10 +150,33 @@ async function handle(req, res) {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY' });
     return res.end(readFileSync(join(here, 'index.html')));
   }
+  if (req.method === 'GET' && p === '/vendor/sortable.min.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }); return res.end(readFileSync(join(here, 'vendor/sortable.min.js'))); }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? '최신 모델 자동' : (a.defaultModel ?? null) })));
   // Claude Code 묶음: Orca가 켜져 있으면 Orca의 채팅·터미널(답장 가능), 아니면 ~/.claude/sessions(보기만)
   // 열린 세션 = Orca 채팅·터미널 + tmux 칸 + 그 밖의 Claude Code 세션 (lib/live.mjs)
-  if (req.method === 'GET' && p === '/api/dashboard') return json(res, 200, dashboard(undefined, await liveSessions()));
+  if (req.method === 'GET' && p === '/api/dashboard') {
+    const [sessions, servers] = await Promise.all([liveSessions(), allRunning()]);
+    const d = dashboard(undefined, sessions);
+    const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
+    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order: await projectOrder(active) });
+  }
+  // 프로젝트 옮기기: 전체 순서가 아니라 "이것을 저것 앞으로"만 받는다 (PC와 폰이 서로의 순서를 덮어쓰지 않게)
+  if (req.method === 'POST' && p === '/api/projects/move') {
+    const b = await readBody(req);
+    try { return json(res, 200, moveProject(b.name, b.before ?? null, Array.isArray(b.shown) ? b.shown : [])); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // 레포의 개발 서버 (lib/servers.mjs). 브라우저는 명령을 보내지 못하고, 찾은 서버 중에서 고르기만 한다
+  if (req.method === 'GET' && p === '/api/repos') return json(res, 200, { repos: await reposWithServers() });
+  const pm = p.match(/^\/api\/repos\/([^/]+)\/servers(?:\/(start|stop|log))?$/);
+  if (pm) {
+    const name = decodeURIComponent(pm[1]), act = pm[2];
+    try {
+      if (req.method === 'GET' && !act) return json(res, 200, { servers: withOwner(await serversOf(name), await liveSessions()) });
+      if (req.method === 'GET' && act === 'log') { const text = await serverLog(name, url.searchParams.get('id')); return text == null ? json(res, 404, { error: '로그가 없습니다.' }) : json(res, 200, { text }); }
+      if (req.method === 'POST' && act === 'start') return json(res, 200, await startServer(name, (await readBody(req)).key));
+      if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopServer(name, (await readBody(req)).id));
+    } catch (e) { return json(res, 400, { error: e.message }); }
+  }
   // 대화형 세션 띄우기 (tmux). 띄울 수 있는 CLI 목록은 설치된 것만
   if (req.method === 'GET' && p === '/api/sessions/clis') {
     if (!await hasTmux()) return json(res, 200, { tmux: false, clis: [] });
@@ -156,15 +187,15 @@ async function handle(req, res) {
     const b = await readBody(req);
     try { return json(res, 201, await startSession({ cli: b.cli, cwd: checkCwd(b.cwd ?? ''), text: b.text })); } catch (e) { return json(res, 400, { error: e.message }); }
   }
-  // 세션 하나: 마지막 답 전문(GET), 답장(message), 선택 창 키(keys, tmux만), 닫기(close, tmux만)
+  // 세션 하나: 마지막 답 전문(GET), 답장(message), 선택 창 키(keys, tmux만), 끝내기(close, tmux와 Orca 터미널)
   const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|keys|close|seen))?$/);
   if (sm) {
     // tmux 칸 id에 %가 있어서, 인코딩 안 하고 보낸 주소(tmux:%0)도 그대로 받는다 (잘못된 인코딩으로 서버가 죽지 않게)
     let id = sm[1]; try { id = decodeURIComponent(id); } catch {}
     const act = sm[2];
     try {
-      // 열어 보면 본 것이다 (답 기다림에서 내려간다). 열어 둔 동안은 화면이 seen으로 계속 알린다
-      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); if (d) markSessionSeen(id); return d ? json(res, 200, d) : json(res, 404, { error: '그 세션을 찾지 못했습니다. 닫혔을 수 있습니다.' }); }
+      // 읽어 가는 것만으로는 본 것이 아니다. 사용자가 그 화면을 보고 있을 때 화면이 seen으로 알린다
+      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); return d ? json(res, 200, d) : json(res, 404, { error: '그 세션을 찾지 못했습니다. 닫혔을 수 있습니다.' }); }
       if (req.method === 'POST' && act === 'seen') { markSessionSeen(id); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && act === 'message') { const r = await sendToSession(id, (await readBody(req)).text); markSessionSeen(id); return json(res, 200, r); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
@@ -238,7 +269,7 @@ async function handle(req, res) {
     return json(res, 201, { id });
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|message|stop|join|leave|delete|model|summary|doc|work|merge|discard)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|stop|join|leave|delete|model|summary|doc|work|merge|discard)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: '방이 없습니다.' });
@@ -246,9 +277,7 @@ async function handle(req, res) {
     if (action === 'events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
       const files = [join(dir, 'history.jsonl'), join(dir, 'state.json')];
-      // 열어 둔 동안은 새로 온 답도 본 것이다
       const send = () => {
-        markSeen(dir);
         const st = loadState(dir);
         res.write(`data: ${JSON.stringify({ state: publicState(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), cwd: st && tilde(st.cwd), noCwd: !!st && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
@@ -258,6 +287,13 @@ async function handle(req, res) {
       const ping = setInterval(() => res.write(': ping\n\n'), 15000);
       req.on('close', () => { for (const f of files) unwatchFile(f, listener); clearInterval(ping); });
       return;
+    }
+
+    // 사용자가 실제로 본 마지막 답의 시각까지 본 것으로 적는다 (탭을 띄워만 두고 자리를 비웠을 때 온 답은 안 본 것이다)
+    if (req.method === 'POST' && action === 'seen') {
+      const at = Math.min(Number((await readBody(req)).at) || 0, Date.now());
+      if (at > seenAt(dir)) markSeen(dir, at);
+      return json(res, 200, { ok: true });
     }
 
     if (req.method === 'POST' && action === 'message') {
