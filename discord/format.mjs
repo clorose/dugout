@@ -31,7 +31,7 @@ const small = text => split(text.replace(/\s*\n\s*/g, ' · '), LIMIT - 3).map(t 
 // → [{ content, as?: 참가자, ping?: true }]  as가 없으면 봇 이름으로 보낸다
 export function render(e, owner) {
   if (e.kind === 'ai') {
-    const as = { cli: e.cli ?? e.id.replace(/-\d+$/, ''), label: e.label };
+    const as = { cli: e.cli ?? e.id.replace(/-\d+$/, ''), label: e.role?.name ? `${e.label} · ${e.role.name}` : e.label }; // 맡은 일이 있으면 "Claude 2 · 공격"
     const parts = split(e.text);
     if (e.proposal) parts.push(`**📌 ${e.proposal.name}**`, ...quote(e.proposal.text));
     else if (e.vote) parts.push(e.vote === '찬성' ? '👍 **찬성**' : e.vote === '반대' ? '👎 **반대**' : `-# ${e.vote}`);

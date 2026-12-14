@@ -62,7 +62,9 @@ test('Orca가 없으면 null', async () => {
 });
 
 test('채팅 하나를 열면 마지막 답 전문을 준다. 없는 채팅은 null', async () => {
-  assert.deepEqual(await agentDetail('c1'), { id: 'c1', agent: 'claude', title: '정리', status: 'idle', text: '**끝났어**\n\n자세히는… 여기까지가 전문' }); // 목록은 줄인 글, 열면 전문
+  const d = await agentDetail('c1');
+  assert.deepEqual([d.id, d.title, d.status, d.text], ['c1', '정리', 'idle', '**끝났어**\n\n자세히는… 여기까지가 전문']);
+  assert.deepEqual(d.entries.map(e => e.role), ['ai', 'ai', 'user']); // 목록은 줄인 글, 열면 전문
   assert.equal(await agentDetail('r1'), null); // 다른 맥의 채팅
   assert.equal(await agentDetail('없음'), null);
 });

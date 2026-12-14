@@ -21,7 +21,8 @@ import { render, renderBriefing, split } from './format.mjs';
 import { sessionSeenAt } from '../lib/live.mjs';
 import { briefing, reply, parseReplies, parseTime, dayOf, isDue } from '../lib/briefing.mjs';
 import { orcaAgents, fullAnswer, sendToAgent } from '../lib/orca.mjs';
-import { parseCommand, projectCommand, roomCommand, prepareRoom, openRoom, sendToRoom, hasSeats, seatsOf, saveSeats } from '../lib/engine.mjs';
+import { parseCommand, projectCommand, roomCommand, prepareRoom, openRoom, sendToRoom, hasSeats, seatsOf, saveSeats, makeDraft, reviseDraft, draftText, draftRole, isStyle } from '../lib/engine.mjs';
+import { SLASH, slashText } from './commands.mjs';
 
 const AVATARS = join(ROOT, '.discord', 'avatars.json'); // 웹훅 ID → 올린 아바타 그림의 해시
 const HOME_DIR = join(ROOT, '.discord'); // config.json(토큰), room.lock(봇은 하나만)
@@ -36,7 +37,7 @@ mkdirSync(HOME_DIR, { recursive: true, mode: 0o700 });
 
 // 채널 보기, 메시지, 스레드(만들기·쓰기), 기록 읽기, 반응, 웹훅 관리
 const PERMS = [10, 11, 35, 38, 16, 6, 29].reduce((a, b) => a | 1n << BigInt(b), 0n);
-const inviteUrl = id => `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot&permissions=${PERMS}`;
+const inviteUrl = id => `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot+applications.commands&permissions=${PERMS}`;
 
 // ---------- 설정 ----------
 if (process.argv.includes('--setup')) {
@@ -211,7 +212,7 @@ async function show(res, msg, room) {
   if (res.send) { deliver(room, res.send); await seen(msg); }
   if (res.ack) await seen(msg);
   if (res.closed) { room.link.closed = true; saveLink(room); links.delete(msg.channel_id); }
-  if (res.text) await say(msg.channel_id, res.text);
+  if (res.text) for (const part of split(res.text)) await say(msg.channel_id, part);
   if (res.closed) await rest('PATCH', `/channels/${msg.channel_id}`, { archived: true }).catch(() => {});
 }
 
@@ -241,6 +242,68 @@ async function roomProject(room) {
   return projectKey(await rest('GET', `/channels/${room.link.channel}`));
 }
 
+// ---------- 시작 전 토론 ----------
+// "!토론 주제"는 바로 시작하지 않는다. 스레드를 열어 방식과 각자 할 일을 먼저 보여 주고, 주인이 고치거나 [시작]을 눌러야 방을 만든다.
+// drafts.json = { 스레드 ID: { channel, key, cwd, text, title, seats, style, roles } } (역할을 정하기 전이면 style이 없다)
+const DRAFTS = join(HOME_DIR, 'drafts.json');
+const drafts = readJson(DRAFTS) ?? {};
+const saveDrafts = () => writeFileSync(DRAFTS, JSON.stringify(drafts));
+const planning = new Set(); // 지금 역할을 정하고 있는 스레드
+const BUTTONS = [{ type: 1, components: [{ type: 2, style: 3, label: '시작', custom_id: 'draft:start' }, { type: 2, style: 2, label: '취소', custom_id: 'draft:cancel' }] }];
+async function showDraft(id) {
+  const parts = split(draftText(drafts[id]));
+  for (const [i, content] of parts.entries()) await rest('POST', `/channels/${id}/messages`, { content, flags: 4, allowed_mentions: { parse: [] }, ...(i === parts.length - 1 && { components: BUTTONS }) });
+}
+// 역할을 정하는 데 시간이 걸려서 기다리지 않는다 (그사이 다른 메시지를 받는다)
+function plan(id, make) {
+  planning.add(id);
+  const typing = setInterval(() => rest('POST', `/channels/${id}/typing`).catch(() => {}), 8000);
+  rest('POST', `/channels/${id}/typing`).catch(() => {});
+  make().then(async next => {
+    if (!drafts[id]) return; // 그사이 취소했다
+    drafts[id] = { ...drafts[id], ...next }; saveDrafts();
+    await showDraft(id);
+  }).catch(async e => { log('역할을 정하지 못함:', e.message); await say(id, `역할을 정하지 못했습니다. ${e.message}`).catch(() => {}); })
+    .finally(() => { clearInterval(typing); planning.delete(id); });
+}
+async function onDraft(id, command, msg) {
+  const d = drafts[id];
+  if (command?.name === '취소') {
+    delete drafts[id]; saveDrafts();
+    await say(id, '토론을 시작하지 않고 닫았습니다.');
+    return rest('PATCH', `/channels/${id}`, { archived: true }).catch(() => {});
+  }
+  if (planning.has(id)) return say(id, '-# 역할을 정하는 중입니다. 끝나면 보여 드립니다.');
+  if (command?.name === '시작' && d.style) {
+    delete drafts[id]; saveDrafts();
+    try { return await startRoom({ channel: d.channel, thread: id, key: d.key, cwd: d.cwd, seats: d.seats, title: d.title, roles: d.roles, text: d.text }); }
+    catch (e) { drafts[id] = d; saveDrafts(); throw e; }
+  }
+  if (command?.name === '역할' && d.style) {
+    const r = draftRole(d, command.args);
+    if (r.text) { for (const part of split(r.text)) await say(id, part); return; }
+    drafts[id] = r.draft; saveDrafts();
+    return showDraft(id);
+  }
+  if (command && command.name !== '시작') return say(id, '아직 시작하지 않은 토론입니다. 쓸 수 있는 명령: `!시작`, `!취소`, `!역할`\n-# 역할을 고치려면 명령 없이 그냥 말하세요. 참가자를 바꾸려면 `!취소`한 뒤 채널에서 `!초대`, `!내보내기`를 쓰세요.');
+  // 정하던 중에 봇이 꺼졌으면 처음부터 다시 정한다
+  if (!d.style) return plan(id, () => makeDraft({ ...d, style: d.asked }));
+  const { text } = await textOf(msg);
+  if (!text) return;
+  await seen(msg);
+  plan(id, () => reviseDraft(d, text));
+}
+// 방을 만들어 스레드에 잇고 첫 글을 보낸다
+async function startRoom({ channel, thread, key, cwd, task, seats, title, roles, text, note = '', hint = '' }) {
+  const { dir, header } = openRoom({ key, cwd, task, seats, title, roles });
+  const fresh = { dir, link: { channel, thread, sent: 0, part: 0, pending: [] } };
+  saveLink(fresh);
+  await say(thread, `-# ${header}${note}${hint}`).catch(e => log(e.message));
+  links.set(thread, fresh);
+  deliver(fresh, text);
+  log(`새 ${task ? '작업' : '토론'}:`, dir);
+}
+
 async function onMessage(msg) {
   if (msg.author?.id !== OWNER || msg.webhook_id || ![0, 19].includes(msg.type)) return;
   if (!msg.guild_id) return onDirect(msg);
@@ -250,6 +313,8 @@ async function onMessage(msg) {
   const command = commandOf(msg);
   if (command?.name === '브리핑') return briefingCommand(command.args, msg);
   if (command?.name === '알림') return notifyCommand(command.args, msg);
+
+  if (!room && drafts[msg.channel_id]) return onDraft(msg.channel_id, command, msg);
 
   // 스레드에 쓴 글: 진행 중이면 끼어들기, 끝났으면 이어서 토론
   if (room) {
@@ -266,28 +331,29 @@ async function onMessage(msg) {
   // 채널에 쓴 글: 새 토론
   const ch = await rest('GET', `/channels/${msg.channel_id}`);
   if (ch.type !== 0) return;
-  const task = command?.name === '작업';
+  const task = command?.name === '작업', debate = isStyle(command?.name) && !!command.args; // "!토론"만 쓰면 어떤 토론이 있는지 알려 준다
   if (command?.name === '폴더') return folderCommand(command.args, ch);
-  if (command && !task) return say(ch.id, (await projectCommand(projectKey(ch), command)).text);
+  if (command && !task && !debate) { for (const part of split((await projectCommand(projectKey(ch), command)).text)) await say(ch.id, part); return; }
   const folder = folderFor(ch.name, ch.id);
   const what = task ? '작업' : '토론';
   if (!folder) return say(ch.id, `이 채널(#${ch.name})에 맞는 작업 폴더를 못 찾아서 ${what}을 시작하지 않았습니다.\n${NOT_FOUND}`);
   if (folder.error) return say(ch.id, folder.error);
   if (task && !folder.cwd) return say(ch.id, `작업은 작업 폴더가 있어야 합니다. 이 채널은 폴더 없이 토론하는 채널입니다.\n${NOT_FOUND}`);
-  const { text: raw, skipped } = await textOf(task ? { ...msg, content: command.args } : msg);
+  const { text: raw, skipped } = await textOf(command ? { ...msg, content: command.args } : msg);
   const key = projectKey(ch, folder);
-  const plan = await prepareRoom({ key, text: raw, task });
-  if (plan.error) return say(ch.id, plan.error);
+  const ready = await prepareRoom({ key, text: raw, task });
+  if (ready.error) return say(ch.id, ready.error);
 
-  const thread = await rest('POST', `/channels/${ch.id}/messages/${msg.id}/threads`, { name: task ? `🛠️ ${plan.title}` : plan.title, auto_archive_duration: 10080 });
+  const thread = await rest('POST', `/channels/${ch.id}/messages/${msg.id}/threads`, { name: task ? `🛠️ ${ready.title}` : ready.title, auto_archive_duration: 10080 });
+  const note = skipped.length ? ` · 전달 안 된 파일: ${skipped.join(', ')}` : '';
   try {
-    const { dir, header } = openRoom({ key, cwd: folder.cwd, task, seats: plan.seats, title: plan.title });
-    const fresh = { dir, link: { channel: ch.id, thread: thread.id, sent: 0, part: 0, pending: [] } };
-    saveLink(fresh);
-    await say(thread.id, `-# ${header}${skipped.length ? ` · 전달 안 된 파일: ${skipped.join(', ')}` : ''}`).catch(e => log(e.message));
-    links.set(thread.id, fresh);
-    deliver(fresh, plan.text);
-    log(`새 ${what}:`, dir);
+    if (debate) {
+      const base = { key, cwd: folder.cwd, text: ready.text, title: ready.title, seats: ready.seats }, style = command.name;
+      drafts[thread.id] = { channel: ch.id, ...base, asked: style }; saveDrafts();
+      await say(thread.id, `-# 주제에 맞춰 각자 할 일을 정하고 있습니다. 시작하기 전에 먼저 보여 드립니다.${note}`);
+      return plan(thread.id, () => makeDraft({ ...base, style }));
+    }
+    await startRoom({ channel: ch.id, thread: thread.id, key, cwd: folder.cwd, task, seats: ready.seats, title: ready.title, text: ready.text, note, hint: task ? '' : '\n-# 다음에 역할을 나눠서 토론하려면 채널에서 `!토론 주제`' });
   } catch (e) { await say(thread.id, `${what}을 시작하지 못했습니다. ${e.message}`); }
 }
 
@@ -417,6 +483,36 @@ const enqueue = msg => queue = queue.then(() => onMessage(msg)).catch(async e =>
   await say(msg.channel_id, `메시지를 처리하지 못했습니다. ${e.message}`).catch(() => {});
 });
 
+// ---------- "/" 메뉴와 버튼 ----------
+// 3초 안에 답해야 해서 먼저 "/토론 …"이라고 썼다는 메시지를 남기고, 그 메시지를 "!토론 …"이라고 쓴 글처럼 처리한다
+async function onInteraction(i) {
+  const user = i.member?.user ?? i.user;
+  const answer = (type, data) => rest('POST', `/interactions/${i.id}/${i.token}/callback?with_response=true`, { type, data }, { auth: false });
+  if (user?.id !== OWNER) return answer(4, { content: '이 봇은 앱을 만든 사람의 명령만 받습니다.', flags: 64 });
+  const as = (id, content) => enqueue({ id, content, channel_id: i.channel_id, guild_id: i.guild_id, type: 0, author: { id: OWNER }, attachments: [] });
+  if (i.type === 2) {
+    const text = slashText(i.data);
+    const r = await answer(4, { content: `/${text.slice(1)}`, flags: 4, allowed_mentions: { parse: [] } });
+    return as(r.resource.message.id, text);
+  }
+  if (i.type === 3 && ['draft:start', 'draft:cancel'].includes(i.data.custom_id)) {
+    await answer(7, { components: [] }); // 두 번 누르지 않게 버튼을 뗀다
+    return as(i.message.id, i.data.custom_id === 'draft:start' ? '!시작' : '!취소');
+  }
+}
+rest('PUT', `/applications/${app.id}/commands`, SLASH).catch(e => log('"/" 메뉴를 등록하지 못함:', e.message));
+
+// 서버마다 처음 한 번, 무엇을 할 수 있는지 알린다. welcomed.json = [서버 ID]
+const WELCOMED = join(HOME_DIR, 'welcomed.json');
+async function welcome(g) {
+  const done = readJson(WELCOMED) ?? [];
+  if (g.unavailable || done.includes(g.id)) return;
+  const at = g.system_channel_id ?? g.channels?.find(c => c.type === 0)?.id;
+  if (!at) return;
+  writeFileSync(WELCOMED, JSON.stringify([...done, g.id]));
+  await say(at, '**AI들에게 토론시키기**\n- 프로젝트 이름과 같은 채널에 주제를 쓰면 AI들이 토론을 시작합니다.\n- 어떤 토론이 있는지 보려면 `/토론` 또는 `!토론`\n- 파일을 고치게 하려면 `/작업` 또는 `!작업`\n-# 입력칸에 `/`를 치면 모든 명령과 설명이 나옵니다');
+}
+
 let gateway;
 for (let i = 0; !gateway; i++) {
   try { gateway = (await rest('GET', '/gateway/bot')).url; }
@@ -428,5 +524,7 @@ connectGateway({
     if (type === 'READY') log(`연결됨: ${d.user.username}${d.guilds.length ? '' : `\n아직 들어간 서버가 없습니다. 초대 주소:\n${inviteUrl(app.id)}`}`);
     if (type === 'RESUMED') log('다시 연결됨');
     if (type === 'MESSAGE_CREATE') enqueue(d);
+    if (type === 'INTERACTION_CREATE') onInteraction(d).catch(e => log('"/" 명령 처리 실패:', e.message));
+    if (type === 'GUILD_CREATE') welcome(d).catch(e => log('안내를 올리지 못함:', e.message));
   },
 });

@@ -13,6 +13,10 @@ const SERVER = "import http from 'node:http'; const s = http.createServer((q, r)
 const pkg = (dir, dev = 'node s.mjs') => { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'x', packageManager: 'npm@10.0.0', scripts: { dev } })); writeFileSync(join(dir, 's.mjs'), SERVER); };
 const shop = join(tmp, 'dev', 'shop'), git = (...a) => execFileSync('git', ['-C', shop, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { stdio: 'pipe' });
 pkg(join(shop, 'web')); pkg(join(shop, 'api')); pkg(join(tmp, 'dev', 'broken'), 'node -e "console.log(\'no db\');process.exit(3)"');
+// [+]로 추가할 스크립트만 있는 레포
+const botty = join(tmp, 'dev', 'botty'); mkdirSync(botty, { recursive: true });
+writeFileSync(join(botty, 'package.json'), JSON.stringify({ packageManager: 'npm@10.0.0', scripts: { bot: 'node bot.mjs --loop', hook: 'node s.mjs --hook' } }));
+writeFileSync(join(botty, 'bot.mjs'), "console.log('bot up'); setInterval(() => {}, 1000);"); writeFileSync(join(botty, 's.mjs'), SERVER);
 git('init', '-q'); git('add', '.'); git('commit', '-qm', 'x');
 const m = await import('../lib/servers.mjs');
 const list = async () => { await m.runningServers({ fresh: true }); return m.serversOf('shop'); };
@@ -78,4 +82,36 @@ test('켠 프로그램이 꺼져도 어느 Claude 대화가 켰는지 알고, �
   await m.startServer('shop', s.key, { wait: 100 });
   const mine = await find('web', true); assert.equal(mine.by, 'dugout'); assert.equal(mine.mark, null);
   await m.stopServer('shop', mine.id);
+});
+
+test('[+]로 추가한 스크립트는 포트를 안 열어도 켜짐으로 나오고, 터미널에서 켠 것도 알아본다', async () => {
+  const bots = async () => { await m.runningServers({ fresh: true }); return m.serversOf('botty'); };
+  const bot = (on, name = 'bot') => until(async () => (await bots()).find(s => s.name === name && s.on === on && !s.starting));
+  assert.deepEqual(await bots(), []);
+  const picks = await m.scriptsOf('botty');
+  assert.deepEqual(picks.map(c => c.script), ['bot', 'hook']);
+  await assert.rejects(m.addServer('botty', 'rm -rf /'), /찾지 못했습니다/);
+  for (const c of picks) await m.addServer('botty', c.key);
+  assert.deepEqual(await m.scriptsOf('botty'), []);
+  // dugout에서 켜고 끈다
+  const off = await bot(false); await m.startServer('botty', off.key, { wait: 100 });
+  const on = await bot(true);
+  assert.deepEqual([on.ports, on.by, on.added], [[], 'dugout', true]);
+  assert.ok((await m.allRunning()).some(s => s.project === 'botty' && s.name === 'bot'));
+  await until(async () => /bot up/.test(await m.serverLog('botty', on.id)));
+  await assert.rejects(m.startServer('botty', off.key), /이미 켜져/);
+  await m.stopServer('botty', on.id); await bot(false);
+  // 밖에서 켠 것: 한 줄로만 나오고, 끄면 띄운 npm까지 꺼진다. 같은 폴더의 다른 스크립트는 꺼진 채로 나온다
+  const k = spawn('npm', ['run', 'bot'], { cwd: botty, detached: true, stdio: 'ignore' }); kids.push(k);
+  const ext = await bot(true); assert.notEqual(ext.by, 'dugout');
+  assert.deepEqual((await bots()).map(s => [s.name, s.on]), [['bot', true], ['hook', false]]);
+  await m.stopServer('botty', ext.id); await bot(false);
+  await until(async () => k.exitCode !== null || k.signalCode !== null);
+  // 포트를 여는 스크립트는 주소와 함께 한 줄
+  kids.push(spawn('npm', ['run', 'hook'], { cwd: botty, detached: true, stdio: 'ignore' }));
+  const hook = await until(async () => (await bots()).find(s => s.name === 'hook' && s.ports?.length));
+  assert.equal((await bots()).length, 2);
+  await m.stopServer('botty', hook.id); await bot(false, 'hook');
+  for (const c of picks) await m.removeServer('botty', c.key);
+  assert.deepEqual(await bots(), []);
 });

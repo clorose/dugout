@@ -6,6 +6,8 @@
   "bin": { "dugout": "./debate.mjs", "dugout-ui": "./ui/server.mjs" },
   "scripts": { "discord": "node --watch discord/bot.mjs", "discord:setup": "node discord/bot.mjs --setup", "test": "node --test" },
   "engines": { "node": ">=20" },
+  "peerDependencies": { "pg": "^8" },
+  "peerDependenciesMeta": { "pg": { "optional": true } },
   "packageManager": "pnpm@12.23.0",
   "license": "MIT"
 }

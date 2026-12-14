@@ -40,7 +40,7 @@ test('의장 메시지: 경고는 눈에 띄게, 지목은 작게, 그냥 계속
 
 // ---------- 가짜 Discord ----------
 function fakeDiscord() {
-  const d = { sent: [], threads: [], hooks: [], identify: [], resumes: 0, reactions: [], fail: 0, dropHook: false, socks: new Set() };
+  const d = { answers: [], sent: [], threads: [], hooks: [], identify: [], resumes: 0, reactions: [], fail: 0, dropHook: false, socks: new Set() };
   let seq = 0, n = 1000;
   const channels = { 10: 'wizord', 11: 'general', 12: '토론', 13: 'my-app' };
   const server = http.createServer(async (req, res) => {
@@ -64,6 +64,11 @@ function fakeDiscord() {
     }
     if ((m = p.match(/^\/channels\/(\d+)\/messages\/(\d+)\/threads$/))) { d.threads.push({ id: m[2], parent: m[1], name: body.name }); return ok({ id: m[2] }); }
     if ((m = p.match(/^\/channels\/(\d+)\/messages$/))) { const id = String(++n); d.sent.push({ id, to: m[1], as: null, ...body }); return ok({ id }); }
+    if (p === '/applications/99/commands') { d.slash = body; return ok(body); }
+    if ((m = p.match(/^\/interactions\/(\d+)\/\w+\/callback$/))) {
+      assert.equal(req.headers.authorization, undefined);
+      const id = String(++n); d.answers.push({ id, for: m[1], ...body }); return ok({ resource: { message: { id } } });
+    }
     if (p === '/users/@me/channels') return ok({ id: '900' });
     if (p.includes('/reactions/')) { d.reactions.push(p.split('/')[4]); res.writeHead(204); return res.end(); }
     if (p.endsWith('/typing')) { res.writeHead(204); return res.end(); }
@@ -92,6 +97,9 @@ function fakeDiscord() {
     });
   });
   d.user = (channel, content, extra = {}) => { const id = String(++n); for (const s of d.socks) s.write(frame({ op: 0, t: 'MESSAGE_CREATE', s: ++seq, d: { id, channel_id: channel, guild_id: '5', type: 0, author: { id: '1' }, content, attachments: [], ...extra } })); return id; };
+  d.emit = (t, data) => { for (const s of d.socks) s.write(frame({ op: 0, t, s: ++seq, d: data })); };
+  d.slashed = (channel, name, options = {}, user = '1') => { const id = String(++n); d.emit('INTERACTION_CREATE', { id, token: 'tok', type: 2, channel_id: channel, guild_id: '5', member: { user: { id: user } }, data: { name, options: Object.entries(options).map(([name, value]) => ({ name, type: 3, value })) } }); return id; };
+  d.press = (channel, custom_id, message) => d.emit('INTERACTION_CREATE', { id: String(++n), token: 'tok', type: 3, channel_id: channel, guild_id: '5', member: { user: { id: '1' } }, message: { id: message }, data: { custom_id } });
   d.drop = () => { d.ready = false; for (const s of d.socks) s.destroy(); };
   d.listen = () => new Promise(r => server.listen(0, '127.0.0.1', () => { const { port } = server.address(); d.url = `http://127.0.0.1:${port}`; d.ws = `ws://127.0.0.1:${port}`; r(); }));
   d.close = () => { d.drop(); server.closeAllConnections(); server.close(); };
@@ -109,8 +117,8 @@ const work = p.includes('1:1로 대화하며');
 if (work) writeFileSync(name + '-made.txt', 'x');
 // 의장 요청: 모두 말했으면 끝내고 결론을 쓴다 (못 끝내는 때는 토론 쪽에서 무시한다)
 const chair = p.includes('[진행 요청] 다음 진행') || p.includes('반드시 end를');
-const brief = p.includes('돌아온 사용자가 빨리');
-const reply = brief ? JSON.stringify({ items: [{ n: 1, line: '정리된 한 줄', ask: true, draft: '초안이야' }], todos: [{ n: 1, line: '할 일 한 줄' }] }) : chair ? '\\\`\\\`\\\`json\\n' + JSON.stringify({ end: true, conclusion: '결론 문안', worker: null }) + '\\n\\\`\\\`\\\`' : work ? name + ' 작업함' + note : (first ? name + ' 의견 @everyone' : name + ' 동의') + note + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
+const brief = p.includes('돌아온 사용자가 빨리'), plan = p.includes('[역할 정하기]');
+const reply = plan ? JSON.stringify({ roles: [{ name: '방어', duty: '계획을 지킨다' }, { name: '공격', duty: p.includes('비용도') ? '환불과 비용을 본다' : '환불을 본다' }] }) : brief ? JSON.stringify({ items: [{ n: 1, line: '정리된 한 줄', ask: true, draft: '초안이야' }], todos: [{ n: 1, line: '할 일 한 줄' }] }) : chair ? '\\\`\\\`\\\`json\\n' + JSON.stringify({ end: true, conclusion: '결론 문안', worker: null }) + '\\n\\\`\\\`\\\`' : work ? name + ' 작업함' + note : (first ? name + ' 의견 @everyone' : name + ' 동의') + note + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
 setTimeout(() => {
   if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's', usage: {} }));
   else {
@@ -381,4 +389,66 @@ test('코드가 바뀌면 봇이 알아서 다시 켜진다 (--watch)', { timeou
   await new Promise(r => setTimeout(r, 1500));
   assert.doesNotMatch(out, /이미 켜져 있습니다/);
   assert.equal(bot.exitCode, null);
+});
+
+test('"!"와 "/"로 토론 종류 보기, 역할 미리 보고 고치기, 버튼으로 시작', { timeout: 90000 }, async t => {
+  const tmp = mkdtempSync(join(tmpdir(), 'debate-slash-')), root = join(tmp, 'rooms'), bin = join(tmp, 'bin');
+  for (const p of [join(root, '.discord'), bin]) mkdirSync(p, { recursive: true });
+  writeFileSync(join(root, '.discord', 'config.json'), JSON.stringify({ token: 'TOKEN' }));
+  for (const n of ['claude', 'codex']) writeFileSync(join(bin, n), FAKE_CLI, { mode: 0o755 });
+  const d = fakeDiscord(); await d.listen();
+  let bot, out = '';
+  const start = async () => {
+    d.ready = false;
+    bot = spawn(process.execPath, [BOT], { env: { ...process.env, HOME: join(tmp, 'home'), PATH: `${bin}:${process.env.PATH}`, DUGOUT_ROOT: root, DISCORD_API: d.url, DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' } });
+    bot.stdout.on('data', c => out += c); bot.stderr.on('data', c => out += c);
+    await until(() => d.ready, '봇 접속');
+  };
+  const stop = () => new Promise(r => { bot.once('exit', r); bot.kill(); });
+  t.after(async () => { if (bot.exitCode == null && !bot.signalCode) await stop(); d.close(); rmSync(tmp, { recursive: true, force: true }); if (process.env.VERBOSE) console.log(out); });
+  const said = (to, text, from = 0) => until(() => d.sent.slice(from).find(m => m.to === to && m.content.includes(text)), `${text}\n${out}`);
+  const rooms = () => readdirSync(root).filter(n => existsSync(join(root, n, 'history.jsonl')));
+  await start();
+
+  // 처음 들어간 서버에 한 번만 안내한다. 메뉴에는 "!" 명령이 모두 있다
+  for (let i = 0; i < 2; i++) d.emit('GUILD_CREATE', { id: '5', system_channel_id: '12', channels: [] });
+  await said('12', '어떤 토론이 있는지 보려면');
+  await until(() => d.slash, '메뉴 등록');
+  for (const n of ['토론', '레드팀', '코드리뷰', '아이디어', '역할', '시작', '취소', '작업', '중단', '머지', '버리기', '참가자', '초대', '내보내기', '순서', '의장', '격리', '격리해제', '폴더', '브리핑', '알림', '명령어']) assert.ok(d.slash.some(c => c.name === n), n);
+
+  // 종류 보기: 두 방법이 같은 답을 준다
+  d.user('12', '!토론'); const a = await said('12', '어떤 토론을 할까요?');
+  const at = d.sent.length; d.slashed('12', '토론'); const b = await said('12', '어떤 토론을 할까요?', at);
+  assert.equal(a.content, b.content); assert.match(a.content, /`!레드팀 주제`: "이 계획 괜찮아\?"/);
+  d.slashed('12', '레드팀'); await said('12', '주제를 같이 적어 주세요');
+  // 남은 못 쓴다 (그 사람에게만 보이는 답)
+  const other = d.slashed('12', '토론', { 주제: '남' }, '2'); assert.equal((await until(() => d.answers.find(x => x.for === other), '거절')).data.flags, 64);
+  assert.equal(d.threads.length, 0);
+
+  // "/"로 열기 → 역할 보기 → 말로 고치기 → "!역할"로 직접 고치기 → 봇이 다시 켜져도 남음 → 버튼으로 시작
+  const i = d.slashed('12', '레드팀', { 주제: '결제를 새로 짜자' });
+  const th = (await until(() => d.threads[0], '스레드')).id;
+  const echo = d.answers.find(x => x.for === i); assert.deepEqual([echo.id, echo.data.content], [th, '/레드팀 결제를 새로 짜자']);
+  const first = await said(th, '공격: 환불을 본다'); assert.match(first.content, /^\*\*레드팀\*\* · 결제를 새로 짜자\n[\s\S]*의장 Claude/);
+  assert.deepEqual(first.components[0].components.map(c => c.label), ['시작', '취소']);
+  assert.equal(rooms().length, 0, '확인 전에는 시작하지 않는다');
+  d.user(th, '2번은 비용도 보게 해'); await said(th, '공격: 환불과 비용을 본다');
+  d.slashed(th, '역할', { 이름: '코덱스', 할일: '방어' }); await said(th, '**Codex** · 방어: 계획을 지킨다');
+  await stop(); await start();
+  d.press(th, 'draft:start', first.id);
+  await said(th, '<@1>');
+  assert.equal(rooms().length, 1);
+  const st = JSON.parse(readFileSync(join(root, rooms()[0], 'state.json')));
+  assert.deepEqual(st.members.map(m => m.role.duty), ['환불과 비용을 본다', '계획을 지킨다']);
+  assert.match((await said(th, '· 의장 Claude ·')).content, /Claude\(공격\), Codex\(방어\)/);
+  assert.ok(!d.sent.some(m => m.content.includes('다른 곳에서')));
+  assert.ok(d.sent.some(m => m.as === 'Claude · 공격'));
+  d.user(th, '!클로드 역할 비용'); await said(th, 'Claude 님이 맡은 일: 비용');
+  assert.equal(d.sent.filter(m => m.content.includes('AI들에게 토론시키기')).length, 1);
+
+  // "!"로 열고 취소
+  const th2 = d.user('12', '!레드팀 다른 계획'); await said(th2, '공격: 환불을 본다');
+  d.user(th2, '!취소'); await said(th2, '시작하지 않고 닫았습니다');
+  assert.equal(rooms().length, 1);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, '.discord', 'drafts.json'))), {});
 });

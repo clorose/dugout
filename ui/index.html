@@ -352,6 +352,35 @@
   .adv .r { display:flex; align-items:center; justify-content:space-between; gap:12px; }
   .adv .r > span { color:var(--muted); }
   .adv input.num { width:64px; border:1px solid var(--line); border-radius:6px; outline:0; background:var(--raise); padding:4px 8px; font-size:14px; }
+  /* 토론 종류: 언제 쓰는지를 보고 고른다 */
+  #styles { display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; }
+  #styles button { display:flex; flex-direction:column; justify-content:flex-start; word-break:keep-all; padding:9px 12px; border:1px solid var(--line); border-radius:10px; background:var(--raise); text-align:left; }
+  #styles button { grid-column:span 2; } #styles button:nth-child(-n+2) { grid-column:span 3; }
+  #styles button:hover { border-color:var(--line-2); }
+  #styles button.on { border-color:var(--accent); background:var(--accent-bg); }
+  #styles b { display:block; font-size:13px; }
+  #styles small { display:block; margin-top:2px; font-size:12px; line-height:1.4; color:var(--muted); }
+  /* 시작 전에 보는 각자 할 일. 바로 고쳐 쓴다 */
+  #rolePlan { display:grid; border:1px solid var(--line-2); border-radius:12px; overflow:hidden; }
+  #rolePlan[hidden] { display:none; }
+  #rolePlan .rh { padding:10px 14px; font-size:13px; color:var(--muted); line-height:1.5; }
+  #rolePlan .rh b { color:var(--text); }
+  #rolePlan .rh.bad { color:var(--red); }
+  #rolePlan .rr { display:grid; grid-template-columns:118px 1fr; gap:4px 12px; align-items:start; padding:10px 14px; border-top:1px solid var(--line); }
+  #rolePlan .rr > b { font-size:13px; padding-top:6px; }
+  #rolePlan .rr > div { display:grid; } #rolePlan .rr > p { margin:0; padding:5px 8px; font-size:13.5px; color:var(--muted); }
+  .rolein { width:100%; border:1px solid transparent; border-radius:6px; outline:0; background:transparent; color:var(--text); padding:5px 8px; font:inherit; font-size:13.5px; line-height:1.5; resize:none; field-sizing:content; }
+  input.rolein { font-weight:600; padding-bottom:1px; } textarea.rolein { display:block; min-height:32px; }
+  .rolein:hover { border-color:var(--line); } .rolein:focus { border-color:var(--accent); background:var(--raise); }
+  #rolePlan .ask { display:flex; gap:8px; padding:10px 14px; border-top:1px solid var(--line); background:var(--soft); }
+  #rolePlan .ask input { flex:1; min-width:0; border:1px solid var(--line); border-radius:6px; background:var(--raise); padding:6px 10px; font-size:13.5px; outline:0; }
+  #rolePlan .ask input:focus { border-color:var(--accent); }
+  .head .role { font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:180px; }
+  .person .name[data-who]:hover { text-decoration:underline; }
+  .profile textarea { width:100%; min-height:64px; max-height:160px; padding:7px 8px; border:1px solid var(--line); border-radius:6px; background:var(--raise); color:var(--text); font:inherit; font-size:13.5px; line-height:1.5; resize:vertical; }
+  .profile textarea:focus { outline:0; border-color:var(--accent); }
+  .profile .roleSave { margin-top:8px; }
+  @media (max-width:720px) { #styles { grid-template-columns:1fr; } #styles button, #styles button:nth-child(-n+2) { grid-column:auto; } #rolePlan .rr { grid-template-columns:1fr; } #rolePlan .rr > b { padding:0 8px; } }
   .note-line { font-size:12.5px; color:var(--muted); padding:0 4px; }
   /* 같은 CLI가 여럿이면 아바타 귀퉁이에 번호 */
   .av { position:relative; }
@@ -466,7 +495,7 @@
   .dsearch input::-webkit-search-cancel-button { display:none; }
   .dsearch:focus-within kbd { display:none; }
   #dashBody { flex:1; overflow:auto; padding:8px 8px 32px; }
-  .dsec + .dsec { margin-top:14px; }
+  .dsec + .dsec { margin:14px -8px 0; padding:12px 8px 0; border-top:1px solid var(--line-2); } /* 선은 목록 칸 끝에서 끝까지 */
   .dsec > h3 { display:flex; align-items:center; gap:8px; margin:6px 8px 4px; font:600 12px/1.4 var(--sans); color:var(--muted); }
   .dsec > h3 .dot { width:7px; height:7px; border-radius:50%; }
 
@@ -498,14 +527,30 @@
   .dr .aerr { flex-basis:100%; font-size:12.5px; color:var(--red); white-space:pre-line; }
   .dr .aerr:empty { display:none; }
   .dmore { margin:10px 8px 0; }
-  /* 레포의 서버 줄. 대화 줄과 같은 모양이고, 주소와 켜기/끄기가 붙는다 */
-  .dr.srv .ad { margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:13px/1.5 var(--mono); color:var(--text); }
-  .dr.srv.idle .ad { font-family:var(--sans); color:var(--muted); }
+  /* 프로젝트 화면: 대화 줄 사이에는 얇은 선, 대화와 서버 사이에는 끝까지 닿는 선 */
+  .dsec.talks .dr + .dr { margin-top:9px; }
+  .dsec.talks .dr + .dr::before { content:''; position:absolute; left:8px; right:8px; top:-6px; border-top:1px solid var(--line); }
+  /* 서버 줄: 대화와 헷갈리지 않게 한 줄로 얇게, 켜기/끄기를 바로 붙인다 */
+  .dr.srv { padding:5px 6px 5px 30px; } .dr.srv > .ki { top:50%; margin-top:-7px; }
+  .dr.srv .sl { display:flex; align-items:center; gap:8px; min-width:0; min-height:28px; font-size:12px; color:var(--muted); }
+  .dr.srv .ad { flex:none; max-width:60%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:500 13px/1.5 var(--mono); color:var(--text); }
+  .dr.srv.idle .ad { color:var(--tx-2); }
+  .dr.srv .meta { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dr.srv .tm { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .dsec > h3 .add { margin:-4px 0 -4px auto; width:26px; height:26px; border-radius:6px; display:grid; place-items:center; color:var(--tx-2); }
+  .dsec > h3 .add:hover, .dsec > h3 .add[aria-expanded="true"] { background:var(--soft); color:var(--text); }
+  .dsec > h3 .add svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+  .dnote { margin:6px 8px; font-size:12.5px; color:var(--muted); }
+  .picks { margin:4px 8px 8px; padding:4px; border-radius:8px; background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); max-height:280px; overflow:auto; }
+  .picks button { display:block; width:100%; padding:7px 8px; border-radius:6px; text-align:left; } .picks button:hover { background:var(--hover); }
+  .picks b { display:block; font:600 13px/1.4 var(--sans); } .picks small { display:block; font:11.5px/1.5 var(--mono); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .nav-sep { height:1px; margin:7px 8px; background:var(--line-2); }
+  @media (pointer:coarse) { .dsec > h3 .add { width:40px; height:40px; margin:-10px 0 -10px auto; } }
   #srvView { flex:1; display:flex; flex-direction:column; min-width:0; }
   #srvView .ah { flex:1; min-width:0; }
   #srvView .ah b { display:block; font:650 16px/1.3 var(--sans); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #srvView .ah small { display:block; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #srvView a, #srvSub button { color:var(--link); text-decoration:underline; font:inherit; }
+  #srvView a { color:var(--link); text-decoration:underline; font:inherit; }
   #srvBody { flex:1; overflow:auto; padding:18px 24px 24px; }
   #srvBody .lbl { font-size:12px; color:var(--muted); margin-bottom:8px; }
   #srvBody pre { margin:0; font:12.5px/1.55 var(--mono); color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -514,6 +559,12 @@
   #srvView .bar { align-items:center; gap:10px; }
   #srvView .bar select { min-width:0; max-width:50%; height:28px; padding:0 6px; border-radius:6px; border:1px solid var(--line-2); background:var(--raise); color:var(--text); font:13px/1 var(--sans); }
   #srvView .bar .hint { margin-right:auto; font-size:12px; color:var(--muted); display:flex; align-items:center; gap:5px; white-space:nowrap; }
+  #srvForm[hidden], #srvAsk[hidden], #srvWithBox[hidden] { display:none !important; }
+  #srvView .bar.to .hint { margin-right:0; } #srvView .bar.to select { flex:1; max-width:none; } #srvSend { margin-left:auto; }
+  /* 이 서버가 무엇인지. 로그가 끝으로 내려가도 늘 보이게 로그 밖에 둔다 */
+  #srvInfo { flex:none; display:grid; grid-template-columns:max-content minmax(0,1fr); gap:6px 16px; margin:0; padding:14px 24px; border-bottom:1px solid var(--line); font-size:13px; line-height:1.5; }
+  #srvInfo dt { color:var(--muted); } #srvInfo dd { margin:0; overflow-wrap:anywhere; } #srvInfo dd.srvmono { font:12.5px/1.56 var(--mono); }
+  #srvInfo dd button { color:var(--link); text-decoration:underline; font:inherit; text-align:left; }
   #srvActs { display:flex; gap:6px; }
   #srvErr { font-size:12.5px; color:var(--red); padding:4px 2px 0; white-space:pre-wrap; overflow-wrap:anywhere; max-height:120px; overflow:auto; }
   #srvErr.ok { color:var(--muted); }
@@ -564,6 +615,10 @@
   #agentBody .lbl { font-size:12px; color:var(--muted); margin-bottom:8px; }
   #agentBody .text { max-width:760px; color:var(--text); line-height:1.6; }
   #agentBody .text h4 { margin:16px 0 6px; }
+  #agentBody { overflow-anchor:none; } #agentScreen .lbl { margin-top:22px; } #turns:empty + #agentScreen .lbl { margin-top:0; }
+  #turns { max-width:760px; } #turns .turn { margin-top:22px; overflow-wrap:anywhere; } #turns .turn.cont { margin-top:10px; } #turns .lbl { margin-bottom:4px; }
+  #turns .mine .text { padding:8px 12px; border-radius:8px; background:var(--soft); white-space:pre-wrap; } #turns .text pre { overflow-x:auto; }
+  #turns .tday, #turns .tnote { margin:22px 0 0; text-align:center; font-size:12px; color:var(--muted); } #turns .tnote { margin-top:0; }
   #agentView > footer { padding:0 20px 12px; }
   #agentView .composer textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 4px; min-height:56px; max-height:220px; background:transparent; }
   #agentView .bar { align-items:center; gap:10px; }
@@ -581,9 +636,16 @@
   #agentErr:empty { display:none; }
 
   /* 새 지시: 화면 가운데 창 */
-  #cmdDlg, #briefDlg { border:0; border-radius:14px; padding:0; width:min(680px, calc(100vw - 32px)); max-height:min(80dvh, 720px); margin-top:12vh; color:var(--text); background:var(--raise); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); }
-  #cmdDlg::backdrop, #briefDlg::backdrop { background:var(--backdrop); }
-  #cmdDlg .fhead b, #briefDlg .fhead b { font-size:14px; }
+  #cmdDlg, #briefDlg, #archDlg { border:0; border-radius:14px; padding:0; width:min(680px, calc(100vw - 32px)); max-height:min(80dvh, 720px); margin-top:12vh; color:var(--text); background:var(--raise); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); }
+  #cmdDlg::backdrop, #briefDlg::backdrop, #archDlg::backdrop { background:var(--backdrop); }
+  #cmdDlg .fhead b, #briefDlg .fhead b, #archDlg .fhead b { font-size:14px; }
+  #archForm { padding:16px 18px 18px; display:grid; gap:16px; } #archForm fieldset { border:0; margin:0; padding:0; display:grid; gap:12px; } #archForm legend { padding:0 0 8px; font-size:12px; color:var(--muted); }
+  #archForm .ck { display:flex; gap:10px; align-items:flex-start; font-size:13px; line-height:1.5; color:var(--tx-2); cursor:pointer; } #archForm .ck b { display:block; font-size:14px; color:var(--text); } #archForm .ck input { margin:4px 0 0; accent-color:var(--accent); }
+  #archDb { margin-left:24px; display:grid; gap:6px; } #archDb[hidden] { display:none; } #archDb input { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--text); font:13px var(--mono); } #archDb small, #archForm ul { font-size:12.5px; line-height:1.55; color:var(--muted); } #archForm ul { margin:0; padding-left:18px; }
+  #archForm .afoot { display:flex; gap:12px; align-items:center; justify-content:flex-end; } #archErr { margin-right:auto; font-size:12.5px; color:var(--red); }
+  .archbar { display:grid; gap:10px; padding:4px 10px 12px; font-size:12.5px; color:var(--muted); } .archbar > div:not(.pjs) { display:flex; align-items:center; gap:8px; justify-content:space-between; } .archbar p { margin:0; }
+  .archbar .pjs { display:flex; flex-wrap:wrap; gap:6px; } .archbar .pjs button { padding:4px 10px; border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--tx-2); font-size:12.5px; cursor:pointer; } .archbar .pjs [aria-pressed=true] { background:var(--soft); color:var(--text); font-weight:600; }
+  #turns .turn { position:relative; } .tdel { position:absolute; z-index:1; top:-6px; right:0; padding:4px; border:0; border-radius:6px; background:transparent; color:var(--muted); font-size:12px; cursor:pointer; opacity:0; } .tdel svg { width:14px; height:14px; display:block; } .turn:hover .tdel, .tdel:focus-visible, .tdel.armed { opacity:1; } .tdel:hover, .tdel.armed { color:var(--red); background:var(--soft); } @media (hover:none) { .tdel { opacity:1; padding:8px; } }
   .cmd { margin:0; padding:12px; }
   .cmd .composer { background:var(--bg); }
   .cmd textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 2px; min-height:72px; max-height:240px; background:transparent; }
@@ -623,7 +685,7 @@
     #people.open { width:100%; }
     #roomActs .aerr, #title .pjn { display:none; }
     .fl { height:40px; font-size:14px; }
-    #cmdDlg, #briefDlg { margin-top:0; width:100vw; max-width:none; max-height:none; height:100dvh; border-radius:0; }
+    #cmdDlg, #briefDlg, #archDlg { margin-top:0; width:100vw; max-width:none; max-height:none; height:100dvh; border-radius:0; }
   }
 </style>
 </head>
@@ -654,7 +716,7 @@
 <div id="main">
   <section id="emptyView">
     <div><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 13h5l1.5 3h3l1.5-3h5"/><path d="M5.5 6h13L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg></div>
-    <b>목록에서 하나를 고르세요</b>채널을 고르면 대화 전체가, 열린 세션을 고르면 마지막 답과 답장 칸이 여기에 열립니다.
+    <b>목록에서 하나를 고르세요</b>채널을 고르면 대화 전체가, 열린 세션을 고르면 대화 전체와 답장 칸이 여기에 열립니다.
     <div class="keys"><span><kbd>⌘K</kbd> 새 지시</span><span><kbd>/</kbd> 찾기</span><span><kbd>J</kbd><kbd>K</kbd> 위아래</span><span><kbd>Esc</kbd> 닫기</span></div></div>
   </section>
 
@@ -682,11 +744,14 @@
       <div id="srvActs"></div>
       <button type="button" class="icon-btn paneX" data-pane-close aria-label="화면 닫기" title="화면 닫기 (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
+    <dl id="srvInfo"></dl>
     <div id="srvBody"></div>
     <footer>
-      <div class="composer">
-        <textarea id="srvIn" rows="2" placeholder="예: 이 오류 고쳐 줘" aria-label="이 서버에 대해 시킬 일"></textarea>
-        <div class="bar"><select id="srvTo" aria-label="받을 대화"></select><label class="hint"><input type="checkbox" id="srvWith" checked> 로그 끝부분 붙이기</label><button type="button" class="btn sm" id="srvSend">보내기</button></div>
+      <button type="button" class="btn ghost sm" id="srvAsk" aria-expanded="false"></button>
+      <div class="composer" id="srvForm" hidden>
+        <div class="bar to"><label class="hint" for="srvTo">받을 AI 대화</label><select id="srvTo"></select><button type="button" class="icon-btn" id="srvAskX" aria-label="입력칸 닫기" title="입력칸 닫기 (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <textarea id="srvIn" rows="2" placeholder="예: 이 오류 고쳐 줘" aria-label="이 서버에 대해 AI에게 시킬 일"></textarea>
+        <div class="bar"><label class="hint" id="srvWithBox"><input type="checkbox" id="srvWith" checked> 로그 끝부분 붙이기</label><button type="button" class="btn sm" id="srvSend">보내기</button></div>
       </div>
       <div id="srvErr" role="alert"></div>
     </footer>
@@ -711,6 +776,9 @@
             <button class="btn go" id="create"></button>
           </div>
         </div>
+        <div id="styles" role="group" aria-label="토론 종류"></div>
+        <div id="rolePlan" hidden></div>
+        <datalist id="roleNames"></datalist>
         <div class="adv" id="adv" hidden>
           <div class="r"><span>이름</span><input class="nameIn" name="title" placeholder="비우면 메시지 앞부분" autocomplete="off"></div>
           <div class="r debate-only"><span>토론 언어</span><div class="seg"><label><input type="radio" name="lang" value="" checked><span>사용자 언어</span></label><label><input type="radio" name="lang" value="en"><span>영어</span></label><label title="AI끼리는 영어 압축 메모로 토론하고 결론만 문장으로 받습니다 (토큰 절약)"><input type="radio" name="lang" value="compact"><span>압축</span></label></div></div>
@@ -763,6 +831,20 @@
   </form>
 </dialog>
 
+<dialog id="archDlg">
+  <div class="fhead"><b>지난 대화 저장</b><button type="button" id="archClose">닫기</button></div>
+  <form id="archForm">
+    <label class="ck"><input type="checkbox" name="on"><span><b>대화를 저장합니다</b>시킨 말과 AI의 답만 남깁니다. AI가 읽은 파일과 명령 결과는 저장하지 않습니다.</span></label>
+    <fieldset><legend>저장할 곳</legend>
+      <label class="ck"><input type="radio" name="kind" value="sqlite"><span><b>이 맥의 파일</b>따로 준비할 것이 없습니다 (SQLite, ~/.dugout/archive.db).</span></label>
+      <label class="ck"><input type="radio" name="kind" value="postgres"><span><b>내 포스트그레</b>쓰고 있는 DB에 dugout_로 시작하는 표를 만들어 저장합니다.</span></label>
+      <div id="archDb" hidden><input name="db" type="text" autocomplete="off" spellcheck="false" aria-label="포스트그레 주소"><small>주소와 비밀번호는 이 맥의 설정 파일에 저장합니다. 다른 컴퓨터의 DB를 넣으면 대화가 그 컴퓨터로 나갑니다.</small></div>
+    </fieldset>
+    <ul><li>비밀번호나 키처럼 생긴 글자는 가리지만, 전부 찾아내지는 못합니다.</li><li>저장할 곳을 바꿔도 이미 저장한 대화는 옮기지 않습니다.</li><li>저장한 대화를 지우면 되돌릴 수 없습니다. Claude가 가진 원본과 맥 백업에 있는 것은 여기서 지우지 못합니다.</li></ul>
+    <div class="afoot"><span id="archErr" role="alert"></span><button type="submit" class="btn sm" id="archGo">저장</button></div>
+  </form>
+</dialog>
+
 <dialog id="briefDlg">
   <div class="fhead"><b>브리핑 · 안 본 답 정리</b><button type="button" id="briefAgain">다시 정리</button><button type="button" id="briefClose">닫기</button></div>
   <div id="briefBody" aria-live="polite"></div>
@@ -799,6 +881,8 @@ const colorOf = id => COLORS[id] ?? COLORS[cliOf(id)] ?? '#64748b';
 const initial = label => [...(label || '?')][0].toUpperCase();
 // 같은 CLI가 여럿이면 이름 끝 번호(Claude 2)를 아바타 귀퉁이에 붙인다
 const av = (id, label, cls = '') => `<div class="av ${cls}" style="background:${colorOf(id)}">${esc(initial(label))}${/ \d+$/.test(label ?? '') ? `<sub>${label.match(/\d+$/)[0]}</sub>` : ''}</div>`;
+// 맡은 일: 지금 맡은 것. 메시지 옆에는 그 말을 할 때 맡았던 것(e.role)을 보여 준다
+const roleWord = id => { const r = curState?.mode === 'solo' ? null : memberOf(id)?.role; return r ? [r.name, r.duty].filter(Boolean).join(': ') : ''; };
 const labelOf = id => id === 'chair' ? '의장' : memberOf(id)?.label ?? ADAPTERS.find(a => a.id === id)?.label ?? id;
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
@@ -843,11 +927,11 @@ const tok = n => n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}만`
 const sumUsage = entries => entries.reduce((a, e) => e.usage ? { input: a.input + e.usage.input, cached: a.cached + e.usage.cached, output: a.output + e.usage.output } : a, { input: 0, cached: 0, output: 0 });
 const usageText = u => `입력 ${tok(u.input)}${u.cached ? ` (캐시 ${tok(u.cached)})` : ''} · 출력 ${tok(u.output)}`;
 
-function msg({ id, label, model, ts, html, vote, cont, me, title }) {
+function msg({ id, label, role, model, ts, html, vote, cont, me, title }) {
   return cont
     ? `<div class="m cont ${me ? 'me' : ''}"><div class="gut">${ts ? hm(ts) : ''}</div><div class="body"><div class="text"${title ? ` title="${title}"` : ''}>${html}</div>${chip(vote)}</div></div>`
     : `<div class="m ${me ? 'me' : ''}"><div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${av(id, label)}</div><div class="body">
-        <div class="head"><span class="name"${me ? '' : ` data-who="${esc(id)}"`}>${esc(label)}</span>${model ? `<span class="model">${esc(model)}</span>` : ''}${ts ? `<span class="time">${hm(ts)}</span>` : ''}</div>
+        <div class="head"><span class="name"${me ? '' : ` data-who="${esc(id)}"`}>${esc(label)}</span>${role ? `<span class="role" title="${esc([role.name, role.duty].filter(Boolean).join(': '))}">${esc(role.name || role.duty)}</span>` : ''}${model ? `<span class="model">${esc(model)}</span>` : ''}${ts ? `<span class="time">${hm(ts)}</span>` : ''}</div>
         <div class="text"${title ? ` title="${title}"` : ''}>${html}</div>${chip(vote)}</div></div>`;
 }
 
@@ -931,7 +1015,7 @@ function renderRoom(view) {
       html.push(msg({ id:'me', label:'사용자', ts:e.ts, html:md(e.text), cont, me:true }));
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
-      html.push(msg({ id:e.id, label:e.label, model:e.usage?.model ?? member?.model, ts:e.ts, html:bodyHtml(e.text, e.proposal), vote:e.vote, cont, title:`턴 ${e.turn} · ${e.took}초${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+      html.push(msg({ id:e.id, label:e.label, role:e.role, model:e.usage?.model ?? member?.model, ts:e.ts, html:bodyHtml(e.text, e.proposal), vote:e.vote, cont, title:`턴 ${e.turn} · ${e.took}초${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
     } else if (e.kind === 'chair') {
       // 의장: 경고는 눈에 띄게, 지목·계속은 작은 한 줄로
       html.push(`<div class="chairln ${e.warn ? 'warn' : ''}" title="${e.took != null ? `${e.took}초` : ''}${e.usage ? ` · ${usageText(e.usage)}` : ''}"><b>의장</b> ${esc(e.text)}</div>`);
@@ -953,7 +1037,7 @@ function renderRoom(view) {
 function renderPeople(state, history = []) {
   const members = state?.members ?? [];
   const solo = state.mode === 'solo';
-  $('#inRoom').innerHTML = members.map(m => `<div class="person">${av(m.id, m.label)}<div class="name">${esc(m.label)}${m.model ? `<small>${esc(m.model.split('/').pop())}</small>` : ''}</div>
+  $('#inRoom').innerHTML = members.map(m => `<div class="person">${av(m.id, m.label)}<div class="name" data-who="${esc(m.id)}">${esc(m.label)}${roleWord(m.id) ? `<small title="${esc(roleWord(m.id))}">${esc(roleWord(m.id))}</small>` : ''}${m.model ? `<small>${esc(m.model.split('/').pop())}</small>` : ''}</div>
     ${!solo && members.length > 2 ? `<button class="btn ghost sm" data-leave="${m.id}">내보내기</button>` : ''}</div>`).join('') || '<div class="person" style="color:var(--muted)">—</div>';
   $('#inviteHead').hidden = $('#invite').hidden = solo;
   $('#invite').innerHTML = ADAPTERS.map(a => { const n = members.filter(m => (m.cli ?? m.id) === a.id).length; return `<div class="person">${av(a.id, a.label)}<div class="name">${esc(a.label)}<small>${n ? `참여 중 ${n}명 · 한 명 더 넣을 수 있습니다` : esc(a.model ?? '기본 모델')}</small></div>
@@ -1008,11 +1092,12 @@ let FILTER = null, PROJECT = null, picked = false;
 let currentAgent = null;
 // 색 점은 상태(답 기다림·일하는 중), 아이콘은 종류(말풍선 = 세션, 플러그 = 서버)
 const markOf = (k, on) => k === 'agents' ? ICON.chat : k === 'servers' ? ICON.plug(on) : `<span class="dot ${k}"></span>`;
-const FILTERS = [['waiting', '답 기다림'], ['working', '일하는 중'], ['agents', '열린 세션'], ['servers', '켜진 서버'], ['recent', '최근']];
+const FILTERS = [['waiting', '답 기다림'], ['working', '일하는 중'], ['agents', '열린 세션'], ['debates', '토론'], ['recent', '최근'], ['archive', '지난 대화'], ['servers', '켜진 서버']];
 const STATUS_WORD = { waiting: '답 기다림', merge: '머지 대기', working: '일하는 중', done: '끝남', new: '새 채널' };
 const modeWord = r => r.mode === 'solo' ? '1:1 작업' : '토론';
 const membersWord = r => (r.members ?? []).map(m => m.label).join(' · ');
 
+const inProject = () => !!PROJECT && !searchQ; // 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
 function dashRow(r) {
   const tm = r.status === 'working' ? `${r.since ? `${dur(r.since)}째` : '일하는 중'}` : ago(r.reply?.ts ?? r.mtime);
   const pill = PROJECT || searchQ ? (r.status in STATUS_WORD && r.status !== 'done' && r.status !== 'new' ? `<span class="pill-st ${r.status}">${STATUS_WORD[r.status]}</span>` : '')
@@ -1021,19 +1106,19 @@ function dashRow(r) {
   const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
   const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}머지</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}버리기</button><span class="aerr" role="alert"></span></div>` : '';
   return `<div class="dr ${r.status} ${r.unseen ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0"><span class="dot"></span>
-    <div class="l0">${r.projectName ? `<span class="pjn">${esc(r.projectName)}</span>·` : ''}<span class="meta">${modeWord(r)} · ${esc(membersWord(r))}</span>${pill}<span class="tm">${tm}</span></div>
+    <div class="l0">${r.projectName && !inProject() ? `<span class="pjn">${esc(r.projectName)}</span>·` : ''}<span class="meta">${modeWord(r)} · ${esc(membersWord(r))}</span>${pill}<span class="tm">${tm}</span></div>
     <div class="tt">${esc(r.title)}</div>${line2}${acts}</div>`;
 }
-// 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 마지막 답 전문을 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
+// 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
 const whereOf = x => x.source === 'tmux' ? `tmux · ${AGENT_LABEL[x.agent] ?? x.agent}`
   : x.source === 'orca' ? `${x.kind === 'terminal' ? 'Orca 터미널' : 'Orca 채팅'}${x.branch && !['main', x.projectName].includes(x.branch) ? ` · ${x.branch}` : ''}`
   : `${x.where ?? '터미널'} · 보기만`;
 function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
-  const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? `${dur(x.since)}째` : '일하는 중') : x.since ? ago(x.since) : '';
+  const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? `${dur(x.since)}째` : '일하는 중') : [inProject() ? x.unseen ? '답 기다림' : '쉬는 중' : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   return `<div class="dr ${x.status === 'working' ? 'working' : x.unseen ? 'waiting' : 'idle'} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${x.status === 'working' || x.unseen ? '<span class="dot"></span>' : ICON.chat}
-    <div class="l0">${x.projectName ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${esc(whereOf(x))}</span><span class="tm">${esc(tm)}</span></div>
+    <div class="l0">${x.projectName && !inProject() ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${esc(whereOf(x))}</span><span class="tm">${esc(tm)}</span></div>
     <div class="tt">${esc(x.title ?? '제목 없음')}</div>
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
 }
@@ -1065,9 +1150,31 @@ function waitingRows(d) {
   const h = heldRow(d), at = x => h && x.id === h.id ? HELD.at : timeOf(x);
   return [...needOf(d).filter(x => x.id !== h?.id), ...(h ? [h] : [])].sort((a, b) => at(b) - at(a));
 }
-const listOf = (d, k) => k === 'agents' ? (d.sessions ?? []) : k === 'waiting' ? waitingRows(d) : k === 'working' ? [...d.working, ...(d.sessions ?? []).filter(x => x.status === 'working')] : d[k] ?? []; // 일하는 중 = 일하는 방 + 일하는 열린 세션
+// 왼쪽 "토론": 지난 토론 전부 (최근 순). 전체 방을 훑어야 해서 열어 볼 때와 처음 한 번만 받는다
+let DEBATES = { total: 0, rooms: [] };
+async function loadDebates() {
+  const r = await fetch(`/api/search?q=&mode=debate&limit=${shown}`).then(r => r.json()).catch(() => null);
+  if (r) { DEBATES = r; renderDash(); }
+}
+// 지난 대화: 저장해 둔 Claude Code 대화. 저장은 기본이 꺼져 있다 (lib/archive.mjs)
+let ARCH = { on: false, total: 0, sessions: [], projects: [] }, archProject = null, currentArch = null;
+async function loadArchive() {
+  const r = await fetch(`/api/archive?limit=${shown}${archProject ? `&project=${encodeURIComponent(archProject)}` : ''}`).then(r => r.json()).catch(() => null);
+  if (!r || r.sessions == null) return;
+  if (archProject && !r.projects.some(p => p.name === archProject)) { archProject = null; return loadArchive(); }
+  ARCH = r; if (FILTER === 'archive' || !r.total) renderDash(); else renderNav();
+}
+const mb = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))}KB` : `${(n / 1e6).toFixed(1)}MB`;
+const archRow = x => `<div class="dr idle ${x.id === currentArch ? 'sel' : ''}" data-arch="${esc(x.id)}" role="link" tabindex="0">${ICON.chat}
+    <div class="l0">${archProject ? '' : `<span class="pjn">${esc(x.project)}</span>·`}<span class="meta">말 ${x.n}개</span><span class="tm">${x.last_at ? ago(x.last_at) : ''}</span></div>
+    <div class="tt">${esc(x.title ?? '제목 없음')}</div></div>`;
+const archBar = () => `<div class="archbar"><div><span>${ARCH.on ? '저장하고 있습니다' : '저장이 꺼져 있습니다'}${ARCH.total ? ` · ${mb(ARCH.size)}` : ''}</span><button type="button" class="btn ghost sm" data-archset>${ARCH.on || ARCH.total ? '저장 설정' : '저장 켜기'}</button></div>
+    ${ARCH.error ? `<p class="err-text">${esc(ARCH.error)}</p>` : ''}
+    ${ARCH.projects.length ? `<div class="pjs"><button type="button" data-archp="" aria-pressed="${!archProject}">전체</button>${ARCH.projects.map(p => `<button type="button" data-archp="${esc(p.name)}" aria-pressed="${archProject === p.name}">${esc(p.name)} ${p.n}</button>`).join('')}</div>` : ''}
+    ${archProject ? `<div><span>${esc(archProject)}의 저장된 대화 ${ARCH.total}개</span><button type="button" class="btn ghost sm danger" data-archdel>모두 지우기</button></div>` : ''}</div>`;
+const listOf = (d, k) => k === 'archive' ? ARCH.sessions : k === 'debates' ? DEBATES.rooms : k === 'agents' ? (d.sessions ?? []) : k === 'waiting' ? waitingRows(d) : k === 'working' ? [...d.working, ...(d.sessions ?? []).filter(x => x.status === 'working')] : d[k] ?? []; // 일하는 중 = 일하는 방 + 일하는 열린 세션
 const badge = n => n ? `<span class="c nb" aria-label="안 본 대화 ${n}개">${n > 99 ? '99+' : n}</span>` : '';
-const rowOf = x => x.ports ? serverRow(x) : x.source ? sessionRow(x) : dashRow(x);
+const rowOf = x => FILTER === 'archive' && x.last_at !== undefined ? archRow(x) : x.ports ? serverRow(x) : x.source ? sessionRow(x) : dashRow(x);
 const rooms = d => [...d.waiting, ...d.merge, ...d.working, ...d.recent];
 function projectsOf(d) {
   // [이름, 안 본 답이 있는 대화 수]. 서버만 떠 있는 레포도 나온다
@@ -1092,23 +1199,41 @@ const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 let currentSrv = null;
 const isSrv = s => !!currentSrv && s.project === currentSrv.project && (s.id === currentSrv.id || (!!s.key && s.key === currentSrv.key));
 function serverRow(s) {
+  const up = s.on || s.starting, title = s.on && s.ports.length ? s.ports.map(p => `localhost:${p}`).join(' ') : s.name;
+  const meta = [inProject() ? '' : s.project, s.name !== title && s.name !== '서버' ? s.name : '', s.starting ? '켜는 중' : !s.on ? '꺼짐' : s.ports.length ? '' : '켜짐', s.on ? byWord(s) : ''].filter(Boolean).join(' · ');
   return `<div class="dr srv ${s.on ? 'on' : 'idle'} ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0">${ICON.plug(s.on)}
-    <div class="l0"><span class="pjn">${esc(PROJECT ? s.name : s.project)}</span>${PROJECT || s.name === '서버' ? '' : `·<span>${esc(s.name)}</span>`}${s.on && byWord(s) ? `·<span class="meta">${esc(byWord(s))}</span>` : ''}<span class="tm">${s.on && s.since ? `${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}</span></div>
-    <div class="ad">${s.on ? s.ports.map(p => `localhost:${p}`).join(' ') : s.starting ? '켜는 중' : '꺼짐'}</div></div>`;
+    <div class="sl"><span class="ad">${esc(title)}</span><span class="meta" title="${esc(meta)}">${esc(meta)}</span><span class="tm">${s.on && s.since ? `${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}</span>${s.self ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-rowsrv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>`}</div></div>`;
 }
+// [+]: package.json의 스크립트를 골라 서버 목록에 추가한다. 명령을 직접 쓰는 칸은 두지 않는다 (로그인이 없는 화면이라 아무 명령이나 실행하게 된다)
+let PICK = null; // { project, list, err }
+const pickPanel = () => PICK?.project !== PROJECT ? '' : `<div class="picks">${PICK.err ? `<div class="dnote" role="alert">${esc(PICK.err)}</div>` : ''}${!PICK.list ? '<div class="dnote">불러오는 중</div>' : PICK.list.map(c => `<button type="button" data-pick="${esc(c.key)}" title="${esc(c.body)}"><b>${esc(c.script)}${c.dir ? ` · ${esc(c.dir)}` : ''}</b><small>${esc(c.body)}</small></button>`).join('') || '<div class="dnote">추가할 것이 없습니다. 이 레포의 package.json scripts에 적으면 여기에 나옵니다.</div>'}</div>`;
+async function togglePick() {
+  if (PICK?.project === PROJECT) { PICK = null; return renderDash(); }
+  const mine = PICK = { project: PROJECT, list: null, err: '' }; renderDash();
+  const r = await srvApi(mine.project, '/scripts'); if (PICK !== mine) return;
+  mine.list = r.scripts ?? []; mine.err = r.error ?? ''; renderDash();
+}
+async function addPick(key) {
+  const mine = PICK; if (!mine) return;
+  const r = await srvApi(mine.project, '/add', { key });
+  if (PICK === mine) { if (r.error) mine.err = r.error; else PICK = null; }
+  renderDash(); await loadServers();
+}
+let srvPoll = null;
 async function loadServers() {
   const p = PROJECT; if (!p) return;
   const r = await srvApi(p, ''); if (p !== PROJECT || r.error) return;
   SRV = { project: p, list: r.servers }; renderDash();
+  clearTimeout(srvPoll); if (SRV.list.some(s => s.starting)) srvPoll = setTimeout(loadServers, 1000); // 켜는 중이면 켜질 때까지 자주 본다
 }
 // ---------- 서버 하나: 로그를 보고, 켜고 끄고, 그 로그로 AI에게 일을 시킨다 ----------
-let srvNow = null, srvBusy = false, srvTimer = null;
+let infoDrawn = null, srvNow = null, srvBusy = false, srvTimer = null;
 const SRV_DRAFTS = {}, srvDraft = () => `${currentSrv?.project}/${currentSrv?.key ?? currentSrv?.id}`;
 async function openServer(s) {
   if (es) { es.close(); es = null; }
   current = null; currentAgent = null; currentSrv = { project: s.project, key: s.key, id: s.id }; srvNow = s;
   markSel(); showPane('srvView'); screen('detail');
-  $('#srvErr').textContent = ''; $('#srvIn').value = SRV_DRAFTS[srvDraft()] ?? ''; $('#srvTo').innerHTML = ''; $('#srvBody').innerHTML = '<div class="dskel"></div>';
+  $('#srvErr').textContent = ''; $('#srvIn').value = SRV_DRAFTS[srvDraft()] ?? ''; askSrv(!!$('#srvIn').value.trim()); $('#srvTo').innerHTML = ''; $('#srvBody').innerHTML = '<div class="dskel"></div>';
   drawServer(); await loadServer();
 }
 async function loadServer() {
@@ -1116,31 +1241,45 @@ async function loadServer() {
   const r = await srvApi(c.project, ''); if (c !== currentSrv || r.error) return;
   const s = r.servers.find(isSrv);
   if (s) { srvNow = s; c.id = s.id; c.key ??= s.key; } else if (srvNow) srvNow = { ...srvNow, on: false, log: false, gone: true };
-  const log = srvNow.log ? (await srvApi(c.project, `/log?id=${encodeURIComponent(srvNow.id)}`)).text : null;
+  const log = srvNow.log ? (await srvApi(c.project, `/output?id=${encodeURIComponent(srvNow.id)}`)).text : null;
   if (c !== currentSrv) return;
   drawServer();
   const b = $('#srvBody'), end = !b.querySelector('pre') || b.scrollHeight - b.scrollTop - b.clientHeight < 30, top = b.scrollTop;
   srvNow.text = log ?? '';
   b.innerHTML = log != null ? `<div class="lbl">로그${srvNow.on || srvNow.starting ? '' : ' · 마지막으로 켰을 때'}</div><pre>${esc(log || '(비어 있음)')}</pre>`
     : `<div class="lbl">로그</div><div style="color:var(--muted)">${srvNow.on ? '켠 창에만 로그가 나오는 서버입니다. 여기서 껐다 켜면 로그가 보입니다.' : srvNow.gone ? '꺼졌습니다.' : '켜면 여기에 로그가 나옵니다.'}</div>`;
-  b.scrollTop = end ? b.scrollHeight : top;
+  b.scrollTop = end ? b.scrollHeight : top; syncSrv();
   // 켜는 중이면 주소가 나올 때까지 1초마다 본다
   clearTimeout(srvTimer); if (srvNow.starting) srvTimer = setTimeout(() => c === currentSrv && loadServer().then(() => srvNow.on && refresh()), 1000);
 }
 function drawServer() {
   const s = srvNow, d = DASHDATA; if (!s) return;
   $('#srvTitle').textContent = s.name === '서버' ? s.project : `${s.project} · ${s.name}`;
-  const ports = s.on ? s.ports.map(p => isLocal ? `<a href="http://localhost:${p}" target="_blank" rel="noopener">localhost:${p}</a>` : `localhost:${p}`).join(' ') : s.starting ? '켜는 중' : '꺼짐';
-  $('#srvSub').innerHTML = [ports, !s.on ? '' : s.owner ? `<button type="button" data-owner="${esc(s.owner.id)}">${esc(s.owner.title ?? 'Claude')}</button> 대화에서 켬` : esc(byWord(s)), s.on && s.since ? `${dur(s.since)}${dur(s.since) === '방금' ? ' 켬' : '째'}` : '', esc(s.cmd.length > 60 ? s.dir : s.cmd)].filter(Boolean).join(' · ');
+  const ports = s.on && !s.ports.length ? '켜짐' : s.on ? s.ports.map(p => isLocal ? `<a href="http://localhost:${p}" target="_blank" rel="noopener">localhost:${p}</a>` : `localhost:${p}`).join(' ') : s.starting ? '켜는 중' : '꺼짐';
+  $('#srvSub').textContent = s.starting ? '켜는 중' : !s.on ? '꺼짐' : `켜짐${s.since ? ` · ${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}`;
+  const who = !s.on ? '' : s.owner ? `<button type="button" data-owner="${esc(s.owner.id)}">${esc(s.owner.title ?? 'Claude')}</button> 대화` : esc(byWord(s).replace(/(에서 켬|가 켬)$/, ''));
+  const info = [['주소', !s.on ? '' : s.ports.length ? ports : '없음 (포트를 열지 않는 프로그램)'], ['명령', esc(s.cmd ?? ''), 'srvmono'], ['폴더', esc(s.dir ?? ''), 'srvmono'], ['워크트리', esc(s.worktree ?? '')], ['켠 곳', who],
+    ['켠 시각', s.on && s.since ? esc(new Date(s.since).toLocaleString('ko', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : '']]
+    .filter(x => x[1]).map(([k, v, c]) => `<dt>${k}</dt><dd class="${c ?? ''}">${v}</dd>`).join('');
+  if (info !== infoDrawn) { $('#srvInfo').innerHTML = infoDrawn = info; } // 같으면 그대로 둔다 (글자를 고르는 중에 풀리지 않게)
   const up = s.on || s.starting, acts = $('#srvActs');
-  if (!srvBusy && !acts.querySelector('.armed')) acts.innerHTML = s.self ? '<small>지금 보는 화면</small>' : s.gone && !s.key ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-srv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>`;
+  if (!srvBusy && !acts.querySelector('.armed')) acts.innerHTML = s.self ? '<small>지금 보는 화면</small>' : s.gone && !s.key ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-srv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>${s.added && !up ? '<button type="button" class="btn ghost sm" data-srv="remove">목록에서 빼기</button>' : ''}`;
   // 받을 대화: 켠 대화가 먼저, 그다음 이 레포에서 답장할 수 있는 열린 세션과 1:1 작업 방
   const to = $('#srvTo'), keep = to.value, opts = [...(d?.sessions ?? []).filter(x => x.canReply && (x.projectName === s.project || x.id === s.owner?.id)).map(x => [`s:${x.id}`, `${x.title ?? '제목 없음'}${x.id === s.owner?.id ? ' (켠 대화)' : ''}`, x.id === s.owner?.id]),
     ...(d ? rooms(d) : []).filter(x => x.projectName === s.project && x.mode === 'solo' && !x.closed).map(x => [`r:${x.id}`, x.title, false])].sort((a, b) => b[2] - a[2]);
   if (document.activeElement !== to) { to.innerHTML = opts.length ? opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('') : '<option value="">이 레포에 열린 대화가 없습니다</option>'; if (opts.some(o => o[0] === keep)) to.value = keep; }
   to.disabled = !opts.length; syncSrv();
 }
-const syncSrv = () => { $('#srvSend').disabled = srvBusy || !$('#srvTo').value || !$('#srvIn').value.trim(); };
+// 로그는 대부분 보기만 한다. 입력칸은 누를 때만 열고, 쓰다 만 글이 있으면 열어 둔다
+function askSrv(on, focus = false) {
+  $('#srvForm').hidden = !on; $('#srvAsk').hidden = on; $('#srvAsk').setAttribute('aria-expanded', on);
+  if (focus) $(on ? '#srvIn' : '#srvAsk').focus();
+}
+$('#srvAsk').onclick = () => { $('#srvErr').textContent = ''; askSrv(true, true); };
+$('#srvAskX').onclick = () => askSrv(false, true);
+const syncSrv = () => {
+  const has = !!srvNow?.text?.trim(); $('#srvAsk').textContent = has ? '이 로그로 AI에게 시키기' : 'AI에게 시키기'; $('#srvWithBox').hidden = !has;
+  $('#srvSend').disabled = srvBusy || !$('#srvTo').value || !$('#srvIn').value.trim(); };
 let dragging = false;
 // 왼쪽 순서는 사용자가 정한 자리 그대로다 (lib/projects.mjs). 새 답은 자리가 아니라 배지로 알린다
 const navOrder = d => { const o = d.order ?? [], names = projectsOf(d).map(([p]) => p); return [...o, ...names.filter(p => !o.includes(p))]; };
@@ -1148,8 +1287,8 @@ function renderNav() {
   const d = DASHDATA; if (!d) return;
   // 다시 그려도 키보드로 고른 줄을 놓치지 않게 한다
   const ae = document.activeElement?.closest?.('#side .fl'), back = ae && ['f', 'p'].map(k => ae.dataset[k] != null && `#side [data-${k}="${CSS.escape(ae.dataset[k])}"]`).find(Boolean);
-  $('#filters').innerHTML = FILTERS.map(([k, t]) => { const c = k === 'waiting' ? needOf(d).length : listOf(d, k).length;
-    return `<button type="button" class="fl ${c ? '' : 'zero'} ${k === 'waiting' && c ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}>${markOf(k, c)}<span class="tx">${t}</span><span class="c">${c}</span></button>`; }).join('');
+  $('#filters').innerHTML = FILTERS.map(([k, t]) => { const c = k === 'archive' ? ARCH.projects.reduce((a, p) => a + Number(p.n), 0) : k === 'debates' ? DEBATES.total : k === 'waiting' ? needOf(d).length : listOf(d, k).length;
+    return `${k === 'servers' ? '<div class="nav-sep"></div>' : ''}<button type="button" class="fl ${c ? '' : 'zero'} ${k === 'waiting' && c ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}>${markOf(k, c)}<span class="tx">${t}</span><span class="c">${c}</span></button>`; }).join('');
   if (!dragging) { // 끄는 동안 다시 그리면 잡고 있던 줄이 사라진다
     const n = new Map(projectsOf(d)), up = new Set((d.servers ?? []).map(s => s.project)), show = navOrder(d), rest = (MORE ?? []).filter(p => !show.includes(p)), over = rest.length - NAV_ALL;
     const row = p => `<button type="button" class="fl ${n.has(p) ? '' : 'zero'}" data-p="${esc(p)}" ${PROJECT === p && !searchQ ? 'aria-current="true"' : ''}><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${up.has(p) ? `<span class="up" role="img" aria-label="서버가 켜져 있음" title="서버가 켜져 있음">${ICON.plug(true)}</span>` : ''}${badge(n.get(p))}</button>`;
@@ -1185,29 +1324,30 @@ function renderDash() {
   renderNav();
   if (searchQ) return;
   // 버튼을 누르는 중이거나 오류를 보여 주는 동안은 다시 그리지 않는다 (5초마다 새로 받아도 그 줄이 사라지지 않게)
-  if ($('#dashList .armed, #dashList .aerr:not(:empty), #dashList .acts button:disabled')) return;
+  if ($('#dashList .armed, #dashList .aerr:not(:empty), #dashList .acts button:disabled, #dashList [data-rowsrv]:disabled')) return;
   if (!FILTER && !PROJECT) FILTER = firstFilter(d);
   let html, n;
   if (PROJECT) {
-    // 프로젝트: 그 프로젝트의 방과 Claude Code를 상태별로
-    const need = new Set(needOf(d).map(x => x.id));
-    const wait = new Set(listOf(d, 'waiting').map(x => x.id));
-    const secs = ['waiting', 'working', 'recent', 'agents'].map(k => [k, listOf(d, k).filter(x => x.projectName === PROJECT && (k === 'waiting' || !wait.has(x.id)) && !(k === 'agents' && x.status === 'working'))]).filter(([, l]) => l.length);
-    n = secs.reduce((a, [, l]) => a + l.length, 0);
+    // 프로젝트: AI 대화(손댈 것부터)와 서버, 둘로만 나눈다
+    const seen = new Set(), l = ['waiting', 'working', 'agents', 'recent'].flatMap(k => listOf(d, k)).filter(x => x.projectName === PROJECT && !seen.has(x.id) && seen.add(x.id));
+    n = l.length;
     setHead(PROJECT, n);
-    html = secs.map(([k, l]) => `<section class="dsec"><h3>${markOf(k)}${FILTERS.find(f => f[0] === k)[1]}${(c => c ? ` · ${c}` : '')(k === 'waiting' ? l.filter(x => need.has(x.id)).length : l.length)}</h3>${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}</section>`).join('');
-    const sv = SRV.project === PROJECT ? SRV.list : [];
-    if (sv.length) html += `<section class="dsec"><h3>${ICON.plug(sv.some(s => s.on))}서버 · ${sv.length}</h3>${sv.map(serverRow).join('')}</section>`;
+    html = l.length ? `<section class="dsec talks"><h3>${ICON.chat}AI 대화 · ${n}</h3>${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}</section>` : '';
+    if (SRV.project === PROJECT) html += `<section class="dsec"><h3>${ICON.plug(SRV.list.some(s => s.on))}서버${SRV.list.length ? ` · ${SRV.list.length}` : ''}<button type="button" class="add" data-addsrv aria-expanded="${PICK?.project === PROJECT}" aria-label="서버 추가" title="서버 추가"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></h3>${pickPanel()}${SRV.list.map(serverRow).join('') || (PICK?.project === PROJECT ? '' : '<div class="dnote">찾은 서버가 없습니다. +로 추가할 수 있습니다.</div>')}</section>`;
   } else {
     const l = listOf(d, FILTER);
-    n = FILTER === 'waiting' ? needOf(d).length : l.length;
+    n = FILTER === 'archive' ? ARCH.total : FILTER === 'debates' ? DEBATES.total : FILTER === 'waiting' ? needOf(d).length : l.length;
     setHead(FILTERS.find(f => f[0] === FILTER)[1], n, FILTER === 'agents' ? sourcesWord(l) : FILTER === 'recent' ? '나머지는 찾기로' : '');
-    html = l.slice(0, shown).map(rowOf).join('') + moreBtn(l);
+    html = l.slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${n - l.length}개 더 보기</button>` : '' : moreBtn(l));
   }
   const empty = PROJECT ? SRV.project === PROJECT ? ['아직 아무것도 없습니다', '이 레포에는 열린 대화도, 찾은 서버도 없습니다.'] : ['불러오는 중', ''] : FILTER === 'waiting' ? ['답을 기다리는 곳이 없습니다', '채널이나 열린 세션에서 AI가 답하거나, 머지할 작업이 남으면 여기에 올라옵니다.']
+    : FILTER === 'archive' ? ARCH.on ? ['아직 저장한 대화가 없습니다', '1분마다 새로 한 말을 저장합니다.'] : ['저장한 대화가 없습니다', 'Claude Code는 오래 안 쓴 대화를 지웁니다. 저장을 켜면 시킨 말과 답을 남겨 두고 여기서 다시 볼 수 있습니다.']
+    : FILTER === 'debates' ? ['아직 토론이 없습니다', '왼쪽 [새 채널]에서 주제를 쓰면 시작합니다. 토론 종류도 거기서 고릅니다.']
     : FILTER === 'working' ? ['일하는 AI가 없습니다', '채널이나 열린 세션에서 AI가 일하는 동안 여기에 나옵니다.']
     : FILTER === 'agents' ? ['열린 세션이 없습니다', '새 채널에서 "터미널 세션"을 고르면 tmux로 띄울 수 있습니다. Orca나 터미널에서 켠 Claude Code도 여기에 보입니다.'] : FILTER === 'servers' ? ['켜진 서버가 없습니다', '서버는 왼쪽에서 레포를 골라 켭니다. 터미널이나 AI가 켠 서버도 여기에 나옵니다.'] : ['비어 있습니다', '지난 채널은 위에서 찾으세요.'];
   const list = $('#dashList'), top = $('#dashBody').scrollTop;
+  const armed = list.querySelector('[data-archdel].armed'); if (armed && FILTER === 'archive') return; // 지우기를 확인하는 동안에는 다시 그리지 않는다
+  if (FILTER === 'archive' && !PROJECT && !searchQ) html = archBar() + (html || `<div class="dempty"><div class="ico">${ICON.chat}</div><b>${empty[0]}</b>${empty[1]}</div>`);
   list.innerHTML = html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>${empty[0]}</b>${empty[1]}</div>`;
   $('#dashBody').scrollTop = top;
 }
@@ -1217,6 +1357,8 @@ function pickFilter(f, p = null) {
   $('#dashBody').scrollTop = 0;
   renderDash(); screen('list');
   if (p) loadServers();
+  if (FILTER === 'debates') loadDebates();
+  if (FILTER === 'archive') loadArchive();
 }
 $('#filters').onclick = e => { const b = e.target.closest('[data-f]'); if (b) pickFilter(b.dataset.f); };
 $('#projects').onclick = $('#projMore').onclick = async e => {
@@ -1398,13 +1540,15 @@ async function refresh() {
   renderDash();
   look();
   if (PROJECT) await loadServers();
+  if (FILTER === 'debates') await loadDebates();
+  if (FILTER === 'archive') await loadArchive();
   if (currentSrv && !$('#srvView').hidden) await loadServer();
   // 채널 화면 위쪽의 머지 · 버리기 (머지 대기일 때만)
   if (current) renderRoomActs();
   // 열어 둔 tmux 세션은 화면을 따라 그린다 (쓰던 답장은 그대로)
   if (currentAgent && !$('#agentView').hidden) {
     if (currentAgent.startsWith('tmux:')) loadAgent(currentAgent, true);
-    else { const x = DASHDATA?.sessions?.find(x => x.id === currentAgent); if (x?.unseen && timeOf(x) !== agentAt) { agentAt = timeOf(x); loadAgent(currentAgent, true); } } // 열어 둔 동안 새 답이 오면 그 답을 보여 준다
+    else { const x = DASHDATA?.sessions?.find(x => x.id === currentAgent); if (x && (x.status === 'working' || timeOf(x) !== agentAt)) { agentAt = timeOf(x); loadAgent(currentAgent, true); } } // 일하는 중이거나 새 답이 오면 이어서 보여 준다
   }
 }
 const refreshList = refresh;
@@ -1434,10 +1578,11 @@ function showDash() {
 }
 function showPane(id) {
   if (id !== 'srvView') currentSrv = null;
+  if (id !== 'agentView') currentArch = null;
   for (const s of ['emptyView', 'agentView', 'srvView', 'newView', 'chat']) $('#' + s).hidden = s !== id;
   if (id !== 'chat') $('#people').classList.remove('open');
 }
-const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
+const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentArch && r.dataset.arch === currentArch) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
 
 // 머지 대기 방의 버튼 (목록 줄 · 채널 화면 위쪽). 버리기는 한 번 더 눌러야 실행한다 (되돌릴 수 없어서)
 async function rowAct(b) {
@@ -1468,23 +1613,45 @@ $('#roomActs').onclick = e => { const b = e.target.closest('[data-act]'); if (b 
 $('#dashBody').onclick = e => {
   if (longPressed) { longPressed = false; return; }
   if (e.target.closest('[data-more]')) return runSearch(true);
-  if (e.target.closest('[data-morerows]')) { shown += PAGE; return renderDash(); }
+  if (e.target.closest('[data-morerows]')) { shown += PAGE; return FILTER === 'debates' ? loadDebates() : FILTER === 'archive' ? loadArchive() : renderDash(); }
+  if (e.target.closest('[data-archset]')) return openArchSet();
+  const ap = e.target.closest('[data-archp]'); if (ap) { archProject = ap.dataset.archp || null; shown = PAGE; return loadArchive(); }
+  const ad = e.target.closest('[data-archdel]'); if (ad) return delArch(ad, 'project', archProject, `${ARCH.total}개 모두 지우기. 되돌릴 수 없습니다`);
   const go = e.target.closest('[data-gop]'); if (go) return pickFilter(null, go.dataset.gop);
   const b = e.target.closest('[data-act]');
   if (b) { if (!b.disabled) rowAct(b); return; }
-  const r = e.target.closest('.dr');
+  if (e.target.closest('[data-addsrv]')) return togglePick();
+  const pk = e.target.closest('[data-pick]'); if (pk) return addPick(pk.dataset.pick);
+  const r = e.target.closest('.dr'), sb = e.target.closest('[data-rowsrv]');
+  if (sb) { const x = srvList().find(x => x.id === r.dataset.sid); if (x && !sb.disabled) rowSrv(sb, x); return; }
   if (r?.dataset.sid) { const x = srvList().find(x => x.id === r.dataset.sid); if (x) openServer(x); }
+  else if (r?.dataset.arch) openArch(r.dataset.arch);
   else if (r?.dataset.agent) openAgent(r.dataset.agent);
   else if (r?.dataset.id) open(r.dataset.id);
 };
 $('#dashBody').onkeydown = e => { const r = e.target.closest('.dr'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } };
 
-$('#srvSub').onclick = e => { const b = e.target.closest('[data-owner]'); if (b) openAgent(b.dataset.owner); };
+$('#srvInfo').onclick = e => { const b = e.target.closest('[data-owner]'); if (b) openAgent(b.dataset.owner); };
+// 끄면 그 서버를 쓰던 AI의 일도 멈출 수 있다. 한 번 더 눌러야 끈다
+function armStop(b) {
+  if (b.classList.contains('armed')) return true;
+  b.classList.add('armed'); b.textContent = '정말 끄기';
+  setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '끄기'; } }, 4000);
+}
+// 목록 줄의 켜기/끄기. 안 되면 그 서버를 열어 이유와 로그를 보여 준다
+async function rowSrv(b, s) {
+  const act = b.dataset.rowsrv; if (act === 'stop' && !armStop(b)) return;
+  b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? '켜는 중…' : '끄는 중…';
+  const r = await srvApi(s.project, `/${act}`, act === 'start' ? { key: s.key } : { id: s.id });
+  b.disabled = false;
+  if (r.error) { openServer(s); $('#srvErr').className = ''; $('#srvErr').textContent = r.error.split('\n')[0]; }
+  await refresh(); if (PROJECT) await loadServers();
+}
 $('#srvActs').onclick = async e => {
   const b = e.target.closest('[data-srv]'), c = currentSrv; if (!b || b.disabled || !c) return;
   const act = b.dataset.srv;
-  // 끄면 그 서버를 쓰던 AI의 일도 멈출 수 있다. 한 번 더 눌러야 끈다
-  if (act === 'stop' && !b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '정말 끄기'; setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '끄기'; } }, 4000); return; }
+  if (act === 'remove') { const r = await srvApi(c.project, '/remove', { key: srvNow.key }); if (c !== currentSrv) return; if (r.error) { $('#srvErr').className = ''; $('#srvErr').textContent = r.error; return; } $('#srvView [data-pane-close]').click(); return loadServers(); }
+  if (act === 'stop' && !armStop(b)) return;
   srvBusy = true; b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? '켜는 중…' : '끄는 중…'; $('#srvErr').className = ''; $('#srvErr').textContent = '';
   const r = await srvApi(c.project, `/${act}`, act === 'start' ? { key: srvNow.key } : { id: srvNow.id });
   srvBusy = false;
@@ -1492,26 +1659,26 @@ $('#srvActs').onclick = async e => {
   await refresh();
 };
 $('#srvIn').oninput = () => { SRV_DRAFTS[srvDraft()] = $('#srvIn').value; syncSrv(); };
-$('#srvIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#srvSend').click(); } };
+$('#srvIn').onkeydown = e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); return askSrv(false, true); } if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#srvSend').click(); } };
 $('#srvSend').onclick = async () => {
-  const c = currentSrv, to = $('#srvTo').value, err = $('#srvErr'), key = srvDraft(); let text = $('#srvIn').value.trim(); if (!c || !to || !text) return;
-  if ($('#srvWith').checked && srvNow.text) text += `\n\n${srvNow.name} 서버(${srvNow.dir}) 로그 끝부분:\n\`\`\`\n${srvNow.text.trimEnd().split('\n').slice(-40).join('\n').slice(-4000)}\n\`\`\``;
+  const c = currentSrv, to = $('#srvTo').value, toName = $('#srvTo').selectedOptions[0]?.textContent ?? '', err = $('#srvErr'), key = srvDraft(); let text = $('#srvIn').value.trim(); if (!c || !to || !text) return;
+  if ($('#srvWith').checked && srvNow.text) text += `\n\n${srvNow.name === '서버' ? '' : `${srvNow.name} `}서버(${srvNow.dir}) 로그 끝부분:\n\`\`\`\n${srvNow.text.trimEnd().split('\n').slice(-40).join('\n').slice(-4000)}\n\`\`\``;
   srvBusy = true; $('#srvSend').textContent = '보내는 중…'; syncSrv(); err.className = ''; err.textContent = '';
   const r = await fetch(`/api/${to[0] === 's' ? 'sessions' : 'rooms'}/${encodeURIComponent(to.slice(2))}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
   srvBusy = false; $('#srvSend').textContent = '보내기';
   if (!r.error) delete SRV_DRAFTS[key];
   if (c !== currentSrv) return;
-  if (r.error) err.textContent = r.error; else { $('#srvIn').value = ''; err.className = 'ok'; err.textContent = '보냈습니다.'; }
+  if (r.error) err.textContent = r.error; else { $('#srvIn').value = ''; askSrv(false, true); err.className = 'ok'; err.textContent = `보냈습니다. 답은 "${toName}" 대화에 올라옵니다.`; }
   syncSrv();
 };
 
-// ---------- Orca 채팅 · 터미널: 마지막 답 전문 + 답장 ----------
-// 목록에는 첫 줄만 오고, 전문은 열 때 받는다 (수천 자라 5초마다 받지 않는다)
+// ---------- 열린 세션: 대화 전체 + 답장 ----------
+// 목록에는 첫 줄만 오고, 대화는 열 때 받는다
 const AGENT_DRAFTS = {};
 let agentLoad = 0, agentAt = null;
 async function openAgent(id) {
   if (es) { es.close(); es = null; }
-  hold(id); current = null; currentAgent = id; markSel();
+  hold(id); current = null; currentSrv = null; currentArch = null; currentAgent = id; markSel(); $('#agentView > footer').hidden = false;
   showPane('agentView'); screen('detail');
   const x = DASHDATA?.sessions?.find(s => s.id === id);
   $('#agentTitle').textContent = x?.title ?? '제목 없음';
@@ -1528,20 +1695,106 @@ async function openAgent(id) {
   agentAt = x ? timeOf(x) : null; look();
   if (can && matchMedia('(min-width:721px)').matches) ta.focus();
 }
-// 열린 세션 하나를 다시 읽는다. quiet = 5초마다 새로 그릴 때 (스크롤 위치를 지킨다)
+// 열린 세션 하나의 대화. 마지막 쪽을 먼저 그리고, 위로 올리면 앞쪽을 이어 읽는다 (처음 시킨 말까지)
+// HIST = { id, key, items, start }  key = 기록 파일(대화)마다 다르다. start = 더 읽을 위치, 0이면 처음까지 다 읽었다
+let HIST = null, histBusy = false;
+const turnHtml = (t, p, who) => {
+  const day = t.ts && (!p?.ts || !sameDay(t.ts, p.ts)) ? `<div class="tday">${dayLabel(t.ts)}</div>` : '', mine = t.role === 'user';
+  const same = p && !day && p.role === t.role;
+  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}>${t.uuid ? `<button type="button" class="tdel" aria-label="이 말 지우기" title="이 말 지우기">${ICON.trash}</button>` : ''}${same ? '' : `<div class="lbl">${mine ? '나' : esc(who)}${t.ts ? ` · ${hm(t.ts)}` : ''}${t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? ` · ${esc(t.branch)}` : ''}</div>`}<div class="text">${mine ? esc(t.text) + (t.images ? `${t.text ? '\n' : ''}[사진 ${t.images}장]` : '') : md(t.text)}</div></div>`;
+};
+function drawTurns(who) {
+  const { items, start, limited, err } = HIST;
+  $('#turns').innerHTML = (err ? `<button type="button" class="btn ghost sm" id="histMore">앞 대화를 못 읽었습니다. 다시 읽기</button>` : start > 0 ? '<div class="tnote">앞 대화를 읽는 중…</div>' : items.length ? `<div class="tnote">${limited ? '이 앞의 대화는 Orca에서 볼 수 있습니다' : '대화의 처음입니다'}</div>` : '<div class="tnote">아직 대화가 없습니다.</div>')
+    + items.map((t, i) => turnHtml(t, items[i - 1], who)).join('');
+}
+// quiet = 열어 둔 채 다시 읽을 때. 읽던 위치를 지키고, 맨 아래를 보고 있었으면 새 답을 따라간다
 async function loadAgent(id, quiet) {
   const n = ++agentLoad;
   const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}`)).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
   if (n !== agentLoad || currentAgent !== id) return; // 그사이 다른 것을 열었다
-  const body = $('#agentBody'), keep = quiet ? body.scrollTop : null, scr = body.querySelector('pre.screen'), atEnd = !scr || scr.scrollHeight - scr.scrollTop - scr.clientHeight < 20;
-  const who = AGENT_LABEL[r.agent] ?? r.agent;
-  body.innerHTML = r.error ? `<div class="err-text">${esc(r.error)}</div>`
-    : (r.text ? `<div class="lbl">마지막 답${who ? ` · ${esc(who)}` : ''}</div><div class="text">${md(r.text)}</div>` : r.screen == null ? '<div class="lbl">마지막 답</div><div class="text" style="color:var(--muted)">아직 답이 없습니다.</div>' : '')
-    + (r.screen != null ? `<div class="lbl" style="margin-top:${r.text ? 22 : 0}px">화면${r.text ? '' : ` · ${esc(who ?? '')}`}</div><pre class="screen">${esc(r.screen || '(비어 있음)')}</pre>` : '');
-  const ns = body.querySelector('pre.screen');
-  if (ns) ns.scrollTop = atEnd ? ns.scrollHeight : scr.scrollTop;
-  if (keep != null) body.scrollTop = keep;
+  const body = $('#agentBody'), who = AGENT_LABEL[r.agent] ?? r.agent ?? '';
+  if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
+  const atEnd = !quiet || body.scrollHeight - body.scrollTop - body.clientHeight < 40, keep = body.scrollTop;
+  if (!quiet || !$('#turns')) { HIST = null; body.innerHTML = '<div id="turns"></div><div id="agentScreen"></div>'; }
+  if (r.turns) {
+    const t = r.turns, old = HIST?.id === id && HIST.key === t.key && t.key ? HIST : null, first = t.items[0]?.at;
+    // 그사이 한 쪽보다 많이 늘어 이어지지 않으면 새로 읽은 것부터 다시 그린다
+    const joins = old && first != null && (old.items.at(-1)?.at ?? -1) >= first;
+    const next = { id, who, ...t, ...(joins && { items: [...old.items.filter(x => x.at < first), ...t.items], start: Math.min(old.start, t.start), err: old.err }) };
+    const sign = h => h && [h.key, h.start, h.items.length, h.items.at(-1)?.at, h.items.at(-1)?.text.length].join();
+    const changed = sign(next) !== sign(HIST); HIST = next;
+    if (changed) drawTurns(who);
+  } else HIST = null;
+  if (r.screen != null) {
+    const scr = body.querySelector('pre.screen'), low = !scr || scr.scrollHeight - scr.scrollTop - scr.clientHeight < 20, top = scr?.scrollTop;
+    $('#agentScreen').innerHTML = `<div class="lbl">화면${r.turns ? '' : ` · ${esc(who)}`}</div><pre class="screen">${esc(r.screen || '(비어 있음)')}</pre>`;
+    const ns = body.querySelector('pre.screen'); ns.scrollTop = low ? ns.scrollHeight : top;
+  }
+  body.scrollTop = atEnd ? body.scrollHeight : keep;
+  olderTurns();
 }
+// 위쪽 끝에 가까워지면 앞 대화를 이어 붙인다. 보고 있던 줄은 움직이지 않는다
+async function olderTurns(force) {
+  const h = HIST, body = $('#agentBody');
+  if (!h?.key || !(h.start > 0) || histBusy || (h.err && !force) || (body.scrollTop > 600 && !force)) return;
+  histBusy = true;
+  const r = await fetch(h.arch ? `/api/archive/turns?id=${encodeURIComponent(h.id)}&before=${h.start}` : `/api/sessions/${encodeURIComponent(h.id)}/history?key=${encodeURIComponent(h.key)}&before=${h.start}`).then(x => x.json()).catch(() => ({ error: true }));
+  histBusy = false;
+  if (!HIST || HIST.id !== h.id || HIST.key !== h.key || HIST.start !== h.start || (h.arch ? currentArch : currentAgent) !== h.id) return olderTurns();
+  HIST.err = !!r.error;
+  if (!r.error) { HIST.items = [...r.items, ...HIST.items]; HIST.start = r.start; }
+  const gap = body.scrollHeight - body.scrollTop; drawTurns(HIST.who); body.scrollTop = body.scrollHeight - gap;
+  olderTurns();
+}
+// 저장해 둔 대화 하나. 답장 칸 없이 보기와 지우기만
+async function openArch(id) {
+  if (es) { es.close(); es = null; }
+  current = null; currentAgent = null; currentSrv = null; showPane('agentView'); currentArch = id; markSel(); screen('detail'); agentLoad++;
+  const x = ARCH.sessions.find(s => s.id === id), body = $('#agentBody'); HIST = null;
+  $('#agentView > footer').hidden = true; $('#agentErr').textContent = '';
+  $('#agentTitle').textContent = x?.title ?? '제목 없음';
+  $('#agentSub').textContent = [x?.project, x?.first_at ? new Date(x.first_at).toLocaleDateString('ko-KR') : null, '저장한 대화'].filter(Boolean).join(' · ');
+  $('#agentActs').innerHTML = '<button type="button" class="btn ghost sm danger" data-archs>이 대화 지우기</button>';
+  body.innerHTML = '<div id="turns"><div class="dskel"></div><div class="dskel"></div></div>';
+  const r = await fetch(`/api/archive/turns?id=${encodeURIComponent(id)}`).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  if (currentArch !== id) return;
+  if (r.error) { body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; return; }
+  HIST = { id, arch: true, who: 'Claude', key: r.key, items: r.items, start: r.start }; drawTurns('Claude'); body.scrollTop = body.scrollHeight; olderTurns();
+}
+// 지우기는 되돌릴 수 없어서 한 번 더 눌러야 한다
+async function delArch(b, kind, id, ask) {
+  if (b.disabled) return;
+  if (!b.classList.contains('armed')) { const was = b.innerHTML; b.classList.add('armed'); b.textContent = ask; setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.innerHTML = was; } }, 5000); return; }
+  b.disabled = true; b.textContent = '지우는 중…';
+  const r = await fetch('/api/archive/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, id }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  if (r.error) { b.disabled = false; b.textContent = r.error; return; }
+  b.classList.remove('armed');
+  if (kind === 'turn') { if (HIST?.arch) { const body = $('#agentBody'), top = body.scrollTop; HIST.items = HIST.items.filter(t => t.uuid !== id); drawTurns('Claude'); body.scrollTop = top; } }
+  else if (currentArch) showDash();
+  loadArchive();
+}
+$('#agentBody').addEventListener('click', e => { const b = e.target.closest('.tdel'); if (b) delArch(b, 'turn', b.closest('[data-uuid]').dataset.uuid, '지우기. 되돌릴 수 없습니다'); });
+$('#agentActs').addEventListener('click', e => { const b = e.target.closest('[data-archs]'); if (b) delArch(b, 'session', currentArch, '정말 지우기. 되돌릴 수 없습니다'); });
+function openArchSet() {
+  const f = $('#archForm'); f.on.checked = ARCH.on; f.kind.value = ARCH.kind ?? 'sqlite'; f.db.value = ''; f.db.placeholder = ARCH.kind === 'postgres' ? `지금: ${ARCH.where} (그대로 쓰려면 비워 두세요)` : 'postgres://이름:비밀번호@localhost:5432/디비';
+  $('#archErr').textContent = ''; syncArchSet(); $('#archDlg').showModal();
+}
+const syncArchSet = () => { $('#archDb').hidden = $('#archForm').kind.value !== 'postgres'; };
+$('#archForm').onchange = syncArchSet;
+$('#archClose').onclick = () => $('#archDlg').close();
+$('#archDlg').addEventListener('click', e => { if (e.target === $('#archDlg')) $('#archDlg').close(); });
+$('#archForm').onsubmit = async e => {
+  e.preventDefault(); const f = e.target, pg = f.kind.value === 'postgres', url = f.db.value.trim(), b = $('#archGo');
+  if (pg && !url && ARCH.kind !== 'postgres') { $('#archErr').textContent = 'DB 주소를 넣어 주세요.'; return f.db.focus(); }
+  b.disabled = true; b.textContent = '확인하는 중…'; $('#archErr').textContent = '';
+  const r = await fetch('/api/archive', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: f.on.checked, ...(!pg ? { db: '' } : url && { db: url }) }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  b.disabled = false; b.textContent = '저장';
+  if (r.error) { $('#archErr').textContent = r.error; return; }
+  f.db.value = ''; $('#archDlg').close(); await loadArchive(); setTimeout(loadArchive, 3000);
+};
+$('#agentBody').addEventListener('scroll', () => olderTurns(), { passive: true });
+$('#agentBody').addEventListener('click', e => { if (e.target.closest('#histMore')) olderTurns(true); });
 $('#agentKeys').onclick = async e => {
   const b = e.target.closest('[data-key]'); if (!b || !currentAgent) return;
   const r = await (await fetch(`/api/sessions/${encodeURIComponent(currentAgent)}/keys`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: b.dataset.key }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
@@ -1641,13 +1894,24 @@ async function showProfile(who, anchor) {
   profile = document.createElement('div');
   profile.className = 'profile';
   profile.innerHTML = `<div class="top">${av(who, labelOf(who))}<div><b>${esc(labelOf(who))}</b><small>${m ? (curState.mode === 'solo' ? '1:1 작업' : m.base ? '처음부터 참가' : '초대받아 참가') : '나간 참가자'}</small></div></div>`
-    + (m ? `<label>모델<select disabled><option>불러오는 중…</option></select></label><div class="note">다음 차례부터 적용되고, 앞 대화는 그대로 기억합니다.</div>` : '');
+    + (m ? `<label>모델<select disabled><option>불러오는 중…</option></select></label><div class="note">다음 차례부터 적용되고, 앞 대화는 그대로 기억합니다.</div>` : '')
+    + (m && curState.mode !== 'solo' ? `<label>맡은 일<select class="roleSel"><option value="">직접 쓰기</option>${Object.keys(STYLES.duties).map(n => `<option ${m.role?.name === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <textarea class="roleDuty" aria-label="할 일" placeholder="시킬 일을 쓰세요. 비우면 맡은 일이 없습니다">${esc(m.role?.duty ?? '')}</textarea><button type="button" class="btn sm roleSave">맡기기</button>` : '');
   document.body.append(profile);
   // 슬랙처럼 아바타 오른쪽에 위를 맞춰 띄우고, 화면 아래로 넘치면 위로 올린다 (카드 높이는 목록을 불러온 뒤 기준)
-  const h = 210;
+  const h = Math.max(210, profile.offsetHeight);
   profile.style.left = Math.min(r.right + 8, innerWidth - profile.offsetWidth - 8) + 'px';
   profile.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px';
   if (!m) return;
+  const rs = profile.querySelector('.roleSel'), rd = profile.querySelector('.roleDuty');
+  if (rs) {
+    rs.onchange = () => { if (rs.value) rd.value = STYLES.duties[rs.value]; };
+    profile.querySelector('.roleSave').onclick = async () => {
+      const duty = rd.value.trim(), r = await post('role', { who, role: duty ? { name: rs.value, duty, blind: !!m.role?.blind && m.role.name === rs.value } : null });
+      if (r.error) return alert(r.error);
+      closeProfile();
+    };
+  }
   const card = profile, sel = card.querySelector('select');
   const list = [...await modelsOf(cliOf(who))];
   if (card !== profile) return; // 그사이 닫힘
@@ -1661,7 +1925,7 @@ async function showProfile(who, anchor) {
     closeProfile();
   };
 }
-$('#log').addEventListener('click', e => { const w = e.target.closest('[data-who]'); if (w) showProfile(w.dataset.who, w); });
+for (const id of ['#log', '#inRoom']) $(id).addEventListener('click', e => { const w = e.target.closest('[data-who]'); if (w) showProfile(w.dataset.who, w); });
 document.addEventListener('mousedown', e => { if (profile && !profile.contains(e.target) && !e.target.closest('[data-who]')) closeProfile(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeProfile(); });
 
@@ -1711,6 +1975,66 @@ $('#stop').onclick = () => current && post('stop');
 // 가운데 화면에서 바로 시작한다. 참가자 = 자리 목록. 자리마다 CLI와 모델이 따로라 같은 CLI를 여러 번 넣을 수 있다 (Claude 1, Claude 2).
 // 자리 순서 = 말하는 순서 (칩을 끌어서 바꾼다). mode: debate(둘 이상이 토론) | solo(하나와 1:1 작업, 파일 수정)
 let seats = [], mode = 'debate', openMenu = null, chair = 'claude'; // chair = 의장 CLI (토론만, null = 의장 없이 찬반 투표)
+// 토론 종류. style: '' = 역할 없이 바로 시작, 그 밖에는 종류 이름
+// ROLES = 시작 전에 보여 주는 각자 할 일 { style, roles }. 참가자나 종류를 바꾸면 지운다
+let STYLES = { styles: [], duties: {} }, style = '', ROLES = null, planBusy = false;
+fetch('/api/styles').then(r => r.json()).then(r => { STYLES = r; $('#roleNames').innerHTML = Object.keys(r.duties).map(n => `<option value="${esc(n)}">`).join(''); if (!$('#newView').hidden) renderSeats(); }).catch(() => {});
+function renderStyles() {
+  const on = mode === 'debate';
+  $('#styles').hidden = !on; $('#styles').style.display = on ? '' : 'none';
+  if (on) $('#styles').innerHTML = [{ name: '', title: '그냥 토론', when: '역할 없이 바로 시작합니다' }, ...STYLES.styles.map(s => ({ ...s, when: `${s.when ? `"${s.when}" ` : ''}${s.what}` }))]
+    .map(s => `<button type="button" data-style="${esc(s.name)}" aria-pressed="${style === s.name}" class="${style === s.name ? 'on' : ''}" ${planBusy ? 'disabled' : ''}><b>${esc(s.title)}</b><small>${esc(s.when)}</small></button>`).join('');
+  if (!on) { $('#rolePlan').hidden = true; return; }
+  renderRoles();
+}
+function renderRoles() {
+  const box = $('#rolePlan');
+  box.hidden = !ROLES;
+  if (!ROLES) { box.innerHTML = ''; return; }
+  if (box.contains(document.activeElement) && box.dataset.v === String(ROLES.v)) return; // 쓰는 중이면 다시 그리지 않는다
+  box.dataset.v = ROLES.v;
+  box.innerHTML = `<div class="rh"><b>${esc(STYLES.styles.find(s => s.name === ROLES.style)?.title ?? ROLES.style)}</b> · 고쳐도 됩니다. 괜찮으면 [토론 시작]을 누르세요</div>${ROLES.fallback ? `<div class="rh bad" role="alert">${ROLES.kept ? '고치지 못해 앞의 안을 그대로 뒀습니다' : ROLES.roles.some(Boolean) ? '주제에 맞춰 쓰지 못해 기본 역할로 채웠습니다' : '역할을 정하지 못했습니다. 직접 쓰거나 아래에 말해 주세요'}. (${esc(ROLES.fallback)})</div>` : ''}`
+    + seats.map((_, i) => `<div class="rr"><b>${esc(seatName(i))}</b><div><input class="rolein" data-rn="${i}" list="roleNames" maxlength="40" aria-label="${esc(seatName(i))} 역할 이름" placeholder="역할 이름" value="${esc(ROLES.roles[i]?.name ?? '')}"><textarea class="rolein" data-rd="${i}" rows="2" maxlength="1000" aria-label="${esc(seatName(i))} 할 일" placeholder="할 일 (비우면 맡은 일 없음)">${esc(ROLES.roles[i]?.duty ?? '')}</textarea></div></div>`).join('')
+    + `<div class="rr"><b>의장${chair ? ` ${esc(adLabel(chair))}` : ''}</b><p>${chair ? '의견은 안 내고 진행과 결론만 맡습니다' : '없음. 찬반으로 끝냅니다'}</p></div>`
+    + `<div class="ask"><input id="planAsk" placeholder="말로 고치기. 예: 2번은 비용도 보게 해" aria-label="역할 고치기" ${planBusy ? 'disabled' : ''}><button type="button" class="btn ghost sm" id="planFix" ${planBusy ? 'disabled' : ''}>${planBusy ? '고치는 중…' : '고치기'}</button></div>`;
+}
+let planSeq = 0;
+// 종류에 따라 정해진 순서 (lib/roles.mjs의 turnRule과 같은 순서)
+const orderNote = () => ({ 레드팀: '공격 모두 → 방어 → 공격이 다시 확인', 코드리뷰: '검사 모두 → 변호 → 검사가 다시 확인', 아이디어: '각자 따로 내기 → 합치고 추리기' })[style] ?? '';
+const dropRoles = () => { ROLES = null; planBusy = false; planSeq++; };
+// 역할을 정하거나(처음) 고친다(ask)
+async function makeRoles(ask = '') {
+  const seq = ++planSeq, prev = ask ? ROLES : null;
+  planBusy = true; $('#newErr').textContent = ''; if (ROLES) ROLES.v = planSeq; renderSeats();
+  const body = { text: $('#newForm').text.value, style, cwd: cwdValue, seats: seats.map((_, i) => ({ label: seatName(i) })), prev, ask };
+  const r = await fetch('/api/debate/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  if (seq !== planSeq) return; // 그사이 참가자나 종류를 바꿨다
+  planBusy = false;
+  if (r.error) $('#newErr').textContent = r.error; else ROLES = { ...r, kept: !!prev };
+  if (ROLES) ROLES.v = ++planSeq;
+  renderSeats();
+  if (!r.error) $('#rolePlan').scrollIntoView({ block: 'nearest' });
+}
+$('#styles').onclick = e => { const b = e.target.closest('[data-style]'); if (!b) return; if (style !== b.dataset.style) dropRoles(); style = b.dataset.style; renderSeats(); };
+$('#rolePlan').oninput = e => {
+  const { rn, rd } = e.target.dataset, i = rn ?? rd; if (i === undefined) return;
+  const r = ROLES.roles[i] ??= { name: '', duty: '' };
+  if (rd !== undefined) { r.duty = e.target.value; return; }
+  // 아는 역할 이름을 고르면, 할 일이 비었거나 다른 역할의 기본 문구일 때 그 역할의 기본 할 일을 채운다
+  r.name = e.target.value;
+  const d = STYLES.duties[r.name];
+  if (d && (!r.duty.trim() || Object.values(STYLES.duties).includes(r.duty))) { r.duty = d; $(`#rolePlan [data-rd="${i}"]`).value = d; }
+};
+// 방어·변호는 한 명이다. 다른 참가자에게 주면 하던 참가자와 할 일을 맞바꾼다
+$('#rolePlan').onchange = e => {
+  const i = e.target.dataset.rn, side = STYLES.styles.find(s => s.name === ROLES.style)?.defend; if (i === undefined || !side || ROLES.roles[i].name !== side) return;
+  const j = ROLES.roles.findIndex((r, k) => k !== Number(i) && r?.name === side); if (j < 0) return;
+  const other = side === '변호' ? '검사' : '공격', keep = ROLES.roles[j], d = ROLES.roles[i].duty;
+  ROLES.roles[j] = { name: other, duty: d.trim() && d !== STYLES.duties[side] ? d : STYLES.duties[other], ...(other === '공격' && { blind: true }) };
+  ROLES.roles[i] = keep; e.target.blur(); ROLES.v = ++planSeq; renderRoles();
+};
+$('#rolePlan').onclick = e => { if (e.target.closest('#planFix')) { const v = $('#planAsk').value.trim(); if (v) makeRoles(v); else $('#planAsk').focus(); } };
+$('#rolePlan').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('input')) { e.preventDefault(); if (e.target.id === 'planAsk') $('#planFix').click(); } };
 const ICON_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>';
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const MODELS_READY = {};
@@ -1755,11 +2079,15 @@ function renderSeats() {
   $('#modeSeg').innerHTML = [['debate', '토론'], ['solo', '1:1 작업'], ...(LIVE.tmux && LIVE.clis.length ? [['live', '터미널 세션']] : [])].map(([v, t]) => `<button type="button" data-mode="${v}" class="${mode === v ? 'on' : ''}">${t}</button>`).join('');
   $('#whoNote').textContent = live ? (cwdValue ? `${cwdValue} 에서 tmux 세션으로 띄웁니다. 열린 세션 목록에 올라오고, 거기서 보고 답장합니다.${$('#newForm').text.value.trim() && !liveCli?.firstArg ? ' 이 CLI는 첫 메시지를 받지 않아서, 띄운 뒤 답장으로 보내세요.' : ''}` : '작업 폴더를 골라야 합니다.')
     : solo ? (cwdValue ? `1:1 작업: ${cwdValue} 의 파일을 고칩니다.` : '1:1 작업은 작업 폴더를 골라야 합니다.')
-    : seats.length < 2 ? '토론은 둘 이상 있어야 합니다.' : `말하는 순서: ${seats.map((_, i) => seatName(i)).join(' → ')} · 칩을 끌어서 바꿉니다${chair ? ' · 의장이 순서를 바꾸고 끝낼 때를 정합니다' : ''}`;
+    : seats.length < 2 ? '토론은 둘 이상 있어야 합니다.' : orderNote() ? `말하는 순서: ${orderNote()} → 결론` : `말하는 순서: ${seats.map((_, i) => seatName(i)).join(' → ')} · 칩을 끌어서 바꿉니다${chair ? ' · 의장이 순서를 바꾸고 끝낼 때를 정합니다' : ''}`;
   const text = $('#newForm').text.value.trim();
   // 첫 메시지가 있으면 바로 시작, 비어 있으면 빈 채널만 만든다
   $('#create').innerHTML = live ? '세션 띄우기' : text ? `${solo ? '작업 시작' : '토론 시작'} <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg>` : '만들기';
-  $('#create').disabled = solo ? seats.length !== 1 || !cwdValue : seats.length < 2;
+  $('#create').disabled = solo ? seats.length !== 1 || !cwdValue : seats.length < 2 || planBusy || (!!style && !text);
+  // 종류를 골랐으면 먼저 각자 할 일을 정해 보여 주고, 그다음에 시작한다
+  if (mode === 'debate' && style && !ROLES) $('#create').textContent = planBusy ? '역할 정하는 중…' : '역할 정하기';
+  if (mode === 'debate' && planBusy && !ROLES) $('#whoNote').textContent = 'Claude가 주제와 작업 폴더를 보고 각자 할 일을 정하고 있습니다. 시작하기 전에 보여 드립니다.';
+  renderStyles();
   $('#newForm').text.placeholder = live ? '첫 메시지 (비워도 됩니다)' : solo ? '예: 랭킹 결론대로 ranking-routes.ts 고쳐줘' : '예: 랭킹 페이지 기준을 정하자. 코드부터 확인해줘';
   for (const r of document.querySelectorAll('#adv .debate-only')) r.hidden = solo;
   $('#advBtn').hidden = live;
@@ -1772,8 +2100,8 @@ $('#seatChips').onclick = e => {
   if (d.chair !== undefined) { chair = d.chair || null; openMenu = null; }
   else if (d.menu) openMenu = openMenu === d.menu ? null : d.menu;
   else if (d.model !== undefined) { seats[d.model].model = d.m || null; openMenu = null; }
-  else if (d.rm !== undefined) { seats.splice(Number(d.rm), 1); openMenu = null; }
-  else if (d.add) { if (solo1()) seats = [{ cli: d.add, model: null }]; else seats.push({ cli: d.add, model: null }); openMenu = null; }
+  else if (d.rm !== undefined) { seats.splice(Number(d.rm), 1); dropRoles(); openMenu = null; }
+  else if (d.add) { if (solo1()) seats = [{ cli: d.add, model: null }]; else { seats.push({ cli: d.add, model: null }); dropRoles(); } openMenu = null; }
   renderSeats();
 };
 // 칩을 끌어서 말하는 순서를 바꾼다. pointer 이벤트라 마우스와 터치 모두 된다.
@@ -1801,10 +2129,10 @@ addEventListener('pointerup', () => {
   const d = drag; drag = null;
   if (!d.on) return;
   dragJustEnded = true; setTimeout(() => { dragJustEnded = false; }, 0);
-  if (d.to !== null && d.to !== d.from) { const [m] = seats.splice(d.from, 1); seats.splice(d.to, 0, m); }
+  if (d.to !== null && d.to !== d.from) { const [m] = seats.splice(d.from, 1); seats.splice(d.to, 0, m); dropRoles(); }
   renderSeats();
 });
-$('#modeSeg').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { setMode(b.dataset.mode); openMenu = null; syncCwd(); renderSeats(); } };
+$('#modeSeg').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { setMode(b.dataset.mode); dropRoles(); openMenu = null; syncCwd(); renderSeats(); } };
 $('#advBtn').onclick = () => { $('#adv').hidden = !$('#adv').hidden; };
 $('#newForm').text.oninput = renderSeats;
 // 메뉴 밖을 누르거나 Esc를 누르면 메뉴를 닫는다
@@ -1815,7 +2143,7 @@ $('#newBtn').onclick = () => {
   if (es) { es.close(); es = null; }
   current = null; currentAgent = null; markSel(); screen('detail');
   $('#newForm').reset(); $('#newErr').textContent = ''; $('#adv').hidden = true;
-  seats = [{ cli: 'claude', model: null }, { cli: 'codex', model: null }]; mode = 'debate'; openMenu = null; chair = 'claude';
+  seats = [{ cli: 'claude', model: null }, { cli: 'codex', model: null }]; mode = 'debate'; openMenu = null; chair = 'claude'; style = ''; dropRoles();
   cwdValue = ''; syncCwd(); renderSeats(); loadFolders();
   showNew(true); $('#newForm').text.focus();
 };
@@ -2010,7 +2338,8 @@ $('#newForm').onsubmit = async e => {
     FILTER = 'agents'; PROJECT = null; renderDash();
     return openAgent(r.id);
   }
-  const body = { title: f.get('title'), text: f.get('text'), mode, seats, chair: mode === 'debate' ? chair : null, cwd: cwdValue, lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
+  if (mode === 'debate' && style && !ROLES) { if (f.get('text').trim()) makeRoles(); return; }
+  const body = { title: f.get('title'), text: f.get('text'), mode, seats, roles: mode === 'debate' && ROLES ? ROLES.roles : [], chair: mode === 'debate' ? chair : null, cwd: cwdValue, lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
   $('#create').disabled = true;
   const r = await (await fetch('/api/rooms', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body) })).json();
   $('#create').disabled = false;
@@ -2023,6 +2352,7 @@ $('#newForm').onsubmit = async e => {
   ADAPTERS = await (await fetch('/api/adapters')).json();
   fetch('/api/sessions/clis').then(r => r.json()).then(r => { LIVE = r; if (!$('#newView').hidden) renderSeats(); }).catch(() => {});
   await refresh();
+  loadDebates(); loadArchive(); // 왼쪽 메뉴의 개수
   setInterval(refresh, 5000);
 })();</script>
 </body>

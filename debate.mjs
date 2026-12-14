@@ -28,6 +28,7 @@ import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
 import { changes, commitsOf, gitDirOf } from './lib/worktree.mjs';
+import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule } from './lib/roles.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
   applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, relabel, takeTask, docTarget,
@@ -49,6 +50,7 @@ function parseArgs(argv) {
     else if (a === '--room') o.room = next();
     else if (a === '--solo') o.solo = true;
     else if (a === '--chair') o.chair = next();
+    else if (a === '--role') { const m = next().match(/^([\w-]+)\s*=\s*([\s\S]+)$/); if (!m) fail('--role은 "참가자 ID=할 일" 형식입니다. 예: --role "claude-2=반대한다"'); (o.roles ??= []).push({ id: m[1], role: roleFrom(m[2]) }); }
     else if (a === '-h' || a === '--help') { usage(); process.exit(0); }
     else if (a.startsWith('--')) { console.error(`알 수 없는 옵션: ${a}`); usage(); process.exit(2); }
     else o.text = o.text == null ? a : `${o.text} ${a}`;
@@ -68,6 +70,7 @@ function usage() {
   --with a,b         참가자 (기본 claude,codex). 모델 지정: claude:opus,codex:gpt-5.1. 같은 CLI를 여러 번 넣어도 된다 (claude:opus,claude:sonnet)
   --solo             1:1 작업 방 (--with 에 하나만, 기본 claude). 작업 폴더의 파일을 고친다
   --chair CLI        의장 (예: claude, claude:opus). 토론하지 않고 진행만 한다: 다음 발언자, 논점 경고, 끝낼 때와 결론. 없으면 찬반 투표로 끝낸다
+  --role ID=할 일    참가자가 맡을 일. 여러 번 쓸 수 있다 (예: --role "claude-2=반대한다. 꼭 해야 하는지 따진다"). 쓴 그대로 말할 차례마다 넣는다
   --first ID         먼저 말할 참가자 ID (기본: --with 의 첫 번째. 같은 CLI 두 번째부터는 claude-2 식)
   --max-rounds N     메시지 하나당 최대 라운드 수 (기본 6). 1라운드 = 모두가 한 번씩 말하기
   --cwd DIR          참가자가 파일을 읽을 작업 폴더 (기본: 현재 폴더)
@@ -145,7 +148,7 @@ if (o.room) {
 } else {
   const title = o.title ?? o.text.split('\n')[0].slice(0, 30);
   dir = join(ROOT, newRoomId(title));
-  try { createRoom(dir, { title, cwd: o.cwd, maxRounds: o.maxRounds, first: o.first, timeout: o.timeout, with: o.with, lang: o.lang, mode: o.solo ? 'solo' : 'debate', chair: o.chair && o.chair !== 'none' ? o.chair : null }); }
+  try { createRoom(dir, { title, cwd: o.cwd, maxRounds: o.maxRounds, first: o.first, timeout: o.timeout, with: o.with, lang: o.lang, mode: o.solo ? 'solo' : 'debate', chair: o.chair && o.chair !== 'none' ? o.chair : null, roles: o.roles }); }
   catch (e) { console.error(e.message); process.exit(2); }
   console.log(`방: ${dir}`);
 }
@@ -271,8 +274,9 @@ async function buildPrompt(me, others) {
   let prompt;
   if (!me.sessionId) {
     const joinedLate = history.some(e => e.kind === 'ai');
-    const full = history.map(fmtEntry).join('\n\n');
-    const sum = joinedLate && full.length > SUMMARY_MIN_CHARS ? await summarizeFor(me) : null;
+    const { shown, hidden } = hideBlind(me, members, history, history);
+    const full = shown.map(fmtEntry).join('\n\n') + (hidden.length ? `\n\n[알림] ${[...new Set(hidden.map(e => e.label))].join(', ')} 님이 먼저 말했습니다. 서로 따라가지 않게, 그 내용은 당신이 말한 뒤에 보여 드립니다. 그 말을 추측하지 말고 자기 의견을 내세요.` : '');
+    const sum = !hidden.length && joinedLate && full.length > SUMMARY_MIN_CHARS ? await summarizeFor(me) : null;
     if (sum) {
       // 요약 + 답해야 할 최근 사용자 메시지와 마지막 발언은 원문으로
       const lastUser = history.findLast(e => e.kind === 'user');
@@ -284,9 +288,9 @@ async function buildPrompt(me, others) {
     }
   } else {
     const since = history.slice(history.findLastIndex(e => e.kind === 'ai' && e.id === me.id) + 1);
-    prompt = since.map(fmtEntry).join('\n\n') + `\n\n현재 참가자: ${members.map(m => m.label).join(', ')}\n이에 답하세요.`;
+    prompt = [...missedBlind(me, members, history), ...since].map(fmtEntry).join('\n\n') + `\n\n현재 참가자: ${members.map(m => m.label).join(', ')}\n이에 답하세요.`;
   }
-  return `${prompt}\n\n${statusBlock()}`;
+  return [prompt, roleBlock(me, others, !me.sessionId), statusBlock()].filter(Boolean).join('\n\n');
 }
 // 격리된 참가자는 샌드박스 안, 빈 폴더에서 실행한다. 작업 모드(워크트리)면 워크트리만 열고 거기서 실행한다
 const where = me => {
@@ -349,7 +353,9 @@ async function chairTurn(force = false) {
   const since = c.sessionId ? history.slice(c.seen ?? 0) : history;
   const ask = force ? '[진행 요청] 최대 라운드에 닿았습니다. 이번에는 반드시 end를 true로 하고 conclusion을 쓰세요.'
     : `[진행 요청] 다음 진행을 JSON 블록으로만 답하세요. 현재 참가자: ${members.map(m => m.label).join(', ')}`;
-  const prompt = `${c.sessionId ? '' : `${chairBriefing()}\n\n지금까지의 대화:\n\n`}${since.map(fmtEntry).join('\n\n')}\n\n${ask}`;
+  const rule = turnRule(members, history);
+  const order = rule.canEnd || force ? '' : `아직 끝낼 수 없습니다. 다음에 말할 수 있는 참가자: ${rule.next.map(m => m.label).join(', ')}\n`;
+  const prompt = `${c.sessionId ? '' : `${chairBriefing()}\n\n지금까지의 대화:\n\n`}${since.map(fmtEntry).join('\n\n')}\n\n${c.sessionId ? '' : chairRoles(members)}${order}${ask}`;
   state.speaking = 'chair'; save();
   const t0 = Date.now();
   try {
@@ -359,10 +365,10 @@ async function chairTurn(force = false) {
     const find = name => typeof name === 'string' && members.find(m => m.label === name.trim() || m.id === name.trim());
     // 모두 한 번 이상 말했고 쌓인 사용자 메시지가 없을 때만 끝낼 수 있다 (최대 라운드에서는 무조건 끝낸다)
     const spoke = new Set(history.slice(history.findLastIndex(e => e.kind === 'user')).filter(e => e.kind === 'ai').map(e => e.id));
-    const canEnd = force || (!hasInbox(dir) && members.every(m => spoke.has(m.id)));
+    const canEnd = force || (!hasInbox(dir) && members.every(m => spoke.has(m.id)) && rule.canEnd);
     const r = {
       warn: typeof meta?.warn === 'string' && meta.warn.trim() ? meta.warn.trim() : null,
-      next: find(meta?.next) || null,
+      next: (n => n && (!rule.next || rule.next.includes(n)) ? n : null)(find(meta?.next)),
       end: canEnd && meta?.end === true && typeof meta.conclusion === 'string' && !!meta.conclusion.trim(),
       conclusion: typeof meta?.conclusion === 'string' ? meta.conclusion.trim() : null,
       worker: find(meta?.worker) || null,
@@ -550,6 +556,9 @@ try {
         add({ kind: 'system', event: 'extra', text: `최대 라운드에 닿았지만 ${p.label} 님의 표만 남아서 한 번 더 차례를 줍니다.` });
       }
       if (nextIdx >= members.length) nextIdx = 0;
+      // 맡은 일에 따라 순서가 정해져 있으면 지금 말할 수 있는 참가자까지 건너뛴다
+      const { next } = extraTurn ? {} : turnRule(members, history);
+      while (next && !next.includes(members[nextIdx])) nextIdx = (nextIdx + 1) % members.length;
       const me = members[nextIdx++];
       const others = members.filter(p => p !== me);
       state.turn++; lapTurns++;
@@ -583,7 +592,7 @@ try {
       const { text, meta, bad } = parseReply(res.text);
       const vote = tally(me, meta, bad);
       const proposed = /등록$/.test(vote ?? '') ? { name: state.proposal.name, text: state.proposal.text } : null;
-      add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text, proposal: proposed, vote, took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
+      add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, role: me.role ? { name: me.role.name, duty: me.role.duty } : undefined, text, proposal: proposed, vote, took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
       state.speaking = null; save();
 
       if (state.chair) {
@@ -595,7 +604,7 @@ try {
         continue;
       }
       // 현재 참가자 전원이 최신 제안에 찬성하면 합의. 그사이 사용자 메시지가 왔으면 반영하러 계속한다
-      if (allAgree() && !hasInbox(dir)) { endRound('consensus'); break; }
+      if (allAgree() && !hasInbox(dir) && turnRule(members, history).canEnd) { endRound('consensus'); break; }
     }
     if (aborted) { endRound('aborted'); break rounds; }
   }
