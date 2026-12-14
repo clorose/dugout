@@ -244,7 +244,7 @@ async function roomProject(room) {
 
 // ---------- 시작 전 토론 ----------
 // "!토론 주제"는 바로 시작하지 않는다. 스레드를 열어 방식과 각자 할 일을 먼저 보여 주고, 주인이 고치거나 [시작]을 눌러야 방을 만든다.
-// drafts.json = { 스레드 ID: { channel, key, cwd, text, title, seats, style, roles } } (역할을 정하기 전이면 style이 없다)
+// drafts.json = { 스레드 ID: { channel, key, cwd, text, title, seats, style, roles, files } } (역할을 정하기 전이면 style이 없다)
 const DRAFTS = join(HOME_DIR, 'drafts.json');
 const drafts = readJson(DRAFTS) ?? {};
 const saveDrafts = () => writeFileSync(DRAFTS, JSON.stringify(drafts));
@@ -276,7 +276,7 @@ async function onDraft(id, command, msg) {
   if (planning.has(id)) return say(id, '-# 역할을 정하는 중입니다. 끝나면 보여 드립니다.');
   if (command?.name === '시작' && d.style) {
     delete drafts[id]; saveDrafts();
-    try { return await startRoom({ channel: d.channel, thread: id, key: d.key, cwd: d.cwd, seats: d.seats, title: d.title, roles: d.roles, text: d.text }); }
+    try { return await startRoom({ channel: d.channel, thread: id, key: d.key, cwd: d.cwd, seats: d.seats, title: d.title, roles: d.roles, files: d.files, text: d.text }); }
     catch (e) { drafts[id] = d; saveDrafts(); throw e; }
   }
   if (command?.name === '역할' && d.style) {
@@ -294,8 +294,8 @@ async function onDraft(id, command, msg) {
   plan(id, () => reviseDraft(d, text));
 }
 // 방을 만들어 스레드에 잇고 첫 글을 보낸다
-async function startRoom({ channel, thread, key, cwd, task, seats, title, roles, text, note = '', hint = '' }) {
-  const { dir, header } = openRoom({ key, cwd, task, seats, title, roles });
+async function startRoom({ channel, thread, key, cwd, task, seats, title, roles, files, text, note = '', hint = '' }) {
+  const { dir, header } = openRoom({ key, cwd, task, seats, title, roles, files });
   const fresh = { dir, link: { channel, thread, sent: 0, part: 0, pending: [] } };
   saveLink(fresh);
   await say(thread, `-# ${header}${note}${hint}`).catch(e => log(e.message));

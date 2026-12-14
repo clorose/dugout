@@ -28,6 +28,7 @@ import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
 import { changes, commitsOf, gitDirOf } from './lib/worktree.mjs';
+import { openOf, wsChanges, wsDiff } from './lib/workspace.mjs';
 import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule } from './lib/roles.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
@@ -102,6 +103,9 @@ const CHAIR_RULES = `- 이 토론은 [의장]이 진행합니다. 의장은 의�
 function briefing(me, others, joinedLate, lang) {
   const files = me.isolated
     ? '- 당신은 격리돼 있어 파일을 읽을 수 없습니다. 다른 참가자가 대화에 인용한 내용과 자기 지식만으로 말하고, 확인하지 못한 사실은 확인하지 못했다고 밝히세요.\n'
+    : ws() ? `- 지금 폴더는 이 토론만을 위해 파일을 골라 복사해 둔 곳입니다. 이 폴더 안의 파일만 보고 토론하세요: ${ws().files.join(', ')}
+- 결론에 파일 변경이 필요하면 이 폴더 안에서 직접 고치거나 새로 만드세요. 말로 충분하면 고치지 않아도 됩니다. 고쳤으면 어느 파일을 왜 고쳤는지 발언에 적으세요. 다른 참가자가 고친 것이 틀렸다고 보면 이유를 말하고 고치세요.
+- 원래 프로젝트 폴더는 찾아가거나 고치지 말고, 커밋도 하지 마세요. 판단에 꼭 필요한 파일이 없으면 무엇이 필요한지 말하세요.\n`
     : '- 작업 폴더의 파일을 읽어 사실을 확인할 수 있습니다. 확인한 내용은 출처(파일 경로)를 적으세요.\n';
   return `당신은 "${me.label}"입니다. 사용자와 ${others.map(o => `"${o.label}"`).join(', ')}이(가) 있는 대화방에 ${joinedLate ? '대화 도중에 들어왔습니다' : '참여하고 있습니다'}.
 사용자가 [사용자] 메시지로 주제나 질문을 던지면, AI 참가자들이 토론해서 합의된 결론을 냅니다.
@@ -111,8 +115,7 @@ function briefing(me, others, joinedLate, lang) {
 
 규칙:
 - 자기 입장을 근거와 함께 밝히고, 다른 참가자의 최신 발언에 직접 답하세요. 상대가 맞으면 인정하세요.
-${lang === 'compact' ? '' : '- 구체적이고 간결하게 (300단어 이내). 새 정보가 없으면 같은 말을 반복하지 마세요.\n'}${files}- 파일을 수정하지 마세요. 토론만 합니다.
-${state.chair ? CHAIR_RULES : VOTE_RULES}
+${lang === 'compact' ? '' : '- 구체적이고 간결하게 (300단어 이내). 새 정보가 없으면 같은 말을 반복하지 마세요.\n'}${files}${ws() && !me.isolated ? '' : '- 파일을 수정하지 마세요. 토론만 합니다.\n'}${state.chair ? CHAIR_RULES : VOTE_RULES}
 ${lang === 'compact' ? (state.chair ? COMPACT_RULES.split('\n- 단,')[0] : COMPACT_RULES)
   : lang === 'en' ? (state.chair ? '- 토론 본문은 영어로 쓰세요. 결론은 의장이 사용자 언어로 씁니다.' : '- 토론 본문은 영어로 쓰세요. 단, JSON의 proposal 문안은 사용자 메시지가 쓰인 언어로 쓰세요. 사용자에게 결론으로 보이는 글입니다.')
   : '- 사용자 메시지가 쓰인 언어로 답하세요.'}`;
@@ -162,6 +165,7 @@ if (!acquireLock(dir)) {
 const state = loadState(dir);
 const members = state.members;
 const solo = state.mode === 'solo';
+const ws = () => solo ? null : openOf(state); // 고른 파일만 복사해 놓고 하는 토론이면 그 폴더
 for (const m of members) m.adapter = getAdapter(cliOf(m));
 const history = loadHistory(dir);
 const echo = true;
@@ -300,6 +304,7 @@ const where = me => {
   // 토론으로 돌아와 리뷰할 때도 격리된 참가자는 파일을 못 읽는다 (바뀐 내용은 리뷰 요청에 담겨 온다)
   if (wt && solo) return isolation(key, wt.repo, cliOf(me), { work: state.cwd, open: [wt.path, gitDirOf(wt)] });
   if (wt) return isolation(key, wt.repo, cliOf(me));
+  if (ws()) return isolation(key, ws().src, cliOf(me));
   return isolation(key, state.cwd, cliOf(me));
 };
 // 실패하면 기다렸다 다시 부르고, 그래도 안 되면 세션을 버리고 새로 시작한다
@@ -313,7 +318,7 @@ async function speak(me, others) {
     state.speaking = me.id; save();
     try {
       // fork = 토론 방에서 넘겨받은 세션. 첫 차례에 갈라서 원래 방의 세션은 그대로 둔다
-      const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, write: solo, fork: me.fork, ...where(me) });
+      const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, write: solo || (!!ws() && !me.isolated), fork: me.fork, ...where(me) });
       delete me.fork;
       return res;
     } catch (e) {
@@ -346,7 +351,8 @@ const chairBriefing = () => `당신은 이 대화방의 "의장"입니다. 참�
 - end: 쟁점이 정리됐거나(합의) 더 말해도 새 정보가 없으면 true. 모든 참가자가 한 번 이상 말하기 전에는, 그리고 사용자가 새로 물은 것에 아직 답이 없으면 끝내지 마세요.
 - conclusion: end가 true일 때 사용자에게 보일 결론. 사용자 메시지가 쓰인 언어로, 합의한 내용과 근거, 갈린 점이 있으면 무엇이 왜 갈렸는지까지 온전한 문장으로.
 - worker: end가 true일 때, 결론대로 작업한다면 맡기 좋은 참가자 이름. 없으면 null.
-- 경고·결론은 사용자 메시지가 쓰인 언어로 쓰세요.`;
+- 경고·결론은 사용자 메시지가 쓰인 언어로 쓰세요.${ws() ? `
+- 참가자들은 파일을 복사해 둔 폴더에서 고치며 토론합니다. JSON에 "take"도 넣으세요. end가 true일 때, 바뀐 파일 중 원래 프로젝트로 가져갈 파일 경로의 배열입니다. 파일을 열어 결론과 맞는지 확인하고 고르세요. 시험 삼아 만든 것이나 결론과 안 맞는 것은 빼고, 가져갈 것이 없으면 [].` : ''}`;
 // → { warn, next(참가자), end, conclusion, worker(참가자) } | null(실패: 이번엔 의장 없이 순서대로)
 async function chairTurn(force = false) {
   const c = state.chair;
@@ -355,7 +361,9 @@ async function chairTurn(force = false) {
     : `[진행 요청] 다음 진행을 JSON 블록으로만 답하세요. 현재 참가자: ${members.map(m => m.label).join(', ')}`;
   const rule = turnRule(members, history);
   const order = rule.canEnd || force ? '' : `아직 끝낼 수 없습니다. 다음에 말할 수 있는 참가자: ${rule.next.map(m => m.label).join(', ')}\n`;
-  const prompt = `${c.sessionId ? '' : `${chairBriefing()}\n\n지금까지의 대화:\n\n`}${since.map(fmtEntry).join('\n\n')}\n\n${c.sessionId ? '' : chairRoles(members)}${order}${ask}`;
+  const changed = ws() ? wsChanges(ws()) : [];
+  const now = changed.length ? `[지금까지 바뀐 파일] ${changed.map(fileMark).join(', ')}\n` : '';
+  const prompt = `${c.sessionId ? '' : `${chairBriefing()}\n\n지금까지의 대화:\n\n`}${since.map(fmtEntry).join('\n\n')}\n\n${c.sessionId ? '' : chairRoles(members)}${now}${order}${ask}`;
   state.speaking = 'chair'; save();
   const t0 = Date.now();
   try {
@@ -372,6 +380,7 @@ async function chairTurn(force = false) {
       end: canEnd && meta?.end === true && typeof meta.conclusion === 'string' && !!meta.conclusion.trim(),
       conclusion: typeof meta?.conclusion === 'string' ? meta.conclusion.trim() : null,
       worker: find(meta?.worker) || null,
+      take: Array.isArray(meta?.take) ? meta.take.map(f => String(f).trim().replace(/^\.\//, '')) : null,
     };
     // 의장의 판단도 기록에 남긴다 (토론자가 경고·지목을 읽고, 화면에는 작게 보인다). 쓴 토큰도 여기에 붙는다
     const text = r.end ? '쟁점이 정리돼 토론을 마칩니다.' : [r.warn && `⚠️ ${r.warn}`, r.next && `다음은 ${r.next.label} 님.`].filter(Boolean).join(' ') || '계속합니다.';
@@ -383,10 +392,20 @@ async function chairTurn(force = false) {
     return null;
   } finally { state.speaking = null; save(); }
 }
+const fileMark = c => `${{ A: '+', D: '-' }[c.status] ?? '~'} ${c.file}`;
+// 토론이 끝났을 때 바뀐 파일이 있으면, 의장이 고른 것을 사용자에게 보여 준다. 옮기는 것은 사용자가 가져오기를 눌러야 한다
+function offerFiles(take) {
+  const all = ws() ? wsChanges(ws()) : [];
+  if (!all.length) return;
+  const pick = take ? all.filter(c => take.includes(c.file)) : all, left = all.filter(c => !pick.includes(c));
+  ws().pick = pick.map(c => c.file); save();
+  const head = !pick.length ? '의장이 가져갈 파일이 없다고 정리했습니다' : take ? `의장이 가져갈 파일 ${pick.length}개를 골랐습니다` : `바뀐 파일 ${pick.length}개`;
+  add({ kind: 'system', event: 'pick', files: pick, patch: wsDiff(ws(), pick), text: [head, ...pick.map(fileMark), ...(left.length ? [`두고 가는 파일: ${left.map(c => c.file).join(', ')}`] : [])].join('\n') });
+}
 // 의장이 끝내면: 결론을 제안 자리에 넣어 둔다 (결론 표시·정리 문서·작업 담당이 그대로 쓴다)
 function chairConclude(r) {
   state.proposal = { id: 1, name: '의장 결론', by: (r.worker ?? members[0]).id, text: r.conclusion, chair: true };
-  endRound('consensus');
+  endRound('consensus', '', r.take);
 }
 
 // ---------- 루프 ----------
@@ -444,7 +463,7 @@ async function writeDoc(task) {
   const end = docTarget(history);
   if (!end) return;
   const writer = members.find(m => m.id === task.writer) ?? members.find(m => m.id === state.proposal?.by) ?? members[0];
-  const dest = task.dest || state.cwd;
+  const dest = task.dest || ws()?.src || state.cwd;
   const ask = `[진행 요청] 이번 차례는 토론 발언이 아닙니다.
 방금 합의한 결론을 마크다운 문서로 정리하세요. 나중에 사용자와, 이 결론대로 작업할 AI가 읽습니다. 파일은 만들지 말고 문서 내용만 답하세요.
 
@@ -496,13 +515,14 @@ ${end.proposal.text}
   }
 }
 
-function endRound(status, extra = '') {
+function endRound(status, extra = '', take = null) {
   const text = status === 'consensus' ? (state.proposal.chair ? '의장이 토론을 마치고 결론을 냈습니다' : `합의 도달 (${state.proposal.name})`)
     : status === 'max-rounds' ? '최대 라운드 도달. 합의 없이 멈춤'
     : status === 'aborted' ? '중단됨'
     : `오류: ${extra}`;
   const withProposal = state.proposal && (status === 'consensus' || status === 'max-rounds');
   add({ kind: 'end', status, text, proposal: withProposal ? { id: state.proposal.id, name: state.proposal.name, text: state.proposal.text } : null, tally: withProposal && status !== 'consensus' ? tallyLine() : null });
+  if (status === 'consensus' || status === 'max-rounds') offerFiles(take);
 }
 
 state.pid = process.pid;
@@ -525,6 +545,7 @@ try {
     }
     // 새 토론은 제안 없이 시작 (이전 결론은 기록에 남아 있다)
     state.proposal = null; state.proposalCount = 0; state.votes = {};
+    if (ws()) ws().pick = null; // 이어서 토론하면 가져갈 파일도 다시 고른다
     state.status = 'running'; save();
 
     const maxRounds = state.maxRounds ?? 6;

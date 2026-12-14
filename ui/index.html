@@ -110,6 +110,11 @@
   .att { margin:6px 20px 8px 64px; padding:8px 12px; border-left:4px solid; border-radius:2px; background:var(--soft); }
   .att.ok { border-color:var(--green); } .att.open { border-color:var(--amber); }
   .att .ah { font-weight:800; font-size:14px; margin-bottom:4px; }
+  .att.pick { border-color:var(--accent); }
+  .att pre { margin:6px 0 0; font:12.5px/1.56 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .att summary { margin-top:8px; padding:4px 0; font-size:13px; cursor:pointer; }
+  .att details pre { max-height:420px; overflow:auto; } .att details pre span { display:block; }
+  .att details .add { color:var(--green); background:var(--green-bg); } .att details .del { color:var(--red); background:var(--red-bg); }
   .att .tally { margin-top:8px; color:var(--muted); font-size:13px; white-space:pre-line; }
 
   .placeholder { margin:60px auto; color:var(--muted); text-align:center; }
@@ -372,6 +377,8 @@
   .rolein { width:100%; border:1px solid transparent; border-radius:6px; outline:0; background:transparent; color:var(--text); padding:5px 8px; font:inherit; font-size:13.5px; line-height:1.5; resize:none; field-sizing:content; }
   input.rolein { font-weight:600; padding-bottom:1px; } textarea.rolein { display:block; min-height:32px; }
   .rolein:hover { border-color:var(--line); } .rolein:focus { border-color:var(--accent); background:var(--raise); }
+  #rolePlan .rr small { padding:2px 8px 0; font-size:12.5px; line-height:1.5; color:var(--muted); } #rolePlan .rr small.bad { color:var(--red); }
+  #rolePlan .rolein.mono { font:12.5px/1.56 var(--mono); }
   #rolePlan .ask { display:flex; gap:8px; padding:10px 14px; border-top:1px solid var(--line); background:var(--soft); }
   #rolePlan .ask input { flex:1; min-width:0; border:1px solid var(--line); border-radius:6px; background:var(--raise); padding:6px 10px; font-size:13.5px; outline:0; }
   #rolePlan .ask input:focus { border-color:var(--accent); }
@@ -1004,6 +1011,8 @@ $('#log').addEventListener('click', async e => {
 $('#docClose').onclick = () => $('#docDlg').close();
 $('#docDlg').addEventListener('click', e => { if (e.target === $('#docDlg')) $('#docDlg').close(); });
 
+const openPatch = new Set(); // 펼쳐 둔 '바뀐 내용 보기' (새 글이 와서 다시 그려도 그대로 펼친다)
+$('#log').addEventListener('toggle', e => { const k = e.target.dataset?.patch; if (k) openPatch[e.target.open ? 'add' : 'delete'](k); }, true);
 function renderRoom(view) {
   const { state, history } = view;
   const html = [];
@@ -1025,6 +1034,9 @@ function renderRoom(view) {
       const ok = e.status === 'consensus';
       html.push(`${sys(e.text, 'end')}<div class="att ${ok ? 'ok' : 'open'}"><div class="ah">${ok ? `✅ ${e.proposal.name === '의장 결론' ? '의장 결론' : `결론 · ${esc(e.proposal.name)}`}` : `⚠️ 합의 못 함 · 마지막 ${esc(e.proposal.name)}`}</div>
         <div class="text">${md(e.proposal.text)}</div>${e.tally ? `<div class="tally">${esc(e.tally)}</div>` : ''}${debateUsage(history, i)}</div>`);
+    } else if (e.event === 'pick') {
+      const [head, ...rest] = e.text.split('\n');
+      html.push(`<div class="att pick"><div class="ah">${esc(head)}</div>${rest.length ? `<pre class="pickf">${esc(rest.join('\n'))}</pre>` : ''}${e.patch ? `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>바뀐 내용 보기</summary><pre>${e.patch.split('\n').map(l => `<span class="${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}">${esc(l) || ' '}</span>`).join('')}</pre></details>` : ''}${e.files.length ? '<div class="tally">위쪽 [가져오기]를 누르면 원래 폴더로 옮깁니다. 더 고칠 것은 이어서 말하세요.</div>' : ''}</div>`);
     } else {
       html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.kind === 'end' ? 'end' : ''));
     }
@@ -1042,7 +1054,7 @@ function renderPeople(state, history = []) {
   $('#inviteHead').hidden = $('#invite').hidden = solo;
   $('#invite').innerHTML = ADAPTERS.map(a => { const n = members.filter(m => (m.cli ?? m.id) === a.id).length; return `<div class="person">${av(a.id, a.label)}<div class="name">${esc(a.label)}<small>${n ? `참여 중 ${n}명 · 한 명 더 넣을 수 있습니다` : esc(a.model ?? '기본 모델')}</small></div>
       <button class="btn sm" data-join="${a.id}">초대</button></div>`; }).join('');
-  $('#roomInfo').innerHTML = `작업 폴더<br>${esc(state.cwd)}<br><br>${solo ? '1:1 작업 · 작업 폴더의 파일을 고칠 수 있습니다' : `메시지당 최대 ${state.maxRounds ?? 6}라운드${state.lang === 'en' ? ' · 영어 토론' : state.lang === 'compact' ? ' · 압축 모드' : ''}`}`;
+  $('#roomInfo').innerHTML = `작업 폴더<br>${state.workspace && !state.workspace.done ? `${esc(state.workspace.src)}<br>파일 ${state.workspace.files.length}개를 복사해서 토론 중` : esc(state.cwd)}<br><br>${solo ? '1:1 작업 · 작업 폴더의 파일을 고칠 수 있습니다' : `메시지당 최대 ${state.maxRounds ?? 6}라운드${state.lang === 'en' ? ' · 영어 토론' : state.lang === 'compact' ? ' · 압축 모드' : ''}`}`;
   const used = Object.entries(Object.groupBy(history.filter(e => e.usage), e => e.id));
   $('#usage').innerHTML = used.length ? `<table>${used.map(([id, es]) => {
     const u = sumUsage(es), models = [...new Set(es.map(e => e.usage.model).filter(Boolean))].join(', ');
@@ -1104,7 +1116,7 @@ function dashRow(r) {
     : r.status === 'merge' ? `<span class="pill-st merge">파일 ${r.files}${r.commits ? ` · 커밋 ${r.commits}` : ''}</span>`
     : r.status === 'working' && r.speaking ? `<span class="pill-st working">${esc(r.speaking)} 차례</span>` : '';
   const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
-  const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}머지</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}버리기</button><span class="aerr" role="alert"></span></div>` : '';
+  const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}버리기</button><span class="aerr" role="alert"></span></div>` : '';
   return `<div class="dr ${r.status} ${r.unseen ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0"><span class="dot"></span>
     <div class="l0">${r.projectName && !inProject() ? `<span class="pjn">${esc(r.projectName)}</span>·` : ''}<span class="meta">${modeWord(r)} · ${esc(membersWord(r))}</span>${pill}<span class="tm">${tm}</span></div>
     <div class="tt">${esc(r.title)}</div>${line2}${acts}</div>`;
@@ -1585,16 +1597,17 @@ function showPane(id) {
 const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentArch && r.dataset.arch === currentArch) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
 
 // 머지 대기 방의 버튼 (목록 줄 · 채널 화면 위쪽). 버리기는 한 번 더 눌러야 실행한다 (되돌릴 수 없어서)
+const takeWord = r => r?.copy ? '가져오기' : '머지'; // 파일만 복사해 놓고 한 토론은 머지가 아니라 파일을 옮긴다
 async function rowAct(b) {
-  const box = b.closest('[data-id]'), act = b.dataset.act, err = box.querySelector('.aerr');
+  const box = b.closest('[data-id]'), act = b.dataset.act, err = box.querySelector('.aerr'), word = takeWord(DASHDATA?.merge.find(r => r.id === box.dataset.id));
   if (act === 'discard' && !b.classList.contains('armed')) { b.classList.add('armed'); b.lastChild.textContent = '정말 버리기'; setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.lastChild.textContent = '버리기'; } }, 4000); return; }
   box.querySelectorAll('[data-act]').forEach(x => x.disabled = true);
-  b.lastChild.textContent = act === 'merge' ? '머지하는 중…' : '버리는 중…'; err.textContent = '';
+  b.lastChild.textContent = act === 'merge' ? (word === '머지' ? '머지하는 중…' : '가져오는 중…') : '버리는 중…'; err.textContent = '';
   const r = await (await fetch(`/api/rooms/${encodeURIComponent(box.dataset.id)}/${act}`, { method: 'POST' })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
   if (r.error) {
     err.textContent = r.error;
     box.querySelectorAll('[data-act]').forEach(x => x.disabled = false);
-    box.querySelector('[data-act="merge"]').lastChild.textContent = '머지';
+    box.querySelector('[data-act="merge"]').lastChild.textContent = word;
     const d = box.querySelector('[data-act="discard"]'); d.lastChild.textContent = '버리기'; d.classList.remove('armed');
     return;
   }
@@ -1606,7 +1619,7 @@ function renderRoomActs() {
   if (box.querySelector('.armed, button:disabled') || box.querySelector('.aerr:not(:empty)')) return;
   const m = DASHDATA?.merge.find(r => r.id === current);
   box.dataset.id = current ?? '';
-  box.innerHTML = m ? `<span class="aerr" role="alert"></span><button type="button" class="btn sm" data-act="merge">${ICON.merge}머지</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}버리기</button>` : '';
+  box.innerHTML = m ? `<span class="aerr" role="alert"></span><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(m)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}버리기</button>` : '';
 }
 $('#roomActs').onclick = e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) rowAct(b); };
 
@@ -1996,7 +2009,8 @@ function renderRoles() {
   box.innerHTML = `<div class="rh"><b>${esc(STYLES.styles.find(s => s.name === ROLES.style)?.title ?? ROLES.style)}</b> · 고쳐도 됩니다. 괜찮으면 [토론 시작]을 누르세요</div>${ROLES.fallback ? `<div class="rh bad" role="alert">${ROLES.kept ? '고치지 못해 앞의 안을 그대로 뒀습니다' : ROLES.roles.some(Boolean) ? '주제에 맞춰 쓰지 못해 기본 역할로 채웠습니다' : '역할을 정하지 못했습니다. 직접 쓰거나 아래에 말해 주세요'}. (${esc(ROLES.fallback)})</div>` : ''}`
     + seats.map((_, i) => `<div class="rr"><b>${esc(seatName(i))}</b><div><input class="rolein" data-rn="${i}" list="roleNames" maxlength="40" aria-label="${esc(seatName(i))} 역할 이름" placeholder="역할 이름" value="${esc(ROLES.roles[i]?.name ?? '')}"><textarea class="rolein" data-rd="${i}" rows="2" maxlength="1000" aria-label="${esc(seatName(i))} 할 일" placeholder="할 일 (비우면 맡은 일 없음)">${esc(ROLES.roles[i]?.duty ?? '')}</textarea></div></div>`).join('')
     + `<div class="rr"><b>의장${chair ? ` ${esc(adLabel(chair))}` : ''}</b><p>${chair ? '의견은 안 내고 진행과 결론만 맡습니다' : '없음. 찬반으로 끝냅니다'}</p></div>`
-    + `<div class="ask"><input id="planAsk" placeholder="말로 고치기. 예: 2번은 비용도 보게 해" aria-label="역할 고치기" ${planBusy ? 'disabled' : ''}><button type="button" class="btn ghost sm" id="planFix" ${planBusy ? 'disabled' : ''}>${planBusy ? '고치는 중…' : '고치기'}</button></div>`;
+    + (cwdValue ? `<div class="rr"><b>쓸 파일</b><div><textarea class="rolein mono" data-rf rows="${Math.min(8, Math.max(2, (ROLES.files ?? []).length))}" aria-label="쓸 파일 (한 줄에 하나)" placeholder="한 줄에 하나. 비우면 작업 폴더를 읽기만 하며 토론합니다">${esc((ROLES.files ?? []).join('\n'))}</textarea><small>이 파일만 새 폴더에 복사해서 토론합니다. 원래 폴더는 [가져오기]를 누르기 전까지 그대로입니다.</small>${ROLES.skipped?.length ? `<small class="bad">뺀 파일: ${esc(ROLES.skipped.slice(0, 5).map(x => `${x.file} (${x.why})`).join(', '))}${ROLES.skipped.length > 5 ? ` 외 ${ROLES.skipped.length - 5}개` : ''}</small>` : ''}</div></div>` : '')
+    + `<div class="ask"><input id="planAsk" placeholder="말로 고치기. 예: 2번은 비용도 보게 해" aria-label="역할과 파일 고치기" ${planBusy ? 'disabled' : ''}><button type="button" class="btn ghost sm" id="planFix" ${planBusy ? 'disabled' : ''}>${planBusy ? '고치는 중…' : '고치기'}</button></div>`;
 }
 let planSeq = 0;
 // 종류에 따라 정해진 순서 (lib/roles.mjs의 turnRule과 같은 순서)
@@ -2017,6 +2031,7 @@ async function makeRoles(ask = '') {
 }
 $('#styles').onclick = e => { const b = e.target.closest('[data-style]'); if (!b) return; if (style !== b.dataset.style) dropRoles(); style = b.dataset.style; renderSeats(); };
 $('#rolePlan').oninput = e => {
+  if ('rf' in e.target.dataset) { ROLES.files = e.target.value.split('\n').map(f => f.trim()).filter(Boolean); return; }
   const { rn, rd } = e.target.dataset, i = rn ?? rd; if (i === undefined) return;
   const r = ROLES.roles[i] ??= { name: '', duty: '' };
   if (rd !== undefined) { r.duty = e.target.value; return; }
@@ -2339,7 +2354,7 @@ $('#newForm').onsubmit = async e => {
     return openAgent(r.id);
   }
   if (mode === 'debate' && style && !ROLES) { if (f.get('text').trim()) makeRoles(); return; }
-  const body = { title: f.get('title'), text: f.get('text'), mode, seats, roles: mode === 'debate' && ROLES ? ROLES.roles : [], chair: mode === 'debate' ? chair : null, cwd: cwdValue, lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
+  const body = { title: f.get('title'), text: f.get('text'), mode, seats, roles: mode === 'debate' && ROLES ? ROLES.roles : [], files: mode === 'debate' && cwdValue ? ROLES?.files ?? [] : [], chair: mode === 'debate' ? chair : null, cwd: cwdValue, lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
   $('#create').disabled = true;
   const r = await (await fetch('/api/rooms', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body) })).json();
   $('#create').disabled = false;

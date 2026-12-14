@@ -61,6 +61,11 @@ export function render(e, owner) {
     return split(`<@${owner}> 📝 **${head}**${files.length ? `\n\`\`\`diff\n${files.join('\n')}\n\`\`\`` : ''}\n-# 합치려면 !머지 · 버리려면 !버리기 · 더 시킬 일은 그냥 쓰세요`)
       .map((content, i) => ({ content, ping: i === 0 }));
   }
+  // 토론에서 바뀐 파일: 바로 앞의 결론에서 이미 주인을 불렀다
+  if (e.event === 'pick') {
+    const [head, ...rest] = (e.text ?? '').split('\n');
+    return split(`📦 **${head}**${rest.length ? `\n\`\`\`diff\n${rest.join('\n')}\n\`\`\`` : ''}${e.patch ? `\n\`\`\`diff\n${e.patch.replace(/```/g, "'''").slice(0, 6000)}${e.patch.length > 6000 ? '\n… (나머지는 웹에서 볼 수 있습니다)' : ''}\n\`\`\`` : ''}\n-# ${e.files?.length ? '원래 폴더로 옮기려면 !가져오기 · ' : ''}치우려면 !버리기 · 더 고칠 것은 그냥 쓰세요`).map(content => ({ content }));
+  }
   // 모드 전환 알림은 눈에 띄게 (리뷰용 diff는 AI에게만 넘기고 스레드에는 올리지 않는다)
   if (e.event === 'mode') return split(`🔀 **${e.text}**`).map(content => ({ content }));
   return small(e.text ?? '').map(content => ({ content }));

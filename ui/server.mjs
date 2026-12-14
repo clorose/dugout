@@ -15,7 +15,8 @@ import {
   postToInbox, postControl, hasInbox, lockHolder, hasTask, postTask, docTarget,
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
-import { roomCommand } from '../lib/engine.mjs';
+import { roomCommand, pickedFiles } from '../lib/engine.mjs';
+import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { planRoles, styleList, STYLES, DUTIES, cleanRole } from '../lib/roles.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
 import { briefing, reply } from '../lib/briefing.mjs';
@@ -255,7 +256,7 @@ async function handle(req, res) {
     const b = await readBody(req), seats = Array.isArray(b.seats) ? b.seats : [];
     if (!String(b.text ?? '').trim()) return json(res, 400, { error: '주제를 적어 주세요.' });
     if (seats.length < 2 || seats.length > 20) return json(res, 400, { error: '토론은 둘 이상이 있어야 합니다.' });
-    const prev = b.prev && STYLES[b.prev.style] ? { style: b.prev.style, roles: seats.map((_, i) => cleanRole(b.prev.roles?.[i])) } : null;
+    const prev = b.prev && STYLES[b.prev.style] ? { style: b.prev.style, roles: seats.map((_, i) => cleanRole(b.prev.roles?.[i])), files: Array.isArray(b.prev.files) ? b.prev.files.map(String).slice(0, 500) : [] } : null;
     let cwd; try { cwd = b.cwd?.trim() ? checkCwd(b.cwd.trim()) : null; } catch (e) { return json(res, 400, { error: e.message }); }
     return json(res, 200, await planRoles({ style: STYLES[b.style] ? b.style : '토론', text: String(b.text).trim(), seats: seats.map(s => ({ label: String(s.label) })), cwd, prev, ask: String(b.ask ?? '') }));
   }
@@ -290,11 +291,13 @@ async function handle(req, res) {
       // 작업 폴더를 안 고르면 방 폴더 (다른 방 기록을 읽지 않게). 1:1 작업은 폴더가 있어야 한다
       if (b.mode === 'solo' && !b.cwd?.trim()) throw new Error('1:1 작업은 작업 폴더를 골라야 합니다.');
       const cwd = b.cwd?.trim() ? checkCwd(b.cwd.trim()) : dirOf(id);
-      createRoom(dirOf(id), {
+      const files = b.mode !== 'solo' && b.cwd?.trim() && Array.isArray(b.files) && b.files.length ? pickedFiles(cwd, b.files) : [];
+      const st = createRoom(dirOf(id), {
         title, with: seats.map(x => x.model ? `${x.cli}:${x.model}` : x.cli).join(','), mode: b.mode || 'debate',
         maxRounds: b.maxRounds, lang: b.lang || null, cwd, roles: b.mode !== 'solo' && Array.isArray(b.roles) ? b.roles.slice(0, seats.length) : [],
         chair: b.mode !== 'solo' && b.chair && adapters[String(b.chair).split(':')[0]] ? b.chair : null,
       });
+      if (files.length) openWorkspace(dirOf(id), st, cwd, files); // 고른 파일만 복사해 놓고 토론한다
     } catch (e) { return json(res, 400, { error: e.message }); }
     if (text) { postToInbox(dirOf(id), text); ensureRunner(dirOf(id)); }
     return json(res, 201, { id });
@@ -310,7 +313,7 @@ async function handle(req, res) {
       const files = [join(dir, 'history.jsonl'), join(dir, 'state.json')];
       const send = () => {
         const st = loadState(dir);
-        res.write(`data: ${JSON.stringify({ state: publicState(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), cwd: st && tilde(st.cwd), noCwd: !!st && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        res.write(`data: ${JSON.stringify({ state: publicState(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();
@@ -371,6 +374,7 @@ async function handle(req, res) {
       if (b.writer && !st.members.some(m => m.id === b.writer)) return json(res, 400, { error: `참가자가 아닙니다: ${b.writer}` });
       let dest = null;
       if (b.dest) { try { dest = checkCwd(b.dest); } catch (e) { return json(res, 400, { error: e.message }); } }
+      else if (openOf(st)) { /* 원래 폴더에 저장한다 (debate.mjs) */ }
       else if (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) return json(res, 400, { error: '작업 폴더 없이 한 토론이라 저장할 폴더를 골라야 합니다.' });
       postTask(dir, { op: 'doc', writer: b.writer || null, dest });
       ensureRunner(dirOf(id));
@@ -412,7 +416,7 @@ async function handle(req, res) {
     // 작업 브랜치 합치기·버리기 (Discord의 !머지 · !버리기와 같은 엔진 명령). 결과는 방 기록에도 남긴다
     if (req.method === 'POST' && (action === 'merge' || action === 'discard')) {
       const r = await roomCommand(dir, { name: action === 'merge' ? '머지' : '버리기', args: '' });
-      if (!r.closed) return json(res, 400, { error: r.text ?? '할 수 없습니다.' });
+      if (!r.closed && !r.done) return json(res, 400, { error: r.text ?? '할 수 없습니다.' });
       const text = r.text.split('\n')[0].replace(/^(✅|🗑️)\s*/u, '');
       appendHistory(dir, loadHistory(dir), { kind: 'system', event: action, text });
       return json(res, 200, { ok: true, text });
