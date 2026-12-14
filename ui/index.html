@@ -729,7 +729,13 @@
   #hqView .cmd { flex:none; max-height:65%; overflow-y:auto; padding:12px 24px 16px; border-top:1px solid var(--line); } #hqView .cmd textarea { min-height:52px; }
   #cmdPlan:not(:empty) { margin-bottom:10px; } #cmdPlan .plan, #cmdPlan .res { margin-top:0; }
   .plan .to select { max-width:100%; height:28px; padding:0 6px; border:1px solid var(--line-2); border-radius:6px; background:var(--bg); color:var(--tx-2); font-size:12.5px; }
-  #cmdFace { position:relative; width:20px; height:20px; flex:none; } #cmdFace .fc { position:absolute; inset:0; width:20px; height:20px; margin:0; } #cmdFace .av { position:absolute; inset:0; width:20px; height:20px; min-width:20px; margin:0; border-radius:5px; } .howpick { flex:none; display:flex; align-items:center; gap:6px; } .howpick select { field-sizing:content; height:32px; max-width:210px; padding:0 6px; border:0; border-radius:8px; background:transparent; color:var(--text); font:600 13px/1 var(--sans); cursor:pointer; } .howpick select:hover { background:var(--soft); } #cmdFace:empty { display:none; } #cmdForm .hint { min-width:0; } @media (max-width:720px) { #cmdForm .hint { display:none; } .howpick { margin-right:auto; } .howpick select { height:40px; font-size:16px; } }
+  .howpick { flex:none; position:relative; } #cmdForm .hint { min-width:0; }
+  #cmdHow { display:flex; align-items:center; gap:7px; height:32px; padding:0 8px; border:0; border-radius:8px; background:transparent; color:var(--text); font:600 13px/1 var(--sans); cursor:pointer; white-space:nowrap; } #cmdHow:hover, #cmdHow[aria-expanded=true] { background:var(--soft); } #cmdHow > svg { width:14px; height:14px; flex:none; color:var(--muted); }
+  .howpick .fc { position:relative; left:auto; top:auto; flex:none; width:20px; height:20px; } .howpick .fc .av { position:static; width:20px; height:20px; min-width:20px; border-radius:5px; font-size:10px; }
+  #cmdHowMenu { position:fixed; inset:auto; margin:0; width:max-content; max-height:calc(100dvh - 24px); overflow-y:auto; color:var(--text); padding:6px; border:1px solid var(--line-2); border-radius:12px; background:var(--bg); box-shadow:0 10px 30px rgb(0 0 0 / .16); }
+  #cmdHowMenu button { display:flex; align-items:center; gap:9px; width:100%; min-height:34px; padding:0 10px; border:0; border-radius:8px; background:transparent; color:var(--text); font:500 13.5px/1.2 var(--sans); text-align:left; cursor:pointer; } #cmdHowMenu button:hover, #cmdHowMenu button:focus-visible { background:var(--soft); outline:0; } #cmdHowMenu button[aria-checked=true] { font-weight:700; } #cmdHowMenu .ck { width:15px; height:15px; margin-left:auto; color:var(--accent); } #cmdHowMenu button[aria-checked=false] .ck { visibility:hidden; }
+  #cmdHowMenu .g { margin-top:6px; padding:10px 10px 5px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
+  @media (max-width:720px) { #cmdForm .hint { display:none; } .howpick { margin-right:auto; } #cmdHow { height:40px; font-size:15px; } #cmdHowMenu button { min-height:44px; font-size:15px; } }
   .plan select.how { margin-right:6px; } .plan select.how.on { border-color:var(--accent); color:var(--accent); font-weight:600; }
   .job { margin:6px 0 4px; padding:10px 12px; border-radius:10px; background:var(--soft); font-size:14px; line-height:1.5; } .job.held { background:var(--amber-bg); } .job.failed { background:var(--red-bg); }
   .job .jh { display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--tx-2); } .job .jh b, .job .jh span:not(.jt) { flex:none; } .job .jh b { color:var(--text); } .job .jt { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); } .job .jh .tm { margin-left:auto; color:var(--muted); white-space:nowrap; }
@@ -783,7 +789,7 @@
     <form id="cmdForm" class="cmd">
       <div id="cmdPlan" aria-live="polite"></div>
       <div class="composer"><textarea id="cmdIn" rows="2" placeholder="예: 1/ 커밋해 3/ 알아서 해줘" aria-label="번호로 여러 프로젝트에 한 번에 지시"></textarea>
-      <div class="bar"><span class="hint" id="cmdHint"></span><label class="howpick"><span id="cmdFace"></span><select id="cmdHow" aria-label="보내는 방법"></select></label><button type="submit" class="btn sm" id="cmdGo" disabled>나누기</button></div></div>
+      <div class="bar"><span class="hint" id="cmdHint"></span><div class="howpick"><button type="button" id="cmdHow" aria-haspopup="menu" aria-expanded="false" aria-controls="cmdHowMenu"></button><div id="cmdHowMenu" role="menu" aria-label="보내는 방법" popover="manual"></div></div><button type="submit" class="btn sm" id="cmdGo" disabled>나누기</button></div></div>
     </form>
   </section>
 
@@ -1564,12 +1570,42 @@ function renderPlan() {
     <div class="pf"><span class="msg">${[[PLAN.filter(it => !it.path).length, n => `프로젝트를 골라야 하는 ${n}개가 있습니다`], [PLAN.filter(it => it.path && (it.error || noTalk(it))).length, n => `보낼 수 없는 ${n}개는 빼고 보냅니다`]].filter(x => x[0]).map(([n, f]) => f(n)).join(' · ')}</span><button type="button" class="btn ghost sm" data-cancel>취소</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${ok.length}개 보내기</button></div></div>`;
 }
 const syncCmd = () => { $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; syncSeats(); };
-$('#cmdHow').innerHTML = `<option value="">쓴 말 그대로 (AI 안 씀)</option><optgroup label="AI가 판단해서 보내기">${Object.entries(WHO).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</optgroup>`;
+const howFace = k => k ? face([k === 'codex' ? 'codex' : 'claude']) : '';
 function renderHow() {
-  $('#cmdHow').value = HOW; $('#cmdFace').innerHTML = HOW ? face([HOW === 'codex' ? 'codex' : 'claude']) : '';
+  const item = (k, t) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${HOW === k}" data-how="${k}">${howFace(k)}${t}<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>`;
+  $('#cmdHow').innerHTML = `${howFace(HOW)}<span>${HOW ? WHO[HOW] : '쓴 말 그대로'}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>`;
+  $('#cmdHowMenu').innerHTML = `${item('', '쓴 말 그대로 (AI 안 씀)')}<div class="g" role="presentation">AI가 판단해서 보내기</div>${Object.entries(WHO).map(([k, v]) => item(k, v)).join('')}`;
   $('#cmdHint').textContent = HOW ? `${whoGa(HOW)} 대화를 읽고 답을 짓거나, 정리하거나, 그대로 보냅니다${HOW === 'codex' ? ' · 대화가 OpenAI로 갑니다' : ''}` : '쓴 말이 그대로 갑니다';
 }
-$('#cmdHow').onchange = e => { HOW = e.target.value; try { localStorage.setItem('dugout:how', HOW); } catch {} renderHow(); if (PLAN) { for (const it of PLAN) it.by = HOW || null; renderPlan(); } };
+// 기본 선택창은 고른 항목을 버튼에 맞춰 열어서 아래 항목이 화면 밖으로 밀린다. 그래서 늘 버튼 위로 여는 메뉴를 쓴다
+// 입력칸 영역은 넘치는 것을 자르므로 popover로 맨 위 층에 띄우고 버튼 위에 맞춘다
+const howOpen = () => $('#cmdHowMenu').matches(':popover-open');
+function howPlace() {
+  const m = $('#cmdHowMenu'), r = $('#cmdHow').getBoundingClientRect(); if (!howOpen()) return;
+  m.style.left = `${Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8))}px`; m.style.top = `${Math.max(8, r.top - m.offsetHeight - 8)}px`;
+}
+function howMenu(on, back = true) {
+  if (on === howOpen()) return;
+  $('#cmdHowMenu').togglePopover(on); $('#cmdHow').setAttribute('aria-expanded', on); howPlace();
+  if (on) $('#cmdHowMenu [aria-checked=true]').focus(); else if (back) $('#cmdHow').focus();
+}
+$('#cmdHow').onclick = () => howMenu(!howOpen());
+$('#cmdHowMenu').onclick = e => {
+  const b = e.target.closest('[data-how]'); if (!b) return;
+  HOW = b.dataset.how; try { localStorage.setItem('dugout:how', HOW); } catch {}
+  renderHow(); howMenu(false, false); cmdIn.focus();
+  if (PLAN) { for (const it of PLAN) it.by = HOW || null; renderPlan(); }
+};
+$('.howpick').onkeydown = e => {
+  if (!howOpen()) { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); howMenu(true); } return; }
+  e.stopPropagation(); // 열려 있는 동안 J, K 같은 화면 단축키가 같이 눌리지 않게
+  if (e.key === 'Escape') { e.preventDefault(); return howMenu(false); }
+  const l = [...$('#cmdHowMenu').querySelectorAll('button')], i = l.indexOf(document.activeElement), to = { ArrowDown: (i + 1) % l.length, ArrowUp: (i - 1 + l.length) % l.length, Home: 0, End: l.length - 1 }[e.key];
+  if (to != null) { e.preventDefault(); l[to].focus(); }
+};
+$('.howpick').addEventListener('focusout', e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) howMenu(false, false); });
+addEventListener('resize', howPlace); // 폰에서 키보드가 내려가며 화면이 바뀌어도 열려 있게
+document.addEventListener('pointerdown', e => { if (howOpen() && !e.target.closest('.howpick')) howMenu(false, false); });
 renderHow();
 cmdIn.oninput = syncCmd;
 cmdIn.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.repeat) { e.preventDefault(); $('#cmdForm').requestSubmit(); } };
