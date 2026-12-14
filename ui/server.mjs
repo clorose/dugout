@@ -155,6 +155,12 @@ async function handle(req, res) {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY' });
     return res.end(readFileSync(join(here, 'index.html')));
   }
+  const face = p.match(/^\/avatars\/([a-z]+)\.png$/);
+  if (req.method === 'GET' && face) {
+    const f = join(here, '..', 'discord', 'avatars', `${face[1]}.png`);
+    if (!existsSync(f)) return json(res, 404, { error: 'not found' });
+    res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=3600' }); return res.end(readFileSync(f));
+  }
   if (req.method === 'GET' && p === '/vendor/sortable.min.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }); return res.end(readFileSync(join(here, 'vendor/sortable.min.js'))); }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? '최신 모델 자동' : (a.defaultModel ?? null) })));
   // Claude Code 묶음: Orca가 켜져 있으면 Orca의 채팅·터미널(답장 가능), 아니면 ~/.claude/sessions(보기만)

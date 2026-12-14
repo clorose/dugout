@@ -887,7 +887,10 @@ const cliOf = id => memberOf(id)?.cli ?? String(id).replace(/-\d+$/, '');
 const colorOf = id => COLORS[id] ?? COLORS[cliOf(id)] ?? '#64748b';
 const initial = label => [...(label || '?')][0].toUpperCase();
 // 같은 CLI가 여럿이면 이름 끝 번호(Claude 2)를 아바타 귀퉁이에 붙인다
-const av = (id, label, cls = '') => `<div class="av ${cls}" style="background:${colorOf(id)}">${esc(initial(label))}${/ \d+$/.test(label ?? '') ? `<sub>${label.match(/\d+$/)[0]}</sub>` : ''}</div>`;
+// 그림은 Discord와 같은 공개용 그림(discord/avatars). 그림이 없는 참가자만 색 네모에 첫 글자
+const FACES = new Set(['agy', 'chair', 'claude', 'codex', 'cursor', 'glm', 'opencode']);
+const faceOf = id => FACES.has(id) ? id : FACES.has(cliOf(id)) ? cliOf(id) : null;
+const av = (id, label, cls = '') => `<div class="av ${cls}" style="background:${faceOf(id) ? `url(/avatars/${faceOf(id)}.png) center/cover` : colorOf(id)}">${faceOf(id) ? '' : esc(initial(label))}${/ \d+$/.test(label ?? '') ? `<sub>${label.match(/\d+$/)[0]}</sub>` : ''}</div>`;
 // 맡은 일: 지금 맡은 것. 메시지 옆에는 그 말을 할 때 맡았던 것(e.role)을 보여 준다
 const roleWord = id => { const r = curState?.mode === 'solo' ? null : memberOf(id)?.role; return r ? [r.name, r.duty].filter(Boolean).join(': ') : ''; };
 const labelOf = id => id === 'chair' ? '의장' : memberOf(id)?.label ?? ADAPTERS.find(a => a.id === id)?.label ?? id;
