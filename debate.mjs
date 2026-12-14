@@ -28,16 +28,17 @@ import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
 import { changes, commitsOf, gitDirOf } from './lib/worktree.mjs';
-import { openOf, wsChanges, wsDiff } from './lib/workspace.mjs';
-import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule } from './lib/roles.mjs';
+import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
+import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule, planRoles, STYLES } from './lib/roles.mjs';
+import { isStyle, pickedFiles, roomCommand, parseCommand } from './lib/engine.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
-  applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, relabel, takeTask, docTarget,
+  applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, makeMember, relabel, takeTask, docTarget,
 } from './lib/room.mjs';
 
 // ---------- 인자 ----------
 function parseArgs(argv) {
-  const o = { with: null, first: null, maxRounds: 6, cwd: process.cwd(), timeout: 600, title: null, room: null, text: null, lang: null, solo: false, chair: null };
+  const o = { with: null, first: null, maxRounds: 6, cwd: process.cwd(), timeout: 600, title: null, room: null, text: null, lang: null, solo: false, chair: null, style: null, files: null, end: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => { const v = argv[++i]; if (v == null || v.startsWith('--')) fail(`${a} 뒤에 값이 필요합니다.`); return v; };
@@ -51,12 +52,19 @@ function parseArgs(argv) {
     else if (a === '--room') o.room = next();
     else if (a === '--solo') o.solo = true;
     else if (a === '--chair') o.chair = next();
+    else if (a === '--style') { const v = next(); o.style = parseCommand(`!${v}`)?.name; if (!isStyle(o.style)) fail(`모르는 토론 종류: ${v} (${Object.keys(STYLES).join(', ')} 중 하나)`); }
+    else if (a === '--files') (o.files ??= []).push(...next().split(',').map(f => f.trim()).filter(Boolean));
+    else if (a === '--take') o.end = '가져오기';
+    else if (a === '--discard') o.end = '버리기';
     else if (a === '--role') { const m = next().match(/^([\w-]+)\s*=\s*([\s\S]+)$/); if (!m) fail('--role은 "참가자 ID=할 일" 형식입니다. 예: --role "claude-2=반대한다"'); (o.roles ??= []).push({ id: m[1], role: roleFrom(m[2]) }); }
     else if (a === '-h' || a === '--help') { usage(); process.exit(0); }
     else if (a.startsWith('--')) { console.error(`알 수 없는 옵션: ${a}`); usage(); process.exit(2); }
     else o.text = o.text == null ? a : `${o.text} ${a}`;
   }
   if (!o.room && !o.text) { usage(); process.exit(2); }
+  if (o.end && (!o.room || o.text)) fail('--take와 --discard는 끝난 토론에 씁니다. 예: --room <방 ID> --take');
+  if ((o.style || o.files) && (o.room || o.solo)) fail('--style과 --files는 새 토론을 시작할 때만 씁니다.');
+  if (o.style || o.files) o.chair ??= 'claude'; // 웹·Discord와 같이 의장이 진행하고 가져갈 파일을 고른다. 빼려면 --chair none
   o.with ??= o.solo ? 'claude' : 'claude,codex';
   return o;
 }
@@ -66,12 +74,17 @@ function usage() {
   console.error(`사용법:
   dugout "메시지" [옵션]           새 방을 만들고 메시지로 토론 시작
   dugout --room ID ["메시지"]      기존 방에 이어서 말하기
+  dugout --room ID --take          토론에서 고른 파일을 원래 폴더로 옮기기 (버리려면 --discard)
 
 새 방 옵션:
   --with a,b         참가자 (기본 claude,codex). 모델 지정: claude:opus,codex:gpt-5.1. 같은 CLI를 여러 번 넣어도 된다 (claude:opus,claude:sonnet)
   --solo             1:1 작업 방 (--with 에 하나만, 기본 claude). 작업 폴더의 파일을 고친다
   --chair CLI        의장 (예: claude, claude:opus). 토론하지 않고 진행만 한다: 다음 발언자, 논점 경고, 끝낼 때와 결론. 없으면 찬반 투표로 끝낸다
   --role ID=할 일    참가자가 맡을 일. 여러 번 쓸 수 있다 (예: --role "claude-2=반대한다. 꼭 해야 하는지 따진다"). 쓴 그대로 말할 차례마다 넣는다
+  --style 종류       ${Object.entries(STYLES).map(([n, s]) => `${n}(${s.what})`).join(', ')}.
+                     역할을 주제에 맞춰 정하고(Claude를 한 번 부른다) 묻지 않고 바로 시작한다. --role로 적은 참가자는 그대로 둔다
+  --files a,b        이 파일만 새 폴더에 복사해서 읽고 고치며 토론한다. 폴더도 된다. 원래 폴더는 --take 전까지 그대로다.
+                     --style만 쓰면 역할을 정하는 AI가 파일도 고른다. --style이나 --files를 쓰면 의장은 기본으로 claude다 (빼려면 --chair none)
   --first ID         먼저 말할 참가자 ID (기본: --with 의 첫 번째. 같은 CLI 두 번째부터는 claude-2 식)
   --max-rounds N     메시지 하나당 최대 라운드 수 (기본 6). 1라운드 = 모두가 한 번씩 말하기
   --cwd DIR          참가자가 파일을 읽을 작업 폴더 (기본: 현재 폴더)
@@ -151,9 +164,37 @@ if (o.room) {
 } else {
   const title = o.title ?? o.text.split('\n')[0].slice(0, 30);
   dir = join(ROOT, newRoomId(title));
-  try { createRoom(dir, { title, cwd: o.cwd, maxRounds: o.maxRounds, first: o.first, timeout: o.timeout, with: o.with, lang: o.lang, mode: o.solo ? 'solo' : 'debate', chair: o.chair && o.chair !== 'none' ? o.chair : null, roles: o.roles }); }
+  let files = [];
+  try {
+    if (o.files) files = pickedFiles(o.cwd, o.files);
+    if (o.style) {
+      // 웹과 달리 확인을 받지 않는다: 터미널로 토론을 여는 쪽(주로 다른 AI)은 이미 시킬 일을 알고 있다
+      const taken = new Set(), seats = o.with.split(',').map(s => s.trim()).filter(Boolean).map(s => makeMember(s, true, taken)); relabel(seats);
+      const mine = new Map((o.roles ?? []).map(r => [r.id, r.role]));
+      for (const id of mine.keys()) if (!seats.some(m => m.id === id)) fail(`역할을 줄 참가자가 없습니다: ${id}`);
+      if (!o.files || seats.some(m => !mine.has(m.id))) {
+        console.log('역할과 쓸 파일을 정하는 중…');
+        const p = await planRoles({ style: o.style, text: o.text, seats, cwd: o.cwd });
+        if (p.fallback) console.log(`⚠️ 주제에 맞춰 정하지 못해 기본 역할로 시작합니다. (${p.fallback})`);
+        if (!o.files) { files = p.files ?? []; if (p.skipped?.length) console.log(skippedText(p.skipped)); }
+        o.roles = seats.map((m, i) => mine.get(m.id) ?? p.roles[i]);
+      }
+    }
+  } catch (e) { fail(e.message); }
+  let made;
+  try { made = createRoom(dir, { title, cwd: o.cwd, maxRounds: o.maxRounds, first: o.first, timeout: o.timeout, with: o.with, lang: o.lang, mode: o.solo ? 'solo' : 'debate', chair: o.chair && o.chair !== 'none' ? o.chair : null, roles: o.roles }); }
   catch (e) { console.error(e.message); process.exit(2); }
+  if (files.length) openWorkspace(dir, made, o.cwd, files);
   console.log(`방: ${dir}`);
+  for (const m of made.members) if (m.role) console.log(`- ${m.label}: ${[m.role.name, m.role.duty].filter(Boolean).join(': ')}`);
+  if (files.length) console.log(`- 쓸 파일: ${files.join(', ')}`);
+}
+if (o.end) {
+  const r = await roomCommand(dir, { name: o.end, args: '' });
+  console.log(r.text);
+  if (!r.done && !r.closed) process.exit(1);
+  appendHistory(dir, loadHistory(dir), { kind: 'system', event: o.end === '버리기' ? 'discard' : 'merge', text: r.text.split('\n')[0].replace(/^(✅|🗑️)\s*/u, '') });
+  process.exit(0);
 }
 if (o.text) postToInbox(dir, o.text);
 
@@ -635,5 +676,9 @@ try {
 } finally {
   state.status = 'idle'; state.speaking = null; state.pid = null; save();
   releaseLock(dir);
+  if (ws() && wsPicked(ws()).length) {
+    const self = `node ${process.argv[1]} --room ${dir.split('/').pop()}`;
+    console.log(`\n가져갈 파일: ${wsPicked(ws()).map(fileMark).join(', ')}\n고친 파일은 ${ws().path}, 고치기 전은 ${ws().base}에 있습니다.\n원래 폴더로 옮기기: ${self} --take\n버리기: ${self} --discard`);
+  }
   console.log(`\n대기 중. 이어서 말하기: dugout --room ${dir.split('/').pop()} "메시지"`);
 }

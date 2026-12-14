@@ -103,6 +103,7 @@ Claude Code는 오래 안 쓴 대화 기록을 지운다(`cleanupPeriodDays`). �
   - 토론하는 동안 원래 폴더에서 같은 파일이 바뀌었으면 하나도 옮기지 않고 알린다. `.env` 같은 비밀 파일은 고르더라도 복사하지 않는다.
   - 쓸 파일을 비우면 작업 폴더를 읽기만 하며 토론한다. 역할 없이 바로 시작하는 토론도 그렇다. 격리된 참가자는 여기서도 파일을 못 본다.
 - 웹: [새 채널]에서 종류를 고른다. 시작한 뒤에는 참가자 이름을 눌러 바꾼다. 지난 토론은 왼쪽 "토론"에 모두 있다.
+- 터미널(다른 AI에게 토론을 시킬 때도): `dugout "주제" --style 레드팀 --files src/pay.ts,src/refund.ts`. 묻지 않고 바로 시작한다. 끝나면 결론과 가져갈 파일이 나오고, `dugout --room <방 ID> --take`로 옮기거나 `--discard`로 버린다.
 - Discord: `!토론`이나 `/토론` ([Discord](#discord)). 터미널: `dugout "주제" --with claude,claude --role "claude-2=반대한다. 꼭 해야 하는지 따진다"`.
 - 레드팀과 코드리뷰의 편 나누기는 [senate](https://github.com/SebastianElvis/senate), 크리틱 같은 역할 이름은 [ECC의 council 스킬](https://github.com/affaan-m/ECC)을 참고했다.
 

@@ -20,8 +20,8 @@ const FAKE = `#!/usr/bin/env node
 const fs = require('fs'), p = fs.readFileSync(0, 'utf8'), name = process.argv[1].split('/').pop(), args = process.argv.slice(2).join(' ');
 const chair = p.includes('[진행 요청]');
 fs.appendFileSync(process.env.LOG, JSON.stringify({ name, chair, p, args, cwd: process.cwd() }) + '\\n');
-if (!chair && name === 'claude') { fs.writeFileSync('pay.js', 'new\\n'); fs.mkdirSync('src', { recursive: true }); fs.writeFileSync('src/added.js', 'a\\n'); fs.writeFileSync('scratch.txt', 'x\\n'); }
-const reply = chair ? '\\u0060\\u0060\\u0060json\\n' + JSON.stringify({ end: true, conclusion: '결론', take: ['pay.js', './src/added.js', 'nope.js'] }) + '\\n\\u0060\\u0060\\u0060' : '발언';
+if (!chair && !p.includes('[역할 정하기]') && name === 'claude') { fs.writeFileSync('pay.js', 'new\\n'); fs.mkdirSync('src', { recursive: true }); fs.writeFileSync('src/added.js', 'a\\n'); fs.writeFileSync('scratch.txt', 'x\\n'); }
+const reply = p.includes('[역할 정하기]') ? JSON.stringify({ roles: [{ name: '방어', duty: '지킨다' }, { name: '공격', duty: '찾는다' }], files: ['pay.js', '.env'] }) : chair ? '\\u0060\\u0060\\u0060json\\n' + JSON.stringify({ end: true, conclusion: '결론', take: ['pay.js', './src/added.js', 'nope.js'] }) + '\\n\\u0060\\u0060\\u0060' : '발언';
 if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's' + process.pid, usage: {} }));
 else for (const o of [{ type: 'thread.started', thread_id: 't' }, { type: 'item.completed', item: { type: 'agent_message', text: reply } }, { type: 'turn.completed', usage: {} }]) console.log(JSON.stringify(o));
 `;
@@ -35,6 +35,7 @@ function project() {
   for (const [f, t] of [['pay.js', 'old\n'], ['lib/a.js', 'a\n'], ['other.js', 'o\n'], ['.env', 'K=1\n']]) writeFileSync(join(cwd, f), t);
   return cwd;
 }
+const cli = (...args) => new Promise(res => { let out = ''; const c = spawn(process.execPath, [new URL('../debate.mjs', import.meta.url).pathname, ...args], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LOG } }); c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => res({ code, out })); });
 const read = (cwd, f) => readFileSync(join(cwd, f), 'utf8');
 async function run(cwd, opts = {}) { rmSync(LOG, { force: true }); const r = openRoom({ key: 'k', cwd, seats, title: '결제', files: ['pay.js', 'lib/a.js'], ...opts }); await debate('--room', r.dir, '고쳐 보자'); return r; }
 
@@ -112,4 +113,30 @@ test('Discord에는 고른 파일과 바뀐 내용을 나눠 보여 주고, 코�
   const out = render({ kind: 'system', event: 'pick', files: [{ file: 'a.md', status: 'M' }], text: '의장이 가져갈 파일 1개를 골랐습니다\n~ a.md', patch: '*** a.md\n' + '+```js\n+줄\n'.repeat(900) }, '1').map(p => p.content);
   assert.ok(out.every(c => c.length <= 2000 && (c.match(/^```/gm) ?? []).length % 2 === 0));
   assert.match(out.at(-1), /!가져오기/);
+});
+
+test('터미널: 종류만 적으면 역할과 파일을 정해 바로 시작하고, --take로 가져온다', { timeout: 30000 }, async () => {
+  const cwd = project(); rmSync(LOG, { force: true });
+  const r = await cli('고쳐 보자', '--style', 'redteam', '--cwd', cwd);
+  assert.equal(r.code, 0, r.out);
+  const id = r.out.match(/방: (.+)/)[1].split('/').pop(), st = loadState(join(process.env.DUGOUT_ROOT, id));
+  assert.deepEqual(st.members.map(m => m.role.name), ['방어', '공격']); assert.deepEqual(st.workspace.files, ['pay.js']); assert.equal(st.chair.cli, 'claude');
+  assert.match(r.out, /뺀 파일: \.env/); assert.match(r.out, /가져갈 파일: ~ pay\.js, \+ src\/added\.js/); assert.match(r.out, new RegExp(`--room ${id} --take`));
+  assert.ok(calls().filter(c => c.p.includes('[역할 정하기]')).every(c => !c.args.includes('acceptEdits')), '역할을 정하는 AI는 읽기만 한다');
+  assert.equal(read(cwd, 'pay.js'), 'old\n');
+  const t = await cli('--room', id, '--take');
+  assert.equal(t.code, 0, t.out); assert.equal(read(cwd, 'pay.js'), 'new\n');
+  assert.equal(loadHistory(join(process.env.DUGOUT_ROOT, id)).at(-1).event, 'merge');
+  assert.equal((await cli('--room', id, '--take')).code, 1);
+});
+
+test('터미널: 역할과 파일을 다 적으면 역할 정하는 AI를 부르지 않고, 틀린 값은 시작 전에 알린다', { timeout: 30000 }, async () => {
+  const cwd = project(); rmSync(LOG, { force: true });
+  const r = await cli('고쳐 보자', '--style', '레드팀', '--files', 'pay.js,lib', '--role', 'claude=방어', '--role', 'codex=공격', '--cwd', cwd);
+  assert.equal(r.code, 0, r.out); assert.ok(calls().every(c => !c.p.includes('[역할 정하기]'))); assert.match(r.out, /쓸 파일: pay\.js, lib\/a\.js/);
+  const id = r.out.match(/방: (.+)/)[1].split('/').pop();
+  assert.equal((await cli('--room', id, '--discard')).code, 0); assert.equal(read(cwd, 'pay.js'), 'old\n');
+  for (const [args, why] of [[['x', '--files', 'none.js', '--cwd', cwd], /없는 파일/], [['x', '--style', '아무거나'], /모르는 토론 종류/], [['--take'], /--room/], [['x', '--style', '레드팀', '--role', 'glm=공격', '--cwd', cwd], /참가자가 없습니다/]]) {
+    const e = await cli(...args); assert.equal(e.code, 2, e.out); assert.match(e.out, why);
+  }
 });
