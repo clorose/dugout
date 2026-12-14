@@ -19,7 +19,8 @@ import { roomCommand, pickedFiles } from '../lib/engine.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { planRoles, styleList, STYLES, DUTIES, cleanRole, kindOf } from '../lib/roles.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
-import { briefing, reply } from '../lib/briefing.mjs';
+import { briefing } from '../lib/briefing.mjs';
+import { headquarters } from '../lib/hq.mjs';
 import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
@@ -173,9 +174,10 @@ async function handle(req, res) {
   // 열린 세션 = Orca 채팅·터미널 + tmux 칸 + 그 밖의 Claude Code 세션 (lib/live.mjs)
   if (req.method === 'GET' && p === '/api/dashboard') {
     const [sessions, servers] = await Promise.all([liveSessions(), allRunning()]);
-    const d = dashboard(undefined, sessions);
+    const rooms = indexedRooms(), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
-    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order: await projectOrder(active) });
+    const order = await projectOrder(active);
+    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, hq: headquarters({ rooms, sessions, servers, order }) });
   }
   // 프로젝트 옮기기: 전체 순서가 아니라 "이것을 저것 앞으로"만 받는다 (PC와 폰이 서로의 순서를 덮어쓰지 않게)
   if (req.method === 'POST' && p === '/api/projects/move') {
@@ -241,20 +243,16 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/plan') {
     const b = await readBody(req);
     if (!b.text?.trim()) return json(res, 400, { error: '지시를 적어 주세요.' });
-    try { return json(res, 200, await plan(b.text.trim())); } catch (e) { return json(res, 500, { error: e.message }); }
+    try { return json(res, 200, await plan(b.text.trim(), { rows: Array.isArray(b.rows) ? b.rows.slice(0, 1000) : [] })); } catch (e) { return json(res, 500, { error: e.message }); }
   }
   if (req.method === 'POST' && p === '/api/dispatch') {
     const b = await readBody(req);
     if (!Array.isArray(b.items) || !b.items.length) return json(res, 400, { error: '보낼 지시가 없습니다.' });
     return json(res, 200, await dispatch(b.items));
   }
-  // 브리핑: 안 본 답을 한 줄씩 정리하고 답장 초안을 쓴다. 답장은 그 답이 나온 방·세션으로 간다
+  // 브리핑: 안 본 답을 AI가 한 줄씩 정리해 저장한다. 지휘통제실이 그 줄을 보여 준다 (답이 바뀐 대화만 새로 정리한다)
   if (req.method === 'POST' && p === '/api/briefing') {
-    try { return json(res, 200, await briefing()); } catch (e) { return json(res, 500, { error: e.message }); }
-  }
-  if (req.method === 'POST' && p === '/api/briefing/reply') {
-    const b = await readBody(req);
-    try { return json(res, 200, { ok: true, text: await reply(b, b.text) }); } catch (e) { return json(res, 400, { error: e.message }); }
+    try { const r = await briefing({ save: true }); return json(res, 200, { n: r.items.length, more: r.more }); } catch (e) { return json(res, 500, { error: e.message }); }
   }
   // 프로젝트 별칭: 한 번에 지시에서 "뷰티 블로그"처럼 부르는 이름 (path 없이 보내면 지운다)
   if (req.method === 'GET' && p === '/api/aliases') return json(res, 200, loadAliases());

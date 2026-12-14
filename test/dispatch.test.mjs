@@ -10,6 +10,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'dugout-dispatch-'));
 process.env.DUGOUT_ROOT = join(tmp, 'root');
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열린 세션을 읽지 않게
 process.env.DUGOUT_PROJECTS = join(tmp, 'dev');
+process.env.DUGOUT_ORCA = process.env.DUGOUT_TMUX = '/nonexistent';
 mkdirSync(join(process.env.DUGOUT_ROOT, '.index'), { recursive: true });
 const { ROOT, createRoom, appendHistory, loadState, saveState, loadHistory } = await import('../lib/room.mjs');
 const { makeWorktree } = await import('../lib/worktree.mjs');

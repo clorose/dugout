@@ -94,3 +94,9 @@ test('기록에서 마지막으로 도구를 마친 때를 읽는다', () => {
   writeFileSync(file, [l('assistant', use('1'), T(1)), l('user', res('1'), T(2)), l('assistant', use('2'), T(3))].join('\n')); assert.deepEqual(lastStep(file), { at: Date.parse(T(2)), pending: true });
   assert.equal(lastStep(join(tmp, '없음')), null);
 });
+
+test('지휘통제실에서 보낸 말은 허락을 묻는 세션에 바로 들어가지 않는다', async () => {
+  const f = fake('perm'); f.set('blocked');
+  assert.equal((await say('perm', '커밋해', { ...f.d, hold: true })).queued, true); await deliver(f.d); assert.deepEqual(f.sent, []);
+  f.set('done'); await deliver(f.d); assert.deepEqual(f.sent, ['커밋해']);
+});
