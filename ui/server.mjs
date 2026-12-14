@@ -17,7 +17,7 @@ import {
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
-import { planRoles, styleList, STYLES, DUTIES, cleanRole } from '../lib/roles.mjs';
+import { planRoles, styleList, STYLES, DUTIES, cleanRole, kindOf } from '../lib/roles.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
 import { briefing, reply } from '../lib/briefing.mjs';
 import { blocked } from '../lib/guard.mjs';
@@ -319,7 +319,7 @@ async function handle(req, res) {
       const files = [join(dir, 'history.jsonl'), join(dir, 'state.json')];
       const send = () => {
         const st = loadState(dir);
-        res.write(`data: ${JSON.stringify({ state: publicState(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        res.write(`data: ${JSON.stringify({ state: publicState(st), kind: kindOf(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();

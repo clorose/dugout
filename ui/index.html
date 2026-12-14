@@ -127,6 +127,14 @@
   #send { width:32px; height:28px; border-radius:4px; display:grid; place-items:center; background:var(--accent); color:#fff; }
   #send:disabled { background:transparent; color:var(--muted); opacity:1; }
   #send svg { width:16px; height:16px; }
+  /* 크게 쓰기: 입력칸을 화면 절반 넘게 키운다. 위에 마지막 답은 남겨 둔다. 높이는 글에 맞춰 style로 들어가서 여기서 이긴다 */
+  .composer.big textarea { height:58dvh !important; max-height:none !important; }
+  .bigbtn { flex:none; width:30px; height:28px; margin-right:auto; border-radius:6px; display:grid; place-items:center; color:var(--muted); }
+  .bigbtn:hover { background:var(--soft); color:var(--text); } .bigbtn:focus-visible { outline:2px solid var(--accent); }
+  .bigbtn svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .bigbtn .c, .big .bigbtn .o { display:none; } .big .bigbtn .c { display:inline; }
+  .bighint { display:none; align-self:center; margin-right:8px; font-size:12px; color:var(--muted); } .big .bighint { display:inline; } .big .hint { display:none; }
+  @media (pointer:coarse) { .bigbtn { width:40px; height:40px; } .composer.big textarea { height:46dvh !important; } }
   #typing { height:20px; font-size:12px; color:var(--muted); padding:2px 2px 0; }
 
   /* 오른쪽: 상세 패널 */
@@ -581,6 +589,15 @@
   .ki { flex:none; width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; color:var(--muted); }
   .fl .ki { margin:0 -3.5px; } .fl .up .ki { margin:0; color:inherit; } .ki.on { color:var(--green); }
   .dr > .ki { position:absolute; left:9px; top:13px; }
+  .dr:not(.srv) { padding-left:56px; }
+  .fc { position:absolute; left:11px; top:13px; width:34px; height:34px; }
+  .fc .av { width:34px; height:34px; min-width:34px; border-radius:8px; font-size:14px; }
+  .fc.duo .av { position:absolute; width:24px; height:24px; min-width:24px; border-radius:6px; font-size:11px; }
+  .fc.duo .av:first-child { left:0; top:0; }
+  .fc.duo .av:nth-child(2) { right:0; bottom:0; box-shadow:0 0 0 2px var(--bg); }
+  .fc .dot { position:absolute; right:-4px; top:-4px; width:10px; height:10px; border-radius:50%; background:var(--muted); box-shadow:0 0 0 2px var(--bg); }
+  .dr.waiting .fc .dot { background:var(--red); } .dr.merge .fc .dot { background:var(--accent); } .dr.working .fc .dot { background:var(--amber); }
+  .kind { display:inline-block; margin-right:6px; padding:1px 6px; border-radius:5px; background:var(--sel); color:var(--accent); font-size:11.5px; line-height:1.5; font-weight:700; vertical-align:1px; }
   .dempty { margin:56px auto 0; max-width:300px; text-align:center; color:var(--muted); font-size:13px; }
   .dempty .ico { width:40px; height:40px; margin:0 auto 12px; border-radius:10px; display:grid; place-items:center; background:var(--soft); color:var(--muted); }
   .dempty .ico svg { width:20px; height:20px; }
@@ -738,7 +755,7 @@
     <footer>
       <div class="composer">
         <textarea id="agentIn" rows="2" placeholder="답장 · Enter로 보내기"></textarea>
-        <div class="bar"><span class="hint" id="agentHint"></span><span class="keys" id="agentKeys" hidden><button type="button" class="btn ghost sm" data-key="Up" aria-label="위">↑</button><button type="button" class="btn ghost sm" data-key="Down" aria-label="아래">↓</button><button type="button" class="btn ghost sm" data-key="Enter">Enter</button><button type="button" class="btn ghost sm" data-key="Escape">Esc</button></span><button type="button" class="btn sm" id="agentSend" disabled>보내기</button></div>
+        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><span class="hint" id="agentHint"></span><span class="keys" id="agentKeys" hidden><button type="button" class="btn ghost sm" data-key="Up" aria-label="위">↑</button><button type="button" class="btn ghost sm" data-key="Down" aria-label="아래">↓</button><button type="button" class="btn ghost sm" data-key="Enter">Enter</button><button type="button" class="btn ghost sm" data-key="Escape">Esc</button></span><button type="button" class="btn sm" id="agentSend" disabled>보내기</button></div>
       </div>
       <div id="agentErr" role="alert"></div>
     </footer>
@@ -812,7 +829,7 @@
     <footer>
       <div class="composer">
         <textarea id="input" rows="1" placeholder="메시지 보내기" disabled></textarea>
-        <div class="bar"><button id="send" disabled aria-label="보내기"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div>
+        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><button id="send" disabled aria-label="보내기"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div>
       </div>
       <div id="typing"></div>
     </footer>
@@ -1075,7 +1092,7 @@ function applyView(view) {
   curState = state; lastView = view;
   const title = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || '새 채널';
   const pj = DASHDATA && rooms(DASHDATA).find(r => r.id === current)?.projectName;
-  $('#title').innerHTML = `${pj ? `<span class="pjn">${esc(pj)}</span>` : ''}${esc(title)}`;
+  $('#title').innerHTML = `${pj ? `<span class="pjn">${esc(pj)}</span>` : ''}${kindTag(lastView?.kind)}${esc(title)}`;
   document.title = `${title} · dugout`;
   $('#typing').textContent = !running ? ''
     : state.task && state.speaking ? `${labelOf(state.speaking)} 님이 ${'결론을 정리하는'} 중…`
@@ -1093,6 +1110,7 @@ function applyView(view) {
 // ---------- 왼쪽 메뉴 · 목록 ----------
 // 서버가 주는 건 손댈 방(답 기다림 · 머지 대기 · 일하는 중), 최근 방 몇 개, 열려 있는 Claude Code뿐이다. 나머지는 검색으로 찾는다
 const ICON = {
+  talk: '<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5a2 2 0 0 0-2 2v10l3.5-3H14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="M19.5 9a1.5 1.5 0 0 1 1.5 1.5V20l-3.5-3H11"/></svg>',
   chat: '<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>',
   plug: on => `<svg class="ki ${on ? 'on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>`,
   done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -1109,7 +1127,9 @@ let currentAgent = null;
 const markOf = (k, on) => k === 'agents' ? ICON.chat : k === 'servers' ? ICON.plug(on) : `<span class="dot ${k}"></span>`;
 const FILTERS = [['waiting', '답 기다림'], ['working', '일하는 중'], ['agents', '열린 세션'], ['debates', '토론'], ['recent', '최근'], ['archive', '지난 대화'], ['servers', '켜진 서버']];
 const STATUS_WORD = { waiting: '답 기다림', merge: '머지 대기', working: '일하는 중', done: '끝남', new: '새 채널' };
-const modeWord = r => r.mode === 'solo' ? '1:1 작업' : '토론';
+// 채팅과 토론은 얼굴로 구분한다: 하나와 하는 대화는 얼굴 하나, 토론은 겹친 얼굴 둘(서로 다른 AI부터)과 이름표. 상태는 얼굴 귀퉁이의 점
+const kindTag = k => k ? `<span class="kind">${esc(k)}</span>` : '';
+const face = (clis, dot) => `<span class="fc ${clis.length > 1 ? 'duo' : ''}" aria-hidden="true">${[...new Set(clis), ...clis.slice(1)].slice(0, Math.min(2, clis.length)).map(c => av(c, AGENT_LABEL[c] ?? c)).join('')}${dot ? '<span class="dot"></span>' : ''}</span>`;
 const membersWord = r => (r.members ?? []).map(m => m.label).join(' · ');
 
 const inProject = () => !!PROJECT && !searchQ; // 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
@@ -1120,9 +1140,9 @@ function dashRow(r) {
     : r.status === 'working' && r.speaking ? `<span class="pill-st working">${esc(r.speaking)} 차례</span>` : '';
   const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
   const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}버리기</button><span class="aerr" role="alert"></span></div>` : '';
-  return `<div class="dr ${r.status} ${r.unseen ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0"><span class="dot"></span>
-    <div class="l0">${r.projectName && !inProject() ? `<span class="pjn">${esc(r.projectName)}</span>·` : ''}<span class="meta">${modeWord(r)} · ${esc(membersWord(r))}</span>${pill}<span class="tm">${tm}</span></div>
-    <div class="tt">${esc(r.title)}</div>${line2}${acts}</div>`;
+  return `<div class="dr ${r.status} ${r.unseen ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), !['done', 'new'].includes(r.status))}
+    <div class="l0">${r.projectName && !inProject() ? `<span class="pjn">${esc(r.projectName)}</span>·` : ''}<span class="meta">${r.mode === 'solo' ? '1:1 작업 · ' : ''}${esc(membersWord(r))}</span>${pill}<span class="tm">${tm}</span></div>
+    <div class="tt">${kindTag(r.kind)}${esc(r.title)}</div>${line2}${acts}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
@@ -1132,7 +1152,7 @@ const whereOf = x => x.source === 'tmux' ? `tmux · ${AGENT_LABEL[x.agent] ?? x.
 function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
   const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? `${dur(x.since)}째` : '일하는 중') : [inProject() ? x.unseen ? '답 기다림' : '쉬는 중' : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
-  return `<div class="dr ${x.status === 'working' ? 'working' : x.unseen ? 'waiting' : 'idle'} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${x.status === 'working' || x.unseen ? '<span class="dot"></span>' : ICON.chat}
+  return `<div class="dr ${x.status === 'working' ? 'working' : x.unseen ? 'waiting' : 'idle'} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || x.unseen)}
     <div class="l0">${x.projectName && !inProject() ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${esc(whereOf(x))}</span><span class="tm">${esc(tm)}</span></div>
     <div class="tt">${esc(x.title ?? '제목 없음')}</div>
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
@@ -1180,7 +1200,7 @@ async function loadArchive() {
   ARCH = r; if (FILTER === 'archive' || !r.total) renderDash(); else renderNav();
 }
 const mb = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))}KB` : `${(n / 1e6).toFixed(1)}MB`;
-const archRow = x => `<div class="dr idle ${x.id === currentArch ? 'sel' : ''}" data-arch="${esc(x.id)}" role="link" tabindex="0">${ICON.chat}
+const archRow = x => `<div class="dr idle ${x.id === currentArch ? 'sel' : ''}" data-arch="${esc(x.id)}" role="link" tabindex="0">${face(['claude'])}
     <div class="l0">${archProject ? '' : `<span class="pjn">${esc(x.project)}</span>·`}<span class="meta">말 ${x.n}개</span><span class="tm">${x.last_at ? ago(x.last_at) : ''}</span></div>
     <div class="tt">${esc(x.title ?? '제목 없음')}</div></div>`;
 const archBar = () => `<div class="archbar"><div><span>${ARCH.on ? '저장하고 있습니다' : '저장이 꺼져 있습니다'}${ARCH.total ? ` · ${mb(ARCH.size)}` : ''}</span><button type="button" class="btn ghost sm" data-archset>${ARCH.on || ARCH.total ? '저장 설정' : '저장 켜기'}</button></div>
@@ -1343,11 +1363,12 @@ function renderDash() {
   if (!FILTER && !PROJECT) FILTER = firstFilter(d);
   let html, n;
   if (PROJECT) {
-    // 프로젝트: AI 대화(손댈 것부터)와 서버, 둘로만 나눈다
+    // 프로젝트: 채팅(하나와 하는 대화)과 토론, 서버로 나눈다. 칸 안에서는 손댈 것부터
     const seen = new Set(), l = ['waiting', 'working', 'agents', 'recent'].flatMap(k => listOf(d, k)).filter(x => x.projectName === PROJECT && !seen.has(x.id) && seen.add(x.id));
     n = l.length;
     setHead(PROJECT, n);
-    html = l.length ? `<section class="dsec talks"><h3>${ICON.chat}AI 대화 · ${n}</h3>${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}</section>` : '';
+    html = [['채팅', ICON.chat, l.filter(x => !x.kind || x.source)], ['토론', ICON.talk, l.filter(x => x.kind && !x.source)]].filter(x => x[2].length)
+      .map(([name, icon, rows]) => `<section class="dsec talks"><h3>${icon}${name} · ${rows.length}</h3>${rows.slice(0, shown).map(rowOf).join('')}${moreBtn(rows)}</section>`).join('');
     if (SRV.project === PROJECT) html += `<section class="dsec"><h3>${ICON.plug(SRV.list.some(s => s.on))}서버${SRV.list.length ? ` · ${SRV.list.length}` : ''}<button type="button" class="add" data-addsrv aria-expanded="${PICK?.project === PROJECT}" aria-label="서버 추가" title="서버 추가"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></h3>${pickPanel()}${SRV.list.map(serverRow).join('') || (PICK?.project === PROJECT ? '' : '<div class="dnote">찾은 서버가 없습니다. +로 추가할 수 있습니다.</div>')}</section>`;
   } else {
     const l = listOf(d, FILTER);
@@ -1884,6 +1905,26 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if
 setTheme(themePref());
 
 // ---------- 입력 ----------
+// 크게 쓰기 (대화방과 열린 세션의 입력칸). 길게 쓰는 자리라 Enter는 줄바꿈이고 ⌘/Ctrl+Enter로 보낸다. 보내거나 Esc를 누르면 작아진다
+for (const h of document.querySelectorAll('.bighint')) h.textContent = matchMedia('(pointer:coarse)').matches ? '' : `${/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} Enter로 보내기`;
+function setBig(box, on) {
+  box.classList.toggle('big', on);
+  const b = box.querySelector('[data-big]'), word = on ? '작게 보기' : '크게 쓰기';
+  b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', word); b.title = word;
+  box.querySelector('textarea').dispatchEvent(new Event('input')); // 글 길이에 맞는 높이로 다시 잰다
+}
+for (const b of document.querySelectorAll('[data-big]')) {
+  const box = b.closest('.composer'), ta = box.querySelector('textarea'), send = box.querySelector('#send, #agentSend');
+  b.onclick = () => { setBig(box, !box.classList.contains('big')); if (!ta.disabled) ta.focus(); };
+  send.addEventListener('click', () => setBig(box, false));
+  box.addEventListener('keydown', e => {
+    if (!box.classList.contains('big') || e.target !== ta || e.isComposing) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return setBig(box, false); }
+    if (e.key !== 'Enter') return;
+    e.stopPropagation(); // 작을 때의 "Enter로 보내기"를 막는다
+    if (e.metaKey || e.ctrlKey) { e.preventDefault(); send.click(); }
+  }, true);
+}
 function syncSend() { $('#send').disabled = input.disabled || !input.value.trim(); }
 function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 200) + 'px'; }
 input.oninput = () => { grow(); syncSend(); };

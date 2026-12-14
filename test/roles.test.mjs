@@ -126,3 +126,13 @@ test('터미널에서도 역할을 준다 (--role)', { timeout: 30000 }, async (
   assert.ok(calls()[1].p.includes('[당신이 맡은 일] 반대한다. 꼭 해야 하는지 따진다'));
   await assert.rejects(debate('주제', '--role', 'glm=x', '--cwd', tmp));
 });
+
+test('맡은 일을 보고 토론 이름을 정한다. 1:1은 이름이 없다', async () => {
+  const { kindOf } = await import('../lib/roles.mjs');
+  const st = (...names) => ({ mode: 'debate', members: names.map(name => ({ role: name && { name } })) });
+  assert.equal(kindOf(st('방어', '공격', '공격')), '레드팀');
+  assert.equal(kindOf(st('검사', '변호')), '코드리뷰');
+  assert.equal(kindOf(st('아이디어', '아이디어')), '아이디어');
+  for (const x of [st(null, null), st('공격', '비용'), st('공격', null)]) assert.equal(kindOf(x), '토론');
+  assert.equal(kindOf({ mode: 'solo', members: [{}] }), null);
+});
