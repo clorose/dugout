@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, applyControlIfIdle, markSeen, seenAt, INDEX,
-  postToInbox, postControl, hasInbox, lockHolder, hasTask, postTask, docTarget,
+  postToInbox, listInbox, takeInbox, moveInbox, postControl, hasInbox, lockHolder, hasTask, postTask, docTarget,
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
@@ -23,7 +23,8 @@ import { briefing, reply } from '../lib/briefing.mjs';
 import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
-import { liveSessions, sessionDetail, sessionHistory, sendToSession, sessionOfMark, keyToSession, closeSession, markSessionSeen, CLIS } from '../lib/live.mjs';
+import { say, sayNow, take, move, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
+import { liveSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, markSessionSeen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
@@ -48,6 +49,11 @@ setInterval(() => {
   let ids = []; try { ids = readdirSync(INDEX); } catch {}
   for (const id of ids) if (isRoom(dirOf(id)) && (hasInbox(dirOf(id)) || hasTask(dirOf(id)))) ensureRunner(dirOf(id));
 }, 2000);
+
+// 세션의 대기열. sent = 보냈지만 AI가 아직 안 읽은 말 (waiting에도 나오면 한 번만)
+const queueView = (id, d) => { const sent = d ? passing(id, d.turns?.items, d.working) : []; return { queue: queueOf(id), when: whenOf(), ...(d && { sent, waiting: (d.waiting ?? []).filter(w => !sent.includes(w)) }) }; };
+// 때가 된 세션에 기다리던 말을 보낸다 (lib/queue.mjs)
+setInterval(() => deliver().catch(() => {}), 2000);
 
 // 삭제한 방은 휴지통(~/.dugout/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 ~/.dugout로 옮기면 복구.
 const TRASH = join(ROOT, '.trash');
@@ -203,17 +209,19 @@ async function handle(req, res) {
     try { return json(res, 201, await startSession({ cli: b.cli, cwd: checkCwd(b.cwd ?? ''), text: b.text })); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 세션 하나: 대화 마지막 쪽(GET), 그 앞 대화(history?key=&before=), 답장(message), 선택 창 키(keys, tmux만), 끝내기(close, tmux와 Orca 터미널)
-  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|keys|close|seen|history))?$/);
+  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|queue|keys|close|seen|history))?$/);
   if (sm) {
     // tmux 칸 id에 %가 있어서, 인코딩 안 하고 보낸 주소(tmux:%0)도 그대로 받는다 (잘못된 인코딩으로 서버가 죽지 않게)
     let id = sm[1]; try { id = decodeURIComponent(id); } catch {}
     const act = sm[2];
     try {
       // 읽어 가는 것만으로는 본 것이 아니다. 사용자가 그 화면을 보고 있을 때 화면이 seen으로 알린다
-      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); return d ? json(res, 200, d) : json(res, 404, { error: '그 세션을 찾지 못했습니다. 닫혔을 수 있습니다.' }); }
+      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); return d ? json(res, 200, { ...d, ...queueView(id, d) }) : json(res, 404, { error: '그 세션을 찾지 못했습니다. 닫혔을 수 있습니다.' }); }
       if (req.method === 'GET' && act === 'history') { const h = await sessionHistory(id, url.searchParams.get('key'), Math.max(0, Number(url.searchParams.get('before')) || 0)); return h ? json(res, 200, h) : json(res, 404, { error: '그 대화 기록을 찾지 못했습니다.' }); }
       if (req.method === 'POST' && act === 'seen') { markSessionSeen(id); return json(res, 200, { ok: true }); }
-      if (req.method === 'POST' && act === 'message') { const r = await sendToSession(id, (await readBody(req)).text); markSessionSeen(id); return json(res, 200, r); }
+      if (req.method === 'POST' && act === 'message') { const r = await say(id, (await readBody(req)).text); markSessionSeen(id); return json(res, 200, { ...r, ...queueView(id) }); }
+      // 기다리는 말: take = 꺼내기(고치기, 빼기), now = 지금 보내기, move = 순서, when = 언제 보낼지
+      if (req.method === 'POST' && act === 'queue') { const b = await readBody(req); let r = {}; if (b.op === 'now') await sayNow(id, b.item); else if (b.op === 'move') move(id, b.item, b.before); else if (b.op === 'when') setWhen(b.when); else if (b.op === 'take') r.text = take(id, b.item); return json(res, 200, { ...r, ...queueView(id) }); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
       if (req.method === 'POST' && act === 'close') return json(res, 200, await closeSession(id));
     } catch (e) { return json(res, 400, { error: e.message }); }
@@ -309,17 +317,17 @@ async function handle(req, res) {
     return json(res, 201, { id });
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|stop|join|leave|delete|model|role|summary|doc|work|merge|discard)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|role|summary|doc|work|merge|discard)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: '방이 없습니다.' });
 
     if (action === 'events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-      const files = [join(dir, 'history.jsonl'), join(dir, 'state.json')];
+      const files = [join(dir, 'history.jsonl'), join(dir, 'state.json'), join(dir, 'inbox')];
       const send = () => {
         const st = loadState(dir);
-        res.write(`data: ${JSON.stringify({ state: publicState(st), kind: kindOf(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        res.write(`data: ${JSON.stringify({ state: publicState(st), kind: kindOf(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), queue: listInbox(dir), cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();
@@ -343,6 +351,7 @@ async function handle(req, res) {
       ensureRunner(dirOf(id));
       return json(res, 200, { ok: true });
     }
+    if (req.method === 'POST' && action === 'queue') { try { const b = await readBody(req); let r = {}; if (b.op === 'move') moveInbox(dir, b.item, b.before); else if (b.op === 'take') r.text = takeInbox(dir, b.item); return json(res, 200, { ...r, queue: listInbox(dir) }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && (action === 'join' || action === 'leave')) {
       const b = await readBody(req);
       // join의 who는 CLI 이름 (같은 CLI를 또 넣을 수 있다), leave의 who는 참가자 ID

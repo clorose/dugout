@@ -17,6 +17,9 @@ pkg(join(shop, 'web')); pkg(join(shop, 'api')); pkg(join(tmp, 'dev', 'broken'), 
 const botty = join(tmp, 'dev', 'botty'); mkdirSync(botty, { recursive: true });
 writeFileSync(join(botty, 'package.json'), JSON.stringify({ packageManager: 'npm@10.0.0', scripts: { bot: 'node bot.mjs --loop', hook: 'node s.mjs --hook' } }));
 writeFileSync(join(botty, 'bot.mjs'), "console.log('bot up'); setInterval(() => {}, 1000);"); writeFileSync(join(botty, 's.mjs'), SERVER);
+// 화면(vite)과 백엔드가 같은 폴더에 있는 레포
+const roll = join(tmp, 'dev', 'roll'); mkdirSync(roll, { recursive: true }); writeFileSync(join(roll, 's.mjs'), SERVER);
+writeFileSync(join(roll, 'package.json'), JSON.stringify({ packageManager: 'npm@10.0.0', scripts: { dev: 'vite', back: 'node s.mjs', build: 'vite build', lint: 'eslint .' } }));
 git('init', '-q'); git('add', '.'); git('commit', '-qm', 'x');
 const m = await import('../lib/servers.mjs');
 const list = async () => { await m.runningServers({ fresh: true }); return m.serversOf('shop'); };
@@ -96,7 +99,8 @@ test('[+]로 추가한 스크립트는 포트를 안 열어도 켜짐으로 나�
   // dugout에서 켜고 끈다
   const off = await bot(false); await m.startServer('botty', off.key, { wait: 100 });
   const on = await bot(true);
-  assert.deepEqual([on.ports, on.by, on.added], [[], 'dugout', true]);
+  assert.deepEqual([on.ports, on.by, on.role], [[], 'dugout', null]);
+  await assert.rejects(m.removeServer('botty', on.key), /끈 뒤에/);
   assert.ok((await m.allRunning()).some(s => s.project === 'botty' && s.name === 'bot'));
   await until(async () => /bot up/.test(await m.serverLog('botty', on.id)));
   await assert.rejects(m.startServer('botty', off.key), /이미 켜져/);
@@ -114,4 +118,41 @@ test('[+]로 추가한 스크립트는 포트를 안 열어도 켜짐으로 나�
   await m.stopServer('botty', hook.id); await bot(false, 'hook');
   for (const c of picks) await m.removeServer('botty', c.key);
   assert.deepEqual(await bots(), []);
+});
+
+test('명령과 켜는 파일을 읽어 화면인지 백엔드인지 정하고, 모르면 지어내지 않는다', async () => {
+  const { roleOf, runsOnce } = await import('../lib/server-role.mjs');
+  const d = join(tmp, 'roles'); mkdirSync(join(d, 'server'), { recursive: true }); mkdirSync(join(d, 'web'));
+  writeFileSync(join(d, 'server/main.ts'), "import { createServer } from 'node:http'; import { createReadStream } from 'node:fs';\nconst port = Number(process.env.PORT ?? 4000), distDir = join(root, 'dist');\nconst server = createServer((q, r) => createReadStream(distDir).pipe(r)); server.listen(port);");
+  writeFileSync(join(d, 'server/api.js'), "import express from 'express'; const app = express(); app.listen(8787);");
+  writeFileSync(join(d, 'server/bot.mjs'), "// createServer().listen(1)\nsetInterval(() => {}, 1000);");
+  writeFileSync(join(d, 'vite.config.ts'), 'export default { server: { port: 5180 } }');
+  const s = { build: 'tsc -b && vite build', host: 'pnpm build && node server/main.ts', 'dev:server': 'node --watch server/main.ts' };
+  const say = (l, all) => { const r = roleOf(l, d, s, all); return r && [r.role, r.tag, r.port]; };
+  assert.deepEqual(say(s.host), ['백엔드 + 화면', '', 4000]);
+  assert.deepEqual(say(s['dev:server']), ['백엔드', '개발용', 4000]);
+  assert.deepEqual(say('PORT=9000 node server/api.js'), ['백엔드', '', 9000]);
+  assert.deepEqual(say('vite'), ['화면', '개발용', 5180]);
+  assert.deepEqual(say('vite preview'), ['화면', '빌드 미리보기', 4173]);
+  assert.deepEqual(say('/usr/bin/node /x/node_modules/vite/bin/vite.js --port 5200'), ['화면', '개발용', 5200]);
+  assert.deepEqual(say('node node_modules/vite/bin/vite.js'), ['화면', '개발용', 5180]);
+  for (const l of ['node server/bot.mjs', 'node 없는파일.js', 'vite & node server/main.ts', '']) assert.equal(say(l), null, l);
+  const all = () => [{ dir: join(d, 'web'), name: 'web', scripts: { dev: 'next dev', build: 'next build' } }];
+  assert.deepEqual(say('pnpm --filter web dev', all), ['화면', '개발용', 3000]);
+  assert.ok(runsOnce('pnpm -r build', d, s, all));
+  for (const l of [s.build, 'eslint .', 'vitest run', 'pnpm build', 'node gen.mjs && vite build']) assert.ok(runsOnce(l, d, s), l);
+  for (const l of [s.host, 'vite', 'node server/bot.mjs', 'tsc --watch']) assert.ok(!runsOnce(l, d, s), l);
+});
+
+test('자동으로 찾은 서버도 빼고 다시 넣는다. 끝나는 명령은 [+]에 없고, 같은 폴더의 백엔드를 화면으로 잘못 보지 않는다', async () => {
+  const all = async () => { await m.runningServers({ fresh: true }); return m.serversOf('roll'); }, names = async () => (await m.scriptsOf('roll')).map(c => [c.script, c.role]);
+  const [dev] = await all(); assert.deepEqual([dev.role, dev.script, dev.port], ['화면', 'dev', 5173]);
+  assert.deepEqual(await names(), [['back', '백엔드']]);
+  await m.removeServer('roll', dev.key); assert.deepEqual(await all(), []);
+  assert.deepEqual(await names(), [['dev', '화면'], ['back', '백엔드']]);
+  await m.addServer('roll', dev.key); assert.equal((await all()).length, 1); assert.deepEqual(await names(), [['back', '백엔드']]);
+  kids.push(spawn('node', ['s.mjs'], { cwd: roll, detached: true, stdio: 'ignore' }));
+  const l = await until(async () => { const l = await all(); return l.some(s => s.on) && l; });
+  assert.deepEqual(l.map(s => [s.role, s.on]), [['화면', false], ['백엔드', true]]);
+  await m.stopServer('roll', l[1].id);
 });

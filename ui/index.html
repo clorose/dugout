@@ -546,9 +546,11 @@
   .dsec.talks .dr + .dr { margin-top:9px; }
   .dsec.talks .dr + .dr::before { content:''; position:absolute; left:8px; right:8px; top:-6px; border-top:1px solid var(--line); }
   /* 서버 줄: 대화와 헷갈리지 않게 한 줄로 얇게, 켜기/끄기를 바로 붙인다 */
-  .dr.srv { padding:5px 6px 5px 30px; } .dr.srv > .ki { top:50%; margin-top:-7px; }
+  .dr.srv { padding:5px 6px 5px 48px; } .rk { display:inline-flex; gap:4px; width:34px; flex:none; } .dr.srv > .rk { position:absolute; left:7px; top:50%; margin-top:-7.5px; } .rk .ki { width:15px; height:15px; }
   .dr.srv .sl { display:flex; align-items:center; gap:8px; min-width:0; min-height:28px; font-size:12px; color:var(--muted); }
-  .dr.srv .ad { flex:none; max-width:60%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:500 13px/1.5 var(--mono); color:var(--text); }
+  .dr.srv .ad { flex:none; max-width:60%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:600 13px/1.5 var(--sans); color:var(--text); }
+  .dr.srv .off { flex:none; width:28px; height:28px; border-radius:6px; display:grid; place-items:center; color:var(--muted); } .dr.srv .off:hover { background:var(--hover); color:var(--text); }
+  .dr.srv .off svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
   .dr.srv.idle .ad { color:var(--tx-2); }
   .dr.srv .meta { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .dr.srv .tm { white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -558,9 +560,9 @@
   .dnote { margin:6px 8px; font-size:12.5px; color:var(--muted); }
   .picks { margin:4px 8px 8px; padding:4px; border-radius:8px; background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); max-height:280px; overflow:auto; }
   .picks button { display:block; width:100%; padding:7px 8px; border-radius:6px; text-align:left; } .picks button:hover { background:var(--hover); }
-  .picks b { display:block; font:600 13px/1.4 var(--sans); } .picks small { display:block; font:11.5px/1.5 var(--mono); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .picks b { display:flex; align-items:center; gap:7px; font:600 13px/1.4 var(--sans); } .picks b > span:last-child { font-weight:400; font-size:12px; color:var(--muted); } .picks small { display:block; padding-left:41px; font:11.5px/1.5 var(--mono); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .nav-sep { height:1px; margin:7px 8px; background:var(--line-2); }
-  @media (pointer:coarse) { .dsec > h3 .add { width:40px; height:40px; margin:-10px 0 -10px auto; } }
+  @media (pointer:coarse) { .dsec > h3 .add { width:40px; height:40px; margin:-10px 0 -10px auto; } .dr.srv .off { width:40px; height:40px; margin:-6px -4px; } }
   #srvView { flex:1; display:flex; flex-direction:column; min-width:0; }
   #srvView .ah { flex:1; min-width:0; }
   #srvView .ah b { display:block; font:650 16px/1.3 var(--sans); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -641,9 +643,20 @@
   #agentBody .text h4 { margin:16px 0 6px; }
   #agentBody { overflow-anchor:none; } #agentScreen .lbl { margin-top:22px; } #turns:empty + #agentScreen .lbl { margin-top:0; }
   #turns { max-width:760px; } #turns .turn { margin-top:22px; overflow-wrap:anywhere; } #turns .turn.cont { margin-top:10px; } #turns .lbl { margin-bottom:4px; }
-  #turns .mine .text { padding:8px 12px; border-radius:8px; background:var(--soft); white-space:pre-wrap; } #turns .text pre { overflow-x:auto; }
+  /* 하나와 하는 채팅: 내 말은 오른쪽 말풍선, AI의 답은 왼쪽에 넓게 (코드와 표가 많다) */
+  #turns .mine { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:0 4px; } #turns .mine .lbl { order:-1; flex:0 0 100%; text-align:right; }
+  #turns .mine .text, #log.dm .m.me .text { max-width:min(75%, 570px); padding:8px 13px; border-radius:14px 14px 4px 14px; background:var(--accent-bg); } #turns .mine .text { white-space:pre-wrap; } #turns .mine .tdel { position:static; }
+  #log.dm .m.me { margin-top:12px; } #log.dm .m.me.cont { margin-top:0; } #log.dm .m.me:hover { background:none; } #log.dm .m.me .gut, #log.dm .m.me .name { display:none; }
+  #log.dm .m.me .body { display:flex; flex-direction:column; align-items:flex-end; } #log.dm .m.me .head { margin-bottom:3px; }
+  #turns .text pre { overflow-x:auto; }
   #turns .tday, #turns .tnote { margin:22px 0 0; text-align:center; font-size:12px; color:var(--muted); } #turns .tnote { margin-top:0; }
   #agentView > footer { padding:0 20px 12px; }
+  /* 기다리는 말: 입력칸 바로 위 */
+  .queue { margin-bottom:8px; max-height:34vh; overflow:auto; border:1px solid var(--line); border-radius:10px; background:var(--soft); } .queue[hidden] { display:none; }
+  .queue .qh { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:34px; padding:4px 6px 4px 12px; font-size:12px; color:var(--muted); } .queue .qi > small { font-size:12px; color:var(--muted); } .queue .seg { box-shadow:inset 0 0 0 1px var(--line); } .queue .seg button { padding:3px 10px; font-size:12px; } .queue .qg { margin-left:-8px; cursor:grab; touch-action:none; } .queue .qi { display:flex; align-items:center; gap:4px; padding:3px 6px 3px 12px; min-height:34px; } .queue .qi { border-top:1px solid var(--line); background:var(--soft); }
+  .queue .qt { flex:1; min-width:0; font-size:13.5px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; } .queue .qe { display:block; font-size:12px; color:var(--red); }
+  .queue .qb { flex:none; width:28px; height:28px; display:grid; place-items:center; border-radius:6px; color:var(--muted); } .queue .qb:hover { background:var(--hover); color:var(--text); } .queue .qb svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .queue .btn { flex:none; } @media (pointer:coarse) { .queue .qb { width:40px; height:40px; } }
   #agentView .composer textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 4px; min-height:56px; max-height:220px; background:transparent; }
   #agentView .bar { align-items:center; gap:10px; }
   #agentView .bar .hint { margin-right:auto; padding-left:6px; font-size:12px; color:var(--muted); }
@@ -753,6 +766,7 @@
     </header>
     <div id="agentBody"></div>
     <footer>
+      <div class="queue" id="agentQ" aria-live="polite" hidden></div>
       <div class="composer">
         <textarea id="agentIn" rows="2" placeholder="답장 · Enter로 보내기"></textarea>
         <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><span class="hint" id="agentHint"></span><span class="keys" id="agentKeys" hidden><button type="button" class="btn ghost sm" data-key="Up" aria-label="위">↑</button><button type="button" class="btn ghost sm" data-key="Down" aria-label="아래">↓</button><button type="button" class="btn ghost sm" data-key="Enter">Enter</button><button type="button" class="btn ghost sm" data-key="Escape">Esc</button></span><button type="button" class="btn sm" id="agentSend" disabled>보내기</button></div>
@@ -827,6 +841,7 @@
     </header>
     <div id="log"><div class="placeholder">왼쪽에서 채널을 고르거나 새로 만드세요</div></div>
     <footer>
+      <div class="queue" id="roomQ" aria-live="polite" hidden></div>
       <div class="composer">
         <textarea id="input" rows="1" placeholder="메시지 보내기" disabled></textarea>
         <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><button id="send" disabled aria-label="보내기"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div>
@@ -1035,6 +1050,7 @@ const openPatch = new Set(); // 펼쳐 둔 '바뀐 내용 보기' (새 글이 �
 $('#log').addEventListener('toggle', e => { const k = e.target.dataset?.patch; if (k) openPatch[e.target.open ? 'add' : 'delete'](k); }, true);
 function renderRoom(view) {
   const { state, history } = view;
+  $('#log').classList.toggle('dm', !view.kind);
   const html = [];
   for (let i = 0; i < history.length; i++) {
     const e = history[i], prev = history[i - 1];
@@ -1101,6 +1117,7 @@ function applyView(view) {
   input.disabled = false;
   input.placeholder = `${title}에 메시지 보내기`;
   syncSend();
+  drawQueue($('#roomQ'), running ? view.queue : []);
   const log = $('#log');
   log.innerHTML = renderRoom(view);
   if (autoscroll) log.scrollTop = log.scrollHeight;
@@ -1112,6 +1129,9 @@ function applyView(view) {
 const ICON = {
   talk: '<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5a2 2 0 0 0-2 2v10l3.5-3H14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="M19.5 9a1.5 1.5 0 0 1 1.5 1.5V20l-3.5-3H11"/></svg>',
   chat: '<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>',
+  // 서버 줄 앞: 백엔드는 서버, 화면은 모니터, 둘 다면 둘, 모르면 플러그
+  role: (role, on) => { const back = /백엔드/.test(role ?? ''), scr = /화면/.test(role ?? ''), svg = d => `<svg class="ki ${on ? 'on' : ''}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    return `<span class="rk">${back ? svg('<rect x="3" y="3" width="18" height="7.5" rx="2"/><rect x="3" y="13.5" width="18" height="7.5" rx="2"/><path d="M7 6.75h.01M7 17.25h.01"/>') : ''}${scr ? svg('<rect x="2" y="3.5" width="20" height="13.5" rx="2"/><path d="M8 21h8M12 17v4"/>') : ''}${back || scr ? '' : ICON.plug(on)}</span>`; },
   plug: on => `<svg class="ki ${on ? 'on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>`,
   done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   merge: '<svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 3.5 5 10 5"/></svg>',
@@ -1233,15 +1253,18 @@ const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 // 켜고 끄면 id가 바뀌어서(key:… ↔ pid:…) 같은 서버인지는 key로 먼저 본다
 let currentSrv = null;
 const isSrv = s => !!currentSrv && s.project === currentSrv.project && (s.id === currentSrv.id || (!!s.key && s.key === currentSrv.key));
+// 이름은 하는 일로 부른다 (lib/server-role.mjs). 모르면 package.json에 적힌 이름 그대로
+const srvRaw = s => [s.name !== '서버' ? s.name : '', s.script !== s.name ? s.script : ''].filter(Boolean).join(' · ');
+const srvName = s => s.role ?? (srvRaw(s) || '서버');
 function serverRow(s) {
-  const up = s.on || s.starting, title = s.on && s.ports.length ? s.ports.map(p => `localhost:${p}`).join(' ') : s.name;
-  const meta = [inProject() ? '' : s.project, s.name !== title && s.name !== '서버' ? s.name : '', s.starting ? '켜는 중' : !s.on ? '꺼짐' : s.ports.length ? '' : '켜짐', s.on ? byWord(s) : ''].filter(Boolean).join(' · ');
-  return `<div class="dr srv ${s.on ? 'on' : 'idle'} ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0">${ICON.plug(s.on)}
-    <div class="sl"><span class="ad">${esc(title)}</span><span class="meta" title="${esc(meta)}">${esc(meta)}</span><span class="tm">${s.on && s.since ? `${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}</span>${s.self ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-rowsrv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>`}</div></div>`;
+  const up = s.on || s.starting, raw = srvRaw(s), state = s.starting ? '켜는 중' : !s.on ? s.busy ? `${s.port}번 사용 중` : '꺼짐' : s.ports.length ? '' : '켜짐';
+  const meta = [inProject() ? '' : s.project, raw !== srvName(s) ? raw : '', s.on ? s.ports.map(p => `localhost:${p}`).join(' ') : s.port && !s.busy ? `포트 ${s.port}` : '', state, s.tag, s.on ? byWord(s) : ''].filter(Boolean).join(' · ');
+  return `<div class="dr srv ${s.on ? 'on' : 'idle'} ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0">${ICON.role(s.role, s.on)}
+    <div class="sl"><span class="ad">${esc(srvName(s))}</span><span class="meta" title="${esc(meta)}">${esc(meta)}</span><span class="tm">${s.on && s.since ? `${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}</span>${inProject() && s.key && !up ? `<button type="button" class="off" data-rmsrv aria-label="${esc(srvName(s))} 목록에서 빼기" title="목록에서 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}${s.self ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-rowsrv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>`}</div></div>`;
 }
 // [+]: package.json의 스크립트를 골라 서버 목록에 추가한다. 명령을 직접 쓰는 칸은 두지 않는다 (로그인이 없는 화면이라 아무 명령이나 실행하게 된다)
 let PICK = null; // { project, list, err }
-const pickPanel = () => PICK?.project !== PROJECT ? '' : `<div class="picks">${PICK.err ? `<div class="dnote" role="alert">${esc(PICK.err)}</div>` : ''}${!PICK.list ? '<div class="dnote">불러오는 중</div>' : PICK.list.map(c => `<button type="button" data-pick="${esc(c.key)}" title="${esc(c.body)}"><b>${esc(c.script)}${c.dir ? ` · ${esc(c.dir)}` : ''}</b><small>${esc(c.body)}</small></button>`).join('') || '<div class="dnote">추가할 것이 없습니다. 이 레포의 package.json scripts에 적으면 여기에 나옵니다.</div>'}</div>`;
+const pickPanel = () => PICK?.project !== PROJECT ? '' : `<div class="picks">${PICK.err ? `<div class="dnote" role="alert">${esc(PICK.err)}</div>` : ''}${!PICK.list ? '<div class="dnote">불러오는 중</div>' : PICK.list.map(c => `<button type="button" data-pick="${esc(c.key)}" title="${esc(c.body)}"><b>${ICON.role(c.role, false)}${esc(c.role ?? c.script)}<span>${esc([c.role ? c.script : '', c.dir, c.port ? `포트 ${c.port}` : '', c.tag].filter(Boolean).join(' · '))}</span></b><small>${esc(c.body)}</small></button>`).join('') || '<div class="dnote">추가할 서버가 없습니다. package.json의 scripts에 적으면 여기에 나옵니다. build나 lint처럼 돌리면 끝나는 것은 나오지 않습니다.</div>'}</div>`;
 async function togglePick() {
   if (PICK?.project === PROJECT) { PICK = null; return renderDash(); }
   const mine = PICK = { project: PROJECT, list: null, err: '' }; renderDash();
@@ -1289,16 +1312,16 @@ async function loadServer() {
 }
 function drawServer() {
   const s = srvNow, d = DASHDATA; if (!s) return;
-  $('#srvTitle').textContent = s.name === '서버' ? s.project : `${s.project} · ${s.name}`;
+  $('#srvTitle').textContent = `${s.project} · ${srvName(s)}`;
   const ports = s.on && !s.ports.length ? '켜짐' : s.on ? s.ports.map(p => isLocal ? `<a href="http://localhost:${p}" target="_blank" rel="noopener">localhost:${p}</a>` : `localhost:${p}`).join(' ') : s.starting ? '켜는 중' : '꺼짐';
   $('#srvSub').textContent = s.starting ? '켜는 중' : !s.on ? '꺼짐' : `켜짐${s.since ? ` · ${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}`;
   const who = !s.on ? '' : s.owner ? `<button type="button" data-owner="${esc(s.owner.id)}">${esc(s.owner.title ?? 'Claude')}</button> 대화` : esc(byWord(s).replace(/(에서 켬|가 켬)$/, ''));
-  const info = [['주소', !s.on ? '' : s.ports.length ? ports : '없음 (포트를 열지 않는 프로그램)'], ['명령', esc(s.cmd ?? ''), 'srvmono'], ['폴더', esc(s.dir ?? ''), 'srvmono'], ['워크트리', esc(s.worktree ?? '')], ['켠 곳', who],
+  const info = [['이름', srvRaw(s) !== srvName(s) ? esc(srvRaw(s)) : '', 'srvmono'], ['주소', !s.on ? '' : s.ports.length ? ports : '없음 (포트를 열지 않는 프로그램)'], ['명령', esc(s.cmd ?? ''), 'srvmono'], ['폴더', esc(s.dir ?? ''), 'srvmono'], ['워크트리', esc(s.worktree ?? '')], ['켠 곳', who],
     ['켠 시각', s.on && s.since ? esc(new Date(s.since).toLocaleString('ko', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : '']]
     .filter(x => x[1]).map(([k, v, c]) => `<dt>${k}</dt><dd class="${c ?? ''}">${v}</dd>`).join('');
   if (info !== infoDrawn) { $('#srvInfo').innerHTML = infoDrawn = info; } // 같으면 그대로 둔다 (글자를 고르는 중에 풀리지 않게)
   const up = s.on || s.starting, acts = $('#srvActs');
-  if (!srvBusy && !acts.querySelector('.armed')) acts.innerHTML = s.self ? '<small>지금 보는 화면</small>' : s.gone && !s.key ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-srv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>${s.added && !up ? '<button type="button" class="btn ghost sm" data-srv="remove">목록에서 빼기</button>' : ''}`;
+  if (!srvBusy && !acts.querySelector('.armed')) acts.innerHTML = s.self ? '<small>지금 보는 화면</small>' : s.gone && !s.key ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-srv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>${s.key && !up ? '<button type="button" class="btn ghost sm" data-srv="remove">목록에서 빼기</button>' : ''}`;
   // 받을 대화: 켠 대화가 먼저, 그다음 이 레포에서 답장할 수 있는 열린 세션과 1:1 작업 방
   const to = $('#srvTo'), keep = to.value, opts = [...(d?.sessions ?? []).filter(x => x.canReply && (x.projectName === s.project || x.id === s.owner?.id)).map(x => [`s:${x.id}`, `${x.title ?? '제목 없음'}${x.id === s.owner?.id ? ' (켠 대화)' : ''}`, x.id === s.owner?.id]),
     ...(d ? rooms(d) : []).filter(x => x.projectName === s.project && x.mode === 'solo' && !x.closed).map(x => [`r:${x.id}`, x.title, false])].sort((a, b) => b[2] - a[2]);
@@ -1584,7 +1607,7 @@ async function refresh() {
   // 열어 둔 tmux 세션은 화면을 따라 그린다 (쓰던 답장은 그대로)
   if (currentAgent && !$('#agentView').hidden) {
     if (currentAgent.startsWith('tmux:')) loadAgent(currentAgent, true);
-    else { const x = DASHDATA?.sessions?.find(x => x.id === currentAgent); if (x && (x.status === 'working' || timeOf(x) !== agentAt)) { agentAt = timeOf(x); loadAgent(currentAgent, true); } } // 일하는 중이거나 새 답이 오면 이어서 보여 준다
+    else { const x = DASHDATA?.sessions?.find(x => x.id === currentAgent); if (x && (x.status === 'working' || timeOf(x) !== agentAt || !$('#agentQ').hidden)) { agentAt = timeOf(x); loadAgent(currentAgent, true); } } // 일하는 중이거나 새 답이 오면 이어서 보여 준다
   }
 }
 const refreshList = refresh;
@@ -1660,6 +1683,7 @@ $('#dashBody').onclick = e => {
   if (e.target.closest('[data-addsrv]')) return togglePick();
   const pk = e.target.closest('[data-pick]'); if (pk) return addPick(pk.dataset.pick);
   const r = e.target.closest('.dr'), sb = e.target.closest('[data-rowsrv]');
+  if (e.target.closest('[data-rmsrv]')) { const x = srvList().find(x => x.id === r.dataset.sid); if (x) dropSrv(x); return; }
   if (sb) { const x = srvList().find(x => x.id === r.dataset.sid); if (x && !sb.disabled) rowSrv(sb, x); return; }
   if (r?.dataset.sid) { const x = srvList().find(x => x.id === r.dataset.sid); if (x) openServer(x); }
   else if (r?.dataset.arch) openArch(r.dataset.arch);
@@ -1674,6 +1698,13 @@ function armStop(b) {
   if (b.classList.contains('armed')) return true;
   b.classList.add('armed'); b.textContent = '정말 끄기';
   setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '끄기'; } }, 4000);
+}
+// 목록에서 빼기. [+]에서 다시 넣을 수 있어서 되묻지 않는다
+async function dropSrv(s) {
+  const r = await srvApi(s.project, '/remove', { key: s.key });
+  if (r.error) { openServer(s); $('#srvErr').className = ''; $('#srvErr').textContent = r.error; } else if (isSrv(s)) $('#srvView [data-pane-close]').click();
+  if (PICK?.project === s.project) { const l = await srvApi(s.project, '/scripts'); if (PICK && l.scripts) PICK.list = l.scripts; }
+  await loadServers();
 }
 // 목록 줄의 켜기/끄기. 안 되면 그 서버를 열어 이유와 로그를 보여 준다
 async function rowSrv(b, s) {
@@ -1727,6 +1758,7 @@ async function openAgent(id) {
     + (x?.source === 'tmux' || (x?.source === 'orca' && x.kind === 'terminal') ? '<button type="button" class="btn ghost sm danger" data-close>세션 끝내기</button>' : x?.source === 'orca' ? '<small>끝내기는 Orca에서 우클릭</small>' : '');
   $('#agentErr').textContent = '';
   const ta = $('#agentIn'); ta.value = AGENT_DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? '답장 · Enter로 보내기' : '보기만 됩니다'; syncAgent();
+  drawQueue($('#agentQ'));
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
   await loadAgent(id, false);
   agentAt = x ? timeOf(x) : null; look();
@@ -1738,7 +1770,7 @@ let HIST = null, histBusy = false;
 const turnHtml = (t, p, who) => {
   const day = t.ts && (!p?.ts || !sameDay(t.ts, p.ts)) ? `<div class="tday">${dayLabel(t.ts)}</div>` : '', mine = t.role === 'user';
   const same = p && !day && p.role === t.role;
-  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}>${t.uuid ? `<button type="button" class="tdel" aria-label="이 말 지우기" title="이 말 지우기">${ICON.trash}</button>` : ''}${same ? '' : `<div class="lbl">${mine ? '나' : esc(who)}${t.ts ? ` · ${hm(t.ts)}` : ''}${t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? ` · ${esc(t.branch)}` : ''}</div>`}<div class="text">${mine ? esc(t.text) + (t.images ? `${t.text ? '\n' : ''}[사진 ${t.images}장]` : '') : md(t.text)}</div></div>`;
+  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}>${t.uuid ? `<button type="button" class="tdel" aria-label="이 말 지우기" title="이 말 지우기">${ICON.trash}</button>` : ''}${same ? '' : `<div class="lbl">${[mine ? '' : esc(who), t.ts ? hm(t.ts) : '', t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? esc(t.branch) : ''].filter(Boolean).join(' · ')}</div>`}<div class="text">${mine ? esc(t.text) + (t.images ? `${t.text ? '\n' : ''}[사진 ${t.images}장]` : '') : md(t.text)}</div></div>`;
 };
 function drawTurns(who) {
   const { items, start, limited, err } = HIST;
@@ -1752,6 +1784,7 @@ async function loadAgent(id, quiet) {
   if (n !== agentLoad || currentAgent !== id) return; // 그사이 다른 것을 열었다
   const body = $('#agentBody'), who = AGENT_LABEL[r.agent] ?? r.agent ?? '';
   if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
+  drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent);
   const atEnd = !quiet || body.scrollHeight - body.scrollTop - body.clientHeight < 40, keep = body.scrollTop;
   if (!quiet || !$('#turns')) { HIST = null; body.innerHTML = '<div id="turns"></div><div id="agentScreen"></div>'; }
   if (r.turns) {
@@ -1851,6 +1884,42 @@ $('#agentActs').onclick = async e => {
   if (r.error) { $('#agentErr').textContent = r.error; c.disabled = false; c.classList.remove('armed'); c.textContent = '세션 끝내기'; return; }
   showDash(); screen('list'); refresh();
 };
+// ---------- 기다리는 말: AI가 일하는 동안 보낸 것. 연필은 입력칸으로 꺼내 고치고, ×는 뺀다 ----------
+// 순서는 왼쪽 손잡이를 끌거나 Alt+↑/↓로 정한다. 세션은 언제 보낼지도 고른다 (when이 null이면 고르는 칸이 없다)
+// mine = 고칠 수 있는 것 [{ id, text, err }], term = 터미널에서 직접 친 것 [글] (거기서 ↑로 고친다), sent = 보냈고 AI가 곧 읽을 것
+const WHENS = [['gap', '틈나면', 'AI가 하던 일 하나를 마치면 도중에 들어갑니다'], ['end', '다 끝나면', '일이 다 끝나면 한꺼번에 들어갑니다'], ['one', '하나씩', '일이 다 끝날 때마다 하나씩 들어갑니다']];
+const qIcon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+function drawQueue(box, mine = [], term = [], when = null, sent = []) {
+  if (box.dragging) return;
+  const row = x => `<div class="qi" data-q="${esc(x.id)}">${mine.length > 1 ? `<button type="button" class="qb qg" aria-label="순서 바꾸기. Alt와 위아래 화살표" title="끌어서 순서 바꾸기">${qIcon('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01')}</button>` : ''}<span class="qt">${x.err ? `<span class="qe">못 보냈습니다: ${esc(x.err)}</span>` : ''}${esc(x.text)}</span>${when ? `<button type="button" class="btn ghost sm" data-qop="now">${x.err ? '다시 보내기' : '지금 보내기'}</button>` : ''}<button type="button" class="qb" data-qop="edit" aria-label="고치기" title="고치기">${qIcon('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z')}</button><button type="button" class="qb" data-qop="drop" aria-label="빼기" title="빼기">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`;
+  const how = when && mine.length ? `<span class="seg" role="group" aria-label="언제 보낼지">${WHENS.map(([k, t, tip]) => `<button type="button" class="${k === when ? 'on' : ''}" aria-pressed="${k === when}" title="${tip}" data-qwhen="${k}">${t}</button>`).join('')}</span>` : '', n = mine.length + term.length + sent.length;
+  const html = !n ? '' : `<div class="qh"><span>대기 중 ${n}</span>${how}</div>${sent.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>보냄 · 곧 읽습니다</small></div>`).join('')}${term.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>터미널에서 보냄</small></div>`).join('')}${mine.map(row).join('')}`;
+  if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
+}
+for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'), $('#input'), true]]) {
+  const openId = () => room ? current : currentAgent;
+  const act = async body => {
+    const id = openId(), edit = body.op === 'edit'; if (!id) return;
+    for (const b of box.querySelectorAll('button')) b.disabled = true;
+    const r = await fetch(`/api/${room ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/queue`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, op: edit || body.op === 'drop' ? 'take' : body.op }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+    if (id !== openId()) { if (edit && r.text && !room) AGENT_DRAFTS[id] = [r.text, AGENT_DRAFTS[id]].filter(Boolean).join('\n'); return; }
+    box.drawn = null;
+    if (edit && r.text) { ta.value = [r.text, ta.value].filter(x => x.trim()).join('\n'); ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(r.text.length, r.text.length); }
+    if (r.error) { if (room) $('#log').insertAdjacentHTML('beforeend', sys(r.error)); else { $('#agentErr').textContent = r.error; } }
+    if (room) { if (r.queue) lastView.queue = r.queue; drawQueue(box, lastView.queue); } else { if (r.queue) drawQueue(box, r.queue, [], r.when); await loadAgent(id, true); }
+  };
+  const ids = () => [...box.querySelectorAll('[data-q]')].map(x => x.dataset.q);
+  box.addEventListener('click', e => { const b = e.target.closest('[data-qop], [data-qwhen]'); if (!b) return; act(b.dataset.qwhen ? { op: 'when', when: b.dataset.qwhen } : { op: b.dataset.qop, item: b.closest('[data-q]').dataset.q }); });
+  box.addEventListener('keydown', async e => {
+    const q = e.target.closest('[data-q]')?.dataset.q; if (!q || !e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault(); const l = ids(), i = l.indexOf(q), up = e.key === 'ArrowUp'; if (up ? !i : i === l.length - 1) return;
+    await act({ op: 'move', item: q, before: up ? l[i - 1] : l[i + 2] ?? null }); box.querySelector(`[data-q="${CSS.escape(q)}"] .qg`)?.focus();
+  });
+  if (window.Sortable) Sortable.create(box, { draggable: '[data-q]', handle: '.qg', animation: 150, forceFallback: true, fallbackTolerance: 4, onStart: () => { box.dragging = true; },
+    onEnd: e => { box.dragging = false; if (e.oldIndex !== e.newIndex) act({ op: 'move', item: e.item.dataset.q, before: e.item.nextElementSibling?.dataset.q ?? null }); } });
+  // 터미널처럼 빈 칸에서 ↑를 누르면 마지막 것을 꺼낸다
+  ta.addEventListener('keydown', e => { const last = ids().at(-1); if (e.key === 'ArrowUp' && !e.altKey && !ta.value && !e.isComposing && last) { e.preventDefault(); act({ op: 'edit', item: last }); } });
+}
 const syncAgent = () => { const ta = $('#agentIn'); $('#agentSend').disabled = ta.disabled || !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; };
 $('#agentIn').oninput = () => { AGENT_DRAFTS[currentAgent] = $('#agentIn').value; syncAgent(); };
 $('#agentIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#agentSend').click(); } };
@@ -1861,7 +1930,8 @@ $('#agentSend').onclick = async () => {
   b.textContent = '보내기'; ta.disabled = false;
   if (r.error) { $('#agentErr').textContent = r.error; syncAgent(); return; }
   delete AGENT_DRAFTS[id]; ta.value = ''; syncAgent();
-  $('#agentErr').textContent = ''; $('#agentHint').textContent = '보냈습니다. 그 창에 들어갔습니다.';
+  $('#agentErr').textContent = ''; $('#agentHint').textContent = r.queued ? '' : '보냈습니다. 그 창에 들어갔습니다.';
+  if (currentAgent === id) drawQueue($('#agentQ'), r.queue, [], r.when);
   refresh(); setTimeout(() => currentAgent === id && loadAgent(id, true), 1500);
 };
 

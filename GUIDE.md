@@ -23,10 +23,11 @@
 - `lib/live.mjs`: 열린 세션 = Orca + tmux + 그 밖의 Claude Code 세션을 합친다. 같은 세션은 답장할 수 있는 쪽만 남긴다(프로세스 조상으로 Orca·tmux를 가린다). id는 Orca 그대로, `tmux:%N`, `cc:<세션 ID>`(보기만). 안 본 답(`unseen`)은 `sessions-seen.json`의 본 시각과 일을 마친 시각으로 가린다
 - `lib/tmux.mjs`: tmux 칸에서 AI CLI 찾기(GLM은 `opencode --standalone` + `OPENCODE_CONFIG_CONTENT`로 띄우고 세션 이름 `dugout-glm-…`으로 가린다), 화면(capture-pane), 보내기(paste-buffer + Enter), 선택 창 키, 띄우기(new-session -d). 테스트는 `DUGOUT_TMUX`로 가짜 tmux
 - `lib/orca.mjs`: Orca 채팅·터미널 목록과 답장(채팅 `orca agent send`, 터미널 `orca terminal send --enter`) / `lib/sessions.mjs`: `~/.claude/sessions`로 Claude Code 세션 상태·마지막 답
-- `lib/servers.mjs`: 레포의 개발 서버 찾기·켜기·끄기·로그. 떠 있는 것은 `lsof`로 포트를 연 프로세스의 작업 폴더를 보고 레포에 묶고(워크트리는 원래 레포로), 꺼진 것은 `package.json` 같은 파일로 켜는 명령을 짐작한다. 끌 때는 그 서버를 띄운 프로세스까지 올라가되 대화형 셸·AI·레포 밖·다른 서버도 띄운 프로세스에서 멈춘다. 누가 켰는지는 서버 프로세스에 남은 환경 변수(Claude 세션 ID, Orca·tmux 칸)로 알고 `sessionOfMark`(`lib/live.mjs`)가 열린 대화와 잇는다. 환경 변수에는 토큰도 있으니 필요한 값만 뽑고 화면으로 보내지 않는다. 로그는 출력이 파일로 가는 서버만 읽는다. 포트를 열지 않는 프로그램은 사용자가 [+]로 고른 `package.json` 스크립트만(`added.json`에 key로 저장) 실행 중인 명령과 폴더로 찾는다. 화면에서 명령을 받지 않는다. dugout이 켠 서버의 기록과 로그는 `~/.dugout/.servers/`. 테스트는 가짜 홈에서 진짜 서버를 켠다
+- `lib/servers.mjs`: 레포의 개발 서버 찾기·켜기·끄기·로그. 떠 있는 것은 `lsof`로 포트를 연 프로세스의 작업 폴더를 보고 레포에 묶고(워크트리는 원래 레포로), 꺼진 것은 `package.json` 같은 파일로 켜는 명령을 짐작한다. 끌 때는 그 서버를 띄운 프로세스까지 올라가되 대화형 셸·AI·레포 밖·다른 서버도 띄운 프로세스에서 멈춘다. 누가 켰는지는 서버 프로세스에 남은 환경 변수(Claude 세션 ID, Orca·tmux 칸)로 알고 `sessionOfMark`(`lib/live.mjs`)가 열린 대화와 잇는다. 환경 변수에는 토큰도 있으니 필요한 값만 뽑고 화면으로 보내지 않는다. 로그는 출력이 파일로 가는 서버만 읽는다. 포트를 열지 않는 프로그램은 사용자가 [+]로 고른 `package.json` 스크립트만(`added.json`에 key로 저장) 실행 중인 명령과 폴더로 찾는다. 자동으로 찾은 것 중 사용자가 뺀 것은 `hidden.json`에 둔다. 화면·백엔드는 `lib/server-role.mjs`가 명령과 켜는 파일을 읽어 규칙으로 정한다(AI를 부르지 않는다). 모르면 null로 두고 원래 이름을 보여 준다. 같은 폴더에서 화면과 백엔드가 따로 돌 수 있어서, 떠 있는 것과 짝지을 때도 이걸 본다. 화면에서 명령을 받지 않는다. dugout이 켠 서버의 기록과 로그는 `~/.dugout/.servers/`. 테스트는 가짜 홈에서 진짜 서버를 켠다
 - `lib/guard.mjs`: 웹 요청이 dugout 화면에서 온 것인지 확인한다(주소·보낸 화면). 모든 요청이 라우팅 전에 거친다
 - `lib/workspace.mjs`: 고른 파일만 복사해 놓고 하는 토론(`state.workspace`). 쓸 파일은 `planRoles`가 역할과 같이 고르고, 가져갈 파일은 의장이 끝낼 때 JSON `take`로 고른다. 옮기는 것은 AI가 아니라 `takeFiles`가 사용자가 누른 뒤에 한다. 끝나면 `state.cwd`가 원래 폴더로 돌아간다. 테스트는 `test/workspace.test.mjs`
 - `lib/worktree.mjs`: 작업 방의 워크트리(`task/<방 ID>`), 머지·버리기
+- `lib/queue.mjs`: 열린 세션에 보낼 말의 대기열(`~/.dugout/queue.json`). 일하는 중에 보낸 말을 들고 있다가, 대화 기록에 도구 결과가 새로 남으면(`lastStep`) 그 틈에 도중에 넣는다. 순서와 때(틈나면·다 끝나면·하나씩)는 사용자가 정한다. 권한을 묻는 중인 세션에는 스스로 보내지 않고(Enter가 승인이 된다), 보내다 실패한 말은 다시 보내지 않는다(이미 들어갔을 수 있다). 방의 대기열은 `inbox/`이고 `lib/room.mjs`의 `listInbox`·`takeInbox`·`moveInbox`로 다룬다
 - `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(`!알림 켜기`를 쓴 경우에만, Orca 채팅이 끝나고 10분 동안 이어서 시키거나 열어 보지 않으면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹(라이브러리는 프로젝트 끌기용 `ui/vendor/sortable.min.js` 하나. 세 칸: 왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화나 열린 세션의 답·화면. 라이트·다크 테마)
 - 데이터: `~/.dugout/<방 ID>/`. 환경 변수로 바꾼다: `DUGOUT_ROOT`(방 폴더), `DUGOUT_PROJECTS`(프로젝트를 찾을 폴더), `DUGOUT_CLAUDE_DIR`(`~/.claude`), `DUGOUT_ORCA`(orca 실행 파일), `DUGOUT_TMUX`(tmux 실행 파일), `DUGOUT_NOTIFY_WAIT`(Discord 채팅 알림을 기다리는 시간, 밀리초), `DUGOUT_HOSTS`(웹 UI를 열 수 있게 더 허용할 주소)
 
@@ -62,10 +63,10 @@
 4. `pnpm test`
 5. 화면 확인은 복사한 데이터로 임시 서버를 띄워서 한다. 끝나면 서버와, 테스트로 시작된 토론 프로세스를 끈다.
    ```bash
-   rsync -a --exclude .discord --exclude 'inbox/*' --exclude task.json ~/.dugout/ <scratchpad>/root/
+   rsync -a --exclude .discord --exclude 'inbox/*' --exclude task.json --exclude queue.json ~/.dugout/ <scratchpad>/root/
    DUGOUT_ROOT=<scratchpad>/root DUGOUT_ORCA=/nonexistent DUGOUT_TMUX=/nonexistent DUGOUT_CLAUDE_DIR=/nonexistent node ui/server.mjs --port 4790
    ```
-   `.discord`에는 봇 토큰이 있다. `inbox`와 `task.json`은 아직 처리 안 된 지시라서, 같이 복사하면 서버를 켜자마자 실제 프로젝트에서 AI가 돈다. 환경 변수 뒤의 셋을 빼면 열린 세션은 진짜가 뜨고, 거기서 답장하면 사용자의 실제 채팅에 들어간다. 복사한 방도 작업 폴더는 실제 프로젝트라서, 보내기·머지 시험은 버려도 되는 저장소로 만든 방에서만 한다.
+   `.discord`에는 봇 토큰이 있다. `queue.json`은 열린 세션에 보낼 말이라서 같이 복사하면 사용자의 실제 채팅에 두 번 들어간다. `inbox`와 `task.json`은 아직 처리 안 된 지시라서, 같이 복사하면 서버를 켜자마자 실제 프로젝트에서 AI가 돈다. 환경 변수 뒤의 셋을 빼면 열린 세션은 진짜가 뜨고, 거기서 답장하면 사용자의 실제 채팅에 들어간다. 복사한 방도 작업 폴더는 실제 프로젝트라서, 보내기·머지 시험은 버려도 되는 저장소로 만든 방에서만 한다.
    열린 세션에 보내는 시험은 테스트용 채팅을 띄워서 한다: `orca agent launch --agent claude --model haiku --surface chat --json`. 새 채팅은 말을 걸기 전에는 목록에 안 나오므로 첫 글은 `orca agent send orca_session_id:<sessionId> "…"`로 직접 보낸다. 끝나면 탭을 닫아 달라고 사용자에게 알린다.
    화면은 Impeccable로 찍고 검사한다(PATH에 없어서 전체 경로로): `~/.claude/skills/impeccable/scripts/impeccable shot <url>`(1440px, 390px), 같은 파일의 `detect --json ui/index.html`. `shot`은 같은 이름에 덮어쓰므로 여러 화면을 찍을 때는 `--out <폴더>`를 화면마다 다르게 준다.
 6. `TODO.md`에서 끝낸 줄을 지운다.
@@ -83,7 +84,7 @@
 - 같은 기능이 웹과 Discord에 따로 구현되지 않고 엔진을 거친다.
 - 답장하는 곳에는 그 AI의 마지막 답 전문이 같이 보여야 한다. 열린 세션은 사용자가 시킨 말과 답을 처음까지 다 볼 수 있어야 한다(`lib/transcript.mjs`). 볼 때는 원본을 한 쪽씩 읽는다. 지난 대화 저장(`lib/archive.mjs`)은 기본이 꺼짐이고, 꺼져 있으면 기록을 읽지 않는다. 지우기를 고치면 DB 파일에 글자가 남지 않는지 테스트로 확인한다.
 - 본 것으로 적는 건 탭이 보이고 창이 앞에 있을 때뿐이다(`ui/index.html`의 `look`). 서버가 답을 읽어 주는 것만으로 본 것이 되게 하지 않는다. PC에 띄워만 둔 대화 때문에 폰 배지가 안 뜨기 때문이다.
-- 왼쪽 색 점은 상태에만 쓰고, 종류는 아이콘으로 가린다(세션은 말풍선, 서버는 플러그). 빨간 배지는 어느 프로젝트에 안 본 답이 있는지 알릴 때만 쓴다.
+- 왼쪽 색 점은 상태에만 쓰고, 종류는 아이콘으로 가린다(세션은 말풍선, 서버는 플러그, 서버 줄 안에서는 백엔드가 서버·화면이 모니터). 빨간 배지는 어느 프로젝트에 안 본 답이 있는지 알릴 때만 쓴다.
 - 5초마다 다시 그려도 쓰던 글, 누르는 중인 버튼, 줄 위치가 바뀌지 않는다.
 - 데스크톱(1440px)과 폰(390px) 둘 다 확인한다. 확인 못 한 건 못 했다고 보고한다.
 
@@ -120,4 +121,5 @@
 - 사용자의 실제 채팅·터미널·Discord에 테스트 메시지 보내기 (테스트용 채팅을 따로 열어서 쓴다)
 - Discord 채널 만들기·바꾸기, 저장소·원격 브랜치 삭제, 원격 푸시, 외부 공개
 - 실제 프로젝트로 지시를 보내 보기
+- 웹에서 AI 하나와 하는 채팅(1:1 방, 열린 세션, 지난 대화)은 내 말이 오른쪽 말풍선, AI의 답이 왼쪽이다. AI의 답에는 말풍선을 씌우지 않는다. 코드와 표가 많아서 폭이 좁아지면 읽기 어렵다. 토론은 여럿이 말하므로 모두 왼쪽에 얼굴과 이름으로 둔다.
 - 웹 목록에서 채팅(하나와 하는 대화)과 토론은 얼굴 수로 구분한다: 채팅은 얼굴 하나, 토론은 겹친 얼굴과 이름표(`kindOf`). 이름표는 토론에만 붙인다. 다 붙이면 다시 똑같아 보인다. 프로젝트 화면은 채팅·토론·서버 칸으로 나눈다.
