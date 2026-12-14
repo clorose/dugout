@@ -729,6 +729,12 @@
   #hqView .cmd { flex:none; max-height:65%; overflow-y:auto; padding:12px 24px 16px; border-top:1px solid var(--line); } #hqView .cmd textarea { min-height:52px; }
   #cmdPlan:not(:empty) { margin-bottom:10px; } #cmdPlan .plan, #cmdPlan .res { margin-top:0; }
   .plan .to select { max-width:100%; height:28px; padding:0 6px; border:1px solid var(--line-2); border-radius:6px; background:var(--bg); color:var(--tx-2); font-size:12.5px; }
+  .plan select.how { margin-right:6px; } .plan select.how.on { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .job { margin:6px 0 4px; padding:10px 12px; border-radius:10px; background:var(--soft); font-size:14px; line-height:1.5; } .job.held { background:var(--amber-bg); } .job.failed { background:var(--red-bg); }
+  .job .jh { display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--tx-2); } .job .jh b, .job .jh span:not(.jt) { flex:none; } .job .jh b { color:var(--text); } .job .jt { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); } .job .jh .tm { margin-left:auto; color:var(--muted); white-space:nowrap; }
+  .job p { margin:4px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; } .job .jr { margin-top:8px; padding-top:8px; border-top:1px solid var(--line); color:var(--tx-2); } .job .ja { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; } .job .ja:empty { display:none; }
+  @media (max-width:720px) { .job .ja .btn { height:40px; padding:0 14px; } }
+
   @media (min-width:721px) { body[data-hq] #agentBack, body[data-hq] #back { display:grid; } }
   @media (max-width:720px) {
     #hqBack { display:grid; } #hqView > header { padding:0 12px 0 8px; gap:6px; } #hqBody { padding:4px 14px 20px; } #hqView .cmd { padding:10px 10px 12px; }
@@ -775,7 +781,7 @@
     <div id="hqBody"><div id="hqRows"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div></div>
     <form id="cmdForm" class="cmd">
       <div id="cmdPlan" aria-live="polite"></div>
-      <div class="composer"><textarea id="cmdIn" rows="2" placeholder="예: 1/ 커밋해 3/ 테스트 돌려" aria-label="번호로 여러 프로젝트에 한 번에 지시"></textarea>
+      <div class="composer"><textarea id="cmdIn" rows="2" placeholder="예: 1/ 커밋해 3/ 판단해서 답장해줘" aria-label="번호로 여러 프로젝트에 한 번에 지시"></textarea>
       <div class="bar"><span class="hint">번호나 이름으로 부르세요 · 보내기 전에 확인합니다</span><button type="submit" class="btn sm" id="cmdGo" disabled>나누기</button></div></div>
     </form>
   </section>
@@ -1454,17 +1460,29 @@ const hqRows = () => {
 };
 const syncSeats = () => { const busy = !!cmdIn.value.trim() || !!PLAN; if (busy && !SEATS) SEATS = new Map((DASHDATA?.hq ?? []).filter(r => r.n).map(r => [r.name, r.n])); else if (!busy && SEATS) { SEATS = null; renderHq(); } };
 const talkWord = t => t.status === 'blocked' ? ['허락 기다림', 'waiting'] : t.ask ? ['물어봄', 'waiting'] : t.status === 'merge' ? [`머지 대기 · 파일 ${t.files}`, 'merge'] : t.status === 'waiting' ? ['답함', ''] : t.status === 'working' ? ['일하는 중', 'working'] : ['', ''];
+// 지휘자가 맡은 일: 보는 중 → 보냄(보고) | 보류(사용자가 정함) | 못 함
+const WHO = { sonnet: 'Sonnet', opus: 'Opus', fable: 'Fable', haiku: 'Haiku', codex: 'Codex' };
+const commanderPref = () => { try { const v = localStorage.getItem('dugout:commander'); return WHO[v] ? v : 'sonnet'; } catch { return 'sonnet'; } };
+const JOBERR = new Map(); // 누른 버튼의 오류
+function jobCard(j, n) {
+  const word = { working: '대화를 읽고 판단하는 중', sent: !j.reply ? '답할 것이 없었음' : j.mine ? '내가 확인하고 보냄' : j.queued ? '답장을 대기열에 넣음' : '답장을 보냄', held: '보내지 않음 · 정해 주세요', failed: '답하지 못함' }[j.status];
+  const b = (op, t, c = 'ghost') => `<button type="button" class="btn ${c} sm" data-job="${esc(j.id)}" data-op="${op}">${t}</button>`;
+  return `<div class="job ${j.status}"><div class="jh"><b>지휘자 ${WHO[j.by] ?? ''}</b><span>${word}</span><span class="jt">${esc(j.target.title)}</span><span class="tm">${j.status === 'working' ? `${dur(j.at)}` : ago(j.at)}</span></div>
+    ${j.status === 'working' ? `<p>“${esc(j.ask)}”</p>` : `<p>${esc(j.report ?? '')}</p>`}${j.reply ? `<p class="jr">${j.status === 'held' ? '추천 답장' : '보낸 답장'}: ${esc(j.reply)}</p>` : ''}
+    ${JOBERR.has(j.id) ? `<p class="err-text" role="alert">${esc(JOBERR.get(j.id))}</p>` : ''}
+    <div class="ja">${j.status === 'working' ? '' : j.status === 'held' ? `${b('send', '이대로 보내기', '')}${n ? `<button type="button" class="btn ghost sm" data-n="${n}" data-draft="${esc(j.reply)}">고쳐서 보내기</button>` : ''}${b('drop', '버리기')}` : b('drop', '확인')}</div></div>`;
+}
 let briefing = false, briefErr = '', quietAll = false, hqHtml = '';
 function renderHq() {
-  const rows = hqRows(), live = rows.filter(r => r.talks.length), quiet = rows.filter(r => !r.talks.length);
+  const rows = hqRows(), jobs = DASHDATA?.jobs ?? [], jobsOf = r => jobs.filter(j => j.project === r.name), live = rows.filter(r => r.talks.length || jobsOf(r).length), quiet = rows.filter(r => !live.includes(r));
   const nn = live.filter(r => r.talks.some(needs)).length, nw = live.reduce((a, r) => a + r.talks.filter(t => t.status === 'working').length, 0);
   $('#hqSum').textContent = briefErr || [nn ? `손댈 프로젝트 ${nn}개` : '손댈 것 없음', nw ? `일하는 AI ${nw}개` : ''].filter(Boolean).join(' · ');
   $('#hqBrief').disabled = briefing || !live.some(r => r.talks.some(needs)); $('#hqBrief').textContent = briefing ? '정리하는 중…' : '브리핑';
   const talk = (t, r) => { const [word, cls] = talkWord(t), mine = r.target?.id === t.id;
     return `<button type="button" class="hqt ${t.status}" data-k="${t.kind}" data-go="${esc(t.id)}"><span class="a">${face(t.agents)}<span class="t">${esc(t.title)}</span>${word ? `<span class="pill-st ${cls}">${word}</span>` : ''}${t.kind === 'session' && !t.canReply ? '<span>보기만 · 여기서는 보낼 수 없음</span>' : ''}<span class="tm">${t.status === 'working' || !t.at ? '' : ago(t.at)}</span></span>${t.status === 'blocked' ? '<span class="b">허락을 기다리고 있습니다. 눌러서 확인하세요.</span>' : t.line ? `<span class="b">${esc(t.line)}</span>` : ''}</button>
-      ${t.draft && mine && r.n && needs(t) ? `<button type="button" class="hqd" data-n="${r.n}" data-draft="${esc(t.draft)}" title="입력칸에 넣습니다. 바로 보내지 않습니다">답장 초안: ${esc(t.draft)}</button>` : ''}`; };
+      ${t.draft && mine && r.n && needs(t) && !jobs.some(j => j.target.id === t.id) ? `<button type="button" class="hqd" data-n="${r.n}" data-draft="${esc(t.draft)}" title="입력칸에 넣습니다. 바로 보내지 않습니다">답장 초안: ${esc(t.draft)}</button>` : ''}`; };
   const plug = r => r.servers.length ? `<span class="sv" title="서버가 켜져 있음">${ICON.plug(true)}${r.servers.join(', ')}</span>` : '';
-  const html = (live.map(r => `<div class="hq">${r.n ? `<button type="button" class="no" data-n="${r.n}" aria-label="${r.n}번 ${esc(r.name)}에 지시 쓰기" title="이 번호로 지시 쓰기">${r.n}</button>` : '<span></span>'}<div><div class="hd">${r.name ? `<button type="button" data-hp="${esc(r.name)}" title="프로젝트 열기">${esc(r.name)}</button>${plug(r)}` : '<b>프로젝트 없음</b>'}</div>${r.talks.map(t => talk(t, r)).join('')}</div></div>`).join('')
+  const html = (live.map(r => `<div class="hq">${r.n ? `<button type="button" class="no" data-n="${r.n}" aria-label="${r.n}번 ${esc(r.name)}에 지시 쓰기" title="이 번호로 지시 쓰기">${r.n}</button>` : '<span></span>'}<div><div class="hd">${r.name ? `<button type="button" data-hp="${esc(r.name)}" title="프로젝트 열기">${esc(r.name)}</button>${plug(r)}` : '<b>프로젝트 없음</b>'}</div>${r.talks.map(t => talk(t, r)).join('')}${jobsOf(r).map(j => jobCard(j, r.n)).join('')}</div></div>`).join('')
       || '<div class="none"><b>손댈 것이 없습니다</b>AI가 답하거나 물어보면 여기에 올라옵니다. 아래 번호로 바로 일을 시킬 수 있습니다.</div>')
     + (quiet.length ? `<div class="hqq"><p>조용한 프로젝트 · 번호를 누르면 지시를 씁니다</p><div>${quiet.slice(0, quietAll ? 1e9 : 24).map(r => `<button type="button" data-n="${r.n}" title="${esc(r.name)}에 지시 쓰기"><b>${r.n}</b>${esc(r.name)}${r.servers.length ? ICON.plug(true) : ''}</button>`).join('')}${quiet.length > 24 && !quietAll ? `<button type="button" data-quiet>${quiet.length - 24}개 더 보기</button>` : ''}</div></div>` : '');
   if (html === hqHtml) return; // 그대로면 다시 그리지 않는다 (누르던 줄과 키보드 자리를 지킨다)
@@ -1474,6 +1492,7 @@ function renderHq() {
 }
 $('#hqRows').onclick = e => {
   const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.job) return jobAct(d.job, d.op, e.target.closest('button'));
   if (d.go) return d.k === 'room' ? open(d.go) : openAgent(d.go);
   if (d.hp) return pickFilter(null, d.hp);
   if ('quiet' in d) { quietAll = true; return renderHq(); }
@@ -1487,6 +1506,12 @@ async function runBrief() {
   briefing = false; briefErr = r.error ?? ''; await refresh();
 }
 $('#hqBrief').onclick = runBrief;
+async function jobAct(id, op, b) {
+  b.disabled = true;
+  const r = await (await fetch('/api/commander', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, op }) }).catch(() => new Response('x'))).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  if (r.error) JOBERR.set(id, r.error); else JOBERR.delete(id);
+  hqHtml = ''; await refresh();
+}
 
 // ---------- 지시: 나누기 → 확인 → 보내기. 번호로 쓰면 바로, 이름으로 쓰면 AI가 나눈다 ----------
 const cmdIn = $('#cmdIn');
@@ -1513,6 +1538,9 @@ function projectSelect(it, i) {
     + (cands.length ? `<optgroup label="${it.ambiguous ? '후보' : '최근 프로젝트'}">${cands.map(p => opt(p, p.path === it.path)).join('')}</optgroup><optgroup label="다른 프로젝트">${rest.map(p => opt(p, p.path === it.path)).join('')}</optgroup>` : rest.map(p => opt(p, p.path === it.path)).join(''))
     + '</select>';
 }
+// 그대로 전할지, 지휘자가 읽고 답할지
+const howSelect = (it, i) => `<select class="how ${it.by ? 'on' : ''}" data-how="${i}" aria-label="${esc(it.name)}에 보내는 방법"><option value="">쓴 말 그대로 전달</option><optgroup label="지휘자가 읽고 대신 답장">${Object.entries(WHO).map(([k, v]) => `<option value="${k}" ${it.by === k ? 'selected' : ''}>지휘자 ${v}</option>`).join('')}</optgroup></select>`;
+const noTalk = it => it.by && !['session', 'room'].includes(it.target?.kind);
 // 받을 대화 고르기: 열린 세션, 안 끝난 작업 방, 새 작업 채널
 const destWord = o => o.kind === 'session' ? `“${o.title}” 대화에${o.status === 'working' ? ' (일하는 중이라 대기열로)' : o.status === 'blocked' ? ' (허락을 기다리는 중이라 대기열로)' : ''}` : `#${o.title}에 이어서`;
 function destSelect(it, i) {
@@ -1523,14 +1551,14 @@ function destSelect(it, i) {
 function renderPlan() {
   syncSeats();
   if (!PLAN) return $('#cmdPlan').innerHTML = '';
-  const ok = PLAN.filter(it => !it.error && it.path);
+  const ok = PLAN.filter(it => !it.error && it.path && !noTalk(it));
   const to = (it, i) => it.error ? `<div class="to err">${esc(it.error)}</div>`
     : it.merge ? `<div class="to merge">→ #${esc(it.target.title)} 작업을 바로 머지합니다</div>`
-    : `<div class="to">${destSelect(it, i)}</div>`;
+    : `<div class="to">${howSelect(it, i)}${destSelect(it, i)}</div>${noTalk(it) ? '<div class="to err">읽을 대화가 없어서 맡길 수 없습니다. 그대로 전달하거나 대화를 골라 주세요.</div>' : ''}`;
   const alias = (it, i) => it.askAlias && it.path ? `<label class="to alias"><input type="checkbox" data-alias="${i}" ${it.remember ? 'checked' : ''}> 다음부터 "${esc(it.said)}"라고 하면 ${esc(it.name)}로 보내기</label>` : '';
   $('#cmdPlan').innerHTML = `<div class="plan">${PLAN.map((it, i) => `<div class="pi">${projectSelect(it, i)}
     <input data-i="${i}" value="${esc(it.text)}" ${it.merge && !it.error ? 'disabled' : ''} aria-label="${esc(it.name ?? '')}에 보낼 지시"><button type="button" class="rm" data-rm="${i}" aria-label="빼기">${X}</button>${to(it, i)}${alias(it, i)}</div>`).join('')}
-    <div class="pf"><span class="msg">${[[PLAN.filter(it => !it.path).length, n => `프로젝트를 골라야 하는 ${n}개가 있습니다`], [PLAN.filter(it => it.path && it.error).length, n => `보낼 수 없는 ${n}개는 빼고 보냅니다`]].filter(x => x[0]).map(([n, f]) => f(n)).join(' · ')}</span><button type="button" class="btn ghost sm" data-cancel>취소</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${ok.length}개 보내기</button></div></div>`;
+    <div class="pf"><span class="msg">${[[PLAN.filter(it => !it.path).length, n => `프로젝트를 골라야 하는 ${n}개가 있습니다`], [PLAN.filter(it => it.path && (it.error || noTalk(it))).length, n => `보낼 수 없는 ${n}개는 빼고 보냅니다`]].filter(x => x[0]).map(([n, f]) => f(n)).join(' · ')}</span><button type="button" class="btn ghost sm" data-cancel>취소</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${ok.length}개 보내기</button></div></div>`;
 }
 const syncCmd = () => { $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; syncSeats(); };
 cmdIn.oninput = syncCmd;
@@ -1545,14 +1573,15 @@ $('#cmdForm').onsubmit = async e => {
   const r = await (await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, rows }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
   $('#cmdGo').textContent = '나누기'; syncCmd();
   if (r.error) return $('#cmdPlan').innerHTML = `<div class="res"><div class="no">${esc(r.error)}</div></div>`;
-  PLAN = r.items; PROJECTS = r.projects ?? []; renderPlan();
+  PLAN = r.items.map(it => it.by === 'default' ? { ...it, by: commanderPref() } : it); PROJECTS = r.projects ?? []; renderPlan();
   $('#cmdPlan [data-send]:not(:disabled)')?.focus(); // 맞으면 Enter 한 번 더로 보낸다
 };
 $('#cmdPlan').oninput = e => { const i = e.target.dataset.i; if (i != null) PLAN[i].text = e.target.value; };
 $('#cmdPlan').onchange = e => {
   const d = e.target.dataset;
   if (d.proj != null) { pickProject(PLAN[d.proj], e.target.value); renderPlan(); }
-  else if (d.dest != null) { const it = PLAN[d.dest]; it.target = PROJECTS.find(p => p.path === it.path)?.options.find(o => o.id === e.target.value) ?? { kind: 'new' }; }
+  else if (d.dest != null) { const it = PLAN[d.dest]; it.target = PROJECTS.find(p => p.path === it.path)?.options.find(o => o.id === e.target.value) ?? { kind: 'new' }; renderPlan(); }
+  else if (d.how != null) { const v = e.target.value; PLAN[d.how].by = v || null; if (v) try { localStorage.setItem('dugout:commander', v); } catch {} renderPlan(); }
   else if (d.alias != null) PLAN[d.alias].remember = e.target.checked;
 };
 $('#cmdPlan').onclick = async e => {
@@ -1561,7 +1590,7 @@ $('#cmdPlan').onclick = async e => {
   if ('cancel' in t.dataset) { PLAN = null; return renderPlan(); }
   if ('open' in t.dataset) return t.dataset.k === 'session' ? openAgent(t.dataset.open) : open(t.dataset.open);
   if ('send' in t.dataset) {
-    const items = PLAN.filter(it => !it.error && it.path && it.text.trim());
+    const items = PLAN.filter(it => !it.error && it.path && it.text.trim() && !noTalk(it));
     t.disabled = true; t.textContent = '보내는 중…';
     // 기억하기로 한 별칭부터 저장한다 (실패해도 지시는 보낸다)
     for (const it of items.filter(it => it.askAlias && it.remember)) await fetch('/api/aliases', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ alias: it.said, path: it.path }) }).catch(() => {});

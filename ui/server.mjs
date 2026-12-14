@@ -21,6 +21,7 @@ import { planRoles, styleList, STYLES, DUTIES, cleanRole, kindOf } from '../lib/
 import { plan, dispatch } from '../lib/dispatch.mjs';
 import { briefing } from '../lib/briefing.mjs';
 import { headquarters } from '../lib/hq.mjs';
+import { jobs, approve, dismiss } from '../lib/commander.mjs';
 import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
@@ -177,7 +178,7 @@ async function handle(req, res) {
     const rooms = indexedRooms(), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
-    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, hq: headquarters({ rooms, sessions, servers, order }) });
+    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, hq: headquarters({ rooms, sessions, servers, order }), jobs: jobs() });
   }
   // 프로젝트 옮기기: 전체 순서가 아니라 "이것을 저것 앞으로"만 받는다 (PC와 폰이 서로의 순서를 덮어쓰지 않게)
   if (req.method === 'POST' && p === '/api/projects/move') {
@@ -253,6 +254,11 @@ async function handle(req, res) {
   // 브리핑: 안 본 답을 AI가 한 줄씩 정리해 저장한다. 지휘통제실이 그 줄을 보여 준다 (답이 바뀐 대화만 새로 정리한다)
   if (req.method === 'POST' && p === '/api/briefing') {
     try { const r = await briefing({ save: true }); return json(res, 200, { n: r.items.length, more: r.more }); } catch (e) { return json(res, 500, { error: e.message }); }
+  }
+  // 지휘자가 보류한 답장 보내기(send), 보고 치우기(drop)
+  if (req.method === 'POST' && p === '/api/commander') {
+    const b = await readBody(req);
+    try { return json(res, 200, b.op === 'send' ? await approve(String(b.id)) : dismiss(String(b.id))); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 프로젝트 별칭: 한 번에 지시에서 "뷰티 블로그"처럼 부르는 이름 (path 없이 보내면 지운다)
   if (req.method === 'GET' && p === '/api/aliases') return json(res, 200, loadAliases());
