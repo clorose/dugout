@@ -7,15 +7,9 @@ import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-cmd-'));
 Object.assign(process.env, { DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
-const { delegated, risky, assign, settled, jobs, approve, dismiss } = await import('../lib/commander.mjs');
+const { risky, assign, settled, jobs, approve, dismiss } = await import('../lib/commander.mjs');
 const { dispatch } = await import('../lib/dispatch.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
-
-test('맡기는 말과 그대로 전할 말', () => {
-  for (const t of ['대충 확인하고 거기에 맞춰서 답장해줘', '너가 판단하고 알아서 답장줘', '보고 답해', '확인하고 답변 좀 써줘']) assert.equal(delegated(t), 'default', t);
-  assert.equal(delegated('오푸스로 읽고 답장해줘'), 'opus'); assert.equal(delegated('codex가 보고 답해줘'), 'codex');
-  for (const t of ['커밋해', '테스트 돌려', '알아서 해', '응답 시간을 줄여', '내 질문에 답해줘', 'opus로 바꿔', '정답하고 비교해']) assert.equal(delegated(t), null, t);
-});
 
 test('되돌리기 어려운 일은 사용자가 직접 시켰을 때만 통과한다', () => {
   assert.deepEqual(risky('알아서 답장해줘', '다 했어. 어느 색이 좋아?', '파란색으로 해'), []);
@@ -35,11 +29,22 @@ const run = async (id, out, { reads = [talk()], ask = '알아서 답장해줘', 
 test('읽고, 대신 답하고, 보고한다', async () => {
   const { sent, asked, job } = await run('a', { hold: false, reply: '파란색으로 해', report: '색을 물어서 파란색으로 하라고 했어.' });
   assert.deepEqual(sent, ['[사용자가 맡긴 지휘자(Opus)의 답]\n파란색으로 해']);
-  assert.equal(asked[0][0], 'opus'); assert.match(asked[0][1], /<맡긴 말>\n알아서 답장해줘/); assert.equal(asked[0][2], tmp);
+  assert.equal(asked[0][0], 'opus'); assert.match(asked[0][1], /<사용자의 말>\n알아서 답장해줘/); assert.equal(asked[0][2], tmp);
   assert.deepEqual([job.status, job.report, job.mark], ['sent', '색을 물어서 파란색으로 하라고 했어.', undefined]);
   assert.equal(statSync(join(tmp, 'root', 'commander.json')).mode & 0o777, 0o600);
   assert.equal((await run('a', { hold: false, reply: '', report: '물은 게 없어.' })).sent.length, 0);
   assert.equal(jobs().filter(j => j.target.id === 'a').length, 1, '같은 대화의 보고는 하나만 남는다');
+});
+
+test('사용자의 말은 그대로 보내거나 정리해서 보낸다', async () => {
+  // 그대로: AI가 옮겨 적은 글이 아니라 사용자가 쓴 글이 나간다. 일하는 중이어도 대기열로 간다
+  const a = await run('s1', { how: 'asis', reply: '커밋하고 푸시해', report: 'r' }, { ask: '커밋해', reads: [talk({ busy: '일하는 중' })] });
+  assert.deepEqual(a.sent, ['커밋해']); assert.deepEqual([a.job.status, a.job.how], ['sent', 'asis']);
+  const p = await run('s2', { how: 'polish', hold: false, reply: '나는 초록색 쪽이야.', report: 'r' }, { ask: '음 초록이 나은듯 근데 잘 모르겠', by: 'sonnet' });
+  assert.deepEqual(p.sent, ['[사용자의 말을 지휘자(Sonnet)가 정리함]\n나는 초록색 쪽이야.']);
+  const x = await run('s3', { how: 'polish', hold: false, reply: '초록색으로 하고 배포해', report: 'r' }, { ask: '초록이 나은듯' });
+  assert.deepEqual([x.sent, x.job.status, x.job.risk], [[], 'held', ['배포']], '사용자가 말하지 않은 일을 보태면 보내지 않는다');
+  assert.equal((await run('s4', { how: '?', hold: true, reply: '응', report: 'r' })).job.status, 'held', '모르는 how는 지은 답으로 본다');
 });
 
 test('보내지 않는 때', async () => {
@@ -50,7 +55,7 @@ test('보내지 않는 때', async () => {
   assert.deepEqual((await st('h2', ok, { reads: [talk({ answer: '다 했어. 푸시할까?' })] })).risk, ['푸시']);
   assert.match((await st('h3', ok, { reads: [talk(), talk({ mark: 'x' })] })).report, /대화가 바뀌어서/);
   assert.equal((await st('h4', ok, { reads: [talk(), talk({ busy: '일하는 중' })] })).status, 'held');
-  const b = await run('h5', ok, { reads: [talk({ busy: '허락을 기다리는 중' })] }); assert.equal(b.job.status, 'failed'); assert.equal(b.asked.length, 0, 'AI를 부르지도 않는다');
+  assert.match((await st('h5', ok, { reads: [talk({ busy: '허락을 기다리는 중' })] })).report, /허락을 기다리는 중이라 보내지 않았어/);
   assert.equal((await st('h6', '모르겠어')).status, 'failed');
   assert.throws(() => assign({ project: 'a', target: { kind: 'new' }, ask: 'x', by: 'opus' }), /읽을 대화가 없어서/);
   assert.throws(() => assign({ project: 'a', target: { kind: 'session', id: 'z' }, ask: 'x', by: '--x' }), /모르는 지휘자/);
