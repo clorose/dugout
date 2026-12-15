@@ -1,5 +1,6 @@
 // Claude Code 어댑터: `claude -p` 헤드리스 모드. 세션은 --resume으로 이어간다.
 import { run } from './_spawn.mjs';
+import { readyUploads } from '../lib/uploads.mjs';
 
 // modelUsage는 세션 누적이라 이전 차례에 쓴 모델도 들어 있다. 이번 호출에서 쓴 모델에만 canonicalModel이 붙어 있어서
 // 그중 출력이 가장 많은 것(보조 모델 제외)을 이번 차례 모델로 본다.
@@ -27,7 +28,7 @@ export default {
   //   격리함: 이미 dugout 샌드박스 안이라 셸만 허용한다 (맥은 샌드박스 안에서 샌드박스를 또 켤 수 없다)
   // fork: 이어 가되 새 세션 ID로 (원래 세션에는 이번 대화가 붙지 않는다)
   async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs, write, fork }) {
-    const args = ['-p', '--output-format', 'json'];
+    const args = ['-p', '--output-format', 'json', '--add-dir', readyUploads()]; // 붙여넣은 이미지(lib/uploads.mjs)를 작업 폴더 밖에서도 읽게 한다
     if (sessionId) args.push('--resume', sessionId, ...(fork ? ['--fork-session'] : []));
     if (model) args.push('--model', model);
     // 토론에서는 읽기 도구만 준다 (다른 참가자들도 각 CLI의 읽기 전용 모드로 파일을 읽는다).

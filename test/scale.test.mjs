@@ -29,7 +29,7 @@ test(`방 ${N.toLocaleString()}개에서도 대시보드는 손댈 방만 읽는
   }
   for (const id of ['a', 'b', 'c']) {
     const dir = join(ROOT, id);
-    createRoom(dir, { cwd: dir, title: `새 방 ${id}` });
+    createRoom(dir, { cwd: dir, title: `새 방 ${id}`, mode: 'solo', with: 'claude' });
     appendHistory(dir, [], { kind: 'ai', id: 'claude', label: 'Claude', text: '새 답' });
   }
 

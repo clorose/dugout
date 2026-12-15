@@ -50,3 +50,12 @@ test('방은 읽었어도 AI가 마지막이면 입력 대기고, 회색을 달�
   const d = dashboard([roomInfo(id)], []);
   assert.deepEqual(d.waiting, []); assert.deepEqual(d.archived.map(x => x.id), [id]);
 });
+
+test('토론은 AI가 마지막에 말했어도 입력 대기가 아니다', () => {
+  const id = 'debate-a', dir = join(ROOT, id);
+  createRoom(dir, { cwd: dir, title: '토론', mode: 'debate', with: 'claude,codex' });
+  const h = []; appendHistory(dir, h, { kind: 'user', text: '어느 쪽이 나아?' }); appendHistory(dir, h, { kind: 'ai', id: 'claude', label: 'Claude', text: 'A가 나아.' });
+  const r = roomInfo(id);
+  assert.equal(r.status, 'done'); assert.equal(r.wait, false);
+  assert.deepEqual(dashboard([r], []).waiting, []);
+});

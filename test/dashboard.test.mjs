@@ -30,8 +30,8 @@ test('손댈 것만 나누고(읽었어도 AI가 마지막이면 입력 대기),
   const app = join(tmp, 'my-app');
   mkdirSync(app); writeFileSync(join(app, 'a.txt'), '1\n'); git(app, 'init', '-q'); git(app, 'add', '-A'); git(app, 'commit', '-qm', 'init');
 
-  room('w1', { title: '안 본 답', cwd: app }, [{ kind: 'user', text: '질문' }, { kind: 'ai', id: 'claude', label: 'Claude', text: '답\n둘째 줄' }]);
-  const seen = room('s1', { title: '읽은 방', cwd: app }, [{ kind: 'user', text: '질문' }, { kind: 'ai', id: 'claude', label: 'Claude', text: '답' }]);
+  room('w1', { title: '안 본 답', cwd: app, mode: 'solo', with: 'claude' }, [{ kind: 'user', text: '질문' }, { kind: 'ai', id: 'claude', label: 'Claude', text: '답\n둘째 줄' }]);
+  const seen = room('s1', { title: '읽은 방', cwd: app, mode: 'solo', with: 'claude' }, [{ kind: 'user', text: '질문' }, { kind: 'ai', id: 'claude', label: 'Claude', text: '답' }]);
   markSeen(seen);
   room('r1', { title: '내가 이어 말함', cwd: app }, [{ kind: 'ai', id: 'claude', label: 'Claude', text: '답' }, { kind: 'user', text: '다음' }]);
 

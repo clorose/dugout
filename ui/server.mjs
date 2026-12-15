@@ -33,6 +33,8 @@ import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
 import { projectOrder, moveProject } from '../lib/projects.mjs';
 import { setTag } from '../lib/tags.mjs';
+import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
+import { createHash } from 'node:crypto';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -43,6 +45,9 @@ mkdirSync(ROOT, { recursive: true });
 const safeId = id => /^[\p{L}\p{N}._-]+$/u.test(id) && !id.includes('..');
 const dirOf = id => join(ROOT, id);
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(body)); };
+// 화면 판: index.html이 바뀌면 열린 탭이 알아서 새로고침한다 (바뀐 시각이 다를 때만 다시 읽는다)
+let UI = { at: 0, v: '' };
+const uiVersion = () => { try { const f = join(here, 'index.html'), m = statSync(f).mtimeMs; if (m !== UI.at) UI = { at: m, v: createHash('sha1').update(readFileSync(f)).digest('hex').slice(0, 12) }; } catch {} return UI.v; };
 const readBody = req => new Promise(r => { let b = ''; req.on('data', d => b += d); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
 const publicState = st => st && ({ ...st, members: st.members.map(({ sessionId, ...m }) => m) });
 
@@ -179,7 +184,19 @@ async function handle(req, res) {
     const rooms = indexedRooms(), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
-    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, hq: headquarters({ rooms, sessions, servers, order }), jobs: jobs() });
+    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, hq: headquarters({ rooms, sessions, servers, order }), jobs: jobs(), ui: uiVersion() });
+  }
+  // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
+  if (req.method === 'POST' && p === '/api/upload') {
+    const chunks = []; let n = 0, over = false;
+    for await (const c of req) { n += c.length; if (n > MAX_UPLOAD) { over = true; break; } chunks.push(c); }
+    if (over) return json(res, 413, { error: '10MB보다 큰 그림은 붙일 수 없습니다.' });
+    try { return json(res, 200, { path: saveUpload(Buffer.concat(chunks), req.headers['content-type']) }); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'GET' && p.startsWith('/api/upload/')) {
+    const f = uploadPath(decodeURIComponent(p.slice(12))); if (!f) return json(res, 404, { error: '없는 그림입니다.' });
+    const type = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[f.split('.').pop()];
+    res.writeHead(200, { 'content-type': type, 'cache-control': 'max-age=86400', 'x-content-type-options': 'nosniff' }); return res.end(readFileSync(f));
   }
   // 태그 달기·떼기 (회색 = 보관). { id, color: 'red'… | null }
   if (req.method === 'POST' && p === '/api/tag') {
