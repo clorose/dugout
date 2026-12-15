@@ -32,6 +32,7 @@ import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } f
 import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
 import { projectOrder, moveProject } from '../lib/projects.mjs';
+import { setTag } from '../lib/tags.mjs';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -176,9 +177,14 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/api/dashboard') {
     const [sessions, servers] = await Promise.all([liveSessions(), allRunning()]);
     const rooms = indexedRooms(), d = dashboard(rooms, sessions);
-    const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
+    const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
     return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, hq: headquarters({ rooms, sessions, servers, order }), jobs: jobs() });
+  }
+  // 태그 달기·떼기 (회색 = 보관). { id, color: 'red'… | null }
+  if (req.method === 'POST' && p === '/api/tag') {
+    const b = await readBody(req);
+    try { setTag(String(b?.id ?? ''), b?.color ?? null); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 프로젝트 옮기기: 전체 순서가 아니라 "이것을 저것 앞으로"만 받는다 (PC와 폰이 서로의 순서를 덮어쓰지 않게)
   if (req.method === 'POST' && p === '/api/projects/move') {

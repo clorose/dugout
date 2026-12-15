@@ -28,9 +28,9 @@ test('번호는 프로젝트 순서의 자리고, 조용한 프로젝트가 있�
   assert.equal(rows[2].target.id, 'a2', '더 최근 대화가 있어도 묻고 있는 대화가 먼저다');
   assert.equal(rows[2].talks[0].line, 'SQLite로 할까?'); assert.equal(rows[2].talks[1].line, 'a1 답');
   assert.ok(rows[3].talks[0].ask, '허락을 기다리는 것도 나에게 묻는 것이다'); assert.deepEqual(rows[0].servers, [3000]);
-  // 읽은 지 하루가 지난 질문은 내려간다. 저장된 정리는 그 답일 때만 쓴다
+  // 읽었어도, 오래됐어도 입력 대기면 남는다 (보관은 서버가 빼서 준다). 저장된 정리는 그 답일 때만 쓴다
   const old = (o, lines) => situation({ rooms: [], sessions: [s('a', 'app', o)], order: ['app'], asks: new Map([['a 5', '할까?']]), lines, now })[0].talks;
-  assert.equal(old({ since: 5 }, {}).length, 0); assert.equal(old({ since: 5, unseen: true }, {}).length, 1);
+  assert.equal(old({ since: 5 }, {}).length, 1); assert.equal(old({ since: 5, archived: 'auto' }, {}).length, 0); assert.equal(old({ since: 5, unseen: true }, {}).length, 1);
   assert.equal(old({ since: 5, unseen: true }, { a: { at: 5, line: '정리', ask: false, draft: '응' } })[0].line, '정리');
   assert.equal(old({ since: 6, unseen: true }, { a: { at: 5, line: '정리' } })[0].line, 'a 답');
 });

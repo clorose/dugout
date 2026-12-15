@@ -15,6 +15,7 @@ const { ROOT, createRoom, appendHistory, loadHistory, loadState, saveState, mark
 const { makeWorktree } = await import('../lib/worktree.mjs');
 const { roomInfo } = await import('../lib/dashboard.mjs');
 const { briefing, reply, parseReplies, parseTime, isDue } = await import('../lib/briefing.mjs');
+const { setTag } = await import('../lib/tags.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const never = () => assert.fail('AI를 부르면 안 된다');
@@ -31,15 +32,15 @@ test('안 본 답이 없으면 AI를 부르지 않는다', async () => {
   assert.deepEqual(await briefing({ ai: never, sessions: [] }), { items: [], todos: [], more: 0 });
 });
 
-test('안 본 방과 세션만 모아, 물어보는 것부터 돌려준다', async () => {
+test('입력 대기인 방과 세션만 모아(보관한 것은 빼고), 물어보는 것부터 돌려준다', async () => {
   const app = join(tmp, 'app'), api = join(tmp, 'api');
   room('r1', app, '다 고쳤어.\n' + '가'.repeat(5000) + '\n끝에서 묻기');
-  markSeen(room('r2', api, '본 답'), Date.now() + 1000);
+  room('r2', api, '본 답'); setTag('r2', 'gray');
   writeFileSync(join(app, 'TODO.md'), '- 문서 쓰기');
   const s = (id, unseen, canReply = true) => ({ id, unseen, canReply, title: id, status: 'idle', since: 1, projectName: 'api', reply: { text: `${id} 답`, ts: 1 } });
   let asked = '';
   const ai = async p => { asked = p; return '```json\n' + JSON.stringify({ items: [{ n: 1, line: '고침', ask: false, draft: '머지해' }, { n: 2, line: 'DB를 물어봄', ask: true, draft: 'SQLite로 해' }], todos: [{ n: 1, line: '문서 쓰기' }] }) + '\n```'; };
-  const sessions = [s('cc:a', true, false), s('cc:b', false), { ...s('cc:c', true), reply: { text: 'c 답', ts: 0 } }];
+  const sessions = [s('cc:a', true, false), { ...s('cc:b', false), status: 'working' }, { ...s('cc:c', true), reply: { text: 'c 답', ts: 0 } }];
   const b = await briefing({ ai, sessions, todo: true });
   assert.deepEqual(b.items.map(x => [x.id, x.line, x.ask, x.draft]), [['cc:a', 'DB를 물어봄', true, ''], ['r1', '고침', false, '머지해'], ['cc:c', 'c 답', false, '']]);
   assert.match(asked, /끝에서 묻기/); assert.match(asked, /가운데 생략/); assert.doesNotMatch(asked, /본 답|cc:b/);
@@ -59,7 +60,7 @@ test('답장은 그 방·세션으로, "머지해"는 바로 머지', async () =
   const sent = [], opt = { send: (d, t) => sent.push([d, t]), sendSession: async (i, t) => sent.push([i, t]) };
   await reply({ kind: 'room', id: 'r1' }, ' 응 ', opt); await reply({ kind: 'session', id: 'tmux:%1' }, '고', opt);
   assert.deepEqual(sent, [[join(ROOT, 'r1'), '응'], ['tmux:%1', '고']]);
-  assert.notEqual(roomInfo('r1').status, 'waiting');
+  assert.equal(roomInfo('r1').unseen, false, '답하면 본 것이다');
   for (const id of ['../r1', '없음', '..']) await assert.rejects(reply({ kind: 'room', id }, '응', opt), /방이 없습니다/);
   await assert.rejects(reply({ kind: 'room', id: 'r1' }, ' ', opt), /보낼 글/);
 

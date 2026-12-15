@@ -26,7 +26,7 @@ function room(id, opts, events = []) {
 const ids = list => list.map(r => r.id);
 const old = id => { const t = (Date.now() - 8 * 864e5) / 1000; utimesSync(join(INDEX, id), t, t); };
 
-test('손댈 것만 나누고, 본 방과 답한 방은 최근으로', () => {
+test('손댈 것만 나누고(읽었어도 AI가 마지막이면 입력 대기), 내가 이어 말한 방은 최근으로', () => {
   const app = join(tmp, 'my-app');
   mkdirSync(app); writeFileSync(join(app, 'a.txt'), '1\n'); git(app, 'init', '-q'); git(app, 'add', '-A'); git(app, 'commit', '-qm', 'init');
 
@@ -46,13 +46,14 @@ test('손댈 것만 나누고, 본 방과 답한 방은 최근으로', () => {
   markSeen(t); // 봤어도 머지할 게 남았으면 머지 대기
 
   const d = dashboard();
-  assert.deepEqual(ids(d.waiting), ['w1']);
+  assert.deepEqual(ids(d.waiting).sort(), ['s1', 'w1']);
   assert.deepEqual(ids(d.working), ['k1']);
   assert.deepEqual(ids(d.merge), ['m1']);
-  assert.deepEqual(ids(d.recent).sort(), ['r1', 's1']);
+  assert.deepEqual(ids(d.recent), ['r1']);
 
-  assert.equal(d.waiting[0].projectName, 'my-app');
-  assert.deepEqual([d.waiting[0].reply.label, d.waiting[0].reply.text], ['Claude', '답']);
+  const w1 = d.waiting.find(r => r.id === 'w1');
+  assert.equal(w1.projectName, 'my-app'); assert.equal(w1.unseen, true); assert.equal(d.waiting.find(r => r.id === 's1').unseen, false);
+  assert.deepEqual([w1.reply.label, w1.reply.text], ['Claude', '답']);
   assert.deepEqual([d.working[0].speaking, d.working[0].reply.label, d.working[0].reply.text], ['Claude', '지시', '고쳐줘']);
   assert.equal(d.merge[0].files, 1);
   assert.equal(d.merge[0].unseen, false);
@@ -62,12 +63,12 @@ test('손댈 것만 나누고, 본 방과 답한 방은 최근으로', () => {
 });
 
 test('오래 조용한 표시는 지우되 손댈 것은 남긴다', () => {
-  for (const id of ['s1', 'm1', 'w1']) old(id);
+  for (const id of ['r1', 'm1', 'w1']) old(id);
   const d = dashboard();
-  assert.ok(!existsSync(join(INDEX, 's1')), '본 지 오래된 방은 표시를 지운다');
-  assert.ok(!ids(d.recent).includes('s1'));
+  assert.ok(!existsSync(join(INDEX, 'r1')), '손댈 것 없이 오래 조용한 방은 표시를 지운다');
+  assert.ok(!ids(d.recent).includes('r1'));
   assert.deepEqual(ids(d.merge), ['m1']);
-  assert.deepEqual(ids(d.waiting), ['w1']);
+  assert.ok(ids(d.waiting).includes('w1'));
   // 지운 방도 검색으로는 찾는다
-  assert.deepEqual(ids(searchRooms('읽은 방').rooms), ['s1']);
+  assert.deepEqual(ids(searchRooms('내가 이어 말함').rooms), ['r1']);
 });
