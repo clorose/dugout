@@ -22,7 +22,7 @@ test('되돌리기 어려운 일은 사용자가 직접 시켰을 때만 통과�
 const talk = (o = {}) => ({ turns: [{ role: 'user', text: '해 줘' }, { role: 'ai', text: '파란색과 초록색 중에 뭐로 할까?' }], answer: '파란색과 초록색 중에 뭐로 할까?', cwd: tmp, busy: null, mark: 'm', ...o });
 const run = async (id, out, { reads = [talk()], ask = '알아서 답장해줘', by = 'opus' } = {}) => {
   const sent = [], asked = []; let n = 0;
-  const j = assign({ project: 'app', target: { kind: 'session', id, title: '색' }, ask, by }, { ai: async (...a) => { asked.push(a); return typeof out === 'string' ? out : JSON.stringify(out); }, read: async () => reads[Math.min(n++, reads.length - 1)], send: async (t, x) => { sent.push(x); } });
+  const j = assign({ project: 'app', target: { kind: 'session', id, title: '색' }, ask, by }, { ai: async (...a) => { asked.push(a); return typeof out === 'string' || out.usage ? out : JSON.stringify(out); }, read: async () => reads[Math.min(n++, reads.length - 1)], send: async (t, x) => { sent.push(x); } });
   await settled(j.id); return { sent, asked, job: jobs().find(x => x.id === j.id) };
 };
 
@@ -30,7 +30,9 @@ test('읽고, 대신 답하고, 보고한다', async () => {
   const { sent, asked, job } = await run('a', { hold: false, reply: '파란색으로 해', report: '색을 물어서 파란색으로 하라고 했어.' });
   assert.deepEqual(sent, ['[사용자가 맡긴 지휘자(Opus)의 답]\n파란색으로 해']);
   assert.equal(asked[0][0], 'opus'); assert.match(asked[0][1], /<사용자의 말>\n알아서 답장해줘/); assert.equal(asked[0][2], tmp);
-  assert.deepEqual([job.status, job.report, job.mark], ['sent', '색을 물어서 파란색으로 하라고 했어.', undefined]);
+  assert.deepEqual([job.status, job.report, job.mark], ['sent', '색을 물어서 파란색으로 하라고 했어.', undefined]); assert.equal(typeof job.took, 'number');
+  const u = { model: 'claude-sonnet-5-5', input: 8000, cached: 0, output: 300 };
+  assert.deepEqual((await run('u', { text: JSON.stringify({ how: 'asis', report: 'r' }), usage: u }, { ask: '커밋해' })).job.usage, u, '쓴 토큰을 남긴다');
   assert.equal(statSync(join(tmp, 'root', 'commander.json')).mode & 0o777, 0o600);
   assert.equal((await run('a', { hold: false, reply: '', report: '물은 게 없어.' })).sent.length, 0);
   assert.equal(jobs().filter(j => j.target.id === 'a').length, 1, '같은 대화의 보고는 하나만 남는다');
