@@ -1199,7 +1199,7 @@ function sessionRow(x) {
     <div class="tt">${esc(x.title ?? '제목 없음')}</div>
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
 }
-const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : '터미널'))].join(' · ');
+const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'remote' ? x.host : '터미널'))].join(' · ');
 
 // 답 기다림 = 나한테 묻는 것: AI가 질문으로 끝낸 대화, 허락을 기다리는 세션, 머지 대기인 방 (읽었어도 남는다)
 // 안 읽음 = 그 밖에 안 본 답이 있는 방과 열린 세션. 둘은 겹치지 않는다 (안 읽은 질문은 답 기다림에만)
@@ -1844,7 +1844,7 @@ async function openAgent(id) {
   $('#agentTitle').textContent = x?.title ?? '제목 없음';
   $('#agentSub').textContent = [x?.projectName, x ? whereOf(x) : null, x?.status === 'working' ? '일하는 중' : x?.since ? ago(x.since) : null].filter(Boolean).join(' · ');
   const can = x?.canReply !== false;
-  $('#agentHint').textContent = !can ? '보기만 되는 세션입니다. tmux나 Orca 안에서 켜면 답장할 수 있어요.' : x?.status === 'working' ? (x.source === 'tmux' ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : 'Enter 보내기 · Shift+Enter 줄 바꿈';
+  $('#agentHint').textContent = !can ? x?.source === 'remote' ? `${x.host}에서 가져온 대화라 아직 보기만 됩니다.` : '보기만 되는 세션입니다. tmux나 Orca 안에서 켜면 답장할 수 있어요.' : x?.status === 'working' ? (x.source === 'tmux' ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : 'Enter 보내기 · Shift+Enter 줄 바꿈';
   $('#agentKeys').hidden = x?.source !== 'tmux';
   $('#agentActs').innerHTML = (x?.source === 'tmux' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">터미널에서 보기</button>` : '')
     + (x?.source === 'tmux' || (x?.source === 'orca' && x.kind === 'terminal') ? '<button type="button" class="btn ghost sm danger" data-close>세션 끝내기</button>' : x?.source === 'orca' ? '<small>끝내기는 Orca에서 우클릭</small>' : '');
