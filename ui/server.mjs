@@ -25,7 +25,7 @@ import { jobs, approve, dismiss } from '../lib/commander.mjs';
 import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
-import { say, sayNow, take, move, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
+import { say, sayNow, take, move, setGroup, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
 import { liveSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, markSessionSeen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
@@ -258,7 +258,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'seen') { markSessionSeen(id); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && act === 'message') { const r = await say(id, (await readBody(req)).text); markSessionSeen(id); return json(res, 200, { ...r, ...queueView(id) }); }
       // 기다리는 말: take = 꺼내기(고치기, 빼기), now = 지금 보내기, move = 순서, when = 언제 보낼지
-      if (req.method === 'POST' && act === 'queue') { const b = await readBody(req); let r = {}; if (b.op === 'now') await sayNow(id, b.item); else if (b.op === 'move') move(id, b.item, b.before); else if (b.op === 'when') setWhen(b.when); else if (b.op === 'take') r.text = take(id, b.item); return json(res, 200, { ...r, ...queueView(id) }); }
+      if (req.method === 'POST' && act === 'queue') { const b = await readBody(req); let r = {}; if (b.op === 'now') await sayNow(id, b.item); else if (b.op === 'move') move(id, b.item, b.before); else if (b.op === 'group') setGroup(id, b.item, b.g); else if (b.op === 'when') setWhen(b.when); else if (b.op === 'take') r.text = take(id, b.item); return json(res, 200, { ...r, ...queueView(id) }); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
       if (req.method === 'POST' && act === 'close') return json(res, 200, await closeSession(id));
     } catch (e) { return json(res, 400, { error: e.message }); }

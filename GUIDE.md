@@ -30,7 +30,7 @@
 - `lib/guard.mjs`: 웹 요청이 dugout 화면에서 온 것인지 확인한다(주소·보낸 화면). 모든 요청이 라우팅 전에 거친다
 - `lib/workspace.mjs`: 고른 파일만 복사해 놓고 하는 토론(`state.workspace`). 쓸 파일은 `planRoles`가 역할과 같이 고르고, 가져갈 파일은 의장이 끝낼 때 JSON `take`로 고른다. 옮기는 것은 AI가 아니라 `takeFiles`가 사용자가 누른 뒤에 한다. 끝나면 `state.cwd`가 원래 폴더로 돌아간다. 테스트는 `test/workspace.test.mjs`
 - `lib/worktree.mjs`: 작업 방의 워크트리(`task/<방 ID>`), 머지·버리기
-- `lib/queue.mjs`: 열린 세션에 보낼 말의 대기열(`~/.dugout/queue.json`). 일하는 중에 보낸 말을 들고 있다가, 대화 기록에 도구 결과가 새로 남으면(`lastStep`) 그 틈에 도중에 넣는다. 순서와 때(틈나면·다 끝나면·하나씩)는 사용자가 정한다. 권한을 묻는 중인 세션에는 스스로 보내지 않고(Enter가 승인이 된다), 보내다 실패한 말은 다시 보내지 않는다(이미 들어갔을 수 있다). 방의 대기열은 `inbox/`이고 `lib/room.mjs`의 `listInbox`·`takeInbox`·`moveInbox`로 다룬다
+- `lib/queue.mjs`: 열린 세션에 보낼 말의 대기열(`~/.dugout/queue.json`). 일하는 중에 보낸 말을 들고 있다가, 대화 기록에 도구 결과가 새로 남으면(`lastStep`) 그 틈에 도중에 넣는다. 말마다 번호(`g`)가 있어 같은 번호는 한꺼번에, 다음 번호는 앞 묶음이 끝난 뒤에 보낸다(`regroup`·`setGroup`·`move`). 1번 묶음의 때(틈나면·다 끝나면)는 사용자가 정한다. 권한을 묻는 중인 세션에는 스스로 보내지 않고(Enter가 승인이 된다), 보내다 실패한 말은 다시 보내지 않는다(이미 들어갔을 수 있다). 방의 대기열은 `inbox/`이고 `lib/room.mjs`의 `listInbox`·`takeInbox`·`moveInbox`로 다룬다
 - `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(`!알림 켜기`를 쓴 경우에만, Orca 채팅이 끝나고 10분 동안 이어서 시키거나 열어 보지 않으면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹(라이브러리는 프로젝트 끌기용 `ui/vendor/sortable.min.js` 하나. 세 칸: 왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화나 열린 세션의 답·화면. 라이트·다크 테마)
 - 데이터: `~/.dugout/<방 ID>/`. 환경 변수로 바꾼다: `DUGOUT_ROOT`(방 폴더), `DUGOUT_PROJECTS`(프로젝트를 찾을 폴더), `DUGOUT_CLAUDE_DIR`(`~/.claude`), `DUGOUT_ORCA`(orca 실행 파일), `DUGOUT_TMUX`(tmux 실행 파일), `DUGOUT_NOTIFY_WAIT`(Discord 채팅 알림을 기다리는 시간, 밀리초), `DUGOUT_HOSTS`(웹 UI를 열 수 있게 더 허용할 주소)
 

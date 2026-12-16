@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-q-')); process.env.DUGOUT_ROOT = join(tmp, 'root');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
-const { say, sayNow, take, queueOf, deliver, move, setWhen, passing } = await import('../lib/queue.mjs');
+const { say, sayNow, take, queueOf, deliver, move, setWhen, setGroup, regroup, passing } = await import('../lib/queue.mjs');
 const { waitingIn, lastStep } = await import('../lib/transcript.mjs');
 const { postToInbox, listInbox, takeInbox, moveInbox, drainInbox } = await import('../lib/room.mjs');
 // 세션 하나와 보낸 기록을 흉내 낸다
@@ -63,14 +63,22 @@ test('방에서 아직 안 읽은 말도 꺼낸다', () => {
   postToInbox(dir, '읽힌 말'); const [y] = listInbox(dir); drainInbox(dir); assert.throws(() => takeInbox(dir, y.id), /이미 AI에게/);
 });
 
-test('순서는 사용자가 정하고, 하나씩 보내기를 고르면 그 순서대로 하나씩 들어간다', async () => {
-  const f = fake('e'); for (const t of ['1', '2', '3']) await say('e', t, f.d);
-  const id = t => queueOf('e').find(x => x.text === t).id;
-  move('e', id('3'), id('1')); move('e', id('1'), null); assert.deepEqual(queueOf('e').map(x => x.text), ['3', '2', '1']);
-  assert.throws(() => move('e', 'zz'), /이미/);
-  setWhen('one');
-  for (let i = 0; i < 2; i++) { f.set('working'); await deliver(f.d); f.set('done'); await deliver(f.d); }
-  assert.deepEqual(f.sent, ['3', '2']); setWhen('gap');
+test('말마다 번호가 있고, 같은 번호는 한꺼번에, 다음 번호는 앞 묶음을 다 끝낸 뒤에 들어간다', async () => {
+  assert.deepEqual(regroup([{ g: 3 }, { g: 1 }, { g: 3 }, {}]).map(x => x.g), [1, 1, 2, 2]);
+  const f = fake('e'); for (const t of ['의견', '대답', '잡담']) await say('e', t, f.d);
+  const id = t => queueOf('e').find(x => x.text === t).id, view = () => queueOf('e').map(x => `${x.g}${x.text}`);
+  assert.deepEqual(view(), ['1의견', '1대답', '1잡담']);
+  setGroup('e', id('대답'), 2); assert.deepEqual(view(), ['1의견', '1잡담', '2대답'], '2번은 밑으로 간다');
+  setGroup('e', id('의견'), 9); assert.deepEqual(view(), ['1잡담', '2대답', '3의견'], '없는 번호는 맨 끝 다음 번호');
+  move('e', id('의견'), id('대답')); assert.deepEqual(view(), ['1잡담', '1의견', '2대답'], '끌어 놓으면 앞 말 번호를 따른다');
+  move('e', id('대답'), id('잡담')); assert.deepEqual(view(), ['1대답', '1잡담', '1의견'], '맨 위면 뒤 말 번호');
+  setGroup('e', id('의견'), 2); setGroup('e', id('잡담'), 3); assert.deepEqual(view(), ['1대답', '2의견', '3잡담']);
+  assert.throws(() => move('e', 'zz'), /이미/); assert.throws(() => setGroup('e', id('대답'), 0), /1 이상/);
+  setWhen('gap'); f.s.step = { at: Date.now() + 1000 }; await deliver(f.d); assert.deepEqual(f.sent, ['!대답'], '틈나면은 1번만');
+  f.s.step = { at: Date.now() + 2000 }; await deliver(f.d); assert.deepEqual(f.sent, ['!대답'], '1번을 끝내기 전에는 2번을 안 넣는다');
+  f.set('done'); await deliver(f.d); assert.deepEqual(f.sent, ['!대답', '의견']); assert.deepEqual(view(), ['1잡담']);
+  f.set('working'); await deliver(f.d); f.set('done'); await deliver(f.d); assert.deepEqual(f.sent, ['!대답', '의견', '잡담']);
+  assert.throws(() => setWhen('one'), /모르는/); delete f.s.step;
   const dir = join(tmp, 'root', 'room2'); mkdirSync(dir, { recursive: true }); for (const t of ['가', '나', '다']) { postToInbox(dir, t); await new Promise(r => setTimeout(r, 3)); }
   const l = listInbox(dir); moveInbox(dir, l[2].id, l[0].id); assert.deepEqual(drainInbox(dir), ['다', '가', '나']);
 });

@@ -657,6 +657,8 @@
   /* 기다리는 말: 입력칸 바로 위 */
   .queue { margin-bottom:8px; max-height:34vh; overflow:auto; border:1px solid var(--line); border-radius:10px; background:var(--soft); } .queue[hidden] { display:none; }
   .queue .qh { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:34px; padding:4px 6px 4px 12px; font-size:12px; color:var(--muted); } .queue .qi > small { font-size:12px; color:var(--muted); } .queue .seg { box-shadow:inset 0 0 0 1px var(--line); } .queue .seg button { padding:3px 10px; font-size:12px; } .queue .qg { margin-left:-8px; cursor:grab; touch-action:none; } .queue .qi { display:flex; align-items:center; gap:4px; padding:3px 6px 3px 12px; min-height:34px; } .queue .qi { border-top:1px solid var(--line); background:var(--soft); }
+  .queue .qn { flex:none; margin-right:6px; height:24px; padding:0 4px; border:0; border-radius:5px; background:var(--raise); box-shadow:inset 0 0 0 1px var(--line); color:var(--tx-2); font:600 12px/1 var(--sans); font-variant-numeric:tabular-nums; cursor:pointer; }
+  .queue .qi.gs { border-top-color:var(--line-2); box-shadow:inset 0 2px 0 var(--line-2); } /* 번호가 바뀌는 곳 */
   .queue .qt { flex:1; min-width:0; font-size:13.5px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; } .queue .qe { display:block; font-size:12px; color:var(--red); }
   .queue .qb { flex:none; width:28px; height:28px; display:grid; place-items:center; border-radius:6px; color:var(--muted); } .queue .qb:hover { background:var(--hover); color:var(--text); } .queue .qb svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .queue .btn { flex:none; } @media (pointer:coarse) { .queue .qb { width:40px; height:40px; } }
@@ -707,11 +709,10 @@
   #projects .fl > * { pointer-events:none; }
   #projects .sortable-ghost { opacity:.35; } .sortable-fallback { opacity:1 !important; background:var(--raise); box-shadow:0 6px 18px var(--shadow), inset 0 0 0 1px var(--line); }
   #projects + .nav { margin-top:1px; }
-  /* 프로젝트 줄 사이 구분선. 고른 줄과 그 아래 줄에는 긋지 않는다 (고른 줄 테두리와 겹친다) */
-  #projects .fl, #projMore .fl { position:relative; }
-  #projects .fl + .fl::before, #projMore .fl + .fl:not([data-morerepos])::before { content:''; position:absolute; left:8px; right:8px; top:0; height:1px; background:var(--line-2); }
-  #projects .fl[aria-current="true"]::before, #projects .fl[aria-current="true"] + .fl::before, #projects .fl:hover::before, #projects .fl:hover + .fl::before,
-  #projMore .fl[aria-current="true"]::before, #projMore .fl[aria-current="true"] + .fl::before, #projMore .fl:hover::before, #projMore .fl:hover + .fl::before { background:transparent; }
+  /* 프로젝트 줄 구분: 줄마다 옅은 바탕을 깔고 사이를 띄운다 */
+  #projects, #projMore { display:flex; flex-direction:column; gap:3px; }
+  #projects .fl, #projMore .fl[data-p], #projMore .fl.off { background:var(--hover); }
+  #projects .fl:hover, #projMore .fl[data-p]:hover { background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); }
   #projMore .fl.off { cursor:default; } #projMore .fl.off .tx { text-decoration:line-through; text-decoration-color:var(--muted); }
   .fl .back { margin-left:auto; flex:none; padding:2px 8px; border-radius:5px; font:500 12px/1.4 var(--sans); color:var(--tx-2); box-shadow:inset 0 0 0 1px var(--line); pointer-events:auto; } .fl .back:hover { color:var(--text); background:var(--soft); }
   .fl input.rn { flex:1; min-width:0; height:22px; padding:0 6px; border:0; border-radius:4px; background:var(--bg); color:var(--text); font:500 13px/1 var(--sans); box-shadow:inset 0 0 0 1px var(--accent); }
@@ -2088,11 +2089,13 @@ $('#agentActs').onclick = async e => {
 // ---------- 기다리는 말: AI가 일하는 동안 보낸 것. 연필은 입력칸으로 꺼내 고치고, ×는 뺀다 ----------
 // 순서는 왼쪽 손잡이를 끌거나 Alt+↑/↓로 정한다. 세션은 언제 보낼지도 고른다 (when이 null이면 고르는 칸이 없다)
 // mine = 고칠 수 있는 것 [{ id, text, err }], term = 터미널에서 직접 친 것 [글] (거기서 ↑로 고친다), sent = 보냈고 AI가 곧 읽을 것
-const WHENS = [['gap', '틈나면', 'AI가 하던 일 하나를 마치면 도중에 들어갑니다'], ['end', '다 끝나면', '일이 다 끝나면 한꺼번에 들어갑니다'], ['one', '하나씩', '일이 다 끝날 때마다 하나씩 들어갑니다']];
+const WHENS = [['gap', '틈나면', '1번 묶음: AI가 하던 일 하나를 마치면 도중에 들어갑니다'], ['end', '다 끝나면', '1번 묶음: 일이 다 끝나면 들어갑니다']];
 const qIcon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 function drawQueue(box, mine = [], term = [], when = null, sent = []) {
   if (box.dragging) return;
-  const row = x => `<div class="qi" data-q="${esc(x.id)}">${mine.length > 1 ? `<button type="button" class="qb qg" aria-label="순서 바꾸기. Alt와 위아래 화살표" title="끌어서 순서 바꾸기">${qIcon('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01')}</button>` : ''}<span class="qt">${x.err ? `<span class="qe">못 보냈습니다: ${esc(x.err)}</span>` : ''}${esc(x.text)}</span>${when ? `<button type="button" class="btn ghost sm" data-qop="now">${x.err ? '다시 보내기' : '지금 보내기'}</button>` : ''}<button type="button" class="qb" data-qop="edit" aria-label="고치기" title="고치기">${qIcon('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z')}</button><button type="button" class="qb" data-qop="drop" aria-label="빼기" title="빼기">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`;
+  // 열린 세션의 대기열은 말마다 번호가 있다. 같은 번호는 한꺼번에, 다음 번호는 앞 묶음을 다 끝낸 뒤에 (lib/queue.mjs)
+  const top = Math.max(0, ...mine.map(x => x.g ?? 1)), num = x => when ? `<select class="qn" data-qg aria-label="보낼 차례. 같은 번호는 한꺼번에 보냅니다" title="같은 번호는 한꺼번에, 다음 번호는 앞 묶음을 끝낸 뒤에 보냅니다">${Array.from({ length: top + 1 }, (_, i) => `<option value="${i + 1}" ${i + 1 === (x.g ?? 1) ? 'selected' : ''}>${i + 1}번</option>`).join('')}</select>` : '';
+  const row = x => `<div class="qi ${when && x.g > 1 && mine[mine.indexOf(x) - 1]?.g !== x.g ? 'gs' : ''}" data-q="${esc(x.id)}">${mine.length > 1 ? `<button type="button" class="qb qg" aria-label="순서 바꾸기. Alt와 위아래 화살표" title="끌어서 순서 바꾸기">${qIcon('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01')}</button>` : ''}${num(x)}<span class="qt">${x.err ? `<span class="qe">못 보냈습니다: ${esc(x.err)}</span>` : ''}${esc(x.text)}</span>${when ? `<button type="button" class="btn ghost sm" data-qop="now">${x.err ? '다시 보내기' : '지금 보내기'}</button>` : ''}<button type="button" class="qb" data-qop="edit" aria-label="고치기" title="고치기">${qIcon('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z')}</button><button type="button" class="qb" data-qop="drop" aria-label="빼기" title="빼기">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`;
   const how = when && mine.length ? `<span class="seg" role="group" aria-label="언제 보낼지">${WHENS.map(([k, t, tip]) => `<button type="button" class="${k === when ? 'on' : ''}" aria-pressed="${k === when}" title="${tip}" data-qwhen="${k}">${t}</button>`).join('')}</span>` : '', n = mine.length + term.length + sent.length;
   const html = !n ? '' : `<div class="qh"><span>대기 중 ${n}</span>${how}</div>${sent.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>보냄 · 곧 읽습니다</small></div>`).join('')}${term.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>터미널에서 보냄</small></div>`).join('')}${mine.map(row).join('')}`;
   if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
@@ -2110,6 +2113,7 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
     if (room) { if (r.queue) lastView.queue = r.queue; drawQueue(box, lastView.queue); } else { if (r.queue) drawQueue(box, r.queue, [], r.when); await loadAgent(id, true); }
   };
   const ids = () => [...box.querySelectorAll('[data-q]')].map(x => x.dataset.q);
+  box.addEventListener('change', e => { const s = e.target.closest('[data-qg]'); if (s) act({ op: 'group', item: s.closest('[data-q]').dataset.q, g: Number(s.value) }); });
   box.addEventListener('click', e => { const b = e.target.closest('[data-qop], [data-qwhen]'); if (!b) return; act(b.dataset.qwhen ? { op: 'when', when: b.dataset.qwhen } : { op: b.dataset.qop, item: b.closest('[data-q]').dataset.q }); });
   box.addEventListener('keydown', async e => {
     const q = e.target.closest('[data-q]')?.dataset.q; if (!q || !e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
