@@ -66,8 +66,10 @@ test('보내기는 붙여 넣기 + Enter, 키는 정해 둔 것만, 띄우기는
   await assert.rejects(startSession({ cli: 'cursor', cwd: '/tmp' }), /띄울 수 없는 CLI/);
   await startSession({ cli: 'opencode', cwd: '/tmp/p/x', text: '안녕' });
   const c = calls();
-  assert.deepEqual(c[0], ['load-buffer', '-b', 'dugout-send', '-', '첫 줄\n둘째 줄']);
-  assert.deepEqual(c[1], ['paste-buffer', '-p', '-d', '-b', 'dugout-send', '-t', '%2']);
+  const buf = c[0][2];
+  assert.match(buf, /^dugout-send-[0-9a-f]{12}$/); // 보낼 때마다 다른 버퍼 (동시에 보내도 섞이지 않게)
+  assert.deepEqual(c[0], ['load-buffer', '-b', buf, '-', '첫 줄\n둘째 줄']);
+  assert.deepEqual(c[1], ['paste-buffer', '-p', '-d', '-b', buf, '-t', '%2']);
   assert.deepEqual(c[2], ['send-keys', '-t', '%2', 'Enter']);
   assert.deepEqual(c[3], ['send-keys', '-t', '%1', 'Down']);
   const ns = c.find(x => x[0] === 'new-session');

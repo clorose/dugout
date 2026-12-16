@@ -21,6 +21,7 @@ export default {
     if (d.status && d.status !== 'SUCCESS') throw new Error(`agy 오류: ${d.status} ${String(d.response ?? '').slice(0, 300)}`);
     const u = d.usage ?? {};
     const usage = { model: model || null, input: u.input_tokens ?? 0, cached: u.cache_read_tokens ?? 0, output: (u.output_tokens ?? 0) + (u.thinking_tokens ?? 0) };
-    return { text: String(d.response ?? '').trim(), sessionId: d.conversation_id ?? sessionId, usage };
+    const text = String(d.response ?? '').trim();
+    return { text, sessionId: d.conversation_id ?? sessionId, usage, ...(!text && { raw: out.slice(0, 20000) }) }; // 빈 답이면 원래 출력도 넘긴다 (방 폴더에 남긴다)
   },
 };

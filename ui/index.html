@@ -709,10 +709,10 @@
   #projects .fl > * { pointer-events:none; }
   #projects .sortable-ghost { opacity:.35; } .sortable-fallback { opacity:1 !important; background:var(--raise); box-shadow:0 6px 18px var(--shadow), inset 0 0 0 1px var(--line); }
   #projects + .nav { margin-top:1px; }
-  /* 프로젝트 줄 구분: 줄마다 옅은 바탕을 깔고 사이를 띄운다 */
-  #projects, #projMore { display:flex; flex-direction:column; gap:3px; }
-  #projects .fl, #projMore .fl[data-p], #projMore .fl.off { background:var(--hover); }
-  #projects .fl:hover, #projMore .fl[data-p]:hover { background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); }
+  /* 프로젝트 줄 구분: 바탕이나 선 없이 줄을 높이고 사이를 띄운다 (바탕은 마우스를 올린 것처럼 보인다) */
+  #projects, #projMore { display:flex; flex-direction:column; gap:2px; }
+  #projects .fl, #projMore .fl[data-p], #projMore .fl.off { min-height:34px; }
+  #projects .fl .pj, #projMore .fl .pj { width:20px; height:20px; font-size:10.5px; }
   #projMore .fl.off { cursor:default; } #projMore .fl.off .tx { text-decoration:line-through; text-decoration-color:var(--muted); }
   .fl .back { margin-left:auto; flex:none; padding:2px 8px; border-radius:5px; font:500 12px/1.4 var(--sans); color:var(--tx-2); box-shadow:inset 0 0 0 1px var(--line); pointer-events:auto; } .fl .back:hover { color:var(--text); background:var(--soft); }
   .fl input.rn { flex:1; min-width:0; height:22px; padding:0 6px; border:0; border-radius:4px; background:var(--bg); color:var(--text); font:500 13px/1 var(--sans); box-shadow:inset 0 0 0 1px var(--accent); }
@@ -1275,7 +1275,8 @@ function dashRow(r) {
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
-const whereOf = x => x.source === 'tmux' ? `tmux · ${AGENT_LABEL[x.agent] ?? x.agent}`
+const whereOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orca' : AGENT_LABEL[x.agent] ?? x.agent}${x.canReply ? '' : ' · 보기만'}`
+  : x.source === 'tmux' || x.source === 'pty' ? `${x.source === 'pty' ? 'dugout' : 'tmux'} · ${AGENT_LABEL[x.agent] ?? x.agent}`
   : x.source === 'orca' ? `${x.kind === 'terminal' ? 'Orca 터미널' : 'Orca 채팅'}${x.branch && !['main', x.projectName].includes(x.branch) ? ` · ${x.branch}` : ''}`
   : `${x.where ?? '터미널'} · 보기만`;
 function sessionRow(x) {
@@ -1287,7 +1288,7 @@ function sessionRow(x) {
     <div class="tt">${tagDot(x)}${esc(x.title ?? '제목 없음')}</div>
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
 }
-const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'remote' ? x.host : '터미널'))].join(' · ');
+const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'dugout' : x.source === 'remote' || x.source === 'peer' ? x.host : '터미널'))].join(' · ');
 
 // 입력 대기 = AI가 답을 마치고 내 입력을 기다리는 것: 끝난 방, 쉬는 열린 세션(허락 대기 포함), 머지 대기인 방.
 //   읽었는지와 상관없다. 어디서 답하든(dugout·Orca·터미널) 답하면 일하는 중으로 간다. 보관한 것은 뺀다 (서버가 뺀 목록을 준다)
@@ -1503,7 +1504,7 @@ function renderDash() {
     : FILTER === 'archive' ? ARCH.on ? ['아직 저장한 대화가 없습니다', '1분마다 새로 한 말을 저장합니다.'] : ['저장한 대화가 없습니다', 'Claude Code는 오래 안 쓴 대화를 지웁니다. 저장을 켜면 시킨 말과 답을 남겨 두고 여기서 다시 볼 수 있습니다.']
     : FILTER === 'debates' ? ['아직 토론이 없습니다', '왼쪽 [새 채널]에서 주제를 쓰면 시작합니다. 토론 종류도 거기서 고릅니다.']
     : FILTER === 'working' ? ['일하는 AI가 없습니다', '채널이나 열린 세션에서 AI가 일하는 동안 여기에 나옵니다.']
-    : FILTER === 'agents' ? ['열린 세션이 없습니다', '새 채널에서 "터미널 세션"을 고르면 tmux로 띄울 수 있습니다. Orca나 터미널에서 켠 Claude Code도 여기에 보입니다.'] : FILTER === 'servers' ? ['켜진 서버가 없습니다', '서버는 왼쪽에서 레포를 골라 켭니다. 터미널이나 AI가 켠 서버도 여기에 나옵니다.'] : ['비어 있습니다', '지난 채널은 위에서 찾으세요.'];
+    : FILTER === 'agents' ? ['열린 세션이 없습니다', '새 채널에서 "터미널 세션"을 고르거나, 터미널에서 dugout run -- claude 로 켜면 여기서 보고 답장합니다. Orca나 그냥 터미널에서 켠 Claude Code도 보입니다.'] : FILTER === 'servers' ? ['켜진 서버가 없습니다', '서버는 왼쪽에서 레포를 골라 켭니다. 터미널이나 AI가 켠 서버도 여기에 나옵니다.'] : ['비어 있습니다', '지난 채널은 위에서 찾으세요.'];
   const list = $('#dashList'), top = $('#dashBody').scrollTop;
   const armed = list.querySelector('[data-archdel].armed'); if (armed && FILTER === 'archive') return; // 지우기를 확인하는 동안에는 다시 그리지 않는다
   if (FILTER === 'archive' && !PROJECT && !searchQ) html = archBar() + (html || `<div class="dempty"><div class="ico">${ICON.chat}</div><b>${empty[0]}</b>${empty[1]}</div>`);
@@ -1788,7 +1789,7 @@ async function refresh() {
   if (current) renderRoomActs();
   // 열어 둔 tmux 세션은 화면을 따라 그린다 (쓰던 답장은 그대로)
   if (currentAgent && !$('#agentView').hidden) {
-    if (currentAgent.startsWith('tmux:')) loadAgent(currentAgent, true);
+    if (/^(tmux|pty):|^p:[^:]+:(tmux|pty):/.test(currentAgent)) loadAgent(currentAgent, true);
     else { const x = DASHDATA?.sessions?.find(x => x.id === currentAgent); if (x && (x.status === 'working' || timeOf(x) !== agentAt || !$('#agentQ').hidden)) { agentAt = timeOf(x); loadAgent(currentAgent, true); } } // 일하는 중이거나 새 답이 오면 이어서 보여 준다
   }
 }
@@ -1934,10 +1935,10 @@ async function openAgent(id) {
   $('#agentTitle').textContent = x?.title ?? '제목 없음';
   $('#agentSub').textContent = [x?.projectName, x ? whereOf(x) : null, x?.status === 'working' ? '일하는 중' : x?.since ? ago(x.since) : null].filter(Boolean).join(' · ');
   const can = x?.canReply !== false;
-  $('#agentHint').textContent = !can ? x?.source === 'remote' ? `${x.host}에서 가져온 대화라 아직 보기만 됩니다.` : '보기만 되는 세션입니다. tmux나 Orca 안에서 켜면 답장할 수 있어요.' : x?.status === 'working' ? (x.source === 'tmux' ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : 'Enter 보내기 · Shift+Enter 줄 바꿈';
-  $('#agentKeys').hidden = x?.source !== 'tmux';
-  $('#agentActs').innerHTML = (x?.source === 'tmux' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">터미널에서 보기</button>` : '')
-    + (x?.source === 'tmux' || (x?.source === 'orca' && x.kind === 'terminal') ? '<button type="button" class="btn ghost sm danger" data-close>세션 끝내기</button>' : x?.source === 'orca' ? '<small>끝내기는 Orca에서 우클릭</small>' : '');
+  $('#agentHint').textContent = !can ? x?.source === 'remote' ? `${x.host}에서 가져온 대화라 아직 보기만 됩니다.` : '보기만 되는 세션입니다. 터미널에서 dugout run -- claude 로 켜면 답장할 수 있어요.' : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : 'Enter 보내기 · Shift+Enter 줄 바꿈';
+  $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source);
+  $('#agentActs').innerHTML = (x?.source === 'tmux' || x?.source === 'pty' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">터미널에서 보기</button>` : '')
+    + (x?.source === 'tmux' || x?.source === 'pty' || (x?.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x?.source === 'orca' && x.kind === 'terminal') ? '<button type="button" class="btn ghost sm danger" data-close>세션 끝내기</button>' : x?.source === 'orca' ? '<small>끝내기는 Orca에서 우클릭</small>' : '');
   $('#agentErr').textContent = '';
   const ta = $('#agentIn'); ta.value = AGENT_DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? '답장 · Enter로 보내기' : '보기만 됩니다'; syncAgent();
   drawQueue($('#agentQ'));
@@ -2468,7 +2469,7 @@ const adLabel = cli => ADAPTERS.find(a => a.id === cli)?.label ?? cli;
 const seatName = i => { const same = seats.filter(x => x.cli === seats[i].cli); return adLabel(seats[i].cli) + (same.length > 1 ? ` ${same.indexOf(seats[i]) + 1}` : ''); };
 const modelLabel = x => x.model ? (MODELS_READY[x.cli]?.find(m => m.id === x.model)?.name ?? x.model) : (ADAPTERS.find(a => a.id === x.cli)?.model ?? '기본 모델');
 function showNew(on) { if (on) showPane('newView'); }
-// live = 터미널 세션: tmux로 대화형 CLI를 띄운다 (토론·작업 방이 아니라 열린 세션에 들어간다)
+// live = 터미널 세션: dugout이 연 터미널(없으면 tmux)에서 대화형 CLI를 띄운다 (토론·작업 방이 아니라 열린 세션에 들어간다)
 let LIVE = { tmux: false, clis: [] };
 const solo1 = () => mode === 'solo' || mode === 'live';
 function setMode(m) {
@@ -2498,12 +2499,12 @@ function renderSeats() {
   const solo = solo1(), live = mode === 'live';
   const liveCli = LIVE.clis.find(c => c.id === seats[0]?.cli);
   $('#newHead').textContent = live ? `${liveCli?.label ?? seats[0]?.cli} 세션을 띄웁니다` : solo ? `${seatName(0)}에게 무엇을 시킬까요?` : '무엇을 토론할까요?';
-  $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" ${solo ? '' : `data-seat="${i}"`} data-menu="seat${i}">${solo ? '' : `<span class="ord">${i + 1}</span>`}${av(x.cli, seatName(i))}<span><b>${esc(live ? (liveCli?.label ?? x.cli) : seatName(i))}</b><small>${esc(live ? 'tmux · 대화형' : modelLabel(x))}</small></span>${ICON_DOWN}</button>${openMenu === `seat${i}` ? seatMenu(i) : ''}</span>`).join('')
+  $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" ${solo ? '' : `data-seat="${i}"`} data-menu="seat${i}">${solo ? '' : `<span class="ord">${i + 1}</span>`}${av(x.cli, seatName(i))}<span><b>${esc(live ? (liveCli?.label ?? x.cli) : seatName(i))}</b><small>${esc(live ? '대화형' : modelLabel(x))}</small></span>${ICON_DOWN}</button>${openMenu === `seat${i}` ? seatMenu(i) : ''}</span>`).join('')
     + `<span class="schip-wrap"><button type="button" class="schip add-chip ${openMenu === 'add' ? 'on' : ''}" data-menu="add">${solo ? '바꾸기' : '+ 참가자'}</button>${openMenu === 'add' ? addMenu() : ''}</span>`
     // 의장: 토론하지 않고 진행만 한다. 참가자와 같은 AI여도 세션이 따로다
     + (mode === 'debate' ? `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="의장은 토론하지 않고 진행만 합니다: 다음 발언자, 논점 경고, 끝낼 때와 결론">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>의장</b><small>${chair ? esc(ADAPTERS.find(a => a.id === chair)?.label ?? chair) : '없음 · 찬반 투표'}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>` : '');
   $('#modeSeg').innerHTML = [['debate', '토론'], ['solo', '1:1 작업'], ...(LIVE.tmux && LIVE.clis.length ? [['live', '터미널 세션']] : [])].map(([v, t]) => `<button type="button" data-mode="${v}" class="${mode === v ? 'on' : ''}">${t}</button>`).join('');
-  $('#whoNote').textContent = live ? (cwdValue ? `${cwdValue} 에서 tmux 세션으로 띄웁니다. 열린 세션 목록에 올라오고, 거기서 보고 답장합니다.${$('#newForm').text.value.trim() && !liveCli?.firstArg ? ' 이 CLI는 첫 메시지를 받지 않아서, 띄운 뒤 답장으로 보내세요.' : ''}` : '작업 폴더를 골라야 합니다.')
+  $('#whoNote').textContent = live ? (cwdValue ? `${cwdValue} 에서 터미널 세션으로 띄웁니다. 열린 세션 목록에 올라오고, 거기서 보고 답장합니다.${$('#newForm').text.value.trim() && !liveCli?.firstArg ? ' 이 CLI는 첫 메시지를 받지 않아서, 띄운 뒤 답장으로 보내세요.' : ''}` : '작업 폴더를 골라야 합니다.')
     : solo ? (cwdValue ? `1:1 작업: ${cwdValue} 의 파일을 고칩니다.` : '1:1 작업은 작업 폴더를 골라야 합니다.')
     : seats.length < 2 ? '토론은 둘 이상 있어야 합니다.' : orderNote() ? `말하는 순서: ${orderNote()} → 결론` : `말하는 순서: ${seats.map((_, i) => seatName(i)).join(' → ')} · 칩을 끌어서 바꿉니다${chair ? ' · 의장이 순서를 바꾸고 끝낼 때를 정합니다' : ''}`;
   const text = $('#newForm').text.value.trim();

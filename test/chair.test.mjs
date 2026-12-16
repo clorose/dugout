@@ -20,7 +20,10 @@ if (p.includes('[진행 요청] 다음 진행') || p.includes('반드시 end를'
   reply = '\\u0060\\u0060\\u0060json\\n' + JSON.stringify(a) + '\\n\\u0060\\u0060\\u0060';
 } else {
   fs.appendFileSync(path.join(dir, name + '.txt'), p + '\\n=====\\n');
-  reply = name + '의 의견';
+  // EMPTY에 이름이 있으면 그 참가자는 처음 한 번 빈 답을 낸다. 다시 물으면(빈 답 안내) 답한다. EMPTY_ALWAYS면 계속 빈 답
+  const e = path.join(dir, 'empty-' + name);
+  if (process.env.EMPTY === name && (process.env.EMPTY_ALWAYS || !fs.existsSync(e))) { fs.writeFileSync(e, '1'); reply = ''; }
+  else reply = p.includes('답 글이 비어 있었습니다') ? name + '의 다시 쓴 의견' : name + '의 의견';
 }
 if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's-' + name, usage: {} }));
 else {
@@ -30,11 +33,11 @@ else {
 }
 `;
 
-function setup(chairAnswers) {
+function setup(chairAnswers, more = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'dugout-chair-')), bin = join(tmp, 'bin'), root = join(tmp, 'rooms'), log = join(tmp, 'log'), cwd = join(tmp, 'work');
   for (const d of [bin, root, log, cwd]) mkdirSync(d, { recursive: true });
   for (const n of ['claude', 'codex']) writeFileSync(join(bin, n), FAKE, { mode: 0o755 });
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, DUGOUT_ROOT: root, LOG: log, CHAIR: JSON.stringify(chairAnswers) };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, DUGOUT_ROOT: root, LOG: log, CHAIR: JSON.stringify(chairAnswers), ...more };
   const run = (...args) => new Promise((res, rej) => spawn(process.execPath, [DEBATE, ...args, '--cwd', cwd], { env, stdio: 'ignore' }).on('exit', c => c ? rej(new Error(`exit ${c}`)) : res()));
   const room = () => join(root, readdirSync(root).find(f => !f.startsWith('.')));
   const history = () => readFileSync(join(room(), 'history.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
@@ -86,4 +89,21 @@ test('의장 없는 방은 예전처럼 찬반 규칙을 받는다', { timeout: 
   assert.match(s.read('claude.txt'), /"proposal": null, "vote": null/);
   assert.equal(s.state().chair, null);
   assert.ok(!s.history().some(e => e.kind === 'chair'));
+});
+
+test('답이 비면(Claude) 같은 세션에 한 번 더 묻고, 그래도 비면 건너뛴다', { timeout: 30000 }, async t => {
+  const s = setup([{ next: 'Codex' }, { end: true, conclusion: '끝' }], { EMPTY: 'claude' });
+  t.after(() => rmSync(s.tmp, { recursive: true, force: true }));
+  await s.run('주제', '--with', 'claude,codex', '--chair', 'claude');
+  const h = s.history(), c = h.find(e => e.kind === 'ai' && e.id === 'claude');
+  assert.equal(c.text, 'claude의 다시 쓴 의견');
+  assert.ok(!h.some(e => /비어 있어/.test(e.text ?? '')));
+  assert.match(s.read('claude.txt'), /답 글이 비어 있었습니다/);
+
+  const z = setup([{ next: 'Codex' }, { end: true, conclusion: '끝' }], { EMPTY: 'claude', EMPTY_ALWAYS: '1' });
+  t.after(() => rmSync(z.tmp, { recursive: true, force: true }));
+  await z.run('주제', '--with', 'claude,codex', '--chair', 'claude');
+  const skips = z.history().filter(e => e.kind === 'system' && /Claude 님의 응답이 비어 있어/.test(e.text)).length;
+  assert.ok(skips > 0);
+  assert.equal(z.read('claude.txt').split('답 글이 비어 있었습니다').length - 1, skips, '차례마다 다시 묻는 건 한 번뿐');
 });

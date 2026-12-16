@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// dugout 웹 UI 서버. 의존성 없음.
+// dugout 웹 UI 서버.
 //   node --watch ui/server.mjs [--port 4747]   (--watch: 서버 코드가 바뀌면 자동 재시작)
 // 방 폴더(~/.dugout)를 읽어 목록을 보여주고, 메시지가 오면 토론 프로세스(debate.mjs --room)를 띄우며,
 // 방의 변화를 SSE로 브라우저에 밀어준다. 대기 중인 방은 파일일 뿐이라 자원을 쓰지 않는다.
@@ -30,6 +30,8 @@ import { liveSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSessio
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
+import { hasPty, startPtySession } from '../lib/pty.mjs';
+import { watchPeer } from '../lib/peer-server.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved } from '../lib/projects.mjs';
 import { setTag, setTagName, loadTags } from '../lib/tags.mjs';
@@ -235,15 +237,15 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopServer(name, (await readBody(req)).id));
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
-  // 대화형 세션 띄우기 (tmux). 띄울 수 있는 CLI 목록은 설치된 것만
+  // 대화형 세션 띄우기: dugout이 직접 터미널을 연다 (lib/pty.mjs). node-pty를 못 읽는 기기면 tmux로. 띄울 수 있는 CLI 목록은 설치된 것만
   if (req.method === 'GET' && p === '/api/sessions/clis') {
-    if (!await hasTmux()) return json(res, 200, { tmux: false, clis: [] });
+    if (!hasPty() && !await hasTmux()) return json(res, 200, { tmux: false, clis: [] });
     const clis = await Promise.all(Object.entries(CLIS).map(async ([id, c]) => (await onPath(c.cmd[0])) ? { id, label: c.label, firstArg: c.firstArg } : null));
     return json(res, 200, { tmux: true, clis: clis.filter(Boolean) });
   }
   if (req.method === 'POST' && p === '/api/sessions') {
     const b = await readBody(req);
-    try { return json(res, 201, await startSession({ cli: b.cli, cwd: checkCwd(b.cwd ?? ''), text: b.text })); } catch (e) { return json(res, 400, { error: e.message }); }
+    try { const o = { cli: b.cli, cwd: checkCwd(b.cwd ?? ''), text: b.text }; return json(res, 201, hasPty() ? await startPtySession(o) : await startSession(o)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 세션 하나: 대화 마지막 쪽(GET), 그 앞 대화(history?key=&before=), 답장(message), 선택 창 키(keys, tmux만), 끝내기(close, tmux와 Orca 터미널)
   const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|queue|keys|close|seen|history))?$/);
@@ -488,3 +490,5 @@ async function handle(req, res) {
 }
 
 server.listen(PORT, '127.0.0.1', () => console.log(`dugout UI: http://localhost:${PORT}`));
+// 덕아웃끼리 통신: dugout pair로 켠 기기에서만 Tailscale 주소로 듣는다 (lib/peer-server.mjs). 기본은 꺼짐
+watchPeer();

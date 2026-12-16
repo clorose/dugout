@@ -9,5 +9,6 @@
   "peerDependencies": { "pg": "^8" },
   "peerDependenciesMeta": { "pg": { "optional": true } },
   "packageManager": "pnpm@12.23.0",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": { "@xterm/headless": "^6.0.0", "node-pty": "1.2.0-beta.19" }
 }

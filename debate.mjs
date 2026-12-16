@@ -75,6 +75,8 @@ function usage() {
   dugout "메시지" [옵션]           새 방을 만들고 메시지로 토론 시작
   dugout --room ID ["메시지"]      기존 방에 이어서 말하기
   dugout --room ID --take          토론에서 고른 파일을 원래 폴더로 옮기기 (버리려면 --discard)
+  dugout run [--] claude [인자…]   이 폴더에서 AI를 띄우고 이 터미널에 붙이기. 웹에서 보고 답장할 수 있다 (dugout run --help)
+  dugout pair / join <코드>        다른 기기의 dugout과 짝 짓기. 그쪽 세션을 이쪽 웹에서 보고 답장한다 (dugout pair --help)
 
 새 방 옵션:
   --with a,b         참가자 (기본 claude,codex). 모델 지정: claude:opus,codex:gpt-5.1. 같은 CLI를 여러 번 넣어도 된다 (claude:opus,claude:sonnet)
@@ -154,6 +156,10 @@ const COMPACT_RULES = `- 압축 모드입니다. 토론 본문은 사람이 아�
   - 한 줄에 하나씩: "pos:" 입장, "why:" 근거, "re <참가자>:" 반박·동의, "q <참가자>:" 질문, "src:" 확인한 파일 경로.
   - 120단어 이내. 새 정보가 없으면 "no new info"만 쓰세요.
 - 단, JSON의 proposal 문안은 사용자가 읽는 결론입니다. 사용자 메시지가 쓰인 언어로, 압축하지 말고 온전한 문장으로 쓰세요.`;
+
+// ---------- dugout run / attach / ls: dugout이 연 터미널 (lib/pty-cli.mjs) ----------
+if (['run', 'attach', 'ls'].includes(process.argv[2])) process.exit(await (await import('./lib/pty-cli.mjs')).ptyCli(process.argv.slice(2)));
+if (['pair', 'join', 'peers', 'unpair'].includes(process.argv[2])) process.exit(await (await import('./lib/peer-cli.mjs')).peerCli(process.argv.slice(2)));
 
 // ---------- 방 준비 ----------
 const o = parseArgs(process.argv.slice(2));
@@ -352,8 +358,9 @@ const where = me => {
 // (CLI가 오래된 세션을 정리하면 이어가기가 계속 실패해서 방이 고장 난다). 시간 초과는 이미 오래 기다렸으니 다시 부르지 않는다.
 const RETRY_WAIT = [10, 30]; // 초
 const sleep = async ms => { for (const end = Date.now() + ms; Date.now() < end && !aborted;) await new Promise(r => setTimeout(r, 300)); };
-async function speak(me, others) {
-  let prompt = await buildPrompt(me, others);
+// again = 같은 세션에 다시 물을 글 (빈 답을 다시 받을 때). 없으면 평소처럼 대화를 모아 묻는다
+async function speak(me, others, again = null) {
+  let prompt = again ?? await buildPrompt(me, others);
   for (let attempt = 0; ; attempt++) {
     if (aborted) throw new Error('중단됨');
     state.speaking = me.id; save();
@@ -389,12 +396,20 @@ const chairBriefing = () => `당신은 이 대화방의 "의장"입니다. 참�
 \`\`\`
 - warn: 방금 발언이 가장 최근 [사용자] 메시지의 논점에서 벗어났거나 근거 없이 같은 말을 되풀이하면, 누구에게 무엇으로 돌아가라는 경고 한두 문장. 괜찮으면 null. 사소한 것까지 경고하지 마세요.
 - next: 다음에 말할 참가자 이름. 방금 반박·질문을 받은 사람이나 아직 말하지 않은 사람을 고르세요. 정해진 순서대로면 null.
-- end: 쟁점이 정리됐거나(합의) 더 말해도 새 정보가 없으면 true. 모든 참가자가 한 번 이상 말하기 전에는, 그리고 사용자가 새로 물은 것에 아직 답이 없으면 끝내지 마세요.
+- end: 쟁점이 정리됐거나(합의) 더 말해도 새 정보가 없으면 true. 모든 참가자가 한 번 이상 말하기 전에는, 그리고 사용자가 새로 물은 것에 아직 답이 없으면 끝내지 마세요. 앞선 안을 크게 바꾸는 수정안이 나온 뒤 그 수정안에 아직 말하지 않은 참가자가 있으면, 끝내지 말고 그 참가자를 next로 고르세요.
 - conclusion: end가 true일 때 사용자에게 보일 결론. 사용자 메시지가 쓰인 언어로, 합의한 내용과 근거, 갈린 점이 있으면 무엇이 왜 갈렸는지까지 온전한 문장으로.
 - worker: end가 true일 때, 결론대로 작업한다면 맡기 좋은 참가자 이름. 없으면 null.
 - 경고·결론은 사용자 메시지가 쓰인 언어로 쓰세요.${ws() ? `
 - 참가자들은 파일을 복사해 둔 폴더에서 고치며 토론합니다. JSON에 "take"도 넣으세요. end가 true일 때, 바뀐 파일 중 원래 프로젝트로 가져갈 파일 경로의 배열입니다. 파일을 열어 결론과 맞는지 확인하고 고르세요. 시험 삼아 만든 것이나 결론과 안 맞는 것은 빼고, 가져갈 것이 없으면 [].` : ''}`;
 // → { warn, next(참가자), end, conclusion, worker(참가자) } | null(실패: 이번엔 의장 없이 순서대로)
+const EMPTY_AGAIN = '방금 차례에 답 글이 비어 있었습니다. 명령 실행이 거절됐다면 다시 시도하지 말고, 지금까지 읽은 것만으로 이번 차례의 발언을 쓰세요. 확인하지 못한 것은 확인 안 했다고 쓰세요.';
+const addUsage = (a, b) => !a ? b ?? null : !b ? a : { model: b.model ?? a.model, input: (a.input ?? 0) + (b.input ?? 0), cached: (a.cached ?? 0) + (b.cached ?? 0), output: (a.output ?? 0) + (b.output ?? 0) };
+// 빈 답의 원래 출력을 방 폴더에 남긴다 (왜 비었는지 나중에 보려고). 어댑터가 raw를 주는 것만
+function keepEmpty(me, raws) {
+  const out = raws.filter(Boolean); if (!out.length) return;
+  try { writeFileSync(join(dir, `empty-${state.turn}-${me.id}.txt`), out.join('\n\n----\n\n'), { mode: 0o600 }); } catch {}
+}
+
 async function chairTurn(force = false) {
   const c = state.chair;
   const since = c.sessionId ? history.slice(c.seen ?? 0) : history;
@@ -644,7 +659,14 @@ try {
         break;
       }
       me.sessionId = res.sessionId;
-      // 빈 응답(도구만 쓰다 끝난 경우 등)은 발언으로 남기지 않고 차례만 넘긴다
+      // 빈 응답(도구만 쓰다 끝난 경우, 명령 실행이 거절된 경우 등)은 같은 세션에 한 번 더 묻는다
+      if (!res.text?.trim() && me.sessionId) {
+        const first = res;
+        try { res = await speak(me, others, EMPTY_AGAIN); me.sessionId = res.sessionId ?? me.sessionId; } catch { res = { text: '' }; }
+        res.usage = addUsage(first.usage, res.usage);
+        if (!res.text?.trim()) keepEmpty(me, [first.raw, res.raw]);
+      }
+      // 그래도 비면 발언으로 남기지 않고 차례만 넘긴다
       if (!res.text?.trim()) {
         state.speaking = null;
         add({ kind: 'system', id: me.id, label: me.label, usage: res.usage ?? null, text: `${me.label} 님의 응답이 비어 있어 이번 차례를 건너뜁니다.` }); // 쓴 토큰은 집계에 넣는다
