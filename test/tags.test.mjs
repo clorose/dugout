@@ -59,3 +59,17 @@ test('토론은 AI가 마지막에 말했어도 입력 대기가 아니다', () 
   assert.equal(r.status, 'done'); assert.equal(r.wait, false);
   assert.deepEqual(dashboard([r], []).waiting, []);
 });
+
+test('태그 이름은 기본이 색 이름이고, 바꾸거나 비워서 되돌릴 수 있다. 회색(보관)은 못 바꾼다', async () => {
+  const { setTagName } = await import('../lib/tags.mjs');
+  assert.deepEqual(loadTags().names, {});
+  setTagName('red', '  급한   것  ');
+  assert.equal(loadTags().names.red, '급한 것');
+  setTagName('red', 'x'.repeat(40));
+  assert.equal(loadTags().names.red.length, 20);
+  setTag('t-name', 'blue'); assert.equal(loadTags().names.red.length, 20); // 태그를 달아도 이름은 남는다
+  setTagName('red', '');
+  assert.equal(loadTags().names.red, undefined);
+  assert.throws(() => setTagName('gray', '버림'), /바꿀 수 없는/);
+  assert.throws(() => setTagName('pink', 'a'), /바꿀 수 없는/);
+});

@@ -707,6 +707,19 @@
   #projects .fl > * { pointer-events:none; }
   #projects .sortable-ghost { opacity:.35; } .sortable-fallback { opacity:1 !important; background:var(--raise); box-shadow:0 6px 18px var(--shadow), inset 0 0 0 1px var(--line); }
   #projects + .nav { margin-top:1px; }
+  /* 프로젝트 줄 사이 구분선. 고른 줄과 그 아래 줄에는 긋지 않는다 (고른 줄 테두리와 겹친다) */
+  #projects .fl, #projMore .fl { position:relative; }
+  #projects .fl + .fl::before, #projMore .fl + .fl:not([data-morerepos])::before { content:''; position:absolute; left:8px; right:8px; top:0; height:1px; background:var(--line-2); }
+  #projects .fl[aria-current="true"]::before, #projects .fl[aria-current="true"] + .fl::before, #projects .fl:hover::before, #projects .fl:hover + .fl::before,
+  #projMore .fl[aria-current="true"]::before, #projMore .fl[aria-current="true"] + .fl::before, #projMore .fl:hover::before, #projMore .fl:hover + .fl::before { background:transparent; }
+  #projMore .fl.off { cursor:default; } #projMore .fl.off .tx { text-decoration:line-through; text-decoration-color:var(--muted); }
+  .fl .back { margin-left:auto; flex:none; padding:2px 8px; border-radius:5px; font:500 12px/1.4 var(--sans); color:var(--tx-2); box-shadow:inset 0 0 0 1px var(--line); pointer-events:auto; } .fl .back:hover { color:var(--text); background:var(--soft); }
+  .fl input.rn { flex:1; min-width:0; height:22px; padding:0 6px; border:0; border-radius:4px; background:var(--bg); color:var(--text); font:500 13px/1 var(--sans); box-shadow:inset 0 0 0 1px var(--accent); }
+  /* 메시지마다 복사 */
+  .cpy { position:absolute; z-index:1; top:-6px; right:0; padding:4px; border:0; border-radius:6px; background:transparent; color:var(--muted); font-size:12px; cursor:pointer; opacity:0; } .cpy svg { width:14px; height:14px; display:block; }
+  .turn:hover .cpy, .m:hover .cpy, .cpy:focus-visible, .cpy.done { opacity:1; } .cpy:hover { color:var(--text); background:var(--soft); } .cpy.done { color:var(--green); }
+  #turns .cpy ~ .tdel { right:26px; } #turns .mine .cpy { position:static; } .m .cpy { top:4px; right:14px; }
+  @media (hover:none) { .cpy { opacity:.6; padding:8px; } }
   .paneX { flex:none; margin-left:2px; }
   .froots { background:var(--side); }
   .pop, .profile, .ctx { background:var(--raise); }
@@ -1033,8 +1046,8 @@ const usageText = u => `입력 ${tok(u.input)}${u.cached ? ` (캐시 ${tok(u.cac
 
 function msg({ id, label, role, model, ts, html, vote, cont, me, title }) {
   return cont
-    ? `<div class="m cont ${me ? 'me' : ''}"><div class="gut">${ts ? hm(ts) : ''}</div><div class="body"><div class="text"${title ? ` title="${title}"` : ''}>${html}</div>${chip(vote)}</div></div>`
-    : `<div class="m ${me ? 'me' : ''}"><div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${av(id, label)}</div><div class="body">
+    ? `<div class="m cont ${me ? 'me' : ''}"><button type="button" class="cpy" data-copy aria-label="복사" title="복사">${ICON.copy}</button><div class="gut">${ts ? hm(ts) : ''}</div><div class="body"><div class="text"${title ? ` title="${title}"` : ''}>${html}</div>${chip(vote)}</div></div>`
+    : `<div class="m ${me ? 'me' : ''}"><button type="button" class="cpy" data-copy aria-label="복사" title="복사">${ICON.copy}</button><div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${av(id, label)}</div><div class="body">
         <div class="head"><span class="name"${me ? '' : ` data-who="${esc(id)}"`}>${esc(label)}</span>${role ? `<span class="role" title="${esc([role.name, role.duty].filter(Boolean).join(': '))}">${esc(role.name || role.duty)}</span>` : ''}${model ? `<span class="model">${esc(model)}</span>` : ''}${ts ? `<span class="time">${hm(ts)}</span>` : ''}</div>
         <div class="text"${title ? ` title="${title}"` : ''}>${html}</div>${chip(vote)}</div></div>`;
 }
@@ -1198,6 +1211,7 @@ const ICON = {
   done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   merge: '<svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 3.5 5 10 5"/></svg>',
   trash: '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4.5h4V7M6 7l1 13h10l1-13"/></svg>',
+  copy: '<svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
 };
 const dur = ts => { const m = Math.round((Date.now() - ts) / 6e4); return m < 1 ? '방금' : m < 60 ? `${m}분` : m < 1440 ? `${Math.round(m / 60)}시간` : `${Math.round(m / 1440)}일`; };
 let DASHDATA = null;
@@ -1240,7 +1254,10 @@ const kindTag = k => k ? `<span class="kind">${esc(k)}</span>` : '';
 const face = (clis, dot) => `<span class="fc ${clis.length > 1 ? 'duo' : ''}" aria-hidden="true">${[...new Set(clis), ...clis.slice(1)].slice(0, Math.min(2, clis.length)).map(c => av(c, AGENT_LABEL[c] ?? c)).join('')}${dot ? '<span class="dot"></span>' : ''}</span>`;
 // 태그: 맥처럼 색 점. 회색 = 보관 (lib/tags.mjs). 2일 동안 답이 없어 저절로 보관된 것은 속이 빈 회색 점
 const TAGS = [['red', '빨강'], ['orange', '주황'], ['yellow', '노랑'], ['green', '초록'], ['blue', '파랑'], ['purple', '보라'], ['gray', '보관']];
-const TAG_WORD = Object.fromEntries(TAGS);
+const TAG_COLOR = Object.fromEntries(TAGS);
+// 태그 이름: 기본은 색 이름, 사용자가 바꾼 이름이 있으면 그것 (lib/tags.mjs). 회색은 늘 보관
+const tagWord = c => (c !== 'gray' && DASHDATA?.tagNames?.[c]) || TAG_COLOR[c];
+const TAG_WORD = new Proxy({}, { get: (_, c) => tagWord(c) });
 const tagDot = x => x.tag ? `<span class="tg ${x.tag}" role="img" aria-label="${TAG_WORD[x.tag]} 태그" title="${x.tag === 'gray' ? '보관함 · 떼기 전까지' : TAG_WORD[x.tag]}"></span>`
   : x.archived === 'auto' ? '<span class="tg auto" role="img" aria-label="보관됨" title="2일 동안 답이 없어 보관됨 · AI가 새로 답하면 다시 올라옵니다"></span>' : '';
 const membersWord = r => (r.members ?? []).map(m => m.label).join(' · ');
@@ -1423,14 +1440,15 @@ function renderNav() {
   $('#filters').innerHTML = FILTERS.map(([k, t]) => { const c = k === 'hq' ? (d.hq ?? []).filter(r => r.talks.some(needs)).length : k === 'archive' ? ARCH.projects.reduce((a, p) => a + Number(p.n), 0) : k === 'debates' ? DEBATES.total : listOf(d, k).length;
     return `${k === 'servers' ? '<div class="nav-sep"></div>' : ''}<button type="button" class="fl ${c ? '' : 'zero'} ${k === 'waiting' && c ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}>${markOf(k, c)}<span class="tx">${t}</span><span class="c">${c}</span></button>`; }).join('');
   // 태그 칸: 맥 Finder처럼 색을 누르면 그 색을 단 대화만 모은다. 회색(보관)은 위의 "보관됨"이다
-  $('#tagnav').innerHTML = TAGS.filter(([c]) => c !== 'gray').map(([c, w]) => { const k = `tag-${c}`, n = listOf(d, k).length;
+  if (!(renaming && $('#tagnav input.rn'))) $('#tagnav').innerHTML = TAGS.filter(([c]) => c !== 'gray').map(([c]) => [c, tagWord(c)]).map(([c, w]) => { if (renaming === c) return renameRow(c, w); const k = `tag-${c}`, n = listOf(d, k).length;
     return `<button type="button" class="fl ${n ? '' : 'zero'}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}><span class="tg tgd ${c}"></span><span class="tx">${w}</span><span class="c">${n}</span></button>`; }).join('');
   if (!dragging) { // 끄는 동안 다시 그리면 잡고 있던 줄이 사라진다
     const n = new Map(projectsOf(d)), up = new Set((d.servers ?? []).map(s => s.project)), show = navOrder(d), rest = (MORE ?? []).filter(p => !show.includes(p)), over = rest.length - NAV_ALL;
     const row = p => `<button type="button" class="fl ${n.has(p) ? '' : 'zero'}" data-p="${esc(p)}" ${PROJECT === p && !searchQ ? 'aria-current="true"' : ''}><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${up.has(p) ? `<span class="up" role="img" aria-label="서버가 켜져 있음" title="서버가 켜져 있음">${ICON.plug(true)}</span>` : ''}${badge(n.get(p))}</button>`;
     $('#projHead').hidden = false;
     $('#projects').innerHTML = show.map(row).join('');
-    $('#projMore').innerHTML = rest.slice(0, NAV_ALL).map(row).join('') + `<button type="button" class="fl zero" data-morerepos aria-expanded="${!!MORE}"><span class="tx">${MORE ? '접기' : '전체 보기'}</span></button>${over > 0 ? `<div class="nav-h">${over}개 더 있음 · 이름으로 찾기</div>` : ''}`;
+    const off = MORE ? (d.removed ?? []) : [], offRow = p => `<div class="fl zero off" data-off="${esc(p)}"><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span><button type="button" class="back" data-back="${esc(p)}" aria-label="${esc(p)} 되살리기">되살리기</button></div>`;
+    $('#projMore').innerHTML = rest.filter(p => !(d.removed ?? []).includes(p)).slice(0, NAV_ALL).map(row).join('') + (off.length ? `<div class="nav-h">삭제한 프로젝트</div>${off.map(offRow).join('')}` : '') + `<button type="button" class="fl zero" data-morerepos aria-expanded="${!!MORE}"><span class="tx">${MORE ? '접기' : '전체 보기'}</span></button>${over > 0 ? `<div class="nav-h">${over}개 더 있음 · 이름으로 찾기</div>` : ''}`;
   }
   if (back && !ae.isConnected) $(back)?.focus({ preventScroll: true });
 }
@@ -1501,9 +1519,11 @@ function pickFilter(f, p = null) {
   if (FILTER === 'debates') loadDebates();
   if (FILTER === 'archive') loadArchive();
 }
-$('#filters').onclick = $('#tagnav').onclick = e => { const b = e.target.closest('[data-f]'); if (b) pickFilter(b.dataset.f); };
+$('#filters').onclick = $('#tagnav').onclick = e => { if (longPressed) { longPressed = false; return; } const b = e.target.closest('[data-f]'); if (b) pickFilter(b.dataset.f); };
 $('#projects').onclick = $('#projMore').onclick = async e => {
   if (e.target.closest('[data-morerepos]')) { MORE = MORE ? null : await allRepos(); return renderNav(); }
+  if (longPressed) { longPressed = false; return; }
+  const back = e.target.closest('[data-back]'); if (back) return removeProj(back.dataset.back, false);
   const b = e.target.closest('[data-p]'); if (b) pickFilter(null, b.dataset.p); };
 
 // 폰에서는 한 화면씩: 메뉴(nav) → 목록(list) → 오른쪽(detail)
@@ -1931,7 +1951,7 @@ let HIST = null, histBusy = false;
 const turnHtml = (t, p, who) => {
   const day = t.ts && (!p?.ts || !sameDay(t.ts, p.ts)) ? `<div class="tday">${dayLabel(t.ts)}</div>` : '', mine = t.role === 'user';
   const same = p && !day && p.role === t.role;
-  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}>${t.uuid ? `<button type="button" class="tdel" aria-label="이 말 지우기" title="이 말 지우기">${ICON.trash}</button>` : ''}${same ? '' : `<div class="lbl">${[mine ? '' : esc(who), t.ts ? hm(t.ts) : '', t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? esc(t.branch) : ''].filter(Boolean).join(' · ')}</div>`}<div class="text">${mine ? withImgs(esc(t.text)) + (t.images ? `${t.text ? '\n' : ''}[사진 ${t.images}장]` : '') : md(t.text)}</div></div>`;
+  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}><button type="button" class="cpy" data-copy aria-label="복사" title="복사">${ICON.copy}</button>${t.uuid ? `<button type="button" class="tdel" aria-label="이 말 지우기" title="이 말 지우기">${ICON.trash}</button>` : ''}${same ? '' : `<div class="lbl">${[mine ? '' : esc(who), t.ts ? hm(t.ts) : '', t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? esc(t.branch) : ''].filter(Boolean).join(' · ')}</div>`}<div class="text">${mine ? withImgs(esc(t.text)) + (t.images ? `${t.text ? '\n' : ''}[사진 ${t.images}장]` : '') : md(t.text)}</div></div>`;
 };
 // 답장을 보낸 뒤 AI가 답하는 동안 맨 아래에 "답하는 중…"을 띄운다 (보낸 직후는 세션 상태가 늦게 바뀌어서 보낸 시각도 본다)
 const REPLYING = {}; // 세션 id → 보낸 시각
@@ -2270,7 +2290,7 @@ function showCtx(ch, x, y) {
   const id = ch.dataset.id ?? ch.dataset.agent ?? ch.dataset.go, room = !!ch.dataset.id || ch.dataset.k === 'room', it = itemOf(id) ?? {};
   ctxMenu = document.createElement('div');
   ctxMenu.className = 'ctx';
-  ctxMenu.innerHTML = `<div class="tags" role="group" aria-label="태그">${TAGS.map(([c, w]) => `<button type="button" class="tg ${c}" data-tag="${c}" aria-pressed="${it.tag === c}" aria-label="${w}${it.tag === c ? ' 떼기' : ''}" title="${w}${it.tag === c ? ' 떼기' : ''}"></button>`).join('')}</div>`
+  ctxMenu.innerHTML = `<div class="tags" role="group" aria-label="태그">${TAGS.map(([c]) => [c, tagWord(c)]).map(([c, w]) => `<button type="button" class="tg ${c}" data-tag="${c}" aria-pressed="${it.tag === c}" aria-label="${w}${it.tag === c ? ' 떼기' : ''}" title="${w}${it.tag === c ? ' 떼기' : ''}"></button>`).join('')}</div>`
     + (it.archived === 'auto' ? '<button type="button" data-tag="">보관 풀기</button>' : '')
     + (room ? '<button type="button" class="danger" data-act="delete">채널 삭제</button>' : '');
   document.body.append(ctxMenu);
@@ -2288,6 +2308,64 @@ function showCtx(ch, x, y) {
     if (id === current) showDash(); else refresh();
   };
 }
+// 메뉴 하나를 x, y에 띄운다. items = [[글, 할 일, 'danger'?]]
+function menuAt(x, y, items) {
+  closeCtx();
+  ctxMenu = document.createElement('div'); ctxMenu.className = 'ctx';
+  ctxMenu.innerHTML = items.map(([t, , c], i) => `<button type="button" data-i="${i}" class="${c ?? ''}">${esc(t)}</button>`).join('');
+  document.body.append(ctxMenu);
+  ctxMenu.style.left = Math.min(x, innerWidth - ctxMenu.offsetWidth - 8) + 'px';
+  ctxMenu.style.top = Math.min(y, innerHeight - ctxMenu.offsetHeight - 8) + 'px';
+  ctxMenu.querySelector('button')?.focus({ preventScroll: true });
+  ctxMenu.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; closeCtx(); items[b.dataset.i][1](); };
+}
+// 프로젝트 삭제: dugout에서만 뺀다 (폴더와 대화 파일은 그대로). 되살리기는 [전체 보기] 아래
+async function removeProj(name, on = true) {
+  if (on && !confirm(`${name} 프로젝트를 dugout에서 삭제할까요?\n폴더와 대화 파일은 그대로 두고, 왼쪽 메뉴·입력 대기·지휘통제실·브리핑에서만 빠집니다.\n[전체 보기] 아래에서 되살릴 수 있습니다.`)) return;
+  const r = await fetch('/api/projects/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, on }) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  if (r.error) return alert(r.error);
+  $('#navSay').textContent = on ? `${name}을 삭제했습니다` : `${name}을 되살렸습니다`;
+  if (on && PROJECT === name) pickFilter('hq');
+  refresh();
+}
+// 태그 이름 바꾸기: 그 줄이 입력칸으로 바뀐다. Enter = 저장, Esc = 취소, 비우면 색 이름으로
+let renaming = null;
+const renameRow = (c, w) => `<div class="fl"><span class="tg tgd ${c}"></span><input class="rn" data-rn="${c}" value="${esc(w)}" maxlength="20" aria-label="${TAG_COLOR[c]} 태그 이름 (비우면 ${TAG_COLOR[c]})"></div>`;
+function startRename(c) { renaming = c; renderNav(); const i = $(`#tagnav [data-rn="${c}"]`); i?.focus(); i?.select(); }
+async function endRename(save) {
+  const i = $('#tagnav input.rn'), c = renaming; if (!c) return; renaming = null;
+  if (save && i && i.value.trim() !== tagWord(c)) {
+    const r = await fetch('/api/tag-name', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ color: c, name: i.value }) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+    if (r.error) alert(r.error); else DASHDATA.tagNames = { ...DASHDATA.tagNames, [c]: i.value.trim() || undefined };
+  }
+  renderNav(); $(`#tagnav [data-f="tag-${c}"]`)?.focus();
+  refresh();
+}
+$('#tagnav').addEventListener('keydown', e => { if (!e.target.matches('input.rn')) return; if (e.key === 'Enter') { e.preventDefault(); endRename(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endRename(false); } });
+$('#tagnav').addEventListener('focusout', e => { if (e.target.matches('input.rn')) endRename(true); });
+// 왼쪽 프로젝트 줄과 태그 줄의 우클릭(폰은 길게 누르기)
+function sideMenu(el, x, y) {
+  const p = el.closest('#projects [data-p], #projMore [data-p]')?.dataset.p, t = el.closest('#tagnav [data-f^="tag-"]')?.dataset.f.slice(4);
+  if (p) { menuAt(x, y, [['프로젝트 삭제', () => removeProj(p), 'danger']]); return true; }
+  if (t) { menuAt(x, y, [['이름 바꾸기', () => startRename(t)], ...(DASHDATA?.tagNames?.[t] ? [[`${TAG_COLOR[t]}(으)로 되돌리기`, async () => { renaming = t; renderNav(); $('#tagnav input.rn').value = ''; endRename(true); }]] : [])]); return true; }
+  return false;
+}
+$('#side').addEventListener('contextmenu', e => { if (sideMenu(e.target, e.clientX, e.clientY)) e.preventDefault(); });
+{ let timer = null;
+  $('#side').addEventListener('touchstart', e => { const t = e.touches[0], el = e.target; if (!el.closest('#tagnav [data-f], #projects [data-p], #projMore [data-p]')) return; longPressed = false; timer = setTimeout(() => { if (!dragging && sideMenu(el, t.clientX, t.clientY)) longPressed = true; }, 500); }, { passive: true });
+  for (const ev of ['touchend', 'touchmove', 'touchcancel']) $('#side').addEventListener(ev, () => clearTimeout(timer), { passive: true }); }
+// 메시지 복사: 보이는 글 그대로. 폰에서 http로 열면 clipboard가 없어서 옛 방식으로 복사한다
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const text = b.closest('.turn, .m')?.querySelector('.text')?.innerText ?? '';
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const ta = Object.assign(document.createElement('textarea'), { value: text }); ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch {} ta.remove();
+  }
+  b.classList.toggle('done', ok); b.setAttribute('aria-label', ok ? '복사됨' : '복사 못 함'); b.title = ok ? '복사됨' : '복사 못 함';
+  setTimeout(() => { b.classList.remove('done'); b.setAttribute('aria-label', '복사'); b.title = '복사'; }, 1500);
+});
 const CTX_ROW = '.dr[data-id], .dr[data-agent], .hqt[data-go]';
 for (const box of [$('#dashList'), $('#hqRows')]) {
   box.addEventListener('contextmenu', e => { const ch = e.target.closest(CTX_ROW); if (!ch) return; e.preventDefault(); showCtx(ch, e.clientX, e.clientY); });

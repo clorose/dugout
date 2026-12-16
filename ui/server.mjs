@@ -31,8 +31,8 @@ import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
-import { projectOrder, moveProject } from '../lib/projects.mjs';
-import { setTag } from '../lib/tags.mjs';
+import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved } from '../lib/projects.mjs';
+import { setTag, setTagName, loadTags } from '../lib/tags.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
 import { createHash } from 'node:crypto';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
@@ -180,11 +180,12 @@ async function handle(req, res) {
   // Claude Code 묶음: Orca가 켜져 있으면 Orca의 채팅·터미널(답장 가능), 아니면 ~/.claude/sessions(보기만)
   // 열린 세션 = Orca 채팅·터미널 + tmux 칸 + 그 밖의 Claude Code 세션 (lib/live.mjs)
   if (req.method === 'GET' && p === '/api/dashboard') {
-    const [sessions, servers] = await Promise.all([liveSessions(), allRunning()]);
-    const rooms = indexedRooms(), d = dashboard(rooms, sessions);
+    // 삭제한 프로젝트는 처음부터 뺀다 → 왼쪽 메뉴·입력 대기·지휘통제실 어디에도 안 보인다
+    const off = new Set(removedProjects()), [sessions, servers] = (await Promise.all([liveSessions(), allRunning()])).map(l => withoutRemoved(l, off));
+    const rooms = withoutRemoved(indexedRooms(), off), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
-    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, hq: headquarters({ rooms, sessions, servers, order }), jobs: jobs(), ui: uiVersion() });
+    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, jobs: jobs(), ui: uiVersion() });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
   if (req.method === 'POST' && p === '/api/upload') {
@@ -202,6 +203,16 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/tag') {
     const b = await readBody(req);
     try { setTag(String(b?.id ?? ''), b?.color ?? null); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // 프로젝트 삭제·되살리기 (dugout에서만 뺀다. 폴더는 그대로). { name, on: true | false }
+  if (req.method === 'POST' && p === '/api/projects/remove') {
+    const b = await readBody(req);
+    try { return json(res, 200, removeProject(b?.name, b?.on !== false)); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // 태그 이름 바꾸기. { color, name } (빈 이름 = 색 이름으로 되돌리기)
+  if (req.method === 'POST' && p === '/api/tag-name') {
+    const b = await readBody(req);
+    try { setTagName(String(b?.color ?? ''), String(b?.name ?? '')); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 프로젝트 옮기기: 전체 순서가 아니라 "이것을 저것 앞으로"만 받는다 (PC와 폰이 서로의 순서를 덮어쓰지 않게)
   if (req.method === 'POST' && p === '/api/projects/move') {
