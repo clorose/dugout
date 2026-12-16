@@ -13,7 +13,7 @@ mkdirSync(join(process.env.DUGOUT_ROOT, '.index'), { recursive: true });
 const repo = n => { const p = join(tmp, 'dev', n); mkdirSync(p, { recursive: true }); writeFileSync(join(p, 'a'), '1'); for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'i']]) execFileSync('git', ['-C', p, ...a]); return p; };
 repo('app'); repo('api'); repo('my-blog');
 const { situation, askOf } = await import('../lib/hq.mjs');
-const { plan, dispatch, parseNumbers } = await import('../lib/dispatch.mjs');
+const { plan, dispatch, parseNumbers, splitNumbers } = await import('../lib/dispatch.mjs');
 const { briefing, savedLines } = await import('../lib/briefing.mjs');
 const { saveAlias } = await import('../lib/aliases.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -65,6 +65,23 @@ test('번호로 지시하면 AI 없이 그 프로젝트에 열린 대화로 간�
   const sent = [], d = await dispatch([r.items[0], { ...r.items[3], target: { kind: 'session', id: 'gone', title: '닫힘' } }], { send: never, sendSession: async (id, t) => { if (id === 'gone') throw new Error('닫혔을 수 있습니다.'); sent.push([id, t]); return { queued: true }; } });
   assert.deepEqual(sent, [['a2', '커밋해']]); assert.deepEqual(d.results.map(x => x.ok), [true, false], '닫힌 대화 대신 새 작업 방을 열지 않는다');
   assert.match(d.results[0].text, /대기열/);
+});
+
+test('번호 없는 지시는 맨 위에 쓰고, AI가 화면의 대화를 읽고 받을 곳을 골라 둔다', async () => {
+  assert.deepEqual(splitNumbers('커밋 내용 확인하고 답해\n1/ 테스트 돌려\n이어서\n3/ 커밋'), { head: '커밋 내용 확인하고 답해', parts: [{ n: 1, text: '테스트 돌려\n이어서' }, { n: 3, text: '커밋' }] });
+  assert.equal(splitNumbers('버전 3/ 정도로 올려'), null, '줄 맨 앞이 아닌 3/은 번호가 아니다');
+  assert.equal(parseNumbers('맨 위\n1/ 커밋'), null);
+  const sessions = [s('a1', 'app', { reply: { text: '커밋할까요?' } }), s('b1', 'api')];
+  const rows = [{ n: 1, name: 'app', target: { id: 'a1' }, talks: [{ id: 'a1', title: '로그인', line: '커밋할까요?' }] }, { n: 2, name: 'api', target: { id: 'b1' }, talks: [{ id: 'b1', title: '문서', line: '문서 고쳤어' }] }];
+  let seen = '';
+  const ai = async p => { seen = p; return JSON.stringify([{ said: null, path: null, candidates: [], text: '커밋 내용 확인하고 답해', merge: false, talk: 'a1', why: '마지막 말이 커밋할지 묻고 있음' }]); };
+  const r = await plan('커밋 내용 확인하고 답해\n2/ 테스트 돌려', { ai, sessions, rows });
+  assert.match(seen, /a1 · app · 로그인 · 커밋할까요\?/, 'AI는 화면의 대화를 읽는다');
+  assert.doesNotMatch(seen, /테스트 돌려/, '번호 붙은 줄은 AI에게 넘기지 않는다');
+  assert.deepEqual(r.items.map(i => [i.name, i.text, i.target?.id, !!i.guess, i.why ?? null]), [['app', '커밋 내용 확인하고 답해', 'a1', true, '마지막 말이 커밋할지 묻고 있음'], ['api', '테스트 돌려', 'b1', false, null]]);
+  // AI도 근거가 없으면 지금처럼 골라 달라고 한다
+  const q = await plan('뭔가 해', { ai: async () => '[{"said":null,"path":null,"candidates":[],"text":"뭔가 해","merge":false,"talk":null,"why":null}]', sessions, rows });
+  assert.equal(q.items[0].path, null); assert.match(q.items[0].error, /골라 주세요/);
 });
 
 test('정리는 저장해 두고 답이 바뀐 대화만 다시 AI에게 맡긴다', async () => {
