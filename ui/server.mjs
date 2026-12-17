@@ -26,7 +26,8 @@ import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { say, sayNow, take, move, setGroup, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
-import { liveSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, markSessionSeen, CLIS } from '../lib/live.mjs';
+import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches } from '../lib/watch.mjs';
+import { liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, markSessionSeen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
@@ -61,9 +62,12 @@ setInterval(() => {
 }, 2000);
 
 // 세션의 대기열. sent = 보냈지만 AI가 아직 안 읽은 말 (waiting에도 나오면 한 번만)
-const queueView = (id, d) => { const sent = d ? passing(id, d.turns?.items, d.working) : []; return { queue: queueOf(id), when: whenOf(), ...(d && { sent, waiting: (d.waiting ?? []).filter(w => !sent.includes(w)) }) }; };
+const queueView = (id, d) => { const sent = d ? passing(id, d.turns?.items, d.working) : []; return { queue: queueOf(id), when: whenOf(), watches: watchesOf(id), ...(d && { sent, waiting: (d.waiting ?? []).filter(w => !sent.includes(w)) }) }; };
 // 때가 된 세션에 기다리던 말을 보낸다 (lib/queue.mjs)
 setInterval(() => deliver().catch(() => {}), 2000);
+// 지켜보기: 지켜보던 세션이 일을 마치면 지켜보는 세션에 알린다 (lib/watch.mjs)
+let watching = false;
+setInterval(async () => { if (watching) return; watching = true; try { if (hasWatches()) await checkWatches(await collectSessions(), { detail: sessionDetail, say }); } catch {} finally { watching = false; } }, 3000);
 
 // 삭제한 방은 휴지통(~/.dugout/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 ~/.dugout로 옮기면 복구.
 const TRASH = join(ROOT, '.trash');
@@ -248,7 +252,7 @@ async function handle(req, res) {
     try { const o = { cli: b.cli, cwd: checkCwd(b.cwd ?? ''), text: b.text }; return json(res, 201, hasPty() ? await startPtySession(o) : await startSession(o)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 세션 하나: 대화 마지막 쪽(GET), 그 앞 대화(history?key=&before=), 답장(message), 선택 창 키(keys, tmux만), 끝내기(close, tmux와 Orca 터미널)
-  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|queue|keys|close|seen|history))?$/);
+  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|queue|keys|close|seen|history|watch))?$/);
   if (sm) {
     // tmux 칸 id에 %가 있어서, 인코딩 안 하고 보낸 주소(tmux:%0)도 그대로 받는다 (잘못된 인코딩으로 서버가 죽지 않게)
     let id = sm[1]; try { id = decodeURIComponent(id); } catch {}
@@ -260,6 +264,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'seen') { markSessionSeen(id); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && act === 'message') { const r = await say(id, (await readBody(req)).text); markSessionSeen(id); return json(res, 200, { ...r, ...queueView(id) }); }
       // 기다리는 말: take = 꺼내기(고치기, 빼기), now = 지금 보내기, move = 순서, when = 언제 보낼지
+      if (req.method === 'POST' && act === 'watch') { const b = await readBody(req); if (b.op === 'remove') removeWatch(id, b.watch); else addWatch(id, b.subject, { title: b.title, once: b.once !== false }); return json(res, 200, queueView(id)); }
       if (req.method === 'POST' && act === 'queue') { const b = await readBody(req); let r = {}; if (b.op === 'now') await sayNow(id, b.item); else if (b.op === 'move') move(id, b.item, b.before); else if (b.op === 'group') setGroup(id, b.item, b.g); else if (b.op === 'when') setWhen(b.when); else if (b.op === 'take') r.text = take(id, b.item); return json(res, 200, { ...r, ...queueView(id) }); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
       if (req.method === 'POST' && act === 'close') return json(res, 200, await closeSession(id));

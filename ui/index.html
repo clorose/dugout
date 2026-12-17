@@ -656,6 +656,11 @@
   #turns .tday, #turns .tnote { margin:22px 0 0; text-align:center; font-size:12px; color:var(--muted); } #turns .tnote { margin-top:0; }
   #agentView > footer { padding:0 20px 12px; }
   /* 기다리는 말: 입력칸 바로 위 */
+  .wwrap { position:relative; display:inline-block; } .wwrap .pop { left:auto; right:0; } .wwrap .pop .opt small { color:var(--muted); font-size:12px; }
+  .watches { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; } .watches[hidden] { display:none; }
+  .watches .wchip { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:0 4px 0 10px; border:1px solid var(--line); border-radius:999px; font-size:12px; color:var(--muted); background:var(--soft); }
+  .watches .wchip b { color:var(--text); font-weight:600; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .watches .wchip button { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; color:var(--muted); } .watches .wchip button:hover { background:var(--hover); color:var(--text); } .watches .wchip svg { width:12px; height:12px; }
   .queue { margin-bottom:8px; max-height:34vh; overflow:auto; border:1px solid var(--line); border-radius:10px; background:var(--soft); } .queue[hidden] { display:none; }
   .queue .qh { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:34px; padding:4px 6px 4px 12px; font-size:12px; color:var(--muted); } .queue .qi > small { font-size:12px; color:var(--muted); } .queue .seg { box-shadow:inset 0 0 0 1px var(--line); } .queue .seg button { padding:3px 10px; font-size:12px; } .queue .qg { margin-left:-8px; cursor:grab; touch-action:none; } .queue .qi { display:flex; align-items:center; gap:4px; padding:3px 6px 3px 12px; min-height:34px; } .queue .qi { border-top:1px solid var(--line); background:var(--soft); }
   .queue .qn { flex:none; margin-right:6px; height:24px; padding:0 4px; border:0; border-radius:5px; background:var(--raise); box-shadow:inset 0 0 0 1px var(--line); color:var(--tx-2); font:600 12px/1 var(--sans); font-variant-numeric:tabular-nums; cursor:pointer; }
@@ -856,6 +861,7 @@
     </header>
     <div id="agentBody"></div>
     <footer>
+      <div class="watches" id="agentW" aria-live="polite" hidden></div>
       <div class="queue" id="agentQ" aria-live="polite" hidden></div>
       <div class="composer">
         <textarea id="agentIn" rows="2" placeholder="답장 · Enter로 보내기"></textarea>
@@ -1938,11 +1944,11 @@ async function openAgent(id) {
   const can = x?.canReply !== false;
   $('#agentHint').textContent = !can ? `보기만 되는 세션입니다. ${x?.host ? x.host + ' ' : ''}터미널에서 dugout claude 로 켜면 답장할 수 있어요.` : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : 'Enter 보내기 · Shift+Enter 줄 바꿈';
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source);
-  $('#agentActs').innerHTML = (x?.source === 'tmux' || x?.source === 'pty' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">터미널에서 보기</button>` : '')
+  $('#agentActs').innerHTML = (can ? '<span class="wwrap"><button type="button" class="btn ghost sm" data-watch title="다른 세션이 일을 마치면 그 마지막 답을 이 세션에 넣습니다">지켜보기</button></span>' : '') + (x?.source === 'tmux' || x?.source === 'pty' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">터미널에서 보기</button>` : '')
     + (x?.source === 'tmux' || x?.source === 'pty' || (x?.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x?.source === 'orca' && x.kind === 'terminal') ? '<button type="button" class="btn ghost sm danger" data-close>세션 끝내기</button>' : x?.source === 'orca' ? '<small>끝내기는 Orca에서 우클릭</small>' : '');
   $('#agentErr').textContent = '';
   const ta = $('#agentIn'); ta.value = AGENT_DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? '답장 · Enter로 보내기' : '보기만 됩니다'; syncAgent();
-  drawQueue($('#agentQ'));
+  drawQueue($('#agentQ')); drawWatches();
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
   await loadAgent(id, false);
   agentAt = x ? timeOf(x) : null; look();
@@ -1985,7 +1991,7 @@ async function loadAgent(id, quiet) {
   if (n !== agentLoad || currentAgent !== id) return; // 그사이 다른 것을 열었다
   const body = $('#agentBody'), who = AGENT_LABEL[r.agent] ?? r.agent ?? '';
   if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
-  drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent);
+  drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent); drawWatches(r.watches);
   const atEnd = !quiet || body.scrollHeight - body.scrollTop - body.clientHeight < 40, keep = body.scrollTop;
   if (!quiet || !$('#turns')) { HIST = null; body.innerHTML = '<div id="turns"></div><div id="agentScreen"></div>'; }
   if (r.turns) {
@@ -2127,6 +2133,27 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
   // 터미널처럼 빈 칸에서 ↑를 누르면 마지막 것을 꺼낸다
   ta.addEventListener('keydown', e => { const last = ids().at(-1); if (e.key === 'ArrowUp' && !e.altKey && !ta.value && !e.isComposing && last) { e.preventDefault(); act({ op: 'edit', item: last }); } });
 }
+// ---------- 지켜보기: 이 세션이 다른 세션을 지켜본다. 그 세션이 일을 다 마치면(백그라운드 작업까지) 마지막 답이 이 세션에 들어온다 (lib/watch.mjs) ----------
+function drawWatches(list = []) {
+  const box = $('#agentW'), html = list.map(w => `<span class="wchip" data-w="${esc(w.id)}" title="${w.busy ? '일하는 중입니다. 끝나면 알립니다' : '다음에 일을 마치면 알립니다'}">지켜보는 중 <b>${esc(w.title ?? w.subject)}</b>${w.busy ? ' · 일하는 중' : ''}<button type="button" data-wx aria-label="그만 보기" title="그만 보기">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`).join('');
+  if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
+}
+const watchMenu = () => { const l = (DASHDATA?.sessions ?? []).filter(s => s.id !== currentAgent); return `<div class="pop menu"><div class="grp">이 세션이 일을 마치면 여기에 알립니다</div>${l.length ? l.map(s => `<button type="button" class="opt" data-wsub="${esc(s.id)}">${av(s.agent, AGENT_LABEL[s.agent] ?? s.agent)}<span class="tx">${esc(s.title ?? '제목 없음')}<small> ${esc([whereOf(s), s.status === 'working' ? '일하는 중' : null].filter(Boolean).join(' · '))}</small></span></button>`).join('') : '<div class="grp">다른 열린 세션이 없습니다</div>'}</div>`; };
+async function watchAct(body) {
+  const id = currentAgent; if (!id) return;
+  const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/watch`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  if (currentAgent !== id) return;
+  $('#agentErr').textContent = r.error ?? ''; if (r.watches) drawWatches(r.watches);
+}
+$('#agentActs').addEventListener('click', e => {
+  const sub = e.target.closest('[data-wsub]');
+  if (sub) { const s = DASHDATA?.sessions?.find(x => x.id === sub.dataset.wsub); sub.closest('.pop').remove(); return watchAct({ subject: sub.dataset.wsub, title: s?.title ?? null }); }
+  const b = e.target.closest('[data-watch]'); if (!b) return;
+  const open = b.parentElement.querySelector('.pop'); if (open) return open.remove();
+  b.insertAdjacentHTML('afterend', watchMenu());
+});
+document.addEventListener('click', e => { if (!e.target.closest('.wwrap')) document.querySelectorAll('.wwrap .pop').forEach(x => x.remove()); });
+$('#agentW').addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) watchAct({ op: 'remove', watch: x.closest('[data-w]').dataset.w }); });
 const syncAgent = () => { const ta = $('#agentIn'); $('#agentSend').disabled = ta.disabled || !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; };
 $('#agentIn').oninput = () => { AGENT_DRAFTS[currentAgent] = $('#agentIn').value; syncAgent(); };
 $('#agentIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#agentSend').click(); } };
