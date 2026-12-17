@@ -72,6 +72,7 @@ function fail(msg) { console.error(msg); process.exit(2); }
 function posInt(opt, v) { return /^[1-9]\d*$/.test(v) ? Number(v) : fail(`${opt}는 1 이상의 정수여야 합니다: ${v}`); }
 function usage() {
   console.error(`사용법:
+  dugout                           웹 화면 열기 (서버가 안 떠 있으면 뒤에서 켠다)
   dugout "메시지" [옵션]           새 방을 만들고 메시지로 토론 시작
   dugout --room ID ["메시지"]      기존 방에 이어서 말하기
   dugout --room ID --take          토론에서 고른 파일을 원래 폴더로 옮기기 (버리려면 --discard)
@@ -162,6 +163,8 @@ const COMPACT_RULES = `- 압축 모드입니다. 토론 본문은 사람이 아�
 if (['run', 'attach', 'ls'].includes(process.argv[2])) process.exit(await (await import('./lib/pty-cli.mjs')).ptyCli(process.argv.slice(2)));
 // dugout claude [인자…] = dugout run claude [인자…] (AI 이름을 바로 쓴다)
 if (['claude', 'codex', 'agy', 'opencode'].includes(process.argv[2])) process.exit(await (await import('./lib/pty-cli.mjs')).ptyCli(['run', ...process.argv.slice(2)]));
+// dugout (인자 없이) = 웹 화면 열기. 서버가 없으면 뒤에서 띄운다 (lib/open-ui.mjs)
+if (process.argv.length === 2) process.exit(await (await import('./lib/open-ui.mjs')).openUi());
 if (['pair', 'join', 'peers', 'unpair'].includes(process.argv[2])) process.exit(await (await import('./lib/peer-cli.mjs')).peerCli(process.argv.slice(2)));
 
 // ---------- 방 준비 ----------

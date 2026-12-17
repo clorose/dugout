@@ -19,17 +19,20 @@ AI끼리 합의할 때까지 토론시키거나(토론), 하나와 1:1로 대화
 
 필요한 것:
 
-- macOS 또는 Linux(WSL 포함), Node 22 이상, pnpm, git
+- macOS 또는 Linux(WSL 포함), Node 22 이상
 - 참가시킬 AI CLI를 설치하고 로그인해 둔다. 기본 참가자는 Claude Code(`claude`)와 Codex(`codex`)다. 나머지는 [참가자](#참가자) 표를 본다.
 - 한 번에 지시와 브리핑은 Claude Haiku를 쓰므로 `claude`가 있어야 한다.
 - 고르는 것: Discord 봇(폰에서 쓰기), Tailscale(다른 기기에서 웹 UI 열기), Orca(쓰고 있으면 Orca 채팅·터미널도 같이 보이고 답장된다), tmux(tmux 안에서 켠 AI도 같이 보이고 답장된다)
 
 ```bash
-git clone <이 저장소> dugout && cd dugout
-pnpm install              # node-pty(터미널 열기)와 @xterm/headless(화면 읽기)
-pnpm add -g "link:$PWD"   # dugout, dugout-ui 명령이 생긴다
-dugout-ui                 # → http://localhost:4747
+npm i -g @clorose/dugout   # dugout, dugout-ui, dugout-discord 명령이 생긴다
+dugout                     # 웹 화면이 열린다 (http://localhost:4747). 서버는 뒤에서 돈다
+dugout claude              # 이 폴더에서 Claude를 켠다. 웹에서 보고 답장할 수 있다
 ```
+
+- 업데이트는 `npm update -g @clorose/dugout`. 방 기록·설정은 `~/.dugout/`에 남아서 업데이트하거나 다시 깔아도 그대로다.
+- 서버를 앞에서 켜 두고 기록을 보려면 `dugout-ui`. 뒤에서 켠 서버의 기록은 `~/.dugout/ui.log`.
+- 코드를 고쳐 가며 쓰려면 저장소를 받아서 연결한다: `git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && pnpm add -g "link:$PWD"`
 
 - 방 기록은 `~/.dugout/`에 쌓인다. 다른 곳에 두려면 `DUGOUT_ROOT=경로`.
 - 작업 폴더를 고르는 창은 홈의 번호 폴더(`~/10_Work`, `~/20_Side`처럼 두 자리 숫자로 시작하는 폴더)를 묶음으로 보여 준다. 폴더를 그렇게 정리하지 않았으면 `DUGOUT_PROJECTS=~/code,~/work`처럼 쉼표로 적는다.
@@ -149,7 +152,7 @@ dugout-ui                                     # 또는 node <dugout 폴더>/ui/s
   | dugout 터미널 (`dugout claude`, 웹의 "터미널 세션") | ✓ | ✓ 붙여 넣기 + Enter | 없음 |
   | tmux 칸 (Claude Code, Codex, Antigravity, OpenCode, GLM) | ✓ | ✓ 붙여 넣기 + Enter | tmux |
   | Orca 채팅·터미널 | ✓ | ✓ `orca agent send` · `orca terminal send` | Orca |
-  | 맥 iTerm2에서 켠 Claude Code | ✓ | ✓ iTerm2 자동화(AppleScript)로 붙여 넣기 + Enter | iTerm2 (처음 한 번 자동화 허용) |
+  | 맥 iTerm2·Terminal.app에서 켠 Claude Code | ✓ | ✓ 앱 자동화(AppleScript)로 붙여 넣기 + Enter (Terminal.app은 ↑ ↓ Esc 버튼 없음) | iTerm2 또는 Terminal.app (처음 한 번 자동화 허용) |
   | 그 밖의 Claude Code 세션 (다른 터미널 앱, `~/.claude/sessions`) | ✓ | 보기만 | 없음 |
   | 다른 기기의 Claude Code 세션 (WSL 등, `~/.dugout/hosts.json`) | ✓ | 보기만 | SSH 키 접속 |
 

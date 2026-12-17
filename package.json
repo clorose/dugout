@@ -1,14 +1,19 @@
 {
-  "name": "dugout",
+  "name": "@clorose/dugout",
   "version": "0.1.0",
   "description": "여러 프로젝트의 코딩 AI(Claude Code, Codex 등)를 한곳에서 지켜보고 지시하는 관리 앱. 웹과 Discord에서 쓴다",
+  "keywords": ["claude-code", "codex", "ai-agents", "coding-agent", "dashboard"],
+  "repository": { "type": "git", "url": "git+https://github.com/clorose/dugout.git" },
+  "homepage": "https://github.com/clorose/dugout#readme",
   "type": "module",
-  "bin": { "dugout": "./debate.mjs", "dugout-ui": "./ui/server.mjs" },
+  "bin": { "dugout": "./debate.mjs", "dugout-ui": "./ui/server.mjs", "dugout-discord": "./discord/bot.mjs" },
+  "files": ["debate.mjs", "lib/", "adapters/", "ui/", "discord/"],
   "scripts": { "discord": "node --watch discord/bot.mjs", "discord:setup": "node discord/bot.mjs --setup", "test": "node --test" },
   "engines": { "node": ">=20" },
   "peerDependencies": { "pg": "^8" },
   "peerDependenciesMeta": { "pg": { "optional": true } },
   "packageManager": "pnpm@12.23.0",
   "license": "MIT",
+  "publishConfig": { "access": "public" },
   "dependencies": { "@xterm/headless": "^6.0.0", "node-pty": "1.2.0-beta.19" }
 }
