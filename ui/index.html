@@ -656,7 +656,7 @@
   #turns .tday, #turns .tnote { margin:22px 0 0; text-align:center; font-size:12px; color:var(--muted); } #turns .tnote { margin-top:0; }
   #agentView > footer { padding:0 20px 12px; }
   /* 기다리는 말: 입력칸 바로 위 */
-  .wwrap { position:relative; display:inline-block; } .wwrap .pop { left:auto; right:0; } .wwrap .pop .opt small { color:var(--muted); font-size:12px; }
+  .wwrap { position:relative; display:inline-block; } .wwrap .pop { left:auto; right:0; } .wwrap .pop .opt small { color:var(--muted); font-size:12px; } .wmenu { min-width:340px; max-width:440px; } .wmenu .opt b { font-weight:600; } .wmenu .opt .wl { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .watches { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; } .watches[hidden] { display:none; }
   .watches .wchip { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:0 4px 0 10px; border:1px solid var(--line); border-radius:999px; font-size:12px; color:var(--muted); background:var(--soft); }
   .watches .wchip b { color:var(--text); font-weight:600; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -2138,7 +2138,9 @@ function drawWatches(list = []) {
   const box = $('#agentW'), html = list.map(w => `<span class="wchip" data-w="${esc(w.id)}" title="${w.busy ? '일하는 중입니다. 끝나면 알립니다' : '다음에 일을 마치면 알립니다'}">지켜보는 중 <b>${esc(w.title ?? w.subject)}</b>${w.busy ? ' · 일하는 중' : ''}<button type="button" data-wx aria-label="그만 보기" title="그만 보기">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`).join('');
   if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }
-const watchMenu = () => { const l = (DASHDATA?.sessions ?? []).filter(s => s.id !== currentAgent); return `<div class="pop menu"><div class="grp">이 세션이 일을 마치면 여기에 알립니다</div>${l.length ? l.map(s => `<button type="button" class="opt" data-wsub="${esc(s.id)}">${av(s.agent, AGENT_LABEL[s.agent] ?? s.agent)}<span class="tx">${esc(s.title ?? '제목 없음')}<small> ${esc([whereOf(s), s.status === 'working' ? '일하는 중' : null].filter(Boolean).join(' · '))}</small></span></button>`).join('') : '<div class="grp">다른 열린 세션이 없습니다</div>'}</div>`; };
+// 세션 이름은 AI가 지어서 알아보기 어렵다. 프로젝트·어디서 켰는지·마지막 말로 고른다
+const watchName = s => [s.projectName, whereOf(s).replace(/ · 보기만$/, '')].filter(Boolean).join(' · ');
+const watchMenu = () => { const l = (DASHDATA?.sessions ?? []).filter(s => s.id !== currentAgent); return `<div class="pop menu wmenu"><div class="grp">이 세션이 일을 마치면 여기에 알립니다</div>${l.length ? l.map(s => `<button type="button" class="opt" data-wsub="${esc(s.id)}">${av(s.agent, AGENT_LABEL[s.agent] ?? s.agent)}<span class="tx"><b>${esc(watchName(s))}</b>${s.status === 'working' ? '<small> · 일하는 중</small>' : ''}<small class="wl">${esc(s.reply?.text ?? s.title ?? '')}</small></span></button>`).join('') : '<div class="grp">다른 열린 세션이 없습니다</div>'}</div>`; };
 async function watchAct(body) {
   const id = currentAgent; if (!id) return;
   const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/watch`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
@@ -2147,7 +2149,7 @@ async function watchAct(body) {
 }
 $('#agentActs').addEventListener('click', e => {
   const sub = e.target.closest('[data-wsub]');
-  if (sub) { const s = DASHDATA?.sessions?.find(x => x.id === sub.dataset.wsub); sub.closest('.pop').remove(); return watchAct({ subject: sub.dataset.wsub, title: s?.title ?? null }); }
+  if (sub) { const s = DASHDATA?.sessions?.find(x => x.id === sub.dataset.wsub); sub.closest('.pop').remove(); return watchAct({ subject: sub.dataset.wsub, title: s ? watchName(s) : null }); }
   const b = e.target.closest('[data-watch]'); if (!b) return;
   const open = b.parentElement.querySelector('.pop'); if (open) return open.remove();
   b.insertAdjacentHTML('afterend', watchMenu());
