@@ -6,7 +6,7 @@
   "repository": { "type": "git", "url": "git+https://github.com/clorose/dugout.git" },
   "homepage": "https://github.com/clorose/dugout#readme",
   "type": "module",
-  "bin": { "duggle": "./debate.mjs", "duggle-ui": "./ui/server.mjs", "duggle-discord": "./discord/bot.mjs" },
+  "bin": { "duggle": "debate.mjs", "duggle-ui": "ui/server.mjs", "duggle-discord": "discord/bot.mjs" },
   "files": ["debate.mjs", "lib/", "adapters/", "ui/", "discord/"],
   "scripts": { "discord": "node --watch discord/bot.mjs", "discord:setup": "node discord/bot.mjs --setup", "test": "node --test" },
   "engines": { "node": ">=20" },
