@@ -63,6 +63,6 @@ test('dugout 터미널의 Claude는 pid로 대화 기록과 이어지고, 같은
   assert.equal(x.claudeId, 'abc');
   assert.equal(x.title, '로그인 고치기');
   assert.equal(x.canReply, true);
-  assert.equal(x.attach, 'dugout attach 0123abcd');
+  assert.equal(x.attach, 'duggle attach 0123abcd');
   assert.equal(x.reply.text, '고쳤어요');
 });

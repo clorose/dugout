@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dugout</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%239a9cff'/%3E%3Cstop offset='1' stop-color='%235b5de0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M7 22h18M9 22v-7a7 7 0 0 1 14 0v7' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='17' r='2' fill='%23fff'/%3E%3C/svg%3E">
+<title>duggle</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22#9a9cff%22/%3E%3Cstop offset=%221%22 stop-color=%22#5b5de0%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22url(#g)%22/%3E%3Cpath d=%22M13 46h38M17 46V32a15 15 0 0 1 30 0v14%22 fill=%22none%22 stroke=%22#fff%22 stroke-width=%224.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2224.5%22 cy=%2240%22 r=%223.6%22 fill=%22#fff%22/%3E%3Ccircle cx=%2232%22 cy=%2235.5%22 r=%223.6%22 fill=%22#fff%22/%3E%3Ccircle cx=%2239.5%22 cy=%2240%22 r=%223.6%22 fill=%22#fff%22/%3E%3C/svg%3E">
 <script>
   // 테마: 시스템(기본) · 라이트 · 다크. 그리기 전에 정해서 깜빡이지 않게
   (() => { let t = 'system'; try { t = localStorage.getItem('dugout:theme') || 'system'; } catch {}
@@ -465,7 +465,7 @@
   /* 왼쪽 메뉴 */
   #side { width:232px; min-width:232px; display:flex; flex-direction:column; min-height:0; overflow-y:auto; padding:14px 10px 12px; background:var(--side); border-right:1px solid var(--line); }
   .brand { display:flex; align-items:center; gap:9px; padding:2px 8px 16px; }
-  .brand::before { content:''; flex:none; width:20px; height:20px; border-radius:6px; background:linear-gradient(135deg,#9a9cff,#5b5de0); }
+  .brand::before { content:''; flex:none; width:20px; height:20px; border-radius:6px; background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22#9a9cff%22/%3E%3Cstop offset=%221%22 stop-color=%22#5b5de0%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22url(#g)%22/%3E%3Cpath d=%22M13 46h38M17 46V32a15 15 0 0 1 30 0v14%22 fill=%22none%22 stroke=%22#fff%22 stroke-width=%224.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2224.5%22 cy=%2240%22 r=%223.6%22 fill=%22#fff%22/%3E%3Ccircle cx=%2232%22 cy=%2235.5%22 r=%223.6%22 fill=%22#fff%22/%3E%3Ccircle cx=%2239.5%22 cy=%2240%22 r=%223.6%22 fill=%22#fff%22/%3E%3C/svg%3E") center/cover; }
   .brand b { font:700 15px/20px var(--sans); letter-spacing:-.01em; }
   .newch { display:flex; align-items:center; gap:8px; width:100%; height:30px; margin-top:6px; padding:0 10px; border-radius:7px; color:var(--tx-2); font:500 13px/1 var(--sans); border:1px solid var(--line-2); }
   .newch:hover { background:var(--hover); color:var(--text); }
@@ -752,7 +752,7 @@
     #archDlg { margin-top:0; width:100vw; max-width:none; max-height:none; height:100dvh; border-radius:0; }
   }
 
-  /* 지휘통제실: 첫 화면. 목록 칸 없이 넓게 쓴다 */
+  /* 허들: 첫 화면. 목록 칸 없이 넓게 쓴다 */
   body[data-hq] #list { display:none; }
   #hqView { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; }
   #hqView > header { flex:none; display:flex; align-items:center; gap:10px; height:56px; padding:0 24px; border-bottom:1px solid var(--line); }
@@ -799,7 +799,7 @@
 </head>
 <body data-screen="list">
 <aside id="side">
-  <div class="brand"><b>dugout</b></div>
+  <div class="brand"><b>duggle</b></div>
   <button type="button" class="newch" id="newBtn"><svg class="i" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>새 채널</button>
   <nav class="nav" id="filters" aria-label="상태별"></nav>
   <div class="nav-h">태그</div>
@@ -825,13 +825,13 @@
   <section id="emptyView">
     <div><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 13h5l1.5 3h3l1.5-3h5"/><path d="M5.5 6h13L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg></div>
     <b>목록에서 하나를 고르세요</b>채널을 고르면 대화 전체가, 열린 세션을 고르면 대화 전체와 답장 칸이 여기에 열립니다.
-    <div class="keys"><span><kbd>⌘K</kbd> 지휘통제실</span><span><kbd>/</kbd> 찾기</span><span><kbd>J</kbd><kbd>K</kbd> 위아래</span><span><kbd>Esc</kbd> 닫기</span></div></div>
+    <div class="keys"><span><kbd>⌘K</kbd> 허들</span><span><kbd>/</kbd> 찾기</span><span><kbd>J</kbd><kbd>K</kbd> 위아래</span><span><kbd>Esc</kbd> 닫기</span></div></div>
   </section>
 
   <section id="hqView" hidden>
     <header>
       <button class="icon-btn" id="hqBack" aria-label="메뉴로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <h2>지휘통제실</h2><span id="hqSum"></span>
+      <h2>허들</h2><span id="hqSum"></span>
       <button type="button" class="btn ghost sm" id="hqBrief" title="안 본 답을 Claude Haiku가 읽고 한 줄로 정리합니다. 바뀐 답만 새로 읽습니다">브리핑</button>
     </header>
     <div id="hqBody"><div id="hqRows"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div></div>
@@ -1192,7 +1192,7 @@ function applyView(view) {
   const title = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || '새 채널';
   const pj = DASHDATA && rooms(DASHDATA).find(r => r.id === current)?.projectName;
   $('#title').innerHTML = `${pj ? `<span class="pjn">${esc(pj)}</span>` : ''}${kindTag(lastView?.kind)}${esc(title)}`;
-  document.title = `${title} · dugout`;
+  document.title = `${title} · duggle`;
   $('#typing').textContent = !running ? ''
     : state.task && state.speaking ? `${labelOf(state.speaking)} 님이 ${'결론을 정리하는'} 중…`
     : state.speaking ? `${labelOf(state.speaking)} 님이 ${state.mode === 'solo' ? '작업' : '입력'} 중…` : state.mode === 'solo' ? '작업 중' : '토론 중';
@@ -1236,7 +1236,7 @@ const NAV_ICON = {
   archive: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V9H8"/><path d="M12 8v4.5l3 1.5"/>',
 };
 const markOf = (k, on) => NAV_ICON[k] ? `<svg class="ki" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICON[k]}</svg>` : k === 'agents' ? ICON.chat : k === 'debates' ? ICON.talk : k === 'servers' ? ICON.plug(on) : `<span class="dot ${k}"></span>`;
-const FILTERS = [['hq', '지휘통제실'], ['waiting', '입력 대기'], ['working', '일하는 중'], ['agents', '열린 세션'], ['debates', '토론'], ['recent', '최근'], ['kept', '보관됨'], ['archive', '지난 대화'], ['servers', '켜진 서버']];
+const FILTERS = [['hq', '허들'], ['waiting', '입력 대기'], ['working', '일하는 중'], ['agents', '열린 세션'], ['debates', '토론'], ['recent', '최근'], ['kept', '보관됨'], ['archive', '지난 대화'], ['servers', '켜진 서버']];
 const filterName = k => k.startsWith('tag-') ? `${TAG_WORD[k.slice(4)]} 태그` : FILTERS.find(f => f[0] === k)[1];
 const STATUS_WORD = { waiting: '입력 대기', merge: '머지 대기', working: '일하는 중', done: '끝남', new: '새 채널' };
 // 채팅과 토론은 얼굴로 구분한다: 하나와 하는 대화는 얼굴 하나, 토론은 겹친 얼굴 둘(서로 다른 AI부터)과 이름표. 상태는 얼굴 귀퉁이의 점
@@ -1249,7 +1249,7 @@ const ST_ICON = {
   work: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
 };
 const pill = ([word, cls, ico]) => word ? `<span class="pill-st ${cls}">${ico ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ST_ICON[ico]}</svg>` : ''}${esc(word)}</span>` : '';
-// 묻는지는 지휘통제실이 답 끝의 질문을 읽어 정한 것(t.ask)을 쓴다
+// 묻는지는 허들이 답 끝의 질문을 읽어 정한 것(t.ask)을 쓴다
 let ASKED = { d: null, s: new Set() };
 const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Set((DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => t.ask).map(t => t.id))) }; return ASKED.s.has(id); };
 // 줄의 상태 → [글, 색, 그림]. 입력 대기는 무엇을 기다리는지(물어봄·허락·머지·입력)로 나눈다
@@ -1283,7 +1283,7 @@ function dashRow(r) {
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
 const whereOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orca' : AGENT_LABEL[x.agent] ?? x.agent}${x.canReply ? '' : ' · 보기만'}`
-  : x.source === 'tmux' || x.source === 'pty' ? `${x.source === 'pty' ? 'dugout' : 'tmux'} · ${AGENT_LABEL[x.agent] ?? x.agent}`
+  : x.source === 'tmux' || x.source === 'pty' ? `${x.source === 'pty' ? 'duggle' : 'tmux'} · ${AGENT_LABEL[x.agent] ?? x.agent}`
   : x.source === 'orca' ? `${x.kind === 'terminal' ? 'Orca 터미널' : 'Orca 채팅'}${x.branch && !['main', x.projectName].includes(x.branch) ? ` · ${x.branch}` : ''}`
   : x.term ? `${x.term === 'iterm' ? 'iTerm2' : 'Terminal'} · ${AGENT_LABEL[x.agent] ?? x.agent}` : `${x.where ?? '터미널'} · 보기만`;
 function sessionRow(x) {
@@ -1295,10 +1295,10 @@ function sessionRow(x) {
     <div class="tt">${tagDot(x)}${esc(x.title ?? '제목 없음')}</div>
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
 }
-const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'dugout' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : x.source === 'remote' || x.source === 'peer' ? x.host : '터미널'))].join(' · ');
+const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'duggle' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : x.source === 'remote' || x.source === 'peer' ? x.host : '터미널'))].join(' · ');
 
 // 입력 대기 = AI가 답을 마치고 내 입력을 기다리는 것: 끝난 방, 쉬는 열린 세션(허락 대기 포함), 머지 대기인 방.
-//   읽었는지와 상관없다. 어디서 답하든(dugout·Orca·터미널) 답하면 일하는 중으로 간다. 보관한 것은 뺀다 (서버가 뺀 목록을 준다)
+//   읽었는지와 상관없다. 어디서 답하든(duggle·Orca·터미널) 답하면 일하는 중으로 간다. 보관한 것은 뺀다 (서버가 뺀 목록을 준다)
 // 안 읽음은 목록을 나누지 않고 줄을 굵게만 한다
 const srvList = () => PROJECT ? SRV.list : DASHDATA?.servers ?? [];
 const timeOf = x => x.source ? x.reply?.ts ?? x.since : x.mtime;
@@ -1347,7 +1347,7 @@ let SRV = { project: null, list: [] }, MORE = null; // MORE = 펼쳤을 때 레�
 const NAV_ALL = 200; // [전체 보기]로 더 보여 줄 프로젝트 수. 더 있으면 찾기로 연다
 const PAGE = 50; let shown = PAGE; // 목록에 한 번에 그리는 줄 수
 const allRepos = async () => (await (await fetch('/api/repos')).json()).repos;
-const BY = { dugout: 'dugout에서 켬', devdock: 'devdock에서 켬', terminal: '터미널에서 켬', claude: 'Claude가 켬', codex: 'Codex가 켬' };
+const BY = { duggle: 'duggle에서 켬', devdock: 'devdock에서 켬', terminal: '터미널에서 켬', claude: 'Claude가 켬', codex: 'Codex가 켬' };
 const byWord = s => s.owner ? `${s.owner.title ?? 'Claude'} 대화에서 켬` : s.by === 'claude' ? '닫힌 Claude 대화에서 켬' : s.by ? BY[s.by] ?? `${AGENT_LABEL[s.by] ?? s.by}가 켬` : '';
 const srvApi = (project, path, body) => fetch(`/api/repos/${encodeURIComponent(project)}/servers${path}`, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
 const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -1511,7 +1511,7 @@ function renderDash() {
     : FILTER === 'archive' ? ARCH.on ? ['아직 저장한 대화가 없습니다', '1분마다 새로 한 말을 저장합니다.'] : ['저장한 대화가 없습니다', 'Claude Code는 오래 안 쓴 대화를 지웁니다. 저장을 켜면 시킨 말과 답을 남겨 두고 여기서 다시 볼 수 있습니다.']
     : FILTER === 'debates' ? ['아직 토론이 없습니다', '왼쪽 [새 채널]에서 주제를 쓰면 시작합니다. 토론 종류도 거기서 고릅니다.']
     : FILTER === 'working' ? ['일하는 AI가 없습니다', '채널이나 열린 세션에서 AI가 일하는 동안 여기에 나옵니다.']
-    : FILTER === 'agents' ? ['열린 세션이 없습니다', '새 채널에서 "터미널 세션"을 고르거나, 터미널에서 dugout claude 로 켜면 여기서 보고 답장합니다. Orca나 그냥 터미널에서 켠 Claude Code도 보입니다.'] : FILTER === 'servers' ? ['켜진 서버가 없습니다', '서버는 왼쪽에서 레포를 골라 켭니다. 터미널이나 AI가 켠 서버도 여기에 나옵니다.'] : ['비어 있습니다', '지난 채널은 위에서 찾으세요.'];
+    : FILTER === 'agents' ? ['열린 세션이 없습니다', '새 채널에서 "터미널 세션"을 고르거나, 터미널에서 duggle claude 로 켜면 여기서 보고 답장합니다. Orca나 그냥 터미널에서 켠 Claude Code도 보입니다.'] : FILTER === 'servers' ? ['켜진 서버가 없습니다', '서버는 왼쪽에서 레포를 골라 켭니다. 터미널이나 AI가 켠 서버도 여기에 나옵니다.'] : ['비어 있습니다', '지난 채널은 위에서 찾으세요.'];
   const list = $('#dashList'), top = $('#dashBody').scrollTop;
   const armed = list.querySelector('[data-archdel].armed'); if (armed && FILTER === 'archive') return; // 지우기를 확인하는 동안에는 다시 그리지 않는다
   if (FILTER === 'archive' && !PROJECT && !searchQ) html = archBar() + (html || `<div class="dempty"><div class="ico">${ICON.chat}</div><b>${empty[0]}</b>${empty[1]}</div>`);
@@ -1536,7 +1536,7 @@ $('#projects').onclick = $('#projMore').onclick = async e => {
   const b = e.target.closest('[data-p]'); if (b) pickFilter(null, b.dataset.p); };
 
 // 폰에서는 한 화면씩: 메뉴(nav) → 목록(list) → 오른쪽(detail)
-// 지휘통제실은 목록 칸이 없어서 목록 자리에 그 화면이 온다
+// 허들은 목록 칸이 없어서 목록 자리에 그 화면이 온다
 const screen = s => { document.body.dataset.screen = s === 'list' && inHq() ? 'detail' : s; };
 $('#hqBack').onclick = () => screen('nav');
 $('#listBack').onclick = () => screen('nav');
@@ -1544,7 +1544,7 @@ for (const id of ['#srvBack', '#newBack']) $(id).onclick = () => { if (inHq()) s
 // 목록으로 나오면 대화를 닫은 것이다. 열어 둔 채로 두면 그 뒤에 온 답까지 본 것이 된다
 for (const id of ['#back', '#agentBack']) $(id).onclick = () => { showDash(); screen('list'); };
 
-// ---------- 지휘통제실: 프로젝트마다 번호 한 줄, 입력칸 하나 ----------
+// ---------- 허들: 프로젝트마다 번호 한 줄, 입력칸 하나 ----------
 const inHq = () => FILTER === 'hq' && !PROJECT;
 const needs = t => t.ask || ['waiting', 'merge', 'blocked'].includes(t.status);
 // 지시를 쓰는 동안에는 번호를 바꾸지 않는다 (그사이 프로젝트 순서가 바뀌거나 새 프로젝트가 생겨도). 새로 생긴 것은 맨 뒤 번호를 받는다
@@ -1822,7 +1822,7 @@ function showDash() {
   if (es) { es.close(); es = null; }
   current = null; currentAgent = null;
   showPane(inHq() ? 'hqView' : 'emptyView');
-  document.title = 'dugout';
+  document.title = 'duggle';
   renderDash();
 }
 function showPane(id) {
@@ -1942,7 +1942,7 @@ async function openAgent(id) {
   $('#agentTitle').textContent = x?.title ?? '제목 없음';
   $('#agentSub').textContent = [x?.projectName, x ? whereOf(x) : null, x?.status === 'working' ? '일하는 중' : x?.since ? ago(x.since) : null].filter(Boolean).join(' · ');
   const can = x?.canReply !== false;
-  $('#agentHint').textContent = !can ? `보기만 되는 세션입니다. ${x?.host ? x.host + ' ' : ''}iTerm2·Terminal·tmux·Orca 안에서 켜거나 dugout claude 로 켜면 답장할 수 있어요.` : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : 'Enter 보내기 · Shift+Enter 줄 바꿈';
+  $('#agentHint').textContent = !can ? `보기만 되는 세션입니다. ${x?.host ? x.host + ' ' : ''}iTerm2·Terminal·tmux·Orca 안에서 켜거나 duggle claude 로 켜면 답장할 수 있어요.` : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : 'Enter 보내기 · Shift+Enter 줄 바꿈';
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
   $('#agentActs').innerHTML = (can ? '<span class="wwrap"><button type="button" class="btn ghost sm" data-watch title="다른 세션이 일을 마치면 그 마지막 답을 이 세션에 넣습니다">지켜보기</button></span>' : '') + (x?.source === 'tmux' || x?.source === 'pty' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">터미널에서 보기</button>` : '')
     + (x?.source === 'tmux' || x?.source === 'pty' || (x?.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x?.source === 'orca' && x.kind === 'terminal') ? '<button type="button" class="btn ghost sm danger" data-close>세션 끝내기</button>' : x?.source === 'orca' ? '<small>끝내기는 Orca에서 우클릭</small>' : '');
@@ -2354,9 +2354,9 @@ function menuAt(x, y, items) {
   ctxMenu.querySelector('button')?.focus({ preventScroll: true });
   ctxMenu.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; closeCtx(); items[b.dataset.i][1](); };
 }
-// 프로젝트 삭제: dugout에서만 뺀다 (폴더와 대화 파일은 그대로). 되살리기는 [전체 보기] 아래
+// 프로젝트 삭제: duggle에서만 뺀다 (폴더와 대화 파일은 그대로). 되살리기는 [전체 보기] 아래
 async function removeProj(name, on = true) {
-  if (on && !confirm(`${name} 프로젝트를 dugout에서 삭제할까요?\n폴더와 대화 파일은 그대로 두고, 왼쪽 메뉴·입력 대기·지휘통제실·브리핑에서만 빠집니다.\n[전체 보기] 아래에서 되살릴 수 있습니다.`)) return;
+  if (on && !confirm(`${name} 프로젝트를 duggle에서 삭제할까요?\n폴더와 대화 파일은 그대로 두고, 왼쪽 메뉴·입력 대기·허들·브리핑에서만 빠집니다.\n[전체 보기] 아래에서 되살릴 수 있습니다.`)) return;
   const r = await fetch('/api/projects/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, on }) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
   if (r.error) return alert(r.error);
   $('#navSay').textContent = on ? `${name}을 삭제했습니다` : `${name}을 되살렸습니다`;
@@ -2499,7 +2499,7 @@ const adLabel = cli => ADAPTERS.find(a => a.id === cli)?.label ?? cli;
 const seatName = i => { const same = seats.filter(x => x.cli === seats[i].cli); return adLabel(seats[i].cli) + (same.length > 1 ? ` ${same.indexOf(seats[i]) + 1}` : ''); };
 const modelLabel = x => x.model ? (MODELS_READY[x.cli]?.find(m => m.id === x.model)?.name ?? x.model) : (ADAPTERS.find(a => a.id === x.cli)?.model ?? '기본 모델');
 function showNew(on) { if (on) showPane('newView'); }
-// live = 터미널 세션: dugout이 연 터미널(없으면 tmux)에서 대화형 CLI를 띄운다 (토론·작업 방이 아니라 열린 세션에 들어간다)
+// live = 터미널 세션: duggle이 연 터미널(없으면 tmux)에서 대화형 CLI를 띄운다 (토론·작업 방이 아니라 열린 세션에 들어간다)
 let LIVE = { tmux: false, clis: [] };
 const solo1 = () => mode === 'solo' || mode === 'live';
 function setMode(m) {

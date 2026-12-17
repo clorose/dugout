@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// dugout: 대화방에서 코딩 CLI들이 사용자 메시지를 두고 합의할 때까지 토론한다.
+// duggle: 대화방에서 코딩 CLI들이 사용자 메시지를 두고 합의할 때까지 토론한다.
 //
-//   dugout "메시지" [--with claude,codex] [--first codex] [--max-rounds 6]
+//   duggle "메시지" [--with claude,codex] [--first codex] [--max-rounds 6]
 //                   [--cwd DIR] [--timeout 600] [--title 방이름]
 //       새 방을 만들고 메시지를 첫 메시지로 보낸 뒤 토론을 진행한다.
-//   dugout "메시지" --solo [--with claude]
+//   duggle "메시지" --solo [--with claude]
 //       1:1 작업 방. AI 하나가 작업 폴더의 파일을 고치며 사용자와 대화한다 (토론·투표 없음).
-//   dugout --room <방 ID 또는 폴더> ["메시지"]
+//   duggle --room <방 ID 또는 폴더> ["메시지"]
 //       기존 방에 메시지를 보내고 토론을 진행한다. 메시지가 없으면 쌓인 메시지만 처리한다.
 //
 // 방 = ~/.dugout/<ID>/ 폴더 (lib/room.mjs 참고). 토론이 끝나도 방은 남고,
@@ -72,13 +72,13 @@ function fail(msg) { console.error(msg); process.exit(2); }
 function posInt(opt, v) { return /^[1-9]\d*$/.test(v) ? Number(v) : fail(`${opt}는 1 이상의 정수여야 합니다: ${v}`); }
 function usage() {
   console.error(`사용법:
-  dugout                           웹 화면 열기 (서버가 안 떠 있으면 뒤에서 켠다)
-  dugout "메시지" [옵션]           새 방을 만들고 메시지로 토론 시작
-  dugout --room ID ["메시지"]      기존 방에 이어서 말하기
-  dugout --room ID --take          토론에서 고른 파일을 원래 폴더로 옮기기 (버리려면 --discard)
-  dugout claude [인자…]            이 폴더에서 Claude를 띄우고 이 터미널에 붙이기. 웹에서 보고 답장할 수 있다 (codex, agy, opencode도 같다)
-  dugout run [--] <명령> [인자…]   다른 명령을 띄울 때 (dugout run --help)
-  dugout pair / join <코드>        다른 기기의 dugout과 짝 짓기. 그쪽 세션을 이쪽 웹에서 보고 답장한다 (dugout pair --help)
+  duggle                           웹 화면 열기 (서버가 안 떠 있으면 뒤에서 켠다)
+  duggle "메시지" [옵션]           새 방을 만들고 메시지로 토론 시작
+  duggle --room ID ["메시지"]      기존 방에 이어서 말하기
+  duggle --room ID --take          토론에서 고른 파일을 원래 폴더로 옮기기 (버리려면 --discard)
+  duggle claude [인자…]            이 폴더에서 Claude를 띄우고 이 터미널에 붙이기. 웹에서 보고 답장할 수 있다 (codex, agy, opencode도 같다)
+  duggle run [--] <명령> [인자…]   다른 명령을 띄울 때 (duggle run --help)
+  duggle pair / join <코드>        다른 기기의 duggle과 짝 짓기. 그쪽 세션을 이쪽 웹에서 보고 답장한다 (duggle pair --help)
 
 새 방 옵션:
   --with a,b         참가자 (기본 claude,codex). 모델 지정: claude:opus,codex:gpt-5.1. 같은 CLI를 여러 번 넣어도 된다 (claude:opus,claude:sonnet)
@@ -159,11 +159,11 @@ const COMPACT_RULES = `- 압축 모드입니다. 토론 본문은 사람이 아�
   - 120단어 이내. 새 정보가 없으면 "no new info"만 쓰세요.
 - 단, JSON의 proposal 문안은 사용자가 읽는 결론입니다. 사용자 메시지가 쓰인 언어로, 압축하지 말고 온전한 문장으로 쓰세요.`;
 
-// ---------- dugout run / attach / ls: dugout이 연 터미널 (lib/pty-cli.mjs) ----------
+// ---------- duggle run / attach / ls: duggle이 연 터미널 (lib/pty-cli.mjs) ----------
 if (['run', 'attach', 'ls'].includes(process.argv[2])) process.exit(await (await import('./lib/pty-cli.mjs')).ptyCli(process.argv.slice(2)));
-// dugout claude [인자…] = dugout run claude [인자…] (AI 이름을 바로 쓴다)
+// duggle claude [인자…] = duggle run claude [인자…] (AI 이름을 바로 쓴다)
 if (['claude', 'codex', 'agy', 'opencode'].includes(process.argv[2])) process.exit(await (await import('./lib/pty-cli.mjs')).ptyCli(['run', ...process.argv.slice(2)]));
-// dugout (인자 없이) = 웹 화면 열기. 서버가 없으면 뒤에서 띄운다 (lib/open-ui.mjs)
+// duggle (인자 없이) = 웹 화면 열기. 서버가 없으면 뒤에서 띄운다 (lib/open-ui.mjs)
 if (process.argv.length === 2) process.exit(await (await import('./lib/open-ui.mjs')).openUi());
 if (['pair', 'join', 'peers', 'unpair'].includes(process.argv[2])) process.exit(await (await import('./lib/peer-cli.mjs')).peerCli(process.argv.slice(2)));
 
@@ -708,5 +708,5 @@ try {
     const self = `node ${process.argv[1]} --room ${dir.split('/').pop()}`;
     console.log(`\n가져갈 파일: ${wsPicked(ws()).map(fileMark).join(', ')}\n고친 파일은 ${ws().path}, 고치기 전은 ${ws().base}에 있습니다.\n원래 폴더로 옮기기: ${self} --take\n버리기: ${self} --discard`);
   }
-  console.log(`\n대기 중. 이어서 말하기: dugout --room ${dir.split('/').pop()} "메시지"`);
+  console.log(`\n대기 중. 이어서 말하기: duggle --room ${dir.split('/').pop()} "메시지"`);
 }

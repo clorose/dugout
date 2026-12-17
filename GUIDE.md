@@ -1,10 +1,10 @@
-# dugout 작업 지침
+# duggle 작업 지침
 
 새 세션은 이 파일을 읽고 시작한다. 남은 일은 `TODO.md`, 기능 설명은 `README.md`, 코드가 원본이다.
 
 ## 목표
 
-- dugout은 **에이전트 관리 앱**이다. 여러 프로젝트에서 도는 코딩 AI(dugout 방, dugout 터미널·tmux·Orca·터미널에 열린 세션)를 한 화면에서 보고, 답을 읽고, 바로 다음 일을 시킨다. 토론은 그 안의 기능 하나다.
+- duggle은 **에이전트 관리 앱**이다. 여러 프로젝트에서 도는 코딩 AI(duggle 방, duggle 터미널·tmux·Orca·터미널에 열린 세션)를 한 화면에서 보고, 답을 읽고, 바로 다음 일을 시킨다. 토론은 그 안의 기능 하나다.
 - 화면은 웹 UI와 Discord 두 개다. 기능은 공통 엔진(`lib/`)에 한 번만 만들고, 웹과 Discord는 엔진을 부르기만 한다.
 - 쓰임새: 여러 프로젝트에 일을 걸어 두고, 끝나면 대시보드 한 곳에서 여러 프로젝트에 한 번에 다음 지시를 내린다. 밖에서는 폰(Discord, 원격 조작)으로 한다.
 - 기능 하나가 끝났다는 건: 엔진에 들어가고, 테스트가 있고, 화면에서 확인했고, main에 머지된 상태다.
@@ -13,39 +13,39 @@
 
 - `lib/engine.mjs`: 명령 파싱·처리(`parseCommand`, `projectCommand`, `roomCommand`, `openRoom`, `sendToRoom`)
 - `debate.mjs`: 토론 한 판. 의장(`state.chair`)이 있으면 토론자 차례마다 `chairTurn`이 다음 발언자·경고·끝내기를 정하고, 끝내면 결론을 `state.proposal`(`chair: true`, `by` = 작업 담당)에 넣는다. 없으면 찬반 투표. 테스트는 `test/chair.test.mjs`(가짜 CLI)
-- `lib/room.mjs`, `lib/runner.mjs`: 방 상태와 토론 실행. 방에 무언가 쓰면 `touchRoom`이 `~/.dugout/.index/`에 표시를 남긴다
+- `lib/room.mjs`, `lib/runner.mjs`: 방 상태와 토론 실행. 방에 무언가 쓰면 `touchRoom`이 `~/.duggle/.index/`에 표시를 남긴다
 - `lib/projects.mjs`: 왼쪽 프로젝트 순서(`project-order.json`). 화면은 전체 순서가 아니라 "이것을 저것 앞으로"만 보낸다. PC와 폰이 서로의 순서를 덮어쓰지 않게 하기 위해서다
-- `lib/dashboard.mjs`: 손댈 것(답 기다림·머지 대기·일하는 중)과 검색. `.index`만 읽는다. 웹은 머지 대기를 따로 두지 않고 답 기다림에 넣는다. 웹의 답 기다림은 나한테 묻는 것(지휘통제실이 찾은 답 끝의 질문 `t.ask`, 허락 대기, 머지 대기)이고, 안 읽음은 그 밖의 안 본 답이다. 둘은 겹치지 않는다
-- `lib/hq.mjs`: 지휘통제실(지통실, 웹 첫 화면). 프로젝트마다 번호 한 줄로 상황을 모은다(`situation`). 번호는 왼쪽 순서의 자리라서 조용한 프로젝트가 있어도 안 바뀐다. 화면은 지시를 쓰는 동안 번호를 붙들고(`SEATS`), 보낼 때는 번호가 아니라 프로젝트와 대화를 넘긴다. 상황은 AI 없이 만들고, 답 끝의 질문은 답이 바뀐 대화만 읽는다. 테스트는 `test/hq.test.mjs`
-- `lib/commander.mjs`: 지휘자. 지휘통제실 입력칸에서 모델을 고르면 그 모델이 번호마다 대화와 작업 폴더를 읽기만 하고, 사용자의 말을 어떻게 보낼지 뜻을 보고 정한다(`how`: `write` 답을 지음, `polish` 사용자의 생각을 정리함, `asis` 그대로). 낱말로 나누지 않는다. 모델을 안 고르면 AI 없이 쓴 말 그대로 간다. `asis`는 AI가 쓴 글이 아니라 사용자가 쓴 글을 보낸다. 글은 dugout이 보내고 보고를 남긴다(`~/.dugout/commander.json`, 권한 0600, 3일). 지은 답에 커밋·머지·푸시·삭제·배포·결제·권한이 걸리면 보내지 않고 사용자에게 묻는다. AI의 `hold`만 믿지 않고 AI의 마지막 답과 답장 글에서도 찾는다(`risky`). 읽는 사이 대화가 바뀌어도 지은 답은 보내지 않는다. 이 막는 규칙을 느슨하게 하지 않는다. 테스트는 `test/commander.test.mjs`
-- `lib/dispatch.mjs`: 한 번에 지시. 번호로 시작하면 AI 없이 나누고(`byNumber`), 아니면 Haiku가 나눈다(`plan`). 확인 후 보낸다(`dispatch`). 받는 곳은 열린 세션과 작업 방 중 나에게 묻고 있는 것, 그다음 최근 것. 세션에는 `say(…, { hold: true })`로 보내서 허락을 묻는 중이면 대기열에 넣는다(Enter가 승인이 되지 않게). "머지해"는 머지할 작업이 있으면 dugout이 직접 한다
+- `lib/dashboard.mjs`: 손댈 것(답 기다림·머지 대기·일하는 중)과 검색. `.index`만 읽는다. 웹은 머지 대기를 따로 두지 않고 답 기다림에 넣는다. 웹의 답 기다림은 나한테 묻는 것(허들이 찾은 답 끝의 질문 `t.ask`, 허락 대기, 머지 대기)이고, 안 읽음은 그 밖의 안 본 답이다. 둘은 겹치지 않는다
+- `lib/hq.mjs`: 허들(지통실, 웹 첫 화면). 프로젝트마다 번호 한 줄로 상황을 모은다(`situation`). 번호는 왼쪽 순서의 자리라서 조용한 프로젝트가 있어도 안 바뀐다. 화면은 지시를 쓰는 동안 번호를 붙들고(`SEATS`), 보낼 때는 번호가 아니라 프로젝트와 대화를 넘긴다. 상황은 AI 없이 만들고, 답 끝의 질문은 답이 바뀐 대화만 읽는다. 테스트는 `test/hq.test.mjs`
+- `lib/commander.mjs`: 지휘자. 허들 입력칸에서 모델을 고르면 그 모델이 번호마다 대화와 작업 폴더를 읽기만 하고, 사용자의 말을 어떻게 보낼지 뜻을 보고 정한다(`how`: `write` 답을 지음, `polish` 사용자의 생각을 정리함, `asis` 그대로). 낱말로 나누지 않는다. 모델을 안 고르면 AI 없이 쓴 말 그대로 간다. `asis`는 AI가 쓴 글이 아니라 사용자가 쓴 글을 보낸다. 글은 duggle이 보내고 보고를 남긴다(`~/.duggle/commander.json`, 권한 0600, 3일). 지은 답에 커밋·머지·푸시·삭제·배포·결제·권한이 걸리면 보내지 않고 사용자에게 묻는다. AI의 `hold`만 믿지 않고 AI의 마지막 답과 답장 글에서도 찾는다(`risky`). 읽는 사이 대화가 바뀌어도 지은 답은 보내지 않는다. 이 막는 규칙을 느슨하게 하지 않는다. 테스트는 `test/commander.test.mjs`
+- `lib/dispatch.mjs`: 한 번에 지시. 번호로 시작하면 AI 없이 나누고(`byNumber`), 아니면 Haiku가 나눈다(`plan`). 확인 후 보낸다(`dispatch`). 받는 곳은 열린 세션과 작업 방 중 나에게 묻고 있는 것, 그다음 최근 것. 세션에는 `say(…, { hold: true })`로 보내서 허락을 묻는 중이면 대기열에 넣는다(Enter가 승인이 되지 않게). "머지해"는 머지할 작업이 있으면 duggle이 직접 한다
 - `lib/roles.mjs`: 토론 종류(`STYLES`)와 맡은 일. 시작 전에 Claude(sonnet, 읽기만)가 주제에 맞춰 각자 할 일을 쓰고(`planRoles`), 사용자가 확인한 것을 `member.role = { name, duty, blind }`에 저장한다. `debate.mjs`가 말할 차례마다 `roleBlock`을 붙이고, 말하는 순서와 끝낼 수 있는 때는 `turnRule`이 정한다(공격 → 방어 → 재확인). Claude에게 역할 예시를 주지 않는다(그것만 따라 쓴다). 의장에게는 `chairRoles`를 준다. `blind`는 첫 발언 전에 다른 blind 참가자의 말을 가린다. 도중에 바꾸는 것은 `control/`의 `role` 요청. 사용자가 쓴 할 일은 풀어 쓰지 않는다. 테스트는 `test/roles.test.mjs`
 - `discord/commands.mjs`: Discord `/` 메뉴. 고른 것을 `!명령` 글로 바꿔 같은 길로 처리하므로 명령을 늘리면 여기에도 넣는다. 시작 전 토론은 봇이 `.discord/drafts.json`에 둔다
-- `lib/briefing.mjs`: 브리핑. 안 본 답을 모아 Haiku가 한 줄 정리와 답장 초안을 쓰고(`briefing`), 답장은 그 방·세션으로 보낸다(`reply`). 웹은 지휘통제실의 [브리핑]을 누를 때만 AI를 부르고, 정리한 줄을 `brief.json`에 저장해 답이 바뀐 대화만 다시 정리한다(`save`). Discord `!브리핑`(DM, 매일 정해진 시각)이 같이 쓴다
+- `lib/briefing.mjs`: 브리핑. 안 본 답을 모아 Haiku가 한 줄 정리와 답장 초안을 쓰고(`briefing`), 답장은 그 방·세션으로 보낸다(`reply`). 웹은 허들의 [브리핑]을 누를 때만 AI를 부르고, 정리한 줄을 `brief.json`에 저장해 답이 바뀐 대화만 다시 정리한다(`save`). Discord `!브리핑`(DM, 매일 정해진 시각)이 같이 쓴다
 - `lib/live.mjs`: 열린 세션 = Orca + tmux + 그 밖의 Claude Code 세션을 합친다. 같은 세션은 답장할 수 있는 쪽만 남긴다(프로세스 조상으로 Orca·tmux를 가린다). id는 Orca 그대로, `pty:<id>`, `tmux:%N`, `cc:<세션 ID>`(보기만). 안 본 답(`unseen`)은 `sessions-seen.json`의 본 시각과 일을 마친 시각으로 가린다
-- `lib/remote.mjs`: 다른 기기(WSL, 리눅스, 다른 맥)의 Claude Code 세션을 SSH로 읽어 와 열린 세션에 넣는다. 보기만 된다. `~/.dugout/hosts.json`(`[{ "ssh": "win", "name": "win" }]`)에 적은 기기에만 접속하고, 파일이 없으면 접속하지 않는다. 이름표는 `<name 또는 호스트명>-<os>`(wsl, linux, mac)이고 이 기기 것에는 붙이지 않는다. 비밀번호 없는 SSH 키 접속만 쓴다(BatchMode). 기기마다 15초에 한 번 접속하고, 살아 있는 대화형 세션의 정보와 기록 끝부분 400KB만 가져와 `~/.dugout/remote/<ssh>/`(0700, 파일 0600)에 둔다. ssh 이름은 `-`로 시작할 수 없다(옵션으로 읽히지 않게). 테스트는 `test/remote.test.mjs`
-- `lib/pty.mjs`, `lib/ptyd.mjs`, `lib/pty-cli.mjs`: dugout이 직접 여는 터미널. 데몬(`ptyd`)이 node-pty로 AI를 띄우고 @xterm/headless로 화면을 들고 있다. 웹 서버와 따로 돌아서 서버가 다시 켜져도 세션이 남는다. 통로는 `<ROOT>/pty.sock`(0600), 한 줄에 JSON 하나. attach 연결은 그 뒤로 날것의 바이트를 잇는다. 사용자의 로그인 셸로 `exec`해서 띄우므로 터미널 pid = AI pid이고, Claude는 그 pid로 대화 기록과 잇는다. AI가 끝나면 터미널도 사라져서, 끝난 세션에 보낸 글이 셸 명령으로 실행되는 일이 없다. id는 `pty:<8자리>`. `dugout run|attach|ls`는 `debate.mjs` 맨 앞에서 갈라진다. 테스트는 `test/pty.test.mjs`(진짜 node-pty로 sh를 띄운다)
-- Orca·tmux 없이 dugout만 설치한 사람이 기본 기능(세션 보기·답장, 토론, 1:1 작업, 한 번에 지시)을 다 쓸 수 있어야 한다. Orca·tmux 연동은 쓰는 사람에게 얹어 주는 것이다. 더 잘 돌아가게 하는 의존성은 넣고, 필요한 것이 없으면 우회하지 말고 무엇을 어떻게 설치하는지 알린다.
-- `lib/peers.mjs`, `lib/peer-server.mjs`, `lib/peer-cli.mjs`: 덕아웃끼리 통신. `dugout pair`가 `peer.json`(0600)에 듣는 주소·비밀 값을 쓰고, `ui/server.mjs`의 `watchPeer`가 5초마다 읽어 그 주소(기본 Tailscale 100.64.0.0/10, `0.0.0.0` 거부)로 듣는다. 받는 것은 `/peer/*`의 세션 목록·대화·답장·키·끝내기뿐이고 Bearer 비밀 값을 상수 시간으로 비교한다. 그쪽 목록에는 이 기기 세션만 싣는다(peer·remote 제외, 돌고 돌지 않게). 붙은 기기 세션 id는 `p:<이름>:<그쪽 id>`, source `peer`, via = 그쪽 source. 답장은 그쪽 `say`(대기열 포함)로 간다. 테스트는 `test/peers.test.mjs`
+- `lib/remote.mjs`: 다른 기기(WSL, 리눅스, 다른 맥)의 Claude Code 세션을 SSH로 읽어 와 열린 세션에 넣는다. 보기만 된다. `~/.duggle/hosts.json`(`[{ "ssh": "win", "name": "win" }]`)에 적은 기기에만 접속하고, 파일이 없으면 접속하지 않는다. 이름표는 `<name 또는 호스트명>-<os>`(wsl, linux, mac)이고 이 기기 것에는 붙이지 않는다. 비밀번호 없는 SSH 키 접속만 쓴다(BatchMode). 기기마다 15초에 한 번 접속하고, 살아 있는 대화형 세션의 정보와 기록 끝부분 400KB만 가져와 `~/.duggle/remote/<ssh>/`(0700, 파일 0600)에 둔다. ssh 이름은 `-`로 시작할 수 없다(옵션으로 읽히지 않게). 테스트는 `test/remote.test.mjs`
+- `lib/pty.mjs`, `lib/ptyd.mjs`, `lib/pty-cli.mjs`: duggle이 직접 여는 터미널. 데몬(`ptyd`)이 node-pty로 AI를 띄우고 @xterm/headless로 화면을 들고 있다. 웹 서버와 따로 돌아서 서버가 다시 켜져도 세션이 남는다. 통로는 `<ROOT>/pty.sock`(0600), 한 줄에 JSON 하나. attach 연결은 그 뒤로 날것의 바이트를 잇는다. 사용자의 로그인 셸로 `exec`해서 띄우므로 터미널 pid = AI pid이고, Claude는 그 pid로 대화 기록과 잇는다. AI가 끝나면 터미널도 사라져서, 끝난 세션에 보낸 글이 셸 명령으로 실행되는 일이 없다. id는 `pty:<8자리>`. `duggle run|attach|ls`는 `debate.mjs` 맨 앞에서 갈라진다. 테스트는 `test/pty.test.mjs`(진짜 node-pty로 sh를 띄운다)
+- Orca·tmux 없이 duggle만 설치한 사람이 기본 기능(세션 보기·답장, 토론, 1:1 작업, 한 번에 지시)을 다 쓸 수 있어야 한다. Orca·tmux 연동은 쓰는 사람에게 얹어 주는 것이다. 더 잘 돌아가게 하는 의존성은 넣고, 필요한 것이 없으면 우회하지 말고 무엇을 어떻게 설치하는지 알린다.
+- `lib/peers.mjs`, `lib/peer-server.mjs`, `lib/peer-cli.mjs`: duggle끼리 통신. `duggle pair`가 `peer.json`(0600)에 듣는 주소·비밀 값을 쓰고, `ui/server.mjs`의 `watchPeer`가 5초마다 읽어 그 주소(기본 Tailscale 100.64.0.0/10, `0.0.0.0` 거부)로 듣는다. 받는 것은 `/peer/*`의 세션 목록·대화·답장·키·끝내기뿐이고 Bearer 비밀 값을 상수 시간으로 비교한다. 그쪽 목록에는 이 기기 세션만 싣는다(peer·remote 제외, 돌고 돌지 않게). 붙은 기기 세션 id는 `p:<이름>:<그쪽 id>`, source `peer`, via = 그쪽 source. 답장은 그쪽 `say`(대기열 포함)로 간다. 테스트는 `test/peers.test.mjs`
 - `lib/tmux.mjs`: tmux 칸에서 AI CLI 찾기(GLM은 `opencode --standalone` + `OPENCODE_CONFIG_CONTENT`로 띄우고 세션 이름 `dugout-glm-…`으로 가린다), 화면(capture-pane), 보내기(paste-buffer + Enter), 선택 창 키, 띄우기(new-session -d). 테스트는 `DUGOUT_TMUX`로 가짜 tmux
 - `lib/orca.mjs`: Orca 채팅·터미널 목록과 답장(채팅 `orca agent send`, 터미널 `orca terminal send --enter`) / `lib/sessions.mjs`: `~/.claude/sessions`로 Claude Code 세션 상태·마지막 답
-- `lib/servers.mjs`: 레포의 개발 서버 찾기·켜기·끄기·로그. 떠 있는 것은 `lsof`로 포트를 연 프로세스의 작업 폴더를 보고 레포에 묶고(워크트리는 원래 레포로), 꺼진 것은 `package.json` 같은 파일로 켜는 명령을 짐작한다. 끌 때는 그 서버를 띄운 프로세스까지 올라가되 대화형 셸·AI·레포 밖·다른 서버도 띄운 프로세스에서 멈춘다. 누가 켰는지는 서버 프로세스에 남은 환경 변수(Claude 세션 ID, Orca·tmux 칸)로 알고 `sessionOfMark`(`lib/live.mjs`)가 열린 대화와 잇는다. 환경 변수에는 토큰도 있으니 필요한 값만 뽑고 화면으로 보내지 않는다. 로그는 출력이 파일로 가는 서버만 읽는다. 포트를 열지 않는 프로그램은 사용자가 [+]로 고른 `package.json` 스크립트만(`added.json`에 key로 저장) 실행 중인 명령과 폴더로 찾는다. 자동으로 찾은 것 중 사용자가 뺀 것은 `hidden.json`에 둔다. 화면·백엔드는 `lib/server-role.mjs`가 명령과 켜는 파일을 읽어 규칙으로 정한다(AI를 부르지 않는다). 모르면 null로 두고 원래 이름을 보여 준다. 같은 폴더에서 화면과 백엔드가 따로 돌 수 있어서, 떠 있는 것과 짝지을 때도 이걸 본다. 화면에서 명령을 받지 않는다. dugout이 켠 서버의 기록과 로그는 `~/.dugout/.servers/`. 테스트는 가짜 홈에서 진짜 서버를 켠다
-- `lib/guard.mjs`: 웹 요청이 dugout 화면에서 온 것인지 확인한다(주소·보낸 화면). 모든 요청이 라우팅 전에 거친다
+- `lib/servers.mjs`: 레포의 개발 서버 찾기·켜기·끄기·로그. 떠 있는 것은 `lsof`로 포트를 연 프로세스의 작업 폴더를 보고 레포에 묶고(워크트리는 원래 레포로), 꺼진 것은 `package.json` 같은 파일로 켜는 명령을 짐작한다. 끌 때는 그 서버를 띄운 프로세스까지 올라가되 대화형 셸·AI·레포 밖·다른 서버도 띄운 프로세스에서 멈춘다. 누가 켰는지는 서버 프로세스에 남은 환경 변수(Claude 세션 ID, Orca·tmux 칸)로 알고 `sessionOfMark`(`lib/live.mjs`)가 열린 대화와 잇는다. 환경 변수에는 토큰도 있으니 필요한 값만 뽑고 화면으로 보내지 않는다. 로그는 출력이 파일로 가는 서버만 읽는다. 포트를 열지 않는 프로그램은 사용자가 [+]로 고른 `package.json` 스크립트만(`added.json`에 key로 저장) 실행 중인 명령과 폴더로 찾는다. 자동으로 찾은 것 중 사용자가 뺀 것은 `hidden.json`에 둔다. 화면·백엔드는 `lib/server-role.mjs`가 명령과 켜는 파일을 읽어 규칙으로 정한다(AI를 부르지 않는다). 모르면 null로 두고 원래 이름을 보여 준다. 같은 폴더에서 화면과 백엔드가 따로 돌 수 있어서, 떠 있는 것과 짝지을 때도 이걸 본다. 화면에서 명령을 받지 않는다. duggle이 켠 서버의 기록과 로그는 `~/.duggle/.servers/`. 테스트는 가짜 홈에서 진짜 서버를 켠다
+- `lib/guard.mjs`: 웹 요청이 duggle 화면에서 온 것인지 확인한다(주소·보낸 화면). 모든 요청이 라우팅 전에 거친다
 - `lib/workspace.mjs`: 고른 파일만 복사해 놓고 하는 토론(`state.workspace`). 쓸 파일은 `planRoles`가 역할과 같이 고르고, 가져갈 파일은 의장이 끝낼 때 JSON `take`로 고른다. 옮기는 것은 AI가 아니라 `takeFiles`가 사용자가 누른 뒤에 한다. 끝나면 `state.cwd`가 원래 폴더로 돌아간다. 테스트는 `test/workspace.test.mjs`
 - `lib/worktree.mjs`: 작업 방의 워크트리(`task/<방 ID>`), 머지·버리기
-- `lib/queue.mjs`: 열린 세션에 보낼 말의 대기열(`~/.dugout/queue.json`). 일하는 중에 보낸 말을 들고 있다가, 대화 기록에 도구 결과가 새로 남으면(`lastStep`) 그 틈에 도중에 넣는다. 말마다 번호(`g`)가 있어 같은 번호는 한꺼번에, 다음 번호는 앞 묶음이 끝난 뒤에 보낸다(`regroup`·`setGroup`·`move`). 1번 묶음의 때(틈나면·다 끝나면)는 사용자가 정한다. 권한을 묻는 중인 세션에는 스스로 보내지 않고(Enter가 승인이 된다), 보내다 실패한 말은 다시 보내지 않는다(이미 들어갔을 수 있다). 방의 대기열은 `inbox/`이고 `lib/room.mjs`의 `listInbox`·`takeInbox`·`moveInbox`로 다룬다
+- `lib/queue.mjs`: 열린 세션에 보낼 말의 대기열(`~/.duggle/queue.json`). 일하는 중에 보낸 말을 들고 있다가, 대화 기록에 도구 결과가 새로 남으면(`lastStep`) 그 틈에 도중에 넣는다. 말마다 번호(`g`)가 있어 같은 번호는 한꺼번에, 다음 번호는 앞 묶음이 끝난 뒤에 보낸다(`regroup`·`setGroup`·`move`). 1번 묶음의 때(틈나면·다 끝나면)는 사용자가 정한다. 권한을 묻는 중인 세션에는 스스로 보내지 않고(Enter가 승인이 된다), 보내다 실패한 말은 다시 보내지 않는다(이미 들어갔을 수 있다). 방의 대기열은 `inbox/`이고 `lib/room.mjs`의 `listInbox`·`takeInbox`·`moveInbox`로 다룬다
 - `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(`!알림 켜기`를 쓴 경우에만, Orca 채팅이 끝나고 10분 동안 이어서 시키거나 열어 보지 않으면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹(라이브러리는 프로젝트 끌기용 `ui/vendor/sortable.min.js` 하나. 세 칸: 왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화나 열린 세션의 답·화면. 라이트·다크 테마)
-- 데이터: `~/.dugout/<방 ID>/`. 환경 변수로 바꾼다: `DUGOUT_ROOT`(방 폴더), `DUGOUT_PROJECTS`(프로젝트를 찾을 폴더), `DUGOUT_CLAUDE_DIR`(`~/.claude`), `DUGOUT_ORCA`(orca 실행 파일), `DUGOUT_TMUX`(tmux 실행 파일), `DUGOUT_NOTIFY_WAIT`(Discord 채팅 알림을 기다리는 시간, 밀리초), `DUGOUT_HOSTS`(웹 UI를 열 수 있게 더 허용할 주소)
+- 데이터: `~/.duggle/<방 ID>/`. 환경 변수로 바꾼다: `DUGOUT_ROOT`(방 폴더), `DUGOUT_PROJECTS`(프로젝트를 찾을 폴더), `DUGOUT_CLAUDE_DIR`(`~/.claude`), `DUGOUT_ORCA`(orca 실행 파일), `DUGOUT_TMUX`(tmux 실행 파일), `DUGOUT_NOTIFY_WAIT`(Discord 채팅 알림을 기다리는 시간, 밀리초), `DUGOUT_HOSTS`(웹 UI를 열 수 있게 더 허용할 주소)
 
 ## 작업 순서
 
 1. 브랜치를 만든다(`feat/…`, `fix/…`, `docs/…`). Discord 봇이 main 체크아웃(`~/20_Dev/dugout`)의 파일을 `node --watch`로 실행하므로, **main에 머지하는 순간 실제 봇이 새 코드로 다시 시작한다.** main에서 바로 고치지 않는다.
 2. 기능은 `lib/`에 넣고 웹(`ui/server.mjs` 라우트 + `ui/index.html`)과 Discord가 그걸 부르게 한다.
-3. 테스트를 붙인다(`test/*.test.mjs`). 진짜 `~/.claude`나 `~/.dugout`를 읽지 않게 임시 폴더를 환경 변수로 넘긴다.
+3. 테스트를 붙인다(`test/*.test.mjs`). 진짜 `~/.claude`나 `~/.duggle`를 읽지 않게 임시 폴더를 환경 변수로 넘긴다.
 4. `pnpm test`
 5. 화면 확인은 복사한 데이터로 임시 서버를 띄워서 한다. 끝나면 서버와, 테스트로 시작된 토론 프로세스를 끈다.
    ```bash
-   rsync -a --exclude .discord --exclude 'inbox/*' --exclude task.json --exclude queue.json ~/.dugout/ <scratchpad>/root/
+   rsync -a --exclude .discord --exclude 'inbox/*' --exclude task.json --exclude queue.json ~/.duggle/ <scratchpad>/root/
    DUGOUT_ROOT=<scratchpad>/root DUGOUT_ORCA=/nonexistent DUGOUT_TMUX=/nonexistent DUGOUT_CLAUDE_DIR=/nonexistent node ui/server.mjs --port 4790
    ```
    `.discord`에는 봇 토큰이 있다. `queue.json`은 열린 세션에 보낼 말이라서 같이 복사하면 사용자의 실제 채팅에 두 번 들어간다. `inbox`와 `task.json`은 아직 처리 안 된 지시라서, 같이 복사하면 서버를 켜자마자 실제 프로젝트에서 AI가 돈다. 환경 변수 뒤의 셋을 빼면 열린 세션은 진짜가 뜨고, 거기서 답장하면 사용자의 실제 채팅에 들어간다. 복사한 방도 작업 폴더는 실제 프로젝트라서, 보내기·머지 시험은 버려도 되는 저장소로 만든 방에서만 한다.
@@ -57,7 +57,7 @@
    git -C ~/20_Dev/dugout merge --ff-only <작업 브랜치>
    git checkout <워크트리 브랜치> && git merge --ff-only main && git branch -d <작업 브랜치>
    ```
-8. 웹 쪽이 바뀌었으면 `dugout-ui`를 다시 켜야 보인다고 알린다.
+8. 웹 쪽이 바뀌었으면 `duggle-ui`를 다시 켜야 보인다고 알린다.
 
 ## 품질 확인
 
@@ -72,7 +72,7 @@
 
 ## 주의할 점
 
-- **4747 서버를 켜지 않는다.** 사용자가 `dugout-ui`로 직접 켠다. 확인용은 4790 임시 서버만.
+- **4747 서버를 켜지 않는다.** 사용자가 `duggle-ui`로 직접 켠다. 확인용은 4790 임시 서버만.
 - 패키지 매니저는 pnpm이다. npm 명령을 쓰거나 문서에 적지 않는다.
 - 셸의 `ls`는 eza 별칭이라 멈추거나 옵션이 다르다. `/bin/ls`를 쓴다.
 - 웹 UI에는 로그인이 없다. 새 API도 `lib/guard.mjs` 확인을 건너뛰지 않게 하고, AI 답을 화면에 넣을 때는 `esc`나 `md`를 거친다.

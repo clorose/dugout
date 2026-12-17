@@ -25,7 +25,7 @@ export default {
   // { prompt, sessionId, cwd, model, timeoutMs, write, fork } -> { text, sessionId, usage }
   // write: 1:1 작업 방. 파일 수정 도구와 셸을 주고 묻지 않고 받아들인다 (폰에서는 하나하나 허락할 수 없다)
   //   격리 안 함: Claude Code 자체 샌드박스를 켠다. 셸 명령은 작업 폴더와 임시 폴더에만 쓸 수 있고, 샌드박스를 끄고 실행하는 것은 막는다
-  //   격리함: 이미 dugout 샌드박스 안이라 셸만 허용한다 (맥은 샌드박스 안에서 샌드박스를 또 켤 수 없다)
+  //   격리함: 이미 duggle 샌드박스 안이라 셸만 허용한다 (맥은 샌드박스 안에서 샌드박스를 또 켤 수 없다)
   // fork: 이어 가되 새 세션 ID로 (원래 세션에는 이번 대화가 붙지 않는다)
   async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs, write, fork }) {
     const args = ['-p', '--output-format', 'json', '--add-dir', readyUploads()]; // 붙여넣은 이미지(lib/uploads.mjs)를 작업 폴더 밖에서도 읽게 한다

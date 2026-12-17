@@ -62,7 +62,7 @@ export function connectGateway({ token, url, onEvent, onFatal, log }) {
       if (op === 10) {
         beat = setTimeout(heartbeat, d.heartbeat_interval * Math.random(), d.heartbeat_interval);
         if (session) send(6, { token, session_id: session, seq });
-        else send(2, { token, intents: INTENTS, properties: { os: process.platform, browser: 'dugout', device: 'dugout' } });
+        else send(2, { token, intents: INTENTS, properties: { os: process.platform, browser: 'duggle', device: 'duggle' } });
       } else if (op === 11) acked = true;
       else if (op === 1) send(1, seq);
       else if (op === 7) retry('Discord 요청', 0);

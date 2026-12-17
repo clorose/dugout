@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// dugout 웹 UI 서버.
+// duggle 웹 UI 서버.
 //   node --watch ui/server.mjs [--port 4747]   (--watch: 서버 코드가 바뀌면 자동 재시작)
 // 방 폴더(~/.dugout)를 읽어 목록을 보여주고, 메시지가 오면 토론 프로세스(debate.mjs --room)를 띄우며,
 // 방의 변화를 SSE로 브라우저에 밀어준다. 대기 중인 방은 파일일 뿐이라 자원을 쓰지 않는다.
@@ -186,7 +186,7 @@ async function handle(req, res) {
   // Claude Code 묶음: Orca가 켜져 있으면 Orca의 채팅·터미널(답장 가능), 아니면 ~/.claude/sessions(보기만)
   // 열린 세션 = Orca 채팅·터미널 + tmux 칸 + 그 밖의 Claude Code 세션 (lib/live.mjs)
   if (req.method === 'GET' && p === '/api/dashboard') {
-    // 삭제한 프로젝트는 처음부터 뺀다 → 왼쪽 메뉴·입력 대기·지휘통제실 어디에도 안 보인다
+    // 삭제한 프로젝트는 처음부터 뺀다 → 왼쪽 메뉴·입력 대기·허들 어디에도 안 보인다
     const off = new Set(removedProjects()), [sessions, servers] = (await Promise.all([liveSessions(), allRunning()])).map(l => withoutRemoved(l, off));
     const rooms = withoutRemoved(indexedRooms(), off), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
@@ -210,7 +210,7 @@ async function handle(req, res) {
     const b = await readBody(req);
     try { setTag(String(b?.id ?? ''), b?.color ?? null); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); }
   }
-  // 프로젝트 삭제·되살리기 (dugout에서만 뺀다. 폴더는 그대로). { name, on: true | false }
+  // 프로젝트 삭제·되살리기 (duggle에서만 뺀다. 폴더는 그대로). { name, on: true | false }
   if (req.method === 'POST' && p === '/api/projects/remove') {
     const b = await readBody(req);
     try { return json(res, 200, removeProject(b?.name, b?.on !== false)); } catch (e) { return json(res, 400, { error: e.message }); }
@@ -241,7 +241,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopServer(name, (await readBody(req)).id));
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
-  // 대화형 세션 띄우기: dugout이 직접 터미널을 연다 (lib/pty.mjs). node-pty를 못 읽는 기기면 tmux로. 띄울 수 있는 CLI 목록은 설치된 것만
+  // 대화형 세션 띄우기: duggle이 직접 터미널을 연다 (lib/pty.mjs). node-pty를 못 읽는 기기면 tmux로. 띄울 수 있는 CLI 목록은 설치된 것만
   if (req.method === 'GET' && p === '/api/sessions/clis') {
     if (!hasPty() && !await hasTmux()) return json(res, 200, { tmux: false, clis: [] });
     const clis = await Promise.all(Object.entries(CLIS).map(async ([id, c]) => (await onPath(c.cmd[0])) ? { id, label: c.label, firstArg: c.firstArg } : null));
@@ -292,7 +292,7 @@ async function handle(req, res) {
     if (!Array.isArray(b.items) || !b.items.length) return json(res, 400, { error: '보낼 지시가 없습니다.' });
     return json(res, 200, await dispatch(b.items));
   }
-  // 브리핑: 안 본 답을 AI가 한 줄씩 정리해 저장한다. 지휘통제실이 그 줄을 보여 준다 (답이 바뀐 대화만 새로 정리한다)
+  // 브리핑: 안 본 답을 AI가 한 줄씩 정리해 저장한다. 허들이 그 줄을 보여 준다 (답이 바뀐 대화만 새로 정리한다)
   if (req.method === 'POST' && p === '/api/briefing') {
     try { const r = await briefing({ save: true }); return json(res, 200, { n: r.items.length, more: r.more }); } catch (e) { return json(res, 500, { error: e.message }); }
   }
@@ -494,6 +494,6 @@ async function handle(req, res) {
   json(res, 404, { error: 'not found' });
 }
 
-server.listen(PORT, '127.0.0.1', () => console.log(`dugout UI: http://localhost:${PORT}`));
-// 덕아웃끼리 통신: dugout pair로 켠 기기에서만 Tailscale 주소로 듣는다 (lib/peer-server.mjs). 기본은 꺼짐
+server.listen(PORT, '127.0.0.1', () => console.log(`duggle UI: http://localhost:${PORT}`));
+// duggle끼리 통신: duggle pair로 켠 기기에서만 Tailscale 주소로 듣는다 (lib/peer-server.mjs). 기본은 꺼짐
 watchPeer();
