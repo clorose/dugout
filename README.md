@@ -146,7 +146,7 @@ dugout-ui                                     # 또는 node <dugout 폴더>/ui/s
 
   | 출처 | 보기 | 답장 | 필요한 것 |
   | --- | --- | --- | --- |
-  | dugout 터미널 (`dugout run`, 웹의 "터미널 세션") | ✓ | ✓ 붙여 넣기 + Enter | 없음 |
+  | dugout 터미널 (`dugout claude`, 웹의 "터미널 세션") | ✓ | ✓ 붙여 넣기 + Enter | 없음 |
   | tmux 칸 (Claude Code, Codex, Antigravity, OpenCode, GLM) | ✓ | ✓ 붙여 넣기 + Enter | tmux |
   | Orca 채팅·터미널 | ✓ | ✓ `orca agent send` · `orca terminal send` | Orca |
   | 그 밖의 Claude Code 세션 (아무 터미널, `~/.claude/sessions`) | ✓ | 보기만 | 없음 |
@@ -156,7 +156,7 @@ dugout-ui                                     # 또는 node <dugout 폴더>/ui/s
   열린 세션이 일을 마치면 입력 대기에 올라오고, 답장하면 일하는 중으로 간다. 안 본 답은 줄을 굵게 표시만 하고, 열어 보면 표시가 사라진다. 열어 두었어도 탭이 가려져 있거나 창이 뒤에 있을 때 온 답은 안 본 것으로 남는다. dugout이 처음 본 세션은 본 것으로 친다(켜기 전부터 있던 답이 한꺼번에 뜨지 않게). 본 시각은 `~/.dugout/sessions-seen.json`에 둔다.
 - 대기 중인 말: AI가 일하는 동안 보낸 말은 입력칸 위에 쌓였다가, 말마다 번호가 붙는다(새 말은 1번). 같은 번호는 한꺼번에 들어가고, 다음 번호는 AI가 앞 묶음을 다 끝낸 뒤에 들어간다. 예: 1, 1, 2, 3이면 1번 둘을 함께 보내고, 끝나면 2번, 그다음 3번. 번호를 바꾸면 번호 순으로 다시 놓이고(2번으로 바꾼 말은 1번들 아래로), 손잡이를 끌거나 Alt+↑/↓로 옮기면 놓은 자리의 앞 말 번호를 따른다. 번호는 늘 1부터 빈틈없이 다시 매긴다. 연필로 고치고(빈 입력칸에서 ↑도 된다), ×로 뺀다. 1번 묶음을 언제 넣을지는 [틈나면](기본, AI가 하던 일 하나를 마치는 틈에 일하는 도중에)과 [다 끝나면] 중에 고르고, [지금 보내기]는 틈을 기다리지 않는다. `/`로 시작하는 명령은 일이 끝난 뒤 따로 들어간다. 대화 기록을 찾지 못하거나 Claude가 아닌 Orca 세션은 틈을 알 수 없어서 일이 끝나면 들어간다. dugout이 들고 있는 것이라 dugout을 끄면 다시 켤 때까지 안 들어간다. 터미널에서 직접 친 대기 중인 말은 보이기만 하고, Orca 앱에서 직접 친 것은 보이지 않는다. Claude가 아닌 tmux 세션은 일하는 중인지 확실히 알 수 없어서 바로 보낸다. 1:1 방과 토론에서도 AI가 아직 안 읽은 말이 같은 자리에 나온다.
 - 세션 끝내기: dugout 터미널, tmux 세션, Orca 터미널은 오른쪽 위 [세션 끝내기]를 두 번 눌러 끝낸다. Orca 채팅은 Orca 명령에 닫기가 없고 `/exit`도 받지 않아서 Orca에서 우클릭해 지운다.
-  터미널에서 켠 AI에도 답장하려면 `claude` 대신 `dugout run claude`로 켠다. 인자는 그대로 넘긴다(`dugout run claude --resume`). 그 터미널에서 평소처럼 쓰면서 웹에서도 보고 답장할 수 있다.
+  터미널에서 켠 AI에도 답장하려면 `claude` 대신 `dugout claude`로 켠다(`codex`, `agy`, `opencode`도 `dugout codex`처럼). 인자는 그대로 넘긴다(`dugout claude --resume`). 다른 명령은 `dugout run <명령>`. 그 터미널에서 평소처럼 쓰면서 웹에서도 보고 답장할 수 있다.
   - `Ctrl+]`를 누르면 터미널에서 떼어 낸다. AI는 계속 돌고, `dugout attach [ID]`로 아무 터미널에서 다시 붙는다. `dugout ls`는 떠 있는 세션 목록이다.
   - 이 세션들은 dugout 터미널 데몬(`lib/ptyd.mjs`)이 들고 있어서 웹 서버를 다시 켜도 끊기지 않는다. 데몬은 처음 쓸 때 저절로 뜨고, 열린 세션 없이 10분이 지나면 스스로 끝난다. 통로는 `~/.dugout/pty.sock`(나만 읽고 쓰게)이다.
 - 새 채널에서 "터미널 세션"을 고르면 CLI 하나를 작업 폴더에서 dugout 터미널로 띄운다(node-pty를 못 읽는 기기면 tmux로. 그 CLI가 있을 때만 보인다). Claude Code, Codex, OpenCode, GLM은 첫 메시지도 같이 넘긴다. GLM은 OpenCode를 자기만의 서버(`--standalone`)로 띄우고 Z.ai 코딩 플랜의 최신 GLM 모델을 쓴다(대화형 OpenCode에는 모델 옵션이 없어서 설정 환경 변수로 넘긴다). 그래서 dugout이 띄운 GLM만 GLM으로 보이고, 직접 켠 OpenCode는 안에서 GLM을 골라도 OpenCode로 보인다. 띄운 세션은 [터미널에서 보기]의 `dugout attach …`로 아무 터미널에서 붙어 볼 수 있고, [세션 닫기]로 끈다.
