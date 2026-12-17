@@ -23,6 +23,11 @@
 - `discord/commands.mjs`: Discord `/` 메뉴. 고른 것을 `!명령` 글로 바꿔 같은 길로 처리하므로 명령을 늘리면 여기에도 넣는다. 시작 전 토론은 봇이 `.discord/drafts.json`에 둔다
 - `lib/briefing.mjs`: 브리핑. 안 본 답을 모아 Haiku가 한 줄 정리와 답장 초안을 쓰고(`briefing`), 답장은 그 방·세션으로 보낸다(`reply`). 웹은 허들의 [브리핑]을 누를 때만 AI를 부르고, 정리한 줄을 `brief.json`에 저장해 답이 바뀐 대화만 다시 정리한다(`save`). Discord `!브리핑`(DM, 매일 정해진 시각)이 같이 쓴다
 - `lib/live.mjs`: 열린 세션 = Orca + tmux + 그 밖의 Claude Code 세션을 합친다. 같은 세션은 답장할 수 있는 쪽만 남긴다(프로세스 조상으로 Orca·tmux를 가린다). id는 Orca 그대로, `pty:<id>`, `tmux:%N`, `cc:<세션 ID>`(보기만). 안 본 답(`unseen`)은 `sessions-seen.json`의 본 시각과 일을 마친 시각으로 가린다
+- `lib/macterm.mjs`: 맥 iTerm2·Terminal.app에서 그냥 켠 Claude에 AppleScript로 답장한다(tty로 창을 찾고, bracketed paste 뒤 Enter). Terminal.app은 Enter만 되고 ↑↓Esc는 안 된다. 앱이 켜져 있을 때만 묻는다
+- `lib/watch.mjs`: 지켜보기. 세션 A가 바쁘다가 쉬면(또는 닫히면) 세션 B에 마지막 답을 보낸다(`~/.duggle/watches.json`, 서버가 3초마다 `checkWatches`). 메뉴에는 AI가 지은 세션 이름 대신 프로젝트·켠 곳·마지막 말을 보인다
+- `lib/open-ui.mjs`: 인자 없는 `duggle`은 4747을 확인하고 없으면 서버를 뒤에서 켠 뒤 브라우저를 연다. `duggle claude|codex|agy|opencode`는 `duggle run`과 같다
+- 답장은 duggle이 터미널을 쥔 세션만 된다: duggle 터미널(pty), tmux, Orca, 맥 iTerm2·Terminal.app. 리눅스·WSL·VS Code 터미널에서 그냥 켠 것은 보기만이다. Claude 메시지 소켓·RC·Channels로 붙이는 길은 확인 끝에 막혔다(인증·약관·플래그 문제)
+- 같은 세션이 peer와 SSH(remote)로 두 번 들어오면 peer 쪽만 남긴다(`farClaudeId`). Orca는 백그라운드 셸만 돌아도 working이라 보고하므로 그 칸의 Claude 상태(`ORCA_AGENT_PANE`로 찾음)가 shell·idle이면 쉬는 것으로 본다(`settleOrca`). 대기열은 shell 상태도 보낼 틈으로 본다
 - `lib/remote.mjs`: 다른 기기(WSL, 리눅스, 다른 맥)의 Claude Code 세션을 SSH로 읽어 와 열린 세션에 넣는다. 보기만 된다. `~/.duggle/hosts.json`(`[{ "ssh": "win", "name": "win" }]`)에 적은 기기에만 접속하고, 파일이 없으면 접속하지 않는다. 이름표는 `<name 또는 호스트명>-<os>`(wsl, linux, mac)이고 이 기기 것에는 붙이지 않는다. 비밀번호 없는 SSH 키 접속만 쓴다(BatchMode). 기기마다 15초에 한 번 접속하고, 살아 있는 대화형 세션의 정보와 기록 끝부분 400KB만 가져와 `~/.duggle/remote/<ssh>/`(0700, 파일 0600)에 둔다. ssh 이름은 `-`로 시작할 수 없다(옵션으로 읽히지 않게). 테스트는 `test/remote.test.mjs`
 - `lib/pty.mjs`, `lib/ptyd.mjs`, `lib/pty-cli.mjs`: duggle이 직접 여는 터미널. 데몬(`ptyd`)이 node-pty로 AI를 띄우고 @xterm/headless로 화면을 들고 있다. 웹 서버와 따로 돌아서 서버가 다시 켜져도 세션이 남는다. 통로는 `<ROOT>/pty.sock`(0600), 한 줄에 JSON 하나. attach 연결은 그 뒤로 날것의 바이트를 잇는다. 사용자의 로그인 셸로 `exec`해서 띄우므로 터미널 pid = AI pid이고, Claude는 그 pid로 대화 기록과 잇는다. AI가 끝나면 터미널도 사라져서, 끝난 세션에 보낸 글이 셸 명령으로 실행되는 일이 없다. id는 `pty:<8자리>`. `duggle run|attach|ls`는 `debate.mjs` 맨 앞에서 갈라진다. 테스트는 `test/pty.test.mjs`(진짜 node-pty로 sh를 띄운다)
 - Orca·tmux 없이 duggle만 설치한 사람이 기본 기능(세션 보기·답장, 토론, 1:1 작업, 한 번에 지시)을 다 쓸 수 있어야 한다. Orca·tmux 연동은 쓰는 사람에게 얹어 주는 것이다. 더 잘 돌아가게 하는 의존성은 넣고, 필요한 것이 없으면 우회하지 말고 무엇을 어떻게 설치하는지 알린다.
@@ -35,6 +40,7 @@
 - `lib/worktree.mjs`: 작업 방의 워크트리(`task/<방 ID>`), 머지·버리기
 - `lib/queue.mjs`: 열린 세션에 보낼 말의 대기열(`~/.duggle/queue.json`). 일하는 중에 보낸 말을 들고 있다가, 대화 기록에 도구 결과가 새로 남으면(`lastStep`) 그 틈에 도중에 넣는다. 말마다 번호(`g`)가 있어 같은 번호는 한꺼번에, 다음 번호는 앞 묶음이 끝난 뒤에 보낸다(`regroup`·`setGroup`·`move`). 1번 묶음의 때(틈나면·다 끝나면)는 사용자가 정한다. 권한을 묻는 중인 세션에는 스스로 보내지 않고(Enter가 승인이 된다), 보내다 실패한 말은 다시 보내지 않는다(이미 들어갔을 수 있다). 방의 대기열은 `inbox/`이고 `lib/room.mjs`의 `listInbox`·`takeInbox`·`moveInbox`로 다룬다
 - `adapters/`: CLI별 어댑터 / `discord/bot.mjs`: Discord(`!알림 켜기`를 쓴 경우에만, Orca 채팅이 끝나고 10분 동안 이어서 시키거나 열어 보지 않으면 주인에게 DM, 그 DM에 답장하면 그 채팅으로) / `ui/server.mjs`, `ui/index.html`: 웹(라이브러리는 프로젝트 끌기용 `ui/vendor/sortable.min.js` 하나. 세 칸: 왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화나 열린 세션의 답·화면. 라이트·다크 테마)
+- 이름은 duggle(옛 이름 dugout). 지휘통제실은 허들이다. 이미 저장된 값과 다른 기기 연결이 끊기지 않게 내부 값은 그대로 둔다: `DUGOUT_*` 환경 변수, `dugout_*` DB 테이블, 짝 코드 `dugout1:`, localStorage `dugout:*`, tmux 이름 `dugout-*`, GitHub `clorose/dugout`. 옛 `~/.dugout`이 있으면 그 폴더를 그대로 쓴다(`lib/room.mjs` ROOT)
 - 데이터: `~/.duggle/<방 ID>/`. 환경 변수로 바꾼다: `DUGOUT_ROOT`(방 폴더), `DUGOUT_PROJECTS`(프로젝트를 찾을 폴더), `DUGOUT_CLAUDE_DIR`(`~/.claude`), `DUGOUT_ORCA`(orca 실행 파일), `DUGOUT_TMUX`(tmux 실행 파일), `DUGOUT_NOTIFY_WAIT`(Discord 채팅 알림을 기다리는 시간, 밀리초), `DUGOUT_HOSTS`(웹 UI를 열 수 있게 더 허용할 주소)
 
 ## 작업 순서
@@ -57,7 +63,14 @@
    git -C ~/20_Dev/dugout merge --ff-only <작업 브랜치>
    git checkout <워크트리 브랜치> && git merge --ff-only main && git branch -d <작업 브랜치>
    ```
-8. 웹 쪽이 바뀌었으면 `duggle-ui`를 다시 켜야 보인다고 알린다.
+8. 4747은 사용자가 `node --watch`로 켜 두어서 main에 머지하면 다시 시작한다. 머지 뒤 `curl localhost:4747`로 반영을 확인한다.
+
+## npm 배포
+
+- 패키지 이름 `duggle`, 명령 `duggle`·`duggle-ui`·`duggle-discord`. 배포는 npm 명령을 쓴다(pnpm 규칙의 예외).
+- `package.json`의 `files`에는 git에 있는 파일만 하나씩 적는다. 폴더째 적으면 git에 없는 시안 파일이 같이 묶인다. `bin` 경로 앞에 `./`를 붙이지 않는다(npm이 명령을 빼 버린다).
+- 올리기 전에 `npm publish --dry-run`으로 파일 목록을 보고, `npm pack` 한 것을 임시 prefix에 global 설치해서 명령 셋이 생기고 도는지 확인한다.
+- 올리는 것은 사용자가 자기 터미널 앱에서 `cd ~/20_Dev/dugout && npm publish`로 한다. 브라우저 인증이 필요해서 Claude 세션 안에서는 안 된다. 성공하면 `+ duggle@<버전>`이 뜨고, `npm view`에 보이기까지 몇 분 걸린다. 버전은 올릴 때마다 바꾼다.
 
 ## 품질 확인
 
@@ -88,6 +101,8 @@
 - 결론 정리는 한 명이 쓰고 바로 저장한다. 다른 참가자 검토 단계는 넣지 않는다.
 - Orca: 한 번도 말을 안 건 새 채팅은 `orca agent list`에 안 나온다. 터미널은 `orca terminal close --terminal`로 그 칸만 닫는다. 채팅은 닫는 명령이 없고 `/exit`을 보내도 거절하니 사용자가 Orca에서 지운다. 일을 시작한 시각은 안 줘서 "몇 분째"를 붙이지 않는다.
 - `claude -p --resume`으로 열린 세션에 보내지 않는다. 열린 창에 안 보이고 두 프로세스가 같은 기록에 쓴다. Orca나 tmux로 보낸다.
+- 사용자 화면에 터미널 창(iTerm·Terminal.app)을 띄우는 시험은 하지 않는다. 꼭 필요하면 먼저 묻는다. 새 폴더의 Claude는 폴더 신뢰 창에서 멈춰 세션 파일이 안 생기니, 이미 신뢰한 저장소 폴더에서 시험한다.
+- 시험으로 켠 데몬·서버는 pid로 내가 켠 것만 끈다(`pkill -f ptyd`는 사용자 데몬까지 죽인다).
 - tmux: 새 폴더의 Claude는 폴더 신뢰, Codex는 훅 확인 선택 창이 먼저 뜬다. 화면을 보고 키 버튼으로 답한다. 시험은 버려도 되는 폴더·세션에서만 하고 사용자 세션에는 보내지 않는다.
 
 ## 디자인 시안
