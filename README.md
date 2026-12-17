@@ -149,7 +149,8 @@ dugout-ui                                     # 또는 node <dugout 폴더>/ui/s
   | dugout 터미널 (`dugout claude`, 웹의 "터미널 세션") | ✓ | ✓ 붙여 넣기 + Enter | 없음 |
   | tmux 칸 (Claude Code, Codex, Antigravity, OpenCode, GLM) | ✓ | ✓ 붙여 넣기 + Enter | tmux |
   | Orca 채팅·터미널 | ✓ | ✓ `orca agent send` · `orca terminal send` | Orca |
-  | 그 밖의 Claude Code 세션 (아무 터미널, `~/.claude/sessions`) | ✓ | 보기만 | 없음 |
+  | 맥 iTerm2에서 켠 Claude Code | ✓ | ✓ iTerm2 자동화(AppleScript)로 붙여 넣기 + Enter | iTerm2 (처음 한 번 자동화 허용) |
+  | 그 밖의 Claude Code 세션 (다른 터미널 앱, `~/.claude/sessions`) | ✓ | 보기만 | 없음 |
   | 다른 기기의 Claude Code 세션 (WSL 등, `~/.dugout/hosts.json`) | ✓ | 보기만 | SSH 키 접속 |
 
   dugout 터미널과 tmux 칸은 화면도 같이 보이고, 폴더 신뢰·권한 묻기 같은 선택 창에는 ↑ ↓ Enter Esc 버튼으로 답한다. Claude Code는 세션 기록으로 마지막 답과 상태(일하는 중·끝남)를 정확히 읽고, 다른 CLI는 화면이 바뀌는지로 짐작한다.

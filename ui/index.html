@@ -1285,7 +1285,7 @@ const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', open
 const whereOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orca' : AGENT_LABEL[x.agent] ?? x.agent}${x.canReply ? '' : ' · 보기만'}`
   : x.source === 'tmux' || x.source === 'pty' ? `${x.source === 'pty' ? 'dugout' : 'tmux'} · ${AGENT_LABEL[x.agent] ?? x.agent}`
   : x.source === 'orca' ? `${x.kind === 'terminal' ? 'Orca 터미널' : 'Orca 채팅'}${x.branch && !['main', x.projectName].includes(x.branch) ? ` · ${x.branch}` : ''}`
-  : `${x.where ?? '터미널'} · 보기만`;
+  : x.term === 'iterm' ? `iTerm2 · ${AGENT_LABEL[x.agent] ?? x.agent}` : `${x.where ?? '터미널'} · 보기만`;
 function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
   const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? `${dur(x.since)}째` : '일하는 중') : [inProject() && !stateOf(x)[0] ? '쉬는 중' : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
@@ -1295,7 +1295,7 @@ function sessionRow(x) {
     <div class="tt">${tagDot(x)}${esc(x.title ?? '제목 없음')}</div>
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
 }
-const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'dugout' : x.source === 'remote' || x.source === 'peer' ? x.host : '터미널'))].join(' · ');
+const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'dugout' : x.term === 'iterm' ? 'iTerm2' : x.source === 'remote' || x.source === 'peer' ? x.host : '터미널'))].join(' · ');
 
 // 입력 대기 = AI가 답을 마치고 내 입력을 기다리는 것: 끝난 방, 쉬는 열린 세션(허락 대기 포함), 머지 대기인 방.
 //   읽었는지와 상관없다. 어디서 답하든(dugout·Orca·터미널) 답하면 일하는 중으로 간다. 보관한 것은 뺀다 (서버가 뺀 목록을 준다)
@@ -1942,8 +1942,8 @@ async function openAgent(id) {
   $('#agentTitle').textContent = x?.title ?? '제목 없음';
   $('#agentSub').textContent = [x?.projectName, x ? whereOf(x) : null, x?.status === 'working' ? '일하는 중' : x?.since ? ago(x.since) : null].filter(Boolean).join(' · ');
   const can = x?.canReply !== false;
-  $('#agentHint').textContent = !can ? `보기만 되는 세션입니다. ${x?.host ? x.host + ' ' : ''}터미널에서 dugout claude 로 켜면 답장할 수 있어요.` : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : 'Enter 보내기 · Shift+Enter 줄 바꿈';
-  $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source);
+  $('#agentHint').textContent = !can ? `보기만 되는 세션입니다. ${x?.host ? x.host + ' ' : ''}iTerm2·tmux·Orca 안에서 켜거나 dugout claude 로 켜면 답장할 수 있어요.` : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : 'Enter 보내기 · Shift+Enter 줄 바꿈';
+  $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm';
   $('#agentActs').innerHTML = (can ? '<span class="wwrap"><button type="button" class="btn ghost sm" data-watch title="다른 세션이 일을 마치면 그 마지막 답을 이 세션에 넣습니다">지켜보기</button></span>' : '') + (x?.source === 'tmux' || x?.source === 'pty' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">터미널에서 보기</button>` : '')
     + (x?.source === 'tmux' || x?.source === 'pty' || (x?.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x?.source === 'orca' && x.kind === 'terminal') ? '<button type="button" class="btn ghost sm danger" data-close>세션 끝내기</button>' : x?.source === 'orca' ? '<small>끝내기는 Orca에서 우클릭</small>' : '');
   $('#agentErr').textContent = '';
