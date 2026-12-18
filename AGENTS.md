@@ -24,12 +24,13 @@
    - 열린 세션에 보내는 시험은 테스트용 채팅을 띄워서 한다: `orca agent launch --agent claude --model haiku --surface chat --json`. 새 채팅은 말을 걸기 전에는 목록에 안 나오므로 첫 글은 `orca agent send orca_session_id:<sessionId> "…"`로 직접 보낸다. 끝나면 탭을 닫아 달라고 사용자에게 알린다.
    - 화면은 Impeccable로 찍고 검사한다(PATH에 없어서 전체 경로로): `~/.claude/skills/impeccable/scripts/impeccable shot <url>`(1440px, 390px), 같은 파일의 `detect --json ui/index.html`. `shot`은 같은 이름에 덮어쓰므로 여러 화면을 찍을 때는 `--out <폴더>`를 화면마다 다르게 준다.
 6. `TODO.md`에서 끝낸 줄을 지우고, 구조나 모듈이 바뀌었으면 `GUIDE.md`와 `README.md`도 함께 갱신한다.
-7. main에 fast-forward 머지하고 브랜치를 지운다(원격 푸시와 브랜치 삭제는 요청·승인 시에만). main은 `~/20_Dev/dugout`에 체크아웃돼 있어서 워크트리에서는 이렇게 한다.
+7. 작업 브랜치에 **사용자가 따로 말하지 않아도 바로 커밋**한다(이 저장소는 커밋 규칙을 별도로 승인받지 않고 작업 완료 시 바로 커밋). 커밋 메시지는 `<type>: <한국어 요약>` 형식(`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`)으로 쓴다.
+8. main에 fast-forward 머지하고 브랜치를 지운다(원격 푸시와 브랜치 삭제는 요청·승인 시에만). main은 `~/20_Dev/dugout`에 체크아웃돼 있어서 워크트리에서는 이렇게 한다.
    ```bash
    git -C ~/20_Dev/dugout merge --ff-only <작업 브랜치>
    git checkout <워크트리 브랜치> && git merge --ff-only main && git branch -d <작업 브랜치>
    ```
-8. 4747은 사용자가 `node --watch`로 켜 두어서 main에 머지하면 다시 시작한다. 머지 뒤 `curl localhost:4747`로 반영을 확인한다.
+9. 4747은 사용자가 `node --watch`로 켜 두어서 main에 머지하면 다시 시작한다. 머지 뒤 `curl localhost:4747`로 반영을 확인한다.
 
 ## npm 배포
 
