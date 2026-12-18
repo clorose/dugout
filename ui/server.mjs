@@ -27,14 +27,14 @@ import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { say, sayNow, take, move, setGroup, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
 import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches } from '../lib/watch.mjs';
-import { liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, markSessionSeen, CLIS } from '../lib/live.mjs';
+import { liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, hideSession, markSessionSeen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { hasPty, startPtySession } from '../lib/pty.mjs';
 import { watchPeer } from '../lib/peer-server.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
-import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved } from '../lib/projects.mjs';
+import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
 import { setTag, setTagName, loadTags } from '../lib/tags.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
 import { createHash } from 'node:crypto';
@@ -191,7 +191,7 @@ async function handle(req, res) {
     const rooms = withoutRemoved(indexedRooms(), off), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
-    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, jobs: jobs(), ui: uiVersion() });
+    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, jobs: jobs(), ui: uiVersion() });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
   if (req.method === 'POST' && p === '/api/upload') {
@@ -209,6 +209,15 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/tag') {
     const b = await readBody(req);
     try { setTag(String(b?.id ?? ''), b?.color ?? null); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // 프로젝트 추가·경로 확인 (사용자가 +로 고른 프로젝트만 깔끔하게 추가)
+  if (req.method === 'POST' && p === '/api/projects/add') {
+    const b = await readBody(req);
+    try { return json(res, 200, addProject(checkCwd(b?.cwd ?? ''))); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'GET' && p === '/api/projects/path') {
+    const name = url.searchParams.get('name') ?? '';
+    return json(res, 200, { path: name ? await resolveProjectPath(name) : null });
   }
   // 프로젝트 삭제·되살리기 (duggle에서만 뺀다. 폴더는 그대로). { name, on: true | false }
   if (req.method === 'POST' && p === '/api/projects/remove') {
@@ -252,7 +261,7 @@ async function handle(req, res) {
     try { const o = { cli: b.cli, cwd: checkCwd(b.cwd ?? ''), text: b.text }; return json(res, 201, hasPty() ? await startPtySession(o) : await startSession(o)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 세션 하나: 대화 마지막 쪽(GET), 그 앞 대화(history?key=&before=), 답장(message), 선택 창 키(keys, tmux만), 끝내기(close, tmux와 Orca 터미널)
-  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|queue|keys|close|seen|history|watch))?$/);
+  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|queue|keys|close|hide|seen|history|watch))?$/);
   if (sm) {
     // tmux 칸 id에 %가 있어서, 인코딩 안 하고 보낸 주소(tmux:%0)도 그대로 받는다 (잘못된 인코딩으로 서버가 죽지 않게)
     let id = sm[1]; try { id = decodeURIComponent(id); } catch {}
@@ -268,6 +277,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'queue') { const b = await readBody(req); let r = {}; if (b.op === 'now') await sayNow(id, b.item); else if (b.op === 'move') move(id, b.item, b.before); else if (b.op === 'group') setGroup(id, b.item, b.g); else if (b.op === 'when') setWhen(b.when); else if (b.op === 'take') r.text = take(id, b.item); return json(res, 200, { ...r, ...queueView(id) }); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
       if (req.method === 'POST' && act === 'close') return json(res, 200, await closeSession(id));
+      if (req.method === 'POST' && act === 'hide') { const b = await readBody(req); return json(res, 200, hideSession(id, b?.on !== false)); }
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 지난 대화: 목록, 켜고 끄기, 대화 한 쪽, 지우기

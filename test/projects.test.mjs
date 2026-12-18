@@ -42,3 +42,15 @@ test('삭제한 프로젝트는 dugout에서만 빠지고, 새 대화가 생겨�
   assert.deepEqual(await projectOrder(new Set(['a', 'b', 'c'])), ['b', 'c', 'a']);
   assert.throws(() => removeProject(''), /이름/);
 });
+
+test('프로젝트를 +로 추가하면 순서와 경로가 저장되고, 삭제했던 것도 되살아난다', async () => {
+  const { addProject, projectPaths, removeProject } = await import('../lib/projects.mjs');
+  const { mkdirSync } = await import('node:fs');
+  const dir = join(tmp, 'my-proj'); mkdirSync(dir, { recursive: true });
+  removeProject('my-proj');
+  const r = addProject(dir);
+  assert.equal(r.name, 'my-proj');
+  assert.equal(projectPaths()['my-proj'], dir);
+  assert.ok((await projectOrder(new Set())).includes('my-proj'));
+  assert.throws(() => addProject(join(tmp, 'nope')), /존재하는 폴더/);
+});

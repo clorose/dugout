@@ -747,6 +747,27 @@
   .to-end svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
   .to-end[hidden] { display:none; }
   #agentView:has(> footer[hidden]) .to-end { bottom:20px; }
+  /* 프로젝트 + 추가, 프로젝트별 새 채팅 +, 입력칸 모델 선택 & 컨텍스트 링 */
+  #projHead { display:flex; align-items:center; justify-content:space-between; padding-right:4px; }
+  .proj-add { width:24px; height:24px; border-radius:6px; display:grid; place-items:center; color:var(--muted); cursor:pointer; }
+  .proj-add:hover { background:var(--hover); color:var(--text); }
+  .proj-add svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+  #projects .fl .pnew { margin-left:2px; width:22px; height:22px; border-radius:5px; display:grid; place-items:center; color:var(--muted); opacity:0; pointer-events:auto; flex:none; }
+  #projects .fl:hover .pnew, #projects .fl:focus-within .pnew { opacity:1; }
+  #projects .fl .pnew:hover { background:var(--soft); color:var(--text); }
+  #projects .fl .pnew svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
+  @media (hover:none) { #projects .fl .pnew { display:none; } }
+  #projNew { margin-left:auto; flex:none; }
+  .mdl-sel { max-width:170px; height:26px; padding:0 6px; border:0; border-radius:6px; background:transparent; color:var(--tx-2); font:500 12px/1 var(--sans); cursor:pointer; }
+  .mdl-sel:hover:not(:disabled) { background:var(--hover); color:var(--text); }
+  .mdl-sel:disabled { opacity:.7; cursor:default; }
+  .ctx-ring { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; flex:none; color:var(--muted); cursor:default; }
+  .ctx-ring svg { width:18px; height:18px; transform:rotate(-90deg); }
+  .ctx-ring .bg { fill:none; stroke:var(--line-2); stroke-width:2.6; }
+  .ctx-ring .fg { fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; transition:stroke-dashoffset .2s; }
+  .ctx-ring.warn { color:var(--amber); }
+  .ctx-ring.hot { color:var(--red); }
+  .mdl-sel[hidden], .ctx-ring[hidden], #projNew[hidden] { display:none; }
   .paneX { flex:none; margin-left:2px; }
   .froots { background:var(--side); }
   .pop, .profile, .ctx { background:var(--raise); }
@@ -824,9 +845,9 @@
   <nav class="nav" id="filters" aria-label="상태별"></nav>
   <div class="nav-h">태그</div>
   <nav class="nav" id="tagnav" aria-label="태그별"></nav>
-  <div class="nav-h" id="projHead" hidden>프로젝트</div>
+  <div class="nav-h" id="projHead"><span>프로젝트</span><button type="button" class="proj-add" id="projAddBtn" aria-label="프로젝트 추가" title="프로젝트 추가"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
   <nav class="nav" id="projects" aria-label="프로젝트별 · Alt와 위아래 화살표로 자리 옮기기"></nav>
-  <nav class="nav" id="projMore" aria-label="다른 프로젝트"></nav>
+  <nav class="nav" id="projMore" aria-label="다른 프로젝트" hidden></nav>
   <div id="navSay" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
   <div class="side-foot">
     <div class="theme" id="themeSeg" role="group" aria-label="테마"><button type="button" data-theme="system">시스템</button><button type="button" data-theme="light">라이트</button><button type="button" data-theme="dark">다크</button></div>
@@ -835,7 +856,7 @@
 
 <section id="list">
   <header>
-    <div class="lh"><button type="button" class="icon-btn" id="listBack" aria-label="메뉴로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="listTitle">답 기다림</h2><span class="n" id="listCount">0</span><span class="sub" id="listSub"></span></div>
+    <div class="lh"><button type="button" class="icon-btn" id="listBack" aria-label="메뉴로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="listTitle">답 기다림</h2><span class="n" id="listCount">0</span><span class="sub" id="listSub"></span><button type="button" class="btn ghost sm" id="projNew" hidden>+ 새 채팅</button></div>
     <label class="dsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dashQ" type="search" placeholder="채널 제목, 프로젝트 찾기" autocomplete="off" spellcheck="false" aria-label="채널과 프로젝트 찾기"><kbd>/</kbd></label>
   </header>
   <div id="dashBody"><div id="dashList"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div></div>
@@ -886,7 +907,7 @@
       <div class="queue" id="agentQ" aria-live="polite" hidden></div>
       <div class="composer">
         <textarea id="agentIn" rows="2" placeholder="답장 · Enter로 보내기"></textarea>
-        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><span class="hint" id="agentHint"></span><span class="keys" id="agentKeys" hidden><button type="button" class="btn ghost sm" data-key="Up" aria-label="위">↑</button><button type="button" class="btn ghost sm" data-key="Down" aria-label="아래">↓</button><button type="button" class="btn ghost sm" data-key="Enter">Enter</button><button type="button" class="btn ghost sm" data-key="Escape">Esc</button></span><button type="button" class="btn sm" id="agentSend" disabled>보내기</button></div>
+        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><select id="agentModel" class="mdl-sel" aria-label="모델 선택" hidden></select><span id="agentCtx" class="ctx-ring" hidden></span><span class="hint" id="agentHint"></span><span class="keys" id="agentKeys" hidden><button type="button" class="btn ghost sm" data-key="Up" aria-label="위">↑</button><button type="button" class="btn ghost sm" data-key="Down" aria-label="아래">↓</button><button type="button" class="btn ghost sm" data-key="Enter">Enter</button><button type="button" class="btn ghost sm" data-key="Escape">Esc</button></span><button type="button" class="btn sm" id="agentSend" disabled>보내기</button></div>
       </div>
       <div id="agentErr" role="alert"></div>
     </footer>
@@ -963,7 +984,7 @@
       <div class="queue" id="roomQ" aria-live="polite" hidden></div>
       <div class="composer">
         <textarea id="input" rows="1" placeholder="메시지 보내기" disabled></textarea>
-        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><button id="send" disabled aria-label="보내기"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div>
+        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><select id="roomModel" class="mdl-sel" aria-label="모델 선택" hidden></select><span id="roomCtx" class="ctx-ring" hidden></span><button id="send" disabled aria-label="보내기"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div>
       </div>
       <div id="typing"></div>
     </footer>
@@ -1232,6 +1253,9 @@ function applyView(view) {
   const u = sumUsage(history);
   $('#roomTok').hidden = !(u.input || u.output);
   if (u.input || u.output) { $('#roomTok').textContent = `토큰 ${tok(u.input + u.output)}`; $('#roomTok').title = `${usageText(u)} · 눌러서 참가자별 보기`; }
+  const lastU = history.findLast(e => e.usage?.input)?.usage;
+  renderCtxRing($('#roomCtx'), lastU?.input || 0, lastU?.model);
+  syncRoomModel(state);
   renderPeople(state, history);
 }
 
@@ -1495,12 +1519,9 @@ function renderNav() {
   if (!(renaming && $('#tagnav input.rn'))) $('#tagnav').innerHTML = TAGS.filter(([c]) => c !== 'gray').map(([c]) => [c, tagWord(c)]).map(([c, w]) => { if (renaming === c) return renameRow(c, w); const k = `tag-${c}`, n = listOf(d, k).length;
     return `<button type="button" class="fl ${n ? '' : 'zero'}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}><span class="tg tgd ${c}"></span><span class="tx">${w}</span><span class="c">${n}</span></button>`; }).join('');
   if (!dragging) { // 끄는 동안 다시 그리면 잡고 있던 줄이 사라진다
-    const n = new Map(projectsOf(d)), up = new Set((d.servers ?? []).map(s => s.project)), show = navOrder(d), rest = (MORE ?? []).filter(p => !show.includes(p)), over = rest.length - NAV_ALL;
-    const row = p => `<button type="button" class="fl ${n.has(p) ? '' : 'zero'}" data-p="${esc(p)}" ${PROJECT === p && !searchQ ? 'aria-current="true"' : ''}><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${up.has(p) ? `<span class="up" role="img" aria-label="서버가 켜져 있음" title="서버가 켜져 있음">${ICON.plug(true)}</span>` : ''}${badge(n.get(p))}</button>`;
-    $('#projHead').hidden = false;
+    const n = new Map(projectsOf(d)), up = new Set((d.servers ?? []).map(s => s.project)), show = navOrder(d);
+    const row = p => `<button type="button" class="fl ${n.has(p) ? '' : 'zero'}" data-p="${esc(p)}" ${PROJECT === p && !searchQ ? 'aria-current="true"' : ''}><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${up.has(p) ? `<span class="up" role="img" aria-label="서버가 켜져 있음" title="서버가 켜져 있음">${ICON.plug(true)}</span>` : ''}${badge(n.get(p))}<span class="pnew" role="button" tabindex="0" data-newp="${esc(p)}" aria-label="${esc(p)} 새 채팅" title="${esc(p)} 새 채팅"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>`;
     $('#projects').innerHTML = show.map(row).join('');
-    const off = MORE ? (d.removed ?? []) : [], offRow = p => `<div class="fl zero off" data-off="${esc(p)}"><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span><button type="button" class="back" data-back="${esc(p)}" aria-label="${esc(p)} 되살리기">되살리기</button></div>`;
-    $('#projMore').innerHTML = rest.filter(p => !(d.removed ?? []).includes(p)).slice(0, NAV_ALL).map(row).join('') + (off.length ? `<div class="nav-h">삭제한 프로젝트</div>${off.map(offRow).join('')}` : '') + `<button type="button" class="fl zero" data-morerepos aria-expanded="${!!MORE}"><span class="tx">${MORE ? '접기' : '전체 보기'}</span></button>${over > 0 ? `<div class="nav-h">${over}개 더 있음 · 이름으로 찾기</div>` : ''}`;
   }
   if (back && !ae.isConnected) $(back)?.focus({ preventScroll: true });
 }
@@ -1539,6 +1560,7 @@ function renderDash() {
     const seen = new Set(), l = ['waiting', 'working', 'agents', 'recent', 'kept'].flatMap(k => listOf(d, k)).filter(x => x.projectName === PROJECT && !seen.has(x.id) && seen.add(x.id));
     n = l.length;
     setHead(PROJECT, n);
+    $('#projNew').hidden = false;
     html = [['chat', '채팅', ICON.chat, l.filter(x => !x.kind || x.source)], ['debate', '토론', ICON.talk, l.filter(x => x.kind && !x.source)]].filter(x => x[3].length)
       .map(([k, name, icon, rows]) => {
         const f = isFolded(k);
@@ -1552,6 +1574,7 @@ function renderDash() {
     const l = listOf(d, FILTER);
     n = FILTER === 'archive' ? ARCH.total : FILTER === 'debates' ? DEBATES.total : l.length;
     setHead(filterName(FILTER), n, FILTER === 'agents' ? sourcesWord(l) : FILTER === 'recent' ? '나머지는 찾기로' : '');
+    $('#projNew').hidden = true;
     html = l.slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${n - l.length}개 더 보기</button>` : '' : moreBtn(l));
   }
   const empty = PROJECT ? SRV.project === PROJECT ? ['아직 아무것도 없습니다', '이 레포에는 열린 대화도, 찾은 서버도 없습니다.'] : ['불러오는 중', ''] : FILTER === 'waiting' ? ['입력을 기다리는 대화가 없습니다', 'AI가 답을 마치거나, 허락을 묻거나, 머지할 작업이 남으면 여기에 올라옵니다. 어디서든 답하면 내려갑니다.']
@@ -1578,11 +1601,16 @@ function pickFilter(f, p = null) {
   if (FILTER === 'archive') loadArchive();
 }
 $('#filters').onclick = $('#tagnav').onclick = e => { if (longPressed) { longPressed = false; return; } const b = e.target.closest('[data-f]'); if (b) pickFilter(b.dataset.f); };
-$('#projects').onclick = $('#projMore').onclick = async e => {
-  if (e.target.closest('[data-morerepos]')) { MORE = MORE ? null : await allRepos(); return renderNav(); }
+$('#projects').onclick = async e => {
   if (longPressed) { longPressed = false; return; }
-  const back = e.target.closest('[data-back]'); if (back) return removeProj(back.dataset.back, false);
+  const np = e.target.closest('[data-newp]'); if (np) { e.stopPropagation(); return openNewFor(np.dataset.newp); }
   const b = e.target.closest('[data-p]'); if (b) pickFilter(null, b.dataset.p); };
+$('#projAddBtn').onclick = () => openPicker(async p => {
+  const r = await fetch('/api/projects/add', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cwd: p }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  if (r.error) return alert(r.error);
+  await refresh(); pickFilter(null, r.name);
+}, '프로젝트 추가');
+$('#projNew').onclick = () => PROJECT && openNewFor(PROJECT);
 
 // 폰에서는 한 화면씩: 메뉴(nav) → 목록(list) → 오른쪽(detail)
 // 허들은 목록 칸이 없어서 목록 자리에 그 화면이 온다
@@ -2045,6 +2073,8 @@ async function loadAgent(id, quiet) {
   const body = $('#agentBody'), who = AGENT_LABEL[r.agent] ?? r.agent ?? '';
   if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
   $('#agentSub').textContent = [agentSubBase, r.usage ? `${r.usage.partial ? '~' : ''}${usageText(r.usage)}` : ''].filter(Boolean).join(' · ');
+  renderCtxRing($('#agentCtx'), r.usage?.context || 0, r.usage?.model);
+  syncAgentModel(id, r);
   drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent); drawWatches(r.watches);
   const atEnd = !quiet || body.scrollHeight - body.scrollTop - body.clientHeight < 40, keep = body.scrollTop;
   if (!quiet || !$('#turns')) { HIST = null; body.innerHTML = '<div id="turns"></div><div id="agentScreen"></div>'; }
@@ -2375,14 +2405,80 @@ async function tagIt(id, color) {
   const r = await (await fetch('/api/tag', { method: 'POST', body: JSON.stringify({ id, color }) }).catch(() => new Response('{}'))).json().catch(() => ({}));
   if (r.error) alert(r.error); refresh();
 }
+// 컨텍스트 링 게이지 & 입력칸 모델 선택 (1:1 방, 열린 세션)
+const ctxLimit = m => /gemini|agy|1m|1000k/i.test(String(m ?? '')) ? 1_000_000 : 200_000;
+function renderCtxRing(el, input, model) {
+  if (!el) return;
+  if (!input) { el.hidden = true; return; }
+  const lim = ctxLimit(model), pct = Math.min(100, Math.round((input / lim) * 100)), r = 7, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
+  el.hidden = false;
+  el.classList.toggle('warn', pct >= 70 && pct < 85);
+  el.classList.toggle('hot', pct >= 85);
+  el.title = `컨텍스트 ${pct}% (${tok(input)} / ${tok(lim)})`;
+  el.setAttribute('aria-label', el.title);
+  el.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="${r}"/><circle class="fg" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>`;
+}
+let roomModelSig = '';
+async function syncRoomModel(state) {
+  const sel = $('#roomModel'), m = state?.mode === 'solo' ? state.members?.[0] : null;
+  if (!m) { sel.hidden = true; roomModelSig = ''; return; }
+  const sig = `${current}:${m.id}:${m.model ?? ''}`;
+  sel.hidden = false;
+  if (sig === roomModelSig || document.activeElement === sel) return;
+  roomModelSig = sig;
+  const list = [...await modelsOf(cliOf(m.id))];
+  if (sig !== roomModelSig) return;
+  if (m.model && !list.some(x => x.id === m.model)) list.unshift({ id: m.model, name: m.model.split('/').pop() });
+  sel.innerHTML = `<option value="">기본 모델</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === m.model ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  sel.disabled = false;
+}
+$('#roomModel').onchange = async e => {
+  const sel = e.target, m = curState?.members?.[0]; if (!m) return;
+  sel.disabled = true;
+  const r = await post('model', { who: m.id, model: sel.value || null });
+  if (r.error) alert(r.error);
+  roomModelSig = ''; sel.disabled = false;
+};
+let agentModelSig = '';
+async function syncAgentModel(id, r) {
+  const sel = $('#agentModel');
+  const can = !$('#agentIn').disabled && !$('#agentView > footer').hidden && r.agent === 'claude';
+  const cur = r.usage?.model ?? '';
+  if (!can && !cur) { sel.hidden = true; agentModelSig = ''; return; }
+  const sig = `${id}:${can}:${cur}`;
+  sel.hidden = false;
+  if (sig === agentModelSig || document.activeElement === sel) return;
+  agentModelSig = sig;
+  if (!can) {
+    sel.innerHTML = `<option value="">${esc(cur.replace(/^claude-/, ''))}</option>`;
+    sel.disabled = true; return;
+  }
+  const list = [...await modelsOf('claude')];
+  if (sig !== agentModelSig) return;
+  const matched = list.find(x => cur.toLowerCase().includes(x.id));
+  sel.innerHTML = (matched ? '' : `<option value="">${esc(cur ? cur.replace(/^claude-/, '') : '모델')}</option>`) + list.map(x => `<option value="${esc(x.id)}" ${matched?.id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  sel.disabled = false;
+}
+$('#agentModel').onchange = async e => {
+  const sel = e.target, v = sel.value; if (!v || !currentAgent) return;
+  sel.disabled = true;
+  const r = await fetch(`/api/sessions/${encodeURIComponent(currentAgent)}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: `/model ${v}` }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  if (r.error) $('#agentErr').textContent = r.error;
+  sel.disabled = false;
+};
+
+const canCloseAgent = x => x && (x.source === 'tmux' || x.source === 'pty' || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal'));
 function showCtx(ch, x, y) {
   closeCtx();
   const id = ch.dataset.id ?? ch.dataset.agent ?? ch.dataset.go, room = !!ch.dataset.id || ch.dataset.k === 'room', it = itemOf(id) ?? {};
+  const closable = !room && canCloseAgent(it);
   ctxMenu = document.createElement('div');
   ctxMenu.className = 'ctx';
   ctxMenu.innerHTML = `<div class="tags" role="group" aria-label="태그">${TAGS.map(([c]) => [c, tagWord(c)]).map(([c, w]) => `<button type="button" class="tg ${c}" data-tag="${c}" aria-pressed="${it.tag === c}" aria-label="${w}${it.tag === c ? ' 떼기' : ''}" title="${w}${it.tag === c ? ' 떼기' : ''}"></button>`).join('')}</div>`
     + (it.archived === 'auto' ? '<button type="button" data-tag="">보관 풀기</button>' : '')
-    + (room ? '<button type="button" class="danger" data-act="delete">채널 삭제</button>' : '');
+    + (room ? '<button type="button" class="danger" data-act="delete">삭제</button>'
+      : closable ? '<button type="button" class="danger" data-act="close">세션 닫기</button>'
+      : '<button type="button" class="danger" data-act="hide">목록에서 숨기기</button>');
   document.body.append(ctxMenu);
   ctxMenu.style.left = Math.min(x, innerWidth - ctxMenu.offsetWidth - 8) + 'px';
   ctxMenu.style.top = Math.min(y, innerHeight - ctxMenu.offsetHeight - 8) + 'px';
@@ -2391,7 +2487,20 @@ function showCtx(ch, x, y) {
     const b = e.target.closest('button'); if (!b) return;
     closeCtx();
     if (b.dataset.tag != null) return tagIt(id, b.dataset.tag && b.dataset.tag !== it.tag ? b.dataset.tag : null);
-    const title = ch.title || it.title;
+    const title = ch.title || it.title || '이 채팅';
+    if (b.dataset.act === 'close') {
+      if (!confirm(`"${title}" 세션을 닫을까요?`)) return;
+      const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+      if (r.error) return alert(r.error);
+      if (id === currentAgent) showDash(); else refresh();
+      return;
+    }
+    if (b.dataset.act === 'hide') {
+      const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/hide`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: true }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+      if (r.error) return alert(r.error);
+      if (id === currentAgent) showDash(); else refresh();
+      return;
+    }
     if (!confirm(`#${title} 채널을 삭제할까요?\n휴지통으로 옮겨지고 30일 뒤 완전히 지워집니다.`)) return;
     const r = await (await fetch(`/api/rooms/${encodeURIComponent(id)}/delete`, { method:'POST' })).json();
     if (r.error) return alert(r.error);
@@ -2675,14 +2784,25 @@ $('#newForm').text.oninput = renderSeats;
 $('#newView').addEventListener('mousedown', e => { if (openMenu && !e.target.closest('.schip-wrap')) { openMenu = null; renderSeats(); } });
 $('#newView').addEventListener('keydown', e => { if (e.key === 'Escape' && openMenu) { openMenu = null; renderSeats(); } });
 
-$('#newBtn').onclick = () => {
+function openNew(presetCwd = '', presetMode = 'debate') {
   if (es) { es.close(); es = null; }
   current = null; currentAgent = null; markSel(); screen('detail');
   $('#newForm').reset(); $('#newErr').textContent = ''; $('#adv').hidden = true;
-  seats = [{ cli: 'claude', model: null }, { cli: 'codex', model: null }]; mode = 'debate'; openMenu = null; chair = 'claude'; style = ''; dropRoles();
-  cwdValue = ''; syncCwd(); renderSeats(); loadFolders();
+  mode = presetMode; openMenu = null; chair = 'claude'; style = ''; dropRoles();
+  seats = presetMode === 'debate' ? [{ cli: 'claude', model: null }, { cli: 'codex', model: null }] : [{ cli: 'claude', model: null }];
+  cwdValue = presetCwd; syncCwd(); renderSeats(); loadFolders();
   showNew(true); $('#newForm').text.focus();
-};
+}
+async function openNewFor(projectName) {
+  let p = DASHDATA?.projectPaths?.[projectName]
+    ?? [...rooms(DASHDATA ?? {}), ...(DASHDATA?.sessions ?? [])].find(x => x.projectName === projectName && x.project)?.project
+    ?? '';
+  if (!p) {
+    try { p = (await fetch(`/api/projects/path?name=${encodeURIComponent(projectName)}`).then(x => x.json())).path ?? ''; } catch {}
+  }
+  openNew(p, 'solo');
+}
+$('#newBtn').onclick = () => openNew();
 
 // ---------- 작업 폴더 ----------
 // 왼쪽 = 즐겨찾기 · 최근 작업 · 묶음(홈의 번호 폴더), 오른쪽 = 고른 묶음의 폴더를 가나다순으로. 순서가 늘 같아서 눈으로 찾을 수 있다.
@@ -2825,9 +2945,9 @@ $('#cwdWrap').addEventListener('dblclick', e => { const r = e.target.closest('[d
 // 폴더 버튼 → 화면 가운데 창. 열 때마다 목록을 새로 읽는다
 // pickFor = 새 채널의 작업 폴더가 아니라 다른 데 쓸 폴더를 고를 때 (결론 문서를 저장할 폴더). 고르면 이 함수로 넘긴다
 let pickFor = null;
-function openPicker(cb = null) {
+function openPicker(cb = null, title = null) {
   pickFor = cb;
-  $('#cwdWrap .fhead b').textContent = cb ? '문서를 저장할 폴더' : '작업 폴더';
+  $('#cwdWrap .fhead b').textContent = title ?? (cb ? '문서를 저장할 폴더' : '작업 폴더');
   fq = ''; $('#cwdQ').value = ''; tidy = false; CHILDREN = {}; fSel = cb ? '' : cwdValue; fView = startView(); fHome = cb ? true : !cwdValue;
   $('#cwdDlg').showModal(); renderPicker(); loadFolders();
 }
