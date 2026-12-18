@@ -33,7 +33,7 @@ import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } f
 import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { hasPty, startPtySession } from '../lib/pty.mjs';
 import { watchPeer } from '../lib/peer-server.mjs';
-import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
+import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
 import { setTag, setTagName, loadTags } from '../lib/tags.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
@@ -237,7 +237,7 @@ async function handle(req, res) {
   // 레포의 개발 서버 (lib/servers.mjs). 브라우저는 명령을 보내지 못하고, 찾은 서버 중에서 고르기만 한다
   if (req.method === 'GET' && p === '/api/repos') return json(res, 200, { repos: await reposWithServers() });
   // 로그 주소는 output이다. log?id=…는 브라우저의 광고 차단기가 막는다
-  const pm = p.match(/^\/api\/repos\/([^/]+)\/servers(?:\/(start|stop|output|scripts|add|remove))?$/);
+  const pm = p.match(/^\/api\/repos\/([^/]+)\/servers(?:\/(start|stop|output|scripts|add|remove|rename))?$/);
   if (pm) {
     const name = decodeURIComponent(pm[1]), act = pm[2];
     try {
@@ -246,6 +246,7 @@ async function handle(req, res) {
       if (req.method === 'GET' && act === 'scripts') return json(res, 200, { scripts: await scriptsOf(name) });
       if (req.method === 'POST' && act === 'add') return json(res, 200, await addServer(name, (await readBody(req)).key));
       if (req.method === 'POST' && act === 'remove') return json(res, 200, await removeServer(name, (await readBody(req)).key));
+      if (req.method === 'POST' && act === 'rename') { const b = await readBody(req); return json(res, 200, await renameServer(name, b.key, b.label)); }
       if (req.method === 'POST' && act === 'start') return json(res, 200, await startServer(name, (await readBody(req)).key));
       if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopServer(name, (await readBody(req)).id));
     } catch (e) { return json(res, 400, { error: e.message }); }

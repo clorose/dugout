@@ -719,7 +719,7 @@
   .fsec { background:var(--raise); }
   #projects .fl { cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
   #projects .fl > * { pointer-events:none; }
-  #projects .sortable-ghost { opacity:.35; } .sortable-fallback { opacity:1 !important; background:var(--raise); box-shadow:0 6px 18px var(--shadow), inset 0 0 0 1px var(--line); }
+  #projects .sortable-ghost { opacity:.35; } .sortable-fallback { opacity:1 !important; max-width:240px; max-height:44px; overflow:hidden; background:var(--raise); box-shadow:0 6px 18px var(--shadow), inset 0 0 0 1px var(--line); }
   #projects + .nav { margin-top:1px; }
   /* 프로젝트 줄 구분: 바탕이나 선 없이 줄을 높이고 사이를 띄운다 (바탕은 마우스를 올린 것처럼 보인다) */
   #projects, #projMore { display:flex; flex-direction:column; gap:2px; }
@@ -1426,18 +1426,18 @@ const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 // 켜고 끄면 id가 바뀌어서(key:… ↔ pid:…) 같은 서버인지는 key로 먼저 본다
 let currentSrv = null;
 const isSrv = s => !!currentSrv && s.project === currentSrv.project && (s.id === currentSrv.id || (!!s.key && s.key === currentSrv.key));
-// 이름은 하는 일로 부른다 (lib/server-role.mjs). 모르면 package.json에 적힌 이름 그대로
+// 이름 우선순위: 웹 별명 / package.json(duggle.servers) → 하위 폴더·스크립트명 → 역할(화면·백엔드)
 const srvRaw = s => [s.name !== '서버' ? s.name : '', s.script !== s.name ? s.script : ''].filter(Boolean).join(' · ');
-const srvName = s => s.role ?? (srvRaw(s) || '서버');
+const srvName = s => s.label || srvRaw(s) || s.role || '서버';
 function serverRow(s) {
-  const up = s.on || s.starting, raw = srvRaw(s), state = s.starting ? '켜는 중' : !s.on ? s.busy ? `${s.port}번 사용 중` : '꺼짐' : s.ports.length ? '' : '켜짐';
-  const meta = [inProject() ? '' : s.project, raw !== srvName(s) ? raw : '', s.on ? s.ports.map(p => `localhost:${p}`).join(' ') : s.port && !s.busy ? `포트 ${s.port}` : '', state, s.tag, s.on ? byWord(s) : ''].filter(Boolean).join(' · ');
+  const up = s.on || s.starting, title = srvName(s), raw = srvRaw(s), state = s.starting ? '켜는 중' : !s.on ? s.busy ? `${s.port}번 사용 중` : '꺼짐' : s.ports.length ? '' : '켜짐';
+  const meta = [inProject() ? '' : s.project, s.role && s.role !== title ? s.role : '', raw && raw !== title ? raw : '', s.on ? s.ports.map(p => `localhost:${p}`).join(' ') : s.port && !s.busy ? `포트 ${s.port}` : '', state, s.tag, s.on ? byWord(s) : ''].filter(Boolean).join(' · ');
   return `<div class="dr srv ${s.on ? 'on' : 'idle'} ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0">${ICON.role(s.role, s.on)}
-    <div class="sl"><span class="ad">${esc(srvName(s))}</span><span class="meta" title="${esc(meta)}">${esc(meta)}</span><span class="tm">${s.on && s.since ? `${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}</span>${inProject() && s.key && !up ? `<button type="button" class="off" data-rmsrv aria-label="${esc(srvName(s))} 목록에서 빼기" title="목록에서 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}${s.self ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-rowsrv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>`}</div></div>`;
+    <div class="sl"><span class="ad">${esc(title)}</span><span class="meta" title="${esc(meta)}">${esc(meta)}</span><span class="tm">${s.on && s.since ? `${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}</span>${inProject() && s.key && !up ? `<button type="button" class="off" data-rmsrv aria-label="${esc(title)} 목록에서 빼기" title="목록에서 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}${s.self ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-rowsrv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>`}</div></div>`;
 }
 // [+]: package.json의 스크립트를 골라 서버 목록에 추가한다. 명령을 직접 쓰는 칸은 두지 않는다 (로그인이 없는 화면이라 아무 명령이나 실행하게 된다)
 let PICK = null; // { project, list, err }
-const pickPanel = () => PICK?.project !== PROJECT ? '' : `<div class="picks">${PICK.err ? `<div class="dnote" role="alert">${esc(PICK.err)}</div>` : ''}${!PICK.list ? '<div class="dnote">불러오는 중</div>' : PICK.list.map(c => `<button type="button" data-pick="${esc(c.key)}" title="${esc(c.body)}"><b>${ICON.role(c.role, false)}${esc(c.role ?? c.script)}<span>${esc([c.role ? c.script : '', c.dir, c.port ? `포트 ${c.port}` : '', c.tag].filter(Boolean).join(' · '))}</span></b><small>${esc(c.body)}</small></button>`).join('') || '<div class="dnote">추가할 서버가 없습니다. package.json의 scripts에 적으면 여기에 나옵니다. build나 lint처럼 돌리면 끝나는 것은 나오지 않습니다.</div>'}</div>`;
+const pickPanel = () => PICK?.project !== PROJECT ? '' : `<div class="picks">${PICK.err ? `<div class="dnote" role="alert">${esc(PICK.err)}</div>` : ''}${!PICK.list ? '<div class="dnote">불러오는 중</div>' : PICK.list.map(c => `<button type="button" data-pick="${esc(c.key)}" title="${esc(c.body)}"><b>${ICON.role(c.role, false)}${esc(c.label || (c.dir ? `${c.dir} · ${c.script}` : c.script))}<span>${esc([c.role, c.label ? c.script : '', c.label ? c.dir : '', c.port ? `포트 ${c.port}` : '', c.tag].filter(Boolean).join(' · '))}</span></b><small>${esc(c.body)}</small></button>`).join('') || '<div class="dnote">추가할 서버가 없습니다. package.json의 scripts에 적으면 여기에 나옵니다. build나 lint처럼 돌리면 끝나는 것은 나오지 않습니다.</div>'}</div>`;
 // 프로젝트 안 칸(채팅·토론·서버) 접기 상태. 프로젝트별로 저장해 5초 새로고침·새로열기에도 유지한다
 const FOLDED = new Set((() => { try { const a = JSON.parse(localStorage.getItem('dugout:psec') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })());
 const secKey = k => `${PROJECT}\t${k}`;
@@ -1508,7 +1508,7 @@ function drawServer() {
     .filter(x => x[1]).map(([k, v, c]) => `<dt>${k}</dt><dd class="${c ?? ''}">${v}</dd>`).join('');
   if (info !== infoDrawn) { $('#srvInfo').innerHTML = infoDrawn = info; } // 같으면 그대로 둔다 (글자를 고르는 중에 풀리지 않게)
   const up = s.on || s.starting, acts = $('#srvActs');
-  if (!srvBusy && !acts.querySelector('.armed')) acts.innerHTML = s.self ? '<small>지금 보는 화면</small>' : s.gone && !s.key ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-srv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>${s.key && !up ? '<button type="button" class="btn ghost sm" data-srv="remove">목록에서 빼기</button>' : ''}`;
+  if (!srvBusy && !acts.querySelector('.armed')) acts.innerHTML = (s.key ? '<button type="button" class="btn ghost sm" data-srv="rename">이름 바꾸기</button>' : '') + (s.self ? '<small>지금 보는 화면</small>' : s.gone && !s.key ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-srv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>${s.key && !up ? '<button type="button" class="btn ghost sm" data-srv="remove">목록에서 빼기</button>' : ''}`);
   // 받을 대화: 켠 대화가 먼저, 그다음 이 레포에서 답장할 수 있는 열린 세션과 1:1 작업 방
   const to = $('#srvTo'), keep = to.value, opts = [...(d?.sessions ?? []).filter(x => x.canReply && (x.projectName === s.project || x.id === s.owner?.id)).map(x => [`s:${x.id}`, `${x.title ?? '제목 없음'}${x.id === s.owner?.id ? ' (켠 대화)' : ''}`, x.id === s.owner?.id]),
     ...(d ? rooms(d) : []).filter(x => x.projectName === s.project && x.mode === 'solo' && !x.closed).map(x => [`r:${x.id}`, x.title, false])].sort((a, b) => b[2] - a[2]);
@@ -1525,7 +1525,7 @@ $('#srvAskX').onclick = () => askSrv(false, true);
 const syncSrv = () => {
   const has = !!srvNow?.text?.trim(); $('#srvAsk').textContent = has ? '이 로그로 AI에게 시키기' : 'AI에게 시키기'; $('#srvWithBox').hidden = !has;
   $('#srvSend').disabled = srvBusy || !$('#srvTo').value || !$('#srvIn').value.trim(); };
-let dragging = false;
+let dragging = false, lastProjHtml = '';
 // 왼쪽 순서는 사용자가 정한 자리 그대로다 (lib/projects.mjs). 새 답은 자리가 아니라 배지로 알린다
 const navOrder = d => { const o = d.order ?? [], names = projectsOf(d).map(([p]) => p); return [...o, ...names.filter(p => !o.includes(p))]; };
 function renderNav() {
@@ -1540,7 +1540,8 @@ function renderNav() {
   if (!dragging) { // 끄는 동안 다시 그리면 잡고 있던 줄이 사라진다
     const n = new Map(projectsOf(d)), up = new Set((d.servers ?? []).map(s => s.project)), show = navOrder(d);
     const row = p => `<button type="button" class="fl ${n.has(p) ? '' : 'zero'}" data-p="${esc(p)}" ${PROJECT === p && !searchQ ? 'aria-current="true"' : ''}><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${up.has(p) ? `<span class="up" role="img" aria-label="서버가 켜져 있음" title="서버가 켜져 있음">${ICON.plug(true)}</span>` : ''}${badge(n.get(p))}<span class="pnew" role="button" tabindex="0" data-newp="${esc(p)}" aria-label="${esc(p)} 새 채팅" title="${esc(p)} 새 채팅"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>`;
-    $('#projects').innerHTML = show.map(row).join('');
+    const html = show.map(row).join('');
+    if (html !== lastProjHtml) { $('#projects').innerHTML = lastProjHtml = html; }
   }
   if (back && !ae.isConnected) $(back)?.focus({ preventScroll: true });
 }
@@ -1554,8 +1555,10 @@ async function moveProject(name, before) {
 }
 if (window.Sortable) Sortable.create($('#projects'), {
   draggable: '[data-p]', animation: 120, forceFallback: true, fallbackTolerance: 5, delay: 300, delayOnTouchOnly: true, touchStartThreshold: 6, scroll: $('#side'), bubbleScroll: true,
+  onChoose: () => { dragging = true; },
+  onUnchoose: () => { dragging = false; },
   onStart: () => { dragging = true; },
-  onEnd: e => { dragging = false; if (e.oldIndex === e.newIndex) return renderNav(); moveProject(e.item.dataset.p, e.item.nextElementSibling?.dataset.p ?? null); },
+  onEnd: e => { dragging = false; lastProjHtml = ''; if (e.oldIndex === e.newIndex) return renderNav(); moveProject(e.item.dataset.p, e.item.nextElementSibling?.dataset.p ?? null); },
 });
 $('#projects').addEventListener('keydown', e => {
   const p = e.target.closest('[data-p]')?.dataset.p; if (!p || !e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -2005,6 +2008,7 @@ async function rowSrv(b, s) {
 $('#srvActs').onclick = async e => {
   const b = e.target.closest('[data-srv]'), c = currentSrv; if (!b || b.disabled || !c) return;
   const act = b.dataset.srv;
+  if (act === 'rename') return renameSrv(srvNow);
   if (act === 'remove') { const r = await srvApi(c.project, '/remove', { key: srvNow.key }); if (c !== currentSrv) return; if (r.error) { $('#srvErr').className = ''; $('#srvErr').textContent = r.error; return; } $('#srvView [data-pane-close]').click(); return loadServers(); }
   if (act === 'stop' && !armStop(b)) return;
   srvBusy = true; b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? '켜는 중…' : '끄는 중…'; $('#srvErr').className = ''; $('#srvErr').textContent = '';
@@ -2663,9 +2667,26 @@ document.addEventListener('click', async e => {
   b.classList.toggle('done', ok); b.setAttribute('aria-label', ok ? '복사됨' : '복사 못 함'); b.title = ok ? '복사됨' : '복사 못 함';
   setTimeout(() => { b.classList.remove('done'); b.setAttribute('aria-label', '복사'); b.title = '복사'; }, 1500);
 });
-const CTX_ROW = '.dr[data-id], .dr[data-agent], .hqt[data-go]';
+async function renameSrv(s, clear = false) {
+  if (!s?.key) return;
+  const next = clear ? '' : prompt(`"${srvName(s)}" 서버의 별명 (비우면 원래 이름으로 되돌립니다)`, s.customLabel ?? s.label ?? '');
+  if (next === null) return;
+  const r = await srvApi(s.project, '/rename', { key: s.key, label: next });
+  if (r.error) return alert(r.error);
+  await Promise.all([refresh(), PROJECT ? loadServers() : Promise.resolve(), isSrv(s) ? loadServer() : Promise.resolve()]);
+}
+const CTX_ROW = '.dr[data-id], .dr[data-agent], .dr[data-sid], .hqt[data-go]';
 for (const box of [$('#dashList'), $('#hqRows')]) {
-  box.addEventListener('contextmenu', e => { const ch = e.target.closest(CTX_ROW); if (!ch) return; e.preventDefault(); showCtx(ch, e.clientX, e.clientY); });
+  box.addEventListener('contextmenu', e => {
+    const ch = e.target.closest(CTX_ROW); if (!ch) return;
+    if (ch.dataset.sid) {
+      const s = srvList().find(x => x.id === ch.dataset.sid); if (!s?.key) return;
+      e.preventDefault();
+      menuAt(e.clientX, e.clientY, [['이름 바꾸기', () => renameSrv(s)], ...(s.customLabel ? [['원래 이름으로 되돌리기', () => renameSrv(s, true)]] : [])]);
+      return;
+    }
+    e.preventDefault(); showCtx(ch, e.clientX, e.clientY);
+  });
   box.addEventListener('touchstart', e => {
     const ch = e.target.closest(CTX_ROW); if (!ch) return;
     longPressed = false;

@@ -2,7 +2,7 @@
 // 가짜 홈의 가짜 레포에서 진짜 서버를 켜고 끈다. 사용자의 서버는 건드리지 않는다
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -155,4 +155,18 @@ test('자동으로 찾은 서버도 빼고 다시 넣는다. 끝나는 명령은
   const l = await until(async () => { const l = await all(); return l.some(s => s.on) && l; });
   assert.deepEqual(l.map(s => [s.role, s.on]), [['화면', false], ['백엔드', true]]);
   await m.stopServer('roll', l[1].id);
+});
+
+test('서버 별명: package.json duggle.servers와 웹 별명(names.json)을 읽고 되돌린다', async () => {
+  const pkgPath = join(roll, 'package.json'), orig = JSON.parse(readFileSync(pkgPath, 'utf8'));
+  writeFileSync(pkgPath, JSON.stringify({ ...orig, duggle: { servers: { dev: '어드민 화면' } } }));
+  let [dev] = await m.serversOf('roll');
+  assert.equal(dev.label, '어드민 화면'); assert.equal(dev.customLabel, null);
+  await m.renameServer('roll', dev.key, '내 프론트');
+  [dev] = await m.serversOf('roll');
+  assert.equal(dev.label, '내 프론트'); assert.equal(dev.customLabel, '내 프론트');
+  await m.renameServer('roll', dev.key, '');
+  [dev] = await m.serversOf('roll');
+  assert.equal(dev.label, '어드민 화면'); assert.equal(dev.customLabel, null);
+  writeFileSync(pkgPath, JSON.stringify(orig));
 });
