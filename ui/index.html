@@ -1048,6 +1048,7 @@
   <div class="text" id="docBody"></div>
 </dialog>
 
+<button type="button" id="selQuote" class="sel-quote" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/><path d="M20 11h-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/></svg>채팅에 추가</button>
 <script src="/vendor/sortable.min.js"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -3093,6 +3094,5 @@ $('#newForm').onsubmit = async e => {
   loadDebates(); loadArchive(); // 왼쪽 메뉴의 개수
   setInterval(refresh, 5000);
 })();</script>
-<button type="button" id="selQuote" class="sel-quote" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/><path d="M20 11h-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/></svg>채팅에 추가</button>
 </body>
 </html>
