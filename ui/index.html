@@ -773,6 +773,17 @@
   .sel-quote:hover { background:var(--soft); }
   .sel-quote svg { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .sel-quote[hidden] { display:none; }
+  /* 입력창 상단 인용 카드 & 내 말 말풍선 인용 박스 */
+  .qbar { display:flex; align-items:flex-start; gap:8px; margin:8px 8px 0; padding:8px 10px; border-radius:10px; background:var(--soft); border:1px solid var(--line); color:var(--tx-2); font-size:12.5px; line-height:1.45; }
+  .qbar[hidden] { display:none; }
+  .qbar .qi { width:15px; height:15px; flex:none; margin-top:2px; color:var(--muted); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .qbar .qt { flex:1; min-width:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .qbar .qx { flex:none; width:22px; height:22px; margin:-2px -4px -2px 0; border-radius:6px; display:grid; place-items:center; color:var(--muted); cursor:pointer; }
+  .qbar .qx:hover { background:var(--hover); color:var(--text); }
+  .qbar .qx svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
+  .mq { display:flex; align-items:flex-start; gap:7px; padding:7px 10px; margin-bottom:8px; border-radius:8px; background:color-mix(in srgb, var(--text) 6%, transparent); border-left:2.5px solid var(--muted); font-size:12.5px; line-height:1.45; color:var(--tx-2); text-align:left; }
+  .mq .qi { width:14px; height:14px; flex:none; margin-top:2px; color:var(--muted); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .mq span { flex:1; min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .paneX { flex:none; margin-left:2px; }
   .froots { background:var(--side); }
   .pop, .profile, .ctx { background:var(--raise); }
@@ -911,6 +922,7 @@
       <div class="watches" id="agentW" aria-live="polite" hidden></div>
       <div class="queue" id="agentQ" aria-live="polite" hidden></div>
       <div class="composer">
+        <div class="qbar" id="agentQuote" hidden></div>
         <textarea id="agentIn" rows="2" placeholder="답장 · Enter로 보내기"></textarea>
         <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><select id="agentModel" class="mdl-sel" aria-label="모델 선택" hidden></select><span id="agentCtx" class="ctx-ring" hidden></span><span class="hint" id="agentHint"></span><span class="keys" id="agentKeys" hidden><button type="button" class="btn ghost sm" data-key="Up" aria-label="위">↑</button><button type="button" class="btn ghost sm" data-key="Down" aria-label="아래">↓</button><button type="button" class="btn ghost sm" data-key="Enter">Enter</button><button type="button" class="btn ghost sm" data-key="Escape">Esc</button></span><button type="button" class="btn sm" id="agentSend" disabled>보내기</button></div>
       </div>
@@ -988,6 +1000,7 @@
     <footer>
       <div class="queue" id="roomQ" aria-live="polite" hidden></div>
       <div class="composer">
+        <div class="qbar" id="roomQuote" hidden></div>
         <textarea id="input" rows="1" placeholder="메시지 보내기" disabled></textarea>
         <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><select id="roomModel" class="mdl-sel" aria-label="모델 선택" hidden></select><span id="roomCtx" class="ctx-ring" hidden></span><button id="send" disabled aria-label="보내기"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div>
       </div>
@@ -2030,7 +2043,7 @@ async function openAgent(id) {
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
   $('#agentActs').innerHTML = (can ? '<span class="wwrap"><button type="button" class="btn ghost sm" data-watch title="다른 세션이 일을 마치면 그 마지막 답을 이 세션에 넣습니다">지켜보기</button></span>' : '') + (x?.source === 'tmux' || x?.source === 'pty' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">터미널에서 보기</button>` : '')
     + (x?.source === 'tmux' || x?.source === 'pty' || (x?.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x?.source === 'orca' && x.kind === 'terminal') ? '<button type="button" class="btn ghost sm danger" data-close>세션 끝내기</button>' : x?.source === 'orca' ? '<small>끝내기는 Orca에서 우클릭</small>' : '');
-  $('#agentErr').textContent = '';
+  $('#agentErr').textContent = ''; setQuote(false, '');
   const ta = $('#agentIn'); ta.value = AGENT_DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? '답장 · Enter로 보내기' : '보기만 됩니다'; syncAgent();
   drawQueue($('#agentQ')); drawWatches();
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
@@ -2046,7 +2059,7 @@ const turnHtml = (t, p, who) => {
   const same = p && !day && p.role === t.role;
   const canQ = !t.uuid && !$('#agentIn').disabled && !$('#agentView > footer').hidden;
   const acts = `<span class="macts">${canQ ? `<button type="button" class="qte" data-quote aria-label="답장" title="이 말에 답장">${ICON.quote}</button>` : ''}<button type="button" class="cpy" data-copy aria-label="복사" title="복사">${ICON.copy}</button>${t.uuid ? `<button type="button" class="tdel" aria-label="이 말 지우기" title="이 말 지우기">${ICON.trash}</button>` : ''}</span>`;
-  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}>${acts}${same ? '' : `<div class="lbl">${[mine ? '' : esc(who), t.ts ? hm(t.ts) : '', t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? esc(t.branch) : ''].filter(Boolean).join(' · ')}</div>`}<div class="text"${t.usage ? ` title="${esc(usageText(t.usage))}"` : ''}>${mine ? withImgs(esc(t.text)) + (t.images ? `${t.text ? '\n' : ''}[사진 ${t.images}장]` : '') : md(t.text)}</div></div>`;
+  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}>${acts}${same ? '' : `<div class="lbl">${[mine ? '' : esc(who), t.ts ? hm(t.ts) : '', t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? esc(t.branch) : ''].filter(Boolean).join(' · ')}</div>`}<div class="text"${t.usage ? ` title="${esc(usageText(t.usage))}"` : ''}>${mine ? userBubbleHtml(t.text, t.images) : md(t.text)}</div></div>`;
 };
 // 답장을 보낸 뒤 AI가 답하는 동안 맨 아래에 "답하는 중…"을 띄운다 (보낸 직후는 세션 상태가 늦게 바뀌어서 보낸 시각도 본다)
 const REPLYING = {}; // 세션 id → 보낸 시각
@@ -2250,12 +2263,13 @@ const syncAgent = () => { const ta = $('#agentIn'); $('#agentSend').disabled = t
 $('#agentIn').oninput = () => { AGENT_DRAFTS[currentAgent] = $('#agentIn').value; syncAgent(); };
 $('#agentIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#agentSend').click(); } };
 $('#agentSend').onclick = async () => {
-  const id = currentAgent, ta = $('#agentIn'), b = $('#agentSend'), text = ta.value.trim(); if (!id || !text) return;
+  const id = currentAgent, ta = $('#agentIn'), b = $('#agentSend'), raw = ta.value.trim(), q = QUOTES.agent; if (!id || !raw) return;
+  const text = q ? `${quoteText(q, true)}${raw}` : raw;
   ta.disabled = true; b.disabled = true; b.textContent = '보내는 중…'; $('#agentErr').textContent = '';
   const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
   b.textContent = '보내기'; ta.disabled = false;
   if (r.error) { $('#agentErr').textContent = r.error; syncAgent(); return; }
-  delete AGENT_DRAFTS[id]; ta.value = ''; syncAgent(); refresh(); // 답하면 일하는 중으로 간다
+  delete AGENT_DRAFTS[id]; ta.value = ''; setQuote(false, ''); syncAgent(); refresh(); // 답하면 일하는 중으로 간다
   if (!r.queued) { REPLYING[id] = Date.now(); if (currentAgent === id) loadAgent(id, true); }
   $('#agentErr').textContent = ''; $('#agentHint').textContent = r.queued ? '' : '보냈습니다. 그 창에 들어갔습니다.';
   if (currentAgent === id) drawQueue($('#agentQ'), r.queue, [], r.when);
@@ -2264,7 +2278,7 @@ $('#agentSend').onclick = async () => {
 
 function open(id) {
   showNew(false); showPane('chat'); screen('detail');
-  current = id; currentAgent = null; autoscroll = true; markSel();
+  current = id; currentAgent = null; autoscroll = true; markSel(); setQuote(true, '');
   $('#roomActs').innerHTML = ''; renderRoomActs();
   if (es) es.close();
   lastView = null;
@@ -2344,10 +2358,11 @@ for (const ta of [input, $('#agentIn'), cmdIn]) {
 }
 input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#send').click(); } };
 $('#send').onclick = async () => {
-  const text = input.value.trim(); if (!text || !current) return;
-  input.value = ''; grow(); syncSend(); autoscroll = true;
+  const raw = input.value.trim(), q = QUOTES.room; if (!raw || !current) return;
+  const text = q ? `${quoteText(q, true)}${raw}` : raw;
+  input.value = ''; setQuote(true, ''); grow(); syncSend(); autoscroll = true;
   const r = await post('message', { text });
-  if (r.error) { input.value = text; grow(); syncSend(); $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }
+  if (r.error) { input.value = raw; if (q) setQuote(true, q); grow(); syncSend(); $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }
   else refresh();
 };
 
@@ -2559,6 +2574,16 @@ $('#side').addEventListener('contextmenu', e => { if (sideMenu(e.target, e.clien
   $('#side').addEventListener('touchstart', e => { const t = e.touches[0], el = e.target; if (!el.closest('#tagnav [data-f], #projects [data-p], #projMore [data-p]')) return; longPressed = false; timer = setTimeout(() => { if (!dragging && sideMenu(el, t.clientX, t.clientY)) longPressed = true; }, 500); }, { passive: true });
   for (const ev of ['touchend', 'touchmove', 'touchcancel']) $('#side').addEventListener(ev, () => clearTimeout(timer), { passive: true }); }
 // 메시지 복사·인용 답장: 보이는 글 그대로. 폰에서 http로 열면 clipboard가 없어서 옛 방식으로 복사한다
+const QUOTE_SVG = '<svg class="qi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/><path d="M20 11h-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/></svg>';
+const QUOTES = { room: '', agent: '' };
+function userBubbleHtml(raw, images = 0) {
+  const lines = String(raw ?? '').split('\n');
+  let i = 0; while (i < lines.length && /^>\s?/.test(lines[i])) i++;
+  const q = i ? lines.slice(0, i).map(l => l.replace(/^>\s?/, '')).join('\n').trim() : '';
+  const rest = lines.slice(i).join('\n').replace(/^\n+/, '');
+  const qHtml = q ? `<div class="mq">${QUOTE_SVG}<span>${esc(q)}</span></div>` : '';
+  return qHtml + withImgs(esc(rest)) + (images ? `${rest ? '\n' : ''}[사진 ${images}장]` : '');
+}
 function quoteText(raw, exact = false) {
   const lines = String(raw ?? '').trim().split('\n').map(l => l.trimEnd()).filter((l, i, a) => l || (i > 0 && a[i - 1]));
   let out = exact ? lines.join('\n') : lines.slice(0, 4).join('\n');
@@ -2567,14 +2592,23 @@ function quoteText(raw, exact = false) {
   else if (!exact && lines.length > 4) out += '…';
   return out ? out.split('\n').map(l => `> ${l}`).join('\n') + '\n\n' : '';
 }
-function insertQuote(raw, inChat, exact = false) {
-  const cited = quoteText(raw, exact); if (!cited) return;
-  const ta = inChat ? input : $('#agentIn'); if (ta.disabled) return;
-  const cur = ta.value;
-  ta.value = cur && !cur.endsWith('\n') ? `${cur}\n\n${cited}` : `${cur}${cited}`;
-  if (inChat) { grow(); syncSend(); } else { if (currentAgent) AGENT_DRAFTS[currentAgent] = ta.value; syncAgent(); }
-  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+function setQuote(inChat, raw, exact = false) {
+  const key = inChat ? 'room' : 'agent', box = $(inChat ? '#roomQuote' : '#agentQuote');
+  const lines = String(raw ?? '').trim().split('\n').map(l => l.trimEnd()).filter((l, i, a) => l || (i > 0 && a[i - 1]));
+  let text = exact ? lines.join('\n') : lines.slice(0, 4).join('\n');
+  const cap = exact ? 1000 : 240;
+  if (text.length > cap) text = text.slice(0, cap).trimEnd() + '…';
+  else if (!exact && lines.length > 4) text += '…';
+  QUOTES[key] = text;
+  box.hidden = !text;
+  box.innerHTML = text ? `${QUOTE_SVG}<span class="qt" title="${esc(text)}">${esc(text)}</span><button type="button" class="qx" data-qclear="${key}" aria-label="인용 취소" title="인용 취소"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : '';
 }
+function insertQuote(raw, inChat, exact = false) {
+  const ta = inChat ? input : $('#agentIn'); if (ta.disabled) return;
+  setQuote(inChat, raw, exact);
+  ta.focus();
+}
+document.addEventListener('click', e => { const x = e.target.closest('[data-qclear]'); if (x) setQuote(x.dataset.qclear === 'room', ''); });
 // 드래그로 선택한 대화 글 바로 위에 "채팅에 추가" 플로팅 버튼 표시
 let selPick = null;
 const selBtn = $('#selQuote');
