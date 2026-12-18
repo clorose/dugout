@@ -768,6 +768,11 @@
   .ctx-ring.warn { color:var(--amber); }
   .ctx-ring.hot { color:var(--red); }
   .mdl-sel[hidden], .ctx-ring[hidden], #projNew[hidden] { display:none; }
+  /* 드래그 선택한 글 바로 위에 뜨는 "채팅에 추가" 플로팅 버튼 */
+  .sel-quote { position:fixed; z-index:20; display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 11px; border-radius:9px; border:1px solid var(--line-2); background:var(--raise); color:var(--text); font:500 12.5px/1 var(--sans); box-shadow:0 6px 18px var(--shadow); cursor:pointer; white-space:nowrap; }
+  .sel-quote:hover { background:var(--soft); }
+  .sel-quote svg { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .sel-quote[hidden] { display:none; }
   .paneX { flex:none; margin-left:2px; }
   .froots { background:var(--side); }
   .pop, .profile, .ctx { background:var(--raise); }
@@ -2554,24 +2559,63 @@ $('#side').addEventListener('contextmenu', e => { if (sideMenu(e.target, e.clien
   $('#side').addEventListener('touchstart', e => { const t = e.touches[0], el = e.target; if (!el.closest('#tagnav [data-f], #projects [data-p], #projMore [data-p]')) return; longPressed = false; timer = setTimeout(() => { if (!dragging && sideMenu(el, t.clientX, t.clientY)) longPressed = true; }, 500); }, { passive: true });
   for (const ev of ['touchend', 'touchmove', 'touchcancel']) $('#side').addEventListener(ev, () => clearTimeout(timer), { passive: true }); }
 // 메시지 복사·인용 답장: 보이는 글 그대로. 폰에서 http로 열면 clipboard가 없어서 옛 방식으로 복사한다
-function quoteText(raw) {
+function quoteText(raw, exact = false) {
   const lines = String(raw ?? '').trim().split('\n').map(l => l.trimEnd()).filter((l, i, a) => l || (i > 0 && a[i - 1]));
-  let out = lines.slice(0, 4).join('\n');
-  if (out.length > 240) out = out.slice(0, 240).trimEnd() + '…';
-  else if (lines.length > 4) out += '…';
+  let out = exact ? lines.join('\n') : lines.slice(0, 4).join('\n');
+  const cap = exact ? 1000 : 240;
+  if (out.length > cap) out = out.slice(0, cap).trimEnd() + '…';
+  else if (!exact && lines.length > 4) out += '…';
   return out ? out.split('\n').map(l => `> ${l}`).join('\n') + '\n\n' : '';
 }
+function insertQuote(raw, inChat, exact = false) {
+  const cited = quoteText(raw, exact); if (!cited) return;
+  const ta = inChat ? input : $('#agentIn'); if (ta.disabled) return;
+  const cur = ta.value;
+  ta.value = cur && !cur.endsWith('\n') ? `${cur}\n\n${cited}` : `${cur}${cited}`;
+  if (inChat) { grow(); syncSend(); } else { if (currentAgent) AGENT_DRAFTS[currentAgent] = ta.value; syncAgent(); }
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+// 드래그로 선택한 대화 글 바로 위에 "채팅에 추가" 플로팅 버튼 표시
+let selPick = null;
+const selBtn = $('#selQuote');
+const hideSelQuote = () => { selPick = null; selBtn.hidden = true; };
+function updateSelQuote() {
+  const s = window.getSelection();
+  if (!s || s.isCollapsed || !s.rangeCount) return hideSelQuote();
+  const text = s.toString().trim(); if (!text) return hideSelQuote();
+  const node = s.anchorNode?.nodeType === 1 ? s.anchorNode : s.anchorNode?.parentElement;
+  const inLog = !!node?.closest?.('#log .text'), inAgent = !!node?.closest?.('#agentBody .text');
+  if (!inLog && !inAgent) return hideSelQuote();
+  if (inLog && input.disabled) return hideSelQuote();
+  if (inAgent && ($('#agentIn').disabled || $('#agentView > footer').hidden)) return hideSelQuote();
+  const rect = s.getRangeAt(0).getBoundingClientRect();
+  if (!rect.width && !rect.height) return hideSelQuote();
+  selPick = { text, inChat: inLog };
+  selBtn.hidden = false;
+  const w = selBtn.offsetWidth || 112, h = selBtn.offsetHeight || 32;
+  const top = rect.top - h - 8 >= 8 ? rect.top - h - 8 : Math.min(innerHeight - h - 8, rect.bottom + 8);
+  const left = Math.max(8, Math.min(innerWidth - w - 8, rect.left + rect.width / 2 - w / 2));
+  selBtn.style.top = `${Math.round(top)}px`;
+  selBtn.style.left = `${Math.round(left)}px`;
+}
+selBtn.addEventListener('mousedown', e => e.preventDefault());
+selBtn.addEventListener('click', () => {
+  if (!selPick) return;
+  const { text, inChat } = selPick;
+  window.getSelection()?.removeAllRanges();
+  hideSelQuote();
+  insertQuote(text, inChat, true);
+});
+document.addEventListener('mouseup', () => setTimeout(updateSelQuote, 0));
+document.addEventListener('selectionchange', () => { const s = window.getSelection(); if (!s || s.isCollapsed) hideSelQuote(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideSelQuote(); });
+$('#log').addEventListener('scroll', hideSelQuote, { passive: true });
+$('#agentBody').addEventListener('scroll', hideSelQuote, { passive: true });
 document.addEventListener('click', async e => {
   const q = e.target.closest('[data-quote]');
   if (q) {
-    const raw = q.closest('.turn, .m')?.querySelector('.text')?.innerText ?? '', cited = quoteText(raw);
-    if (!cited) return;
-    const inChat = !!q.closest('#chat'), ta = inChat ? input : $('#agentIn');
-    if (ta.disabled) return;
-    const cur = ta.value;
-    ta.value = cur && !cur.endsWith('\n') ? `${cur}\n\n${cited}` : `${cur}${cited}`;
-    if (inChat) { grow(); syncSend(); } else { if (currentAgent) AGENT_DRAFTS[currentAgent] = ta.value; syncAgent(); }
-    ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    const raw = q.closest('.turn, .m')?.querySelector('.text')?.innerText ?? '';
+    insertQuote(raw, !!q.closest('#chat'), false);
     return;
   }
   const b = e.target.closest('[data-copy]'); if (!b) return;
@@ -3015,5 +3059,6 @@ $('#newForm').onsubmit = async e => {
   loadDebates(); loadArchive(); // 왼쪽 메뉴의 개수
   setInterval(refresh, 5000);
 })();</script>
+<button type="button" id="selQuote" class="sel-quote" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/><path d="M20 11h-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/></svg>채팅에 추가</button>
 </body>
 </html>
