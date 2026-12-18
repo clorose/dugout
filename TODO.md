@@ -16,4 +16,3 @@
 - 웹: 휴지통 화면 (`~/.duggle/.trash/` 확인·복구)
 - 조건 붙은 지시("테스트 통과하면 커밋"), 하루 일지를 앨리스 mdx 초안으로
 - 실제 CLI로 재시도·세션 재시작·압축 모드(`--lang compact`) 확인
-- npm 배포(`duggle`): 패키지 설정(`package.json`, `duggle-discord`, `README.md` 설치법)은 준비됐다. 남은 것: GitHub 저장소를 공개할지(지금 비공개) 아니면 `package.json`에서 저장소 링크를 뺄지 정한 뒤 `pnpm login` · `pnpm publish`
