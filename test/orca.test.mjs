@@ -15,6 +15,7 @@ fs.appendFileSync(${JSON.stringify(LOG)}, JSON.stringify(a) + '\\n');
 const ok = result => console.log(JSON.stringify({ ok: true, result }));
 if (a[0] === 'agent' && a[1] === 'list') ok({ agents: [
   { orcaSessionId: 'c1', kind: 'chat', agent: 'claude', state: 'done', worktreeId: 'r::/tmp/p/wizord', repo: 'wizord', workspace: 'main', hostId: 'local', paneKey: 'structured-agent-session-c1:x', title: '정리', lastAssistantMessage: '**끝났어**\\n자세히는…', updatedAt: 100 },
+  { orcaSessionId: 'a1', kind: 'chat', agent: 'antigravity', state: 'done', worktreeId: 'r::/tmp/p/wizord', repo: 'wizord', workspace: 'main', hostId: 'local', paneKey: 'structured-agent-session-a1:x', title: '안티', lastAssistantMessage: '완료', updatedAt: 50 },
   { orcaSessionId: 't1', kind: 'terminal', agent: 'claude', state: 'working', worktreeId: 'r::/tmp/p/d100_fantasy', repo: 'd100_fantasy', workspace: 'feat/x', hostId: 'local', paneKey: 'tab1:leaf1', title: '시험판', lastAssistantMessage: '', updatedAt: 200 },
   { orcaSessionId: 'r1', kind: 'chat', agent: 'claude', state: 'done', worktreeId: 'r::/x', hostId: 'other', paneKey: 'p', title: '원격' },
 ] });
@@ -33,9 +34,10 @@ const calls = () => existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n
 
 test('이 맥의 채팅·터미널만, 일하는 중 먼저 읽는다', async () => {
   const list = await orcaAgents();
-  assert.deepEqual(list.map(a => [a.id, a.kind, a.projectName, a.status]), [['t1', 'terminal', 'd100_fantasy', 'working'], ['c1', 'chat', 'wizord', 'idle']]);
+  assert.deepEqual(list.map(a => [a.id, a.kind, a.agent, a.projectName, a.status]), [['t1', 'terminal', 'claude', 'd100_fantasy', 'working'], ['c1', 'chat', 'claude', 'wizord', 'idle'], ['a1', 'chat', 'agy', 'wizord', 'idle']]);
   assert.equal(list[1].reply.text, '끝났어');
   assert.equal(list[1].text, '**끝났어**\n자세히는…');
+  assert.equal(list[2].reply.label, 'Antigravity');
   assert.equal(list[0].reply, null);
 });
 

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-tr-'));
 process.env.DUGOUT_CLAUDE_DIR = tmp;
-const { readTurns, findTranscript, turnOf, transcriptOf } = await import('../lib/transcript.mjs');
+const { readTurns, findTranscript, turnOf, transcriptOf, usageOf } = await import('../lib/transcript.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 mkdirSync(join(tmp, 'projects', '-p-app'), { recursive: true }); mkdirSync(join(tmp, 'projects', '-p-app-sub'), { recursive: true });
 const msg = (type, content, more) => ({ type, timestamp: '2026-12-10T08:00:00Z', message: { role: type, content }, ...more });
@@ -39,4 +39,16 @@ test('Orca가 준 최근 대화로 기록 파일을 찾는다. 다르면 엉뚱�
   assert.equal(findTranscript('/p/app', ['로그인 봐줘', '고쳤습니다', '로그인도  됩니다']), b);
   assert.equal(findTranscript('/p/app', ['고쳤습니다', '전혀 다른 말', '또 다른 말']), null);
   assert.equal(findTranscript('/p/none', ['고쳤습니다']), null); assert.equal(findTranscript('/p/app', []), null);
+});
+
+test('대화 파일의 토큰 합계: 같은 message.id는 마지막 기록만 쓰고, 늘어난 만큼만 이어 읽는다', () => {
+  const f = save('u1', [
+    { type: 'assistant', timestamp: '2026-12-10T08:00:00Z', message: { id: 'm1', model: 'claude-sonnet', role: 'assistant', content: '하나', usage: { input_tokens: 100, cache_read_input_tokens: 400, output_tokens: 10 } } },
+    { type: 'assistant', timestamp: '2026-12-10T08:00:01Z', message: { id: 'm1', model: 'claude-sonnet', role: 'assistant', content: '하나 끝', usage: { input_tokens: 100, cache_read_input_tokens: 400, output_tokens: 50 } } },
+    { type: 'assistant', timestamp: '2026-12-10T08:00:02Z', isSidechain: true, message: { id: 'm2', role: 'assistant', content: '하위', usage: { input_tokens: 999, output_tokens: 999 } } },
+  ]);
+  assert.deepEqual(usageOf(f), { input: 500, cached: 400, output: 50, model: 'claude-sonnet' });
+  writeFileSync(f, JSON.stringify({ type: 'assistant', timestamp: '2026-12-10T08:00:03Z', message: { id: 'm3', model: 'claude-opus', role: 'assistant', content: '둘', usage: { input_tokens: 20, cache_creation_input_tokens: 80, cache_read_input_tokens: 200, output_tokens: 30 } } }) + '\n', { flag: 'a' });
+  assert.deepEqual(usageOf(f), { input: 800, cached: 600, output: 80, model: 'claude-opus' });
+  assert.equal(usageOf(join(tmp, '없음.jsonl')), null);
 });

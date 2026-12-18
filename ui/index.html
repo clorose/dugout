@@ -510,6 +510,12 @@
   .dsec + .dsec { margin:14px -8px 0; padding:12px 8px 0; border-top:1px solid var(--line-2); } /* 선은 목록 칸 끝에서 끝까지 */
   .dsec > h3 { display:flex; align-items:center; gap:8px; margin:6px 8px 4px; font:600 12px/1.4 var(--sans); color:var(--muted); }
   .dsec > h3 .dot { width:7px; height:7px; border-radius:50%; }
+  .dsec > h3 .sectog { flex:1; min-width:0; display:flex; align-items:center; gap:7px; padding:4px 6px; margin:-4px -6px; border-radius:6px; font:inherit; color:inherit; text-align:left; }
+  .dsec > h3 .sectog:hover { background:var(--hover); color:var(--text); }
+  .dsec > h3 .sectog:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .dsec > h3 .chv { width:13px; height:13px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .14s; }
+  .dsec > h3 .sectog[aria-expanded="true"] .chv { transform:rotate(90deg); }
+  .dsec.folded > h3 { margin-bottom:2px; }
 
   /* 목록 한 줄 */
   .dr { display:block; position:relative; width:100%; text-align:left; padding:10px 12px 11px 30px; border-radius:8px; cursor:pointer; border:1px solid transparent; }
@@ -563,7 +569,7 @@
   .picks button { display:block; width:100%; padding:7px 8px; border-radius:6px; text-align:left; } .picks button:hover { background:var(--hover); }
   .picks b { display:flex; align-items:center; gap:7px; font:600 13px/1.4 var(--sans); } .picks b > span:last-child { font-weight:400; font-size:12px; color:var(--muted); } .picks small { display:block; padding-left:41px; font:11.5px/1.5 var(--mono); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .nav-sep { height:1px; margin:7px 8px; background:var(--line-2); }
-  @media (pointer:coarse) { .dsec > h3 .add { width:40px; height:40px; margin:-10px 0 -10px auto; } .dr.srv .off { width:40px; height:40px; margin:-6px -4px; } }
+  @media (pointer:coarse) { .dsec > h3 .sectog { min-height:36px; } .dsec > h3 .add { width:40px; height:40px; margin:-10px 0 -10px auto; } .dr.srv .off { width:40px; height:40px; margin:-6px -4px; } }
   #srvView { flex:1; display:flex; flex-direction:column; min-width:0; }
   #srvView .ah { flex:1; min-width:0; }
   #srvView .ah b { display:block; font:650 16px/1.3 var(--sans); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -722,11 +728,25 @@
   #projMore .fl.off { cursor:default; } #projMore .fl.off .tx { text-decoration:line-through; text-decoration-color:var(--muted); }
   .fl .back { margin-left:auto; flex:none; padding:2px 8px; border-radius:5px; font:500 12px/1.4 var(--sans); color:var(--tx-2); box-shadow:inset 0 0 0 1px var(--line); pointer-events:auto; } .fl .back:hover { color:var(--text); background:var(--soft); }
   .fl input.rn { flex:1; min-width:0; height:22px; padding:0 6px; border:0; border-radius:4px; background:var(--bg); color:var(--text); font:500 13px/1 var(--sans); box-shadow:inset 0 0 0 1px var(--accent); }
-  /* 메시지마다 복사 */
-  .cpy { position:absolute; z-index:1; top:-6px; right:0; padding:4px; border:0; border-radius:6px; background:transparent; color:var(--muted); font-size:12px; cursor:pointer; opacity:0; } .cpy svg { width:14px; height:14px; display:block; }
-  .turn:hover .cpy, .m:hover .cpy, .cpy:focus-visible, .cpy.done { opacity:1; } .cpy:hover { color:var(--text); background:var(--soft); } .cpy.done { color:var(--green); }
-  #turns .cpy ~ .tdel { right:26px; } #turns .mine .cpy { position:static; } .m .cpy { top:4px; right:14px; }
-  @media (hover:none) { .cpy { opacity:.6; padding:8px; } }
+  /* 메시지마다 복사·답장·지우기 */
+  .macts { position:absolute; z-index:1; top:-6px; right:0; display:inline-flex; align-items:center; gap:2px; opacity:0; transition:opacity .12s; }
+  .turn:hover .macts, .m:hover .macts, .macts:focus-within, .macts:has(.done, .armed) { opacity:1; }
+  .macts button { padding:4px; border:0; border-radius:6px; background:transparent; color:var(--muted); font-size:12px; cursor:pointer; position:static; opacity:1; }
+  .macts button svg { width:14px; height:14px; display:block; }
+  .macts button:hover { color:var(--text); background:var(--soft); }
+  .macts .cpy.done { color:var(--green); }
+  .macts .tdel.armed { color:var(--red); }
+  #turns .mine .macts { position:static; } .m .macts { top:4px; right:14px; }
+  @media (hover:none) { .macts { opacity:.65; } .macts button { padding:7px; } }
+  /* 대화 헤더 토큰 요약 & 맨 아래로 내리기 버튼 */
+  .tok-pill { flex:none; padding:2px 8px; border-radius:999px; font:500 11.5px/1.5 var(--sans); color:var(--muted); background:var(--soft); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .tok-pill:hover { color:var(--text); background:var(--hover); }
+  #chat, #agentView { position:relative; }
+  .to-end { position:absolute; right:22px; bottom:112px; z-index:4; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:var(--raise); color:var(--tx-2); border:1px solid var(--line-2); box-shadow:0 4px 14px var(--shadow); cursor:pointer; }
+  .to-end:hover { color:var(--text); background:var(--soft); }
+  .to-end svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .to-end[hidden] { display:none; }
+  #agentView:has(> footer[hidden]) .to-end { bottom:20px; }
   .paneX { flex:none; margin-left:2px; }
   .froots { background:var(--side); }
   .pop, .profile, .ctx { background:var(--raise); }
@@ -860,6 +880,7 @@
       <button type="button" class="icon-btn paneX" data-pane-close aria-label="화면 닫기" title="화면 닫기 (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
     <div id="agentBody"></div>
+    <button type="button" class="to-end" id="agentEnd" aria-label="맨 아래로" title="맨 아래로" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
     <footer>
       <div class="watches" id="agentW" aria-live="polite" hidden></div>
       <div class="queue" id="agentQ" aria-live="polite" hidden></div>
@@ -930,12 +951,14 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
       </button>
       <div id="title"></div>
+      <button type="button" id="roomTok" class="tok-pill" title="대화 총 토큰 · 눌러서 참가자별 보기" hidden></button>
       <div id="roomActs"></div>
       <button id="stop" class="btn ghost sm danger" hidden>중단</button>
       <button id="peopleBtn" title="대화상대" hidden><span class="faces"></span><span class="cnt"></span></button>
       <button type="button" class="icon-btn paneX" data-pane-close aria-label="화면 닫기" title="화면 닫기 (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
     <div id="log"><div class="placeholder">왼쪽에서 채널을 고르거나 새로 만드세요</div></div>
+    <button type="button" class="to-end" id="logEnd" aria-label="맨 아래로" title="맨 아래로" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
     <footer>
       <div class="queue" id="roomQ" aria-live="polite" hidden></div>
       <div class="composer">
@@ -1053,9 +1076,10 @@ const sumUsage = entries => entries.reduce((a, e) => e.usage ? { input: a.input 
 const usageText = u => `입력 ${tok(u.input)}${u.cached ? ` (캐시 ${tok(u.cached)})` : ''} · 출력 ${tok(u.output)}`;
 
 function msg({ id, label, role, model, ts, html, vote, cont, me, title }) {
+  const acts = `<span class="macts"><button type="button" class="qte" data-quote aria-label="답장" title="이 말에 답장">${ICON.quote}</button><button type="button" class="cpy" data-copy aria-label="복사" title="복사">${ICON.copy}</button></span>`;
   return cont
-    ? `<div class="m cont ${me ? 'me' : ''}"><button type="button" class="cpy" data-copy aria-label="복사" title="복사">${ICON.copy}</button><div class="gut">${ts ? hm(ts) : ''}</div><div class="body"><div class="text"${title ? ` title="${title}"` : ''}>${html}</div>${chip(vote)}</div></div>`
-    : `<div class="m ${me ? 'me' : ''}"><button type="button" class="cpy" data-copy aria-label="복사" title="복사">${ICON.copy}</button><div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${av(id, label)}</div><div class="body">
+    ? `<div class="m cont ${me ? 'me' : ''}">${acts}<div class="gut">${ts ? hm(ts) : ''}</div><div class="body"><div class="text"${title ? ` title="${title}"` : ''}>${html}</div>${chip(vote)}</div></div>`
+    : `<div class="m ${me ? 'me' : ''}">${acts}<div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${av(id, label)}</div><div class="body">
         <div class="head"><span class="name"${me ? '' : ` data-who="${esc(id)}"`}>${esc(label)}</span>${role ? `<span class="role" title="${esc([role.name, role.duty].filter(Boolean).join(': '))}">${esc(role.name || role.duty)}</span>` : ''}${model ? `<span class="model">${esc(model)}</span>` : ''}${ts ? `<span class="time">${hm(ts)}</span>` : ''}</div>
         <div class="text"${title ? ` title="${title}"` : ''}>${html}</div>${chip(vote)}</div></div>`;
 }
@@ -1204,6 +1228,10 @@ function applyView(view) {
   const log = $('#log');
   log.innerHTML = renderRoom(view);
   if (autoscroll) log.scrollTop = log.scrollHeight;
+  syncEnd(log, $('#logEnd'));
+  const u = sumUsage(history);
+  $('#roomTok').hidden = !(u.input || u.output);
+  if (u.input || u.output) { $('#roomTok').textContent = `토큰 ${tok(u.input + u.output)}`; $('#roomTok').title = `${usageText(u)} · 눌러서 참가자별 보기`; }
   renderPeople(state, history);
 }
 
@@ -1220,6 +1248,7 @@ const ICON = {
   merge: '<svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 3.5 5 10 5"/></svg>',
   trash: '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4.5h4V7M6 7l1 13h10l1-13"/></svg>',
   copy: '<svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+  quote: '<svg class="i" viewBox="0 0 24 24"><path d="M9 17l-5-5 5-5"/><path d="M4 12h11a5 5 0 0 1 5 5v2"/></svg>',
 };
 const dur = ts => { const m = Math.round((Date.now() - ts) / 6e4); return m < 1 ? '방금' : m < 60 ? `${m}분` : m < 1440 ? `${Math.round(m / 60)}시간` : `${Math.round(m / 1440)}일`; };
 let DASHDATA = null;
@@ -1366,8 +1395,22 @@ function serverRow(s) {
 // [+]: package.json의 스크립트를 골라 서버 목록에 추가한다. 명령을 직접 쓰는 칸은 두지 않는다 (로그인이 없는 화면이라 아무 명령이나 실행하게 된다)
 let PICK = null; // { project, list, err }
 const pickPanel = () => PICK?.project !== PROJECT ? '' : `<div class="picks">${PICK.err ? `<div class="dnote" role="alert">${esc(PICK.err)}</div>` : ''}${!PICK.list ? '<div class="dnote">불러오는 중</div>' : PICK.list.map(c => `<button type="button" data-pick="${esc(c.key)}" title="${esc(c.body)}"><b>${ICON.role(c.role, false)}${esc(c.role ?? c.script)}<span>${esc([c.role ? c.script : '', c.dir, c.port ? `포트 ${c.port}` : '', c.tag].filter(Boolean).join(' · '))}</span></b><small>${esc(c.body)}</small></button>`).join('') || '<div class="dnote">추가할 서버가 없습니다. package.json의 scripts에 적으면 여기에 나옵니다. build나 lint처럼 돌리면 끝나는 것은 나오지 않습니다.</div>'}</div>`;
+// 프로젝트 안 칸(채팅·토론·서버) 접기 상태. 프로젝트별로 저장해 5초 새로고침·새로열기에도 유지한다
+const FOLDED = new Set((() => { try { const a = JSON.parse(localStorage.getItem('dugout:psec') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })());
+const secKey = k => `${PROJECT}\t${k}`;
+const isFolded = k => FOLDED.has(secKey(k));
+function saveFolded() { try { localStorage.setItem('dugout:psec', JSON.stringify([...FOLDED].slice(-200))); } catch {} }
+function toggleSec(k) {
+  const key = secKey(k);
+  if (FOLDED.has(key)) FOLDED.delete(key); else FOLDED.add(key);
+  saveFolded(); renderDash();
+  $(`#dashList [data-sec="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+}
+const CHV = '<svg class="chv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+
 async function togglePick() {
   if (PICK?.project === PROJECT) { PICK = null; return renderDash(); }
+  if (isFolded('server')) { FOLDED.delete(secKey('server')); saveFolded(); }
   const mine = PICK = { project: PROJECT, list: null, err: '' }; renderDash();
   const r = await srvApi(mine.project, '/scripts'); if (PICK !== mine) return;
   mine.list = r.scripts ?? []; mine.err = r.error ?? ''; renderDash();
@@ -1496,9 +1539,15 @@ function renderDash() {
     const seen = new Set(), l = ['waiting', 'working', 'agents', 'recent', 'kept'].flatMap(k => listOf(d, k)).filter(x => x.projectName === PROJECT && !seen.has(x.id) && seen.add(x.id));
     n = l.length;
     setHead(PROJECT, n);
-    html = [['채팅', ICON.chat, l.filter(x => !x.kind || x.source)], ['토론', ICON.talk, l.filter(x => x.kind && !x.source)]].filter(x => x[2].length)
-      .map(([name, icon, rows]) => `<section class="dsec talks"><h3>${icon}${name} · ${rows.length}</h3>${rows.slice(0, shown).map(rowOf).join('')}${moreBtn(rows)}</section>`).join('');
-    if (SRV.project === PROJECT) html += `<section class="dsec"><h3>${ICON.plug(SRV.list.some(s => s.on))}서버${SRV.list.length ? ` · ${SRV.list.length}` : ''}<button type="button" class="add" data-addsrv aria-expanded="${PICK?.project === PROJECT}" aria-label="서버 추가" title="서버 추가"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></h3>${pickPanel()}${SRV.list.map(serverRow).join('') || (PICK?.project === PROJECT ? '' : '<div class="dnote">찾은 서버가 없습니다. +로 추가할 수 있습니다.</div>')}</section>`;
+    html = [['chat', '채팅', ICON.chat, l.filter(x => !x.kind || x.source)], ['debate', '토론', ICON.talk, l.filter(x => x.kind && !x.source)]].filter(x => x[3].length)
+      .map(([k, name, icon, rows]) => {
+        const f = isFolded(k);
+        return `<section class="dsec talks${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="${k}" aria-expanded="${!f}">${CHV}${icon}<span>${name} · ${rows.length}</span></button></h3>${f ? '' : `${rows.slice(0, shown).map(rowOf).join('')}${moreBtn(rows)}`}</section>`;
+      }).join('');
+    if (SRV.project === PROJECT) {
+      const f = isFolded('server');
+      html += `<section class="dsec${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="server" aria-expanded="${!f}">${CHV}${ICON.plug(SRV.list.some(s => s.on))}<span>서버${SRV.list.length ? ` · ${SRV.list.length}` : ''}</span></button><button type="button" class="add" data-addsrv aria-expanded="${PICK?.project === PROJECT}" aria-label="서버 추가" title="서버 추가"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></h3>${f ? '' : `${pickPanel()}${SRV.list.map(serverRow).join('') || (PICK?.project === PROJECT ? '' : '<div class="dnote">찾은 서버가 없습니다. +로 추가할 수 있습니다.</div>')}`}</section>`;
+    }
   } else {
     const l = listOf(d, FILTER);
     n = FILTER === 'archive' ? ARCH.total : FILTER === 'debates' ? DEBATES.total : l.length;
@@ -1871,6 +1920,7 @@ $('#dashBody').onclick = e => {
   const b = e.target.closest('[data-act]');
   if (b) { if (!b.disabled) rowAct(b); return; }
   if (e.target.closest('[data-addsrv]')) return togglePick();
+  const sec = e.target.closest('[data-sec]'); if (sec) return toggleSec(sec.dataset.sec);
   const pk = e.target.closest('[data-pick]'); if (pk) return addPick(pk.dataset.pick);
   const r = e.target.closest('.dr'), sb = e.target.closest('[data-rowsrv]');
   if (e.target.closest('[data-rmsrv]')) { const x = srvList().find(x => x.id === r.dataset.sid); if (x) dropSrv(x); return; }
@@ -1933,14 +1983,15 @@ $('#srvSend').onclick = async () => {
 // ---------- 열린 세션: 대화 전체 + 답장 ----------
 // 목록에는 첫 줄만 오고, 대화는 열 때 받는다
 const AGENT_DRAFTS = {};
-let agentLoad = 0, agentAt = null;
+let agentLoad = 0, agentAt = null, agentSubBase = '';
 async function openAgent(id) {
   if (es) { es.close(); es = null; }
   current = null; currentSrv = null; currentArch = null; currentAgent = id; markSel(); $('#agentView > footer').hidden = false;
   showPane('agentView'); screen('detail');
   const x = DASHDATA?.sessions?.find(s => s.id === id);
   $('#agentTitle').textContent = x?.title ?? '제목 없음';
-  $('#agentSub').textContent = [x?.projectName, x ? whereOf(x) : null, x?.status === 'working' ? '일하는 중' : x?.since ? ago(x.since) : null].filter(Boolean).join(' · ');
+  agentSubBase = [x?.projectName, x ? whereOf(x) : null, x?.status === 'working' ? '일하는 중' : x?.since ? ago(x.since) : null].filter(Boolean).join(' · ');
+  $('#agentSub').textContent = agentSubBase;
   const can = x?.canReply !== false;
   $('#agentHint').textContent = !can ? `보기만 되는 세션입니다. ${x?.host ? x.host + ' ' : ''}iTerm2·Terminal·tmux·Orca 안에서 켜거나 duggle claude 로 켜면 답장할 수 있어요.` : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : 'Enter 보내기 · Shift+Enter 줄 바꿈';
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
@@ -1960,7 +2011,9 @@ let HIST = null, histBusy = false;
 const turnHtml = (t, p, who) => {
   const day = t.ts && (!p?.ts || !sameDay(t.ts, p.ts)) ? `<div class="tday">${dayLabel(t.ts)}</div>` : '', mine = t.role === 'user';
   const same = p && !day && p.role === t.role;
-  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}><button type="button" class="cpy" data-copy aria-label="복사" title="복사">${ICON.copy}</button>${t.uuid ? `<button type="button" class="tdel" aria-label="이 말 지우기" title="이 말 지우기">${ICON.trash}</button>` : ''}${same ? '' : `<div class="lbl">${[mine ? '' : esc(who), t.ts ? hm(t.ts) : '', t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? esc(t.branch) : ''].filter(Boolean).join(' · ')}</div>`}<div class="text">${mine ? withImgs(esc(t.text)) + (t.images ? `${t.text ? '\n' : ''}[사진 ${t.images}장]` : '') : md(t.text)}</div></div>`;
+  const canQ = !t.uuid && !$('#agentIn').disabled && !$('#agentView > footer').hidden;
+  const acts = `<span class="macts">${canQ ? `<button type="button" class="qte" data-quote aria-label="답장" title="이 말에 답장">${ICON.quote}</button>` : ''}<button type="button" class="cpy" data-copy aria-label="복사" title="복사">${ICON.copy}</button>${t.uuid ? `<button type="button" class="tdel" aria-label="이 말 지우기" title="이 말 지우기">${ICON.trash}</button>` : ''}</span>`;
+  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}>${acts}${same ? '' : `<div class="lbl">${[mine ? '' : esc(who), t.ts ? hm(t.ts) : '', t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? esc(t.branch) : ''].filter(Boolean).join(' · ')}</div>`}<div class="text"${t.usage ? ` title="${esc(usageText(t.usage))}"` : ''}>${mine ? withImgs(esc(t.text)) + (t.images ? `${t.text ? '\n' : ''}[사진 ${t.images}장]` : '') : md(t.text)}</div></div>`;
 };
 // 답장을 보낸 뒤 AI가 답하는 동안 맨 아래에 "답하는 중…"을 띄운다 (보낸 직후는 세션 상태가 늦게 바뀌어서 보낸 시각도 본다)
 const REPLYING = {}; // 세션 id → 보낸 시각
@@ -1991,6 +2044,7 @@ async function loadAgent(id, quiet) {
   if (n !== agentLoad || currentAgent !== id) return; // 그사이 다른 것을 열었다
   const body = $('#agentBody'), who = AGENT_LABEL[r.agent] ?? r.agent ?? '';
   if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
+  $('#agentSub').textContent = [agentSubBase, r.usage ? `${r.usage.partial ? '~' : ''}${usageText(r.usage)}` : ''].filter(Boolean).join(' · ');
   drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent); drawWatches(r.watches);
   const atEnd = !quiet || body.scrollHeight - body.scrollTop - body.clientHeight < 40, keep = body.scrollTop;
   if (!quiet || !$('#turns')) { HIST = null; body.innerHTML = '<div id="turns"></div><div id="agentScreen"></div>'; }
@@ -2011,6 +2065,7 @@ async function loadAgent(id, quiet) {
     const ns = body.querySelector('pre.screen'); ns.scrollTop = low ? ns.scrollHeight : top;
   }
   body.scrollTop = atEnd ? body.scrollHeight : keep;
+  syncEnd(body, $('#agentEnd'));
   olderTurns();
 }
 // 위쪽 끝에 가까워지면 앞 대화를 이어 붙인다. 보고 있던 줄은 움직이지 않는다
@@ -2039,7 +2094,7 @@ async function openArch(id) {
   const r = await fetch(`/api/archive/turns?id=${encodeURIComponent(id)}`).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
   if (currentArch !== id) return;
   if (r.error) { body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; return; }
-  HIST = { id, arch: true, who: 'Claude', key: r.key, items: r.items, start: r.start }; drawTurns('Claude'); body.scrollTop = body.scrollHeight; olderTurns();
+  HIST = { id, arch: true, who: 'Claude', key: r.key, items: r.items, start: r.start }; drawTurns('Claude'); body.scrollTop = body.scrollHeight; syncEnd(body, $('#agentEnd')); olderTurns();
 }
 // 지우기는 되돌릴 수 없어서 한 번 더 눌러야 한다
 async function delArch(b, kind, id, ask) {
@@ -2389,8 +2444,27 @@ $('#side').addEventListener('contextmenu', e => { if (sideMenu(e.target, e.clien
 { let timer = null;
   $('#side').addEventListener('touchstart', e => { const t = e.touches[0], el = e.target; if (!el.closest('#tagnav [data-f], #projects [data-p], #projMore [data-p]')) return; longPressed = false; timer = setTimeout(() => { if (!dragging && sideMenu(el, t.clientX, t.clientY)) longPressed = true; }, 500); }, { passive: true });
   for (const ev of ['touchend', 'touchmove', 'touchcancel']) $('#side').addEventListener(ev, () => clearTimeout(timer), { passive: true }); }
-// 메시지 복사: 보이는 글 그대로. 폰에서 http로 열면 clipboard가 없어서 옛 방식으로 복사한다
+// 메시지 복사·인용 답장: 보이는 글 그대로. 폰에서 http로 열면 clipboard가 없어서 옛 방식으로 복사한다
+function quoteText(raw) {
+  const lines = String(raw ?? '').trim().split('\n').map(l => l.trimEnd()).filter((l, i, a) => l || (i > 0 && a[i - 1]));
+  let out = lines.slice(0, 4).join('\n');
+  if (out.length > 240) out = out.slice(0, 240).trimEnd() + '…';
+  else if (lines.length > 4) out += '…';
+  return out ? out.split('\n').map(l => `> ${l}`).join('\n') + '\n\n' : '';
+}
 document.addEventListener('click', async e => {
+  const q = e.target.closest('[data-quote]');
+  if (q) {
+    const raw = q.closest('.turn, .m')?.querySelector('.text')?.innerText ?? '', cited = quoteText(raw);
+    if (!cited) return;
+    const inChat = !!q.closest('#chat'), ta = inChat ? input : $('#agentIn');
+    if (ta.disabled) return;
+    const cur = ta.value;
+    ta.value = cur && !cur.endsWith('\n') ? `${cur}\n\n${cited}` : `${cur}${cited}`;
+    if (inChat) { grow(); syncSend(); } else { if (currentAgent) AGENT_DRAFTS[currentAgent] = ta.value; syncAgent(); }
+    ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    return;
+  }
   const b = e.target.closest('[data-copy]'); if (!b) return;
   const text = b.closest('.turn, .m')?.querySelector('.text')?.innerText ?? '';
   let ok = false;
@@ -2414,7 +2488,12 @@ for (const box of [$('#dashList'), $('#hqRows')]) {
 }
 document.addEventListener('mousedown', e => { if (ctxMenu && !ctxMenu.contains(e.target)) closeCtx(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(); });
-$('#log').onscroll = () => { const l = $('#log'); autoscroll = l.scrollHeight - l.scrollTop - l.clientHeight < 60; };
+const syncEnd = (box, btn) => { if (box && btn) btn.hidden = box.scrollHeight - box.scrollTop - box.clientHeight < 240; };
+$('#log').onscroll = () => { const l = $('#log'); autoscroll = l.scrollHeight - l.scrollTop - l.clientHeight < 60; syncEnd(l, $('#logEnd')); };
+$('#agentBody').addEventListener('scroll', () => syncEnd($('#agentBody'), $('#agentEnd')), { passive: true });
+$('#logEnd').onclick = () => { autoscroll = true; $('#log').scrollTo({ top: $('#log').scrollHeight, behavior: 'smooth' }); };
+$('#agentEnd').onclick = () => $('#agentBody').scrollTo({ top: $('#agentBody').scrollHeight, behavior: 'smooth' });
+$('#roomTok').onclick = () => $('#people').classList.toggle('open');
 $('#peopleBtn').onclick = () => $('#people').classList.toggle('open');
 $('#closePeople').onclick = () => $('#people').classList.remove('open');
 $('#people').onclick = async e => {
