@@ -34,9 +34,9 @@ duggle claude              # 이 폴더에서 Claude를 켠다. 웹에서 보고
 
 - 업데이트는 `npm update -g duggle`. 방 기록·설정은 `~/.duggle/`에 남아서 업데이트하거나 다시 깔아도 그대로다. 이름을 바꾸기 전(dugout)부터 쓰던 `~/.dugout/`이 있으면 그 폴더를 그대로 쓴다.
 - 서버를 앞에서 켜 두고 기록을 보려면 `duggle-ui`. 뒤에서 켠 서버의 기록은 `~/.duggle/ui.log`.
-- 코드를 고쳐 가며 쓰려면 저장소를 받아서 연결한다: `git clone https://github.com/clorose/dugout.git && cd duggle && pnpm install && pnpm add -g "link:$PWD"`
+- 코드를 고쳐 가며 쓰려면 저장소를 받아서 연결한다: `git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && pnpm add -g "link:$PWD"`
 
-- 방 기록은 `~/.duggle/`에 쌓인다. 다른 곳에 두려면 `DUGOUT_ROOT=경로`.
+- 방 기록은 `~/.duggle/`에 쌓인다. 다른 곳에 두려면 `DUGGLE_ROOT=경로`(예전 `DUGOUT_ROOT`도 지원).
 - 작업 폴더를 고르는 창은 홈의 번호 폴더(`~/10_Work`, `~/20_Side`처럼 두 자리 숫자로 시작하는 폴더)를 묶음으로 보여 준다. 폴더를 그렇게 정리하지 않았으면 `DUGOUT_PROJECTS=~/code,~/work`처럼 쉼표로 적는다.
 - node-pty는 macOS·Linux(x64, arm64)용으로 미리 빌드된 파일을 받는다. 다른 기기면 설치할 때 컴파일하므로 C++ 빌드 도구(Linux는 `build-essential`, `python3`)가 필요하다.
 - Orca가 `/Applications/Orca.app`이나 PATH에 없으면 `DUGOUT_ORCA=orca 실행 파일 경로`. Orca는 없어도 된다.
@@ -157,6 +157,7 @@ duggle-ui                                     # 또는 node <duggle 폴더>/ui/s
   | 맥 iTerm2·Terminal.app에서 켠 Claude Code | ✓ | ✓ 앱 자동화(AppleScript)로 붙여 넣기 + Enter (Terminal.app은 ↑ ↓ Esc 버튼 없음) | iTerm2 또는 Terminal.app (처음 한 번 자동화 허용) |
   | 그 밖의 Claude Code 세션 (다른 터미널 앱, `~/.claude/sessions`) | ✓ | 보기만 | 없음 |
   | 다른 기기의 Claude Code 세션 (WSL 등, `~/.duggle/hosts.json`) | ✓ | 보기만 | SSH 키 접속 |
+  | 붙은 기기의 duggle 세션 (`duggle pair` · `duggle join`) | ✓ | ✓ 그 기기에서 답장되는 세션이면 답장·화면·키·끝내기 | Tailscale + 양쪽 duggle |
 
   duggle 터미널과 tmux 칸은 화면도 같이 보이고, 폴더 신뢰·권한 묻기 같은 선택 창에는 ↑ ↓ Enter Esc 버튼으로 답한다. Claude Code는 세션 기록으로 마지막 답과 상태(일하는 중·끝남)를 정확히 읽고, 다른 CLI는 화면이 바뀌는지로 짐작한다.
   열린 세션이 일을 마치면 입력 대기에 올라오고, 답장하면 일하는 중으로 간다. 안 본 답은 줄을 굵게 표시만 하고, 열어 보면 표시가 사라진다. 열어 두었어도 탭이 가려져 있거나 창이 뒤에 있을 때 온 답은 안 본 것으로 남는다. duggle이 처음 본 세션은 본 것으로 친다(켜기 전부터 있던 답이 한꺼번에 뜨지 않게). 본 시각은 `~/.duggle/sessions-seen.json`에 둔다.
