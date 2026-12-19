@@ -1,6 +1,6 @@
 {
   "name": "duggle",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "여러 프로젝트의 코딩 AI(Claude Code, Codex 등)를 한곳에서 지켜보고 지시하는 관리 앱. 웹과 Discord에서 쓴다",
   "keywords": ["claude-code", "codex", "ai-agents", "coding-agent", "dashboard"],
   "repository": { "type": "git", "url": "git+https://github.com/clorose/dugout.git" },
