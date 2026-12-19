@@ -605,6 +605,15 @@
   .fc { position:absolute; left:11px; top:13px; width:34px; height:34px; }
   .fc .av { width:34px; height:34px; min-width:34px; border-radius:8px; font-size:14px; }
   .fc.duo .av { position:absolute; width:24px; height:24px; min-width:24px; border-radius:6px; font-size:11px; }
+  /* 같은 AI 여러 세션 구분용 아이콘 4종 바리에이션 (상태 점 색에는 영향 없음) */
+  .av.v1 { filter:hue-rotate(-38deg) saturate(1.18); }
+  .av.v2 { filter:hue-rotate(42deg) saturate(1.2) brightness(1.04); }
+  .av.v3 { filter:hue-rotate(155deg) saturate(1.08); }
+  .pin-ic { display:inline-block; width:12px; height:12px; margin-right:4px; vertical-align:-1.5px; color:var(--accent); fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .ctx .vars { display:flex; gap:6px; padding:4px 8px 6px; border-bottom:1px solid var(--line); margin-bottom:2px; }
+  .ctx .vars button { padding:2px; border-radius:8px; width:auto; border:2px solid transparent; }
+  .ctx .vars button[aria-pressed="true"] { border-color:var(--accent); }
+  .ctx .vars .av { width:24px; height:24px; min-width:24px; border-radius:6px; font-size:11px; }
   .fc.duo .av:first-child { left:0; top:0; }
   .fc.duo .av:nth-child(2) { right:0; bottom:0; box-shadow:0 0 0 2px var(--bg); }
   .fc .dot { position:absolute; right:-4px; top:-4px; width:10px; height:10px; border-radius:50%; background:var(--muted); box-shadow:0 0 0 2px var(--bg); }
@@ -1066,7 +1075,23 @@ const initial = label => [...(label || '?')][0].toUpperCase();
 // 그림은 Discord와 같은 공개용 그림(discord/avatars). 그림이 없는 참가자만 색 네모에 첫 글자
 const FACES = new Set(['agy', 'chair', 'claude', 'codex', 'cursor', 'glm', 'opencode']);
 const faceOf = id => FACES.has(id) ? id : FACES.has(cliOf(id)) ? cliOf(id) : null;
-const av = (id, label, cls = '') => `<div class="av ${cls}" style="background:${faceOf(id) ? `url(/avatars/${faceOf(id)}.png) center/cover` : colorOf(id)}">${faceOf(id) ? '' : esc(initial(label))}${/ \d+$/.test(label ?? '') ? `<sub>${label.match(/\d+$/)[0]}</sub>` : ''}</div>`;
+// 세션·1:1 방별 아이콘 바리에이션(0~3): ID 해시로 자동 배정하고 우클릭에서 바꿀 수 있다
+const AV_VARS = (() => { try { const o = JSON.parse(localStorage.getItem('dugout:avvar') || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();
+const hash4 = s => { let h = 2166136261; for (const c of String(s ?? '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) % 4; };
+const varOf = seed => !seed ? 0 : (Number.isInteger(AV_VARS[seed]) ? AV_VARS[seed] : hash4(seed));
+function setAvVar(seed, v) { AV_VARS[seed] = v; try { localStorage.setItem('dugout:avvar', JSON.stringify(AV_VARS)); } catch {} renderDash(); }
+// 채팅 상단 고정(핀)
+const PINNED = new Set((() => { try { const a = JSON.parse(localStorage.getItem('dugout:pins') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })());
+function togglePin(id) {
+  if (PINNED.has(id)) PINNED.delete(id); else PINNED.add(id);
+  try { localStorage.setItem('dugout:pins', JSON.stringify([...PINNED].slice(-200))); } catch {}
+  renderDash();
+}
+const PIN_SVG = '<svg class="pin-ic" viewBox="0 0 24 24" aria-label="고정됨" title="상단 고정"><path d="M12 17v5M9 4h6l1 6 3 2v2H5v-2l3-2z"/></svg>';
+const av = (id, label, cls = '', seed = null) => {
+  const v = seed ? varOf(seed) : 0;
+  return `<div class="av ${cls}${v ? ` v${v}` : ''}" style="background:${faceOf(id) ? `url(/avatars/${faceOf(id)}.png) center/cover` : colorOf(id)}">${faceOf(id) ? '' : esc(initial(label))}${/ \d+$/.test(label ?? '') ? `<sub>${label.match(/\d+$/)[0]}</sub>` : ''}</div>`;
+};
 // 맡은 일: 지금 맡은 것. 메시지 옆에는 그 말을 할 때 맡았던 것(e.role)을 보여 준다
 const roleWord = id => { const r = curState?.mode === 'solo' ? null : memberOf(id)?.role; return r ? [r.name, r.duty].filter(Boolean).join(': ') : ''; };
 const labelOf = id => id === 'chair' ? '의장' : memberOf(id)?.label ?? ADAPTERS.find(a => a.id === id)?.label ?? id;
@@ -1275,6 +1300,7 @@ function applyView(view) {
   const lastU = history.findLast(e => e.usage?.input)?.usage;
   renderCtxRing($('#roomCtx'), lastU?.input || 0, lastU?.model);
   syncRoomModel(state);
+  renderRoomActs();
   renderPeople(state, history);
 }
 
@@ -1331,7 +1357,7 @@ const stateOf = x => x.archived ? [x.archived === 'auto' ? '2일 지나 보관' 
   : x.status === 'working' ? [x.speaking ? `${x.speaking} 차례` : '일하는 중', 'working', 'work']
   : x.status === 'waiting' ? asked(x.id) ? ['물어봄', 'waiting', 'ask'] : ['입력 대기', 'waiting', 'reply'] : ['', ''];
 const kindTag = k => k ? `<span class="kind">${esc(k)}</span>` : '';
-const face = (clis, dot) => `<span class="fc ${clis.length > 1 ? 'duo' : ''}" aria-hidden="true">${[...new Set(clis), ...clis.slice(1)].slice(0, Math.min(2, clis.length)).map(c => av(c, AGENT_LABEL[c] ?? c)).join('')}${dot ? '<span class="dot"></span>' : ''}</span>`;
+const face = (clis, dot, seed = null) => `<span class="fc ${clis.length > 1 ? 'duo' : ''}" aria-hidden="true">${[...new Set(clis), ...clis.slice(1)].slice(0, Math.min(2, clis.length)).map(c => av(c, AGENT_LABEL[c] ?? c, '', clis.length === 1 ? seed : null)).join('')}${dot ? '<span class="dot"></span>' : ''}</span>`;
 // 태그: 맥처럼 색 점. 회색 = 보관 (lib/tags.mjs). 2일 동안 답이 없어 저절로 보관된 것은 속이 빈 회색 점
 const TAGS = [['red', '빨강'], ['orange', '주황'], ['yellow', '노랑'], ['green', '초록'], ['blue', '파랑'], ['purple', '보라'], ['gray', '보관']];
 const TAG_COLOR = Object.fromEntries(TAGS);
@@ -1348,9 +1374,9 @@ function dashRow(r) {
   const st = pill(stateOf(r));
   const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
   const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}버리기</button><span class="aerr" role="alert"></span></div>` : '';
-  return `<div class="dr ${r.archived ? 'kept' : r.status} ${r.unseen ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), !['done', 'new'].includes(r.status))}
+  return `<div class="dr ${r.archived ? 'kept' : r.status} ${r.unseen ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), !['done', 'new'].includes(r.status), r.mode === 'solo' ? r.id : null)}
     <div class="l0">${r.projectName && !inProject() ? `<span class="pjn">${esc(r.projectName)}</span>·` : ''}<span class="meta">${r.mode === 'solo' ? '1:1 작업 · ' : ''}${esc(membersWord(r))}</span>${st}<span class="tm">${tm}</span></div>
-    <div class="tt">${tagDot(r)}${kindTag(r.kind)}${esc(r.title)}</div>${line2}${acts}</div>`;
+    <div class="tt">${PINNED.has(r.id) ? PIN_SVG : ''}${tagDot(r)}${kindTag(r.kind)}${esc(r.title)}</div>${line2}${acts}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
@@ -1362,9 +1388,9 @@ function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
   const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? `${dur(x.since)}째` : '일하는 중') : [inProject() && !stateOf(x)[0] ? '쉬는 중' : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
-  return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${x.unseen ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || need)}
+  return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${x.unseen ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || need, x.id)}
     <div class="l0">${x.projectName && !inProject() ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${esc(whereOf(x))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
-    <div class="tt">${tagDot(x)}${esc(x.title ?? '제목 없음')}</div>
+    <div class="tt">${PINNED.has(x.id) ? PIN_SVG : ''}${tagDot(x)}${esc(x.title ?? '제목 없음')}</div>
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
 }
 const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'duggle' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : x.source === 'remote' || x.source === 'peer' ? x.host : '터미널'))].join(' · ');
@@ -1578,8 +1604,9 @@ function renderDash() {
   if ($('#dashList .armed, #dashList .aerr:not(:empty), #dashList .acts button:disabled, #dashList [data-rowsrv]:disabled')) return;
     let html, n;
   if (PROJECT) {
-    // 프로젝트: 채팅(하나와 하는 대화)과 토론, 서버로 나눈다. 칸 안에서는 손댈 것부터
-    const seen = new Set(), l = ['waiting', 'working', 'agents', 'recent', 'kept'].flatMap(k => listOf(d, k)).filter(x => x.projectName === PROJECT && !seen.has(x.id) && seen.add(x.id));
+    // 프로젝트: 채팅(하나와 하는 대화)과 토론, 서버로 나눈다. 상단 고정 → 최근 활동 순(보관됨은 아래로)으로 정렬해 일하는 중에도 튀지 않게
+    const seen = new Set(), l = ['waiting', 'working', 'agents', 'recent', 'kept'].flatMap(k => listOf(d, k)).filter(x => x.projectName === PROJECT && !seen.has(x.id) && seen.add(x.id))
+      .sort((a, b) => (PINNED.has(b.id) - PINNED.has(a.id)) || (!!a.archived - !!b.archived) || ((timeOf(b) ?? 0) - (timeOf(a) ?? 0)));
     n = l.length;
     setHead(PROJECT, n);
     $('#projNew').hidden = false;
@@ -1954,10 +1981,24 @@ function renderRoomActs() {
   const box = $('#roomActs');
   if (box.querySelector('.armed, button:disabled') || box.querySelector('.aerr:not(:empty)')) return;
   const m = DASHDATA?.merge.find(r => r.id === current);
+  const canSwitch = curState && !lastView?.running && !curState.worktree?.done && (curState.mode === 'solo' || !lastView?.noCwd);
+  const swBtn = canSwitch ? `<button type="button" class="btn ghost sm" data-switch="${curState.mode === 'solo' ? 'debate' : 'solo'}">${curState.mode === 'solo' ? '토론으로 리뷰' : '작업으로 전환'}</button>` : '';
   box.dataset.id = current ?? '';
-  box.innerHTML = m ? `<span class="aerr" role="alert"></span><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(m)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}버리기</button>` : '';
+  box.innerHTML = (m || swBtn ? '<span class="aerr" role="alert"></span>' : '') + swBtn
+    + (m ? `<button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(m)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}버리기</button>` : '');
 }
-$('#roomActs').onclick = e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) rowAct(b); };
+$('#roomActs').onclick = async e => {
+  const sw = e.target.closest('[data-switch]');
+  if (sw && !sw.disabled) {
+    const to = sw.dataset.switch, err = $('#roomActs .aerr');
+    sw.disabled = true; if (err) err.textContent = '';
+    const r = await post('switch', { to });
+    sw.disabled = false;
+    if (r.error) { if (err) err.textContent = r.error; } else refresh();
+    return;
+  }
+  const b = e.target.closest('[data-act]'); if (b && !b.disabled) rowAct(b);
+};
 
 $('#dashBody').onclick = e => {
   if (longPressed) { longPressed = false; return; }
@@ -2497,9 +2538,13 @@ function showCtx(ch, x, y) {
   closeCtx();
   const id = ch.dataset.id ?? ch.dataset.agent ?? ch.dataset.go, room = !!ch.dataset.id || ch.dataset.k === 'room', it = itemOf(id) ?? {};
   const closable = !room && canCloseAgent(it);
+  const soloCli = !room ? it.agent : it.mode === 'solo' ? it.members?.[0]?.cli : null;
+  const curVar = soloCli ? varOf(id) : 0;
   ctxMenu = document.createElement('div');
   ctxMenu.className = 'ctx';
   ctxMenu.innerHTML = `<div class="tags" role="group" aria-label="태그">${TAGS.map(([c]) => [c, tagWord(c)]).map(([c, w]) => `<button type="button" class="tg ${c}" data-tag="${c}" aria-pressed="${it.tag === c}" aria-label="${w}${it.tag === c ? ' 떼기' : ''}" title="${w}${it.tag === c ? ' 떼기' : ''}"></button>`).join('')}</div>`
+    + (soloCli ? `<div class="vars" role="group" aria-label="아이콘 색">${[0, 1, 2, 3].map(v => `<button type="button" data-avvar="${v}" aria-pressed="${curVar === v}" title="아이콘 ${v + 1}"><div class="av${v ? ` v${v}` : ''}" style="background:${faceOf(soloCli) ? `url(/avatars/${faceOf(soloCli)}.png) center/cover` : colorOf(soloCli)}">${faceOf(soloCli) ? '' : esc(initial(AGENT_LABEL[soloCli] ?? soloCli))}</div></button>`).join('')}</div>` : '')
+    + `<button type="button" data-act="pin">${PINNED.has(id) ? '고정 해제' : '상단 고정'}</button>`
     + (it.archived === 'auto' ? '<button type="button" data-tag="">보관 풀기</button>' : '')
     + (room ? '<button type="button" class="danger" data-act="delete">삭제</button>'
       : closable ? '<button type="button" class="danger" data-act="close">세션 닫기</button>'
@@ -2511,6 +2556,8 @@ function showCtx(ch, x, y) {
   ctxMenu.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
     closeCtx();
+    if (b.dataset.avvar != null) return setAvVar(id, Number(b.dataset.avvar));
+    if (b.dataset.act === 'pin') return togglePin(id);
     if (b.dataset.tag != null) return tagIt(id, b.dataset.tag && b.dataset.tag !== it.tag ? b.dataset.tag : null);
     const title = ch.title || it.title || '이 채팅';
     if (b.dataset.act === 'close') {
@@ -2823,7 +2870,7 @@ function renderSeats() {
     + (mode === 'debate' ? `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="의장은 토론하지 않고 진행만 합니다: 다음 발언자, 논점 경고, 끝낼 때와 결론">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>의장</b><small>${chair ? esc(ADAPTERS.find(a => a.id === chair)?.label ?? chair) : '없음 · 찬반 투표'}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>` : '');
   $('#modeSeg').innerHTML = [['debate', '토론'], ['solo', '1:1 작업'], ...(LIVE.tmux && LIVE.clis.length ? [['live', '터미널 세션']] : [])].map(([v, t]) => `<button type="button" data-mode="${v}" class="${mode === v ? 'on' : ''}">${t}</button>`).join('');
   $('#whoNote').textContent = live ? (cwdValue ? `${cwdValue} 에서 터미널 세션으로 띄웁니다. 열린 세션 목록에 올라오고, 거기서 보고 답장합니다.${$('#newForm').text.value.trim() && !liveCli?.firstArg ? ' 이 CLI는 첫 메시지를 받지 않아서, 띄운 뒤 답장으로 보내세요.' : ''}` : '작업 폴더를 골라야 합니다.')
-    : solo ? (cwdValue ? `1:1 작업: ${cwdValue} 의 파일을 고칩니다.` : '1:1 작업은 작업 폴더를 골라야 합니다.')
+    : solo ? (cwdValue ? `1:1 작업: ${cwdValue} 의 워크트리(git)에서 안전하게 고칩니다.` : '1:1 작업은 작업 폴더를 골라야 합니다.')
     : seats.length < 2 ? '토론은 둘 이상 있어야 합니다.' : orderNote() ? `말하는 순서: ${orderNote()} → 결론` : `말하는 순서: ${seats.map((_, i) => seatName(i)).join(' → ')} · 칩을 끌어서 바꿉니다${chair ? ' · 의장이 순서를 바꾸고 끝낼 때를 정합니다' : ''}`;
   const text = $('#newForm').text.value.trim();
   // 첫 메시지가 있으면 바로 시작, 비어 있으면 빈 채널만 만든다
