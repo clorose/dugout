@@ -23,7 +23,7 @@
    - 환경 변수 뒤의 셋(`DUGOUT_ORCA`, `DUGOUT_TMUX`, `DUGOUT_CLAUDE_DIR`)을 빼면 열린 세션은 진짜가 뜨고, 거기서 답장하면 사용자의 실제 채팅에 들어간다. 복사한 방도 작업 폴더는 실제 프로젝트라서, 보내기·머지 시험은 버려도 되는 저장소로 만든 방에서만 한다.
    - 열린 세션에 보내는 시험은 테스트용 채팅을 띄워서 한다: `orca agent launch --agent claude --model haiku --surface chat --json`. 새 채팅은 말을 걸기 전에는 목록에 안 나오므로 첫 글은 `orca agent send orca_session_id:<sessionId> "…"`로 직접 보낸다. 끝나면 탭을 닫아 달라고 사용자에게 알린다.
    - 화면은 Impeccable로 찍고 검사한다(PATH에 없어서 전체 경로로): `~/.claude/skills/impeccable/scripts/impeccable shot <url>`(1440px, 390px), 같은 파일의 `detect --json ui/index.html`. `shot`은 같은 이름에 덮어쓰므로 여러 화면을 찍을 때는 `--out <폴더>`를 화면마다 다르게 준다.
-6. `TODO.md`에서 끝낸 줄을 지우고, 구조나 모듈이 바뀌었으면 `GUIDE.md`와 `README.md`도 함께 갱신한다.
+6. `TODO.md`에서 끝낸 줄을 지우고, 사용자 눈에 보이는 변경이면 `CHANGELOG.md`의 `[Unreleased]`에 적는다. 구조나 모듈이 바뀌었으면 `GUIDE.md`와 `README.md`도 함께 갱신한다.
 7. 작업 브랜치에 **사용자가 따로 말하지 않아도 바로 커밋**한다(이 저장소는 커밋 규칙을 별도로 승인받지 않고 작업 완료 시 바로 커밋). 커밋 메시지는 `~/dotfiles/zsh/.aliases/commit.zsh`의 이모지 형식(`✨ Feat:`, `🐛 Fix:`, `📝 Docs:`, `♻️ Refactor:`, `✅ Test:`, `🧹 Chore:` 등)과 `~/.config/git/commit-template.txt`(50자 이내, 마침표 금지)를 따른다.
 8. main에 fast-forward 머지하고 브랜치를 지운다(원격 푸시와 브랜치 삭제는 요청·승인 시에만). main은 `~/20_Dev/dugout`에 체크아웃돼 있어서 워크트리에서는 이렇게 한다.
    ```bash
@@ -37,7 +37,7 @@
 - 패키지 이름 `duggle`, 명령 `duggle`·`duggle-ui`·`duggle-discord`. 배포는 `npm` 명령을 쓴다(개발용 `pnpm` 규칙의 예외).
 - `package.json`의 `files`에는 git에 있는 파일만 하나씩 적는다. 폴더째 적으면 git에 없는 시안 파일이 같이 묶인다. `bin` 경로 앞에 `./`를 붙이지 않는다(npm이 명령을 빼 버린다).
 - 올리기 전에 `npm publish --dry-run`으로 파일 목록을 보고, `npm pack` 한 것을 임시 prefix에 global 설치해서 명령 셋이 생기고 도는지 확인한다.
-- 올리는 것은 사용자가 자기 터미널 앱에서 `cd ~/20_Dev/dugout && npm publish`로 한다. 브라우저 인증이 필요해서 Claude 세션 안에서는 안 된다. 성공하면 `+ duggle@<버전>`이 뜨고, `npm view`에 보이기까지 몇 분 걸린다. 버전은 올릴 때마다 바꾼다.
+- 올리는 것은 사용자가 자기 터미널 앱에서 `cd ~/20_Dev/dugout && npm publish`로 한다. 브라우저 인증이 필요해서 Claude 세션 안에서는 안 된다. 성공하면 `+ duggle@<버전>`이 뜨고, `npm view`에 보이기까지 몇 분 걸린다. 버전은 올릴 때마다 바꾸고, `CHANGELOG.md`의 `[Unreleased]`를 새 버전과 날짜로 묶는다.
 
 ## 품질 확인
 
