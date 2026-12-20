@@ -16,6 +16,11 @@ if (p.includes('[진행 요청] 다음 진행') || p.includes('반드시 end를'
   const answers = JSON.parse(process.env.CHAIR), f = path.join(dir, 'chair-n');
   const n = fs.existsSync(f) ? Number(fs.readFileSync(f, 'utf8')) : 0; fs.writeFileSync(f, String(n + 1));
   fs.writeFileSync(path.join(dir, 'chair-' + n + '.txt'), p);
+  // LATE = "몇 번째 의장 호출|글": 의장이 그 판단을 내리는 사이에 사용자가 말을 보낸 것처럼 방의 inbox에 넣는다
+  if (process.env.LATE && process.env.LATE.split('|')[0] === String(n)) {
+    const rooms = process.env.DUGGLE_ROOT, id = fs.readdirSync(rooms).find(f => !f.startsWith('.'));
+    fs.writeFileSync(path.join(rooms, id, 'inbox', 'late.txt'), process.env.LATE.split('|')[1]);
+  }
   const a = p.includes('반드시 end를') ? { end: true, conclusion: '시간이 다 돼서 낸 결론' } : answers[Math.min(n, answers.length - 1)];
   reply = '\\u0060\\u0060\\u0060json\\n' + JSON.stringify(a) + '\\n\\u0060\\u0060\\u0060';
 } else {
@@ -37,7 +42,7 @@ function setup(chairAnswers, more = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'dugout-chair-')), bin = join(tmp, 'bin'), root = join(tmp, 'rooms'), log = join(tmp, 'log'), cwd = join(tmp, 'work');
   for (const d of [bin, root, log, cwd]) mkdirSync(d, { recursive: true });
   for (const n of ['claude', 'codex']) writeFileSync(join(bin, n), FAKE, { mode: 0o755 });
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, DUGOUT_ROOT: root, LOG: log, CHAIR: JSON.stringify(chairAnswers), ...more };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, DUGGLE_ROOT: root, DUGOUT_ROOT: root, LOG: log, CHAIR: JSON.stringify(chairAnswers), ...more };
   const run = (...args) => new Promise((res, rej) => spawn(process.execPath, [DEBATE, ...args, '--cwd', cwd], { env, stdio: 'ignore' }).on('exit', c => c ? rej(new Error(`exit ${c}`)) : res()));
   const room = () => join(root, readdirSync(root).find(f => !f.startsWith('.')));
   const history = () => readFileSync(join(room(), 'history.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
@@ -91,7 +96,8 @@ test('의장 없는 방은 예전처럼 찬반 규칙을 받는다', { timeout: 
   assert.ok(!s.history().some(e => e.kind === 'chair'));
 });
 
-test('답이 비면(Claude) 같은 세션에 한 번 더 묻고, 그래도 비면 건너뛴다', { timeout: 30000 }, async t => {
+test('답이 비면(Claude) 같은 세션에 한 번 더 묻고, 다시 쓴 답을 발언으로 남긴다', { timeout: 30000 }, async t => {
+  // [L2·EP] README "참가자의 답이 비면 같은 세션에 '읽은 것만으로 답해 달라'고 한 번 더 묻는다"
   const s = setup([{ next: 'Codex' }, { end: true, conclusion: '끝' }], { EMPTY: 'claude' });
   t.after(() => rmSync(s.tmp, { recursive: true, force: true }));
   await s.run('주제', '--with', 'claude,codex', '--chair', 'claude');
@@ -99,11 +105,43 @@ test('답이 비면(Claude) 같은 세션에 한 번 더 묻고, 그래도 비�
   assert.equal(c.text, 'claude의 다시 쓴 의견');
   assert.ok(!h.some(e => /비어 있어/.test(e.text ?? '')));
   assert.match(s.read('claude.txt'), /답 글이 비어 있었습니다/);
+  // 다시 물은 것은 한 번이고, 토론은 결론까지 간다
+  assert.equal(s.read('claude.txt').split('답 글이 비어 있었습니다').length - 1, 1);
+  assert.deepEqual([h.at(-1).kind, h.at(-1).status, h.at(-1).proposal.text], ['end', 'consensus', '끝']);
+});
 
+test('다시 물어도 답이 비면 그 차례를 건너뛰고, 토론은 나머지 참가자와 끝까지 간다', { timeout: 30000 }, async t => {
+  // [L2·EP] README "그래도 비면 그 차례를 건너뛰고" · [L3·Neg] 빈 답은 발언으로 남지 않고, 덜 말한 참가자가 있으니 의장이 일찍 끝내지 못한다
   const z = setup([{ next: 'Codex' }, { end: true, conclusion: '끝' }], { EMPTY: 'claude', EMPTY_ALWAYS: '1' });
   t.after(() => rmSync(z.tmp, { recursive: true, force: true }));
   await z.run('주제', '--with', 'claude,codex', '--chair', 'claude');
-  const skips = z.history().filter(e => e.kind === 'system' && /Claude 님의 응답이 비어 있어/.test(e.text)).length;
+  const h = z.history();
+  const skips = h.filter(e => e.kind === 'system' && /Claude 님의 응답이 비어 있어/.test(e.text)).length;
   assert.ok(skips > 0);
   assert.equal(z.read('claude.txt').split('답 글이 비어 있었습니다').length - 1, skips, '차례마다 다시 묻는 건 한 번뿐');
+  assert.ok(!h.some(e => e.kind === 'ai' && e.id === 'claude'), '빈 답은 발언으로 남기지 않는다');
+  assert.ok(h.some(e => e.kind === 'ai' && e.id === 'codex' && e.text === 'codex의 의견'));
+  // Claude가 한 번도 말하지 못했으니 의장의 "끝"은 받아들여지지 않고, 최대 라운드에서 결론을 쓰게 한다
+  assert.deepEqual([h.at(-1).kind, h.at(-1).status, h.at(-1).proposal.text], ['end', 'consensus', '시간이 다 돼서 낸 결론']);
+});
+
+test('의장이 끝내려는 사이에 사용자가 또 말하면 끝내지 않고, 모두가 그 말에 답한 뒤에야 끝낸다', { timeout: 30000 }, async t => {
+  // [Seq] README "모든 참가자가 한 번 이상 말했고 새로 들어온 사용자 메시지가 없을 때만 끝낼 수 있다", "토론 중 사용자가 또 말하면 새로 센다"
+  const s = setup([
+    { next: 'Codex' },
+    { end: true, conclusion: '캐시 얘기가 빠진 이른 결론' }, // 이 판단 사이에 사용자 글이 들어온다 (LATE)
+    { end: true, conclusion: '캐시 만료까지 반영한 결론' },
+  ], { LATE: '1|그럼 캐시 만료는 몇 분으로 할까?' });
+  t.after(() => rmSync(s.tmp, { recursive: true, force: true }));
+  await s.run('랭킹 기준을 정하자', '--with', 'claude,codex', '--chair', 'claude');
+  const h = s.history();
+  assert.deepEqual(h.map(e => e.kind), ['user', 'ai', 'chair', 'ai', 'chair', 'user', 'ai', 'chair', 'ai', 'chair', 'end']);
+  assert.notEqual(h[4].text, '쟁점이 정리돼 토론을 마칩니다.', '새 글이 쌓였는데 끝냈다');
+  assert.equal(h[5].text, '그럼 캐시 만료는 몇 분으로 할까?');
+  // 새 글 뒤에 한 명만 말했을 때의 "끝"도 받아들이지 않는다 (둘 다 답해야 한다)
+  assert.notEqual(h[7].text, '쟁점이 정리돼 토론을 마칩니다.');
+  assert.deepEqual([h[6].id, h[8].id].sort(), ['claude', 'codex']);
+  assert.deepEqual([h[10].status, h[10].proposal.text], ['consensus', '캐시 만료까지 반영한 결론']);
+  assert.ok(!h.some(e => e.proposal?.text === '캐시 얘기가 빠진 이른 결론'));
+  assert.equal(s.state().status, 'idle');
 });
