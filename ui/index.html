@@ -1002,8 +1002,8 @@
           <div class="mgr-seg" id="mgrSeg" role="group" aria-label="감독 모드">
             <button type="button" data-mode="off" aria-pressed="true">꺼짐</button>
             <button type="button" data-mode="approve" aria-pressed="false">승인</button>
-            <button type="button" data-mode="semi" aria-pressed="false">반오토</button>
-            <button type="button" data-mode="full" aria-pressed="false">풀오토</button>
+            <button type="button" data-mode="semi" aria-pressed="false">반자동</button>
+            <button type="button" data-mode="full" aria-pressed="false">자동</button>
           </div>
           <div class="mgr-desc" id="mgrDesc"></div>
         </div>
@@ -1187,8 +1187,8 @@
       <select name="mode">
         <option value="off">꺼짐 — 자동 호출 없음</option>
         <option value="approve">승인 — 감독이 판단·초안만 올리고 전부 승인 후 실행</option>
-        <option value="semi">반오토 — 일반 진행은 자동, 결정·위험 작업만 승인 요청</option>
-        <option value="full">풀오토 — 할 일이 끝날 때까지 자율 진행 (파괴적 외부 작업만 차단)</option>
+        <option value="semi">반자동 — 일반 진행은 자동, 결정·위험 작업만 승인 요청</option>
+        <option value="full">자동 — 할 일이 끝날 때까지 자율 진행 (파괴적 외부 작업만 차단)</option>
       </select>
     </label>
     <div class="mgr-row">
@@ -1212,12 +1212,12 @@
         <button type="button" data-preset="작업이 끝났는지 확인해서 빠진 것만 보완 지시하고, 완료되면 나에게 요약 보고만 남겨 줘.">완료 검증 및 보고</button>
       </div>
     </label>
-    <div class="fld"><b>반오토 자동 실행 허용 권한</b>
+    <div class="fld"><b>반자동 자동 실행 허용 권한</b>
       <div class="mgr-checks">
         <label><input type="checkbox" name="allow" value="commit">커밋 지시 허용</label>
         <label><input type="checkbox" name="allow" value="merge">작업 방 머지 실행 허용</label>
       </div>
-      <p class="mgr-note">풀오토에서는 커밋·로컬 머지까지 자율 진행하며, 푸시·삭제·배포·결제·비밀값 등 외부 위험 행위는 항상 승인 대기로 보류됩니다.</p>
+      <p class="mgr-note">자동 모드에서는 커밋·로컬 머지까지 자율 진행하며, 푸시·삭제·배포·결제·비밀값 등 외부 위험 행위는 항상 승인 대기로 보류됩니다.</p>
     </div>
     <div class="fld"><b>감시할 프로젝트</b>
       <div class="mgr-checks" id="mgrProjects"></div>
@@ -1947,8 +1947,8 @@ let mgrTicking = false, hqFilter = 'all', hqQuery = '', asideHtml = '';
 const MGR_DESC = {
   off: '꺼짐 · 백그라운드 자동 호출 없음',
   approve: '승인 · 감독이 판단·초안만 올리고 전부 승인 후 실행',
-  semi: '반오토 · 일반 진행은 자동, 결정·위험 작업만 승인 요청',
-  full: '풀오토 · 할 일이 끝날 때까지 자율 진행 (외부 위험만 차단)',
+  semi: '반자동 · 일반 진행은 자동, 결정·위험 작업만 승인 요청',
+  full: '자동 · 할 일이 끝날 때까지 자율 진행 (외부 위험만 차단)',
 };
 function renderMgr(rows, jobs) {
   const m = DASHDATA?.manager ?? { mode: 'off', by: 'sonnet', maxTurns: 3, allow: [], projects: [] };
@@ -1966,7 +1966,7 @@ function renderMgr(rows, jobs) {
   $('#mgrDoneSum').textContent = `감독 처리 기록 (${rest.length})`;
   const hHtml = held.length
     ? held.map(j => jobCard(j, noByProj.get(j.project))).join('')
-    : `<div class="mgr-empty">${mode === 'off' ? '감독이 꺼져 있습니다. 위에서 승인 · 반오토 · 풀오토를 고르면 바로 가동됩니다.' : '승인 대기 중인 항목이 없습니다.'}</div>`;
+    : `<div class="mgr-empty">${mode === 'off' ? '감독이 꺼져 있습니다. 위에서 승인 · 반자동 · 자동을 고르면 바로 가동됩니다.' : '승인 대기 중인 항목이 없습니다.'}</div>`;
   const dHtml = rest.length
     ? rest.map(j => jobCard(j, noByProj.get(j.project))).join('')
     : '<div class="mgr-empty">아직 처리 기록이 없습니다.</div>';

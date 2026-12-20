@@ -187,14 +187,14 @@ test('자율 감독: 우측 패널에서 4단계 모드 전환과 설정 저장�
   await expect(page.locator('#hqAside')).toBeVisible();
   await expect(page.locator('#mgrSeg [data-mode="off"]')).toHaveAttribute('aria-pressed', 'true');
 
-  // 원클릭 모드 전환: 반오토 → 풀오토 → 승인
+  // 원클릭 모드 전환: 반자동 → 자동 → 승인
   await page.locator('#mgrSeg [data-mode="semi"]').click();
   await expect(page.locator('#mgrSeg [data-mode="semi"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#mgrDesc')).toContainText('반오토');
+  await expect(page.locator('#mgrDesc')).toContainText('반자동');
 
   await page.locator('#mgrSeg [data-mode="full"]').click();
   await expect(page.locator('#mgrSeg [data-mode="full"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#mgrDesc')).toContainText('풀오토');
+  await expect(page.locator('#mgrDesc')).toContainText('자동');
 
   // 설정 모달에서 방침·권한 저장
   await page.locator('#hqMgr').click();

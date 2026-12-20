@@ -333,7 +333,7 @@ test('고른 감독 모델이 대화의 작업 폴더에서 지침·허용 권�
   assert.deepEqual(r.sent, [SIGN('Opus') + '응 테스트 바로 돌려줘']);
   // [Assumption] 프롬프트 문구
   assert.match(prompt, /허용된 자동 실행 권한: 커밋\n/);
-  assert.match(prompt, /반오토 모드/);
+  assert.match(prompt, /반자동 모드/);
 });
 
 test('모드마다 감독 AI에게 알려 주는 허용 권한이 다르다', async () => {

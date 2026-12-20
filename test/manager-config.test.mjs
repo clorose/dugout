@@ -20,7 +20,7 @@ const file = root => join(root, 'manager.json');
 test('고를 수 있는 모드는 꺼짐·승인·반오토·풀오토 넷, 허용 권한은 커밋·머지 둘뿐이다', () => {
   // [L1·EP] README "꺼짐 · 승인 · 반오토 · 풀오토 4단계", ARCHITECTURE "허용 권한(commit, merge)"
   assert.deepEqual(Object.keys(MANAGER_MODES), ['off', 'approve', 'semi', 'full']);
-  assert.deepEqual(Object.values(MANAGER_MODES), ['꺼짐', '승인', '반오토', '풀오토']);
+  assert.deepEqual(Object.values(MANAGER_MODES), ['꺼짐', '승인', '반자동', '자동']);
   assert.deepEqual(Object.keys(ALLOW_OPTIONS).sort(), ['commit', 'merge']);
 });
 
