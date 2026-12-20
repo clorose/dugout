@@ -140,7 +140,7 @@ test('등록부: 모르는 이름이면 쓸 수 있는 이름을 알려 주며 �
   assert.throws(() => getAdapter(''), /알 수 없는 참가자/);
 });
 
-for (const n of ['toString', 'constructor']) test(`등록부: 객체에 원래 있는 이름 "${n}"도 모르는 참가자다`, { todo: '구현 버그: adapters/index.mjs:14 가 물려받은 속성을 어댑터로 돌려준다' }, () => {
+for (const n of ['toString', 'constructor']) test(`등록부: 객체에 원래 있는 이름 "${n}"도 모르는 참가자다`, () => {
   // [L2·EP·invalid] 등록하지 않은 이름은 모두 실패해야 한다
   assert.throws(() => getAdapter(n), /알 수 없는 참가자/);
 });
@@ -376,7 +376,7 @@ const codexDir = t => {
   t.after(() => { delete process.env.DUGOUT_CODEX_DIR; rmSync(dir, { recursive: true, force: true }); rmSync(join(HOME, '.codex'), { recursive: true, force: true }); });
   return dir;
 };
-test('codex: DUGOUT_CODEX_DIR를 정하면 기본 모델을 그 폴더의 설정에서 읽는다', { todo: '불일치 2: adapters/codex.mjs:9 가 DUGOUT_CODEX_DIR를 따르지 않고 홈의 .codex/config.toml을 읽는다' }, async t => {
+test('codex: DUGOUT_CODEX_DIR를 정하면 기본 모델을 그 폴더의 설정에서 읽는다', async t => {
   // [Prio] 근거: ARCHITECTURE.md 환경 변수
   const dir = codexDir(t);
   writeFileSync(join(dir, 'config.toml'), 'model = "gpt-from-env-dir"\n');
@@ -384,7 +384,7 @@ test('codex: DUGOUT_CODEX_DIR를 정하면 기본 모델을 그 폴더의 설정
   plan({ codex: { out: codexOut(), last: '답' } });
   assert.equal((await codex.turn({ prompt: 'p' })).usage.model, 'gpt-from-env-dir');
 });
-test('codex 모델 목록: DUGOUT_CODEX_DIR를 정하면 그 폴더의 목록을 읽는다', { todo: '불일치 2: adapters/codex.mjs:19 가 DUGOUT_CODEX_DIR를 따르지 않고 홈의 .codex/models_cache.json을 읽는다' }, async t => {
+test('codex 모델 목록: DUGOUT_CODEX_DIR를 정하면 그 폴더의 목록을 읽는다', async t => {
   // [Prio] 근거: ARCHITECTURE.md 환경 변수
   const dir = codexDir(t);
   writeFileSync(join(dir, 'models_cache.json'), JSON.stringify({ models: [{ slug: 'gpt-from-env-dir', visibility: 'list' }] }));

@@ -239,7 +239,7 @@ test('기록 파일이 줄어들면 처음부터 다시 센다', () => {
 });
 
 // [Seq] ARCHITECTURE: usageOf는 늘어난 바이트만 이어 읽는다 → 줄이 반만 쓰인 순간에 읽었어도, 나머지가 붙은 뒤의 합계에는 그 답이 들어 있어야 한다
-test('줄이 반만 쓰인 순간에 읽었어도 나머지가 붙으면 그 답의 토큰을 센다', { todo: '불일치 2: lib/transcript.mjs:138-140,154가 반쪽 줄을 버리고 읽은 위치를 파일 끝으로 옮겨, 나머지가 붙어도 그 답을 다시 읽지 않는다' }, () => {
+test('줄이 반만 쓰인 순간에 읽었어도 나머지가 붙으면 그 답의 토큰을 센다', () => {
   const f = save('u-half', [ai('m1', { input_tokens: 100, output_tokens: 10 })]);
   const line = JSON.stringify(ai('m2', { input_tokens: 200, output_tokens: 20 })), cut = Math.floor(line.length / 2);
   appendFileSync(f, line.slice(0, cut));

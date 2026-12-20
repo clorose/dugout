@@ -151,17 +151,17 @@ for (const [name, raw, why] of [
 
 // 서버를 켠 폴더가 홈 안일 때를 만든다 (실제로 duggle은 홈 안의 저장소에서 켠다)
 const inHome = (t, at) => { const old = process.cwd(); process.chdir(at); t.after(() => process.chdir(old)); };
-test('checkCwd: 빈 값은 거절한다', { todo: '불일치 D2: lib/folders.mjs:21이 빈 값을 서버를 켠 폴더로 풀어서 받는다' }, t => {
+test('checkCwd: 빈 값은 거절한다', t => {
   // [L3·Neg] 고르지 않은 것은 폴더가 아니다. 서버를 켠 폴더가 대신 들어가면 안 된다
   inHome(t, join(HOME, '10_Work'));
   assert.throws(() => f.checkCwd(''));
 });
-test('checkCwd: 상대 경로는 거절한다', { todo: '불일치 D2: lib/folders.mjs:21이 상대 경로를 서버를 켠 폴더 기준으로 풀어서 받는다' }, t => {
+test('checkCwd: 상대 경로는 거절한다', t => {
   // [L3·Neg] 화면은 경로를 직접 입력받지 않는다. 서버를 켠 곳에 따라 뜻이 달라지는 경로는 받지 않는다
   inHome(t, join(HOME, '10_Work'));
   assert.throws(() => f.checkCwd('alpha'));
 });
-test('checkCwd: 홈 안에 있어도 홈 밖을 가리키는 링크는 거절한다', { todo: '불일치 D2: lib/folders.mjs:21-22가 realpath로 견주지 않아 홈 밖을 가리키는 링크를 받는다' }, () => {
+test('checkCwd: 홈 안에 있어도 홈 밖을 가리키는 링크는 거절한다', () => {
   // [L3·Neg] ARCHITECTURE: 경로는 realpath로 비교한다
   assert.throws(() => f.checkCwd(join(HOME, 'links', 'escape')), /홈 폴더 안/);
 });

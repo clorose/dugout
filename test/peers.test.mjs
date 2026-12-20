@@ -107,7 +107,7 @@ test('모든 주소로는 열지 않는다', () => {
 });
 
 // pair는 설정 파일만 쓰고 포트를 열지 않는다 (듣는 것은 ui/server.mjs의 watchPeer). 그래서 아래 시험이 실제로 모든 주소에 열지는 않는다
-for (const bind of ['0', '::0', '0:0:0:0:0:0:0:0']) test(`모든 주소를 뜻하는 다른 표기(${bind})로도 열지 않는다`, { todo: '불일치: lib/peers.mjs:49는 문자열 0.0.0.0과 ::만 거절한다. --bind 0은 0.0.0.0으로 풀리고 ::0도 모든 주소다' }, () => {
+for (const bind of ['0', '::0', '0:0:0:0:0:0:0:0']) test(`모든 주소를 뜻하는 다른 표기(${bind})로도 열지 않는다`, () => {
   // [L3·Neg] README: 0.0.0.0으로는 열지 않는다. ARCHITECTURE: 0.0.0.0 거부
   clean();
   assert.throws(() => P.pair({ bind }), /모든 주소/);
@@ -276,7 +276,7 @@ test('짝 코드의 비밀 값이 32자면 받고, 이름이 이름표로 쓸 �
   }
 });
 
-test('짝 코드의 이름이 글이 아니면(숫자) 이름을 버린다', { todo: '불일치: lib/peers.mjs:41의 NAME_RE.test가 숫자를 글로 바꿔 통과시켜 name이 숫자 그대로 나오고, join이 그 숫자를 peers.json에 이름으로 쓴다' }, () => {
+test('짝 코드의 이름이 글이 아니면(숫자) 이름을 버린다', () => {
   // [L2·EP·invalid] [Assumption] 이름표는 글이어야 한다 (세션 id p:<이름>:… 에 들어간다)
   assert.equal(P.decodeCode(codeOf({ u: 'http://100.101.2.3:4748', k: SECRET, n: 7 })).name, null);
 });

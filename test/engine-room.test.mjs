@@ -54,7 +54,7 @@ test('토론 방의 !참가자: 지금 참가자와 먼저 말할 참가자(⭐)
   assert.match((await run(dir, '!참가자')).text, /^지금 참가자: \*\*Claude ⭐, Codex\*\*/);
 });
 
-test('먼저 말하던 참가자가 나가도 남은 참가자 중 먼저 말할 사람에게 ⭐가 붙는다', { todo: '불일치 3: 퇴장이 state.first를 고치지 않아 나간 참가자가 그대로 남고 ⭐가 아무에게도 안 붙는다 (lib/room.mjs:219-225, lib/engine.mjs:211)' }, async () => {
+test('먼저 말하던 참가자가 나가도 남은 참가자 중 먼저 말할 사람에게 ⭐가 붙는다', async () => {
   // [Inv] README "먼저 말할 참가자 (⭐)", "초대한 순서대로 말하고". 먼저 말할 참가자는 늘 지금 참가자 중 하나여야 한다
   const { dir } = open({ seats: SEATS.trio });
   assert.deepEqual(await run(dir, '!내보내기 클로드'), { ack: true });
@@ -327,7 +327,7 @@ test('!코드리뷰: 토론에서 넘겨받아 작업한 AI가 변호하고 나�
   assert.deepEqual(R.loadState(dir).members.map(m => [m.id, m.role.name]), [['claude', '검사'], ['codex', '변호']]);
 });
 
-test('!코드리뷰: 처음부터 작업으로 연 방에서도 그 작업을 한 AI가 변호한다', { todo: '불일치 1: 참가자를 새 ID로 다시 만들어 작업자를 못 찾고 맨 앞 참가자가 변호한다. Codex의 작업을 Claude가 변호한다 (lib/engine.mjs:332-336)' }, async () => {
+test('!코드리뷰: 처음부터 작업으로 연 방에서도 그 작업을 한 AI가 변호한다', async () => {
   // [L1·EP] README "작업 스레드의 `!코드리뷰`는 그 작업을 한 AI가 변호한다" (`!작업 코덱스 할 일` → `!코드리뷰`)
   const k = key(), p = await E.prepareRoom({ key: k, text: '코덱스 환불 버그 고쳐', task: true });
   const { dir } = open({ key: k, task: true, seats: p.seats, cwd: mkdtempSync(join(tmp, 'plain-')) });

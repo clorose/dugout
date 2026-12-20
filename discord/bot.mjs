@@ -378,7 +378,7 @@ async function notifyDone(a) {
   const tail = '-# 이 메시지에 답장하면 그 Orca 채팅으로 보냅니다';
   if (parts.at(-1).length + tail.length + 1 <= 2000) parts[parts.length - 1] += `\n${tail}`; else parts.push(tail);
   const ids = [];
-  for (const content of parts.slice(0, 5)) ids.push((await rest('POST', `/channels/${ch}/messages`, { content, flags: 4, allowed_mentions: { parse: [] } })).id);
+  for (const content of parts) ids.push((await rest('POST', `/channels/${ch}/messages`, { content, flags: 4, allowed_mentions: { parse: [] } })).id);
   remember(ids, a.id);
 }
 // 답에는 코드와 작업 내용이 들어 있어서 기본은 꺼짐이다. 사용자가 !알림 켜기를 쓴 경우에만 Discord로 보낸다. notify.json = { on: true }

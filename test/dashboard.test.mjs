@@ -350,7 +350,7 @@ test('지운 방의 표시는 없애고 목록에 내지 않는다', () => {
   assert.deepEqual(ids(indexedRooms()), ['alive']);
   assert.deepEqual(readdirSync(INDEX), ['alive']);
 });
-test('회색을 단 방은 7일 넘게 조용해도 보관한 방에 남는다', { todo: '불일치 D3: lib/dashboard.mjs:95가 보관한 방의 표시도 7일 뒤에 지워서 보관됨 목록에서 사라진다' }, () => {
+test('회색을 단 방은 7일 넘게 조용해도 보관한 방에 남는다', () => {
   // [L3·Neg] README: 회색은 보관이다 … "보관됨"으로 간다. 직접 단 회색은 뗄 때까지 남는다
   room('kept', { title: '보관해 둔 방', ...solo }, [ask, answer]);
   setTag('kept', 'gray');

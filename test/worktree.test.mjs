@@ -151,7 +151,7 @@ test('만들기: 같은 방 ID로 또 만들면 실패하고 먼저 만든 워�
 });
 
 // [L2·EP] README: 커밋 안 된 변경(새 파일 포함)도 가져간다. 파일 이름이 한글이어도 마찬가지여야 한다
-test('만들기: 한글 이름의 새 파일도 가져간다', { todo: '불일치: lib/worktree.mjs:57이 ls-files --others를 -z 없이 읽어서, git 기본 설정(core.quotePath)에서 한글 이름을 못 찾고 ENOENT로 실패한다' }, () => {
+test('만들기: 한글 이름의 새 파일도 가져간다', () => {
   const shop = repo();
   write(shop, '회의 메모.txt', '할인은 5%\n');
   const wt = makeWorktree(shop, roomId());
@@ -230,7 +230,7 @@ test('순서: diff를 먼저 뽑아도 바뀐 파일 목록은 같고 새 파일
 });
 
 // [L2·EP] README: 바뀐 파일 목록과 함께 알린다. 사용자가 읽는 목록이라 이름이 그대로 보여야 한다
-test('바뀐 파일: 한글 이름을 그대로 알린다', { todo: '불일치: lib/worktree.mjs:77-79가 diff --name-status와 ls-files를 -z 없이 읽어서 한글 이름이 "\\354\\203\\210…" 꼴로 나온다' }, () => {
+test('바뀐 파일: 한글 이름을 그대로 알린다', () => {
   const shop = repo(), wt = makeWorktree(shop, roomId());
   write(wt.path, '할인 정책.md', '# 5%\n');
   assert.deepEqual(changes(wt), [{ status: 'A', file: '할인 정책.md' }]);
@@ -438,7 +438,7 @@ test('머지: 원래 폴더가 브랜치가 아닌 커밋을 보고 있으면 �
 });
 
 // [L2·EP] README: 가져갔던 변경이 그대로 있으면 치워 두고 합친다. 파일 이름이 한글이어도 마찬가지여야 한다
-test('머지: 한글 이름의 가져간 변경도 치워 두고 합친다', { todo: '불일치: lib/worktree.mjs:108이 diff --name-only를 -z 없이 읽어 한글 이름이 겹침으로 안 잡히고, "커밋하지 않은 변경이 있어서 합칠 수 없습니다"로 거절한다' }, () => {
+test('머지: 한글 이름의 가져간 변경도 치워 두고 합친다', () => {
   const shop = repo();
   write(shop, '가격표.txt', '1000원\n'); git(shop, 'add', '-A'); git(shop, 'commit', '-q', '-m', '가격표');
   write(shop, '가격표.txt', '1000원\n2000원\n');

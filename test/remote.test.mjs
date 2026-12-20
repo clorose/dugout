@@ -121,7 +121,7 @@ test('가져온 기록을 두는 폴더는 0700이다. 이미 느슨한 권한�
   assert.equal(mode(join(tmp, 'remote', 'loose-dir')), 0o700);
 });
 
-test('이미 느슨한 권한으로 있던 기록 파일도 가져온 뒤에는 0600이다', { todo: '불일치: lib/remote.mjs:63의 writeFileSync mode는 새로 만들 때만 적용돼 이미 있는 파일의 권한을 0600으로 되돌리지 않는다' }, async () => {
+test('이미 느슨한 권한으로 있던 기록 파일도 가져온 뒤에는 0600이다', async () => {
   // [L3·Neg] ARCHITECTURE: 파일 0600
   const dir = join(tmp, 'remote', 'loose-file'), f = join(dir, 'abc-1.jsonl');
   mkdirSync(dir, { recursive: true }); writeFileSync(f, '옛 기록'); chmodSync(f, 0o644);

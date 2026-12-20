@@ -134,9 +134,6 @@ for (const [name, press, done] of [
   ['목록의 채널 줄', page => page.locator('#dashList .dr[data-id="room-list-03"]'), page => expect(page.locator('#chat')).toBeVisible()],
 ]) {
   test(`5초 갱신: 누르는 중인 버튼이 그대로 눌린다 (${name})`, async ({ page }) => {
-    // 불일치 5: 지금 구현은 갱신마다 목록과 왼쪽 메뉴의 innerHTML을 갈아 끼워서, 누르던 버튼이 사라지고 누름이 버려진다
-    //   (ui/index.html renderDash: #filters·#tagnav 1782~1786, #dashList 1862). 기대값은 문서 기준으로 둔다
-    test.fail(true, '불일치 5: 갱신이 누르는 중인 버튼을 새 요소로 바꿔 누름이 사라진다 (ui/index.html:1782, 1862)');
     await gotoApp(page, app);
     await openProject(page, 'alpha-web');
     const target = press(page);

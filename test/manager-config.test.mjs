@@ -49,7 +49,7 @@ test('파일에 적힌 모르는 모드는 꺼짐으로 읽는다', () => {
     assert.deepEqual([c.mode, c.enabled], ['off', false], `mode: ${JSON.stringify(mode)}`);
   }
 });
-test('글자가 아닌 모드 값(["approve"])은 읽을 때 꺼짐이고, 저장은 거절한다', { todo: '불일치 D3: 배열 ["approve"]가 모드로 통과해 켜짐이 되고 승인 모드로도 동작하지 않는다 (lib/manager.mjs:49,84)' }, () => {
+test('글자가 아닌 모드 값(["approve"])은 읽을 때 꺼짐이고, 저장은 거절한다', () => {
   // [L3·Neg] 승인 모드인 줄 알았는데 승인 없이 보내는 상태가 되면 안 된다
   const c = loadManager(withFile({ mode: ['approve'] }));
   assert.deepEqual([c.mode, c.enabled], ['off', false]);
@@ -117,18 +117,18 @@ test('감독 모델은 Sonnet·Opus·Fable·Haiku·Codex 다섯 가운데 고른
 
 // 불일치 D3: `MANAGER_MODES[x]`·`COMMANDERS[x]`·`ALLOW_OPTIONS[x]`로 검사해서 객체에 원래 있는 이름(constructor 등)이 통과한다
 for (const mode of ['constructor', '__proto__', 'toString']) {
-  test(`모드 "${mode}"는 4단계에 없으니 거절한다`, { todo: '불일치 D3: 4단계 밖의 값(constructor 등)이 켜짐으로 저장된다 (lib/manager.mjs:84)' }, () => {
+  test(`모드 "${mode}"는 4단계에 없으니 거절한다`, () => {
     // [L3·Neg] README "꺼짐 · 승인 · 반오토 · 풀오토 4단계"
     const root = fresh();
     assert.throws(() => saveManager({ mode }, root), /모르는 감독 모드/);
     assert.equal(loadManager(root).enabled, false, '감독이 켜지지 않는다');
   });
 }
-test('감독 모델 "constructor"는 고를 수 없으니 거절한다', { todo: '불일치 D3: 고를 수 없는 감독 이름(constructor 등)이 저장된다 (lib/manager.mjs:93)' }, () => {
+test('감독 모델 "constructor"는 고를 수 없으니 거절한다', () => {
   // [L3·Neg]
   assert.throws(() => saveManager({ by: 'constructor' }, fresh()), /모르는 감독입니다/);
 });
-test('허용 권한에 "constructor"·"toString"은 남지 않는다', { todo: '불일치 D3: commit·merge가 아닌 이름(constructor 등)이 허용 권한에 남는다 (lib/manager.mjs:96)' }, () => {
+test('허용 권한에 "constructor"·"toString"은 남지 않는다', () => {
   // [L3·Neg] ARCHITECTURE "허용 권한(commit, merge)"
   assert.deepEqual(saveManager({ allow: ['constructor', 'toString', 'merge'] }, fresh()).allow, ['merge']);
 });

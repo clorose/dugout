@@ -399,7 +399,7 @@ test('작업 방 만들기: 방을 못 만들면 만들던 워크트리와 브�
   assert.equal(git(src, 'worktree', 'list').split('\n').length, 1);
 });
 
-test('작업 방 만들기: 작업 폴더가 없으면 작업 폴더가 있어야 한다고 알린다', { todo: '불일치 4: openRoom이 작업 폴더를 확인하지 않아 "Cannot read properties of null (reading \'startsWith\')"가 그대로 나간다 (lib/engine.mjs:176)' }, () => {
+test('작업 방 만들기: 작업 폴더가 없으면 작업 폴더가 있어야 한다고 알린다', () => {
   // [L2·EP·invalid] README "1:1 작업은 작업 폴더가 있어야 한다"
   assert.throws(() => E.openRoom({ key: key(), cwd: null, task: true, seats: [{ cli: 'claude', model: null }], title: '폴더 없는 작업' }), says(/작업 폴더/));
 });

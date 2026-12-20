@@ -224,7 +224,7 @@ test('아직 시킨 적 없는 기록은 쉬는 중이고, 없는 파일은 상�
 });
 
 // [L2·BV] README: Codex는 대화 기록으로 상태(일하는 중·끝남)를 읽는다 → 시작한 뒤 출력이 많이 쌓인 긴 작업도, 끝났다는 기록이 없으면 일하는 중이어야 한다
-test('시작한 뒤 기록이 많이 쌓인 긴 작업도 끝나기 전에는 일하는 중이다', { todo: '불일치 1: lib/codex-sessions.mjs:95-101이 끝 256KB에서만 task_started를 찾아, 시작 뒤 기록이 256KB를 넘으면 쉬는 중으로 읽는다' }, () => {
+test('시작한 뒤 기록이 많이 쌓인 긴 작업도 끝나기 전에는 일하는 중이다', () => {
   const proj = project('status-long');
   const output = { type: 'response_item', timestamp: T(5), payload: { type: 'function_call_output', output: '테스트 로그 '.repeat(1500) } }; // 한 줄 약 25KB
   const f = writeRollout('rollout-status-long.jsonl', [meta(proj), event('task_started', 2), user('전체 테스트 돌려줘', 2), ...Array(16).fill(output)]); // 시작 뒤 약 400KB

@@ -143,7 +143,7 @@ test('색 태그를 다는 것은 표시일 뿐이라 저절로 보관된 대화
   const x = markArchive({ id: 'old' }, { wait: true, at: now - 5 * DAY }, loadTags(), now);
   assert.deepEqual([x.tag, x.archived], ['blue', 'auto']);
 });
-test('회색을 다른 색으로 바꿔 보관을 풀어도 그때부터 2일을 다시 센다', { todo: '불일치 D4: lib/tags.mjs:34가 색을 뗄 때(null)만 푼 시각을 적어, 회색→다른 색은 곧바로 다시 보관된다' }, () => {
+test('회색을 다른 색으로 바꿔 보관을 풀어도 그때부터 2일을 다시 센다', () => {
   // [Seq] README: 직접 단 회색은 뗄 때까지 남는다 / 보관을 풀면 그때부터 2일을 다시 센다
   setTag('r2', 'gray', now);
   setTag('r2', 'blue', now);

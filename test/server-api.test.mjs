@@ -225,7 +225,7 @@ test('지난 대화 목록은 달라는 만큼만 주고, 많이 달라고 해�
   assert.ok((await n('?project=app&limit=5')).sessions.every(s => s.project === 'app'));
   assert.deepEqual([(await n('?project=no-such-project')).sessions, (await n('?project=no-such-project')).total], [[], 0]);
 });
-test('지난 대화 목록에 음수 limit을 줘도 상한을 넘겨 주지 않는다', { skip: noSqlite, timeout: 20000, todo: '불일치: limit=-1이 그대로 넘어가 SQLite에서 제한 없음이 된다 (ui/server.mjs:296)' }, async () => {
+test('지난 대화 목록에 음수 limit을 줘도 상한을 넘겨 주지 않는다', { skip: noSqlite, timeout: 20000 }, async () => {
   const capped = (await get('/api/archive?limit=5000')).json.sessions.length;
   for (const qs of ['?limit=-1', '?limit=-1000']) assert.ok((await get('/api/archive' + qs)).json.sessions.length <= capped, qs);
 });
@@ -302,7 +302,7 @@ test('홈 밖이거나 없는 폴더는 작업 폴더로 받지 않고 아무것
   });
 });
 // [L3·Neg] ARCHITECTURE 공통 설계 규칙: 경로는 realpath로 비교한다. 홈 안의 링크가 홈 밖을 가리키면 홈 밖이다
-test('홈 안에 있어도 홈 밖을 가리키는 링크는 작업 폴더로 받지 않는다', { timeout: 15000, todo: '불일치: checkCwd가 링크를 따라가지 않고 글자로만 비교한다 (lib/folders.mjs:21-22)' }, async () => {
+test('홈 안에 있어도 홈 밖을 가리키는 링크는 작업 폴더로 받지 않는다', { timeout: 15000 }, async () => {
   const res = await get(`/api/folders/children?path=${q('~/link-out')}`);
   assert.equal(res.status, 400);
   assert.ok(!JSON.stringify(res.json).includes('private-notes'));

@@ -140,7 +140,7 @@ T('다른 까닭으로 실패하면 보내지 못했다고 알린다', async () 
   await assert.rejects(termKey(TERMINAL, 'Enter'), /^Error: Terminal에 보내지 못했습니다\.$/);
 });
 // [L3·Neg] [Assumption] 문서에는 없는 기대값이다. 실패한 까닭은 osascript가 알려 준 것으로 가려야 한다. 보내려던 글에 "허용" 같은 낱말이 들어 있다고 권한 문제로 알리면 안 된다
-T('보내려던 글에 "허용"이 들어 있어도 다른 까닭의 실패를 권한 문제로 알리지 않는다', { todo: '불일치 6: lib/macterm.mjs:102가 오류 글 전체(명령줄에 실린 보낼 글 포함)에서 낱말을 찾아, 글에 "허용"·"not allowed"·"-1743"이 있으면 어떤 실패든 권한 문제로 알린다' }, async () => {
+T('보내려던 글에 "허용"이 들어 있어도 다른 까닭의 실패를 권한 문제로 알리지 않는다', async () => {
   reset({ osaFail: 'execution error: iTerm2 got an error: Connection is invalid. (-609)\n' });
   await assert.rejects(termSend(ITERM, '외부 접속을 허용해줘'), /iTerm2에 보내지 못했습니다/);
 });

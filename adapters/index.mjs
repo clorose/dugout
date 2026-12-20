@@ -11,7 +11,7 @@ export const adapters = { claude, codex, glm, agy, opencode, cursor };
 export const BASE = ['claude', 'codex'];
 
 export function getAdapter(name) {
-  const a = adapters[name];
+  const a = typeof name === 'string' && Object.hasOwn(adapters, name) ? adapters[name] : null;
   if (!a) throw new Error(`알 수 없는 참가자 "${name}". 사용 가능: ${Object.keys(adapters).join(', ')}`);
   return a;
 }

@@ -1772,18 +1772,28 @@ $('#srvAskX').onclick = () => askSrv(false, true);
 const syncSrv = () => {
   const has = !!srvNow?.text?.trim(); $('#srvAsk').textContent = has ? '이 로그로 AI에게 시키기' : 'AI에게 시키기'; $('#srvWithBox').hidden = !has;
   $('#srvSend').disabled = srvBusy || !$('#srvTo').value || !$('#srvIn').value.trim(); };
-let dragging = false, lastProjHtml = '';
+let dragging = false, lastProjHtml = '', lastFiltersHtml = '', lastTagHtml = '', lastDashHtml = '', pressing = false, pendingDash = false;
+const releasePress = () => { if (!pressing) return; pressing = false; if (pendingDash) { pendingDash = false; setTimeout(() => { if (!pressing) renderDash(); }, 0); } };
+addEventListener('pointerdown', e => { if (e.target.closest('#side, #dashList')) pressing = true; }, true);
+addEventListener('pointerup', releasePress, true);
+addEventListener('pointercancel', releasePress, true);
+addEventListener('blur', releasePress);
 // 왼쪽 순서는 사용자가 정한 자리 그대로다 (lib/projects.mjs). 새 답은 자리가 아니라 배지로 알린다
 const navOrder = d => { const o = d.order ?? [], names = projectsOf(d).map(([p]) => p); return [...o, ...names.filter(p => !o.includes(p))]; };
 function renderNav() {
   const d = DASHDATA; if (!d) return;
+  if (pressing) { pendingDash = true; return; }
   // 다시 그려도 키보드로 고른 줄을 놓치지 않게 한다
   const ae = document.activeElement?.closest?.('#side .fl'), back = ae && ['f', 'p'].map(k => ae.dataset[k] != null && `#side [data-${k}="${CSS.escape(ae.dataset[k])}"]`).find(Boolean);
-  $('#filters').innerHTML = FILTERS.map(([k, t]) => { const c = k === 'hq' ? (d.hq ?? []).filter(r => r.talks.some(needs)).length : k === 'trash' ? TRASH.items.length : k === 'archive' ? ARCH.projects.reduce((a, p) => a + Number(p.n), 0) : k === 'debates' ? DEBATES.total : listOf(d, k).length;
+  const fHtml = FILTERS.map(([k, t]) => { const c = k === 'hq' ? (d.hq ?? []).filter(r => r.talks.some(needs)).length : k === 'trash' ? TRASH.items.length : k === 'archive' ? ARCH.projects.reduce((a, p) => a + Number(p.n), 0) : k === 'debates' ? DEBATES.total : listOf(d, k).length;
     return `${k === 'servers' ? '<div class="nav-sep"></div>' : ''}<button type="button" class="fl ${c ? '' : 'zero'} ${k === 'waiting' && c ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}>${markOf(k, c)}<span class="tx">${t}</span><span class="c">${c}</span></button>`; }).join('');
+  if (fHtml !== lastFiltersHtml) { $('#filters').innerHTML = lastFiltersHtml = fHtml; }
   // 태그 칸: 맥 Finder처럼 색을 누르면 그 색을 단 대화만 모은다. 회색(보관)은 위의 "보관됨"이다
-  if (!(renaming && $('#tagnav input.rn'))) $('#tagnav').innerHTML = TAGS.filter(([c]) => c !== 'gray').map(([c]) => [c, tagWord(c)]).map(([c, w]) => { if (renaming === c) return renameRow(c, w); const k = `tag-${c}`, n = listOf(d, k).length;
-    return `<button type="button" class="fl ${n ? '' : 'zero'}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}><span class="tg tgd ${c}"></span><span class="tx">${w}</span><span class="c">${n}</span></button>`; }).join('');
+  if (!(renaming && $('#tagnav input.rn'))) {
+    const tHtml = TAGS.filter(([c]) => c !== 'gray').map(([c]) => [c, tagWord(c)]).map(([c, w]) => { if (renaming === c) return renameRow(c, w); const k = `tag-${c}`, n = listOf(d, k).length;
+      return `<button type="button" class="fl ${n ? '' : 'zero'}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}><span class="tg tgd ${c}"></span><span class="tx">${w}</span><span class="c">${n}</span></button>`; }).join('');
+    if (tHtml !== lastTagHtml) { $('#tagnav').innerHTML = lastTagHtml = tHtml; }
+  }
   if (!dragging) { // 끄는 동안 다시 그리면 잡고 있던 줄이 사라진다
     const n = new Map(projectsOf(d)), up = new Set((d.servers ?? []).map(s => s.project)), show = navOrder(d);
     const row = p => `<button type="button" class="fl ${n.has(p) ? '' : 'zero'}" data-p="${esc(p)}" ${PROJECT === p && !searchQ ? 'aria-current="true"' : ''}><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${up.has(p) ? `<span class="up" role="img" aria-label="서버가 켜져 있음" title="서버가 켜져 있음">${ICON.plug(true)}</span>` : ''}${badge(n.get(p))}<span class="pnew" role="button" tabindex="0" data-newp="${esc(p)}" aria-label="${esc(p)} 새 채팅" title="${esc(p)} 새 채팅"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>`;
@@ -1817,9 +1827,10 @@ function setHead(title, n, sub = '') { $('#listTitle').textContent = title; $('#
 const moreBtn = l => l.length > shown ? `<button type="button" class="btn ghost sm dmore" data-morerows>${l.length - shown}개 더 보기</button>` : '';
 function renderDash() {
   const d = DASHDATA; if (!d) return;
+  if (pressing) { pendingDash = true; return; }
   renderNav();
   document.body.toggleAttribute('data-hq', inHq());
-  if (inHq()) { $('#dashList').innerHTML = ''; return renderHq(); }
+  if (inHq()) { if (lastDashHtml) { $('#dashList').innerHTML = lastDashHtml = ''; } return renderHq(); }
   if (searchQ) return;
   // 버튼을 누르는 중이거나 오류를 보여 주는 동안은 다시 그리지 않는다 (5초마다 새로 받아도 그 줄이 사라지지 않게)
   if ($('#dashList .armed, #dashList .aerr:not(:empty), #dashList .acts button:disabled, #dashList [data-rowsrv]:disabled')) return;
@@ -1859,8 +1870,11 @@ function renderDash() {
   const armed = list.querySelector('[data-archdel].armed'); if (armed && FILTER === 'archive') return; // 지우기를 확인하는 동안에는 다시 그리지 않는다
   if (FILTER === 'archive' && !PROJECT && !searchQ) html = archBar() + (html || `<div class="dempty"><div class="ico">${ICON.chat}</div><b>${empty[0]}</b>${empty[1]}</div>`);
   if (FILTER === 'trash' && !PROJECT && !searchQ) html = trashBar() + (html || `<div class="dempty"><div class="ico">${ICON.trash}</div><b>${empty[0]}</b>${empty[1]}</div>`);
-  list.innerHTML = html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>${empty[0]}</b>${empty[1]}</div>`;
-  $('#dashBody').scrollTop = top;
+  const out = html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>${empty[0]}</b>${empty[1]}</div>`;
+  if (out !== lastDashHtml) {
+    list.innerHTML = lastDashHtml = out;
+    $('#dashBody').scrollTop = top;
+  }
 }
 function pickFilter(f, p = null) {
   FILTER = p ? null : f; PROJECT = p; picked = true; shown = PAGE;

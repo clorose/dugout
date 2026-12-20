@@ -94,7 +94,7 @@ T('opencode라도 GLM 모델이 인자에 보이면 GLM이다', () => {
 });
 
 // [L3·Neg] ARCHITECTURE "tmux 칸에서 AI CLI 찾기": 편집기로 claude라는 파일을 연 칸은 AI 칸이 아니다 (답장하면 편집기에 붙여 넣기+Enter가 들어간다)
-test('편집기·셸 명령의 인자가 AI 이름이어도 AI 칸으로 잡지 않는다', { todo: '불일치 3: lib/tmux.mjs:33-36이 둘째 인자도 CLI 이름으로 봐서 `vim claude`가 claude로 잡힌다' }, () => {
+test('편집기·셸 명령의 인자가 AI 이름이어도 AI 칸으로 잡지 않는다', () => {
   for (const args of ['vim claude', 'cat codex', 'less /tmp/notes/opencode']) assert.equal(agentOf(args), null, `agentOf(${JSON.stringify(args)})`);
 });
 

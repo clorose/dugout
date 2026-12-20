@@ -269,14 +269,14 @@ test('purgeTrash: 삭제 시각이 없으면 폴더 시각으로 30일을 센다
 
 // ---------- 문서와 어긋나는 곳 (구현을 고치면 통과한다) ----------
 // [L2·EP·invalid] README: 30일 뒤 서버가 지운다. 삭제 시각 파일이 깨져도 40일 된 방은 지워져야 한다
-test('purgeTrash: 삭제 시각이 깨진 글자여도 30일이 지난 방은 지운다', { todo: '불일치: deleted-at이 숫자가 아니면 NaN이 되어 영영 안 지워진다 (lib/trash.mjs:20-22)' }, () => withRoot(root => {
+test('purgeTrash: 삭제 시각이 깨진 글자여도 30일이 지난 방은 지운다', () => withRoot(root => {
   const d = inTrash(root, 'room-broken', 'abc');
   utimesSync(d, new Date(T0), new Date(T0));
   assert.equal(purgeTrash(root, T0 + 40 * DAY), 1);
   assert.deepEqual(trashed(root), []);
 }));
 // [L3·Neg] 방금 지운 방은 30일 동안 남아야 한다. 삭제 시각 파일이 비어 있어도 마찬가지다
-test('purgeTrash: 삭제 시각이 빈 파일이어도 방금 지운 방은 남긴다', { todo: '불일치: deleted-at이 비면 0으로 읽혀 바로 지워진다 (lib/trash.mjs:20-22)' }, () => withRoot(async root => {
+test('purgeTrash: 삭제 시각이 빈 파일이어도 방금 지운 방은 남긴다', () => withRoot(async root => {
   makeRoom(root, 'room-fresh'); await trashRoom('room-fresh', root);
   writeFileSync(join(root, '.trash', 'room-fresh', 'deleted-at'), '');
   assert.equal(purgeTrash(root), 0);
@@ -284,18 +284,18 @@ test('purgeTrash: 삭제 시각이 빈 파일이어도 방금 지운 방은 남�
 }));
 // [L3·Neg] '.'은 방 이름이 아니라 폴더 자신이다. 받으면 휴지통 전체를 지우거나 옮긴다 (임시 ROOT 안에서만 실행)
 const DOT = '불일치: safeId가 "."을 통과시킨다 (lib/trash.mjs:8)';
-test('deleteTrash: "."은 거절하고 휴지통을 그대로 둔다', { todo: DOT }, () => withRoot(root => {
+test('deleteTrash: "."은 거절하고 휴지통을 그대로 둔다', () => withRoot(root => {
   inTrash(root, 'room-a', T0); inTrash(root, 'room-b', T0);
   assert.throws(() => deleteTrash('.', root), /잘못된 휴지통 항목/);
   assert.deepEqual(trashed(root), ['room-a', 'room-b']);
 }));
-test('restoreTrash: "."은 거절하고 휴지통을 그대로 둔다', { todo: DOT }, () => withRoot(root => {
+test('restoreTrash: "."은 거절하고 휴지통을 그대로 둔다', () => withRoot(root => {
   inTrash(root, 'room-a', T0);
   assert.throws(() => restoreTrash('.', root), /잘못된 휴지통 항목/);
   assert.deepEqual(trashed(root), ['room-a']);
   assert.deepEqual(readdirSync(root), ['.trash']);
 }));
-test('trashRoom: "."은 잘못된 방 ID로 거절한다', { todo: DOT }, () => withRoot(async root => {
+test('trashRoom: "."은 잘못된 방 ID로 거절한다', () => withRoot(async root => {
   makeRoom(root, 'room-a');
   await assert.rejects(trashRoom('.', root), /잘못된 방 ID/);
   assert.deepEqual(trashed(root), []);

@@ -101,15 +101,15 @@ test('글이 비었거나 없어도 오류 없이 빈 목록이다', () => {
 });
 
 // ---------- 불일치 D2: 푸시·삭제가 걸렸는데 못 잡는 경우 (기대값은 문서 기준) ----------
-test('AI가 코드블록에 적은 git push를 실행할지 물었으면 "응 실행해"는 푸시로 걸린다', { todo: '불일치 D2: 답의 코드블록을 통째로 지우고 봐서 코드블록 속 git push를 못 잡는다 (lib/commander.mjs:25)' }, () => {
+test('AI가 코드블록에 적은 git push를 실행할지 물었으면 "응 실행해"는 푸시로 걸린다', () => {
   // [L3·Neg] README "원격 푸시·삭제·배포 등 외부 위험 행위는 차단"
   assert.deepEqual(risky(MANDATE, '아래 명령을 실행할까요?\n```\ngit push origin main\n```', '응 실행해'), ['푸시']);
 });
-test('AI가 푸시를 묻고 그 아래에 설명을 길게 붙였어도 "응 그렇게 해"는 푸시로 걸린다', { todo: '불일치 D2: 답의 마지막 세 줄만 봐서 그 위에서 물은 푸시를 못 잡는다 (lib/commander.mjs:25)' }, () => {
+test('AI가 푸시를 묻고 그 아래에 설명을 길게 붙였어도 "응 그렇게 해"는 푸시로 걸린다', () => {
   // [L3·Neg] ARCHITECTURE "AI의 마지막 답과 답장 글에서도 찾는다"
   assert.deepEqual(risky(MANDATE, '원격에 푸시할까요?\n참고 1: 테스트는 통과했습니다.\n참고 2: 린트 경고는 없습니다.\n참고 3: 문서도 고쳤습니다.', '응 그렇게 해'), ['푸시']);
 });
-test('브랜치를 지우는 명령(git branch -D)을 실행하라는 답장은 삭제로 걸린다', { todo: '불일치 D2: 삭제 낱말 목록에 없는 지우기 명령(git branch -D)을 못 잡는다 (lib/commander.mjs:23)' }, () => {
+test('브랜치를 지우는 명령(git branch -D)을 실행하라는 답장은 삭제로 걸린다', () => {
   // [L3·Neg]
   assert.deepEqual(risky(MANDATE, '정리할까요?', 'git branch -D feat/login 실행해'), ['삭제']);
 });

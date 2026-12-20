@@ -434,7 +434,7 @@ add('알림 DM에는 마지막 답 전문이 실린다 (1만 2천 자)', async t
   const all = w.dms().map(m => m.content).join('\n');
   assert.ok(all.includes('줄 0001') && all.includes('줄 0600 가나다라마바사아자차'), '첫 줄부터 마지막 줄까지');
   assert.match(all, /이 메시지에 답장하면/);
-}, { todo: '불일치 3: discord/bot.mjs:381 이 알림 DM을 5조각에서 자른다 (답 뒷부분과 답장 안내가 안 간다)' });
+});
 
 // ----- 주인만 -----
 add('주인이 아닌 사람의 메시지·DM, 웹훅 메시지, 시스템 메시지에는 아무것도 하지 않는다', async t => {

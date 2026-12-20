@@ -293,7 +293,7 @@ async function handle(req, res) {
   if (p === '/api/archive' || p.startsWith('/api/archive/')) {
     try {
       const q = url.searchParams;
-      if (req.method === 'GET' && p === '/api/archive') return json(res, 200, await listArchive({ project: q.get('project') || null, limit: Math.min(1000, Number(q.get('limit')) || 50) }));
+      if (req.method === 'GET' && p === '/api/archive') { const n = Number(q.get('limit')); return json(res, 200, await listArchive({ project: q.get('project') || null, limit: Math.min(1000, Number.isFinite(n) && n > 0 ? Math.floor(n) : 50) })); }
       if (req.method === 'GET' && p === '/api/archive/turns') { const t = await archivedTurns(q.get('id') ?? '', Number(q.get('before')) || null); return t ? json(res, 200, t) : json(res, 404, { error: '그 대화를 찾지 못했습니다. 지웠을 수 있습니다.' }); }
       const b = req.method === 'POST' ? await readBody(req) : null;
       if (b && p === '/api/archive') { await setArchive({ on: b.on, ...(typeof b.db === 'string' && { db: b.db }) }); syncArchive(); return json(res, 200, await listArchive()); }

@@ -4,9 +4,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 
+const codexDir = () => process.env.DUGOUT_CODEX_DIR || join(homedir(), '.codex');
+
 // 응답에 모델 이름이 없어서, 지정하지 않았으면 Codex 설정 파일의 기본 모델을 쓴다
 function configModel() {
-  try { return readFileSync(join(homedir(), '.codex', 'config.toml'), 'utf8').match(/^model\s*=\s*"([^"]+)"/m)?.[1] ?? null; } catch { return null; }
+  try { return readFileSync(join(codexDir(), 'config.toml'), 'utf8').match(/^model\s*=\s*"([^"]+)"/m)?.[1] ?? null; } catch { return null; }
 }
 
 export default {
@@ -16,7 +18,7 @@ export default {
   // Codex가 받아 둔 모델 목록 중 화면에 보이는 것만
   async models() {
     try {
-      const d = JSON.parse(readFileSync(join(homedir(), '.codex', 'models_cache.json'), 'utf8'));
+      const d = JSON.parse(readFileSync(join(codexDir(), 'models_cache.json'), 'utf8'));
       return (d.models ?? d).filter(m => m.visibility === 'list').map(m => ({ id: m.slug, name: m.display_name ?? m.slug }));
     } catch { return []; }
   },
