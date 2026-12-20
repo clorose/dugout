@@ -2,42 +2,44 @@
 
 # duggle
 
-여러 프로젝트의 코딩 AI(Claude Code, Codex, Antigravity, OpenCode 등)를 한 화면에서 관리하고, 바로 답장하고, 지시하는 도구다.
+**English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
-- **허들(Huddle)**: 답을 기다리는 대화, 머지 대기 작업, 일하는 중인 세션, 켜진 개발 서버를 프로젝트별로 한눈에 본다.
-- **한 번에 지시 & 자율 감독**: 하단 지시 바에서 여러 프로젝트에 한 번에 지시하고, 감독 모드(`꺼짐 · 승인 · 반자동 · 자동`)로 반복 답장을 맡긴다.
-- **멀티 AI 토론 & 1:1 작업**: 여러 AI를 붙여 의장 진행·역할 분담으로 토론시키고, 작업은 git 워크트리에서 안전하게 수정한 뒤 머지한다.
-- **어디서나 접속**: 웹 UI(`localhost:4747`), Tailscale 원격 접속, Discord 봇을 지원한다.
+A unified workspace to monitor, reply to, and direct coding AI agents (Claude Code, Codex, Antigravity, OpenCode, etc.) across multiple projects from one screen.
 
-<img src="docs/screenshots/huddle.png" alt="허들 화면" width="100%">
+- **Huddle**: See every project's pending replies, merge-ready worktrees, active sessions, and running dev servers at a glance.
+- **Batch Dispatch & Autonomous Manager**: Send instructions to multiple projects at once from the fixed bottom bar, and optionally delegate follow-up replies via 4 manager modes (`Off · Approve · Semi-Auto · Auto`).
+- **Multi-AI Debates & 1:1 Tasks**: Run structured debates with a Chair and roles, or isolate 1:1 coding tasks in git worktrees before merging safely.
+- **Access Anywhere**: Web UI (`localhost:4747`), Tailscale remote access, and a personal Discord bot.
 
-## 빠른 시작
+<img src="docs/screenshots/huddle.png" alt="Huddle screen" width="100%">
 
-macOS 또는 Linux(WSL 포함)에 **Node 20 이상**이 필요하다. 사용할 AI CLI는 미리 설치하고 로그인해 둔다(토론 기본 참가자는 `claude`, `codex`이며, 자동 분류·브리핑은 `claude`를 사용한다).
+## Quick Start
+
+Requires **Node 20+** on macOS or Linux (including WSL). Install and sign in to the AI CLIs you plan to use (`claude` and `codex` are the default debate participants; `claude` is also used for auto-routing and briefings).
 
 ```bash
-npm i -g duggle      # duggle, duggle-ui, duggle-discord 명령 설치
-duggle               # 백그라운드 서버 실행 후 http://localhost:4747 열기
+npm i -g duggle      # installs duggle, duggle-ui, duggle-discord
+duggle               # starts the background server and opens http://localhost:4747
 ```
 
-- 업데이트: `npm update -g duggle`
-- 포그라운드 로그 확인: `duggle-ui` (백그라운드 로그는 `~/.duggle/ui.log`)
-- 데이터 경로: `~/.duggle/` (기존 `~/.dugout/`만 있으면 그대로 사용, 변경은 `DUGGLE_ROOT=경로`)
-- 보안 기본값: 로그인이 없으므로 기본은 `localhost`에만 바인딩한다. 외부 접속은 [다른 기기에서 쓰기](#다른-기기에서-쓰기) 참고.
+- Update: `npm update -g duggle`
+- Foreground logs: `duggle-ui` (background logs live at `~/.duggle/ui.log`)
+- Data directory: `~/.duggle/` (automatically reuses legacy `~/.dugout/` if present; override with `DUGGLE_ROOT=path`)
+- Security default: Because there is no login, the server binds only to `localhost`. For remote access, see [Use from Other Devices](#use-from-other-devices).
 
 <details>
-<summary>선택 연동 도구 및 소스에서 설치</summary>
+<summary>Optional integrations & installing from source</summary>
 
-| 프로그램 | 연동 기능 |
+| Tool | What it enables |
 | --- | --- |
-| tmux | tmux 안에서 실행한 AI 세션 표시 및 답장 |
-| Orca | Orca 채팅·터미널 세션 표시 및 답장 (`DUGOUT_ORCA=경로`로 위치 지정 가능) |
-| Tailscale | 폰이나 다른 컴퓨터에서 안전하게 웹 화면 접속 |
-| Discord 봇 | Discord에서 토론·작업 지시 및 알림 수신 |
-| `lsof` | 프로젝트별 실행 중인 개발 서버 감지 |
+| tmux | View and reply to AI sessions running inside tmux panes |
+| Orca | View and reply to Orca chat & terminal sessions (override path with `DUGOUT_ORCA`) |
+| Tailscale | Safely open the web UI from your phone or another computer |
+| Discord bot | Start debates, assign tasks, and receive DM briefings/alerts in Discord |
+| `lsof` | Detect running dev servers per repository |
 
-- Windows에서는 WSL 안에서 실행한다.
-- `node-pty`는 macOS·Linux(x64, arm64) 사전 빌드를 사용하며, 그 외 환경에서는 C++ 빌드 도구(`build-essential`, `python3`)가 필요하다.
+- On Windows, run inside WSL.
+- `node-pty` ships prebuilt binaries for macOS and Linux (x64, arm64); other platforms require C++ build tools (`build-essential`, `python3`).
 
 ```bash
 git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && pnpm add -g "link:$PWD"
@@ -45,293 +47,164 @@ git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && 
 
 </details>
 
-## 웹 화면
+## Web UI
 
-### 허들 (⌘K)
+### Huddle (`⌘K`)
 
-앱을 열면 가장 먼저 나오는 메인 화면이다. 일반 목록 화면(사이드바 · 목록 · 대화 3칸)과 달리, 허들은 **프로젝트 현황과 지시에 집중한 2단 + 하단 고정 지시 바** 구조다.
+The landing screen. Unlike standard list views (3 columns: sidebar · list · conversation), Huddle uses a **2-column layout + full-width fixed command bar** focused on project status and action:
 
-- **좌측 — 프로젝트 현황**: 프로젝트마다 번호를 붙이고, 물어봄·입력 대기·머지 대기·일하는 중·켜진 서버 포트를 보여 준다. 필터와 검색으로 바로 좁힐 수 있고, 줄을 누르면 해당 대화가 열린다.
-- **우측 — 자율 감독 패널**: 감독 모드를 원클릭으로 바꾸고, 승인 대기 초안과 감독 처리 기록을 확인한다.
-- **하단 — 고정 지시 바**: 화면 맨 아래에 항상 고정되어 있어, 어느 프로젝트에든 즉시 지시를 보낼 수 있다.
+- **Left — Project Status**: Numbered projects showing questions, waiting replies, merge-ready worktrees, active runs, and server ports, with instant filter/search.
+- **Right — Autonomous Manager**: One-click mode switch (`Off · Approve · Semi-Auto · Auto`), pending approval drafts, and collapsible activity logs.
+- **Bottom — Fixed Command Bar**: Always anchored at the bottom so you can dispatch instructions to any project immediately.
 
-### 여러 프로젝트에 한 번에 지시
+### Batch Dispatch
 
-허들 하단 지시 바에 프로젝트 번호를 붙여 여러 지시를 한 번에 보낸다.
+Type numbered instructions into the bottom bar to address multiple projects at once:
 
 ```
-1/ 커밋해
-3/ 테스트 돌려
+1/ commit the fix
+3/ run the test suite
 ```
 
-- 줄 맨 앞이나 공백 뒤의 `번호/`(`1/ 커밋해 3/ 테스트 돌려` 포함)로 대상을 나눈다. `2/3` 같은 분수는 번호로 오인하지 않는다.
-- 확인 화면에서 대상 대화를 확인하고 `[보내기]`를 누르면 해당 프로젝트의 열린 세션이나 진행 중인 작업 방으로 전달된다. 없으면 새 작업 방(git 저장소면 워크트리)을 열고, 일하는 중이면 대기열에 넣는다.
-- 번호 없이 맨 위에 적은 말은 Claude Haiku가 대화 제목과 마지막 답을 읽고 대상을 고르며, 고른 근거를 함께 보여 준다. 애매하면 후보를 묻고, "다음부터 이 말이면 이 프로젝트"를 켜면 `~/.duggle/aliases.json`에 별칭으로 저장된다.
-- `"머지해"`는 머지 대기 작업이 있으면 duggle이 직접 머지한다.
-- 입력칸 아래에서 전송 방식을 고른다. `[쓴 말 그대로]`는 원문을 그대로 보내고, 모델(`Sonnet`, `Opus`, `Fable`, `Haiku`, `Codex`)을 고르면 각 대화와 작업 폴더를 읽고 답장을 작성·다듬어 보낸다. 단, AI가 지은 답에 커밋·머지·푸시·삭제·배포·결제·권한 변경이 포함되면 바로 보내지 않고 추천 답장만 보여 준다(`Codex` 선택 시 대화 내용이 OpenAI로 전송된다).
+- Splits targets by `number/` at the start of a line or after whitespace (including inline `1/ commit 3/ run tests`). Fractions like `2/3` are never mistaken for project numbers.
+- Review target rooms/sessions before clicking **Send**. Messages route to the project's active session or open task room (opening a new git worktree task room if none exists, or queueing if busy).
+- Unnumbered instructions placed at the top are routed by Claude Haiku using conversation context, with reasons shown before sending. Ambiguous names can be saved as aliases (`~/.duggle/aliases.json`).
+- Saying `"merge"` merges a merge-ready worktree directly.
+- Choose **Send as written** or pick a manager model (`Sonnet`, `Opus`, `Fable`, `Haiku`, `Codex`) to draft/polish replies using repo context. Risky generated replies (commit, merge, push, delete, deploy, billing, permissions) are always held for confirmation.
 
-### 자율 감독
+### Autonomous Manager
 
-허들 우측 감독 칸에서 AI가 대신 답장을 이어 가게 할 수 있다. 기본값은 **꺼짐**이다.
+Enable automated follow-up in the right Huddle panel. **Off by default.**
 
-| 모드 | 동작 |
+| Mode | Behavior |
 | --- | --- |
-| 꺼짐 | 자동 개입하지 않는다 |
-| 승인 | 답장 초안만 올리고, 사용자가 승인해야 보낸다 |
-| 반자동 | 일반 진행은 바로 보내고, 의사결정이나 위험한 작업만 승인을 받는다 |
-| 자동 | 할 일이 끝날 때까지 자율 진행하며 커밋·로컬 머지까지 처리한다. 푸시·삭제·배포는 차단한다 |
+| Off | No automatic calls |
+| Approve | Drafts replies only; waits for your approval before sending |
+| Semi-Auto | Sends routine follow-ups automatically; asks approval for decisions & risky actions |
+| Auto | Runs autonomously until done, including commits & local merges; always blocks push, delete, deploy, billing, and secrets |
 
-사용자 개입 없이 연속으로 보낼 수 있는 횟수는 기본 3회(1~20회 설정 가능)이며, 한도에 닿으면 멈추고 진행 상황을 보고한다. 설정은 `~/.duggle/manager.json`에 저장된다.
+Default consecutive auto-turn limit is 3 (configurable 1–20). Settings are stored in `~/.duggle/manager.json` (`0600`).
 
-### 브리핑
+### Briefing
 
-허들의 `[브리핑]`을 누르면 Claude Haiku가 입력 대기 대화(보관 제외)와 안 읽은 토론 결론을 한 줄씩 요약하고 답장 초안을 제안한다. 초안을 누르면 입력칸에 채워질 뿐 자동 전송되지 않으며, 판단이 필요하거나 되돌리기 어려운 일은 초안을 비워 둔다. 버튼을 누르지 않으면 AI를 호출하지 않는다.
+Click **Briefing** in Huddle to have Claude Haiku summarize unread waiting replies and debate conclusions into one-line cards with optional draft replies. Clicking a draft fills the input box without auto-sending. Nothing is called unless you click the button.
 
-### 프로젝트 · 채팅 · 서버
+### Projects, Chats & Dev Servers
 
-<img src="docs/screenshots/project.png" alt="프로젝트 화면" width="100%">
+<img src="docs/screenshots/project.png" alt="Project screen" width="100%">
 
-- **왼쪽 메뉴**: 입력 대기(질문·허락 대기·머지 대기 포함), 일하는 중, 열린 세션, 토론, 최근, 보관됨, 휴지통, 지난 대화, 켜진 서버, 태그, 프로젝트 목록.
-- **상태 색**: 빨강(입력 대기·물어봄·허락 기다림), 남색(머지 대기), 주황(일하는 중), 회색(보관). 안 본 답이 있으면 줄이 굵게 표시된다.
-- **프로젝트 관리**: `+`로 폴더를 추가하고, 프로젝트별 `+ 새 채팅`으로 바로 대화를 연다. 순서는 드래그나 `Alt+↑/↓`로 고정하며, 프로젝트 삭제는 목록에서만 빼고 실제 파일은 지우지 않는다.
-- **채팅 편의 기능**:
-  - 상단 고정(핀) → 최근 활동 순 정렬로, 답장을 보내도 대화가 아래로 밀리지 않는다.
-  - 대화 본문을 드래그하면 `❞ 채팅에 추가` 버튼이 떠서 원하는 구절만 인용 답장할 수 있다.
-  - 입력창 하단에서 모델 변경과 현재 컨텍스트 사용량(원형 게이지), 헤더에서 누적 토큰 사용량을 확인한다.
-  - 같은 AI를 여러 개 띄워도 4종 아이콘 색감으로 구분되며, 우클릭 메뉴에서 직접 바꿀 수 있다.
-  - 1:1 작업 방 헤더에서 `토론으로 리뷰` / `작업으로 전환`으로 바로 넘길 수 있다.
-- **개발 서버**: 터미널이나 AI가 켠 서버를 프로젝트별로 모아 보여 주고 바로 켜고 끈다. `[이 로그로 AI에게 시키기]`로 끝부분 로그를 대화에 바로 넘길 수 있다. `package.json`의 `"duggle": { "servers": { "dev": "어드민" } }`이나 우클릭으로 별명을 붙인다. duggle에서 켠 서버는 앱을 꺼도 유지된다.
-- **태그와 보관**: 줄 우클릭(폰은 길게 누르기)으로 6색 태그와 보관(회색)을 지정한다. 입력 대기로 2일 넘게 둔 대화는 자동 보관되고, 새 답이 오거나 `[보관 풀기]`를 누르면 복귀한다.
+- **Sidebar**: Needs Reply, Working, Open Sessions, Debates, Recent, Archived, History DB, Trash, Running Servers, Tags, Projects, Language (`ko` · `en` · `ja` · `zh-CN`), and Theme (`System · Light · Dark`).
+- **Projects**: Add folders with `+`, start chats per project via `+ New Chat`, reorder with drag-and-drop or `Alt+↑/↓`. Removing a project only hides it from duggle without deleting files.
+- **Chat UX**: Pinned chats stay on top; drag-select any text to quote (`Add to chat`); view model picker, context ring, and cumulative token usage; distinguish multiple instances of the same AI via 4 icon color variants; switch between `Review in Debate` and `Switch to Task`.
+- **Dev Servers**: Auto-detects running servers per repo, supports start/stop, log inspection, `[Ask AI with this log]`, and custom server labels (`package.json` `"duggle": { "servers": { ... } }`).
+- **Tags & Archive**: Right-click (long-press on mobile) for 6 color tags or gray Archive. Unanswered chats older than 2 days auto-archive.
 
 <details>
-<summary>단축키 · 이미지 첨부 · 휴지통 · 변경 기록</summary>
+<summary>Shortcuts, image paste, trash & release notes</summary>
 
-- 목록 검색 `/`, 위아래 이동 `J` / `K`, 허들 이동 `⌘K`.
-- 입력칸에 이미지(png, jpg, gif, webp, 최대 10MB)를 붙여넣거나 드래그하면 `~/.duggle/uploads/`에 저장되고 경로가 들어간다.
-- 채널 우클릭 `[삭제]`는 휴지통(`~/.duggle/.trash/`)으로 이동하며, 휴지통에서 복구하거나 영구 삭제한다.
-- 사이드바 상단 버전 배지를 누르면 앱 안에서 업데이트 노트(`CHANGELOG.md`)가 열린다.
-- 업데이트 후 열린 탭은 5초 안에 자동 새로고침되며, 입력칸에 작성 중인 글이 있으면 새로고침 대신 안내 버튼만 띄운다.
+- Shortcuts: `⌘K` Huddle, `/` Search, `J` / `K` Navigate, `Esc` Close.
+- Paste or drag images (`png`, `jpg`, `gif`, `webp`, up to 10MB) into the composer to save under `~/.duggle/uploads/`.
+- Right-click **Delete** moves channels to Trash (`~/.duggle/.trash/`, auto-purged after 30 days) with restore and permanent delete.
+- Click the version badge next to `duggle` to open in-app Release Notes (`CHANGELOG.md`).
 
 </details>
 
-## 터미널 세션 연결 & 대기열
+## Terminal Sessions & Queue
 
-### 터미널 세션 연결
+### Connect Terminal Sessions
 
-`claude` 대신 `duggle claude`로 실행하면 터미널에서 평소처럼 쓰면서 웹에서도 보고 답장할 수 있다(`codex`, `agy`, `opencode` 동일).
+Run `duggle claude` instead of `claude` (same for `codex`, `agy`, `opencode`) to use your terminal normally while viewing and replying from the web UI.
 
 ```bash
 duggle claude --resume
-duggle run <명령>      # 일반 CLI 명령
-duggle ls              # 실행 중인 세션 목록
-duggle attach [ID]     # 분리한 세션에 다시 붙기
+duggle run <command>   # wrap any CLI command
+duggle ls              # list running sessions
+duggle attach [ID]     # reattach to a detached session
 ```
 
-`Ctrl+]`로 터미널에서 분리해도 백그라운드 데몬이 세션을 유지한다(열린 세션이 없이 10분 지나면 데몬 자동 종료).
+Detach with `Ctrl+]` while the background daemon keeps sessions alive.
 
-| 세션 출처 | 웹 답장 | 필요한 것 |
+| Source | Web Reply | Requirement |
 | --- | --- | --- |
-| `duggle claude` 등, 웹 "터미널 세션" | 가능 | 없음 |
-| tmux 창·패널 | 가능 | tmux |
-| Orca 채팅·터미널 | 가능 | Orca |
-| macOS iTerm2·Terminal.app의 Claude Code | 가능(최초 1회 자동화 허용) | 없음 |
-| 그 외 터미널 앱의 Claude Code | 읽기 전용 | 없음 |
-| SSH 원격 기기의 Claude Code | 읽기 전용 | `~/.duggle/hosts.json` |
-| 짝 지은 기기의 duggle 세션 | 원격 기기에서 답장 가능하면 가능 | Tailscale, 양쪽 duggle |
+| `duggle claude` / Web Terminal Session | Yes | None |
+| tmux pane | Yes | tmux |
+| Orca chat & terminal | Yes | Orca |
+| macOS iTerm2 / Terminal.app Claude Code | Yes (one-time Automation prompt) | None |
+| Other terminal Claude Code | Read-only | None |
+| SSH remote Claude Code | Read-only | `~/.duggle/hosts.json` |
+| Paired device duggle session | Yes (if replyable on remote) | Tailscale, duggle on both |
 
-- Claude Code와 Codex는 대화 기록 파일을 읽어 전체 대화·상태·토큰을 표시한다. 그 외 CLI는 터미널 화면을 보여 주며, 권한·신뢰 확인 창에는 `↑ ↓ Enter Esc` 버튼으로 응답한다.
-- SSH 원격 기기는 `~/.duggle/hosts.json`에 `[{ "ssh": "win" }]`처럼 키 인증 호스트를 적으면 조회한다(파일이 없으면 접속하지 않음).
-- `[지켜보기]`로 다른 세션을 지정하면 그 세션이 끝났을 때 마지막 답을 현재 세션에 자동으로 넘겨 준다.
-- `[세션 끝내기]`를 두 번 누르면 duggle 터미널·tmux·Orca 터미널 세션을 종료한다(Orca 채팅은 Orca에서 닫음).
+- `[Watch]` lets one session automatically receive the final reply of another session when it finishes.
+- Messages sent while an AI is busy stack in the **Queue** with group numbers (`1, 1, 2`) and configurable delivery timing (`Between steps`, `When done`, `Send now`).
 
-### 작업 중 대기열 (예약 전송)
+## Debates
 
-AI가 일하는 동안 보낸 메시지는 입력칸 위에 번호가 붙어 쌓인다. 같은 번호끼리 한꺼번에 들어가고, 다음 번호는 앞 묶음이 끝난 뒤 들어간다(예: `1, 1, 2`). 드래그·번호 변경·수정·삭제를 지원한다.
+<img src="docs/screenshots/debate.png" alt="Debate screen" width="100%">
 
-- 전송 시점: `[틈나면]`(기본, 현재 작업 단위 종료 시), `[다 끝나면]`(턴 완료 후), `[지금 보내기]`(즉시 전송).
-- 대기열은 duggle 프로세스가 관리하므로 duggle을 끄면 다시 켤 때까지 전송되지 않는다.
-
-## 토론
-
-<img src="docs/screenshots/debate.png" alt="토론 화면" width="100%">
-
-여러 AI 참가자가 차례로 말하며 결론을 낸다. 결론이 나면 방은 대기 상태로 남고, 다음 메시지를 보내면 맥락을 이어서 토론한다. 토론 중 AI는 작업 폴더의 파일을 읽기만 한다.
-
-웹에서는 `[새 채널]`에서 참가자 칩을 끌어 순서를 바꾸거나 모델을 지정하고, 같은 AI를 여러 번 넣을 수 있다(`Claude 1`, `Claude 2`).
+Multiple AI participants take turns discussing a topic until consensus. Debate participants have read-only access to the workspace.
 
 ```bash
-duggle "redis와 memcached 중 세션 저장소로 뭐가 나은가"
-duggle "소켓 세션 검증 설계 리뷰" --cwd ~/code/my-app --first codex
-duggle "주제" --with claude:opus,claude:sonnet,codex --max-rounds 4 --title "모델 비교"
-duggle "주제" --chair claude:opus          # 의장 지정
-duggle "주제" --lang en                    # 영어로 토론하고 결론만 한국어로
-duggle "주제" --lang compact               # 영어 압축 메모로 토론하고 결론만 한국어로
-duggle --room <방 ID> "그럼 캐시 만료는?"   # 이어 말하기 / 토론 중 끼어들기
+duggle "Redis vs Memcached for session storage"
+duggle "Socket auth design review" --cwd ~/code/my-app --first codex
+duggle "Topic" --with claude:opus,claude:sonnet,codex --max-rounds 4
+duggle "Topic" --chair claude:opus --lang en
+duggle "Topic" --style redteam --files src/pay.ts,src/refund.ts
+duggle --room <ID> "What about cache invalidation?"
 ```
 
-- **의장 모드(웹 기본)**: 의장은 토론하지 않고 다음 발언자 지목, 논점 이탈 경고, 종료 시점 판단, 최종 결론(합의·근거·이견·담당자) 정리를 맡는다.
-- **투표 모드(의장 없음)**: 참가자가 말 끝에 `{"proposal": "...", "vote": "찬성 | 반대 | null"}` 블록을 붙여 전원 찬성 시 결론을 낸다. 새 제안·참가자 변동·사용자 개입 시 표를 다시 센다.
-- **토론 종류와 역할**: `그냥 토론`, `토론`(역할 자동 생성), `레드팀`(1명 방어 vs 나머지 공격), `코드리뷰`(1명 변호 vs 나머지 검사), `아이디어`(독립 발산 후 수렴). 역할이 있는 토론은 시작 전에 역할과 복사할 파일을 검토·수정할 수 있으며, 고친 파일은 `[가져오기]`를 눌러야 원본 폴더에 반영된다(`.env` 등 비밀 파일 제외).
-- **결론 → 문서 → 작업**: 결론 카드의 `[정리]`로 `docs/debate/<날짜>-<제목>.md`를 생성하고, `[이 문서로 작업]`으로 1:1 작업 방을 바로 연다(Claude는 토론 세션을 fork해 맥락 유지).
-- **토론 중 참가자 초대·퇴장**: 최소 2명을 유지하며 중도 초대·퇴장이 가능하다. 응답 실패 시 10초·30초 후 재시도 → 새 세션 재시작 순으로 복구한다(시간 초과는 재시도 안 함).
+- **Chair Mode (web default)**: A dedicated Chair picks the next speaker, warns on off-topic loops, decides when to conclude, and summarizes agreements, rationale, disagreements, and next owner.
+- **Vote Mode**: Without a Chair, participants append `{"proposal": "...", "vote": "..."}` until unanimous agreement.
+- **Styles & Roles**: `Debate`, `Red Team` (1 defender vs blind attackers), `Code Review` (1 defender vs blind reviewers), `Ideas` (diverge then converge). Optional copied-file workspace lets AIs propose edits safely until you click **Take**.
+- **Conclusion → Doc → Task**: Click **Document** to write `docs/debate/<date>-<title>.md`, then **Work from this doc** to open a 1:1 worktree task room.
 
-<details>
-<summary>토론 종류 표 · 방 폴더 구조 · CLI 예시</summary>
+## 1:1 Tasks
 
-| 종류 | 용도 | 진행 방식 |
-| --- | --- | --- |
-| 그냥 토론 | 주제만 던질 때 | 역할 없이 시작 |
-| 토론 | 역할을 나눠 따져 볼 때 | 주제에 맞는 역할을 새로 생성 |
-| 레드팀 | 계획의 허점을 찾을 때 | 맨 앞 참가자 방어, 나머지 공격(첫 발언 전 서로 비공개) |
-| 코드리뷰 | 코드를 검사할 때 | 맨 앞 참가자 변호, 나머지 검사(레드팀과 동일) |
-| 아이디어 | 방향을 정할 때 | 각자 따로 낸 뒤 합치고 추림 |
+Work with a single AI directly on your repository (`New Channel → 1:1 Task` or `duggle "..." --solo`).
+
+- On git repos, each task runs in an isolated `task/<room-id>` worktree (including uncommitted changes). Your main working tree stays untouched until you click **Merge**.
+
+## History DB (Optional)
+
+Off by default. Turn on **Save History** in the sidebar to archive Claude Code user prompts and AI replies into `~/.duggle/archive.db` (SQLite, **Node 24+**) or PostgreSQL (`pnpm add pg`) so old conversations survive Claude's retention cleanup.
+
+## Use from Other Devices
+
+Use [Tailscale](https://tailscale.com) to expose port 4747 privately to your own devices:
 
 ```bash
-duggle "주제" --style 레드팀 --files src/pay.ts,src/refund.ts
-duggle --room <방 ID> --take       # 고른 파일 가져오기
-duggle --room <방 ID> --discard    # 버리기
-duggle "주제" --with claude,claude --role "claude-2=반대 입장에서 꼭 해야 하는지 따진다"
-tail -f ~/.duggle/<방 ID>/transcript.md
+tailscale serve --bg 4747
 ```
 
-방 데이터는 `~/.duggle/<방 ID>/`에 저장된다(`state.json`, `history.jsonl`, `transcript.md`, `inbox/`, `control/`). 대기 중인 방은 프로세스를 점유하지 않는다. 편 나누기는 [senate](https://github.com/SebastianElvis/senate), 역할 이름은 [ECC의 council 스킬](https://github.com/affaan-m/ECC)을 참고했다.
-
-</details>
-
-## 1:1 작업
-
-AI 한 명과 대화하며 작업 폴더의 파일을 직접 고친다. 웹에서는 `새 채널 → 1:1 작업`, 터미널에서는 `--solo`를 쓴다.
-
-```bash
-duggle "ranking-routes.ts 정렬 고쳐줘" --solo --cwd ~/code/my-app
-```
-
-| AI | 권한 범위 |
-| --- | --- |
-| Claude | 파일 수정 및 셸 명령(비격리 시 Claude Code 샌드박스로 작업 폴더·임시 폴더만 쓰기 허용) |
-| Codex | `workspace-write` 샌드박스 안에서 파일 수정 및 명령 |
-| Antigravity | 파일 수정 |
-| OpenCode, GLM | build 에이전트 |
-
-git 저장소면 `task/<방 ID>` 브랜치의 워크트리를 따로 만들어 작업하므로 머지 전까지 원본 폴더가 안전하다. 커밋하지 않은 변경도 함께 가져가며, 머지 시 커밋 후 현재 브랜치에 합치고 워크트리를 정리한다(충돌이나 원본 동시 수정 시 머지 중단 후 알림).
-
-## 지난 대화 저장
-
-Claude Code는 오래된 대화 기록을 삭제한다. 사이드바 `지난 대화`에서 `[저장 켜기]`를 누르면 내 지시와 AI 답을 DB에 보관한다. 기본값은 **꺼짐**이며, 꺼져 있으면 기록을 읽지 않는다.
-
-- 말·시각·폴더·브랜치만 저장한다(읽은 파일·명령 출력은 제외되므로 세션 재개는 불가).
-- 기본 DB는 `~/.duggle/archive.db`(SQLite, **Node 24 이상**)이며, PostgreSQL 주소도 지정할 수 있다(`pnpm add pg` 필요).
-- `duggle-ui` 실행 중 1분마다 증분 저장하며, 메시지·대화·프로젝트 단위로 영구 삭제할 수 있다(삭제한 대화는 재수집하지 않음).
-- 비밀번호·키 패턴은 마스킹하지만 모든 민감 정보를 완벽히 걸러내지는 못한다.
-
-## 다른 기기에서 쓰기
-
-웹 서버를 켠 컴퓨터가 깨어 있으면 [Tailscale](https://tailscale.com)로 폰이나 다른 PC 브라우저에서 접속할 수 있다(실행·머지는 모두 서버 컴퓨터에서 수행).
-
-```bash
-tailscale serve --bg 4747    # https://<컴퓨터 이름>.<tailnet>.ts.net
-tailscale serve status
-```
-
-- 서버는 `localhost`, `127.0.0.1`, `*.ts.net` 호스트만 허용한다(추가 호스트는 `DUGOUT_HOSTS=my-mac`).
-- `tailscale funnel`이나 `0.0.0.0` 공개 바인딩은 금지한다(로그인 없음). 맥은 `caffeinate -i`로 잠자기를 막는다.
-
-### 다른 기기의 duggle과 짝 짓기
-
-```bash
-# 세션이 있는 기기(예: WSL, duggle-ui 실행 중)
-duggle pair                  # 짝 코드(dugout1:…) 발급
-# 보는 기기(예: macOS)
-duggle join dugout1:… --name win
-duggle peers                 # 연결 확인
-```
-
-- 짝 코드는 비밀번호와 같으므로 내 기기에만 사용한다. 열린 세션 목록·대화·답장·키 입력·종료만 주고받으며, 파일·방·명령 실행은 공유하지 않는다.
-- `duggle pair`를 켠 기기만 4748 포트에서 수신한다. 코드 재발급은 `duggle pair --rotate`, 해제는 `duggle unpair [이름]`.
+- Only `localhost`, `127.0.0.1`, and `*.ts.net` hosts are accepted (`DUGOUT_HOSTS` for custom hosts). Never expose with `0.0.0.0` or `tailscale funnel`.
+- Pair two duggle instances with `duggle pair` / `duggle join <code > --name win` to view and reply to sessions across machines.
 
 ## Discord
 
-내 컴퓨터에서 직접 돌리는 개인 봇으로 토론과 작업을 지시하고 결과를 받는다. 내 메시지만 처리한다.
+Run a personal Discord bot on your own machine (`duggle-discord --setup` then `duggle-discord`). Only responds to your messages.
 
-<details>
-<summary>초기 설정 (처음 한 번)</summary>
+- Supports `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!merge`, `!take`, `!discard`, `!stop`, `!briefing`, `!notify`, `!help` — all mirrored as `/` slash commands.
+- Isolated participants (`🔒`) run inside `sandbox-exec` (macOS) or `bwrap` (Linux/WSL) with workspace and home blocked except CLI config directories.
 
-1. [Discord Developer Portal](https://discord.com/developers/applications)에서 New Application 생성.
-2. Bot 메뉴에서 **Message Content Intent** 활성화 후 토큰 복사.
-3. `duggle-discord --setup`(저장소에서는 `pnpm discord:setup`)으로 토큰 저장(`~/.duggle/.discord/config.json`, `0600`).
-4. 출력된 초대 링크로 나만 있는 서버에 봇 초대(채널 접근 권한이 있는 사람은 코드가 포함된 답을 모두 볼 수 있음).
-5. 프로젝트 폴더명과 같은 이름의 채널 생성(`#my-app` → `~/code/my_app`). `#토론`·`#debate`는 폴더 없이 토론.
+## Participants
 
-</details>
-
-실행은 `duggle-discord`(저장소에서는 `pnpm discord`)다. 프로젝트 폴더는 홈 아래 3단계 git 저장소·이전 작업 폴더·번호 폴더(`~/10_Work` 등)에서 찾으며, 직접 지정하려면 `DUGOUT_PROJECTS=~/work,~/side`를 쓴다.
-
-| 할 일 | 명령 |
-| --- | --- |
-| 토론 시작 | `!토론 주제`, `!레드팀 주제`, `!코드리뷰 주제`, `!아이디어 주제` |
-| 시작 전 역할 수정 | 고칠 점을 바로 입력, `!역할`, `!시작`, `!취소` |
-| 역할 변경 | `!역할 클로드2 크리틱`, `!역할 클로드2 비용을 따진다`, `!역할 클로드2 없음` |
-| 참가자 | `!참가자`, `!초대 이름`, `!내보내기 이름`, `!순서 이름` |
-| 의장 | `!의장 이름`, `!의장 없음` |
-| 격리 | `!격리 이름`, `!격리해제 이름` |
-| 작업 폴더 | `!폴더`, `!폴더 my-app`, `!폴더 없음` |
-| 중단 | `!중단` |
-| 작업 시키기 | `!작업 할 일`, `!작업 코덱스 할 일` |
-| 작업 합치기·버리기 | `!머지`, `!버리기` |
-| 토론 수정 파일 반영 | `!가져오기`, `!버리기` |
-| 브리핑 DM | `!브리핑`, `!브리핑 9시`, `!브리핑 끄기` |
-| 완료 알림 DM | `!알림 켜기`, `!알림 끄기` |
-
-- 모든 명령은 `/` 메뉴로도 쓸 수 있다.
-- 영어 명령도 받는다: `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!briefing`, `!notify`, `!stop`, `!merge`, `!take`, `!discard`, `!help`.
-- 기본 참가자는 Claude와 Codex이며 `클로드:opus`, `클로드2`처럼 모델·번호를 지정한다. Discord 작업은 확인 없이 파일 수정·명령 실행을 진행하므로 쓰기 범위는 [1:1 작업](#11-작업)과 같다.
-- 알림은 기본 꺼짐이다. `!알림 켜기`를 쓰면 Orca 채팅 완료 후 10분간 미확인 시 마지막 답을 DM으로 보내며, DM 답장으로 바로 응답할 수 있다(답에 코드가 포함됨).
-- `!브리핑` DM에는 `1/ 응 그렇게 해 2/ 머지해`처럼 번호를 붙여 답장한다.
-
-### 격리
-
-격리한 참가자(🔒)는 전용 빈 폴더에서 실행된다(macOS `sandbox-exec`, Linux/WSL `bwrap`). 작업 폴더와 홈 폴더를 차단하고 해당 CLI 설정 폴더만 열어 준다(`lib/sandbox.mjs`). 작업 중에는 워크트리 내부만 읽고 쓴다.
-
-## 참가자
-
-| 이름 | 부르는 명령 | 메모 |
+| Name | Command | Notes |
 | --- | --- | --- |
 | claude | `claude -p` | |
-| codex | `codex exec` | 토론은 read-only 샌드박스 |
-| glm | `opencode run` | Z.ai 코딩 플랜의 최신 GLM 모델 |
-| agy | `agy -p` | Antigravity, 토론은 plan 모드 |
-| opencode | `opencode run` | opencode 기본 모델 |
-| cursor | `cursor-agent -p` | 실호출 미검증 |
+| codex | `codex exec` | Read-only sandbox for debates |
+| glm | `opencode run` | Latest GLM via Z.ai coding plan |
+| agy | `agy -p` | Antigravity, plan mode for debates |
+| opencode | `opencode run` | OpenCode default model |
+| cursor | `cursor-agent -p` | Unverified in live runs |
 
-토론과 1:1 작업은 각 CLI의 비대화형 모드로 호출한다.
+To add a participant, implement `async turn({ prompt, sessionId, cwd, model, timeoutMs, write })` in `adapters/<name>.mjs` and register it in `adapters/index.mjs`.
 
-### 참가자 추가
-
-`adapters/<이름>.mjs`를 만들고 `adapters/index.mjs`에 등록한다. 메서드 하나만 구현하면 된다.
-
-```js
-async turn({ prompt, sessionId, cwd, model, timeoutMs, write }) -> { text, sessionId, usage }
-```
-
-OpenCode 기반 모델은 `makeOpencode({ name, label, defaultModel })` 한 줄로 추가한다.
-
-## 다른 AI가 duggle로 토론을 시작할 때
-
-Claude Code·Codex 같은 AI가 사용자 대신 `duggle`을 실행할 때는, 실행 전 아래 계획을 보여 주고 승인을 받아야 한다(시작 즉시 AI를 호출하며 사용량을 소모함).
-
-1. 참가자·모델(예: `claude:opus`, `codex`)과 의장
-2. 참가자별 역할(없으면 없음으로 명시)
-3. 토론 종류(`--style`), 최대 라운드, 작업 폴더(`--cwd`), 복사 파일(`--files`)
-4. 첫 메시지로 보낼 주제 전문(축약 금지, 확정 사항과 논의 사항 구분)
-5. 주제와 코드가 전송되는 제공사(Anthropic, OpenAI 등)
-
-사용자가 정한 방향은 선택지로 바꾸지 말고 그대로 넣는다. 근거가 되는 명령 결과는 미리 실행해 주제에 붙인다.
-
-## 개발
+## Development & Translations
 
 ```bash
-pnpm test        # 단위 테스트 (가짜 CLI·가짜 Discord)
-pnpm test:e2e    # 웹 UI E2E 테스트 (Playwright)
+pnpm test        # Unit tests (mock CLI & mock Discord)
+pnpm test:e2e    # Web UI E2E tests (Playwright)
 ```
 
-아키텍처와 UI 설계 원칙은 `ARCHITECTURE.md`, 버전별 변경 내역은 `CHANGELOG.md`, 다국어(한국어·영어·일본어·중국어) 번역 추가·수정 PR 안내는 `locales/README.md`를 참고한다.
+- Architecture & UI principles: `ARCHITECTURE.md`
+- Release history: `CHANGELOG.md`
+- Adding or improving translations (`ko`, `en`, `ja`, `zh-CN`, or new languages): see [`locales/README.md`](locales/README.md)

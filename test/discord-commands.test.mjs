@@ -16,7 +16,7 @@ test.after(() => rmSync(TMP, { recursive: true, force: true }));
 
 const { SLASH, slashText } = await import('../discord/commands.mjs');
 const { parseCommand, COMMANDS, TASK_HELP, ENGLISH_HELP } = await import('../lib/engine.mjs');
-const README = readFileSync(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
+const README = readFileSync(fileURLToPath(new URL('../README.ko.md', import.meta.url)), 'utf8');
 const DISCORD_DOC = README.split('\n## Discord\n')[1].split('\n## ')[0];
 
 const names = SLASH.map(c => c.name);

@@ -116,12 +116,14 @@ test('run: 지금 실행 중인 자식을 run.current에 둔다', async () => {
 
 // ---------- 등록부 ----------
 test('등록부: README 참가자 표의 CLI 이름과 등록된 어댑터가 같다', () => {
-  // [Inv] 근거: README.md "## 참가자" 표 첫 칸
-  const readme = readFileSync(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
-  const table = readme.split('\n## 참가자\n')[1].trim().split('\n\n')[0];
-  const names = table.split('\n').slice(2).map(l => l.split('|')[1].trim());
-  assert.ok(names.length >= 5, `표를 읽었다: ${names}`);
-  assert.deepEqual(Object.keys(adapters).sort(), [...names].sort());
+  // [Inv] 근거: README.md "## Participants" 및 README.ko.md "## 참가자" 표 첫 칸
+  for (const [file, heading] of [['../README.md', '\n## Participants\n'], ['../README.ko.md', '\n## 참가자\n']]) {
+    const readme = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
+    const table = readme.split(heading)[1].trim().split('\n\n')[0];
+    const names = table.split('\n').slice(2).map(l => l.split('|')[1].trim());
+    assert.ok(names.length >= 5, `${file} 표를 읽었다: ${names}`);
+    assert.deepEqual(Object.keys(adapters).sort(), [...names].sort());
+  }
 });
 
 test('등록부: 기본 참가자는 claude와 codex다', () => {
