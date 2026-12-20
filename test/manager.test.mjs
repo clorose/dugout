@@ -218,3 +218,50 @@ test('selectTargets: 프로젝트 필터·토론·읽기전용 세션을 정확�
   const picked = selectTargets({ hqRows: rows, config: cfg, activeJobs: [] });
   assert.deepEqual(picked.map(x => x.talk.id), ['t1']);
 });
+
+test('승인 모드(approve)는 일반 답장도 모두 보류(held)로 올린다', async () => {
+  saveManager({ mode: 'approve', by: 'sonnet', allow: [], resetHandled: true }, ROOT);
+  const sent = [];
+  const r = tickManager({ hqRows: sampleRows({ id: 'room-approve', at: 9000 }) }, {
+    root: ROOT,
+    read: async () => ({
+      turns: [{ role: 'user', text: '진행해' }, { role: 'ai', text: '테스트 돌릴까요?' }],
+      answer: '테스트 돌릴까요?',
+      cwd: ROOT,
+      busy: null,
+      mark: 'm-ap',
+    }),
+    ai: async () => JSON.stringify({ action: 'reply', reply: '응 테스트 돌려줘', report: '테스트 실행을 권해.' }),
+    send: async (_t, text) => { sent.push(text); },
+  });
+  await settled(r.started[0].id);
+  assert.equal(sent.length, 0);
+  const j = jobs().find(x => x.id === r.started[0].id);
+  assert.equal(j.status, 'held');
+  assert.equal(j.mode, 'approve');
+});
+
+test('풀오토 모드(full)는 커밋·머지를 자율 진행하되 원격 푸시는 여전히 차단한다', async () => {
+  saveManager({ mode: 'full', by: 'sonnet', allow: [], resetHandled: true }, ROOT);
+  const merged = [], sent = [];
+  // 1) 머지 자동 실행
+  const r1 = tickManager({ hqRows: sampleRows({ id: 'room-full-m', status: 'merge', at: 9100 }) }, {
+    root: ROOT,
+    read: async () => ({ turns: [{ role: 'user', text: '해줘' }, { role: 'ai', text: '완료' }], answer: '완료', cwd: ROOT, busy: null, mark: 'm-fm' }),
+    ai: async () => JSON.stringify({ action: 'merge', reply: '', report: '테스트 통과, 머지 진행.' }),
+    merge: async dir => { merged.push(dir); return { done: true, text: '✅ 머지' }; },
+  });
+  await settled(r1.started[0].id);
+  assert.equal(merged.length, 1);
+
+  // 2) 원격 푸시는 여전히 held 차단
+  const r2 = tickManager({ hqRows: sampleRows({ id: 'room-full-p', at: 9200 }) }, {
+    root: ROOT,
+    read: async () => ({ turns: [{ role: 'user', text: '해줘' }, { role: 'ai', text: '푸시할까요?' }], answer: '푸시할까요?', cwd: ROOT, busy: null, mark: 'm-fp' }),
+    ai: async () => JSON.stringify({ action: 'reply', reply: '응 지금 원격에 푸시해', report: '푸시 지시' }),
+    send: async (_t, text) => { sent.push(text); },
+  });
+  await settled(r2.started[0].id);
+  assert.equal(sent.length, 0);
+  assert.equal(jobs().find(x => x.id === r2.started[0].id).status, 'held');
+});

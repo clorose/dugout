@@ -261,25 +261,34 @@ test('휴지통: 삭제된 채널을 확인하고 복구할 수 있다', async (
   await expect(page.locator('#dashList')).toContainText('휴지통이 비어 있습니다');
 });
 
-test('자율 감독: 설정 창에서 방침·권한을 저장하고 상태 바와 끄기가 동작한다', async ({ page }) => {
+test('자율 감독: 우측 패널에서 4단계 모드 전환과 설정 저장이 동작한다', async ({ page }) => {
   await page.goto(baseUrl);
-  await expect(page.locator('#hqMgr')).toBeVisible();
+  await expect(page.locator('#hqAside')).toBeVisible();
+  await expect(page.locator('#mgrSeg [data-mode="off"]')).toHaveAttribute('aria-pressed', 'true');
+
+  // 원클릭 모드 전환: 반오토 → 풀오토 → 승인
+  await page.locator('#mgrSeg [data-mode="semi"]').click();
+  await expect(page.locator('#mgrSeg [data-mode="semi"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#mgrDesc')).toContainText('반오토');
+
+  await page.locator('#mgrSeg [data-mode="full"]').click();
+  await expect(page.locator('#mgrSeg [data-mode="full"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#mgrDesc')).toContainText('풀오토');
+
+  // 설정 모달에서 방침·권한 저장
   await page.locator('#hqMgr').click();
   await expect(page.locator('#mgrDlg')).toBeVisible();
-
-  await page.locator('#mgrForm input[name="enabled"]').check();
+  await page.locator('#mgrForm select[name="mode"]').selectOption('approve');
   await page.locator('#mgrForm [data-preset]').first().click();
   await page.locator('#mgrForm input[name="allow"][value="commit"]').check();
   await page.locator('#mgrSave').click();
 
   await expect(page.locator('#mgrDlg')).not.toBeVisible();
-  await expect(page.locator('#mgrBar')).toBeVisible();
-  await expect(page.locator('#mgrBar')).toContainText('자율 감독 가동 중');
-  await expect(page.locator('#mgrBar')).toContainText('커밋');
+  await expect(page.locator('#mgrSeg [data-mode="approve"]')).toHaveAttribute('aria-pressed', 'true');
 
-  // 바로 끄기
-  await page.locator('#mgrOffBtn').click();
-  await expect(page.locator('#mgrBar')).toBeHidden();
+  // 다시 꺼짐으로 복구
+  await page.locator('#mgrSeg [data-mode="off"]').click();
+  await expect(page.locator('#mgrSeg [data-mode="off"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('모바일(390px): 가로 넘침 없이 메뉴→프로젝트→대화 화면을 오간다', async ({ page }) => {
