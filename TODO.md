@@ -3,11 +3,11 @@
 작업을 끝내면 그 줄을 지우고, 새로 생긴 일은 여기에 적는다.
 작업 지침은 `AGENTS.md`, 아키텍처·설계는 `ARCHITECTURE.md`.
 
-## 0.3 — 자율 감독 · 배포 완성도
+## 0.4 — 대규모 버그 수정 (테스트 발견 불일치 47건)
 
-- GitHub Releases 발행: `v0.2.0` 태그 푸시 및 릴리즈 게시 (`.github/workflows/release.yml` 자동화 구성 완료)
+- 단위 테스트 `todo` 45건 + E2E `test.fail` 2건(총 47건) 일괄 수정 및 회귀 테스트 활성화 (보안·경로 검증 `checkCwd`·`trash`·`manager`·`peers`·`server`, 한글 `worktree`, 5초 갱신 버튼 유실 등)
 
-## 0.4 — 글로벌 (i18n)
+## 0.5 — 글로벌 (i18n)
 
 - 다국어(i18n) 지원 (한국어·영어·일본어·중국어 + 커뮤니티 번역 기여 PR 안내)
 
