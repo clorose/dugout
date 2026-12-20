@@ -8,11 +8,14 @@ import { join } from 'node:path';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-hq-')));
 Object.assign(process.env, { HOME: tmp, // 레포는 홈 안에서만 찾는다
-  DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_PROJECTS: join(tmp, 'dev'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
+  DUGGLE_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_LSOF: '/nonexistent', DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_PROJECTS: join(tmp, 'dev'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
 mkdirSync(join(process.env.DUGOUT_ROOT, '.index'), { recursive: true });
 const repo = n => { const p = join(tmp, 'dev', n); mkdirSync(p, { recursive: true }); writeFileSync(join(p, 'a'), '1'); for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'i']]) execFileSync('git', ['-C', p, ...a]); return p; };
 repo('app'); repo('api'); repo('my-blog');
-const { situation, askOf } = await import('../lib/hq.mjs');
+const { situation, askOf, byTarget, headquarters, asking } = await import('../lib/hq.mjs');
+const { ROOT, createRoom, appendHistory, loadHistory } = await import('../lib/room.mjs');
+const { roomInfo } = await import('../lib/dashboard.mjs');
+const { setTag } = await import('../lib/tags.mjs');
 const { plan, dispatch, parseNumbers, splitNumbers } = await import('../lib/dispatch.mjs');
 const { briefing, savedLines } = await import('../lib/briefing.mjs');
 const { saveAlias } = await import('../lib/aliases.mjs');
@@ -93,4 +96,173 @@ test('정리는 저장해 두고 답이 바뀐 대화만 다시 AI에게 맡긴�
   assert.deepEqual(b.items.map(x => [x.id, x.line]), [['k1', '정리1'], ['k2', '정리2']]);
   await run([mk('k1', '바뀐 답')]); assert.equal(savedLines().k1.line, '정리3');
   const f = join(tmp, 'root', 'brief.json'); assert.equal(statSync(f).mode & 0o777, 0o600); assert.doesNotMatch(JSON.stringify(savedLines()), /바뀐 답/);
+});
+
+// ---------- 답 끝의 질문: 경계 ----------
+const Q = '이 브랜치를 지금 main에 머지할까요?'; // 20자가 넘어 앞줄 없이도 뜻이 통하는 질문
+
+test('질문 뒤에 덧붙인 말이 두 줄까지면 질문으로 찾고, 세 줄이면 끝난 답으로 본다', () => {
+  // [L2·BV] README "물어봄(답이 질문으로 끝남)". [Assumption] 끝에서 세 줄까지 본다
+  assert.equal(askOf(`작업을 마쳤습니다.\n${Q}`), Q);
+  assert.equal(askOf(`${Q}\n참고로 테스트는 통과했습니다.\n린트 경고도 없습니다.`), Q);
+  assert.equal(askOf(`${Q}\n참고로 테스트는 통과했습니다.\n린트 경고도 없습니다.\n문서도 고쳤습니다.`), null);
+  assert.equal(askOf(`${Q}\n\n참고로 테스트는 통과했습니다.\n\n\n린트 경고도 없습니다.\n`), Q, '빈 줄은 세지 않는다');
+});
+
+test('물음표 뒤에 닫는 기호가 붙거나 전각 물음표여도 질문이고, 줄 가운데의 물음표는 질문이 아니다', async t => {
+  // [L2·EP]
+  for (const line of ['이대로 배포 준비를 진행해도 괜찮을까요？', '(이대로 계속 진행해도 정말 괜찮을까요?)', '"이 방향으로 계속 진행해도 괜찮을까요?"', '이 방향으로 계속 진행해도 괜찮을까요?]']) await t.test(line, () => assert.equal(askOf(`끝났습니다.\n${line}`), line));
+  for (const line of ['왜 실패했을까? 원인은 캐시였습니다.', '진행할까요? 아니면 기다릴까요? 일단 기다리겠습니다.', '물음표(?)를 지웠습니다.']) await t.test(`질문 아님: ${line}`, () => assert.equal(askOf(`끝났습니다.\n${line}`), null));
+});
+
+test('목록·제목 기호와 굵게·코드 표시는 떼고 질문만 준다', () => {
+  // [L1·EP]
+  assert.equal(askOf('끝.\n- 이 방향으로 계속 진행해도 괜찮을까요?'), '이 방향으로 계속 진행해도 괜찮을까요?');
+  assert.equal(askOf('끝.\n## 다음 단계로 바로 넘어가도 괜찮을까요?'), '다음 단계로 바로 넘어가도 괜찮을까요?');
+  assert.equal(askOf('끝.\n1. `main`에 **바로** 머지해도 정말 괜찮을까요?'), 'main에 바로 머지해도 정말 괜찮을까요?');
+});
+
+test('20자가 안 되는 질문에는 앞줄을 붙이고, 20자부터는 질문만 준다', () => {
+  // [L2·BV][Assumption] 경계 길이는 문서에 없다
+  const q19 = '가'.repeat(18) + '?', q20 = '가'.repeat(19) + '?';
+  assert.equal(askOf(`A안과 B안이 있어.\n${q19}`), `A안과 B안이 있어. ${q19}`);
+  assert.equal(askOf(`A안과 B안이 있어.\n${q20}`), q20);
+  assert.equal(askOf('할까?'), '할까?', '앞줄이 없으면 짧아도 그대로');
+});
+
+test('160자가 넘는 질문은 끝 160자만 준다', () => {
+  // [L2·BV][Assumption] 경계 길이는 문서에 없다
+  const q160 = '가'.repeat(159) + '?', q161 = '나' + q160;
+  assert.equal(askOf(q160), q160);
+  assert.equal(askOf(q161), '…' + q160);
+});
+
+test('답이 없으면 질문도 없다', () => {
+  // [L2·EP]
+  for (const text of [null, undefined, '', '   \n  ']) assert.equal(askOf(text), null);
+});
+
+// ---------- 줄 세우기와 받을 대화 ----------
+const rm = (id, projectName, o = {}) => ({ id, title: id, projectName, members: [{ id: 'claude', cli: 'claude', label: 'Claude' }], mode: 'solo', status: 'waiting', unseen: false, archived: null, tag: null, mtime: now - 1000, reply: { text: `${id} 답` }, files: 0, commits: 0, closed: false, ...o });
+const sit = (o, order = ['app']) => situation({ rooms: [], sessions: [], order, asks: new Map(), lines: {}, now, ...o });
+
+test('지시를 받을 대화는 나에게 묻는 것이 먼저, 그다음 최근 것이다', () => {
+  // [Prio] ARCHITECTURE "받는 곳은 … 나에게 묻고 있는 것, 그다음 최근 것"
+  const ids = l => l.sort(byTarget).map(x => x.id);
+  assert.deepEqual(ids([{ id: 'old', at: 1 }, { id: 'asks-old', ask: true, at: 2 }, { id: 'new', at: 9 }, { id: 'asks-new', ask: true, at: 5 }]), ['asks-new', 'asks-old', 'new', 'old']);
+  assert.deepEqual(ids([{ id: 'no-time' }, { id: 'timed', at: 1 }]), ['timed', 'no-time'], '시각이 없으면 가장 오래된 것으로 친다');
+});
+
+test('1:1 작업 방도 그 프로젝트 줄에 나오고, 머지 대기는 바뀐 파일 수를 같이 준다', () => {
+  // [L1·EP] README "프로젝트마다 … AI가 물어본 것, 답한 것, 머지 대기, 일하는 중"
+  const row = sit({ rooms: [rm('r-wait', 'app'), rm('r-merge', 'app', { status: 'merge', files: 2, commits: 1, mtime: now - 500 })] })[0];
+  assert.deepEqual(row.talks.map(t => [t.kind, t.id, t.status, t.canReply, t.debate, t.agents]), [['room', 'r-merge', 'merge', true, false, ['claude']], ['room', 'r-wait', 'waiting', true, false, ['claude']]]);
+  assert.deepEqual([row.talks[0].files, row.talks[0].commits], [2, 1]);
+  assert.deepEqual(row.target, { kind: 'room', id: 'r-merge' });
+});
+
+test('토론 방과 끝난 작업 방은 더 최근이어도 지시를 받을 대화가 되지 않는다', () => {
+  // [L3·Neg] 지시는 열린 세션과 안 끝난 1:1 작업 방으로만 간다
+  const rooms = [rm('deb', 'app', { mode: 'debate', status: 'done', mtime: now }), rm('closed', 'app', { closed: true, status: 'done', mtime: now })];
+  assert.deepEqual(sit({ rooms, sessions: [s('a-old', 'app', { since: now - 99_000 }), s('view-only', 'app', { canReply: false, since: now })] })[0].target, { kind: 'session', id: 'a-old' });
+  assert.equal(sit({ rooms })[0].target, null, '받을 대화가 없으면 비워 둔다');
+});
+
+test('한 프로젝트 안에서는 허락 대기, 물어봄, 머지 대기, 입력 대기, 일하는 중 순서로 나온다', () => {
+  // [Prio] 시각 순서와 반대로 넣어도 손댈 순서대로 나온다
+  const sessions = [s('k-working', 'app', { status: 'working', state: 'working', since: now - 1000 }), s('w-waiting', 'app', { since: now - 2000 }),
+    s('q-asking', 'app', { since: now - 4000 }), s('p-blocked', 'app', { state: 'blocked', since: now - 5000 })];
+  const row = sit({ sessions, rooms: [rm('m-merge', 'app', { status: 'merge', files: 1, mtime: now - 3000 })], asks: new Map([[`q-asking ${now - 4000}`, 'SQLite로 할까?']]) })[0];
+  assert.deepEqual(row.talks.map(t => t.id), ['p-blocked', 'q-asking', 'm-merge', 'w-waiting', 'k-working']);
+  assert.deepEqual(row.talks.map(t => t.ask), [true, true, false, false, false]);
+  // 같은 등급이면 최근 것이 위다
+  assert.deepEqual(sit({ sessions: [s('w-old', 'app', { since: now - 9000 }), s('w-new', 'app', { since: now - 10 })] })[0].talks.map(t => t.id), ['w-new', 'w-old']);
+});
+
+test('일하는 중인 대화는 보관했어도 보이고, 저장된 정리나 질문을 붙이지 않는다', () => {
+  // [L3·Neg] 저장된 정리는 지난 답의 것이다
+  const at = now - 1000, working = s('k', 'app', { status: 'working', state: 'working', since: at, archived: true });
+  const row = sit({ sessions: [working], lines: { k: { at, line: '지난 답 정리', ask: true, draft: '응' } }, asks: new Map([[`k ${at}`, '할까?']]) })[0];
+  assert.deepEqual(row.talks.map(t => [t.id, t.status, t.line, t.ask, t.draft, t.brief]), [['k', 'working', 'k 답', false, '', false]]);
+});
+
+test('저장된 정리가 그 답의 것이면 한 줄·묻는지·답장 초안을 그대로 싣는다', () => {
+  // [L1·EP] README "정리한 줄은 ~/.duggle/brief.json에 남고"
+  const at = now - 1000;
+  const row = sit({ sessions: [s('b', 'app', { since: at }), s('newer', 'app', { since: now - 10 })], lines: { b: { at, line: 'DB를 뭘로 할지 물음', ask: true, draft: 'SQLite로 해' } } })[0];
+  const t = row.talks.find(x => x.id === 'b');
+  assert.deepEqual([t.line, t.ask, t.draft, t.brief], ['DB를 뭘로 할지 물음', true, 'SQLite로 해', true]);
+  assert.equal(row.target.id, 'b', '정리에서 묻는다고 한 대화가 먼저 받는다');
+  assert.deepEqual((({ line, draft, brief }) => [line, draft, brief])(row.talks.find(x => x.id === 'newer')), ['newer 답', '', false]);
+});
+
+test('쉬는 세션은 줄에 없지만 그 프로젝트로 보낸 지시는 받는다', () => {
+  // [L1·EP] README "아무 일 없는 프로젝트는 아래에 번호와 이름만", "열린 세션이나 안 끝난 작업 방으로 가고"
+  const row = sit({ sessions: [s('idle', 'app', { reply: null })] })[0];
+  assert.deepEqual([row.n, row.name, row.talks, row.target], [1, 'app', [], { kind: 'session', id: 'idle' }]);
+});
+
+test('줄에 실린 대화에는 프로젝트 이름과 보관 여부가 없고, 받을 대화는 종류와 id뿐이다', () => {
+  // [Inv] 화면은 번호가 아니라 프로젝트와 대화를 넘긴다
+  const row = sit({ sessions: [s('a', 'app')], rooms: [rm('r', 'app')] })[0];
+  for (const t of row.talks) { assert.ok(!('project' in t)); assert.ok(!('archived' in t)); }
+  assert.deepEqual(Object.keys(row.target).sort(), ['id', 'kind']);
+  assert.deepEqual(Object.keys(row).sort(), ['n', 'name', 'servers', 'talks', 'target']);
+});
+
+test('한 프로젝트에 서버가 여럿이면 포트를 모두 싣고, 다른 프로젝트의 포트는 싣지 않는다', () => {
+  // [L1·EP] README "켜진 서버 포트를 보여 준다"
+  const rows = sit({ servers: [{ project: 'app', ports: [3000] }, { project: 'api', ports: [4000] }, { project: 'app', ports: [5173, 5174] }] }, ['app', 'api', 'quiet']);
+  assert.deepEqual(rows.map(r => r.servers), [[3000, 5173, 5174], [4000], []]);
+  assert.equal(rows.length, 3, '프로젝트 없는 대화가 없으면 끝줄을 만들지 않는다');
+});
+
+// ---------- 답 끝의 질문 읽어 두기 ----------
+const until = async (ok, ms = 3000) => { const end = Date.now() + ms; while (!ok()) { if (Date.now() > end) assert.fail('기다려도 읽지 않았다'); await new Promise(r => setTimeout(r, 5)); } };
+const pause = () => new Promise(r => setTimeout(r, 5));
+function talkRoom(id, text, mode = 'solo') {
+  const dir = join(ROOT, id);
+  createRoom(dir, { cwd: join(tmp, 'dev', 'app'), title: id, mode, with: mode === 'solo' ? 'claude' : 'claude,codex' });
+  appendHistory(dir, [], { kind: 'user', text: '해 줘' });
+  appendHistory(dir, loadHistory(dir), { kind: 'ai', id: 'claude', label: 'Claude', text });
+  return dir;
+}
+const hq = rooms => headquarters({ rooms, sessions: [], servers: [], order: ['app'] });
+
+test('허들을 열면 작업 방의 답 끝 질문을 뒤에서 읽어 두고, 묻는 대화가 먼저 지시를 받는다', async () => {
+  // [L1·EP] ARCHITECTURE "답 끝의 질문은 답이 바뀐 대화만 읽는다", "받는 곳은 … 나에게 묻고 있는 것"
+  talkRoom('hq-ask', `다 했어.\n${Q}`); await pause(); talkRoom('hq-plain', '다 했어. 테스트도 통과했어.');
+  const plain = roomInfo('hq-plain'), ask = roomInfo('hq-ask');
+  assert.deepEqual([plain.status, ask.status, plain.mtime > ask.mtime], ['waiting', 'waiting', true]);
+  hq([plain, ask]);
+  await until(() => asking('hq-ask', ask.mtime));
+  assert.equal(asking('hq-plain', plain.mtime), false, '질문으로 끝나지 않은 답은 묻는 것이 아니다');
+  const row = hq([plain, ask])[0], t = row.talks.find(x => x.id === 'hq-ask');
+  assert.deepEqual([t.ask, t.line], [true, Q]);
+  assert.deepEqual(row.target, { kind: 'room', id: 'hq-ask' }, '더 최근 대화가 있어도 묻는 대화가 받는다');
+  assert.deepEqual(row.talks.map(x => x.id), ['hq-ask', 'hq-plain']);
+});
+
+test('답이 바뀌면 지난 답의 질문은 버린다', async () => {
+  // [ST] 물어봄 → (사용자가 답하고 AI가 마침) → 묻지 않음
+  const dir = talkRoom('hq-change', `다 했어.\n${Q}`), before = roomInfo('hq-change');
+  hq([before]); await until(() => asking('hq-change', before.mtime));
+  await pause();
+  appendHistory(dir, loadHistory(dir), { kind: 'user', text: '응 머지해' });
+  appendHistory(dir, loadHistory(dir), { kind: 'ai', id: 'claude', label: 'Claude', text: '머지했어.' });
+  const after = roomInfo('hq-change');
+  assert.notEqual(after.mtime, before.mtime);
+  hq([after]); await until(() => !asking('hq-change', before.mtime));
+  assert.equal(asking('hq-change', after.mtime), false);
+  assert.equal(hq([after])[0].talks.find(x => x.id === 'hq-change').ask, false);
+});
+
+test('토론 방과 보관한 방의 답은 질문으로 끝나도 읽어 두지 않는다', async () => {
+  // [L3·Neg] 토론은 입력 대기가 아니고, 보관한 대화는 허들에서 뺀다
+  talkRoom('hq-debate', `정리했어.\n${Q}`, 'debate'); talkRoom('hq-archived', `다 했어.\n${Q}`); setTag('hq-archived', 'gray');
+  talkRoom('hq-last', `다 했어.\n${Q}`); // 목록 끝의 방까지 읽었으면 앞의 방들도 차례가 지났다
+  const [debate, archived, last] = ['hq-debate', 'hq-archived', 'hq-last'].map(id => roomInfo(id));
+  assert.ok(archived.archived);
+  hq([debate, archived, last]); await until(() => asking('hq-last', last.mtime));
+  assert.deepEqual([asking('hq-debate', debate.mtime), asking('hq-archived', archived.mtime)], [false, false]);
 });

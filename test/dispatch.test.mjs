@@ -7,7 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-dispatch-'));
-process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.HOME = tmp; // 프로젝트 후보를 실제 홈에서 찾지 않게 (홈 아래 3단계까지의 git 저장소를 훑는다)
+process.env.DUGOUT_LSOF = '/nonexistent'; // 실제로 켜진 서버를 읽지 않게
+for (const k of ['AUTHOR', 'COMMITTER']) { process.env[`GIT_${k}_NAME`] = 't'; process.env[`GIT_${k}_EMAIL`] = 't@t'; } // 머지 커밋에 쓸 이름
+process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열린 세션을 읽지 않게
 process.env.DUGOUT_PROJECTS = join(tmp, 'dev');
 process.env.DUGOUT_ORCA = process.env.DUGOUT_TMUX = '/nonexistent';
@@ -21,6 +24,9 @@ const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', 
 const repo = name => { const p = join(tmp, 'dev', name); mkdirSync(p, { recursive: true }); writeFileSync(join(p, 'a.txt'), '1\n'); git(p, 'init', '-q'); git(p, 'add', '-A'); git(p, 'commit', '-qm', 'init'); return p; };
 // 별칭 테스트용 (프로젝트 후보 목록은 1분 동안 기억되니 먼저 만들어 둔다)
 const BLOGS = [repo('my-blog'), repo('beauty-blog')];
+// 아래쪽 테스트가 쓰는 프로젝트 (같은 까닭으로 먼저 만든다)
+const APP = repo('app'), SRV = repo('app-server'), MRG = repo('mergeproj'), CONF = repo('conflictproj'), NOTES = join(tmp, 'dev', 'plain-notes');
+mkdirSync(NOTES, { recursive: true }); writeFileSync(join(NOTES, 'memo.md'), '메모\n');
 
 test('나누고, 이어 받을 방을 찾고, 보낸다', async () => {
   const wiz = repo('wizord'), mj = repo('augment_mahjong'), blog = repo('blog');
@@ -53,6 +59,8 @@ test('나누고, 이어 받을 방을 찾고, 보낸다', async () => {
   const { results } = await dispatch(items.slice(1), { send: (dir, text) => sent.push([dir.split('/').pop(), text]) });
   assert.deepEqual(results.map(r => r.ok), [true, true, true]);
   assert.equal(loadState(w).worktree.done, 'merged');
+  const mergeNote = loadHistory(w).at(-1);
+  assert.deepEqual([mergeNote.kind, mergeNote.event], ['system', 'merge'], '방 기록에 머지가 남는다');
   assert.equal(git(wiz, 'log', '--oneline').toString().trim().split('\n').length, 2, 'wizord에 합쳐졌다');
   assert.deepEqual(sent[0], ['m1', '테스트 돌려']);
   const nid = results[2].id;
@@ -93,4 +101,175 @@ test('블로그가 여럿이면 고르지 않고 묻는다. 별칭을 등록하�
   // 후보가 하나뿐이면 그냥 그 프로젝트
   r = await plan('x', { ai: ai([{ said: '뷰티', path: null, candidates: [b], text: 'x', merge: false }]) });
   assert.equal(r.items[0].name, 'beauty-blog');
+});
+
+// ---------- 아래부터는 테스트마다 자기 프로젝트·대화만 쓴다 ----------
+const never = () => assert.fail('부르면 안 된다');
+const sess = (id, projectName, o = {}) => ({ id, projectName, title: id, agent: 'claude', source: 'orca', status: 'idle', state: 'done', since: Date.now() - 1000, canReply: true, reply: { text: `${id} 답` }, ...o });
+const answer = list => async () => JSON.stringify(list);
+// 워크트리에서 a.txt를 고쳐 둔(머지 대기) 작업 방
+function mergeRoom(id, repoPath, title) {
+  const dir = join(ROOT, id);
+  createRoom(dir, { cwd: repoPath, title, mode: 'solo', with: 'claude' });
+  appendHistory(dir, [], { kind: 'ai', id: 'claude', label: 'Claude', text: '고쳤어' });
+  const wt = makeWorktree(repoPath, id); writeFileSync(join(wt.path, 'a.txt'), '작업에서 고침\n');
+  const st = loadState(dir); st.worktree = wt; st.cwd = wt.path; saveState(dir, st);
+  return dir;
+}
+
+test('AI의 답에 목록이 없으면 나누지 못했다고 알린다', async () => {
+  // [L2·EP·invalid]
+  await assert.rejects(plan('app 커밋하고 blog 테스트', { ai: async () => '잘 모르겠어요.', sessions: [] }), /프로젝트별로 나누지 못했습니다/);
+});
+
+test('AI가 지시 글이 빈 항목을 돌려주면 그 항목은 버린다', async () => {
+  // [L2·EP·invalid] 빈 글을 AI에게 보내지 않는다
+  const r = await plan('app 테스트 돌려', { ai: answer([{ said: 'app', path: APP, text: '   ', merge: false }, { said: 'app', path: APP, text: ' 테스트 돌려 ', merge: false }, { said: 'app', path: APP }, null]), sessions: [] });
+  assert.deepEqual(r.items.map(i => [i.name, i.text]), [['app', '테스트 돌려']]);
+});
+
+test('AI가 후보에 없는 폴더를 골라도 그 폴더로는 보내지 않고 사용자에게 묻는다', async () => {
+  // [L3·Neg] 나누는 AI가 아무 폴더에서나 작업 방을 열게 하면 안 된다
+  const outside = join(tmp, 'outside-secret'); mkdirSync(outside, { recursive: true });
+  const r = await plan('비밀 폴더 정리해', { ai: answer([{ said: '비밀 폴더', path: outside, candidates: [outside, '/etc'], text: '정리해', merge: false }]), sessions: [] });
+  assert.deepEqual([r.items[0].path, r.items[0].name, r.items[0].target], [null, null, null]);
+  assert.match(r.items[0].error, /"비밀 폴더"가 어느 프로젝트인가요\? 골라 주세요/);
+  assert.ok(!r.items[0].candidates.includes(outside) && !r.items[0].candidates.includes('/etc'), '고르라고 보여 주는 후보에도 없다');
+});
+
+test('번호 뒤에 쓴 프로젝트 이름은 긴 이름부터 맞추고, 이름으로 시작만 하는 낱말은 이름이 아니다', async () => {
+  // [Prio] README "번호 뒤에 프로젝트 이름을 또 쓰면(`1/ my-app은 커밋해`) 이름을 따른다"
+  const rows = [{ n: 1, name: 'app' }, { n: 2, name: 'app-server' }];
+  const r = await plan('1/ app-server는 테스트 돌려\n2/ app은 문서 고쳐\n2/ apple 로고로 바꿔\n1/ app-server 로그 봐줘', { ai: never, sessions: [], rows });
+  assert.deepEqual(r.items.map(i => [i.name, i.text]), [['app-server', '테스트 돌려'], ['app', '문서 고쳐'], ['app-server', 'apple 로고로 바꿔'], ['app-server', '로그 봐줘']]);
+});
+
+test('허들에 보이던 프로젝트의 폴더를 못 찾으면 보내지 않고 고르라고 한다', async () => {
+  // [L2·EP·invalid]
+  const r = await plan('1/ 테스트 돌려', { ai: never, sessions: [], rows: [{ n: 1, name: 'ghost-proj' }] });
+  assert.deepEqual([r.items[0].path, r.items[0].target], [null, null]);
+  assert.match(r.items[0].error, /ghost-proj 폴더를 찾지 못했습니다/);
+});
+
+test('머지 대기 작업과 열린 세션이 같이 있으면 "커밋해"는 세션에 시키고 "머지해"는 duggle이 직접 머지한다', async () => {
+  // [Prio] README `"머지해"는 머지할 작업이 있으면 duggle이 직접 한다`, 구현 주석 `열린 세션에 "커밋해"는 그 AI에게 하는 말이다`
+  mergeRoom('mrg1', MRG, '결제 고치기');
+  const sessions = [sess('s-mrg', 'mergeproj')], rows = [{ n: 1, name: 'mergeproj', target: { id: 's-mrg' } }];
+  const r = await plan('1/ 커밋해\n1/ 머지해\n1/ 테스트 돌려', { ai: never, sessions, rows });
+  assert.deepEqual(r.items.map(i => [i.text, i.merge, i.target?.id, i.error]), [['커밋해', false, 's-mrg', null], ['머지해', true, 'mrg1', null], ['테스트 돌려', false, 's-mrg', null]]);
+  // 세션이 없으면 "커밋해"도 머지 대기 작업을 합치라는 말이다
+  const alone = await plan('1/ 커밋해', { ai: never, sessions: [], rows: [{ n: 1, name: 'mergeproj' }] });
+  assert.deepEqual([alone.items[0].merge, alone.items[0].target?.id], [true, 'mrg1']);
+});
+
+test('AI가 받을 대화를 고를 때: 별칭이 가장 먼저, 그다음 고른 대화, 그다음 고른 폴더', async t => {
+  // [Prio] 구현 머리말 "등록된 별칭은 AI 판단보다 먼저 쓴다", README "받을 대화를 골라 둔다"
+  const { saveAlias } = await import('../lib/aliases.mjs');
+  const sessions = [sess('talk-app', 'app'), sess('talk-blog', 'my-blog')];
+  const rows = [{ n: 1, name: 'app', target: { id: 'talk-app' }, talks: [{ id: 'talk-app', title: '로그인', line: '커밋할까요?' }] }, { n: 2, name: 'my-blog', target: { id: 'talk-blog' }, talks: [{ id: 'talk-blog', title: '글', line: '다듬었어' }] }];
+  const one = async o => (await plan('커밋 내용 확인하고 답해', { ai: answer([{ said: null, path: null, candidates: [], text: '커밋 내용 확인하고 답해', merge: false, talk: null, why: '까닭', ...o }]), sessions, rows })).items[0];
+  await t.test('고른 대화가 고른 폴더와 다르면 대화의 프로젝트로 간다', async () => {
+    const it = await one({ path: BLOGS[0], talk: 'talk-app' });
+    assert.deepEqual([it.name, it.target?.id, it.guess, it.why], ['app', 'talk-app', true, '까닭']);
+  });
+  await t.test('고른 대화가 화면에 없는 id면 고른 폴더를 따른다', async () => {
+    const it = await one({ path: BLOGS[0], talk: 'no-such-talk' });
+    assert.deepEqual([it.name, it.target?.id], ['my-blog', 'talk-blog']);
+  });
+  await t.test('대화도 폴더도 못 고르면 보내지 않고 묻는다', async () => {
+    const it = await one({ talk: 'no-such-talk', path: '~/no-such-folder' });
+    assert.deepEqual([it.path, it.target], [null, null]); assert.match(it.error, /골라 주세요/);
+  });
+  await t.test('사용자가 부른 말이 별칭이면 AI가 다른 대화를 골라도 별칭의 프로젝트로 간다', async () => {
+    saveAlias('쇼핑몰', SRV);
+    try { assert.equal((await one({ said: '쇼핑몰', path: BLOGS[0], talk: 'talk-app' })).name, 'app-server'); }
+    finally { saveAlias('쇼핑몰', null); }
+  });
+});
+
+test('AI에게 넘기는 대화의 마지막 말은 240자까지다', async t => {
+  // [L2·BV] README "허들 대화의 제목과 마지막 말(대화마다 240자까지)을 읽고"
+  for (const [len, cut] of [[239, false], [240, false], [241, true]]) await t.test(`${len}자 → ${cut ? '240자로 자른다' : '그대로'}`, async () => {
+    let asked = '';
+    const rows = [{ n: 1, name: 'app', talks: [{ id: 'talk-long', title: '긴 답', line: '가'.repeat(len) }] }];
+    await plan('확인하고 답해', { ai: async p => { asked = p; return '[]'; }, sessions: [sess('talk-long', 'app')], rows });
+    const got = asked.match(/- talk-long · app · 긴 답 · (가+)(…?)\n/);
+    assert.deepEqual([got[1].length, got[2]], [Math.min(len, 240), cut ? '…' : '']);
+  });
+});
+
+test('프로젝트나 지시가 빈 항목은 보내지 않고, 그 뒤의 항목은 그대로 보낸다', async () => {
+  // [L2·EP·invalid][Inv] 한 항목이 실패해도 나머지는 간다. 결과는 항목 순서다
+  const sent = [];
+  const { results } = await dispatch([
+    { path: null, text: '테스트 돌려', target: { kind: 'session', id: 'x1', title: 'x1' } },
+    { path: APP, text: '   ', target: { kind: 'session', id: 'x2', title: 'x2' } },
+    { path: APP, text: ' 테스트 돌려 ', target: { kind: 'session', id: 'x3', title: '로그인' } },
+  ], { send: never, sendSession: async (id, text) => { sent.push([id, text]); return { queued: false }; }, commander: never });
+  assert.deepEqual(results.map(r => [r.ok, r.text]), [[false, '프로젝트나 지시가 비었습니다.'], [false, '프로젝트나 지시가 비었습니다.'], [true, '“로그인”에 보냈습니다.']]);
+  assert.deepEqual(sent, [['x3', '테스트 돌려']]);
+  assert.deepEqual([results[2].id, results[2].kind], ['x3', 'session']);
+});
+
+test('감독에게 맡겼는데 읽을 대화가 없거나 모르는 감독이면 보내지 않고 이유를 알린다', async () => {
+  // [L2·EP·invalid] 실제 assign이 AI를 부르기 전에 거절한다
+  const { results } = await dispatch([
+    { path: APP, text: '알아서 답해줘', by: 'haiku', target: null },
+    { path: APP, text: '알아서 답해줘', by: 'haiku', target: { kind: 'new' } },
+    { path: APP, text: '알아서 답해줘', by: 'gpt-9', target: { kind: 'session', id: 'x9', title: 'x9' } },
+  ], { send: never, sendSession: never });
+  assert.deepEqual(results.map(r => r.ok), [false, false, false]);
+  assert.match(results[0].text, /읽을 대화가 없어서 맡길 수 없습니다/); assert.match(results[1].text, /읽을 대화가 없어서/); assert.match(results[2].text, /모르는 감독/);
+});
+
+test('받을 대화를 정하지 않으면 그 프로젝트의 안 끝난 작업 방이 받고, 새 대화를 고르면 열린 작업 방이 있어도 새로 연다', async () => {
+  // [L1·EP] README "열린 세션이나 안 끝난 작업 방으로 가고, 둘 다 없으면 새 작업 방(git 저장소면 워크트리)을 연다"
+  const open = join(ROOT, 'srv-open');
+  createRoom(open, { cwd: SRV, title: '서버 작업', mode: 'solo', with: 'claude' });
+  appendHistory(open, [], { kind: 'ai', id: 'claude', label: 'Claude', text: '끝' });
+  const sent = [], send = (dir, text) => sent.push([dir.split('/').pop(), text]);
+  const a = await dispatch([{ path: SRV, text: '로그 정리해' }], { send, sendSession: never });
+  assert.deepEqual([a.results[0].ok, a.results[0].id, sent[0]], [true, 'srv-open', ['srv-open', '로그 정리해']]);
+  const b = await dispatch([{ path: SRV, text: '캐시 붙여', target: { kind: 'new' } }], { send, sendSession: never });
+  assert.equal(b.results[0].ok, true);
+  assert.notEqual(b.results[0].id, 'srv-open');
+  assert.deepEqual(sent[1], [b.results[0].id, '캐시 붙여']);
+  const st = loadState(join(ROOT, b.results[0].id));
+  assert.equal(st.mode, 'solo'); assert.ok(st.worktree && existsSync(st.worktree.path), 'git 저장소라 워크트리에서 연다');
+});
+
+test('토론 방을 받을 대화로 넘겨도 토론에는 지시를 넣지 않는다', async () => {
+  // [L3·Neg] 지시는 열린 세션과 1:1 작업 방으로만 간다
+  const deb = join(ROOT, 'deb-app');
+  createRoom(deb, { cwd: APP, title: '설계 토론', mode: 'debate', with: 'claude,codex' });
+  appendHistory(deb, [], { kind: 'ai', id: 'claude', label: 'Claude', text: '의견' });
+  const before = loadHistory(deb).length, sent = [];
+  const { results } = await dispatch([{ path: APP, text: '테스트 돌려', target: { kind: 'room', id: 'deb-app' } }], { send: (dir, text) => sent.push([dir.split('/').pop(), text]), sendSession: never });
+  assert.ok(!sent.some(([id]) => id === 'deb-app'));
+  assert.equal(loadHistory(deb).length, before);
+  // [Assumption] 대신 그 프로젝트에 새 작업 방을 연다
+  assert.equal(results[0].ok, true); assert.notEqual(results[0].id, 'deb-app');
+  assert.equal(loadState(join(ROOT, results[0].id)).mode, 'solo');
+});
+
+test('git 저장소가 아닌 폴더는 워크트리 없이 그 폴더에서 새 작업 방을 연다', async () => {
+  // [L1·EP] README "git 저장소가 아니면 작업 폴더를 바로 고친다"
+  const sent = [];
+  const { results } = await dispatch([{ path: NOTES, text: '메모 정리해' }], { send: (dir, text) => sent.push(text), sendSession: never });
+  assert.deepEqual([results[0].ok, results[0].text], [true, '새 작업 채널을 열어 보냈습니다.']);
+  const st = loadState(join(ROOT, results[0].id));
+  assert.deepEqual([st.mode, !!st.worktree], ['solo', false]);
+  assert.ok(st.cwd.endsWith('/dev/plain-notes'));
+  assert.deepEqual(sent, ['메모 정리해']);
+});
+
+test('충돌이 나서 머지하지 못하면 실패로 알리고 작업을 닫지 않는다', async () => {
+  // [L2·EP·invalid] README "충돌이 나면 합치지 않고 이유를 알린다"
+  const dir = mergeRoom('conf1', CONF, '충돌 작업');
+  writeFileSync(join(CONF, 'a.txt'), '원래 폴더에서 고침\n'); git(CONF, 'commit', '-qam', 'main change');
+  const { results } = await dispatch([{ path: CONF, text: '머지해', merge: true, target: { id: 'conf1' } }], { send: never, sendSession: never });
+  assert.equal(results[0].ok, false);
+  assert.ok(results[0].text && results[0].text !== '머지할 작업이 없습니다.', '못 합친 이유를 알린다');
+  assert.ok(!loadState(dir).worktree.done);
+  assert.ok(!loadHistory(dir).some(e => e.event === 'merge'));
 });
