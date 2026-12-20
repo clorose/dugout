@@ -31,8 +31,8 @@ test('README의 Discord 절에 나온 "!" 명령은 모두 "/" 메뉴에 있다'
 });
 
 test('README에 적힌 영어 명령도 메뉴에 있는 명령으로 바뀐다', () => {
-  // [Inv] 근거: README "영어로도 쓸 수 있다: !participants, !invite, …"
-  const line = DISCORD_DOC.split('\n').find(l => l.startsWith('영어로도 쓸 수 있다'));
+  // [Inv] 근거: README "- 영어 명령도 받는다: !participants, !invite, …"
+  const line = DISCORD_DOC.split('\n').find(l => l.includes('영어') && l.includes('!participants'));
   const english = [...line.matchAll(/!([a-z]+)/g)].map(m => m[1]);
   assert.ok(english.length >= 20, `영어 명령을 읽었다: ${english.length}개`);
   for (const w of english) assert.ok(names.includes(parseCommand(`!${w}`).name), `!${w} → ${parseCommand(`!${w}`).name}`);

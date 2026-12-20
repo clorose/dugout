@@ -1,6 +1,6 @@
 {
   "name": "duggle",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "여러 프로젝트의 코딩 AI(Claude Code, Codex 등)를 한곳에서 지켜보고 지시하는 관리 앱. 웹과 Discord에서 쓴다",
   "keywords": [
     "claude-code",

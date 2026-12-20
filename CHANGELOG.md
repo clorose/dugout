@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-21
+
 ### 수정
 - **보안·입력 검증 강화**: `checkCwd`의 빈 값·상대 경로·홈 밖 심볼릭 링크 차단(`lib/folders.mjs`), `trash`의 `.` 경로 차단 및 깨진/빈 `deleted-at` 안전 처리(`lib/trash.mjs`), `manager`·`adapters`의 프로토타입 키(`constructor`/`toString`) 차단(`Object.hasOwn`), `peers`의 `0`/`::0` 전체 바인드·비문자열 이름 차단, `remote` 기존 파일 `0600` 권한 강제, `/api/archive` 음수 `limit` 차단, `commander` `risky`의 코드블록·긴 답·`git branch -D` 감지 보강.
 - **워크트리·세션·엔진·Discord 안정화**: `worktree` 한글 파일명 `-z` 파싱 지원, `codex` 어댑터 `DUGOUT_CODEX_DIR` 지원 및 긴 작업 상태 감지 범위 확장, `transcript` 반쪽 줄 토큰 증분 읽기 보정, `room` 같은 ms 대기열 순서 보장 및 퇴장 시 `state.first` 갱신, `engine` 작업 방 폴더 누락 에러 처리 및 `!코드리뷰` 작업자 변호 유지, `dashboard`·`tags` 보관 방 7일 유지 및 색 변경 시 보관 해제 시각 갱신, `tmux` 편집기 인자(`vim claude`) 오탐 방지, `macterm` stderr 기준 권한 오류 판별, `briefing`·`dispatch` 분수(`2/3`, `50 / 100`) 오인 방지, `discord` 알림 DM 5조각 절단 제거.
