@@ -1,7 +1,7 @@
 # duggle 에이전트 작업 지침
 
 이 저장소에서 작업하는 AI 에이전트(Codex, Claude Code, Antigravity 등)는 이 문서를 따른다.
-프로젝트 아키텍처·UI 설계 원칙·모듈 설명은 `GUIDE.md`, 남은 일은 `TODO.md`, 버전별 변경 기록은 `CHANGELOG.md`, 사용자 설명은 `README.md`, 세션 인수인계는 메인 저장소 `local/handoff.md`(`session-handoff` 스킬)를 쓴다. 최종 원본은 코드다.
+프로젝트 아키텍처·UI 설계 원칙·모듈 설명은 `ARCHITECTURE.md`, 남은 일은 `TODO.md`, 버전별 변경 기록은 `CHANGELOG.md`, 사용자 설명은 `README.md`, 세션 인수인계는 메인 저장소 `local/handoff.md`(`session-handoff` 스킬)를 쓴다. 최종 원본은 코드다.
 
 ## 참가자 범위
 
@@ -9,7 +9,7 @@
 
 ## 완료 기준 (DoD)
 
-- 기능 하나가 끝났다는 것은: 공통 엔진(`lib/`)에 들어가고, 테스트가 통과하고, 임시 서버(4790)에서 화면을 확인했고, 관련 문서(`TODO.md`·`CHANGELOG.md`·`GUIDE.md`)가 갱신되고, 커밋된 상태다(머지·푸시는 요청·승인 후 완료).
+- 기능 하나가 끝났다는 것은: 공통 엔진(`lib/`)에 들어가고, 테스트가 통과하고, 임시 서버(4790)에서 화면을 확인했고, 관련 문서(`TODO.md`·`CHANGELOG.md`·`ARCHITECTURE.md`)가 갱신되고, 커밋된 상태다(머지·푸시는 요청·승인 후 완료).
 
 ## 작업 순서
 
@@ -26,7 +26,7 @@
    - `DUGOUT_ORCA`, `DUGOUT_TMUX`, `DUGOUT_CLAUDE_DIR`를 빼면 실제 세션이 뜨고 거기 답장하면 사용자 실제 채팅으로 들어간다. 보내기·머지 시험은 버려도 되는 저장소 방에서만 한다.
    - 열린 세션 전송 시험은 테스트용 채팅을 따로 띄워 한다: `orca agent launch --agent claude --model haiku --surface chat --json` → 첫 글은 `orca agent send orca_session_id:<sessionId> "…"`로 보낸다. 끝나면 탭을 닫아 달라고 사용자에게 알린다.
    - 화면은 Impeccable로 찍고 검사한다: `~/.claude/skills/impeccable/scripts/impeccable shot <url>`(1440px, 390px), `detect --json ui/index.html`. 여러 화면을 찍을 때는 `--out <폴더>`를 화면마다 다르게 준다.
-6. `TODO.md`에서 끝낸 줄을 지우고, 사용자 눈에 보이는 변경이면 `CHANGELOG.md`의 `[Unreleased]`에 적는다. 구조나 모듈이 바뀌었으면 `GUIDE.md`와 `README.md`도 갱신한다.
+6. `TODO.md`에서 끝낸 줄을 지우고, 사용자 눈에 보이는 변경이면 `CHANGELOG.md`의 `[Unreleased]`에 적는다. 구조나 모듈이 바뀌었으면 `ARCHITECTURE.md`와 `README.md`도 갱신한다.
 7. 작업 브랜치에 **사용자가 따로 말하지 않아도 바로 커밋**한다. 커밋 메시지는 `~/dotfiles/zsh/.aliases/commit.zsh`의 이모지 형식(`✨ Feat:`, `🐛 Fix:`, `📝 Docs:`, `♻️ Refactor:`, `✅ Test:`, `📦 Build:`, `🧹 Chore:` 등)과 `~/.config/git/commit-template.txt`(50자 이내, 마침표 금지)를 따른다.
 8. main에 fast-forward 머지한다(원격 푸시와 브랜치 삭제는 요청·승인 시에만). main은 `~/20_Dev/dugout`에 체크아웃돼 있어서 워크트리에서는 이렇게 한다.
    ```bash
@@ -46,7 +46,7 @@
 
 - `pnpm test`가 통과한다. `test/scale.test.mjs`(방 1만 개, 대시보드 50ms 안)가 실패하면 어딘가 전체 방을 훑고 있다.
 - 같은 기능이 웹과 Discord에 따로 구현되지 않고 `lib/` 엔진을 거친다.
-- UI를 수정할 때는 `GUIDE.md`의 **UI 설계 원칙**을 따른다. 5초마다 다시 그려도 쓰던 글, 누르는 중인 버튼, 줄 위치가 바뀌지 않아야 한다.
+- UI를 수정할 때는 `ARCHITECTURE.md`의 **UI 설계 원칙**을 따른다. 5초마다 다시 그려도 쓰던 글, 누르는 중인 버튼, 줄 위치가 바뀌지 않아야 한다.
 - 데스크톱(1440px)과 폰(390px) 둘 다 확인한다. 확인 못 한 건 못 했다고 보고한다.
 - 답장하는 곳에는 그 AI의 마지막 답 전문이 같이 보여야 한다. 지난 대화 저장(`lib/archive.mjs`)은 기본이 꺼짐이고, 꺼져 있으면 기록을 읽지 않는다. 지우기를 고치면 DB 파일에 글자가 남지 않는지 테스트로 확인한다.
 - 웹 UI에는 로그인이 없다. 새 API도 `lib/guard.mjs` 확인을 건너뛰지 않게 하고, AI 답을 화면에 넣을 때는 `esc`나 `md`를 거친다.

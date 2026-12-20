@@ -1,4 +1,4 @@
-# duggle 아키텍처 · 설계 가이드
+# duggle 아키텍처
 
 이 문서는 duggle의 목표, UX·UI 설계 원칙, 모듈별 구조와 설계 결정, 데이터·환경 구성을 정리한 아키텍처 문서다.
 에이전트 작업 규범·절차는 `AGENTS.md`, 남은 일은 `TODO.md`, 버전별 변경 기록은 `CHANGELOG.md`, 사용자 설명은 `README.md`, 세션 인수인계는 메인 저장소의 `local/handoff.md`(`session-handoff` 스킬)를 쓴다. 최종 원본은 코드다.
