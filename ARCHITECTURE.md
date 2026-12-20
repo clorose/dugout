@@ -70,8 +70,10 @@
 
 - `lib/servers.mjs`, `lib/server-role.mjs`: 레포의 개발 서버 찾기·켜기·끄기·로그·별명. 떠 있는 것은 `lsof`로 포트를 연 프로세스의 작업 폴더를 보고 레포에 묶고(워크트리는 원래 레포로), 꺼진 것은 `package.json` 등으로 켜는 명령을 짐작한다. 끌 때는 서버를 띄운 부모 프로세스까지 올라가되 대화형 셸·AI·레포 밖·다른 서버도 띄운 프로세스에서 멈춘다. 누가 켰는지는 서버 프로세스 환경 변수(Claude 세션 ID, Orca·tmux 칸)로 알고 `sessionOfMark`(`lib/live.mjs`)가 열린 대화와 잇는다(토큰 등 민감 값은 추출·전송하지 않음). 포트를 열지 않는 프로그램은 사용자가 `[+]`로 고른 `package.json` 스크립트(`added.json`)만 명령·폴더로 찾고, 뺀 것은 `hidden.json`에 둔다. 별명은 웹 `renameServer`(`names.json`) > `package.json`의 `duggle.servers` > 하위 폴더·스크립트명 > 역할(`lib/server-role.mjs`) 순으로 표시한다. duggle이 켠 서버의 기록과 로그는 `<ROOT>/.servers/`. 테스트는 `test/servers.test.mjs`
 - `lib/guard.mjs`: 웹 요청이 duggle 화면에서 온 것인지 확인한다(Host·Origin). 모든 요청이 라우팅 전에 거친다. 테스트는 `test/guard.test.mjs`
+- `lib/changelog.mjs`: `CHANGELOG.md`(SSoT)와 `package.json` 버전을 파싱해 앱 내 업데이트 노트 창(`/api/changelog`)과 GitHub Release 노트 추출(`scripts/release-notes.mjs`, `.github/workflows/release.yml`)에 제공한다. 테스트는 `test/changelog.test.mjs`
+- `lib/trash.mjs`: 삭제한 방 휴지통(`<ROOT>/.trash/`, 30일 자동 정리)의 목록 조회·복구·영구 삭제·비우기를 담당한다(`/api/trash`). 테스트는 `test/trash.test.mjs`
 - `lib/open-ui.mjs`: 인자 없이 `duggle` 실행 시 4747을 확인하고 웹 서버가 꺼져 있으면 백그라운드로 띄운 뒤(`<ROOT>/ui.log`, 0600) 기본 브라우저로 연다. `duggle claude|codex|agy|opencode`는 `duggle run`과 같다
-- `ui/server.mjs`, `ui/index.html`: 웹 서버(`duggle-ui`, 기본 포트 4747)와 단일 HTML 앱. 프로젝트 끌기용 `ui/vendor/sortable.min.js` 포함. 세 칸(왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화·열린 세션·서버 로그)과 라이트·다크 테마
+- `ui/server.mjs`, `ui/index.html`: 웹 서버(`duggle-ui`, 기본 포트 4747)와 단일 HTML 앱. 프로젝트 끌기용 `ui/vendor/sortable.min.js` 포함. 세 칸(왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화·열린 세션·서버 로그)과 라이트·다크 테마. 웹 UI 회귀 테스트는 `e2e/smoke.spec.mjs`(`pnpm test:e2e`)
 - `discord/bot.mjs`, `discord/commands.mjs`, `discord/api.mjs`, `discord/format.mjs`: Discord 봇(`duggle-discord`). `/` 메뉴는 `discord/commands.mjs`가 `!명령` 글로 바꿔 공통 길로 처리한다. 시작 전 토론 초안은 `.discord/drafts.json`에 둔다. `!알림 켜기`를 쓴 경우에만 Orca 채팅이 끝나고 10분 동안 이어서 시키거나 열어 보지 않으면 주인에게 DM, 그 DM에 답장하면 그 채팅으로 보낸다. 테스트는 `test/discord.test.mjs`
 
 ## 공통 설계 규칙 및 데이터·환경 변수

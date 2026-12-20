@@ -5,11 +5,7 @@
 
 ## 0.3 — 사용자 경험 · 배포 완성도
 
-- README 보강: 가짜 데이터로 찍은 웹 UI 스크린샷 추가 (허들·프로젝트·토론 화면)
-- 앱 안 업데이트 노트 창: `CHANGELOG.md`를 원본(SSoT)으로 버전별 변경 내역 표시 (`package.json` `files`에 `CHANGELOG.md` 포함)
-- GitHub Releases 태그·릴리즈 발행 자동화 (`v0.2.0`부터 버전별 노트 게시)
-- 웹 UI 스모크/E2E 테스트 (Playwright): 초기화·프로젝트 추가·채팅 인용·드래그·모바일(390px) 회귀 방지
-- 웹: 휴지통 화면 (`~/.duggle/.trash/` 확인·복구)
+- GitHub Releases 발행: `v0.2.0` 태그 푸시 및 릴리즈 게시 (`.github/workflows/release.yml` 자동화 구성 완료)
 
 ## 0.x — 기능 확장
 
