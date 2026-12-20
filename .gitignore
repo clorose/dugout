@@ -4,3 +4,5 @@ node_modules/
 /shared/
 pnpm-lock.yaml
 /ui/lab-summary.html
+test-results/
+playwright-report/
