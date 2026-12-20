@@ -441,6 +441,21 @@
   #docPath { padding:0 16px 8px; margin-top:-6px; font-size:12px; color:var(--muted); overflow-wrap:anywhere; border-bottom:1px solid var(--line); }
   #docDlg .fhead:has(+ #docPath) { border-bottom:0; }
   #docBody { flex:1; padding:14px 18px 18px; overflow:auto; }
+  #changelogDlg { border:0; border-radius:14px; padding:0; width:min(680px, calc(100vw - 32px)); max-height:min(84dvh, 820px); color:var(--text); background:var(--raise); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); }
+  #changelogDlg[open] { display:flex; flex-direction:column; }
+  #changelogDlg::backdrop { background:var(--backdrop); }
+  #changelogBody { flex:1; padding:16px 20px 22px; overflow:auto; display:flex; flex-direction:column; gap:20px; }
+  .cl-rel { border-bottom:1px solid var(--line); padding-bottom:18px; }
+  .cl-rel:last-child { border-bottom:0; padding-bottom:0; }
+  .cl-hd { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .cl-hd b { font:700 15px/1.3 var(--sans); color:var(--text); }
+  .cl-hd .cl-cur { font:600 11px/1 var(--sans); padding:3px 7px; border-radius:999px; background:var(--accent-s); color:var(--accent); }
+  .cl-hd .cl-date { margin-left:auto; font:500 12px/1 var(--mono); color:var(--muted); }
+  .cl-sec { margin-top:10px; }
+  .cl-sec h4 { margin:0 0 6px; font:600 12.5px/1.3 var(--sans); color:var(--tx-2); }
+  .cl-sec ul { margin:0; padding-left:18px; display:flex; flex-direction:column; gap:5px; font-size:13.5px; line-height:1.55; color:var(--text); }
+  .cl-sec li code { font:500 12px/1 var(--mono); padding:1px 5px; border-radius:4px; background:var(--soft); border:1px solid var(--line); }
+  .cl-empty { color:var(--muted); font-size:13px; padding:20px 0; text-align:center; }
 
   /* ───────── 세 칸: 왼쪽 메뉴 · 목록 · 오른쪽(채널 · Orca 답 · 새 채널) ───────── */
   body { font:400 14px/1.5 var(--sans); letter-spacing:-.005em; background:var(--bg); -webkit-font-smoothing:antialiased; }
@@ -467,6 +482,9 @@
   .brand { display:flex; align-items:center; gap:9px; padding:2px 8px 16px; }
   .brand::before { content:''; flex:none; width:20px; height:20px; border-radius:6px; background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22#9a9cff%22/%3E%3Cstop offset=%221%22 stop-color=%22#5b5de0%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22url(#g)%22/%3E%3Cpath d=%22M13 46h38M17 46V32a15 15 0 0 1 30 0v14%22 fill=%22none%22 stroke=%22#fff%22 stroke-width=%224.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2224.5%22 cy=%2240%22 r=%223.6%22 fill=%22#fff%22/%3E%3Ccircle cx=%2232%22 cy=%2235.5%22 r=%223.6%22 fill=%22#fff%22/%3E%3Ccircle cx=%2239.5%22 cy=%2240%22 r=%223.6%22 fill=%22#fff%22/%3E%3C/svg%3E") center/cover; }
   .brand b { font:700 15px/20px var(--sans); letter-spacing:-.01em; }
+  .ver-btn { margin-left:auto; display:inline-flex; align-items:center; gap:5px; height:20px; padding:0 7px; border-radius:999px; background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); color:var(--muted); font:500 11px/1 var(--mono); transition:color .15s, background-color .15s; }
+  .ver-btn:hover { background:var(--hover); color:var(--text); }
+  .ver-btn.new::after { content:''; width:6px; height:6px; border-radius:50%; background:var(--accent); }
   .newch { display:flex; align-items:center; gap:8px; width:100%; height:30px; margin-top:6px; padding:0 10px; border-radius:7px; color:var(--tx-2); font:500 13px/1 var(--sans); border:1px solid var(--line-2); }
   .newch:hover { background:var(--hover); color:var(--text); }
   #side > * { flex-shrink:0; }
@@ -815,7 +833,7 @@
     #people.open { width:100%; }
     #roomActs .aerr, #title .pjn { display:none; }
     .fl { height:40px; font-size:14px; }
-    #archDlg { margin-top:0; width:100vw; max-width:none; max-height:none; height:100dvh; border-radius:0; }
+    #archDlg, #changelogDlg { margin-top:0; width:100vw; max-width:none; max-height:none; height:100dvh; border-radius:0; }
   }
 
   /* 허들: 첫 화면. 목록 칸 없이 넓게 쓴다 */
@@ -865,7 +883,7 @@
 </head>
 <body data-screen="list">
 <aside id="side">
-  <div class="brand"><b>duggle</b></div>
+  <div class="brand"><b>duggle</b><button type="button" class="ver-btn" id="verBtn" title="업데이트 노트" aria-label="업데이트 노트" hidden></button></div>
   <button type="button" class="newch" id="newBtn"><svg class="i" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>새 채널</button>
   <nav class="nav" id="filters" aria-label="상태별"></nav>
   <div class="nav-h">태그</div>
@@ -1057,6 +1075,11 @@
   <div class="text" id="docBody"></div>
 </dialog>
 
+<dialog id="changelogDlg">
+  <div class="fhead"><b id="changelogHead">업데이트 노트</b><button type="button" id="changelogClose">닫기</button></div>
+  <div id="changelogBody"></div>
+</dialog>
+
 <button type="button" id="selQuote" class="sel-quote" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/><path d="M20 11h-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/></svg>채팅에 추가</button>
 <script src="/vendor/sortable.min.js"></script>
 <script>
@@ -1218,6 +1241,45 @@ $('#log').addEventListener('click', async e => {
 $('#docClose').onclick = () => $('#docDlg').close();
 $('#docDlg').addEventListener('click', e => { if (e.target === $('#docDlg')) $('#docDlg').close(); });
 
+let APP_VER = '';
+function syncAppVersion(ver) {
+  if (!ver || ver === APP_VER) return;
+  APP_VER = ver;
+  const b = $('#verBtn');
+  b.textContent = `v${ver}`;
+  b.hidden = false;
+  let seen = '';
+  try { seen = localStorage.getItem('dugout:seenVersion') || ''; } catch {}
+  b.classList.toggle('new', !!seen && seen !== ver);
+  if (!seen) { try { localStorage.setItem('dugout:seenVersion', ver); } catch {} }
+}
+async function openChangelog() {
+  $('#changelogBody').innerHTML = '<div class="cl-empty">불러오는 중…</div>';
+  $('#changelogDlg').showModal();
+  try {
+    const r = await (await fetch('/api/changelog')).json();
+    const cur = r.version || APP_VER;
+    $('#changelogHead').textContent = cur ? `업데이트 노트 · v${cur}` : '업데이트 노트';
+    if (cur) { try { localStorage.setItem('dugout:seenVersion', cur); } catch {} $('#verBtn').classList.remove('new'); }
+    if (!r.releases?.length) { $('#changelogBody').innerHTML = '<div class="cl-empty">표시할 업데이트 내역이 없습니다.</div>'; return; }
+    const clInline = t => esc(t).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    $('#changelogBody').innerHTML = r.releases.map(rel => {
+      const title = rel.unreleased ? '미출시 (Unreleased)' : `v${esc(rel.version)}`;
+      const isCur = !rel.unreleased && cur && rel.version === cur;
+      const secs = (rel.sections?.length ? rel.sections : []).map(s =>
+        `<div class="cl-sec">${s.title ? `<h4>${esc(s.title)}</h4>` : ''}<ul>${s.items.map(it => `<li>${clInline(it)}</li>`).join('')}</ul></div>`
+      ).join('') || `<div class="text">${md(rel.body || '')}</div>`;
+      return `<article class="cl-rel"><div class="cl-hd"><b>${title}</b>${isCur ? '<span class="cl-cur">현재 버전</span>' : ''}${rel.date ? `<span class="cl-date">${esc(rel.date)}</span>` : ''}</div>${secs}</article>`;
+    }).join('');
+    $('#changelogBody').scrollTop = 0;
+  } catch {
+    $('#changelogBody').innerHTML = '<div class="cl-empty">업데이트 노트를 불러오지 못했습니다.</div>';
+  }
+}
+$('#verBtn').onclick = openChangelog;
+$('#changelogClose').onclick = () => $('#changelogDlg').close();
+$('#changelogDlg').addEventListener('click', e => { if (e.target === $('#changelogDlg')) $('#changelogDlg').close(); });
+
 const openPatch = new Set(); // 펼쳐 둔 '바뀐 내용 보기' (새 글이 와서 다시 그려도 그대로 펼친다)
 $('#log').addEventListener('toggle', e => { const k = e.target.dataset?.patch; if (k) openPatch[e.target.open ? 'add' : 'delete'](k); }, true);
 function renderRoom(view) {
@@ -1333,8 +1395,8 @@ const NAV_ICON = {
   kept: '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4"/>',
   archive: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V9H8"/><path d="M12 8v4.5l3 1.5"/>',
 };
-const markOf = (k, on) => NAV_ICON[k] ? `<svg class="ki" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICON[k]}</svg>` : k === 'agents' ? ICON.chat : k === 'debates' ? ICON.talk : k === 'servers' ? ICON.plug(on) : `<span class="dot ${k}"></span>`;
-const FILTERS = [['hq', '허들'], ['waiting', '입력 대기'], ['working', '일하는 중'], ['agents', '열린 세션'], ['debates', '토론'], ['recent', '최근'], ['kept', '보관됨'], ['archive', '지난 대화'], ['servers', '켜진 서버']];
+const markOf = (k, on) => NAV_ICON[k] ? `<svg class="ki" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICON[k]}</svg>` : k === 'agents' ? ICON.chat : k === 'debates' ? ICON.talk : k === 'trash' ? ICON.trash : k === 'servers' ? ICON.plug(on) : `<span class="dot ${k}"></span>`;
+const FILTERS = [['hq', '허들'], ['waiting', '입력 대기'], ['working', '일하는 중'], ['agents', '열린 세션'], ['debates', '토론'], ['recent', '최근'], ['kept', '보관됨'], ['archive', '지난 대화'], ['trash', '휴지통'], ['servers', '켜진 서버']];
 const filterName = k => k.startsWith('tag-') ? `${TAG_WORD[k.slice(4)]} 태그` : FILTERS.find(f => f[0] === k)[1];
 const STATUS_WORD = { waiting: '입력 대기', merge: '머지 대기', working: '일하는 중', done: '끝남', new: '새 채널' };
 // 채팅과 토론은 얼굴로 구분한다: 하나와 하는 대화는 얼굴 하나, 토론은 겹친 얼굴 둘(서로 다른 AI부터)과 이름표. 상태는 얼굴 귀퉁이의 점
@@ -1426,9 +1488,22 @@ const archBar = () => `<div class="archbar"><div><span>${ARCH.on ? '저장하고
     ${ARCH.error ? `<p class="err-text">${esc(ARCH.error)}</p>` : ''}
     ${ARCH.projects.length ? `<div class="pjs"><button type="button" data-archp="" aria-pressed="${!archProject}">전체</button>${ARCH.projects.map(p => `<button type="button" data-archp="${esc(p.name)}" aria-pressed="${archProject === p.name}">${esc(p.name)} ${p.n}</button>`).join('')}</div>` : ''}
     ${archProject ? `<div><span>${esc(archProject)}의 저장된 대화 ${ARCH.total}개</span><button type="button" class="btn ghost sm danger" data-archdel>모두 지우기</button></div>` : ''}</div>`;
-const listOf = (d, k) => k === 'archive' ? ARCH.sessions : k === 'debates' ? DEBATES.rooms : k === 'agents' ? (d.sessions ?? []) : k === 'waiting' ? needOf(d) : k === 'kept' ? keptOf(d) : k.startsWith('tag-') ? byTime([...rooms(d), ...(d.sessions ?? [])].filter(x => `tag-${x.tag}` === k)) : k === 'working' ? [...d.working, ...(d.sessions ?? []).filter(x => x.status === 'working')] : d[k] ?? []; // 일하는 중 = 일하는 방 + 일하는 열린 세션
+// 휴지통: 삭제한 방 목록 (~/.duggle/.trash/). 30일 보관 후 자동 삭제
+let TRASH = { items: [] };
+async function loadTrash() {
+  const r = await fetch('/api/trash').then(x => x.json()).catch(() => null);
+  if (!r || !Array.isArray(r.items)) return;
+  TRASH = r;
+  if (FILTER === 'trash') renderDash(); else renderNav();
+}
+const trashRow = x => `<div class="dr idle" data-trash="${esc(x.id)}">${face((x.members ?? []).map(m => m.cli))}
+    <div class="l0">${x.projectName ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${x.mode === 'solo' ? '1:1 작업' : '토론'} · ${x.daysLeft}일 후 자동 삭제</span><span class="tm">${ago(x.deletedAt)}</span></div>
+    <div class="tt">${esc(x.title)}</div>
+    <div class="acts"><button type="button" class="btn sm" data-tr-restore="${esc(x.id)}">복구</button><button type="button" class="btn ghost sm danger" data-tr-del="${esc(x.id)}">${ICON.trash}영구 삭제</button><span class="aerr" role="alert"></span></div></div>`;
+const trashBar = () => `<div class="archbar"><div><span>삭제한 채널은 30일 뒤 자동으로 지워집니다</span>${TRASH.items.length ? '<button type="button" class="btn ghost sm danger" data-tr-empty>휴지통 비우기</button>' : ''}</div></div>`;
+const listOf = (d, k) => k === 'trash' ? TRASH.items : k === 'archive' ? ARCH.sessions : k === 'debates' ? DEBATES.rooms : k === 'agents' ? (d.sessions ?? []) : k === 'waiting' ? needOf(d) : k === 'kept' ? keptOf(d) : k.startsWith('tag-') ? byTime([...rooms(d), ...(d.sessions ?? [])].filter(x => `tag-${x.tag}` === k)) : k === 'working' ? [...d.working, ...(d.sessions ?? []).filter(x => x.status === 'working')] : d[k] ?? []; // 일하는 중 = 일하는 방 + 일하는 열린 세션
 const badge = n => n ? `<span class="c nb" aria-label="안 본 대화 ${n}개">${n > 99 ? '99+' : n}</span>` : '';
-const rowOf = x => FILTER === 'archive' && x.last_at !== undefined ? archRow(x) : x.ports ? serverRow(x) : x.source ? sessionRow(x) : dashRow(x);
+const rowOf = x => FILTER === 'trash' && x.deletedAt !== undefined ? trashRow(x) : FILTER === 'archive' && x.last_at !== undefined ? archRow(x) : x.ports ? serverRow(x) : x.source ? sessionRow(x) : dashRow(x);
 const rooms = d => [...d.waiting, ...d.merge, ...d.working, ...d.recent, ...(d.archived ?? [])];
 function projectsOf(d) {
   // [이름, 안 본 답이 있는 대화 수]. 서버만 떠 있는 레포도 나온다
@@ -1558,7 +1633,7 @@ function renderNav() {
   const d = DASHDATA; if (!d) return;
   // 다시 그려도 키보드로 고른 줄을 놓치지 않게 한다
   const ae = document.activeElement?.closest?.('#side .fl'), back = ae && ['f', 'p'].map(k => ae.dataset[k] != null && `#side [data-${k}="${CSS.escape(ae.dataset[k])}"]`).find(Boolean);
-  $('#filters').innerHTML = FILTERS.map(([k, t]) => { const c = k === 'hq' ? (d.hq ?? []).filter(r => r.talks.some(needs)).length : k === 'archive' ? ARCH.projects.reduce((a, p) => a + Number(p.n), 0) : k === 'debates' ? DEBATES.total : listOf(d, k).length;
+  $('#filters').innerHTML = FILTERS.map(([k, t]) => { const c = k === 'hq' ? (d.hq ?? []).filter(r => r.talks.some(needs)).length : k === 'trash' ? TRASH.items.length : k === 'archive' ? ARCH.projects.reduce((a, p) => a + Number(p.n), 0) : k === 'debates' ? DEBATES.total : listOf(d, k).length;
     return `${k === 'servers' ? '<div class="nav-sep"></div>' : ''}<button type="button" class="fl ${c ? '' : 'zero'} ${k === 'waiting' && c ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}>${markOf(k, c)}<span class="tx">${t}</span><span class="c">${c}</span></button>`; }).join('');
   // 태그 칸: 맥 Finder처럼 색을 누르면 그 색을 단 대화만 모은다. 회색(보관)은 위의 "보관됨"이다
   if (!(renaming && $('#tagnav input.rn'))) $('#tagnav').innerHTML = TAGS.filter(([c]) => c !== 'gray').map(([c]) => [c, tagWord(c)]).map(([c, w]) => { if (renaming === c) return renameRow(c, w); const k = `tag-${c}`, n = listOf(d, k).length;
@@ -1630,12 +1705,14 @@ function renderDash() {
     : FILTER.startsWith('tag-') ? [`${TAG_WORD[FILTER.slice(4)]} 태그를 단 대화가 없습니다`, '줄을 우클릭(폰은 길게 누르기)해서 색 점을 달면 여기에 모입니다.']
     : FILTER === 'kept' ? ['보관한 대화가 없습니다', '줄을 우클릭(폰은 길게 누르기)해서 회색 점을 달면 여기로 옵니다. 입력 대기로 2일 동안 둔 대화도 저절로 옵니다.']
     : FILTER === 'archive' ? ARCH.on ? ['아직 저장한 대화가 없습니다', '1분마다 새로 한 말을 저장합니다.'] : ['저장한 대화가 없습니다', 'Claude Code는 오래 안 쓴 대화를 지웁니다. 저장을 켜면 시킨 말과 답을 남겨 두고 여기서 다시 볼 수 있습니다.']
+    : FILTER === 'trash' ? ['휴지통이 비어 있습니다', '삭제한 채널이 30일 동안 여기 보관됩니다.']
     : FILTER === 'debates' ? ['아직 토론이 없습니다', '왼쪽 [새 채널]에서 주제를 쓰면 시작합니다. 토론 종류도 거기서 고릅니다.']
     : FILTER === 'working' ? ['일하는 AI가 없습니다', '채널이나 열린 세션에서 AI가 일하는 동안 여기에 나옵니다.']
     : FILTER === 'agents' ? ['열린 세션이 없습니다', '새 채널에서 "터미널 세션"을 고르거나, 터미널에서 duggle claude 로 켜면 여기서 보고 답장합니다. Orca나 그냥 터미널에서 켠 Claude Code도 보입니다.'] : FILTER === 'servers' ? ['켜진 서버가 없습니다', '서버는 왼쪽에서 레포를 골라 켭니다. 터미널이나 AI가 켠 서버도 여기에 나옵니다.'] : ['비어 있습니다', '지난 채널은 위에서 찾으세요.'];
   const list = $('#dashList'), top = $('#dashBody').scrollTop;
   const armed = list.querySelector('[data-archdel].armed'); if (armed && FILTER === 'archive') return; // 지우기를 확인하는 동안에는 다시 그리지 않는다
   if (FILTER === 'archive' && !PROJECT && !searchQ) html = archBar() + (html || `<div class="dempty"><div class="ico">${ICON.chat}</div><b>${empty[0]}</b>${empty[1]}</div>`);
+  if (FILTER === 'trash' && !PROJECT && !searchQ) html = trashBar() + (html || `<div class="dempty"><div class="ico">${ICON.trash}</div><b>${empty[0]}</b>${empty[1]}</div>`);
   list.innerHTML = html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>${empty[0]}</b>${empty[1]}</div>`;
   $('#dashBody').scrollTop = top;
 }
@@ -1648,6 +1725,7 @@ function pickFilter(f, p = null) {
   if (p) loadServers();
   if (FILTER === 'debates') loadDebates();
   if (FILTER === 'archive') loadArchive();
+  if (FILTER === 'trash') loadTrash();
 }
 $('#filters').onclick = $('#tagnav').onclick = e => { if (longPressed) { longPressed = false; return; } const b = e.target.closest('[data-f]'); if (b) pickFilter(b.dataset.f); };
 $('#projects').onclick = async e => {
@@ -1912,11 +1990,13 @@ function checkUi(v) {
 async function refresh() {
   DASHDATA = await (await fetch('/api/dashboard')).json();
   checkUi(DASHDATA.ui);
+  syncAppVersion(DASHDATA.appVersion);
   renderDash();
   look();
   if (PROJECT) await loadServers();
   if (FILTER === 'debates') await loadDebates();
   if (FILTER === 'archive') await loadArchive();
+  if (FILTER === 'trash') await loadTrash();
   if (currentSrv && !$('#srvView').hidden) await loadServer();
   // 채널 화면 위쪽의 머지 · 버리기 (머지 대기일 때만)
   if (current) renderRoomActs();
@@ -2007,6 +2087,9 @@ $('#dashBody').onclick = e => {
   if (e.target.closest('[data-archset]')) return openArchSet();
   const ap = e.target.closest('[data-archp]'); if (ap) { archProject = ap.dataset.archp || null; shown = PAGE; return loadArchive(); }
   const ad = e.target.closest('[data-archdel]'); if (ad) return delArch(ad, 'project', archProject, `${ARCH.total}개 모두 지우기. 되돌릴 수 없습니다`);
+  const trR = e.target.closest('[data-tr-restore]'); if (trR) return restoreTrashRow(trR, trR.dataset.trRestore);
+  const trD = e.target.closest('[data-tr-del]'); if (trD) return deleteTrashRow(trD, trD.dataset.trDel);
+  const trE = e.target.closest('[data-tr-empty]'); if (trE) return emptyTrashAll(trE);
   const go = e.target.closest('[data-gop]'); if (go) return pickFilter(null, go.dataset.gop);
   const b = e.target.closest('[data-act]');
   if (b) { if (!b.disabled) rowAct(b); return; }
@@ -2024,6 +2107,38 @@ $('#dashBody').onclick = e => {
 $('#dashBody').onkeydown = e => { const r = e.target.closest('.dr'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } };
 
 $('#srvInfo').onclick = e => { const b = e.target.closest('[data-owner]'); if (b) openAgent(b.dataset.owner); };
+async function restoreTrashRow(b, id) {
+  b.disabled = true; b.textContent = '복구 중…';
+  const r = await fetch(`/api/trash/${encodeURIComponent(id)}/restore`, { method: 'POST' }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  b.disabled = false;
+  if (r.error) { b.textContent = '복구'; const err = b.closest('.acts')?.querySelector('.aerr'); if (err) err.textContent = r.error; return; }
+  await Promise.all([loadTrash(), refresh()]);
+}
+async function deleteTrashRow(b, id) {
+  if (!b.classList.contains('armed')) {
+    b.classList.add('armed'); b.textContent = '정말 삭제';
+    setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.innerHTML = `${ICON.trash}영구 삭제`; } }, 4000);
+    return;
+  }
+  b.disabled = true; b.textContent = '삭제 중…';
+  const r = await fetch(`/api/trash/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  b.disabled = false; b.classList.remove('armed');
+  if (r.error) { b.innerHTML = `${ICON.trash}영구 삭제`; const err = b.closest('.acts')?.querySelector('.aerr'); if (err) err.textContent = r.error; return; }
+  await loadTrash();
+}
+async function emptyTrashAll(b) {
+  if (!b.classList.contains('armed')) {
+    b.classList.add('armed'); b.textContent = '정말 모두 삭제';
+    setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '휴지통 비우기'; } }, 4000);
+    return;
+  }
+  b.disabled = true; b.textContent = '비우는 중…';
+  const r = await fetch('/api/trash', { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  b.disabled = false; b.classList.remove('armed');
+  if (r.error) { b.textContent = '휴지통 비우기'; return alert(r.error); }
+  await loadTrash();
+}
+
 // 끄면 그 서버를 쓰던 AI의 일도 멈출 수 있다. 한 번 더 눌러야 끈다
 function armStop(b) {
   if (b.classList.contains('armed')) return true;
@@ -2576,6 +2691,7 @@ function showCtx(ch, x, y) {
     if (!confirm(`#${title} 채널을 삭제할까요?\n휴지통으로 옮겨지고 30일 뒤 완전히 지워집니다.`)) return;
     const r = await (await fetch(`/api/rooms/${encodeURIComponent(id)}/delete`, { method:'POST' })).json();
     if (r.error) return alert(r.error);
+    loadTrash();
     if (id === current) showDash(); else refresh();
   };
 }
@@ -3159,7 +3275,7 @@ $('#newForm').onsubmit = async e => {
   // 새 화면으로 새로고침했으면 보던 곳으로 돌아간다
   try { const b = JSON.parse(sessionStorage.getItem('dugout:back') ?? 'null'); sessionStorage.removeItem('dugout:back');
     if (b) { if (b.p) pickFilter(null, b.p); else if (b.f && b.f !== 'hq') pickFilter(b.f); if (b.room) open(b.room); else if (b.agent) openAgent(b.agent); } } catch {}
-  loadDebates(); loadArchive(); // 왼쪽 메뉴의 개수
+  loadDebates(); loadArchive(); loadTrash(); // 왼쪽 메뉴의 개수
   setInterval(refresh, 5000);
 })();</script>
 </body>

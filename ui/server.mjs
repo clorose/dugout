@@ -38,6 +38,8 @@ import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeSe
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
 import { setTag, setTagName, loadTags } from '../lib/tags.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
+import { loadChangelog } from '../lib/changelog.mjs';
+import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash } from '../lib/trash.mjs';
 import { createHash } from 'node:crypto';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
 
@@ -70,35 +72,11 @@ setInterval(() => deliver().catch(() => {}), 2000);
 let watching = false;
 setInterval(async () => { if (watching) return; watching = true; try { if (hasWatches()) await checkWatches(await collectSessions(), { detail: sessionDetail, say }); } catch {} finally { watching = false; } }, 3000);
 
-// 삭제한 방은 휴지통(~/.dugout/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 ~/.dugout로 옮기면 복구.
-const TRASH = join(ROOT, '.trash');
-const TRASH_DAYS = 30;
-function purgeTrash() {
-  let names = []; try { names = readdirSync(TRASH); } catch { return; }
-  for (const n of names) {
-    const d = join(TRASH, n);
-    let at; try { at = Number(readFileSync(join(d, 'deleted-at'), 'utf8')); } catch { try { at = statSync(d).mtimeMs; } catch { continue; } }
-    if (Date.now() - at > TRASH_DAYS * 864e5) rmSync(d, { recursive: true, force: true });
-  }
-}
+// 삭제한 방은 휴지통(~/.duggle/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 복구하거나 영구 삭제할 수 있다 (lib/trash.mjs)
 purgeTrash();
 setInterval(purgeTrash, 3600e3);
 // 지난 대화 저장 (켰을 때만). 늘어난 만큼만 읽는다
 setTimeout(syncArchive, 3000); setInterval(syncArchive, 60_000);
-async function trashRoom(id) {
-  const dir = dirOf(id);
-  const pid = lockHolder(dir);
-  if (pid) { // 토론 중이면 멈추고 프로세스가 끝날 때까지 기다린다 (끝나면서 기록을 쓰므로)
-    try { process.kill(pid, 'SIGINT'); } catch {}
-    for (let i = 0; i < 50 && lockHolder(dir); i++) await new Promise(r => setTimeout(r, 200));
-    if (lockHolder(dir)) throw new Error('토론 프로세스가 멈추지 않습니다. 잠시 뒤 다시 시도하세요.');
-  }
-  mkdirSync(TRASH, { recursive: true });
-  let dest = join(TRASH, id);
-  for (let i = 2; existsSync(dest); i++) dest = join(TRASH, `${id}-${i}`);
-  renameSync(dir, dest);
-  writeFileSync(join(dest, 'deleted-at'), String(Date.now()));
-}
 
 // ---------- 작업 폴더 ----------
 // 묶음 = 홈의 번호 폴더(~/10_AI, ~/20_Dev …). 묶음 바로 아래 폴더를 요청할 때마다 읽어서 가나다순으로 준다 (캐시 없음).
@@ -184,6 +162,20 @@ async function handle(req, res) {
   }
   if (req.method === 'GET' && p === '/vendor/sortable.min.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }); return res.end(readFileSync(join(here, 'vendor/sortable.min.js'))); }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? '최신 모델 자동' : (a.defaultModel ?? null) })));
+  if (req.method === 'GET' && p === '/api/changelog') { const cl = loadChangelog(); return json(res, 200, { version: cl.version, releases: cl.releases }); }
+  // 휴지통 (~/.duggle/.trash/) 조회 · 복구 · 영구 삭제 · 비우기
+  if (req.method === 'GET' && p === '/api/trash') return json(res, 200, { items: listTrash() });
+  if (req.method === 'DELETE' && p === '/api/trash') {
+    try { return json(res, 200, emptyTrash()); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  const tm = p.match(/^\/api\/trash\/([^/]+)(?:\/(restore))?$/);
+  if (tm) {
+    const id = decodeURIComponent(tm[1]), act = tm[2];
+    try {
+      if (req.method === 'POST' && act === 'restore') return json(res, 200, restoreTrash(id));
+      if (req.method === 'DELETE' && !act) return json(res, 200, deleteTrash(id));
+    } catch (e) { return json(res, 400, { error: e.message }); }
+  }
   // Claude Code 묶음: Orca가 켜져 있으면 Orca의 채팅·터미널(답장 가능), 아니면 ~/.claude/sessions(보기만)
   // 열린 세션 = Orca 채팅·터미널 + tmux 칸 + 그 밖의 Claude Code 세션 (lib/live.mjs)
   if (req.method === 'GET' && p === '/api/dashboard') {
@@ -192,7 +184,7 @@ async function handle(req, res) {
     const rooms = withoutRemoved(indexedRooms(), off), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
-    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, jobs: jobs(), ui: uiVersion() });
+    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, jobs: jobs(), ui: uiVersion(), appVersion: loadChangelog().version });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
   if (req.method === 'POST' && p === '/api/upload') {
