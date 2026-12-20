@@ -1,0 +1,194 @@
+// 열린 세션(터미널에서 켠 AI): 대화 보기, 답장, 기다리는 말, 보기 전용, 세션 끝내기.
+// 세션은 지어낸 것이다: 가짜 tmux(e2e/_server.mjs)의 칸 + 임시 폴더의 Claude Code 기록 + 테스트가 띄운 더미 프로세스. 사용자의 tmux·~/.claude에는 닿지 않는다.
+import { test, expect } from '@playwright/test';
+import { launch, gotoApp, refreshNow, ago } from './_server.mjs';
+
+let app;
+const S = {}; // 세션들 { pid, id, cwd, name, pane }
+const LONG_ANSWER = [
+  '로그인 폼 검증을 세 군데 고쳤습니다.',
+  ...Array.from({ length: 24 }, (_, i) => `${i + 1}. 항목 ${i + 1}: 입력값 ${i + 1}번 규칙을 서버와 같은 정규식으로 맞췄습니다. 실패하면 칸 아래에 이유를 한 줄로 보여 줍니다.`),
+  '```js\nexport const isEmail = v => /^[^@\\s]+@[^@\\s]+$/.test(v);\n```',
+  '마지막 줄: 비밀번호 확인 칸은 그대로 뒀습니다. 이대로 커밋할까요?',
+].join('\n\n');
+const panes = () => Object.values(S).filter(s => s.pane).map(s => ({ paneId: s.pane, session: s.tmux, pid: s.pid, cwd: s.cwd, title: '', screen: `⏺ ${s.name} 화면` }));
+const tmuxOps = pane => app.calls('tmux').filter(c => c.op && c.pane === pane).map(c => c.op === 'paste' ? `paste:${c.text}` : c.op === 'key' ? `key:${c.key}` : c.op);
+const openSession = async (page, s) => {
+  await gotoApp(page, app);
+  await page.locator('#projects [data-p="alpha-web"]').click({ position: { x: 22, y: 16 } }); // 줄 가운데에는 '새 채팅(+)' 버튼이 올 수 있어서 앞쪽을 누른다
+  await page.locator(`#dashList .dr[data-agent="${s.pane ? `tmux:${s.pane}` : `cc:${s.id}`}"]`).click();
+  await expect(page.locator('#agentView')).toBeVisible();
+  await expect(page.locator('#agentTitle')).toHaveText(s.name);
+};
+
+test.beforeAll(async () => {
+  app = await launch({ projects: ['alpha-web'], sessions: true, seed(app) {
+    const cwd = app.proj('alpha-web');
+    const add = (key, id, name, pane, status, turns) => {
+      const pid = app.dummy('claude');
+      S[key] = { pid, id, cwd, name, pane, tmux: `work-${key}` };
+      app.claudeSession({ pid, id, cwd, name, status, turns });
+    };
+    add('reply', 'sess-reply-0001', '로그인 폼 검증 수정', '%1', 'idle', [
+      { role: 'user', text: '로그인 폼 검증을 서버 규칙과 맞춰줘', ts: ago(600_000) },
+      { role: 'think', text: '먼저 서버 쪽 정규식을 확인해야 한다.', ts: ago(590_000) },
+      { role: 'think', text: '클라이언트 검증 함수 세 개를 고친다.', ts: ago(580_000) },
+      { role: 'ai', text: LONG_ANSWER, ts: ago(570_000) },
+    ]);
+    add('busy', 'sess-busy-0002', '이미지 압축 스크립트', '%2', 'busy', [
+      { role: 'user', text: '이미지 압축 스크립트를 만들어줘', ts: ago(120_000) },
+      { role: 'ai', text: '폴더를 훑는 중입니다.', ts: ago(110_000) },
+    ]);
+    add('close', 'sess-close-0003', '끝낼 세션', '%3', 'idle', [
+      { role: 'user', text: '린트 돌려줘', ts: ago(900_000) }, { role: 'ai', text: '린트 통과했습니다.', ts: ago(890_000) },
+    ]);
+    add('view', 'sess-view-0004', '터미널 밖에서 켠 세션', null, 'idle', [
+      { role: 'user', text: '의존성 버전 알려줘', ts: ago(300_000) }, { role: 'ai', text: '의존성은 모두 최신입니다.', ts: ago(290_000) },
+    ]);
+    app.fakeState('tmux.json', { panes: panes() });
+  } });
+});
+test.afterAll(async () => { const { left } = await app.stop(); expect(left).toEqual([]); });
+
+test('답장하는 곳에 그 AI의 마지막 답 전문이 같이 보인다 (긴 답도 줄이지 않는다)', async ({ page }) => {
+  // [Inv] AGENTS.md 품질·안전: "답장하는 곳에는 그 AI의 마지막 답 전문이 같이 보여야 한다"
+  await openSession(page, S.reply);
+  const last = page.locator('#agentBody .turn:not(.mine) .text').last();
+  await expect(last).toContainText('로그인 폼 검증을 세 군데 고쳤습니다.');
+  for (let i = 1; i <= 24; i++) await expect(last).toContainText(`항목 ${i}: 입력값 ${i}번 규칙`); // 중간이 잘리지 않는다
+  await expect(last.locator('pre')).toContainText('export const isEmail');
+  await expect(last).toContainText('마지막 줄: 비밀번호 확인 칸은 그대로 뒀습니다. 이대로 커밋할까요?');
+  await expect(last).not.toContainText('…');
+  // 답의 끝과 답장 칸이 한 화면에 있다 (열면 맨 아래를 보여 준다)
+  await expect(last.locator('p').last()).toBeInViewport();
+  await expect(page.locator('#agentIn')).toBeInViewport();
+  await expect(page.locator('#agentIn')).toBeEnabled();
+  await expect(page.locator('#agentIn')).toBeFocused();
+  // 내가 시킨 말도 같이 보인다
+  await expect(page.locator('#agentBody .turn.mine')).toContainText('로그인 폼 검증을 서버 규칙과 맞춰줘');
+  // 5초 갱신 뒤에도 전문과 위치가 그대로다
+  await refreshNow(page);
+  await expect(last.locator('p').last()).toBeInViewport();
+});
+
+test('AI의 생각은 접혀 있고, 펼친 것은 갱신해도 펼쳐진 채다', async ({ page }) => {
+  // [ST] README "열린 세션": 생각은 접어서 보여 준다. 접힘 → 펼침 → (갱신) 펼침 유지
+  await openSession(page, S.reply);
+  const think = page.locator('#agentBody details.think');
+  await expect(think).toHaveCount(1); // 이어진 생각 둘은 한 묶음
+  await expect(think.locator('summary')).toContainText('생각 2개');
+  await expect(think).not.toHaveAttribute('open', '');
+  await expect(think.locator('p').first()).toBeHidden();
+  await think.locator('summary').click();
+  await expect(think.locator('p').first()).toHaveText('먼저 서버 쪽 정규식을 확인해야 한다.');
+  // 새 말이 와서 대화를 다시 그려도 펼친 채다
+  app.claudeTurn(S.reply, { role: 'user', text: '터미널에서 직접 친 말' });
+  await refreshNow(page);
+  await expect(page.locator('#agentBody .turn.mine').last()).toContainText('터미널에서 직접 친 말');
+  await expect(page.locator('#agentBody details.think')).toHaveAttribute('open', '');
+});
+
+test('답장: 쉬는 세션에는 그 tmux 칸에 붙여 넣고 Enter를 보낸다', async ({ page }) => {
+  // [L1·EP][Seq] README "열린 세션에 답장": 붙여 넣기 → Enter 순서, 다른 칸에는 가지 않는다
+  await openSession(page, S.reply);
+  await page.locator('#agentIn').fill('응, 커밋해줘\n메시지는 한 줄로');
+  await expect(page.locator('#agentSend')).toBeEnabled();
+  await page.locator('#agentIn').press('Shift+Enter'); // Shift+Enter는 줄만 바꾼다
+  expect(tmuxOps('%1')).toEqual([]);
+  await page.locator('#agentIn').press('Enter');
+
+  await expect(page.locator('#agentHint')).toHaveText('보냈습니다. 그 창에 들어갔습니다.');
+  await expect(page.locator('#agentIn')).toHaveValue('');
+  // 화면 글자: README는 "○○가 답하는 중…"
+  await expect(page.locator('#agentBody .replying')).toHaveText('Claude가 답하는 중…');
+  await expect.poll(() => tmuxOps('%1')).toEqual(['paste:응, 커밋해줘\n메시지는 한 줄로', 'key:Enter']);
+  expect(tmuxOps('%2')).toEqual([]);
+  expect(tmuxOps('%3')).toEqual([]);
+  expect(app.rootJson('queue.json', {})[`tmux:%1`]?.items ?? []).toEqual([]); // 대기열을 거치지 않았다
+  expect(app.aiCalls()).toEqual([]); // 열린 세션에 보내는 일은 AI CLI를 새로 띄우지 않는다
+
+  // 그 세션이 답하면 대화에 이어 붙고 "답하는 중"이 사라진다
+  app.claudeTurn(S.reply, { role: 'user', text: '응, 커밋해줘\n메시지는 한 줄로' });
+  app.claudeTurn(S.reply, { role: 'ai', text: '커밋했습니다: 로그인 폼 검증 맞춤' });
+  await refreshNow(page);
+  await expect(page.locator('#agentBody .turn:not(.mine) .text').last()).toHaveText('커밋했습니다: 로그인 폼 검증 맞춤');
+  await expect(page.locator('#agentBody .replying')).toHaveCount(0);
+});
+
+test('빈 글은 보낼 수 없다', async ({ page }) => {
+  // [L2·BV] 빈칸·공백만
+  await openSession(page, S.close);
+  await expect(page.locator('#agentSend')).toBeDisabled();
+  await page.locator('#agentIn').fill('   \n ');
+  await expect(page.locator('#agentSend')).toBeDisabled();
+  await page.locator('#agentIn').press('Enter');
+  expect(tmuxOps('%3')).toEqual([]);
+});
+
+test('일하는 중인 세션에 보낸 말은 기다렸다가, 일이 끝나면 들어간다 (뺀 말은 안 간다)', async ({ page }) => {
+  test.setTimeout(60_000);
+  // [ST][Seq] README "대기 중인 말": 일하는 중 → 대기열 → (빼기) → 쉬는 중이 되면 전달
+  await openSession(page, S.busy);
+  for (const text of ['끝나면 테스트도 돌려줘', '이 말은 뺄 거야']) {
+    await page.locator('#agentIn').fill(text);
+    await page.locator('#agentIn').press('Enter');
+    await expect(page.locator('#agentQ .qi', { hasText: text })).toBeVisible();
+  }
+  await expect(page.locator('#agentQ .qh')).toContainText('대기 중 2');
+  expect(tmuxOps('%2')).toEqual([]); // 아직 그 칸에 아무것도 넣지 않았다
+  expect(app.rootJson('queue.json')['tmux:%2'].items.map(x => x.text)).toEqual(['끝나면 테스트도 돌려줘', '이 말은 뺄 거야']);
+
+  // × 로 하나를 뺀다
+  await page.locator('#agentQ .qi', { hasText: '이 말은 뺄 거야' }).locator('[data-qop="drop"]').click();
+  await expect(page.locator('#agentQ .qi')).toHaveCount(1);
+  expect(app.rootJson('queue.json')['tmux:%2'].items.map(x => x.text)).toEqual(['끝나면 테스트도 돌려줘']);
+
+  // 세션이 일을 마친다 → 서버가 남은 말을 그 칸에 넣는다
+  app.claudeTurn(S.busy, { role: 'ai', text: '압축 스크립트를 만들었습니다.' });
+  app.claudeStatus(S.busy, 'idle');
+  await expect.poll(() => tmuxOps('%2'), { timeout: 30_000 }).toEqual(['paste:끝나면 테스트도 돌려줘', 'key:Enter']);
+  await refreshNow(page);
+  await expect(page.locator('#agentQ .qi')).toHaveCount(0);
+  expect(app.rootJson('queue.json', {})['tmux:%2']?.items ?? []).toEqual([]);
+});
+
+test('보기만 되는 세션: 답장 칸이 잠기고 이유를 알려 주며, 서버도 보내기를 거절한다', async ({ page }) => {
+  // [L3·Neg] README: 터미널 밖에서 켠 Claude Code는 보기만 된다
+  await openSession(page, S.view);
+  await expect(page.locator('#agentBody .turn:not(.mine) .text').last()).toHaveText('의존성은 모두 최신입니다.'); // 마지막 답은 보인다
+  await expect(page.locator('#agentIn')).toBeDisabled();
+  await expect(page.locator('#agentIn')).toHaveAttribute('placeholder', '보기만 됩니다');
+  await expect(page.locator('#agentHint')).toContainText('보기만 되는 세션입니다.');
+  await expect(page.locator('#agentActs [data-close]')).toHaveCount(0);
+  await expect(page.locator('#agentKeys')).toBeHidden();
+  // 화면을 거치지 않고 보내도 거절한다
+  const r = await page.request.post(`${app.url}/api/sessions/${encodeURIComponent(`cc:${S.view.id}`)}/message`, { data: { text: '몰래 보내기' } });
+  expect(r.ok()).toBe(false);
+  expect((await r.json()).error).toContain('보기만 됩니다');
+  expect(app.calls('tmux').filter(c => c.op === 'paste' && c.text === '몰래 보내기')).toEqual([]);
+  expect(app.calls('osascript')).toEqual([]); // 터미널 앱을 건드리지 않았다
+});
+
+test('키 보내기와 세션 끝내기: 끝내기는 한 번 더 눌러야 실행된다', async ({ page }) => {
+  // [ST] 세션 끝내기 → 정말 끝내기(확인 대기) → 끝남. [L1] 선택 창에 답하는 키는 그 칸에만 간다
+  await openSession(page, S.close);
+  await expect(page.locator('#agentKeys')).toBeVisible();
+  await page.locator('#agentKeys [data-key="Escape"]').click();
+  await expect.poll(() => tmuxOps('%3')).toEqual(['key:Escape']);
+
+  const close = page.locator('#agentActs [data-close]');
+  await expect(close).toHaveText('세션 끝내기');
+  await close.click();
+  await expect(close).toHaveText('정말 끝내기');
+  await expect(close).toHaveClass(/armed/);
+  await refreshNow(page); // 확인을 기다리는 동안 갱신이 지나가도 그대로다
+  await expect(close).toHaveText('정말 끝내기');
+  expect(tmuxOps('%3')).toEqual(['key:Escape']); // 아직 끝내지 않았다
+
+  await close.click();
+  await expect(page.locator('#agentView')).toBeHidden();
+  expect(tmuxOps('%3')).toEqual(['key:Escape', 'kill']);
+  await expect(page.locator('#dashList .dr[data-agent="tmux:%3"]')).toHaveCount(0);
+  await expect(page.locator('#dashList .dr[data-agent="tmux:%1"]')).toHaveCount(1); // 다른 세션은 그대로
+  expect(tmuxOps('%1').includes('kill')).toBe(false);
+});

@@ -1,0 +1,167 @@
+// AI를 실제로 부르는 흐름. 서버의 PATH에는 가짜 claude·codex만 있고(e2e/_server.mjs), 불린 기록을 파일로 확인한다.
+import { test, expect } from '@playwright/test';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { launch, gotoApp, openProject, openRoomRow, FAKE_TOOLS, ago } from './_server.mjs';
+
+let app, mgr, mgrStarted;
+const post = (page, path, data) => page.request.post(app.url + path, { data });
+async function newRoom(page, body) { const r = await post(page, '/api/rooms', body); expect(r.status()).toBe(201); return (await r.json()).id; }
+
+test.beforeAll(async () => {
+  app = await launch({ projects: ['alpha-web', 'beta-api'] });
+  // 감독 시험용 서버: 감독이 고를 입력 대기 대화가 하나 있고, 감독은 꺼져 있다(기본)
+  mgr = await launch({ projects: ['gamma-cli'], seed(a) {
+    a.seedRoom('room-wait', { title: '배포 스크립트 점검', cwd: a.proj('gamma-cli'), history: [
+      { kind: 'user', ts: ago(120_000), text: '배포 스크립트를 점검해줘' },
+      { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(60_000), text: '점검을 마쳤습니다. 스테이징에 배포할까요?' },
+    ] });
+  } });
+  mgrStarted = Date.now();
+});
+test.afterAll(async () => { for (const a of [app, mgr]) { const { left } = await a.stop(); expect(left).toEqual([]); } });
+
+test('안전: 서버가 이름으로 부르는 실행 파일은 모두 가짜이고, 1:1 채널에 보낸 글은 가짜 Claude에게만 간다', async ({ page }) => {
+  // [Inv] 이 파일의 다른 테스트가 실제 AI CLI에 닿지 않는다는 전제. PATH = 가짜 폴더 + /usr/bin:/bin, HOME = 임시 폴더
+  expect(app.env.PATH.split(':')).toEqual([`${app.base}/bin`, '/usr/bin', '/bin']);
+  expect(app.env.HOME).toBe(app.home);
+  expect(app.where).toEqual(FAKE_TOOLS.map(t => `${app.base}/bin/${t}`));
+  for (const cli of ['claude', 'codex', 'opencode', 'agy']) expect(existsSync(`/usr/bin/${cli}`) || existsSync(`/bin/${cli}`)).toBe(false);
+
+  // [L1·EP] README "1:1 채널": 글을 보내면 그 AI가 답한다
+  app.rules([{ tool: 'claude', match: '재시도 횟수를 알려줘', reply: '재시도는 최대 3회입니다.' }]);
+  const id = await newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title: '재시도 횟수 확인', seats: [{ cli: 'claude' }] });
+  await gotoApp(page, app);
+  await openProject(page, 'alpha-web');
+  await openRoomRow(page, '재시도 횟수 확인');
+  expect(app.aiCalls()).toEqual([]); // 글을 보내기 전에는 AI를 부르지 않는다
+
+  await page.locator('#input').fill('재시도 횟수를 알려줘');
+  await page.locator('#send').click();
+  await expect(page.locator('#log .m.me')).toContainText('재시도 횟수를 알려줘');
+  await expect(page.locator('#log .m:not(.me)').last()).toContainText('재시도는 최대 3회입니다.');
+  await expect(page.locator('#input')).toHaveValue('');
+
+  // 부작용: 가짜 Claude가 한 번 불렸고 다른 AI는 안 불렸다. 방 기록에 사용자 글과 답이 남았다
+  const calls = app.aiCalls();
+  expect(calls.map(c => c.tool)).toEqual(['claude']);
+  expect(calls[0].prompt).toContain('재시도 횟수를 알려줘');
+  expect(calls[0].cwd).toBe(app.proj('alpha-web'));
+  expect(app.history(id).filter(e => e.kind === 'user' || e.kind === 'ai').map(e => [e.kind, e.text])).toEqual([['user', '재시도 횟수를 알려줘'], ['ai', '재시도는 최대 3회입니다.']]);
+});
+
+test('일하는 동안 보낸 말은 대기 중으로 쌓였다가 차례대로 들어간다', async ({ page }) => {
+  // [ST][Seq] README "대기 중인 말": 작업 중 → 대기 1 → 앞 답이 끝나면 다음 말이 들어간다
+  app.rules([{ tool: 'claude', match: '두 번째 부탁', reply: '두 번째 답입니다.' }, { tool: 'claude', match: '첫 번째 부탁', hold: 'hold-queue', reply: '첫 번째 답입니다.' }]);
+  app.hold('hold-queue');
+  const id = await newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title: '차례대로 보내기', seats: [{ cli: 'claude' }] });
+  const before = app.aiCalls().length;
+  await gotoApp(page, app);
+  await openProject(page, 'alpha-web');
+  await openRoomRow(page, '차례대로 보내기');
+  await page.locator('#input').fill('첫 번째 부탁');
+  await page.locator('#input').press('Enter');
+  // 화면 글자는 지금 구현의 것이다. README:161은 "○○가 답하는 중…"이라고 적는다 (불일치 3)
+  await expect(page.locator('#typing')).toHaveText('Claude 님이 작업 중…');
+  await expect(page.locator('#stop')).toBeVisible();
+  await expect(page.locator('#input')).toBeEnabled(); // 일하는 중에도 쓸 수 있다
+
+  await page.locator('#input').fill('두 번째 부탁');
+  await page.locator('#input').press('Enter');
+  await expect(page.locator('#roomQ .qi')).toHaveCount(1);
+  await expect(page.locator('#roomQ .qi')).toContainText('두 번째 부탁');
+  expect(app.aiCalls().length - before).toBe(1); // 두 번째 말로는 아직 AI를 부르지 않았다
+
+  app.release('hold-queue');
+  await expect(page.locator('#log .m:not(.me)').last()).toContainText('두 번째 답입니다.');
+  await expect(page.locator('#roomQ')).toBeHidden();
+  await expect(page.locator('#typing')).toHaveText('');
+  await expect(page.locator('#stop')).toBeHidden();
+  expect(app.history(id).filter(e => e.kind === 'user' || e.kind === 'ai').map(e => e.text)).toEqual(['첫 번째 부탁', '첫 번째 답입니다.', '두 번째 부탁', '두 번째 답입니다.']);
+  expect(app.aiCalls().length - before).toBe(2);
+});
+
+test('중단: 일하는 AI를 멈추면 답이 기록되지 않고 다시 보낼 수 있다', async ({ page }) => {
+  // [ST] 작업 중 → (중단) → 멈춤 → 다시 보내기
+  app.rules([{ tool: 'claude', match: '다시 보낸 부탁', reply: '다시 보낸 부탁의 답입니다.' }, { tool: 'claude', match: '멈출 부탁', hold: 'hold-stop', reply: '나오면 안 되는 답' }]);
+  app.hold('hold-stop');
+  const id = await newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title: '중단 시험', seats: [{ cli: 'claude' }] });
+  await gotoApp(page, app);
+  await openProject(page, 'alpha-web');
+  await openRoomRow(page, '중단 시험');
+  await page.locator('#input').fill('멈출 부탁');
+  await page.locator('#send').click();
+  await expect(page.locator('#stop')).toBeVisible();
+  await expect.poll(() => app.aiCalls().filter(c => c.prompt.includes('멈출 부탁')).length).toBe(1);
+  await page.locator('#stop').click();
+  await expect(page.locator('#stop')).toBeHidden();
+  await expect(page.locator('#typing')).toHaveText('');
+  await expect.poll(() => app.history(id).findLast(e => e.kind === 'end')?.status).toBe('aborted');
+  app.release('hold-stop');
+  expect(app.history(id).filter(e => e.kind === 'ai')).toEqual([]);
+  await expect(page.locator('#log')).not.toContainText('나오면 안 되는 답');
+
+  await page.locator('#input').fill('다시 보낸 부탁');
+  await page.locator('#send').click();
+  await expect(page.locator('#log .m:not(.me)').last()).toContainText('다시 보낸 부탁의 답입니다.');
+});
+
+test('토론: 모두 찬성하면 합의로 끝나고, 결론 정리를 누르면 작업 폴더에 문서가 생긴다', async ({ page }) => {
+  // [ST] README "토론": 제안 → 찬반 → 전원 찬성 = 합의 → 결론 정리(문서 저장). Claude와 Codex 가짜가 번갈아 답한다
+  const fence = o => '```json\n' + JSON.stringify(o) + '\n```';
+  app.rules([
+    { tool: 'claude', match: '이번 차례는 토론 발언이 아닙니다', reply: '# 캐시는 메모리로 시작\n\n## 질문\n캐시를 어디에 둘까\n\n## 결론\n처음에는 프로세스 메모리에 둔다.\n\n## 근거\n- 인스턴스가 하나다\n\n## 할 일\n- [ ] 캐시 인터페이스 만들기\n- [ ] 만료 시간 정하기' },
+    { tool: 'claude', match: '아직 제안이 없습니다', reply: `인스턴스가 하나라 메모리로 충분합니다.\n\n${fence({ proposal: '처음에는 프로세스 메모리에 캐시를 둔다', vote: null })}` },
+    { tool: 'claude', reply: `다른 의견을 들어도 그대로입니다.\n\n${fence({ proposal: null, vote: '찬성' })}` },
+    { tool: 'codex', reply: `교체하기 쉽게 인터페이스만 나눠 두면 됩니다.\n\n${fence({ proposal: null, vote: '찬성' })}` },
+  ]);
+  const before = app.aiCalls().length;
+  const id = await newRoom(page, { mode: 'debate', cwd: app.proj('beta-api'), title: '캐시 위치 정하기', seats: [{ cli: 'claude' }, { cli: 'codex' }], text: '캐시를 어디에 둘까' });
+  await gotoApp(page, app);
+  await openProject(page, 'beta-api');
+  await openRoomRow(page, '캐시 위치 정하기');
+
+  await expect.poll(() => app.history(id).findLast(e => e.kind === 'end')?.status, { timeout: 20_000 }).toBe('consensus');
+  await expect(page.locator('#log')).toContainText('처음에는 프로세스 메모리에 캐시를 둔다');
+  await expect(page.locator('#log')).toContainText('교체하기 쉽게 인터페이스만 나눠 두면 됩니다.');
+  await expect(page.locator('#log')).not.toContainText('"vote"'); // 찬반 JSON 블록은 본문에 보이지 않는다
+  // 순서: Claude(제안) → Codex(찬성) → Claude(찬성). 제안자도 다시 찬성해야 합의다
+  expect(app.aiCalls().slice(before).map(c => c.tool)).toEqual(['claude', 'codex', 'claude']);
+  expect(app.history(id).filter(e => e.kind === 'ai').map(e => [e.id, e.vote ?? null])).toEqual([['claude', '제안 등록'], ['codex', '찬성'], ['claude', '찬성']]);
+
+  // 결론 정리: 누르기 전에는 문서가 없다 → 누르면 작업 폴더의 docs/debate에 생긴다
+  const docs = () => { try { return readdirSync(`${app.proj('beta-api')}/docs/debate`); } catch { return []; } };
+  expect(docs()).toEqual([]);
+  await page.locator('#log [data-doc="go"]').click();
+  await expect(page.locator('#log [data-doc="open"]')).toBeVisible({ timeout: 15_000 });
+  expect(docs()).toHaveLength(1);
+  expect(docs()[0]).toMatch(/^\d{4}-\d{2}-\d{2}-.+\.md$/);
+  expect(readFileSync(`${app.proj('beta-api')}/docs/debate/${docs()[0]}`, 'utf8')).toContain('- [ ] 캐시 인터페이스 만들기');
+  expect(app.aiCalls().slice(before).map(c => c.tool)).toEqual(['claude', 'codex', 'claude', 'claude']); // 정리는 제안한 Claude가 한다
+
+  await page.locator('#log [data-doc="open"]').click();
+  await expect(page.locator('#docDlg')).toBeVisible();
+  await expect(page.locator('#docBody')).toContainText('처음에는 프로세스 메모리에 둔다.');
+  await expect(page.locator('#docBody')).toContainText('만료 시간 정하기');
+});
+
+test('자율 감독이 꺼져 있으면 입력 대기 대화가 있어도 AI를 부르지 않는다 (직접 점검을 누를 때만 부른다)', async ({ page }) => {
+  test.setTimeout(60_000);
+  // [Inv][L3·Neg] AGENTS.md: 켜지 않은 자동 기능은 일하지 않는다. 감독은 15초마다 돌므로(ui/server.mjs) 그보다 오래 켜 둔 서버로 본다
+  const wait = 16_500 - (Date.now() - mgrStarted);
+  if (wait > 0) await new Promise(r => setTimeout(r, wait)); // 서버 안의 15초 타이머라 시계를 돌릴 수 없다. 다른 테스트가 도는 동안 대부분 지나간다
+  await gotoApp(page, mgr);
+  await expect(page.locator('#mgrSeg [data-mode="off"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#hqRows')).toContainText('배포 스크립트 점검'); // 감독이 고를 만한 입력 대기 대화가 있다
+  expect(mgr.aiCalls()).toEqual([]);
+  expect(mgr.rootJson('manager.json')).toBe(null); // 설정 파일도 만들지 않았다
+  expect(mgr.history('room-wait').length).toBe(2);
+
+  // 대조: 사용자가 [점검]을 직접 누르면 그 대화를 읽고 가짜 Claude에게 판단을 묻는다. 감독이 구단주에게 넘기면(escalate) 대화에는 아무것도 보내지 않는다
+  mgr.rules([{ tool: 'claude', match: '[자율 감독]', reply: JSON.stringify({ action: 'escalate', reply: '배포해', report: '배포는 구단주가 정해야 해.' }) }]);
+  await page.locator('#mgrTickBtn').click();
+  await expect.poll(() => mgr.aiCalls().length).toBe(1);
+  expect(mgr.aiCalls()[0].prompt).toContain('스테이징에 배포할까요?');
+  await expect(page.locator('#hqAside')).toContainText('배포는 구단주가 정해야 해.', { timeout: 10_000 });
+  expect(mgr.history('room-wait').length).toBe(2); // 보류했으므로 대화는 그대로다
+  expect(mgr.aiCalls().length).toBe(1);
+});

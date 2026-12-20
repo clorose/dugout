@@ -1,0 +1,196 @@
+// 왼쪽 메뉴와 목록: 안 본 답 배지와 읽음 판정, 태그·보관, 채널 삭제와 휴지통, 프로젝트 삭제와 되살리기.
+import { test, expect } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { launch, gotoApp, openProject, refreshNow, ago } from './_server.mjs';
+
+let app;
+const row = (page, id) => page.locator(`#dashList .dr[data-id="${id}"]`);
+const talk = (text, at) => [{ kind: 'user', ts: ago(at + 60_000), text: '진행 상황 알려줘' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(at), text }];
+
+test.beforeAll(async () => {
+  app = await launch({ projects: ['alpha-web', 'beta-api', 'gamma-cli', 'delta-docs'], seed(app) {
+    // 안 본 답: 마지막으로 본 때(seen)보다 답이 나중이다
+    app.seedRoom('room-unseen', { title: '로그 정리 작업', cwd: app.proj('alpha-web'), history: talk('로그 정리를 마쳤습니다.', 120_000), seen: ago(600_000) });
+    app.seedRoom('room-seen', { title: '이미 본 대화', cwd: app.proj('alpha-web'), history: talk('이미 읽은 답입니다.', 300_000), seen: Date.now() });
+    app.seedRoom('room-tag', { title: '태그 붙일 대화', cwd: app.proj('beta-api'), history: talk('태그 시험용 답입니다.', 400_000), seen: Date.now() });
+    app.seedRoom('room-del', { title: '지울 대화', cwd: app.proj('beta-api'), history: talk('지워도 되는 답입니다.', 500_000), seen: Date.now() });
+    app.seedRoom('room-keep', { title: '남길 대화', cwd: app.proj('beta-api'), history: talk('남겨 둘 답입니다.', 550_000), seen: Date.now() });
+    app.seedRoom('room-gamma', { title: '감마 대화', cwd: app.proj('gamma-cli'), history: talk('감마 쪽은 끝났습니다. 다음은 무엇을 할까요?', 200_000), seen: Date.now() });
+    app.seedTrash('room-old-1', { title: '예전에 지운 대화 하나', cwd: app.proj('alpha-web') });
+    app.seedTrash('room-old-2', { title: '예전에 지운 대화 둘', cwd: app.proj('alpha-web') });
+  } });
+});
+test.afterAll(async () => { const { left } = await app.stop(); expect(left).toEqual([]); });
+
+test('안 본 답: 프로젝트에 빨간 배지가 붙고, 창이 앞에 있을 때 열어 봐야 사라진다', async ({ page }) => {
+  // [ST][Inv] ARCHITECTURE "읽음 판정": 본 것으로 적는 건 탭이 보이고 창이 앞에 있을 때뿐이다. 서버가 답을 읽어 주는 것만으로 본 것이 되지 않는다
+  const seenFile = () => Number(app.rootJson('room-unseen/seen', 0));
+  const before = seenFile();
+  await gotoApp(page, app);
+  const badge = page.locator('#projects [data-p="alpha-web"] .nb');
+  await expect(badge).toHaveText('1');
+  await expect(page.locator('#projects [data-p="beta-api"] .nb')).toHaveCount(0); // 빨간 배지는 안 본 답이 있는 프로젝트에만
+  await openProject(page, 'alpha-web');
+  await expect(row(page, 'room-unseen')).toHaveClass(/unseen/);
+  await expect(row(page, 'room-seen')).not.toHaveClass(/unseen/);
+
+  // 1) 창이 뒤에 있는 채로 대화가 열려 있을 때: 답은 화면에 왔지만 본 것으로 적지 않는다
+  await page.evaluate(() => { document.hasFocus = () => false; });
+  await row(page, 'room-unseen').click();
+  await expect(page.locator('#log')).toContainText('로그 정리를 마쳤습니다.');
+  await refreshNow(page);
+  expect(seenFile()).toBe(before);
+  await expect(badge).toHaveText('1');
+
+  // 2) 창이 앞으로 오면 본 것으로 적고 배지가 사라진다
+  await page.evaluate(() => { delete document.hasFocus; window.dispatchEvent(new Event('focus')); });
+  await expect(badge).toHaveCount(0);
+  expect(seenFile()).toBeGreaterThan(before);
+  await expect(row(page, 'room-unseen')).not.toHaveClass(/unseen/);
+});
+
+test('우클릭 태그: 색 태그를 붙이면 왼쪽 태그 목록에 모이고, 이름을 바꿀 수 있고, 다시 누르면 떨어진다', async ({ page }) => {
+  // [ST] README "태그": 붙이기 → 태그 목록 → 이름 바꾸기 → 떼기. [L2·BV] 이름은 20자까지
+  await gotoApp(page, app);
+  await openProject(page, 'beta-api');
+  const nav = page.locator('#tagnav [data-f="tag-red"]');
+  await expect(nav.locator('.tx')).toHaveText('빨강');
+  await expect(nav.locator('.c')).toHaveText('0');
+  await row(page, 'room-tag').click({ button: 'right' });
+  await page.locator('.ctx [data-tag="red"]').click();
+  await expect(nav.locator('.c')).toHaveText('1');
+  expect(app.rootJson('tags.json').tags).toEqual({ 'room-tag': 'red' });
+  await nav.click();
+  await expect(page.locator('#listTitle')).toHaveText('빨강 태그');
+  await expect(page.locator('#dashList .dr')).toHaveCount(1);
+  await expect(row(page, 'room-tag')).toBeVisible();
+
+  // 이름 바꾸기 (우클릭 → 입력칸). 20자를 넘는 이름은 잘라서 저장한다
+  await nav.click({ button: 'right' });
+  await page.locator('.ctx button', { hasText: '이름' }).click();
+  const rn = page.locator('#tagnav input.rn');
+  await expect(rn).toBeFocused();
+  await rn.evaluate(el => el.removeAttribute('maxlength')); // 화면 제한을 풀고 넣어도 서버가 자른다
+  await rn.fill('급한일'.repeat(9));
+  await rn.press('Enter');
+  await expect(page.locator('#tagnav [data-f="tag-red"]')).toContainText('급한일');
+  expect(app.rootJson('tags.json').names.red).toBe('급한일'.repeat(9).slice(0, 20));
+  await refreshNow(page);
+  await expect(page.locator('#listTitle')).toHaveText(`${'급한일'.repeat(9).slice(0, 20)} 태그`);
+
+  // 같은 색을 다시 누르면 떨어진다
+  await row(page, 'room-tag').click({ button: 'right' });
+  await expect(page.locator('.ctx [data-tag="red"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.ctx [data-tag="red"]').click();
+  await expect(page.locator('#tagnav [data-f="tag-red"] .c')).toHaveText('0');
+  expect(app.rootJson('tags.json').tags).toEqual({});
+});
+
+test('보관: 회색 태그를 붙인 대화는 입력 대기와 허들에서 빠지고 보관됨에 모인다', async ({ page }) => {
+  // [ST] README "보관": 입력 대기 → 보관됨 → (보관 풀기) → 입력 대기
+  await gotoApp(page, app);
+  await expect(page.locator('#hqRows')).toContainText('감마 대화');
+  await openProject(page, 'gamma-cli');
+  await row(page, 'room-gamma').click({ button: 'right' });
+  await page.locator('.ctx [data-tag="gray"]').click();
+  await page.locator('#filters [data-f="kept"]').click();
+  await expect(page.locator('#listTitle')).toHaveText('보관됨');
+  await expect(row(page, 'room-gamma')).toBeVisible();
+  await page.locator('#filters [data-f="waiting"]').click();
+  await expect(page.locator('#listTitle')).toHaveText('입력 대기');
+  await expect(row(page, 'room-gamma')).toHaveCount(0);
+  await page.locator('#filters [data-f="hq"]').click();
+  await expect(page.locator('#hqRows')).not.toContainText('감마 대화');
+
+  // 보관을 풀면 다시 입력 대기로 돌아온다
+  await page.locator('#filters [data-f="kept"]').click();
+  await row(page, 'room-gamma').click({ button: 'right' });
+  await page.locator('.ctx [data-tag="gray"]').click();
+  await page.locator('#filters [data-f="waiting"]').click();
+  await expect(row(page, 'room-gamma')).toBeVisible();
+});
+
+test('채널 삭제: 확인을 취소하면 그대로, 확인하면 휴지통으로 가고 복구 전까지 목록에 없다', async ({ page }) => {
+  // [L3·Neg][ST] README "채널 삭제 → 휴지통(30일)". 화면의 메뉴 글자는 "삭제"다 (README는 [채널 삭제]라고 적는다, 불일치 2)
+  const asked = [];
+  let answer = false;
+  page.on('dialog', d => { asked.push(d.message()); answer ? d.accept() : d.dismiss(); });
+  await gotoApp(page, app);
+  await openProject(page, 'beta-api');
+
+  await row(page, 'room-del').click({ button: 'right' });
+  await page.locator('.ctx [data-act="delete"]').click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain('지울 대화');
+  expect(asked[0]).toContain('휴지통');
+  await refreshNow(page);
+  await expect(row(page, 'room-del')).toBeVisible();
+  expect(existsSync(app.roomDir('room-del'))).toBe(true);
+
+  answer = true;
+  await row(page, 'room-del').click({ button: 'right' });
+  await page.locator('.ctx [data-act="delete"]').click();
+  await expect(row(page, 'room-del')).toHaveCount(0);
+  await expect(row(page, 'room-keep')).toBeVisible(); // 다른 대화는 그대로
+  expect(existsSync(app.roomDir('room-del'))).toBe(false);
+  expect(existsSync(`${app.root}/.trash/room-del/history.jsonl`)).toBe(true); // 기록째 휴지통으로
+  await page.locator('#filters [data-f="trash"]').click();
+  await expect(page.locator('#dashList .dr[data-trash="room-del"]')).toContainText('지울 대화');
+});
+
+test('휴지통: 영구 삭제와 비우기는 한 번 더 눌러야 하고, 확인을 기다리는 줄은 갱신에도 그대로다', async ({ page }) => {
+  // [ST] 영구 삭제 → 정말 삭제(확인 대기) → 지워짐. AGENTS.md: 갱신해도 누르는 중인 버튼이 바뀌지 않는다 (확인 대기 상태)
+  await gotoApp(page, app);
+  await page.locator('#filters [data-f="trash"]').click();
+  const one = page.locator('#dashList .dr[data-trash="room-old-1"]'), del = one.locator('[data-tr-del]');
+  await expect(del).toContainText('영구 삭제');
+  await del.click();
+  await expect(del).toHaveText('정말 삭제');
+  await refreshNow(page);
+  await expect(del).toHaveText('정말 삭제'); // 갱신이 지나가도 확인 대기 그대로
+  expect(existsSync(`${app.root}/.trash/room-old-1`)).toBe(true); // 아직 지우지 않았다
+  await del.click();
+  await expect(one).toHaveCount(0);
+  expect(existsSync(`${app.root}/.trash/room-old-1`)).toBe(false);
+  expect(existsSync(`${app.root}/.trash/room-old-2`)).toBe(true);
+
+  const empty = page.locator('[data-tr-empty]');
+  await empty.click();
+  await expect(empty).toHaveText('정말 모두 삭제');
+  expect(existsSync(`${app.root}/.trash/room-old-2`)).toBe(true);
+  await empty.click();
+  await expect(page.locator('#dashList')).toContainText('휴지통이 비어 있습니다');
+  expect(existsSync(`${app.root}/.trash/room-old-2`)).toBe(false);
+  expect(existsSync(app.roomDir('room-keep'))).toBe(true); // 휴지통 밖의 대화는 건드리지 않는다
+});
+
+test('프로젝트 삭제: duggle에서만 빠지고 폴더와 대화는 남는다. +로 같은 폴더를 다시 추가하면 돌아온다', async ({ page }) => {
+  // [ST] README "프로젝트 삭제": 보임 → 삭제(메뉴·허들에서 빠짐) → 되살리기. [L3·Neg] 확인을 취소하면 그대로
+  let answer = false;
+  page.on('dialog', d => (answer ? d.accept() : d.dismiss()));
+  await gotoApp(page, app);
+  const nav = page.locator('#projects [data-p="gamma-cli"]');
+  await nav.click({ button: 'right' });
+  await page.locator('.ctx button', { hasText: '프로젝트 삭제' }).click();
+  await refreshNow(page);
+  await expect(nav).toHaveCount(1); // 취소했다
+
+  answer = true;
+  await nav.click({ button: 'right' });
+  await page.locator('.ctx button', { hasText: '프로젝트 삭제' }).click();
+  await expect(nav).toHaveCount(0);
+  await expect(page.locator('#hqRows')).not.toContainText('gamma-cli');
+  expect(app.rootJson('project-order.json').removed).toEqual(['gamma-cli']);
+  expect(existsSync(app.proj('gamma-cli'))).toBe(true); // 폴더는 그대로
+  expect(app.history('room-gamma').length).toBe(2); // 대화 파일도 그대로
+
+  // 되살리기: + 로 같은 폴더를 다시 추가한다
+  await page.locator('#projAddBtn').click();
+  await page.locator('#cwdQ').fill('gamma-cli');
+  await expect(page.locator('#fList [data-sel]', { hasText: 'gamma-cli' }).first()).toBeVisible();
+  await page.locator('#cwdQ').press('Enter');
+  await expect(page.locator('#projects [data-p="gamma-cli"]')).toHaveCount(1);
+  await expect(page.locator('#listTitle')).toHaveText('gamma-cli');
+  await expect(row(page, 'room-gamma')).toBeVisible();
+  expect(app.rootJson('project-order.json').removed).toEqual([]);
+});
