@@ -1260,7 +1260,8 @@ function applyI18n() {
   for (const el of document.querySelectorAll('[data-i18n-placeholder]')) el.placeholder = tr(el.dataset.i18nPlaceholder);
   for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = tr(el.dataset.i18nTitle);
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', tr(el.dataset.i18nAria));
-  if (typeof lastFiltersHtml !== 'undefined') { lastFiltersHtml = ''; lastDashHtml = ''; asideHtml = ''; }
+  if (typeof lastFiltersHtml !== 'undefined') { lastFiltersHtml = ''; lastTagHtml = ''; lastDashHtml = ''; asideHtml = ''; hqHtml = ''; }
+  if (typeof renderHow === 'function') renderHow();
   if (typeof DASHDATA !== 'undefined' && DASHDATA) {
     renderNav();
     if (typeof inHq === 'function' && inHq()) renderHq(); else renderDash();
@@ -1618,7 +1619,7 @@ const face = (clis, dot, seed = null) => `<span class="fc ${clis.length > 1 ? 'd
 const TAGS = [['red', '빨강'], ['orange', '주황'], ['yellow', '노랑'], ['green', '초록'], ['blue', '파랑'], ['purple', '보라'], ['gray', '보관']];
 const TAG_COLOR = Object.fromEntries(TAGS);
 // 태그 이름: 기본은 색 이름, 사용자가 바꾼 이름이 있으면 그것 (lib/tags.mjs). 회색은 늘 보관
-const tagWord = c => (c !== 'gray' && DASHDATA?.tagNames?.[c]) || TAG_COLOR[c];
+const tagWord = c => (c !== 'gray' && DASHDATA?.tagNames?.[c]) || tr(`tag.${c}`) || TAG_COLOR[c];
 const TAG_WORD = new Proxy({}, { get: (_, c) => tagWord(c) });
 const tagDot = x => x.tag ? `<span class="tg ${x.tag}" role="img" aria-label="${TAG_WORD[x.tag]} 태그" title="${x.tag === 'gray' ? '보관함 · 떼기 전까지' : TAG_WORD[x.tag]}"></span>`
   : x.archived === 'auto' ? '<span class="tg auto" role="img" aria-label="보관됨" title="2일 동안 답이 없어 보관됨 · AI가 새로 답하면 다시 올라옵니다"></span>' : '';
@@ -2016,7 +2017,7 @@ function renderMgr(rows, jobs) {
     : `<div class="mgr-empty">${esc(mode === 'off' ? tr('mgr.emptyOff') : tr('mgr.emptyHeld'))}</div>`;
   const dHtml = rest.length
     ? rest.map(j => jobCard(j, noByProj.get(j.project))).join('')
-    : '<div class="mgr-empty">아직 처리 기록이 없습니다.</div>';
+    : `<div class="mgr-empty">${esc(tr('mgr.emptyDone'))}</div>`;
   const key = hHtml + '||' + dHtml;
   if (key === asideHtml) return;
   asideHtml = key;
@@ -2104,15 +2105,15 @@ function renderHq() {
   const live = rows.filter(r => r.talks.length), quiet = rows.filter(r => !r.talks.length);
   const nn = allRows.filter(r => r.talks.some(needs)).length, nw = allRows.reduce((a, r) => a + r.talks.filter(t => t.status === 'working').length, 0);
   const nh = jobs.filter(j => j.status === 'held').length;
-  $('#hqSum').textContent = briefErr || [nh ? `승인 대기 ${nh}건` : '', nn ? `손댈 프로젝트 ${nn}개` : '손댈 것 없음', nw ? `일하는 AI ${nw}개` : ''].filter(Boolean).join(' · ');
+  $('#hqSum').textContent = briefErr || [nh ? tr('hq.sumHeld', { n: nh }) : '', nn ? tr('hq.sumNeed', { n: nn }) : tr('hq.sumNone'), nw ? tr('hq.sumWorking', { n: nw }) : ''].filter(Boolean).join(' · ');
   $('#hqBrief').disabled = briefing || !allRows.some(r => r.talks.some(needs)); $('#hqBrief').textContent = briefing ? tr('hq.briefing') : tr('hq.brief');
   const talk = (t, r) => { const mine = r.target?.id === t.id;
     return `<button type="button" class="hqt ${t.status}" data-k="${t.kind}" data-go="${esc(t.id)}"><span class="a">${face(t.agents)}<span class="t">${tagDot(t)}${esc(t.title)}</span>${pill(talkWord(t))}${t.kind === 'session' && !t.canReply ? '<span>보기만 · 여기서는 보낼 수 없음</span>' : ''}<span class="tm">${t.status === 'working' || !t.at ? '' : ago(t.at)}</span></span>${t.status === 'blocked' ? '<span class="b">허락을 기다리고 있습니다. 눌러서 확인하세요.</span>' : t.line ? `<span class="b">${esc(t.line)}</span>` : ''}</button>
       ${t.draft && mine && r.n && needs(t) && !jobs.some(j => j.target.id === t.id) ? `<button type="button" class="hqd" data-n="${r.n}" data-draft="${esc(t.draft)}" title="입력칸에 넣습니다. 바로 보내지 않습니다">답장 초안: ${esc(t.draft)}</button>` : ''}`; };
   const plug = r => r.servers.length ? `<span class="sv" title="서버가 켜져 있음">${ICON.plug(true)}${r.servers.join(', ')}</span>` : '';
   const html = (live.map(r => `<div class="hq">${r.n ? `<button type="button" class="no" data-n="${r.n}" aria-label="${r.n}번 ${esc(r.name)}에 지시 쓰기" title="이 번호로 지시 쓰기">${r.n}</button>` : '<span></span>'}<div><div class="hd">${r.name ? `<button type="button" data-hp="${esc(r.name)}" title="프로젝트 열기">${esc(r.name)}</button>${plug(r)}` : '<b>프로젝트 없음</b>'}</div>${r.talks.map(t => talk(t, r)).join('')}</div></div>`).join('')
-      || '<div class="none"><b>손댈 것이 없습니다</b>AI가 답하거나 물어보면 여기에 올라옵니다. 아래 번호로 바로 일을 시킬 수 있습니다.</div>')
-    + (quiet.length ? `<div class="hqq"><p>조용한 프로젝트 (${quiet.length}) · 번호를 누르면 지시를 씁니다</p><div>${quiet.slice(0, quietAll ? 1e9 : 24).map(r => `<button type="button" data-n="${r.n}" title="${esc(r.name)}에 지시 쓰기"><b>${r.n}</b>${esc(r.name)}${r.servers.length ? ICON.plug(true) : ''}</button>`).join('')}${quiet.length > 24 && !quietAll ? `<button type="button" data-quiet>${quiet.length - 24}개 더 보기</button>` : ''}</div></div>` : '');
+      || `<div class="none"><b>${esc(tr('hq.emptyTitle'))}</b>${esc(tr('hq.emptyDesc'))}</div>`)
+    + (quiet.length ? `<div class="hqq"><p>${esc(tr('hq.quietHead', { n: quiet.length }))}</p><div>${quiet.slice(0, quietAll ? 1e9 : 24).map(r => `<button type="button" data-n="${r.n}"><b>${r.n}</b>${esc(r.name)}${r.servers.length ? ICON.plug(true) : ''}</button>`).join('')}${quiet.length > 24 && !quietAll ? `<button type="button" data-quiet>${esc(tr('hq.quietMore', { n: quiet.length - 24 }))}</button>` : ''}</div></div>` : '');
   if (html === hqHtml) return; // 그대로면 다시 그리지 않는다 (누르던 줄과 키보드 자리를 지킨다)
   const box = $('#hqRows'), ae = box.contains(document.activeElement) ? document.activeElement.dataset : null;
   box.innerHTML = hqHtml = html;
@@ -2193,10 +2194,10 @@ function renderPlan() {
 const syncCmd = () => { $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; syncSeats(); };
 const howFace = k => k ? face([k === 'codex' ? 'codex' : 'claude']) : '';
 function renderHow() {
-  const item = (k, t) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${HOW === k}" data-how="${k}">${howFace(k)}${t}<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>`;
-  $('#cmdHow').innerHTML = `${howFace(HOW)}<span>${HOW ? WHO[HOW] : '쓴 말 그대로'}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>`;
-  $('#cmdHowMenu').innerHTML = `${item('', '쓴 말 그대로 (AI 안 씀)')}<div class="g" role="presentation">AI가 판단해서 보내기</div>${Object.entries(WHO).map(([k, v]) => item(k, v)).join('')}`;
-  $('#cmdHint').textContent = HOW ? `${whoGa(HOW)} 대화를 읽고 답을 짓거나, 정리하거나, 그대로 보냅니다${HOW === 'codex' ? ' · 대화가 OpenAI로 갑니다' : ''}` : '쓴 말이 그대로 갑니다';
+  const item = (k, t) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${HOW === k}" data-how="${k}">${howFace(k)}${esc(t)}<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>`;
+  $('#cmdHow').innerHTML = `${howFace(HOW)}<span>${esc(HOW ? WHO[HOW] : tr('hq.cmdAsIs'))}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>`;
+  $('#cmdHowMenu').innerHTML = `${item('', tr('hq.cmdAsIsFull'))}<div class="g" role="presentation">${esc(tr('hq.cmdAiGroup'))}</div>${Object.entries(WHO).map(([k, v]) => item(k, v)).join('')}`;
+  $('#cmdHint').textContent = HOW ? `${tr('hq.cmdHintAi', { name: WHO[HOW] ?? HOW })}${HOW === 'codex' ? tr('hq.cmdHintCodex') : ''}` : tr('hq.cmdHintAsIs');
 }
 // 기본 선택창은 고른 항목을 버튼에 맞춰 열어서 아래 항목이 화면 밖으로 밀린다. 그래서 늘 버튼 위로 여는 메뉴를 쓴다
 // 입력칸 영역은 넘치는 것을 자르므로 popover로 맨 위 층에 띄우고 버튼 위에 맞춘다
