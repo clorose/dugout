@@ -243,13 +243,47 @@ test('모바일(390px): 가로 넘침 없이 메뉴→프로젝트→대화 화�
   expect(overflowChat).toBe(false);
 });
 
-test('다국어(i18n): 언어 전환이 UI에 즉시 반영되고 새로고침 후에도 유지된다', async ({ page }) => {
+test('다국어(i18n): 언어 전환이 UI에 즉시 반영되고 영어 모드에서 주요 화면에 한글이 남지 않는다', async ({ page }) => {
   await page.goto(baseUrl);
   await expect(page.locator('#langSel')).toBeVisible();
 
   await page.selectOption('#langSel', 'en');
   await expect(page.locator('#hqView h2')).toHaveText('Huddle');
   await expect(page.locator('#mgrSeg [data-mode="semi"]')).toHaveText('Semi-Auto');
+
+  // 영어 모드에서 실제 화면(사이드바·허들·감독 패널·지시 바)에 한글이 남지 않는지 자동 검사
+  const visibleHangul = () => page.evaluate(() => {
+    const isVisible = el => {
+      if (!el || el.hidden) return false;
+      const st = getComputedStyle(el);
+      return st.display !== 'none' && st.visibility !== 'hidden';
+    };
+    const words = [];
+    const walk = node => {
+      if (node.nodeType === 1) {
+        if (node.id === 'langSel' || node.tagName === 'SCRIPT' || node.tagName === 'STYLE' || !isVisible(node)) return;
+        for (const c of node.childNodes) walk(c);
+      } else if (node.nodeType === 3) {
+        const m = (node.nodeValue || '').match(/[가-힣]+/g);
+        if (m) words.push(...m);
+      }
+    };
+    walk(document.body);
+    return [...new Set(words)];
+  });
+
+  // 허들 화면(사이드바+허들+감독+지시바) 중 프로젝트/대화 제목(테스트 픽스처 한글)을 제외한 UI 크롬 검사
+  const hqChromeHangul = await page.evaluate(() => {
+    const pick = ['#side #filters', '#side #tagnav', '#side .side-foot', '#hqView > header', '#hqAside', '#cmdForm .bar'];
+    const txt = pick.map(s => document.querySelector(s)?.innerText || '').join(' ').replace(/한국어/g, '');
+    return [...new Set(txt.match(/[가-힣]+/g) || [])];
+  });
+  expect(hqChromeHangul).toEqual([]);
+
+  // 빈 목록 화면(일하는 중, 켜진 서버)도 한글 0건
+  await page.locator('#filters [data-f="servers"]').click();
+  await expect(page.locator('#listTitle')).toHaveText('Running Servers');
+  expect(await visibleHangul()).toEqual([]);
 
   await page.reload();
   await expect(page.locator('#langSel')).toHaveValue('en');

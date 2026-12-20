@@ -968,7 +968,7 @@
 
 <section id="list">
   <header>
-    <div class="lh"><button type="button" class="icon-btn" id="listBack" aria-label="메뉴로" data-i18n-aria="nav.backToMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="listTitle">답 기다림</h2><span class="n" id="listCount">0</span><span class="sub" id="listSub"></span><button type="button" class="btn ghost sm" id="projNew" data-i18n="list.newChat" hidden>+ 새 채팅</button></div>
+    <div class="lh"><button type="button" class="icon-btn" id="listBack" aria-label="메뉴로" data-i18n-aria="nav.backToMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="listTitle" data-i18n="nav.waiting">입력 대기</h2><span class="n" id="listCount">0</span><span class="sub" id="listSub"></span><button type="button" class="btn ghost sm" id="projNew" data-i18n="list.newChat" hidden>+ 새 채팅</button></div>
     <label class="dsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dashQ" type="search" placeholder="채널 제목, 프로젝트 찾기" data-i18n-placeholder="list.searchPlaceholder" autocomplete="off" spellcheck="false" aria-label="채널과 프로젝트 찾기"><kbd>/</kbd></label>
   </header>
   <div id="dashBody"><div id="dashList"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div></div>
@@ -1078,9 +1078,9 @@
     <footer>
       <button type="button" class="btn ghost sm" id="srvAsk" aria-expanded="false"></button>
       <div class="composer" id="srvForm" hidden>
-        <div class="bar to"><label class="hint" for="srvTo">받을 AI 대화</label><select id="srvTo"></select><button type="button" class="icon-btn" id="srvAskX" aria-label="입력칸 닫기" title="입력칸 닫기 (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-        <textarea id="srvIn" rows="2" placeholder="예: 이 오류 고쳐 줘" aria-label="이 서버에 대해 AI에게 시킬 일"></textarea>
-        <div class="bar"><label class="hint" id="srvWithBox"><input type="checkbox" id="srvWith" checked> 로그 끝부분 붙이기</label><button type="button" class="btn sm" id="srvSend">보내기</button></div>
+        <div class="bar to"><label class="hint" for="srvTo" data-i18n="srv.to">받을 AI 대화</label><select id="srvTo"></select><button type="button" class="icon-btn" id="srvAskX" aria-label="닫기" data-i18n-aria="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <textarea id="srvIn" rows="2" placeholder="예: 이 오류 고쳐 줘" data-i18n-placeholder="srv.placeholder"></textarea>
+        <div class="bar"><label class="hint" id="srvWithBox"><input type="checkbox" id="srvWith" checked> <span data-i18n="srv.attachLog">로그 끝부분 붙이기</span></label><button type="button" class="btn sm" id="srvSend" data-i18n="common.send">보내기</button></div>
       </div>
       <div id="srvErr" role="alert"></div>
     </footer>
@@ -1089,7 +1089,7 @@
   <section id="newView" hidden>
     <header>
       <button class="icon-btn" id="newBack" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <div class="nv-title">새 채널</div>
+      <div class="nv-title" data-i18n="new.title">새 채널</div>
     </header>
     <div class="nv-wrap">
       <form id="newForm">
@@ -1109,9 +1109,9 @@
         <div id="rolePlan" hidden></div>
         <datalist id="roleNames"></datalist>
         <div class="adv" id="adv" hidden>
-          <div class="r"><span>이름</span><input class="nameIn" name="title" placeholder="비우면 메시지 앞부분" autocomplete="off"></div>
-          <div class="r debate-only"><span>토론 언어</span><div class="seg"><label><input type="radio" name="lang" value="" checked><span>사용자 언어</span></label><label><input type="radio" name="lang" value="en"><span>영어</span></label><label title="AI끼리는 영어 압축 메모로 토론하고 결론만 문장으로 받습니다 (토큰 절약)"><input type="radio" name="lang" value="compact"><span>압축</span></label></div></div>
-          <div class="r debate-only"><span>메시지당 최대 라운드</span><input class="num" name="maxRounds" type="number" value="6" min="1"></div>
+          <div class="r"><span data-i18n="new.name">이름</span><input class="nameIn" name="title" placeholder="비우면 메시지 앞부분" data-i18n-placeholder="new.namePlaceholder" autocomplete="off"></div>
+          <div class="r debate-only"><span data-i18n="new.lang">토론 언어</span><div class="seg"><label><input type="radio" name="lang" value="" checked><span data-i18n="new.langUser">사용자 언어</span></label><label><input type="radio" name="lang" value="en"><span data-i18n="new.langEn">영어</span></label><label><input type="radio" name="lang" value="compact"><span data-i18n="new.langCompact">압축</span></label></div></div>
+          <div class="r debate-only"><span data-i18n="new.maxRounds">메시지당 최대 라운드</span><input class="num" name="maxRounds" type="number" value="6" min="1"></div>
         </div>
         <div class="note-line" id="whoNote"></div>
         <div class="err-text" id="newErr"></div>
@@ -1127,45 +1127,45 @@
       <div id="title"></div>
       <button type="button" id="roomTok" class="tok-pill" title="대화 총 토큰 · 눌러서 참가자별 보기" hidden></button>
       <div id="roomActs"></div>
-      <button id="stop" class="btn ghost sm danger" hidden>중단</button>
-      <button id="peopleBtn" title="대화상대" hidden><span class="faces"></span><span class="cnt"></span></button>
-      <button type="button" class="icon-btn paneX" data-pane-close aria-label="화면 닫기" title="화면 닫기 (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button id="stop" class="btn ghost sm danger" data-i18n="chat.stop" hidden>중단</button>
+      <button id="peopleBtn" title="대화상대" data-i18n-title="chat.people" hidden><span class="faces"></span><span class="cnt"></span></button>
+      <button type="button" class="icon-btn paneX" data-pane-close aria-label="닫기" data-i18n-aria="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
-    <div id="log"><div class="placeholder">왼쪽에서 채널을 고르거나 새로 만드세요</div></div>
-    <button type="button" class="to-end" id="logEnd" aria-label="맨 아래로" title="맨 아래로" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+    <div id="log"><div class="placeholder" data-i18n="chat.placeholder">왼쪽에서 채널을 고르거나 새로 만드세요</div></div>
+    <button type="button" class="to-end" id="logEnd" aria-label="맨 아래로" data-i18n-aria="common.toBottom" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
     <footer>
       <div class="queue" id="roomQ" aria-live="polite" hidden></div>
       <div class="composer">
         <div class="qbar" id="roomQuote" hidden></div>
-        <textarea id="input" rows="1" placeholder="메시지 보내기" disabled></textarea>
-        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><select id="roomModel" class="mdl-sel" aria-label="모델 선택" hidden></select><span id="roomCtx" class="ctx-ring" hidden></span><button id="send" disabled aria-label="보내기"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div>
+        <textarea id="input" rows="1" placeholder="메시지 보내기" data-i18n-placeholder="chat.inputPlaceholder" disabled></textarea>
+        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기" data-i18n-title="common.expand" data-i18n-aria="common.expand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><select id="roomModel" class="mdl-sel" aria-label="Model" hidden></select><span id="roomCtx" class="ctx-ring" hidden></span><button id="send" disabled aria-label="보내기" data-i18n-aria="common.send"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div>
       </div>
       <div id="typing"></div>
     </footer>
   </section>
 
   <aside id="people">
-    <header>대화상대<button class="icon-btn" id="closePeople" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <header><span data-i18n="chat.people">대화상대</span><button class="icon-btn" id="closePeople" aria-label="닫기" data-i18n-aria="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <div class="list">
-      <h2>참여 중</h2><div id="inRoom"></div>
-      <h2 id="inviteHead">초대하기</h2><div id="invite"></div>
-      <h2>토큰 사용량 <small>입력 · 출력</small></h2><div id="usage"></div>
+      <h2 data-i18n="chat.inRoom">참여 중</h2><div id="inRoom"></div>
+      <h2 id="inviteHead" data-i18n="chat.invite">초대하기</h2><div id="invite"></div>
+      <h2><span data-i18n="chat.tokenUsage">토큰 사용량</span> <small data-i18n="chat.tokenInOut">입력 · 출력</small></h2><div id="usage"></div>
       <div class="info" id="roomInfo"></div>
     </div>
   </aside>
 </div>
 
 <dialog id="archDlg">
-  <div class="fhead"><b>지난 대화 저장</b><button type="button" id="archClose">닫기</button></div>
+  <div class="fhead"><b data-i18n="arch.title">지난 대화 저장</b><button type="button" id="archClose" data-i18n="common.close">닫기</button></div>
   <form id="archForm">
-    <label class="ck"><input type="checkbox" name="on"><span><b>대화를 저장합니다</b>시킨 말과 AI의 답만 남깁니다. AI가 읽은 파일과 명령 결과는 저장하지 않습니다.</span></label>
-    <fieldset><legend>저장할 곳</legend>
-      <label class="ck"><input type="radio" name="kind" value="sqlite"><span><b>이 맥의 파일</b>따로 준비할 것이 없습니다 (SQLite, ~/.dugout/archive.db).</span></label>
-      <label class="ck"><input type="radio" name="kind" value="postgres"><span><b>내 포스트그레</b>쓰고 있는 DB에 dugout_로 시작하는 표를 만들어 저장합니다.</span></label>
-      <div id="archDb" hidden><input name="db" type="text" autocomplete="off" spellcheck="false" aria-label="포스트그레 주소"><small>주소와 비밀번호는 이 맥의 설정 파일에 저장합니다. 다른 컴퓨터의 DB를 넣으면 대화가 그 컴퓨터로 나갑니다.</small></div>
+    <label class="ck"><input type="checkbox" name="on"><span><b data-i18n="arch.enableTitle">대화를 저장합니다</b><span data-i18n="arch.enableDesc">시킨 말과 AI의 답만 남깁니다. AI가 읽은 파일과 명령 결과는 저장하지 않습니다.</span></span></label>
+    <fieldset><legend data-i18n="arch.dest">저장할 곳</legend>
+      <label class="ck"><input type="radio" name="kind" value="sqlite"><span><b data-i18n="arch.sqliteTitle">이 컴퓨터의 파일</b><span data-i18n="arch.sqliteDesc">따로 준비할 것이 없습니다 (SQLite, ~/.duggle/archive.db).</span></span></label>
+      <label class="ck"><input type="radio" name="kind" value="postgres"><span><b data-i18n="arch.pgTitle">내 PostgreSQL</b><span data-i18n="arch.pgDesc">쓰고 있는 DB에 dugout_로 시작하는 표를 만들어 저장합니다.</span></span></label>
+      <div id="archDb" hidden><input name="db" type="text" autocomplete="off" spellcheck="false" aria-label="PostgreSQL URL"><small data-i18n="arch.pgNote">주소와 비밀번호는 이 컴퓨터의 설정 파일에 저장합니다. 다른 컴퓨터의 DB를 넣으면 대화가 그 컴퓨터로 나갑니다.</small></div>
     </fieldset>
-    <ul><li>비밀번호나 키처럼 생긴 글자는 가리지만, 전부 찾아내지는 못합니다.</li><li>저장할 곳을 바꿔도 이미 저장한 대화는 옮기지 않습니다.</li><li>저장한 대화를 지우면 되돌릴 수 없습니다. Claude가 가진 원본과 맥 백업에 있는 것은 여기서 지우지 못합니다.</li></ul>
-    <div class="afoot"><span id="archErr" role="alert"></span><button type="submit" class="btn sm" id="archGo">저장</button></div>
+    <ul><li data-i18n="arch.warn1">비밀번호나 키처럼 생긴 글자는 가리지만, 전부 찾아내지는 못합니다.</li><li data-i18n="arch.warn2">저장할 곳을 바꿔도 이미 저장한 대화는 옮기지 않습니다.</li><li data-i18n="arch.warn3">저장한 대화를 지우면 되돌릴 수 없습니다.</li></ul>
+    <div class="afoot"><span id="archErr" role="alert"></span><button type="submit" class="btn sm" id="archGo" data-i18n="common.save">저장</button></div>
   </form>
 </dialog>
 
@@ -1203,9 +1203,9 @@
     <div class="mgr-row">
       <label class="fld"><b data-i18n="mgr.dlgModel">감독 모델</b>
         <select name="by">
-          <option value="sonnet">Claude Sonnet (권장)</option>
+          <option value="sonnet" data-i18n="mgr.optSonnet">Claude Sonnet (권장)</option>
           <option value="opus">Claude Opus</option>
-          <option value="haiku">Claude Haiku (빠름)</option>
+          <option value="haiku" data-i18n="mgr.optHaiku">Claude Haiku (빠름)</option>
           <option value="codex">Codex</option>
         </select>
       </label>
@@ -1216,9 +1216,9 @@
     <label class="fld"><b data-i18n="mgr.dlgPolicy">운영 지침</b>
       <textarea name="policy" placeholder="예: 테스트가 통과할 때까지 수정 지시하고, 설계 질문은 기존 패턴대로 결정해 줘. 외부 배포·삭제는 꼭 물어봐." data-i18n-placeholder="mgr.dlgPolicyPlaceholder"></textarea>
       <div class="mgr-presets">
-        <button type="button" data-preset="테스트가 통과할 때까지 빠진 수정과 검증을 지시하고, 구현 질문은 기존 코드 패턴대로 결정해 줘.">테스트 통과까지 진행</button>
-        <button type="button" data-preset="AI가 물어보는 사소한 구현·스타일 선택은 네가 기존 스타일에 맞춰 결정해 답해 주고, 큰 방향 전환만 나에게 올려 줘.">사소한 질문 자율 결정</button>
-        <button type="button" data-preset="작업이 끝났는지 확인해서 빠진 것만 보완 지시하고, 완료되면 나에게 요약 보고만 남겨 줘.">완료 검증 및 보고</button>
+        <button type="button" data-i18n="mgr.preset1" data-preset="테스트가 통과할 때까지 빠진 수정과 검증을 지시하고, 구현 질문은 기존 코드 패턴대로 결정해 줘.">테스트 통과까지 진행</button>
+        <button type="button" data-i18n="mgr.preset2" data-preset="AI가 물어보는 사소한 구현·스타일 선택은 네가 기존 스타일에 맞춰 결정해 답해 주고, 큰 방향 전환만 나에게 올려 줘.">사소한 질문 자율 결정</button>
+        <button type="button" data-i18n="mgr.preset3" data-preset="작업이 끝났는지 확인해서 빠진 것만 보완 지시하고, 완료되면 나에게 요약 보고만 남겨 줘.">완료 검증 및 보고</button>
       </div>
     </label>
     <div class="fld"><b data-i18n="mgr.dlgAllow">반자동 자동 실행 허용 권한</b>
@@ -1265,6 +1265,8 @@ function applyI18n() {
   if (typeof DASHDATA !== 'undefined' && DASHDATA) {
     renderNav();
     if (typeof inHq === 'function' && inHq()) renderHq(); else renderDash();
+  } else {
+    const ds = $('#mgrDoneSum'); if (ds) ds.textContent = tr('mgr.doneSummary', { n: 0 });
   }
 }
 async function loadI18n(langQuery = '') {
@@ -1593,7 +1595,7 @@ const NAV_ICON = {
 const markOf = (k, on) => NAV_ICON[k] ? `<svg class="ki" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICON[k]}</svg>` : k === 'agents' ? ICON.chat : k === 'debates' ? ICON.talk : k === 'trash' ? ICON.trash : k === 'servers' ? ICON.plug(on) : `<span class="dot ${k}"></span>`;
 const FILTERS = [['hq', 'nav.hq'], ['waiting', 'nav.waiting'], ['working', 'nav.working'], ['agents', 'nav.agents'], ['debates', 'nav.debates'], ['recent', 'nav.recent'], ['kept', 'nav.kept'], ['archive', 'nav.archive'], ['trash', 'nav.trash'], ['servers', 'nav.servers']];
 const filterName = k => k.startsWith('tag-') ? tr('nav.tagSuffix', { name: TAG_WORD[k.slice(4)] }) : tr(FILTERS.find(f => f[0] === k)[1]);
-const STATUS_WORD = { waiting: '입력 대기', merge: '머지 대기', working: '일하는 중', done: '끝남', new: '새 채널' };
+const STATUS_WORD = new Proxy({}, { get: (_, k) => tr(`status.${k}`) });
 // 채팅과 토론은 얼굴로 구분한다: 하나와 하는 대화는 얼굴 하나, 토론은 겹친 얼굴 둘(서로 다른 AI부터)과 이름표. 상태는 얼굴 귀퉁이의 점
 const ST_ICON = {
   reply: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
@@ -1608,11 +1610,11 @@ const pill = ([word, cls, ico]) => word ? `<span class="pill-st ${cls}">${ico ? 
 let ASKED = { d: null, s: new Set() };
 const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Set((DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => t.ask).map(t => t.id))) }; return ASKED.s.has(id); };
 // 줄의 상태 → [글, 색, 그림]. 입력 대기는 무엇을 기다리는지(물어봄·허락·머지·입력)로 나눈다
-const stateOf = x => x.archived ? [x.archived === 'auto' ? '2일 지나 보관' : '보관', 'kept', 'box']
-  : x.source ? (x.status === 'working' ? ['', ''] : ['blocked', 'waiting'].includes(x.state) ? ['허락 기다림', 'waiting', 'lock'] : x.wait ? asked(x.id) ? ['물어봄', 'waiting', 'ask'] : ['입력 대기', 'waiting', 'reply'] : ['', ''])
-  : x.status === 'merge' ? [`${x.copy ? '가져오기' : '머지'} 대기 · 파일 ${x.files}${x.commits ? ` · 커밋 ${x.commits}` : ''}`, 'merge', 'merge']
-  : x.status === 'working' ? [x.speaking ? `${x.speaking} 차례` : '일하는 중', 'working', 'work']
-  : x.status === 'waiting' ? asked(x.id) ? ['물어봄', 'waiting', 'ask'] : ['입력 대기', 'waiting', 'reply'] : ['', ''];
+const stateOf = x => x.archived ? [tr('tag.gray'), 'kept', 'box']
+  : x.source ? (x.status === 'working' ? ['', ''] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.blocked'), 'waiting', 'lock'] : x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : [tr('status.waiting'), 'waiting', 'reply'] : ['', ''])
+  : x.status === 'merge' ? [`${x.copy ? tr('act.take') : tr('act.merge')} · ${x.files}${x.commits ? ` · ${x.commits}` : ''}`, 'merge', 'merge']
+  : x.status === 'working' ? [x.speaking ? tr('status.turn', { name: x.speaking }) : tr('status.working'), 'working', 'work']
+  : x.status === 'waiting' ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : [tr('status.waiting'), 'waiting', 'reply'] : ['', ''];
 const kindTag = k => k ? `<span class="kind">${esc(k)}</span>` : '';
 const face = (clis, dot, seed = null) => `<span class="fc ${clis.length > 1 ? 'duo' : ''}" aria-hidden="true">${[...new Set(clis), ...clis.slice(1)].slice(0, Math.min(2, clis.length)).map(c => av(c, AGENT_LABEL[c] ?? c, '', clis.length === 1 ? seed : null)).join('')}${dot ? '<span class="dot"></span>' : ''}</span>`;
 // 태그: 맥처럼 색 점. 회색 = 보관 (lib/tags.mjs). 2일 동안 답이 없어 저절로 보관된 것은 속이 빈 회색 점
@@ -1818,7 +1820,7 @@ function askSrv(on, focus = false) {
 $('#srvAsk').onclick = () => { $('#srvErr').textContent = ''; askSrv(true, true); };
 $('#srvAskX').onclick = () => askSrv(false, true);
 const syncSrv = () => {
-  const has = !!srvNow?.text?.trim(); $('#srvAsk').textContent = has ? '이 로그로 AI에게 시키기' : 'AI에게 시키기'; $('#srvWithBox').hidden = !has;
+  const has = !!srvNow?.text?.trim(); $('#srvAsk').textContent = has ? tr('srv.askWithLog') : tr('srv.ask'); $('#srvWithBox').hidden = !has;
   $('#srvSend').disabled = srvBusy || !$('#srvTo').value || !$('#srvIn').value.trim(); };
 let dragging = false, lastProjHtml = '', lastFiltersHtml = '', lastTagHtml = '', lastDashHtml = '', pressing = false, pendingDash = false;
 const releasePress = () => { if (!pressing) return; pressing = false; if (pendingDash) { pendingDash = false; setTimeout(() => { if (!pressing) renderDash(); }, 0); } };
@@ -1890,30 +1892,30 @@ function renderDash() {
     n = l.length;
     setHead(PROJECT, n);
     $('#projNew').hidden = false;
-    html = [['chat', '채팅', ICON.chat, l.filter(x => !x.kind || x.source)], ['debate', '토론', ICON.talk, l.filter(x => x.kind && !x.source)]].filter(x => x[3].length)
+    html = [['chat', tr('proj.chats'), ICON.chat, l.filter(x => !x.kind || x.source)], ['debate', tr('proj.debates'), ICON.talk, l.filter(x => x.kind && !x.source)]].filter(x => x[3].length)
       .map(([k, name, icon, rows]) => {
         const f = isFolded(k);
-        return `<section class="dsec talks${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="${k}" aria-expanded="${!f}">${CHV}${icon}<span>${name} · ${rows.length}</span></button></h3>${f ? '' : `${rows.slice(0, shown).map(rowOf).join('')}${moreBtn(rows)}`}</section>`;
+        return `<section class="dsec talks${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="${k}" aria-expanded="${!f}">${CHV}${icon}<span>${esc(name)} · ${rows.length}</span></button></h3>${f ? '' : `${rows.slice(0, shown).map(rowOf).join('')}${moreBtn(rows)}`}</section>`;
       }).join('');
     if (SRV.project === PROJECT) {
       const f = isFolded('server');
-      html += `<section class="dsec${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="server" aria-expanded="${!f}">${CHV}${ICON.plug(SRV.list.some(s => s.on))}<span>서버${SRV.list.length ? ` · ${SRV.list.length}` : ''}</span></button><button type="button" class="add" data-addsrv aria-expanded="${PICK?.project === PROJECT}" aria-label="서버 추가" title="서버 추가"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></h3>${f ? '' : `${pickPanel()}${SRV.list.map(serverRow).join('') || (PICK?.project === PROJECT ? '' : '<div class="dnote">찾은 서버가 없습니다. +로 추가할 수 있습니다.</div>')}`}</section>`;
+      html += `<section class="dsec${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="server" aria-expanded="${!f}">${CHV}${ICON.plug(SRV.list.some(s => s.on))}<span>${esc(tr('proj.servers'))}${SRV.list.length ? ` · ${SRV.list.length}` : ''}</span></button><button type="button" class="add" data-addsrv aria-expanded="${PICK?.project === PROJECT}" aria-label="${esc(tr('proj.servers'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></h3>${f ? '' : `${pickPanel()}${SRV.list.map(serverRow).join('') || (PICK?.project === PROJECT ? '' : `<div class="dnote">${esc(tr('empty.serversTitle'))}</div>`)}`}</section>`;
     }
   } else {
     const l = listOf(d, FILTER);
     n = FILTER === 'archive' ? ARCH.total : FILTER === 'debates' ? DEBATES.total : l.length;
-    setHead(filterName(FILTER), n, FILTER === 'agents' ? sourcesWord(l) : FILTER === 'recent' ? '나머지는 찾기로' : '');
+    setHead(filterName(FILTER), n, FILTER === 'agents' ? sourcesWord(l) : '');
     $('#projNew').hidden = true;
-    html = l.slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${n - l.length}개 더 보기</button>` : '' : moreBtn(l));
+    html = l.slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: n - l.length }))}</button>` : '' : moreBtn(l));
   }
-  const empty = PROJECT ? SRV.project === PROJECT ? ['아직 아무것도 없습니다', '이 레포에는 열린 대화도, 찾은 서버도 없습니다.'] : ['불러오는 중', ''] : FILTER === 'waiting' ? ['입력을 기다리는 대화가 없습니다', 'AI가 답을 마치거나, 허락을 묻거나, 머지할 작업이 남으면 여기에 올라옵니다. 어디서든 답하면 내려갑니다.']
-    : FILTER.startsWith('tag-') ? [`${TAG_WORD[FILTER.slice(4)]} 태그를 단 대화가 없습니다`, '줄을 우클릭(폰은 길게 누르기)해서 색 점을 달면 여기에 모입니다.']
-    : FILTER === 'kept' ? ['보관한 대화가 없습니다', '줄을 우클릭(폰은 길게 누르기)해서 회색 점을 달면 여기로 옵니다. 입력 대기로 2일 동안 둔 대화도 저절로 옵니다.']
-    : FILTER === 'archive' ? ARCH.on ? ['아직 저장한 대화가 없습니다', '1분마다 새로 한 말을 저장합니다.'] : ['저장한 대화가 없습니다', 'Claude Code는 오래 안 쓴 대화를 지웁니다. 저장을 켜면 시킨 말과 답을 남겨 두고 여기서 다시 볼 수 있습니다.']
+  const empty = PROJECT ? SRV.project === PROJECT ? [tr('empty.recentTitle'), tr('empty.recentDesc')] : ['…', ''] : FILTER === 'waiting' ? [tr('empty.waitingTitle'), tr('empty.waitingDesc')]
+    : FILTER.startsWith('tag-') ? [tr('empty.keptTitle'), tr('empty.keptDesc')]
+    : FILTER === 'kept' ? [tr('empty.keptTitle'), tr('empty.keptDesc')]
+    : FILTER === 'archive' ? [tr('empty.recentTitle'), tr('empty.recentDesc')]
     : FILTER === 'trash' ? [tr('trash.emptyTitle'), tr('trash.emptyDesc')]
-    : FILTER === 'debates' ? ['아직 토론이 없습니다', '왼쪽 [새 채널]에서 주제를 쓰면 시작합니다. 토론 종류도 거기서 고릅니다.']
-    : FILTER === 'working' ? ['일하는 AI가 없습니다', '채널이나 열린 세션에서 AI가 일하는 동안 여기에 나옵니다.']
-    : FILTER === 'agents' ? ['열린 세션이 없습니다', '새 채널에서 "터미널 세션"을 고르거나, 터미널에서 duggle claude 로 켜면 여기서 보고 답장합니다. Orca나 그냥 터미널에서 켠 Claude Code도 보입니다.'] : FILTER === 'servers' ? ['켜진 서버가 없습니다', '서버는 왼쪽에서 레포를 골라 켭니다. 터미널이나 AI가 켠 서버도 여기에 나옵니다.'] : ['비어 있습니다', '지난 채널은 위에서 찾으세요.'];
+    : FILTER === 'debates' ? [tr('empty.debatesTitle'), tr('empty.debatesDesc')]
+    : FILTER === 'working' ? [tr('empty.workingTitle'), tr('empty.workingDesc')]
+    : FILTER === 'agents' ? [tr('empty.agentsTitle'), tr('empty.agentsDesc')] : FILTER === 'servers' ? [tr('empty.serversTitle'), tr('empty.serversDesc')] : [tr('empty.recentTitle'), tr('empty.recentDesc')];
   const list = $('#dashList'), top = $('#dashBody').scrollTop;
   const armed = list.querySelector('[data-archdel].armed'); if (armed && FILTER === 'archive') return; // 지우기를 확인하는 동안에는 다시 그리지 않는다
   if (FILTER === 'archive' && !PROJECT && !searchQ) html = archBar() + (html || `<div class="dempty"><div class="ico">${ICON.chat}</div><b>${empty[0]}</b>${empty[1]}</div>`);
@@ -1985,11 +1987,11 @@ function jobCard(j, n) {
     failed: '판단하지 못함',
   }[j.status];
   const b = (op, t, c = 'ghost') => `<button type="button" class="btn ${c} sm" data-job="${esc(j.id)}" data-op="${op}">${t}</button>`;
-  const sendLabel = j.action === 'merge' ? '머지 승인' : '이대로 보내기';
-  return `<div class="job ${j.status}"><div class="jh"><b>감독 ${WHO[j.by] ?? ''}</b>${j.auto ? '<span class="auto-tag">자율</span>' : ''}<span>${word}</span><span class="jt">${esc(j.target.title)}</span><span class="tm">${j.status === 'working' ? `${dur(j.at)}` : ago(j.at)}</span></div>${jobCost(j) ? `<div class="jc">${esc(jobCost(j))}</div>` : ''}
-    ${j.status === 'working' ? `<p>“${esc(j.ask)}”</p>` : `<p>${esc(j.report ?? '')}</p>`}${j.reply ? `<p class="jr">${j.status === 'held' ? '추천 답장' : '보낸 말'}: ${esc(j.reply)}</p>` : ''}
+  const sendLabel = j.action === 'merge' ? tr('act.approveMerge') : tr('act.sendAsDraft');
+  return `<div class="job ${j.status}"><div class="jh"><b>${esc(tr('mgr.title'))} ${WHO[j.by] ?? ''}</b>${j.auto ? `<span class="auto-tag">${esc(tr('act.autoTag'))}</span>` : ''}<span>${word}</span><span class="jt">${esc(j.target.title)}</span><span class="tm">${j.status === 'working' ? `${dur(j.at)}` : ago(j.at)}</span></div>${jobCost(j) ? `<div class="jc">${esc(jobCost(j))}</div>` : ''}
+    ${j.status === 'working' ? `<p>“${esc(j.ask)}”</p>` : `<p>${esc(j.report ?? '')}</p>`}${j.reply ? `<p class="jr">${esc(j.status === 'held' ? tr('act.suggestedReply') : tr('act.sentReply'))}: ${esc(j.reply)}</p>` : ''}
     ${JOBERR.has(j.id) ? `<p class="err-text" role="alert">${esc(JOBERR.get(j.id))}</p>` : ''}
-    <div class="ja">${j.status === 'working' ? '' : j.status === 'held' ? `${j.reply || j.action === 'merge' ? b('send', sendLabel, '') : ''}${n && j.reply ? `<button type="button" class="btn ghost sm" data-n="${n}" data-draft="${esc(j.reply)}">고쳐서 보내기</button>` : ''}${b('drop', '버리기')}` : b('drop', '확인')}</div></div>`;
+    <div class="ja">${j.status === 'working' ? '' : j.status === 'held' ? `${j.reply || j.action === 'merge' ? b('send', sendLabel, '') : ''}${n && j.reply ? `<button type="button" class="btn ghost sm" data-n="${n}" data-draft="${esc(j.reply)}">${esc(tr('act.editDraft'))}</button>` : ''}${b('drop', tr('common.discard'))}` : b('drop', tr('act.confirm'))}</div></div>`;
 }
 let mgrTicking = false, hqFilter = 'all', hqQuery = '', asideHtml = '';
 const MGR_DESC = {
@@ -3308,7 +3310,7 @@ function renderSeats() {
     + `<span class="schip-wrap"><button type="button" class="schip add-chip ${openMenu === 'add' ? 'on' : ''}" data-menu="add">${solo ? '바꾸기' : '+ 참가자'}</button>${openMenu === 'add' ? addMenu() : ''}</span>`
     // 의장: 토론하지 않고 진행만 한다. 참가자와 같은 AI여도 세션이 따로다
     + (mode === 'debate' ? `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="의장은 토론하지 않고 진행만 합니다: 다음 발언자, 논점 경고, 끝낼 때와 결론">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>의장</b><small>${chair ? esc(ADAPTERS.find(a => a.id === chair)?.label ?? chair) : '없음 · 찬반 투표'}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>` : '');
-  $('#modeSeg').innerHTML = [['debate', '토론'], ['solo', '1:1 작업'], ...(LIVE.tmux && LIVE.clis.length ? [['live', '터미널 세션']] : [])].map(([v, t]) => `<button type="button" data-mode="${v}" class="${mode === v ? 'on' : ''}">${t}</button>`).join('');
+  $('#modeSeg').innerHTML = [['debate', tr('new.modeDebate')], ['solo', tr('new.modeSolo')], ...(LIVE.tmux && LIVE.clis.length ? [['live', tr('new.modeLive')]] : [])].map(([v, t]) => `<button type="button" data-mode="${v}" class="${mode === v ? 'on' : ''}">${esc(t)}</button>`).join('');
   $('#whoNote').textContent = live ? (cwdValue ? `${cwdValue} 에서 터미널 세션으로 띄웁니다. 열린 세션 목록에 올라오고, 거기서 보고 답장합니다.${$('#newForm').text.value.trim() && !liveCli?.firstArg ? ' 이 CLI는 첫 메시지를 받지 않아서, 띄운 뒤 답장으로 보내세요.' : ''}` : '작업 폴더를 골라야 합니다.')
     : solo ? (cwdValue ? `1:1 작업: ${cwdValue} 의 워크트리(git)에서 안전하게 고칩니다.` : '1:1 작업은 작업 폴더를 골라야 합니다.')
     : seats.length < 2 ? '토론은 둘 이상 있어야 합니다.' : orderNote() ? `말하는 순서: ${orderNote()} → 결론` : `말하는 순서: ${seats.map((_, i) => seatName(i)).join(' → ')} · 칩을 끌어서 바꿉니다${chair ? ' · 의장이 순서를 바꾸고 끝낼 때를 정합니다' : ''}`;
