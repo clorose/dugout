@@ -1,0 +1,49 @@
+/* duggle 앱이 실제로 쓰는 색·글꼴 변수와 기본 모양 (ui/index.html에서 뽑음). 고치지 않는다. */
+:root {
+  color-scheme:light;
+  --bg:#ffffff; --side:#f6f6f7; --raise:#ffffff; --soft:#f1f1f3; --hover:rgba(15,15,25,.04); --sel:rgba(91,93,224,.07); --sel-line:rgba(91,93,224,.32);
+  --line:rgba(15,15,25,.08); --line-2:rgba(15,15,25,.14); --line-3:rgba(15,15,25,.24);
+  --text:#17181c; --tx-2:#55575f; --muted:#6b6d77; --code-tx:#4446c4; --mark:#fde68a;
+  --accent:#5b5de0; --accent-h:#4f51d6; --accent-bg:rgba(91,93,224,.1); --on-accent:#fff;
+  --red:#d6403a; --red-bg:rgba(214,64,58,.08); --red-line:rgba(214,64,58,.3);
+  --green:#1d9560; --green-bg:rgba(29,149,96,.09); --green-line:rgba(29,149,96,.3);
+  --amber:#b57614; --amber-bg:rgba(181,118,20,.1); --amber-line:rgba(181,118,20,.3);
+  --shadow:rgba(20,20,40,.16); --shadow-s:rgba(20,20,40,.08); --backdrop:rgba(30,30,40,.28);
+  --sans:"Pretendard Variable","Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --bg:#0d0e10; --side:#0a0b0d; --raise:#16171b; --soft:#1c1d22; --hover:rgba(255,255,255,.04); --sel:rgba(129,131,255,.09); --sel-line:rgba(129,131,255,.3);
+  --line:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.12); --line-3:rgba(255,255,255,.2);
+  --text:#ececef; --tx-2:#a3a4ad; --muted:#8a8c96; --code-tx:#c9caff; --mark:rgba(227,169,75,.35);
+  --accent:#8183ff; --accent-h:#9395ff; --accent-bg:rgba(129,131,255,.14); --on-accent:#fff;
+  --red:#f0716b; --red-bg:rgba(240,113,107,.12); --red-line:rgba(240,113,107,.3);
+  --green:#4fc28a; --green-bg:rgba(79,194,138,.12); --green-line:rgba(79,194,138,.3);
+  --amber:#e3a94b; --amber-bg:rgba(227,169,75,.12); --amber-line:rgba(227,169,75,.3);
+  --shadow:rgba(0,0,0,.6); --shadow-s:rgba(0,0,0,.4); --backdrop:rgba(5,6,8,.6);
+}
+:root { --main:var(--bg); --side-text:var(--tx-2); --side-hover:var(--hover); --side-active:var(--accent); --side-head:var(--text); --link:var(--accent); --me:var(--accent); }
+body { font:400 14px/1.5 var(--sans); letter-spacing:-.005em; background:var(--bg); -webkit-font-smoothing:antialiased; }
+kbd { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; border:1px solid var(--line-2); border-bottom-width:2px; border-radius:4px; background:var(--soft); font:500 11px/1 var(--mono); color:var(--tx-2); }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:30px; padding:0 12px; border:0; border-radius:6px; background:var(--accent); color:var(--on-accent); font:600 13px/1 var(--sans); white-space:nowrap; transition:background-color .15s; }
+.btn:hover:not(:disabled) { background:var(--accent-h); }
+.btn.ghost { background:var(--soft); color:var(--text); border:1px solid var(--line-2); font-weight:500; }
+.btn.ghost:hover:not(:disabled) { background:var(--hover); border-color:var(--line-3); }
+.btn.sm { height:26px; padding:0 9px; font-size:12.5px; }
+.btn.danger { color:var(--red); }
+.btn.armed, .btn.danger.armed { background:var(--red); border-color:var(--red); color:#fff; }
+.btn .i { width:14px; height:14px; }
+.icon-btn { width:30px; height:30px; border-radius:6px; display:grid; place-items:center; color:var(--muted); }
+.icon-btn:hover { background:var(--hover); color:var(--text); }
+.icon-btn svg { width:18px; height:18px; }
+.dot.waiting { background:var(--red); } .dot.merge { background:var(--accent); } .dot.working { background:var(--amber); }
+.dot.recent { background:transparent; box-shadow:inset 0 0 0 1.5px var(--muted); }
+.pill-st { display:inline-flex; align-items:center; height:18px; padding:0 6px; border-radius:5px; font:600 11px/1 var(--sans); white-space:nowrap; }
+.pill-st.merge { background:var(--accent-bg); color:var(--accent); }
+.pill-st.working { background:var(--amber-bg); color:var(--amber); }
+.pill-st.waiting { background:var(--red-bg); color:var(--red); }
+.pill-st.kept { background:var(--hover); color:var(--muted); }
+.pill-st svg { width:11px; height:11px; margin-right:3px; flex:none; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.composer { border:1px solid var(--line-2); border-radius:10px; background:var(--raise); }
+.composer:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-bg); }

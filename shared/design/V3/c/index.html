@@ -1,0 +1,1852 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>duggle · 허들</title>
+<link rel="stylesheet" href="app.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; color: var(--text); background: var(--bg); }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+  /* 전체 틀: 데스크톱 왼쪽 232px 빈 자리 + 허들 */
+  .shell { display: flex; height: 100dvh; width: 100%; overflow: hidden; }
+  .side-stub {
+    width: 232px; flex: none; background: var(--side);
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; justify-content: flex-end; padding: 10px;
+  }
+  .huddle {
+    flex: 1; min-width: 0; display: flex; flex-direction: column;
+    height: 100%; background: var(--bg);
+  }
+
+  /* 표 머리: 요약 + 브리핑 + 열 제목 */
+  .huddle-head {
+    flex: none; display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .summary-line {
+    font-size: 13.5px; font-weight: 500; color: var(--text);
+    font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 10px;
+    min-width: 0;
+  }
+  .head-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+  .toast-msg {
+    font-size: 12px; color: var(--tx-2); background: var(--soft);
+    border: 1px solid var(--line-2); border-radius: 5px; padding: 2px 8px;
+    max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .toast-msg:empty { display: none; }
+
+  .col-head {
+    flex: none; display: grid;
+    grid-template-columns: minmax(176px, 212px) minmax(0, 1.38fr) minmax(0, 1fr);
+    padding: 6px 20px; border-bottom: 1px solid var(--line-2);
+    background: var(--side); font-size: 12px; font-weight: 600; color: var(--muted);
+  }
+  .col-head .col-me { color: var(--tx-2); padding-left: 14px; }
+  .col-head .col-ai { padding-left: 16px; border-left: 1px solid var(--line); }
+
+  /* 표 본문 */
+  .huddle-body {
+    flex: 1; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--bg);
+  }
+
+  .empty-banner {
+    padding: 20px; border-bottom: 1px solid var(--line);
+    background: var(--side); color: var(--tx-2); font-size: 13.5px; line-height: 1.55;
+  }
+
+  /* 프로젝트 줄 */
+  .proj-row {
+    display: grid;
+    grid-template-columns: minmax(176px, 212px) minmax(0, 1.38fr) minmax(0, 1fr);
+    padding: 0 20px; border-bottom: 1px solid var(--line);
+    transition: background-color .15s;
+    content-visibility: auto; contain-intrinsic-size: auto 76px;
+  }
+  .proj-row.is-quiet { contain-intrinsic-size: auto 34px; }
+  .proj-row.is-ai-only { contain-intrinsic-size: auto 56px; }
+  .proj-row.is-targeted { background: var(--sel); }
+  .proj-row.is-dimmed { opacity: .55; }
+
+  .cell-proj {
+    padding: 10px 12px 10px 0; display: flex; align-items: flex-start; gap: 8px; min-width: 0;
+  }
+  .proj-row.is-quiet .cell-proj { padding: 5px 12px 5px 0; align-items: center; }
+
+  .proj-num {
+    flex: none; min-width: 28px; height: 22px; padding: 0 6px;
+    border-radius: 5px; border: 1px solid var(--line-2); background: var(--soft);
+    font: 600 12px/1 var(--mono); color: var(--tx-2); font-variant-numeric: tabular-nums;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background-color .15s, color .15s, border-color .15s;
+  }
+  .proj-num:hover { border-color: var(--line-3); color: var(--text); }
+  .proj-row.is-targeted .proj-num {
+    background: var(--accent); border-color: var(--accent); color: var(--on-accent);
+  }
+  .proj-num.is-none {
+    border-style: dashed; background: transparent; color: var(--muted); cursor: default;
+  }
+
+  .proj-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .proj-row.is-quiet .proj-meta { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+
+  .proj-name {
+    text-align: left; font-size: 13.5px; font-weight: 600; color: var(--text);
+    line-height: 1.35; word-break: break-word; border-radius: 4px; padding: 1px 3px; margin: -1px -3px;
+  }
+  .proj-name:hover { background: var(--hover); }
+  .proj-row.is-quiet .proj-name { font-weight: 400; color: var(--tx-2); font-size: 13px; }
+  .proj-name.is-none { color: var(--muted); font-weight: 500; cursor: default; }
+  .proj-name.is-none:hover { background: transparent; }
+
+  .proj-ports {
+    display: flex; flex-wrap: wrap; gap: 4px; font: 500 11.5px/1.3 var(--mono);
+    color: var(--muted); font-variant-numeric: tabular-nums;
+  }
+  .port-chip { padding: 0 4px; border-radius: 3px; background: var(--soft); }
+
+  /* 내 차례 / AI 차례 칸 */
+  .cell-me {
+    padding: 6px 14px 6px 14px; min-width: 0; display: flex; flex-direction: column; gap: 2px;
+  }
+  .cell-ai {
+    padding: 6px 0 6px 16px; min-width: 0; border-left: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .proj-row.is-quiet .cell-me,
+  .proj-row.is-quiet .cell-ai { padding-top: 4px; padding-bottom: 4px; }
+
+  .cell-label-mobile {
+    display: none; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 2px;
+  }
+
+  /* 대화 항목 */
+  .talk-wrap {
+    padding: 6px 8px; margin: 0 -8px; border-radius: 6px;
+    transition: background-color .15s;
+  }
+  .talk-wrap + .talk-wrap,
+  .talk-wrap + .job-block,
+  .job-block + .talk-wrap,
+  .job-block + .job-block {
+    border-top: 1px solid var(--line); border-top-left-radius: 0; border-top-right-radius: 0;
+  }
+  .talk-btn {
+    display: block; width: 100%; text-align: left; border-radius: 5px;
+    padding: 2px 0;
+  }
+  .talk-wrap:hover { background: var(--hover); }
+  .proj-row.is-targeted .talk-wrap.is-target-talk {
+    background: var(--raise);
+    box-shadow: inset 0 0 0 1px var(--sel-line);
+  }
+
+  .talk-top {
+    display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap;
+  }
+  .ava-group { display: inline-flex; align-items: center; flex: none; }
+  .ai-ava {
+    width: 20px; height: 20px; border-radius: 5px;
+    background: var(--soft); border: 1px solid var(--line-2);
+    font: 600 11px/1 var(--mono); color: var(--tx-2);
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: none;
+  }
+  .ava-group .ai-ava + .ai-ava { margin-left: -5px; background: var(--raise); }
+
+  .debate-mark {
+    font-size: 11px; color: var(--muted); background: var(--soft);
+    border-radius: 4px; padding: 1px 5px; flex: none;
+  }
+
+  .tag-dot {
+    width: 7px; height: 7px; border-radius: 50%; flex: none;
+  }
+  .tag-red { background: var(--red); }
+  .tag-orange { background: var(--amber); }
+  .tag-yellow { background: var(--mark); border: 1px solid var(--line-2); }
+  .tag-green { background: var(--green); }
+  .tag-blue { background: var(--link); }
+  .tag-purple { background: var(--code-tx); }
+
+  .unseen-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--red); flex: none;
+  }
+
+  .talk-title {
+    font-size: 13.5px; font-weight: 500; color: var(--tx-2); line-height: 1.35;
+    word-break: break-word; min-width: 0;
+  }
+  .talk-wrap.is-unseen .talk-title { font-weight: 600; color: var(--text); }
+
+  .talk-time {
+    margin-left: auto; font-size: 11.5px; color: var(--muted);
+    font-variant-numeric: tabular-nums; white-space: nowrap; flex: none;
+  }
+
+  .talk-line {
+    margin-top: 3px; padding-left: 26px; font-size: 13px; line-height: 1.45;
+    color: var(--tx-2); word-break: break-word;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .talk-wrap.is-unseen .talk-line { color: var(--text); }
+  .talk-line.is-blocked { color: var(--red); }
+  .brief-mark {
+    display: inline-block; margin-right: 5px; padding: 0 4px; border-radius: 3px;
+    background: var(--soft); color: var(--muted); font-size: 11px; font-weight: 500;
+    vertical-align: 1px;
+  }
+  .readonly-note {
+    margin-top: 3px; padding-left: 26px; font-size: 11.5px; color: var(--muted);
+  }
+
+  /* 답장 초안 */
+  .draft-btn {
+    margin: 6px 0 2px 26px; width: calc(100% - 26px);
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    text-align: left; padding: 5px 9px; border-radius: 6px;
+    background: var(--soft); border: 1px solid var(--line-2);
+    font-size: 12.5px; color: var(--text);
+    transition: border-color .15s, background-color .15s;
+  }
+  .draft-btn:hover { border-color: var(--line-3); background: var(--hover); }
+  .draft-text { min-width: 0; word-break: break-word; }
+  .draft-tag { font-weight: 600; color: var(--tx-2); margin-right: 6px; }
+  .draft-cue { flex: none; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+
+  /* AI 차례 칸의 한 걸음 물러난 스타일 */
+  .cell-ai .talk-wrap { opacity: .88; }
+  .cell-ai .talk-title { font-size: 13px; color: var(--tx-2); }
+  .cell-ai .talk-line { font-size: 12.5px; color: var(--muted); }
+
+  /* 감독 보고 */
+  .job-block { padding: 7px 0; font-size: 12.5px; line-height: 1.45; }
+  .job-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .job-target { color: var(--tx-2); font-weight: 500; word-break: break-word; }
+  .job-by { font-size: 11.5px; color: var(--muted); }
+  .job-report { margin-top: 3px; color: var(--text); word-break: break-word; }
+  .job-quote {
+    margin-top: 5px; padding: 5px 9px; border-radius: 6px;
+    background: var(--soft); border: 1px solid var(--line);
+    color: var(--tx-2); word-break: break-word;
+  }
+  .job-quote-label { font-size: 11px; font-weight: 600; color: var(--muted); margin-right: 6px; }
+  .job-actions { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .cell-ai .job-block { color: var(--muted); }
+  .cell-ai .job-report { color: var(--tx-2); }
+  .cell-ai .job-block.is-record { opacity: .82; }
+  .cell-ai .job-status-fail { color: var(--red); font-weight: 600; font-size: 11.5px; }
+  .cell-ai .job-status-sent { color: var(--muted); font-weight: 600; font-size: 11.5px; }
+
+  /* 조용한 프로젝트 더 보기 */
+  .more-row {
+    padding: 8px 20px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  /* 확인 단계 (줄에 맞춰 보낼 지시 표시) */
+  .plan-unassigned-band {
+    padding: 10px 20px; border-bottom: 1px solid var(--line-2);
+    background: var(--red-bg);
+  }
+  .plan-unassigned-head {
+    font-size: 12px; font-weight: 600; color: var(--red); margin-bottom: 6px;
+  }
+  .plan-slot {
+    grid-column: 2 / 4; padding: 8px 0 10px 14px;
+    border-top: 1px dashed var(--line-2);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .proj-row.is-quiet .plan-slot { border-top: 0; padding-top: 8px; }
+
+  .plan-card {
+    padding: 8px 10px; border-radius: 7px;
+    background: var(--raise); border: 1px solid var(--line-2);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .plan-card.has-error { border-color: var(--red-line); }
+  .plan-card.needs-pick { border-color: var(--red-line); }
+
+  .plan-top {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .plan-arrow {
+    font-size: 11.5px; font-weight: 600; color: var(--accent);
+    white-space: nowrap;
+  }
+  .plan-select {
+    height: 26px; padding: 0 8px; border-radius: 5px;
+    border: 1px solid var(--line-2); background: var(--soft);
+    font-size: 12.5px; color: var(--text); max-width: 100%;
+  }
+  .plan-text-input {
+    width: 100%; min-height: 30px; padding: 5px 9px; border-radius: 5px;
+    border: 1px solid var(--line-2); background: var(--bg);
+    font-size: 13px; color: var(--text);
+  }
+  .plan-text-input:focus { border-color: var(--accent); outline: none; }
+
+  .plan-notices {
+    display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--tx-2);
+  }
+  .plan-notice-guess { color: var(--tx-2); }
+  .plan-notice-merge { color: var(--accent); font-weight: 500; }
+  .plan-notice-queue { color: var(--amber); font-weight: 500; }
+  .plan-notice-new { color: var(--tx-2); }
+  .plan-notice-err { color: var(--red); font-weight: 500; }
+  .plan-pick-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .plan-pick-label { color: var(--red); font-weight: 600; font-size: 12px; }
+  .plan-alias {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tx-2);
+    cursor: pointer; width: fit-content;
+  }
+  .plan-remove { margin-left: auto; }
+
+  /* 아래 지시 입력칸 */
+  .dock {
+    flex: none; border-top: 1px solid var(--line-2); background: var(--bg);
+    padding: 10px 20px 12px;
+  }
+  .help-box {
+    margin-bottom: 8px; padding: 9px 12px; border-radius: 7px;
+    background: var(--side); border: 1px solid var(--line);
+    font-size: 12.5px; color: var(--tx-2); line-height: 1.55;
+  }
+  .help-box[hidden] { display: none; }
+  .help-box code {
+    font: 500 12px/1 var(--mono); color: var(--code-tx);
+    background: var(--soft); padding: 1px 4px; border-radius: 3px;
+  }
+  .help-list { margin: 4px 0 0; padding-left: 16px; }
+
+  .composer-box { padding: 8px 10px 6px; }
+  .composer-input {
+    width: 100%; border: 0; background: transparent; resize: none;
+    font-size: 13.5px; line-height: 1.5; color: var(--text);
+    min-height: 40px; max-height: 140px; outline: none; display: block;
+  }
+  .composer-input::placeholder { color: var(--muted); }
+
+  .composer-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); flex-wrap: wrap;
+  }
+  .composer-left {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; flex: 1;
+  }
+  .help-toggle {
+    width: 26px; height: 26px; border-radius: 5px;
+    border: 1px solid var(--line-2); background: var(--soft);
+    font: 600 12px/1 var(--mono); color: var(--tx-2);
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+  }
+  .help-toggle[aria-expanded="true"] {
+    border-color: var(--accent); color: var(--accent); background: var(--accent-bg);
+  }
+  .how-select {
+    height: 26px; padding: 0 8px; border-radius: 5px;
+    border: 1px solid var(--line-2); background: var(--soft);
+    font-size: 12.5px; color: var(--text); flex: none;
+  }
+  .how-hint {
+    font-size: 12px; color: var(--muted); min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* 확인 단계 하단 바 */
+  .confirm-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap;
+  }
+  .confirm-summary { font-size: 13px; color: var(--tx-2); font-variant-numeric: tabular-nums; }
+  .confirm-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+
+  /* 시험용 전환 (디자인 밖, 눈에 띄지 않게) */
+  .dev-toggle {
+    font-size: 11px; color: var(--muted); padding: 4px 8px; border-radius: 5px;
+    border: 1px solid var(--line); background: var(--bg); width: fit-content;
+  }
+  .dev-toggle:hover { color: var(--text); border-color: var(--line-2); }
+  .dev-toggle-mobile { display: none; }
+  .dev-panel {
+    position: fixed; left: 10px; bottom: 42px; z-index: 40;
+    width: 268px; padding: 10px 12px; border-radius: 8px;
+    background: var(--raise); border: 1px solid var(--line-2);
+    box-shadow: 0 4px 12px var(--shadow-s);
+    font-size: 12px; color: var(--text);
+  }
+  .dev-panel[hidden] { display: none; }
+  .dev-group + .dev-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .dev-title { font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .dev-btns { display: flex; flex-wrap: wrap; gap: 4px; }
+  .dev-btn {
+    padding: 3px 7px; border-radius: 4px; border: 1px solid var(--line-2);
+    background: var(--soft); color: var(--tx-2); font-size: 11.5px;
+  }
+  .dev-btn.is-on {
+    background: var(--accent-bg); border-color: var(--sel-line); color: var(--accent); font-weight: 600;
+  }
+
+  /* 폰 (390px 기준, 768px 이하) */
+  @media (max-width: 768px) {
+    .side-stub { display: none; }
+    .dev-toggle-mobile { display: inline-flex; align-items: center; justify-content: center; }
+    .dev-panel { left: auto; right: 10px; bottom: auto; top: 52px; }
+
+    .huddle-head { padding: 8px 12px; }
+    .col-head { display: none; }
+
+    .proj-row {
+      display: flex; flex-direction: column; padding: 6px 12px;
+      contain-intrinsic-size: auto 110px;
+    }
+    .cell-proj { padding: 4px 0; align-items: center; }
+    .cell-me { padding: 4px 0; }
+    .cell-ai {
+      padding: 4px 0 4px 10px; border-left: 2px solid var(--line);
+      margin-top: 4px;
+    }
+    .cell-ai:empty, .cell-me:empty { display: none; }
+    .cell-label-mobile { display: block; }
+
+    .plan-slot { padding: 6px 0; }
+    .plan-unassigned-band { padding: 10px 12px; }
+    .more-row { padding: 8px 12px; }
+    .dock { padding: 8px 12px 10px; }
+
+    /* 폰 터치 대상 높이 40px 이상 */
+    .btn, .btn.sm, .proj-num, .proj-name, .talk-btn, .draft-btn,
+    .help-toggle, .how-select, .plan-select, .plan-text-input, .dev-toggle-mobile {
+      min-height: 40px;
+    }
+    .proj-num { min-width: 40px; }
+    .help-toggle { width: 40px; }
+    .how-hint { white-space: normal; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side-stub" aria-label="왼쪽 메뉴 자리">
+    <button type="button" class="dev-toggle" id="devToggleDesktop" aria-expanded="false">시험 전환</button>
+  </aside>
+
+  <main class="huddle" aria-label="허들">
+    <header class="huddle-head">
+      <div class="summary-line">
+        <span id="summaryText"></span>
+        <span class="toast-msg" id="toastMsg" role="status" aria-live="polite"></span>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="btn ghost sm" id="briefBtn">브리핑</button>
+        <button type="button" class="dev-toggle dev-toggle-mobile" id="devToggleMobile" aria-expanded="false">시험</button>
+      </div>
+    </header>
+
+    <div class="col-head" aria-hidden="true">
+      <div>프로젝트</div>
+      <div class="col-me">내 차례</div>
+      <div class="col-ai">AI 차례</div>
+    </div>
+
+    <div class="huddle-body" id="huddleBody" tabindex="-1">
+      <div id="emptyBanner" class="empty-banner" hidden>
+        손댈 것이 없습니다. AI가 답하거나 물어보면 여기에 올라옵니다. 아래 번호로 바로 일을 시킬 수 있습니다.
+      </div>
+      <div id="unassignedBand" class="plan-unassigned-band" hidden></div>
+      <div id="rowsRoot" role="region" aria-label="프로젝트 목록"></div>
+      <div id="moreRow" class="more-row" hidden></div>
+    </div>
+
+    <section class="dock" aria-label="지시 입력">
+      <div id="composeDock">
+        <div class="help-box" id="helpBox" hidden>
+          <div>프로젝트 번호 뒤에 <code>/</code>를 붙여 여러 프로젝트에 한 번에 지시합니다.</div>
+          <ul class="help-list">
+            <li>한 줄에 하나씩, 또는 이어서 쓸 수 있습니다: <code>1/ 커밋해 3/ 테스트 돌려</code></li>
+            <li>줄 왼쪽의 프로젝트 번호를 누르면 입력칸에 <code>번호/ </code>가 들어갑니다.</li>
+            <li>번호 없이 쓰면 AI가 알맞은 프로젝트를 찾아 확인 단계에서 보여 줍니다.</li>
+            <li><kbd>⌘</kbd>+<kbd>Enter</kbd> 또는 <kbd>Ctrl</kbd>+<kbd>Enter</kbd>로 바로 나눕니다.</li>
+          </ul>
+        </div>
+        <div class="composer composer-box">
+          <textarea
+            id="composerInput"
+            class="composer-input"
+            rows="2"
+            placeholder="1/ 커밋해 3/ 테스트 돌려"
+            aria-label="지시 입력"
+          ></textarea>
+          <div class="composer-bar">
+            <div class="composer-left">
+              <button type="button" class="help-toggle" id="helpBtn" aria-expanded="false" aria-controls="helpBox" title="쓰는 법">?</button>
+              <select id="howSelect" class="how-select" aria-label="보내는 방법"></select>
+              <span id="howHint" class="how-hint"></span>
+            </div>
+            <button type="button" class="btn" id="splitBtn">나누기</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="confirmDock" class="confirm-bar" hidden>
+        <div id="confirmSummary" class="confirm-summary"></div>
+        <div class="confirm-actions">
+          <button type="button" class="btn ghost" id="cancelConfirmBtn">취소</button>
+          <button type="button" class="btn" id="sendPlanBtn">보내기</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="dev-panel" id="devPanel" hidden role="dialog" aria-label="시험용 전환">
+  <div class="dev-group">
+    <div class="dev-title">장면</div>
+    <div class="dev-btns" id="sceneBtns">
+      <button type="button" class="dev-btn" data-scene="normal">평소</button>
+      <button type="button" class="dev-btn" data-scene="composing">지시 쓰는 중</button>
+      <button type="button" class="dev-btn" data-scene="confirm">나눈 뒤 확인</button>
+      <button type="button" class="dev-btn" data-scene="empty">손댈 것 없음</button>
+      <button type="button" class="dev-btn" data-scene="briefing">브리핑 정리 중</button>
+    </div>
+  </div>
+  <div class="dev-group">
+    <div class="dev-title">프로젝트 수</div>
+    <div class="dev-btns" id="scaleBtns">
+      <button type="button" class="dev-btn" data-scale="1">1개</button>
+      <button type="button" class="dev-btn" data-scale="sample">예시 그대로</button>
+      <button type="button" class="dev-btn" data-scale="200">200개</button>
+      <button type="button" class="dev-btn" data-scale="1200">1200개</button>
+    </div>
+  </div>
+  <div class="dev-group">
+    <div class="dev-title">화면 색</div>
+    <div class="dev-btns" id="themeBtns">
+      <button type="button" class="dev-btn" data-theme="light">라이트</button>
+      <button type="button" class="dev-btn" data-theme="dark">다크</button>
+    </div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const BASE = window.HUDDLE;
+  const QUIET_LIMIT = 24;
+
+  const state = {
+    scene: 'normal',       // 'normal' | 'composing' | 'confirm' | 'empty' | 'briefing'
+    scale: 'sample',       // '1' | 'sample' | '200' | '1200'
+    theme: 'light',        // 'light' | 'dark'
+    data: null,
+    howKey: '',
+    helpOpen: false,
+    quietExpanded: false,
+    plan: [],              // editable copy of PlanItem[] with internal _id & _aliasOn
+    dismissedJobs: new Set(),
+    seenTalks: new Set(),
+    sentJobs: new Map(),   // jobId -> { status, report, reply }
+    pollOffsetMs: 0,
+    toastTimer: null,
+  };
+
+  // DOM refs
+  const $summaryText = document.getElementById('summaryText');
+  const $toastMsg = document.getElementById('toastMsg');
+  const $briefBtn = document.getElementById('briefBtn');
+  const $huddleBody = document.getElementById('huddleBody');
+  const $emptyBanner = document.getElementById('emptyBanner');
+  const $unassignedBand = document.getElementById('unassignedBand');
+  const $rowsRoot = document.getElementById('rowsRoot');
+  const $moreRow = document.getElementById('moreRow');
+  const $composeDock = document.getElementById('composeDock');
+  const $confirmDock = document.getElementById('confirmDock');
+  const $helpBox = document.getElementById('helpBox');
+  const $helpBtn = document.getElementById('helpBtn');
+  const $composerInput = document.getElementById('composerInput');
+  const $howSelect = document.getElementById('howSelect');
+  const $howHint = document.getElementById('howHint');
+  const $splitBtn = document.getElementById('splitBtn');
+  const $confirmSummary = document.getElementById('confirmSummary');
+  const $cancelConfirmBtn = document.getElementById('cancelConfirmBtn');
+  const $sendPlanBtn = document.getElementById('sendPlanBtn');
+  const $devPanel = document.getElementById('devPanel');
+  const $devToggleDesktop = document.getElementById('devToggleDesktop');
+  const $devToggleMobile = document.getElementById('devToggleMobile');
+
+  // Row DOM cache for keyed reconciliation (preserves focus, scroll, and layout on 5s refresh)
+  const rowCache = new Map(); // rowKey -> { el, fp }
+  let projOptionsTpl = null;
+
+  function rebuildProjOptionsTpl() {
+    const sel = document.createElement('select');
+    const noneOpt = document.createElement('option');
+    noneOpt.value = '';
+    noneOpt.textContent = '프로젝트 선택…';
+    sel.appendChild(noneOpt);
+    for (const r of state.data.rows) {
+      if (r.n === null) continue;
+      const opt = document.createElement('option');
+      opt.value = r.name;
+      opt.textContent = `${r.n}/ ${r.name}`;
+      sel.appendChild(opt);
+    }
+    projOptionsTpl = sel;
+  }
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function showToast(msg) {
+    $toastMsg.textContent = msg;
+    clearTimeout(state.toastTimer);
+    if (msg) {
+      state.toastTimer = setTimeout(() => { $toastMsg.textContent = ''; }, 3200);
+    }
+  }
+
+  function formatRelTime(now, at) {
+    const diffSec = Math.max(0, Math.floor((now - at) / 1000));
+    if (diffSec < 60) return '방금';
+    const min = Math.floor(diffSec / 60);
+    if (min < 60) return `${min}분 전`;
+    const hr = Math.floor(min / 60);
+    if (hr < 24) return `${hr}시간 전`;
+    const day = Math.floor(hr / 24);
+    return `${day}일 전`;
+  }
+
+  function agentInitial(agent) {
+    return (agent || '?').slice(0, 1).toUpperCase();
+  }
+
+  function howLabel(key) {
+    const h = state.data.hows.find(x => x.key === key);
+    return h ? h.label : (key || '쓴 말 그대로');
+  }
+
+  function isMyTurnTalk(talk) {
+    return talk.status !== 'working';
+  }
+
+  function statusInfo(talk) {
+    if (talk.status === 'blocked') return { text: '허락 기다림', cls: 'pill-st waiting' };
+    if (talk.status === 'waiting' && talk.ask) return { text: '물어봄', cls: 'pill-st waiting' };
+    if (talk.status === 'merge') return { text: `머지 대기 · 파일 ${talk.files ?? 0}`, cls: 'pill-st merge' };
+    if (talk.status === 'working') return { text: '일하는 중', cls: 'pill-st working' };
+    return { text: '입력 대기', cls: 'pill-st kept' };
+  }
+
+  // 예시 데이터를 불려서 1개 / 예시 그대로 / 200개 / 1200개 생성
+  function buildDataset(scale, scene) {
+    const src = clone(BASE);
+    src.now = BASE.now + state.pollOffsetMs;
+
+    if (scale === '1') {
+      src.rows = [src.rows[0]];
+      src.jobs = src.jobs.filter(j => j.project === src.rows[0].name);
+    } else if (scale === '200' || scale === '1200') {
+      const targetCount = scale === '200' ? 200 : 1200;
+      const namedRows = src.rows.filter(r => r.n !== null);
+      const looseRow = src.rows.find(r => r.n === null);
+      const activeSamples = namedRows.filter(r => r.talks.length > 0);
+      const quietSamples = namedRows.filter(r => r.talks.length === 0);
+      const out = namedRows.slice();
+      let nextN = out.length + 1;
+
+      while (out.length < targetCount) {
+        const idx = out.length;
+        // 15개 중 1개 꼴로 대화가 있는 프로젝트, 나머지는 조용한 프로젝트
+        const makeActive = (idx % 15 === 0);
+        const tpl = makeActive
+          ? activeSamples[idx % activeSamples.length]
+          : quietSamples[idx % quietSamples.length];
+        const copy = clone(tpl);
+        copy.n = nextN;
+        copy.name = `${tpl.name}-${nextN}`;
+        copy.talks = copy.talks.map((t, ti) => ({
+          ...t,
+          id: `${t.id}-${nextN}-${ti}`,
+          at: t.at - (idx * 7000)
+        }));
+        if (copy.target && copy.talks.length > 0) {
+          copy.target = { kind: copy.talks[0].kind, id: copy.talks[0].id };
+        }
+        out.push(copy);
+        nextN++;
+      }
+      if (looseRow) out.push(looseRow);
+      src.rows = out;
+    }
+
+    if (scene === 'empty') {
+      src.rows = src.rows
+        .filter(r => r.n !== null)
+        .map(r => ({ ...r, talks: [], target: null }));
+      src.jobs = [];
+    }
+
+    src.briefing = (scene === 'briefing') || src.briefing;
+    return src;
+  }
+
+  function initPlanFrom(items) {
+    return items.map((it, idx) => ({
+      ...clone(it),
+      _id: `p-${idx}-${Date.now()}`,
+      _aliasOn: Boolean(it.alias),
+    }));
+  }
+
+  // 입력칸에서 "번호/" 파싱해서 강조할 번호 집합 반환
+  function parseTargetedNumbers(text) {
+    const nums = new Set();
+    const re = /(?:^|[\s\n])(\d+)\s*\//g;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      nums.add(Number(m[1]));
+    }
+    return nums;
+  }
+
+  // 입력칸 내용으로 간단히 plan 생성 (예시 planInput과 같으면 BASE.plan 사용)
+  function buildPlanFromInput(text) {
+    const trimmed = text.trim();
+    if (!trimmed || trimmed === BASE.planInput.trim()) {
+      return initPlanFrom(BASE.plan);
+    }
+    // "1/ 내용" 형태 줄 또는 구간으로 분리
+    const tokens = [];
+    const re = /(?:^|\s)(\d+)\s*\/\s*/g;
+    const matches = [];
+    let m;
+    while ((m = re.exec(trimmed)) !== null) {
+      matches.push({ num: Number(m[1]), start: m.index, contentStart: m.index + m[0].length });
+    }
+    if (matches.length === 0) {
+      // 번호가 없으면 줄 단위로 미지정 항목 생성
+      const lines = trimmed.split('\n').map(s => s.trim()).filter(Boolean);
+      const cand = state.data.rows.filter(r => r.n !== null).slice(0, 2).map(r => r.name);
+      return initPlanFrom(lines.map(line => ({
+        text: line,
+        name: null,
+        candidates: cand,
+        guess: false,
+        why: '',
+        by: state.howKey,
+        merge: false,
+        dest: null,
+        dests: [],
+        error: null,
+        alias: null,
+      })));
+    }
+
+    for (let i = 0; i < matches.length; i++) {
+      const cur = matches[i];
+      const end = i + 1 < matches.length ? matches[i + 1].start : trimmed.length;
+      const body = trimmed.slice(cur.contentStart, end).trim();
+      if (!body) continue;
+      const row = state.data.rows.find(r => r.n === cur.num);
+      const talks = row ? row.talks : [];
+      const targetTalk = row && row.target ? talks.find(t => t.id === row.target.id) : talks[0];
+      const otherTalks = talks.filter(t => !targetTalk || t.id !== targetTalk.id);
+      const isMerge = Boolean(targetTalk && targetTalk.status === 'merge' && /머지/.test(body));
+
+      tokens.push({
+        text: body,
+        name: row ? row.name : null,
+        candidates: row ? [] : state.data.rows.filter(r => r.n !== null).slice(0, 2).map(r => r.name),
+        guess: false,
+        why: '',
+        by: state.howKey,
+        merge: isMerge,
+        dest: targetTalk
+          ? {
+              kind: targetTalk.kind,
+              title: targetTalk.title,
+              status: (targetTalk.status === 'working' || targetTalk.status === 'blocked') ? targetTalk.status : undefined
+            }
+          : (row ? { kind: 'new', title: '' } : null),
+        dests: otherTalks.map(t => ({
+          kind: t.kind,
+          title: t.title,
+          status: (t.status === 'working' || t.status === 'blocked') ? t.status : undefined
+        })),
+        error: (!targetTalk && state.howKey && row) ? '읽을 대화가 없어서 AI가 판단할 수 없습니다.' : null,
+        alias: null,
+      });
+    }
+    return initPlanFrom(tokens);
+  }
+
+  function insertIntoComposer(snippet) {
+    const el = $composerInput;
+    const val = el.value;
+    const start = el.selectionStart ?? val.length;
+    const end = el.selectionEnd ?? val.length;
+    const before = val.slice(0, start);
+    const after = val.slice(end);
+    const needSpace = before.length > 0 && !/[\s\n]$/.test(before);
+    const ins = (needSpace ? '\n' : '') + snippet;
+    el.value = before + ins + after;
+    const pos = before.length + ins.length;
+    el.focus();
+    el.setSelectionRange(pos, pos);
+    autoResizeComposer();
+    updateTargetedHighlight();
+  }
+
+  function autoResizeComposer() {
+    $composerInput.style.height = 'auto';
+    $composerInput.style.height = Math.min(140, Math.max(40, $composerInput.scrollHeight)) + 'px';
+  }
+
+  function updateTargetedHighlight() {
+    const nums = parseTargetedNumbers($composerInput.value);
+    for (const [key, entry] of rowCache.entries()) {
+      const n = entry.rowN;
+      const on = n !== null && nums.has(n);
+      entry.el.classList.toggle('is-targeted', on);
+    }
+  }
+
+  function getEffectiveJobs() {
+    const out = [];
+    for (const j of state.data.jobs) {
+      if (state.dismissedJobs.has(j.id)) continue;
+      const override = state.sentJobs.get(j.id);
+      out.push(override ? { ...j, ...override } : j);
+    }
+    return out;
+  }
+
+  // 요약 줄 & 브리핑 버튼 갱신
+  function renderHeader(jobsByProject) {
+    let needProj = 0;
+    let workingAi = 0;
+
+    for (const row of state.data.rows) {
+      const jobs = row.name ? (jobsByProject.get(row.name) || []) : [];
+      const hasNeed = row.talks.some(isMyTurnTalk) || jobs.some(j => j.status === 'held');
+      if (hasNeed) needProj++;
+      workingAi += row.talks.filter(t => t.status === 'working').length;
+      workingAi += jobs.filter(j => j.status === 'working').length;
+    }
+
+    if (needProj === 0 && workingAi === 0) {
+      $summaryText.textContent = '손댈 것 없음';
+    } else {
+      $summaryText.textContent = `손댈 프로젝트 ${needProj}개 · 일하는 AI ${workingAi}개`;
+    }
+
+    if (state.data.briefing) {
+      $briefBtn.textContent = '정리하는 중…';
+      $briefBtn.disabled = true;
+    } else {
+      $briefBtn.textContent = '브리핑';
+      $briefBtn.disabled = false;
+    }
+  }
+
+  function renderHowSelect() {
+    if ($howSelect.options.length !== state.data.hows.length) {
+      $howSelect.innerHTML = '';
+      for (const h of state.data.hows) {
+        const opt = document.createElement('option');
+        opt.value = h.key;
+        opt.textContent = h.label;
+        $howSelect.appendChild(opt);
+      }
+    }
+    $howSelect.value = state.howKey;
+    const cur = state.data.hows.find(h => h.key === state.howKey) || state.data.hows[0];
+    $howHint.textContent = cur ? cur.hint : '';
+  }
+
+  function buildTalkNode(row, talk, isTarget) {
+    const wrap = document.createElement('div');
+    const unseen = talk.unseen && !state.seenTalks.has(talk.id);
+    wrap.className = 'talk-wrap' + (unseen ? ' is-unseen' : '') + (isTarget ? ' is-target-talk' : '');
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'talk-btn';
+    btn.addEventListener('click', () => {
+      state.seenTalks.add(talk.id);
+      wrap.classList.remove('is-unseen');
+      const dot = wrap.querySelector('.unseen-dot');
+      if (dot) dot.remove();
+      showToast(`대화 열기: ${talk.title}`);
+    });
+
+    const top = document.createElement('div');
+    top.className = 'talk-top';
+
+    const avaGroup = document.createElement('span');
+    avaGroup.className = 'ava-group';
+    for (const a of talk.agents) {
+      const ava = document.createElement('span');
+      ava.className = 'ai-ava';
+      ava.textContent = agentInitial(a);
+      ava.title = a;
+      avaGroup.appendChild(ava);
+    }
+    top.appendChild(avaGroup);
+
+    if (talk.debate) {
+      const dm = document.createElement('span');
+      dm.className = 'debate-mark';
+      dm.textContent = '토론';
+      top.appendChild(dm);
+    }
+
+    if (talk.tag) {
+      const td = document.createElement('span');
+      td.className = `tag-dot tag-${talk.tag}`;
+      td.title = `태그: ${talk.tag}`;
+      top.appendChild(td);
+    }
+
+    if (unseen) {
+      const ud = document.createElement('span');
+      ud.className = 'unseen-dot';
+      ud.title = '안 본 답';
+      top.appendChild(ud);
+    }
+
+    const title = document.createElement('span');
+    title.className = 'talk-title';
+    title.textContent = (talk.kind === 'room' ? '# ' : '') + talk.title;
+    top.appendChild(title);
+
+    const st = statusInfo(talk);
+    const pill = document.createElement('span');
+    pill.className = st.cls;
+    pill.textContent = st.text;
+    top.appendChild(pill);
+
+    if (talk.status !== 'working') {
+      const tm = document.createElement('span');
+      tm.className = 'talk-time';
+      tm.textContent = formatRelTime(state.data.now, talk.at);
+      top.appendChild(tm);
+    }
+
+    btn.appendChild(top);
+
+    if (talk.status === 'blocked') {
+      const line = document.createElement('div');
+      line.className = 'talk-line is-blocked';
+      line.textContent = '허락을 기다리고 있습니다. 눌러서 확인하세요.';
+      btn.appendChild(line);
+    } else if (talk.line) {
+      const line = document.createElement('div');
+      line.className = 'talk-line';
+      line.title = talk.line;
+      if (talk.brief) {
+        const bm = document.createElement('span');
+        bm.className = 'brief-mark';
+        bm.textContent = '브리핑';
+        line.appendChild(bm);
+      }
+      line.appendChild(document.createTextNode(talk.line));
+      btn.appendChild(line);
+    }
+
+    if (!talk.canReply) {
+      const ro = document.createElement('div');
+      ro.className = 'readonly-note';
+      ro.textContent = '보기만 · 여기서는 보낼 수 없음';
+      btn.appendChild(ro);
+    }
+
+    wrap.appendChild(btn);
+
+    if (talk.draft) {
+      const draftBtn = document.createElement('button');
+      draftBtn.type = 'button';
+      draftBtn.className = 'draft-btn';
+      draftBtn.addEventListener('click', () => {
+        const prefix = row.n !== null ? `${row.n}/ ` : '';
+        insertIntoComposer(prefix + talk.draft);
+        showToast('초안을 입력칸에 넣었습니다 (바로 보내지 않음)');
+      });
+      const dt = document.createElement('span');
+      dt.className = 'draft-text';
+      const dTag = document.createElement('span');
+      dTag.className = 'draft-tag';
+      dTag.textContent = '초안';
+      dt.appendChild(dTag);
+      dt.appendChild(document.createTextNode(talk.draft));
+
+      const cue = document.createElement('span');
+      cue.className = 'draft-cue';
+      cue.textContent = '입력칸에 넣기';
+
+      draftBtn.appendChild(dt);
+      draftBtn.appendChild(cue);
+      wrap.appendChild(draftBtn);
+    }
+
+    return wrap;
+  }
+
+  function buildJobNode(row, job) {
+    const box = document.createElement('div');
+    box.className = 'job-block' + (job.status === 'sent' || job.status === 'failed' ? ' is-record' : '');
+
+    const head = document.createElement('div');
+    head.className = 'job-head';
+
+    const st = document.createElement('span');
+    if (job.status === 'held') {
+      st.className = 'pill-st waiting';
+      st.textContent = '감독 보류';
+    } else if (job.status === 'working') {
+      st.className = 'pill-st working';
+      st.textContent = '감독 보는 중';
+    } else if (job.status === 'sent') {
+      st.className = 'job-status-sent';
+      st.textContent = '감독 보냄';
+    } else {
+      st.className = 'job-status-fail';
+      st.textContent = '감독 실패';
+    }
+    head.appendChild(st);
+
+    const by = document.createElement('span');
+    by.className = 'job-by';
+    by.textContent = howLabel(job.by);
+    head.appendChild(by);
+
+    const tgt = document.createElement('span');
+    tgt.className = 'job-target';
+    tgt.textContent = (job.target.kind === 'room' ? '# ' : '') + job.target.title;
+    head.appendChild(tgt);
+
+    if (job.status !== 'working') {
+      const tm = document.createElement('span');
+      tm.className = 'talk-time';
+      tm.textContent = formatRelTime(state.data.now, job.at);
+      head.appendChild(tm);
+    }
+    box.appendChild(head);
+
+    if (job.status === 'working') {
+      const ask = document.createElement('div');
+      ask.className = 'job-report';
+      ask.textContent = job.ask;
+      box.appendChild(ask);
+    } else {
+      if (job.report) {
+        const rep = document.createElement('div');
+        rep.className = 'job-report';
+        rep.textContent = job.report;
+        box.appendChild(rep);
+      }
+      if (job.reply) {
+        const q = document.createElement('div');
+        q.className = 'job-quote';
+        const ql = document.createElement('span');
+        ql.className = 'job-quote-label';
+        ql.textContent = job.status === 'held' ? '추천 답장' : '보낸 말';
+        q.appendChild(ql);
+        q.appendChild(document.createTextNode(job.reply));
+        box.appendChild(q);
+      }
+    }
+
+    if (job.status === 'held') {
+      const acts = document.createElement('div');
+      acts.className = 'job-actions';
+
+      const bSend = document.createElement('button');
+      bSend.type = 'button';
+      bSend.className = 'btn ghost sm';
+      bSend.textContent = '이대로 보내기';
+      bSend.addEventListener('click', () => {
+        state.sentJobs.set(job.id, {
+          status: 'sent',
+          report: '추천 답장을 그대로 보냈습니다.',
+          reply: job.reply,
+          at: state.data.now
+        });
+        showToast(`${row.name}에 추천 답장을 보냈습니다`);
+        renderAll(true);
+      });
+
+      const bEdit = document.createElement('button');
+      bEdit.type = 'button';
+      bEdit.className = 'btn ghost sm';
+      bEdit.textContent = '고쳐서 보내기';
+      bEdit.addEventListener('click', () => {
+        const prefix = row.n !== null ? `${row.n}/ ` : '';
+        insertIntoComposer(prefix + (job.reply || ''));
+        showToast('추천 답장을 입력칸에 넣었습니다');
+      });
+
+      const bDrop = document.createElement('button');
+      bDrop.type = 'button';
+      bDrop.className = 'btn ghost sm danger';
+      bDrop.textContent = '버리기';
+      bDrop.addEventListener('click', () => {
+        state.dismissedJobs.add(job.id);
+        showToast('감독 보류를 버렸습니다');
+        renderAll(true);
+      });
+
+      acts.append(bSend, bEdit, bDrop);
+      box.appendChild(acts);
+    } else if (job.status === 'sent' || job.status === 'failed') {
+      const acts = document.createElement('div');
+      acts.className = 'job-actions';
+      const bOk = document.createElement('button');
+      bOk.type = 'button';
+      bOk.className = 'btn ghost sm';
+      bOk.textContent = '확인';
+      bOk.addEventListener('click', () => {
+        state.dismissedJobs.add(job.id);
+        renderAll(true);
+      });
+      acts.appendChild(bOk);
+      box.appendChild(acts);
+    }
+
+    return box;
+  }
+
+  function buildPlanCard(item) {
+    const card = document.createElement('div');
+    card.className = 'plan-card'
+      + (item.error ? ' has-error' : '')
+      + (!item.name ? ' needs-pick' : '');
+
+    const top = document.createElement('div');
+    top.className = 'plan-top';
+
+    const arrow = document.createElement('span');
+    arrow.className = 'plan-arrow';
+    arrow.textContent = item.merge ? '머지 실행 →' : '보낼 지시 → AI 차례';
+    top.appendChild(arrow);
+
+    // 프로젝트 선택 (캐시된 옵션 복제로 1200개에서도 지연 없음)
+    const projSel = projOptionsTpl ? projOptionsTpl.cloneNode(true) : document.createElement('select');
+    projSel.className = 'plan-select';
+    projSel.setAttribute('aria-label', '보낼 프로젝트');
+    projSel.value = item.name || '';
+    projSel.addEventListener('change', () => {
+      item.name = projSel.value || null;
+      item.guess = false;
+      item.why = '';
+      if (item.name) {
+        const targetRow = state.data.rows.find(r => r.name === item.name);
+        if (targetRow && targetRow.talks.length > 0) {
+          const t0 = targetRow.talks[0];
+          item.dest = {
+            kind: t0.kind, title: t0.title,
+            status: (t0.status === 'working' || t0.status === 'blocked') ? t0.status : undefined
+          };
+          item.dests = targetRow.talks.slice(1).map(t => ({
+            kind: t.kind, title: t.title,
+            status: (t.status === 'working' || t.status === 'blocked') ? t.status : undefined
+          }));
+          item.error = null;
+        } else {
+          item.dest = { kind: 'new', title: '' };
+          item.dests = [];
+          item.error = item.by ? '읽을 대화가 없어서 AI가 판단할 수 없습니다.' : null;
+        }
+      } else {
+        item.dest = null;
+        item.dests = [];
+      }
+      renderAll(true);
+    });
+    top.appendChild(projSel);
+
+    // 받을 대화 선택
+    if (item.name && !item.merge) {
+      const destSel = document.createElement('select');
+      destSel.className = 'plan-select';
+      destSel.setAttribute('aria-label', '받을 대화');
+
+      const opts = [];
+      if (item.dest) opts.push(item.dest);
+      for (const d of item.dests) {
+        if (!opts.some(o => o.title === d.title && o.kind === d.kind)) opts.push(d);
+      }
+      if (!opts.some(o => o.kind === 'new')) {
+        opts.push({ kind: 'new', title: '' });
+      }
+
+      opts.forEach((d, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        if (d.kind === 'new') {
+          opt.textContent = '새 작업 채널';
+        } else {
+          const stText = d.status === 'working' ? ' (일하는 중)' : d.status === 'blocked' ? ' (허락 기다림)' : '';
+          opt.textContent = (d.kind === 'room' ? '# ' : '') + d.title + stText;
+        }
+        destSel.appendChild(opt);
+      });
+      destSel.value = '0';
+      destSel.addEventListener('change', () => {
+        const picked = opts[Number(destSel.value)];
+        item.dest = picked;
+        item.dests = opts.filter(o => o !== picked && o.kind !== 'new');
+        item.error = (picked.kind === 'new' && item.by) ? '읽을 대화가 없어서 AI가 판단할 수 없습니다.' : null;
+        renderAll(true);
+      });
+      top.appendChild(destSel);
+    }
+
+    // 보내는 방법 선택
+    if (!item.merge) {
+      const bySel = document.createElement('select');
+      bySel.className = 'plan-select';
+      bySel.setAttribute('aria-label', '보내는 방법');
+      for (const h of state.data.hows) {
+        const opt = document.createElement('option');
+        opt.value = h.key;
+        opt.textContent = h.label;
+        bySel.appendChild(opt);
+      }
+      bySel.value = item.by;
+      bySel.addEventListener('change', () => {
+        item.by = bySel.value;
+        if (item.dest && item.dest.kind === 'new' && item.by) {
+          item.error = '읽을 대화가 없어서 AI가 판단할 수 없습니다.';
+        } else if (item.error === '읽을 대화가 없어서 AI가 판단할 수 없습니다.' && !item.by) {
+          item.error = null;
+        }
+        renderAll(true);
+      });
+      top.appendChild(bySel);
+    }
+
+    // 빼기 버튼
+    const rmBtn = document.createElement('button');
+    rmBtn.type = 'button';
+    rmBtn.className = 'btn ghost sm plan-remove';
+    rmBtn.textContent = '빼기';
+    rmBtn.addEventListener('click', () => {
+      state.plan = state.plan.filter(p => p._id !== item._id);
+      renderAll(true);
+    });
+    top.appendChild(rmBtn);
+    card.appendChild(top);
+
+    // 지시 글 고치기
+    const textInput = document.createElement('input');
+    textInput.type = 'text';
+    textInput.className = 'plan-text-input';
+    textInput.value = item.text;
+    textInput.setAttribute('aria-label', '지시 글');
+    textInput.addEventListener('input', () => { item.text = textInput.value; });
+    card.appendChild(textInput);
+
+    // 상황별 안내
+    const notices = document.createElement('div');
+    notices.className = 'plan-notices';
+
+    if (!item.name) {
+      const pickRow = document.createElement('div');
+      pickRow.className = 'plan-pick-row';
+      const lbl = document.createElement('span');
+      lbl.className = 'plan-pick-label';
+      lbl.textContent = '골라 주세요';
+      pickRow.appendChild(lbl);
+      for (const c of item.candidates) {
+        const cb = document.createElement('button');
+        cb.type = 'button';
+        cb.className = 'btn ghost sm';
+        const r = state.data.rows.find(x => x.name === c);
+        cb.textContent = r ? `${r.n}/ ${c}` : c;
+        cb.addEventListener('click', () => {
+          item.name = c;
+          const targetRow = state.data.rows.find(x => x.name === c);
+          if (targetRow && targetRow.talks.length > 0) {
+            const t0 = targetRow.talks[0];
+            item.dest = {
+              kind: t0.kind, title: t0.title,
+              status: (t0.status === 'working' || t0.status === 'blocked') ? t0.status : undefined
+            };
+          } else {
+            item.dest = { kind: 'new', title: '' };
+          }
+          renderAll(true);
+        });
+        pickRow.appendChild(cb);
+      }
+      notices.appendChild(pickRow);
+    }
+
+    if (item.guess) {
+      const g = document.createElement('div');
+      g.className = 'plan-notice-guess';
+      g.textContent = `여기 맞아? AI가 고른 곳입니다 · ${item.why}`;
+      notices.appendChild(g);
+    }
+
+    if (item.merge && item.dest) {
+      const mg = document.createElement('div');
+      mg.className = 'plan-notice-merge';
+      mg.textContent = `→ #${item.dest.title} 작업을 바로 머지합니다`;
+      notices.appendChild(mg);
+    } else if (item.dest && item.dest.kind === 'new') {
+      const nw = document.createElement('div');
+      nw.className = 'plan-notice-new';
+      nw.textContent = '새 작업 채널을 열어서 (브랜치를 따로 만듭니다)';
+      notices.appendChild(nw);
+    } else if (item.dest && (item.dest.status === 'working' || item.dest.status === 'blocked')) {
+      const q = document.createElement('div');
+      q.className = 'plan-notice-queue';
+      q.textContent = '대기열로 들어갑니다';
+      notices.appendChild(q);
+    }
+
+    if (item.error) {
+      const er = document.createElement('div');
+      er.className = 'plan-notice-err';
+      er.textContent = item.error;
+      notices.appendChild(er);
+    }
+
+    if (item.alias && item.name) {
+      const al = document.createElement('label');
+      al.className = 'plan-alias';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = item._aliasOn;
+      chk.addEventListener('change', () => { item._aliasOn = chk.checked; });
+      al.appendChild(chk);
+      al.appendChild(document.createTextNode(`다음부터 "${item.alias}"라고 하면 ${item.name}로 보내기`));
+      notices.appendChild(al);
+    }
+
+    if (notices.childNodes.length > 0) {
+      card.appendChild(notices);
+    }
+
+    return card;
+  }
+
+  function rowFingerprint(row, rowJobs, rowPlans, isConfirm) {
+    // 5초 새로고침 때 바뀐 줄만 다시 그리기 위한 지문
+    const nowBucket = Math.floor(state.data.now / 60000);
+    const talksKey = row.talks.map(t =>
+      `${t.id}:${t.status}:${t.ask}:${t.unseen && !state.seenTalks.has(t.id)}:${t.line}:${t.draft}:${t.files}:${t.at}`
+    ).join('|');
+    const jobsKey = rowJobs.map(j => `${j.id}:${j.status}:${j.report}:${j.reply}:${j.at}`).join('|');
+    const plansKey = isConfirm ? rowPlans.map(p => `${p._id}:${p.name}:${p.by}:${p.error}:${p.dest && p.dest.title}:${p.dest && p.dest.kind}:${p._aliasOn}`).join('|') : '';
+    return `${nowBucket}#${row.n}#${row.name}#${row.servers.join(',')}#${talksKey}#${jobsKey}#${plansKey}`;
+  }
+
+  function populateRowElement(el, row, rowJobs, rowPlans, isConfirm) {
+    el.innerHTML = '';
+
+    const myTalks = row.talks.filter(isMyTurnTalk);
+    const aiTalks = row.talks.filter(t => !isMyTurnTalk(t));
+    const heldJobs = rowJobs.filter(j => j.status === 'held');
+    const aiJobs = rowJobs.filter(j => j.status !== 'held');
+
+    const hasMe = myTalks.length > 0 || heldJobs.length > 0;
+    const hasAi = aiTalks.length > 0 || aiJobs.length > 0;
+    const isQuiet = !hasMe && !hasAi;
+
+    el.className = 'proj-row'
+      + (isQuiet ? ' is-quiet' : (!hasMe ? ' is-ai-only' : ''))
+      + (isConfirm && rowPlans.length === 0 ? ' is-dimmed' : '');
+
+    // 1열: 프로젝트 번호 + 이름 + 서버 포트
+    const cProj = document.createElement('div');
+    cProj.className = 'cell-proj';
+
+    if (row.n !== null) {
+      const numBtn = document.createElement('button');
+      numBtn.type = 'button';
+      numBtn.className = 'proj-num';
+      numBtn.textContent = String(row.n);
+      numBtn.title = `${row.n}/ 입력칸에 넣기`;
+      numBtn.addEventListener('click', () => {
+        if (state.scene === 'confirm') {
+          showToast('확인 단계에서는 항목에서 프로젝트를 바꿀 수 있습니다');
+          return;
+        }
+        insertIntoComposer(`${row.n}/ `);
+      });
+      cProj.appendChild(numBtn);
+    } else {
+      const noneSpan = document.createElement('span');
+      noneSpan.className = 'proj-num is-none';
+      noneSpan.textContent = '—';
+      noneSpan.setAttribute('aria-hidden', 'true');
+      cProj.appendChild(noneSpan);
+    }
+
+    const meta = document.createElement('div');
+    meta.className = 'proj-meta';
+
+    if (row.name !== null) {
+      const nameBtn = document.createElement('button');
+      nameBtn.type = 'button';
+      nameBtn.className = 'proj-name';
+      nameBtn.textContent = row.name;
+      nameBtn.addEventListener('click', () => showToast(`프로젝트 열기: ${row.name}`));
+      meta.appendChild(nameBtn);
+    } else {
+      const noneName = document.createElement('span');
+      noneName.className = 'proj-name is-none';
+      noneName.textContent = '프로젝트 없음';
+      meta.appendChild(noneName);
+    }
+
+    if (row.servers && row.servers.length > 0) {
+      const ports = document.createElement('div');
+      ports.className = 'proj-ports';
+      for (const p of row.servers) {
+        const pc = document.createElement('span');
+        pc.className = 'port-chip';
+        pc.textContent = `:${p}`;
+        ports.appendChild(pc);
+      }
+      meta.appendChild(ports);
+    }
+
+    cProj.appendChild(meta);
+    el.appendChild(cProj);
+
+    // 2열: 내 차례
+    const cMe = document.createElement('div');
+    cMe.className = 'cell-me';
+    if (hasMe) {
+      const ml = document.createElement('div');
+      ml.className = 'cell-label-mobile';
+      ml.textContent = '내 차례';
+      cMe.appendChild(ml);
+
+      for (const t of myTalks) {
+        const isTarget = Boolean(row.target && row.target.id === t.id);
+        cMe.appendChild(buildTalkNode(row, t, isTarget));
+      }
+      for (const j of heldJobs) {
+        cMe.appendChild(buildJobNode(row, j));
+      }
+    }
+    el.appendChild(cMe);
+
+    // 3열: AI 차례
+    const cAi = document.createElement('div');
+    cAi.className = 'cell-ai';
+    if (hasAi) {
+      const al = document.createElement('div');
+      al.className = 'cell-label-mobile';
+      al.textContent = 'AI 차례';
+      cAi.appendChild(al);
+
+      for (const t of aiTalks) {
+        const isTarget = Boolean(row.target && row.target.id === t.id);
+        cAi.appendChild(buildTalkNode(row, t, isTarget));
+      }
+      for (const j of aiJobs) {
+        cAi.appendChild(buildJobNode(row, j));
+      }
+    }
+    el.appendChild(cAi);
+
+    // 확인 단계: 이 줄로 가는 보낼 지시 항목을 줄에 맞춰 표시
+    if (isConfirm && rowPlans.length > 0) {
+      const slot = document.createElement('div');
+      slot.className = 'plan-slot';
+      for (const p of rowPlans) {
+        slot.appendChild(buildPlanCard(p));
+      }
+      el.appendChild(slot);
+    }
+  }
+
+  function renderConfirmBar() {
+    const needPick = state.plan.filter(p => !p.name).length;
+    const errCount = state.plan.filter(p => p.name && p.error).length;
+    const sendable = state.plan.filter(p => p.name && !p.error).length;
+
+    const parts = [];
+    if (needPick > 0) parts.push(`프로젝트를 골라야 하는 ${needPick}개가 있습니다`);
+    if (errCount > 0) parts.push(`보낼 수 없는 ${errCount}개는 빼고 보냅니다`);
+    $confirmSummary.textContent = parts.length > 0 ? parts.join(' · ') : '모두 보낼 수 있습니다';
+
+    $sendPlanBtn.textContent = `${sendable}개 보내기`;
+    $sendPlanBtn.disabled = (sendable === 0 || needPick > 0);
+  }
+
+  function renderAll(forceRebuild = false) {
+    const isConfirm = (state.scene === 'confirm');
+    const jobs = getEffectiveJobs();
+
+    const jobsByProject = new Map();
+    for (const j of jobs) {
+      if (!jobsByProject.has(j.project)) jobsByProject.set(j.project, []);
+      jobsByProject.get(j.project).push(j);
+    }
+
+    const plansByProject = new Map();
+    const unassignedPlans = [];
+    if (isConfirm) {
+      for (const p of state.plan) {
+        if (!p.name) {
+          unassignedPlans.push(p);
+        } else {
+          if (!plansByProject.has(p.name)) plansByProject.set(p.name, []);
+          plansByProject.get(p.name).push(p);
+        }
+      }
+    }
+
+    renderHeader(jobsByProject);
+    renderHowSelect();
+
+    // 손댈 것이 하나도 없을 때 안내
+    const anyMyTurn = state.data.rows.some(r => {
+      const rj = r.name ? (jobsByProject.get(r.name) || []) : [];
+      return r.talks.some(isMyTurnTalk) || rj.some(j => j.status === 'held');
+    });
+    const anyAiTurn = state.data.rows.some(r => {
+      const rj = r.name ? (jobsByProject.get(r.name) || []) : [];
+      return r.talks.some(t => !isMyTurnTalk(t)) || rj.some(j => j.status !== 'held');
+    });
+    $emptyBanner.hidden = isConfirm || anyMyTurn || anyAiTurn;
+
+    // 확인 단계: 프로젝트 미정 항목
+    if (isConfirm && unassignedPlans.length > 0) {
+      $unassignedBand.hidden = false;
+      $unassignedBand.innerHTML = '';
+      const h = document.createElement('div');
+      h.className = 'plan-unassigned-head';
+      h.textContent = `프로젝트를 골라야 하는 항목 (${unassignedPlans.length}개)`;
+      $unassignedBand.appendChild(h);
+      for (const p of unassignedPlans) {
+        $unassignedBand.appendChild(buildPlanCard(p));
+      }
+    } else {
+      $unassignedBand.hidden = true;
+      $unassignedBand.innerHTML = '';
+    }
+
+    // 표시할 줄 결정 (번호 순서 유지, 조용한 프로젝트 24개 초과 시 접기)
+    // 확인 단계에서 보낼 지시가 걸린 줄은 조용한 프로젝트라도 반드시 표시
+    const visibleRows = [];
+    let quietShown = 0;
+    let quietHidden = 0;
+
+    for (const row of state.data.rows) {
+      const rj = row.name ? (jobsByProject.get(row.name) || []) : [];
+      const rp = (isConfirm && row.name) ? (plansByProject.get(row.name) || []) : [];
+      const isQuiet = row.talks.length === 0 && rj.length === 0 && row.n !== null;
+
+      if (isQuiet && rp.length === 0) {
+        if (state.quietExpanded || quietShown < QUIET_LIMIT) {
+          quietShown++;
+          visibleRows.push({ row, rj, rp });
+        } else {
+          quietHidden++;
+        }
+      } else {
+        visibleRows.push({ row, rj, rp });
+      }
+    }
+
+    // 키 기반 DOM 갱신 (스크롤, 포커스, 줄 순서 유지)
+    const nextKeys = new Set();
+    let prevNode = null;
+
+    for (const { row, rj, rp } of visibleRows) {
+      const key = row.n !== null ? `n:${row.n}` : 'n:none';
+      nextKeys.add(key);
+      const fp = rowFingerprint(row, rj, rp, isConfirm);
+      let entry = rowCache.get(key);
+
+      if (!entry) {
+        const el = document.createElement('div');
+        el.dataset.rowKey = key;
+        populateRowElement(el, row, rj, rp, isConfirm);
+        entry = { el, fp, rowN: row.n };
+        rowCache.set(key, entry);
+      } else if (forceRebuild || entry.fp !== fp) {
+        populateRowElement(entry.el, row, rj, rp, isConfirm);
+        entry.fp = fp;
+        entry.rowN = row.n;
+      }
+
+      const expectedNext = prevNode ? prevNode.nextSibling : $rowsRoot.firstChild;
+      if (entry.el !== expectedNext) {
+        $rowsRoot.insertBefore(entry.el, expectedNext);
+      }
+      prevNode = entry.el;
+    }
+
+    for (const [key, entry] of rowCache.entries()) {
+      if (!nextKeys.has(key)) {
+        entry.el.remove();
+        rowCache.delete(key);
+      }
+    }
+
+    // [n개 더 보기]
+    if (quietHidden > 0) {
+      $moreRow.hidden = false;
+      $moreRow.innerHTML = '';
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'btn ghost sm';
+      moreBtn.textContent = `${quietHidden}개 더 보기`;
+      moreBtn.addEventListener('click', () => {
+        state.quietExpanded = true;
+        renderAll(false);
+      });
+      $moreRow.appendChild(moreBtn);
+    } else {
+      $moreRow.hidden = true;
+      $moreRow.innerHTML = '';
+    }
+
+    // 아래 도크 전환
+    $composeDock.hidden = isConfirm;
+    $confirmDock.hidden = !isConfirm;
+    $helpBox.hidden = !state.helpOpen;
+    $helpBtn.setAttribute('aria-expanded', String(state.helpOpen));
+
+    if (isConfirm) {
+      renderConfirmBar();
+    } else {
+      updateTargetedHighlight();
+    }
+
+    syncDevPanel();
+  }
+
+  function applyScene(scene) {
+    state.scene = scene;
+    state.dismissedJobs.clear();
+    state.sentJobs.clear();
+    state.data = buildDataset(state.scale, state.scene);
+    rebuildProjOptionsTpl();
+
+    if (scene === 'composing') {
+      state.helpOpen = true;
+      if (!$composerInput.value.trim()) {
+        $composerInput.value = '1/ 허락해도 돼. 계속해\n2/ 설정에서 고르게 하고 기본값은 200MB로 해줘\n5/ 기기 확인은 내가 할게';
+      }
+      autoResizeComposer();
+    } else if (scene === 'confirm') {
+      state.helpOpen = false;
+      $composerInput.value = BASE.planInput;
+      autoResizeComposer();
+      state.plan = initPlanFrom(BASE.plan);
+    } else {
+      state.helpOpen = false;
+      if (scene === 'normal' || scene === 'empty' || scene === 'briefing') {
+        // 기존 입력 유지하되 처음 전환이면 비움
+      }
+    }
+    renderAll(true);
+  }
+
+  function applyScale(scale) {
+    state.scale = scale;
+    state.quietExpanded = false;
+    state.data = buildDataset(state.scale, state.scene);
+    rebuildProjOptionsTpl();
+    renderAll(true);
+  }
+
+  function applyTheme(theme) {
+    state.theme = theme;
+    if (theme === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    syncDevPanel();
+  }
+
+  function syncDevPanel() {
+    document.querySelectorAll('#sceneBtns .dev-btn').forEach(b => {
+      b.classList.toggle('is-on', b.dataset.scene === state.scene);
+    });
+    document.querySelectorAll('#scaleBtns .dev-btn').forEach(b => {
+      b.classList.toggle('is-on', b.dataset.scale === state.scale);
+    });
+    document.querySelectorAll('#themeBtns .dev-btn').forEach(b => {
+      b.classList.toggle('is-on', b.dataset.theme === state.theme);
+    });
+  }
+
+  // 이벤트 연결
+  $helpBtn.addEventListener('click', () => {
+    state.helpOpen = !state.helpOpen;
+    $helpBox.hidden = !state.helpOpen;
+    $helpBtn.setAttribute('aria-expanded', String(state.helpOpen));
+  });
+
+  $howSelect.addEventListener('change', () => {
+    state.howKey = $howSelect.value;
+    renderHowSelect();
+  });
+
+  $composerInput.addEventListener('input', () => {
+    autoResizeComposer();
+    updateTargetedHighlight();
+  });
+
+  $composerInput.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      $splitBtn.click();
+    }
+  });
+
+  $splitBtn.addEventListener('click', () => {
+    state.plan = buildPlanFromInput($composerInput.value);
+    state.scene = 'confirm';
+    renderAll(true);
+  });
+
+  $cancelConfirmBtn.addEventListener('click', () => {
+    state.scene = 'normal';
+    renderAll(true);
+    $composerInput.focus();
+  });
+
+  $sendPlanBtn.addEventListener('click', () => {
+    const sendable = state.plan.filter(p => p.name && !p.error);
+    if (sendable.length === 0) return;
+    // 보낸 항목의 대상 대화를 AI 차례(일하는 중)로 옮겨서 피드백
+    for (const item of sendable) {
+      const row = state.data.rows.find(r => r.name === item.name);
+      if (!row) continue;
+      if (item.dest && item.dest.kind !== 'new') {
+        const talk = row.talks.find(t => t.title === item.dest.title);
+        if (talk) {
+          talk.status = 'working';
+          talk.ask = false;
+          talk.unseen = false;
+          talk.line = item.merge ? '머지 작업을 진행하는 중' : item.text;
+        }
+      } else {
+        row.talks.push({
+          kind: 'room',
+          id: `new-${Date.now()}-${Math.random()}`,
+          title: item.text.slice(0, 28),
+          agents: ['claude'],
+          debate: false,
+          status: 'working',
+          ask: false,
+          line: '새 작업 채널을 여는 중',
+          draft: '',
+          brief: false,
+          unseen: false,
+          tag: null,
+          at: state.data.now,
+          canReply: true
+        });
+      }
+    }
+    $composerInput.value = '';
+    autoResizeComposer();
+    state.scene = 'normal';
+    showToast(`${sendable.length}개를 보냈습니다`);
+    renderAll(true);
+  });
+
+  $briefBtn.addEventListener('click', () => {
+    if (state.data.briefing) return;
+    state.data.briefing = true;
+    renderHeader(new Map());
+    renderAll(false);
+    setTimeout(() => {
+      if (state.scene !== 'briefing') {
+        state.data.briefing = false;
+        showToast('브리핑 정리가 끝났습니다');
+        renderAll(false);
+      }
+    }, 1800);
+  });
+
+  // 키보드 단축키: '/' 로 입력칸 포커스, Escape로 도움말/확인 닫기
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    const inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    if (e.key === '/' && !inField && state.scene !== 'confirm') {
+      e.preventDefault();
+      $composerInput.focus();
+    } else if (e.key === 'Escape') {
+      if (!$devPanel.hidden) {
+        $devPanel.hidden = true;
+        $devToggleDesktop.setAttribute('aria-expanded', 'false');
+        $devToggleMobile.setAttribute('aria-expanded', 'false');
+      } else if (state.scene === 'confirm') {
+        $cancelConfirmBtn.click();
+      } else if (state.helpOpen) {
+        state.helpOpen = false;
+        renderAll(false);
+      }
+    }
+  });
+
+  // 시험용 전환 토글
+  function toggleDevPanel() {
+    const open = $devPanel.hidden;
+    $devPanel.hidden = !open;
+    $devToggleDesktop.setAttribute('aria-expanded', String(open));
+    $devToggleMobile.setAttribute('aria-expanded', String(open));
+  }
+  $devToggleDesktop.addEventListener('click', toggleDevPanel);
+  $devToggleMobile.addEventListener('click', toggleDevPanel);
+
+  document.getElementById('sceneBtns').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-scene]');
+    if (btn) applyScene(btn.dataset.scene);
+  });
+  document.getElementById('scaleBtns').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-scale]');
+    if (btn) applyScale(btn.dataset.scale);
+  });
+  document.getElementById('themeBtns').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-theme]');
+    if (btn) applyTheme(btn.dataset.theme);
+  });
+
+  // 5초마다 새로고침 시뮬레이션 (입력/포커스/스크롤/줄 순서 유지)
+  setInterval(() => {
+    state.pollOffsetMs += 5000;
+    state.data.now = BASE.now + state.pollOffsetMs;
+    // 확인 단계에서는 편집 중인 input을 건드리지 않고 헤더만 갱신
+    if (state.scene !== 'confirm') {
+      renderAll(false);
+    }
+  }, 5000);
+
+  // 초기화
+  state.data = buildDataset(state.scale, state.scene);
+  rebuildProjOptionsTpl();
+  renderAll(true);
+})();
+</script>
+</body>
+</html>

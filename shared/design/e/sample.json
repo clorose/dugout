@@ -1,0 +1,230 @@
+{
+ "waiting": [
+  {
+   "members": [
+    {
+     "id": "claude",
+     "cli": "claude",
+     "label": "Claude"
+    }
+   ],
+   "mode": "solo",
+   "speaking": null,
+   "since": null,
+   "files": 0,
+   "commits": 0,
+   "id": "r1",
+   "title": "로그인 테스트 추가",
+   "projectName": "wizord",
+   "status": "waiting",
+   "reply": {
+    "label": "Claude",
+    "text": "테스트 4개를 추가했고 모두 통과했어.",
+    "ts": 1796971080000
+   },
+   "last": {
+    "kind": "ai",
+    "label": "Claude",
+    "text": "테스트 4개를 추가했고 모두 통과했어.\n\n## 바꾼 것\n- `src/auth/login.ts`: 비밀번호가 틀렸을 때 남은 시도 횟수를 돌려주게 했어\n- `test/login.test.ts`: 성공·실패·잠금·만료 경우를 나눠서 확인해\n\n## 확인한 것\n```\npnpm test\n✔ 42 passed\n```\n\n잠금 시간을 몇 분으로 할지는 아직 안 정했어. 지금은 15분이야. 바꾸려면 `LOCK_MINUTES`만 고치면 돼.",
+    "ts": 1796971080000
+   },
+   "mtime": 1796971080000
+  },
+  {
+   "members": [
+    {
+     "id": "claude",
+     "cli": "claude",
+     "label": "Claude"
+    },
+    {
+     "id": "codex",
+     "cli": "codex",
+     "label": "Codex"
+    },
+    {
+     "id": "gemini",
+     "cli": "agy",
+     "label": "Gemini"
+    }
+   ],
+   "mode": "debate",
+   "speaking": null,
+   "since": null,
+   "files": 0,
+   "commits": 0,
+   "id": "r2",
+   "title": "전투 밸런스 규칙",
+   "projectName": "d100_fantasy",
+   "status": "waiting",
+   "reply": {
+    "label": null,
+    "text": "합의 도달 · 치명타는 주사위 두 개 중 높은 값으로",
+    "ts": 1796961600000
+   },
+   "last": {
+    "kind": "end",
+    "text": "합의 도달 (제안 3)\n\n치명타는 주사위 두 개 중 높은 값으로 판정한다. 방어구는 피해를 고정값만큼 줄이고 0 아래로는 내려가지 않는다.",
+    "ts": 1796961600000
+   },
+   "mtime": 1796961600000
+  }
+ ],
+ "merge": [
+  {
+   "members": [
+    {
+     "id": "claude",
+     "cli": "claude",
+     "label": "Claude"
+    }
+   ],
+   "mode": "solo",
+   "speaking": null,
+   "since": null,
+   "files": 7,
+   "commits": 2,
+   "id": "r3",
+   "title": "점수 계산 리팩터링",
+   "projectName": "augment_mahjong",
+   "status": "merge",
+   "reply": {
+    "label": "Claude",
+    "text": "점수 계산을 yaku.ts로 옮겼어.",
+    "ts": 1796969400000
+   },
+   "last": {
+    "kind": "ai",
+    "label": "Claude",
+    "text": "점수 계산을 `yaku.ts`로 옮겼어. 기존 테스트 118개는 그대로 통과해.",
+    "ts": 1796969400000
+   },
+   "mtime": 1796969400000
+  }
+ ],
+ "working": [
+  {
+   "members": [
+    {
+     "id": "claude",
+     "cli": "claude",
+     "label": "Claude"
+    }
+   ],
+   "mode": "solo",
+   "speaking": "Claude",
+   "since": 1796972160000,
+   "files": 0,
+   "commits": 0,
+   "id": "r4",
+   "title": "블로그 글 mdx로 다듬기",
+   "projectName": "aliceinhelloworld",
+   "status": "working",
+   "reply": {
+    "label": "지시",
+    "text": "이번 주 개발 일지를 다듬어서 mdx로 만들어",
+    "ts": 1796972160000
+   },
+   "last": {
+    "kind": "user",
+    "text": "이번 주 개발 일지를 다듬어서 mdx로 만들어",
+    "ts": 1796972160000
+   },
+   "mtime": 1796972160000
+  }
+ ],
+ "recent": [
+  {
+   "members": [
+    {
+     "id": "claude",
+     "cli": "claude",
+     "label": "Claude"
+    }
+   ],
+   "mode": "debate",
+   "speaking": null,
+   "since": null,
+   "files": 0,
+   "commits": 0,
+   "id": "r5",
+   "title": "wizord 맵 생성 방식",
+   "projectName": "wizord",
+   "status": "done",
+   "reply": {
+    "label": "Codex",
+    "text": "시드 고정은 테스트에서만 쓰자는 데 동의해.",
+    "ts": 1796878800000
+   },
+   "last": {
+    "kind": "ai",
+    "label": "Codex",
+    "text": "시드 고정은 테스트에서만 쓰자는 데 동의해.",
+    "ts": 1796878800000
+   },
+   "mtime": 1796878800000
+  }
+ ],
+ "agents": [
+  {
+   "id": "a1",
+   "kind": "chat",
+   "agent": "claude",
+   "title": "다음 작업 방향 논의",
+   "projectName": "dugout",
+   "branch": "main",
+   "status": "working",
+   "unseen": false,
+   "since": 1796972340000,
+   "text": "대시보드 평가를 두 갈래로 돌리고 있어."
+  },
+  {
+   "id": "a2",
+   "kind": "terminal",
+   "agent": "claude",
+   "title": "시험판 평가 의미",
+   "projectName": "d100_fantasy",
+   "branch": "feat/adventure",
+   "status": "idle",
+   "unseen": true,
+   "since": 1796972040000,
+   "text": "테스트 4개를 추가했고 모두 통과했어.\n\n## 바꾼 것\n- `src/auth/login.ts`: 비밀번호가 틀렸을 때 남은 시도 횟수를 돌려주게 했어\n- `test/login.test.ts`: 성공·실패·잠금·만료 경우를 나눠서 확인해\n\n## 확인한 것\n```\npnpm test\n✔ 42 passed\n```\n\n잠금 시간을 몇 분으로 할지는 아직 안 정했어. 지금은 15분이야. 바꾸려면 `LOCK_MINUTES`만 고치면 돼."
+  },
+  {
+   "id": "a3",
+   "kind": "chat",
+   "agent": "claude",
+   "title": "폴더 열기 단축키",
+   "projectName": "augment_mahjong",
+   "branch": "feat/teacher-q-labels",
+   "status": "idle",
+   "unseen": true,
+   "since": 1796970000000,
+   "text": "Finder에서 열리게 했어. 단축키는 ⌘⇧O야."
+  },
+  {
+   "id": "a4",
+   "kind": "chat",
+   "agent": "claude",
+   "title": "입력 기록 불러오기",
+   "projectName": "wizord",
+   "branch": "main",
+   "status": "idle",
+   "unseen": false,
+   "since": 1796965200000,
+   "text": "위 방향키로 이전 메시지를 불러오는 건 터미널 쪽 기능이라 채팅 화면에서는 안 돼."
+  },
+  {
+   "id": "a5",
+   "kind": "terminal",
+   "agent": "claude",
+   "title": "분야 나누기",
+   "projectName": "aliceinhelloworld",
+   "branch": "main",
+   "status": "idle",
+   "unseen": false,
+   "since": 1796864400000,
+   "text": "분야는 글의 종류가 아니라 주제로 나누는 거라서, 개발 잡담도 개발 칸에 들어가면 돼."
+  }
+ ]
+}

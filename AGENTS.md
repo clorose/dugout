@@ -68,7 +68,7 @@
 
 ## 디자인 시안
 
-- 시안은 `shared/design/<a|b…>/`에 둔다(gitignore). 명령은 `design-brief` 스킬 순서로 쓰고, 예시 데이터는 지어낸 것을 쓴다(실제 대화를 외부 AI로 보내지 않는다).
+- 시안은 `shared/design/<a|b…>/`에 두고 git에 올린다. 명령은 `design-brief` 스킬 순서로 쓰고, 예시 데이터는 지어낸 것을 쓴다(실제 대화를 외부 AI로 보내지 않는다).
 - 시안은 직접 만든다. 하위 에이전트나 다른 AI에는 사용자가 맡기라고 할 때만 넘긴다.
 - GLM에 맡길 때: `opencode run --agent build -m zai-coding-plan/glm-5.4`를 백그라운드에서 돌린다. 2시간 넘게 걸릴 수 있으니 `caffeinate -i -w <pid>`로 맥이 잠들지 않게 한다.
 - 디자인 평가 결과는 `.impeccable/critique/`에 남는다.
