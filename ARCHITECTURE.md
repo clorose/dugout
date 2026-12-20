@@ -53,7 +53,7 @@
 - `lib/tmux.mjs`: tmux 칸에서 AI CLI 찾기(GLM은 `opencode --standalone` + `OPENCODE_CONFIG_CONTENT`로 띄우고 세션 이름 `dugout-glm-…`으로 가린다), 화면(`capture-pane`), 보내기(`paste-buffer` + Enter), 선택 창 키, 띄우기(`new-session -d`). 테스트는 `DUGOUT_TMUX`로 가짜 tmux 사용
 - `lib/orca.mjs`: Orca 채팅·터미널 목록과 답장(채팅 `orca agent send`, 터미널 `orca terminal send --enter`), 마지막 답 전문 읽기(`fullAnswer`). `antigravity`/`gemini`는 `agy`로 정규화한다. Orca 제약: `agent list`는 채팅 마지막 답을 200자로 줄이므로 전문은 `fullAnswer`(`agent read`)를 쓴다. 한 번도 말을 안 건 새 채팅은 목록에 안 나오며, 터미널만 `orca terminal close --terminal`로 닫을 수 있다(채팅은 닫기 명령이 없고 `/exit`도 거절). 일 시작 시각을 주지 않아 "몇 분째"를 붙이지 않는다. 테스트는 `test/orca.test.mjs`
 - `lib/macterm.mjs`: macOS iTerm2·Terminal.app에서 직접 켠 Claude Code 세션에 AppleScript로 답장(프로세스 tty 매칭, bracketed paste + Enter). Terminal.app은 Enter만 되고 ↑↓Esc는 안 된다. 앱이 켜져 있을 때만 묻는다
-- `lib/sessions.mjs`: `~/.claude/sessions`로 Claude Code 세션 상태·마지막 답 읽기(끝부분 256KB). 테스트는 `test/sessions.test.mjs`
+- `lib/sessions.mjs`: `~/.claude/sessions`로 Claude Code 세션 상태·마지막 답 읽기(끝부분 512KB). 테스트는 `test/sessions.test.mjs`
 - `lib/transcript.mjs`: Claude Code 대화 기록(`~/.claude/projects/<폴더>/<세션 ID>.jsonl`)을 끝에서부터 한 쪽씩(512KB 청크) 읽고, 대화별 토큰·컨텍스트 사용량(`usageOf`)을 증분 집계한다. 테스트는 `test/transcript.test.mjs`
 - `lib/codex-sessions.mjs`: Codex 대화 기록(`~/.codex/sessions/**/rollout-*.jsonl`)을 읽어 도중 발언(`phase: commentary`, 생각으로 표시)·최종 답(`final_answer`)·토큰/컨텍스트(`token_count`)·작업 상태(`task_started`/`task_complete`)를 제공한다. 테스트는 `test/codex-sessions.test.mjs`
 - `lib/queue.mjs`: 열린 세션에 보낼 말의 대기열(`<ROOT>/queue.json`). 일하는 중에 보낸 말을 들고 있다가 대화 기록에 도구 결과가 새로 남거나(`lastStep`) `shell` 상태가 되면 그 틈에 도중에 넣는다. 말마다 번호(`g`)가 있어 같은 번호는 한꺼번에, 다음 번호는 앞 묶음이 끝난 뒤에 보낸다(`regroup`·`setGroup`·`move`). 1번 묶음의 때(틈나면·다 끝나면)는 사용자가 정한다. 권한을 묻는 중인 세션에는 스스로 보내지 않고(Enter가 승인이 된다), 보내다 실패한 말은 다시 보내지 않는다. 테스트는 `test/queue.test.mjs`
@@ -80,7 +80,7 @@
 
 - **성능·정확성 규칙**:
   - 목록·화면·서버 처리는 항목 수에 상한이 없다고 보고 만든다(화면은 손댈 것만, 나머지는 검색, 서버는 바뀐 것만 처리).
-  - 세션 기록은 수백 MB일 수 있으므로 끝부분만 읽는다(`sessions.mjs` 256KB, `transcript.mjs` 512KB 청크, `usageOf` 증분 캐시).
+  - 세션 기록은 수백 MB일 수 있으므로 끝부분만 읽는다(`sessions.mjs`·`transcript.mjs` 512KB 청크, `usageOf` 증분 캐시).
   - 같은 밀리초에 쓴 기록이 있으므로 순서는 시각이 아니라 기록 순번으로 비교한다.
   - 경로는 `realpath`로 비교한다(`/var`와 `/private/var`).
 - **이름·하위 호환 정책**: 이름은 `duggle`(덕아웃 세계관 기반: 허들·감독·구단주). 이미 저장된 값과 다른 기기 연결이 끊기지 않게 내부 식별자는 그대로 둔다(`DUGOUT_*` 환경 변수, `dugout_*` DB 테이블, 짝 코드 `dugout1:`, localStorage `dugout:*`, tmux 이름 `dugout-*`, `commander.json`, GitHub `clorose/dugout`).

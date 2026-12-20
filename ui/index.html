@@ -1517,7 +1517,6 @@ function projectsOf(d) {
 // ---------- 레포의 서버 ----------
 // SRV = 지금 보는 레포의 서버, 누르면 오른쪽에 열린다 (openServer)
 let SRV = { project: null, list: [] }, MORE = null; // MORE = 펼쳤을 때 레포 전체 (서버를 켤 수 있는 레포까지)
-const NAV_ALL = 200; // [전체 보기]로 더 보여 줄 프로젝트 수. 더 있으면 찾기로 연다
 const PAGE = 50; let shown = PAGE; // 목록에 한 번에 그리는 줄 수
 const allRepos = async () => (await (await fetch('/api/repos')).json()).repos;
 const BY = { duggle: 'duggle에서 켬', devdock: 'devdock에서 켬', terminal: '터미널에서 켬', claude: 'Claude가 켬', codex: 'Codex가 켬' };
@@ -2706,9 +2705,9 @@ function menuAt(x, y, items) {
   ctxMenu.querySelector('button')?.focus({ preventScroll: true });
   ctxMenu.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; closeCtx(); items[b.dataset.i][1](); };
 }
-// 프로젝트 삭제: duggle에서만 뺀다 (폴더와 대화 파일은 그대로). 되살리기는 [전체 보기] 아래
+// 프로젝트 삭제: duggle에서만 뺀다 (폴더와 대화 파일은 그대로). 되살리기는 프로젝트 옆 +로 같은 폴더를 다시 추가 (lib/projects.mjs addProject)
 async function removeProj(name, on = true) {
-  if (on && !confirm(`${name} 프로젝트를 duggle에서 삭제할까요?\n폴더와 대화 파일은 그대로 두고, 왼쪽 메뉴·입력 대기·허들·브리핑에서만 빠집니다.\n[전체 보기] 아래에서 되살릴 수 있습니다.`)) return;
+  if (on && !confirm(`${name} 프로젝트를 duggle에서 삭제할까요?\n폴더와 대화 파일은 그대로 두고, 왼쪽 메뉴·입력 대기·허들·브리핑에서만 빠집니다.\n되살리려면 프로젝트 옆 +로 같은 폴더를 다시 추가하세요.`)) return;
   const r = await fetch('/api/projects/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, on }) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
   if (r.error) return alert(r.error);
   $('#navSay').textContent = on ? `${name}을 삭제했습니다` : `${name}을 되살렸습니다`;

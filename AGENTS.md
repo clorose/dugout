@@ -19,15 +19,16 @@
 4. `pnpm test`를 실행해 전체 테스트를 통과시킨다.
 5. UI를 바꿨으면 복사한 데이터로 임시 서버(포트 4790)를 띄워 실제 초기화·렌더링을 확인한다. 끝나면 내가 켠 서버와 토론 프로세스를 pid로 끈다.
    ```bash
-   rsync -a --exclude .discord --exclude 'inbox/*' --exclude task.json --exclude queue.json ~/.duggle/ <scratchpad>/root/
+   rsync -a --exclude .discord --exclude 'inbox/*' --exclude task.json --exclude queue.json --exclude peer.json --exclude peers.json --exclude hosts.json <데이터 폴더>/ <scratchpad>/root/
    DUGGLE_ROOT=<scratchpad>/root DUGOUT_ORCA=/nonexistent DUGOUT_TMUX=/nonexistent DUGOUT_CLAUDE_DIR=/nonexistent node ui/server.mjs --port 4790
    ```
-   - `.discord`(봇 토큰), `queue.json`(실제 채팅 중복 전송), `inbox`/`task.json`(실제 프로젝트에서 AI 즉시 실행)은 절대 복사하지 않는다.
+   - `<데이터 폴더>`는 `~/.duggle/`이고, 그 폴더가 없고 `~/.dugout/`이 있으면 `~/.dugout/`이다(`lib/room.mjs`의 `ROOT`).
+   - `.discord`(봇 토큰), `queue.json`(실제 채팅 중복 전송), `inbox`/`task.json`(실제 프로젝트에서 AI 즉시 실행), `peer.json`·`peers.json`(짝 기기의 실제 세션이 뜨고 답장이 그 기기로 간다), `hosts.json`(실제 기기에 SSH로 접속한다)은 절대 복사하지 않는다.
    - `DUGOUT_ORCA`, `DUGOUT_TMUX`, `DUGOUT_CLAUDE_DIR`를 빼면 실제 세션이 뜨고 거기 답장하면 사용자 실제 채팅으로 들어간다. 보내기·머지 시험은 버려도 되는 저장소 방에서만 한다.
    - 열린 세션 전송 시험은 테스트용 채팅을 따로 띄워 한다: `orca agent launch --agent claude --model haiku --surface chat --json` → 첫 글은 `orca agent send orca_session_id:<sessionId> "…"`로 보낸다. 끝나면 탭을 닫아 달라고 사용자에게 알린다.
    - 화면은 Impeccable로 찍고 검사한다: `~/.claude/skills/impeccable/scripts/impeccable shot <url>`(1440px, 390px), `detect --json ui/index.html`. 여러 화면을 찍을 때는 `--out <폴더>`를 화면마다 다르게 준다.
 6. `TODO.md`에서 끝낸 줄을 지우고, 사용자 눈에 보이는 변경이면 `CHANGELOG.md`의 `[Unreleased]`에 적는다. 구조나 모듈이 바뀌었으면 `ARCHITECTURE.md`와 `README.md`도 갱신한다.
-7. 작업 브랜치에 **사용자가 따로 말하지 않아도 바로 커밋**한다. 커밋 메시지는 `~/dotfiles/zsh/.aliases/commit.zsh`의 이모지 형식(`✨ Feat:`, `🐛 Fix:`, `📝 Docs:`, `♻️ Refactor:`, `✅ Test:`, `📦 Build:`, `🧹 Chore:` 등)과 `~/.config/git/commit-template.txt`(50자 이내, 마침표 금지)를 따른다.
+7. 작업 브랜치에 **사용자가 따로 말하지 않아도 바로 커밋**한다. 커밋 메시지는 `~/.config/git/commit-template.txt` 형식(`<이모지> <Type>: <제목>`, 50자 이내, 마침표 금지. 예: `✨ Feat:`, `🐛 Fix:`, `📝 Docs:`, `♻️ Refactor:`, `✅ Test:`, `📦 Build:`, `🧹 Chore:`)을 따른다.
 8. main에 fast-forward 머지한다(원격 푸시와 브랜치 삭제는 요청·승인 시에만). main은 `~/20_Dev/dugout`에 체크아웃돼 있어서 워크트리에서는 이렇게 한다.
    ```bash
    git -C ~/20_Dev/dugout merge --ff-only <작업 브랜치>
