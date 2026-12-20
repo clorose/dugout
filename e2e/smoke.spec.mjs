@@ -261,6 +261,27 @@ test('휴지통: 삭제된 채널을 확인하고 복구할 수 있다', async (
   await expect(page.locator('#dashList')).toContainText('휴지통이 비어 있습니다');
 });
 
+test('자율 감독: 설정 창에서 방침·권한을 저장하고 상태 바와 끄기가 동작한다', async ({ page }) => {
+  await page.goto(baseUrl);
+  await expect(page.locator('#hqMgr')).toBeVisible();
+  await page.locator('#hqMgr').click();
+  await expect(page.locator('#mgrDlg')).toBeVisible();
+
+  await page.locator('#mgrForm input[name="enabled"]').check();
+  await page.locator('#mgrForm [data-preset]').first().click();
+  await page.locator('#mgrForm input[name="allow"][value="commit"]').check();
+  await page.locator('#mgrSave').click();
+
+  await expect(page.locator('#mgrDlg')).not.toBeVisible();
+  await expect(page.locator('#mgrBar')).toBeVisible();
+  await expect(page.locator('#mgrBar')).toContainText('자율 감독 가동 중');
+  await expect(page.locator('#mgrBar')).toContainText('커밋');
+
+  // 바로 끄기
+  await page.locator('#mgrOffBtn').click();
+  await expect(page.locator('#mgrBar')).toBeHidden();
+});
+
 test('모바일(390px): 가로 넘침 없이 메뉴→프로젝트→대화 화면을 오간다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(baseUrl);

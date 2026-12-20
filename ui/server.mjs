@@ -23,6 +23,7 @@ import { plan, dispatch } from '../lib/dispatch.mjs';
 import { briefing } from '../lib/briefing.mjs';
 import { headquarters } from '../lib/hq.mjs';
 import { jobs, approve, dismiss } from '../lib/commander.mjs';
+import { loadManager, saveManager, managerState, tickManager } from '../lib/manager.mjs';
 import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
@@ -71,6 +72,20 @@ setInterval(() => deliver().catch(() => {}), 2000);
 // 지켜보기: 지켜보던 세션이 일을 마치면 지켜보는 세션에 알린다 (lib/watch.mjs)
 let watching = false;
 setInterval(async () => { if (watching) return; watching = true; try { if (hasWatches()) await checkWatches(await collectSessions(), { detail: sessionDetail, say }); } catch {} finally { watching = false; } }, 3000);
+// 자율 감독 루프 (lib/manager.mjs): 구단주가 켠 경우에만 15초마다 허들 대화를 점검·실행한다
+let managing = false;
+async function buildHqRows() {
+  const off = new Set(removedProjects()), [sessions, servers] = (await Promise.all([liveSessions(), allRunning()])).map(l => withoutRemoved(l, off));
+  const rooms = withoutRemoved(indexedRooms(), off), d = dashboard(rooms, sessions);
+  const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
+  const order = await projectOrder(active);
+  return headquarters({ rooms, sessions, servers, order });
+}
+setInterval(async () => {
+  if (managing || !loadManager().enabled) return;
+  managing = true;
+  try { tickManager({ hqRows: await buildHqRows() }); } catch {} finally { managing = false; }
+}, 15_000);
 
 // 삭제한 방은 휴지통(~/.duggle/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 복구하거나 영구 삭제할 수 있다 (lib/trash.mjs)
 purgeTrash();
@@ -184,7 +199,7 @@ async function handle(req, res) {
     const rooms = withoutRemoved(indexedRooms(), off), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
-    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, jobs: jobs(), ui: uiVersion(), appVersion: loadChangelog().version });
+    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
   if (req.method === 'POST' && p === '/api/upload') {
@@ -304,6 +319,18 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/commander') {
     const b = await readBody(req);
     try { return json(res, 200, b.op === 'send' ? await approve(String(b.id)) : dismiss(String(b.id))); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // 자율 감독 설정 조회·저장·수동 1회 점검 (lib/manager.mjs)
+  if (req.method === 'GET' && p === '/api/manager') return json(res, 200, managerState());
+  if (req.method === 'POST' && p === '/api/manager') {
+    const b = await readBody(req);
+    try { saveManager(b); return json(res, 200, managerState()); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && p === '/api/manager/tick') {
+    try {
+      const r = tickManager({ hqRows: await buildHqRows(), force: true });
+      return json(res, 200, { started: r.started.length, manager: managerState() });
+    } catch (e) { return json(res, 500, { error: e.message }); }
   }
   // 프로젝트 별칭: 한 번에 지시에서 "뷰티 블로그"처럼 부르는 이름 (path 없이 보내면 지운다)
   if (req.method === 'GET' && p === '/api/aliases') return json(res, 200, loadAliases());

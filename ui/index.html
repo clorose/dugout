@@ -445,6 +445,30 @@
   #changelogDlg[open] { display:flex; flex-direction:column; }
   #changelogDlg::backdrop { background:var(--backdrop); }
   #changelogBody { flex:1; padding:16px 20px 22px; overflow:auto; display:flex; flex-direction:column; gap:20px; }
+  #mgrDlg { border:0; border-radius:14px; padding:0; width:min(620px, calc(100vw - 32px)); max-height:min(86dvh, 760px); color:var(--text); background:var(--raise); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); }
+  #mgrDlg[open] { display:flex; flex-direction:column; }
+  #mgrDlg::backdrop { background:var(--backdrop); }
+  #mgrForm { flex:1; overflow:auto; padding:16px 18px 18px; display:flex; flex-direction:column; gap:14px; }
+  #mgrForm label.fld { display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--tx-2); }
+  #mgrForm label.fld > b { font:600 12.5px/1.3 var(--sans); color:var(--text); }
+  #mgrForm select, #mgrForm input[type="number"], #mgrForm textarea { width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line-2); background:var(--bg); color:var(--text); font:400 13px/1.5 var(--sans); }
+  #mgrForm textarea { resize:vertical; min-height:76px; }
+  .mgr-row { display:grid; grid-template-columns:1fr 140px; gap:10px; }
+  .mgr-presets { display:flex; flex-wrap:wrap; gap:6px; margin-top:2px; }
+  .mgr-presets button { font:500 11.5px/1 var(--sans); padding:5px 8px; border-radius:999px; background:var(--soft); border:1px solid var(--line); color:var(--tx-2); }
+  .mgr-presets button:hover { background:var(--hover); color:var(--text); }
+  .mgr-checks { display:flex; flex-wrap:wrap; gap:8px 14px; padding:8px 10px; border-radius:8px; background:var(--soft); border:1px solid var(--line); }
+  .mgr-checks label { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--text); cursor:pointer; }
+  .mgr-note { margin:0; font-size:12px; color:var(--muted); line-height:1.5; }
+  #hqMgr { gap:6px; }
+  #hqMgr .mdot { width:7px; height:7px; border-radius:50%; background:var(--muted); }
+  #hqMgr.on { border-color:var(--green); color:var(--text); }
+  #hqMgr.on .mdot { background:var(--green); box-shadow:0 0 0 3px color-mix(in srgb, var(--green) 22%, transparent); }
+  #mgrBar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0 12px; padding:9px 12px; border-radius:10px; background:var(--soft); border:1px solid var(--line-2); font-size:12.5px; color:var(--tx-2); }
+  #mgrBar[hidden] { display:none; }
+  #mgrBar b { color:var(--text); font-weight:600; }
+  #mgrBar .sp { flex:1; }
+  .job .auto-tag { font:600 10.5px/1 var(--sans); padding:2px 6px; border-radius:999px; background:var(--accent-s); color:var(--accent); }
   .cl-rel { border-bottom:1px solid var(--line); padding-bottom:18px; }
   .cl-rel:last-child { border-bottom:0; padding-bottom:0; }
   .cl-hd { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
@@ -833,7 +857,7 @@
     #people.open { width:100%; }
     #roomActs .aerr, #title .pjn { display:none; }
     .fl { height:40px; font-size:14px; }
-    #archDlg, #changelogDlg { margin-top:0; width:100vw; max-width:none; max-height:none; height:100dvh; border-radius:0; }
+    #archDlg, #changelogDlg, #mgrDlg { margin-top:0; width:100vw; max-width:none; max-height:none; height:100dvh; border-radius:0; }
   }
 
   /* 허들: 첫 화면. 목록 칸 없이 넓게 쓴다 */
@@ -916,9 +940,10 @@
     <header>
       <button class="icon-btn" id="hqBack" aria-label="메뉴로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
       <h2>허들</h2><span id="hqSum"></span>
+      <button type="button" class="btn ghost sm" id="hqMgr" title="자율 감독(Manager) 설정"><span class="mdot" aria-hidden="true"></span><span id="hqMgrTxt">자율 감독</span></button>
       <button type="button" class="btn ghost sm" id="hqBrief" title="안 본 답을 Claude Haiku가 읽고 한 줄로 정리합니다. 바뀐 답만 새로 읽습니다">브리핑</button>
     </header>
-    <div id="hqBody"><div id="hqRows"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div></div>
+    <div id="hqBody"><div id="mgrBar" hidden></div><div id="hqRows"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div></div>
     <form id="cmdForm" class="cmd">
       <div id="cmdPlan" aria-live="polite"></div>
       <div class="composer"><textarea id="cmdIn" rows="2" placeholder="예: 1/ 커밋해 3/ 테스트 돌려 · 번호는 위 목록 번호, 번호 없는 지시는 맨 위에" aria-label="번호로 여러 프로젝트에 한 번에 지시" aria-describedby="cmdHelp"></textarea>
@@ -1078,6 +1103,46 @@
 <dialog id="changelogDlg">
   <div class="fhead"><b id="changelogHead">업데이트 노트</b><button type="button" id="changelogClose">닫기</button></div>
   <div id="changelogBody"></div>
+</dialog>
+
+<dialog id="mgrDlg">
+  <div class="fhead"><b>자율 감독 (Manager)</b><button type="button" id="mgrClose">닫기</button></div>
+  <form id="mgrForm">
+    <label class="ck"><input type="checkbox" name="enabled"><span><b>자율 감독 켜기</b>구단주(사용자)가 일일이 답하지 않아도 감독이 완료·질문·머지 대기 대화를 15초마다 점검해 스스로 판단하고 지시·실행합니다.</span></label>
+    <div class="mgr-row">
+      <label class="fld"><b>감독 모델</b>
+        <select name="by">
+          <option value="sonnet">Claude Sonnet (권장)</option>
+          <option value="opus">Claude Opus</option>
+          <option value="haiku">Claude Haiku (빠름)</option>
+          <option value="codex">Codex</option>
+        </select>
+      </label>
+      <label class="fld"><b>연속 자율 한도</b>
+        <input type="number" name="maxTurns" min="1" max="10" value="3">
+      </label>
+    </div>
+    <label class="fld"><b>구단주 운영 방침</b>
+      <textarea name="policy" placeholder="예: 테스트가 통과할 때까지 수정 지시하고, 설계 질문은 기존 패턴대로 결정해 줘. 외부 배포·삭제는 꼭 물어봐."></textarea>
+      <div class="mgr-presets">
+        <button type="button" data-preset="테스트가 통과할 때까지 빠진 수정과 검증을 지시하고, 구현 질문은 기존 코드 패턴대로 결정해 줘.">테스트 통과까지 진행</button>
+        <button type="button" data-preset="AI가 물어보는 사소한 구현·스타일 선택은 네가 기존 스타일에 맞춰 결정해 답해 주고, 큰 방향 전환만 나에게 올려 줘.">사소한 질문 자율 결정</button>
+        <button type="button" data-preset="작업이 끝났는지 확인해서 빠진 것만 보완 지시하고, 완료되면 나에게 요약 보고만 남겨 줘.">완료 검증 및 보고</button>
+      </div>
+    </label>
+    <div class="fld"><b>자동 실행 허용 권한</b>
+      <div class="mgr-checks">
+        <label><input type="checkbox" name="allow" value="commit">커밋 지시 허용</label>
+        <label><input type="checkbox" name="allow" value="merge">작업 방 머지 실행 허용</label>
+      </div>
+      <p class="mgr-note">체크하지 않은 위험 행위(푸시·삭제·배포·결제·권한 등)는 감독이 실행하지 않고 구단주에게 보류 보고로 올립니다.</p>
+    </div>
+    <div class="fld"><b>감시할 프로젝트</b>
+      <div class="mgr-checks" id="mgrProjects"></div>
+      <p class="mgr-note">아무것도 선택하지 않으면 허들의 모든 활성 프로젝트를 감시합니다.</p>
+    </div>
+    <div class="afoot"><span id="mgrErr" role="alert" class="err-text"></span><button type="submit" class="btn sm" id="mgrSave">저장</button></div>
+  </form>
 </dialog>
 
 <button type="button" id="selQuote" class="sel-quote" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/><path d="M20 11h-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/></svg>채팅에 추가</button>
@@ -1769,15 +1834,92 @@ const JOBERR = new Map(); // 누른 버튼의 오류
 // 감독이 쓴 모델·시간·토큰: "sonnet 5.5 · 12초 · 입력 8.1천 · 출력 320"
 const jobCost = j => [j.usage?.model?.replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2'), j.took != null ? `${j.took}초` : '', j.usage ? usageText(j.usage) : ''].filter(Boolean).join(' · ');
 function jobCard(j, n) {
-  const word = { working: '대화를 읽고 판단하는 중', sent: !j.reply ? '답할 것이 없었음' : j.mine ? '내가 확인하고 보냄' : `${{ asis: '쓴 말 그대로', polish: '내 말을 정리해서' }[j.how] ?? '답을 지어서'} ${j.queued ? '대기열에 넣음' : '보냄'}`, held: '보내지 않음 · 정해 주세요', failed: '답하지 못함' }[j.status];
+  const word = {
+    working: '대화를 읽고 판단하는 중',
+    sent: j.merged ? (j.mine ? '내가 승인해 머지함' : '자율 판단으로 머지함') : !j.reply ? '완료 확인 · 추가 지시 없음' : j.mine ? '내가 확인하고 보냄' : j.auto ? `자율 판단으로 ${j.queued ? '대기열에 넣음' : '보냄'}` : `${{ asis: '쓴 말 그대로', polish: '내 말을 정리해서' }[j.how] ?? '답을 지어서'} ${j.queued ? '대기열에 넣음' : '보냄'}`,
+    held: '보류 · 구단주 확인 필요',
+    failed: '판단하지 못함',
+  }[j.status];
   const b = (op, t, c = 'ghost') => `<button type="button" class="btn ${c} sm" data-job="${esc(j.id)}" data-op="${op}">${t}</button>`;
-  return `<div class="job ${j.status}"><div class="jh"><b>감독 ${WHO[j.by] ?? ''}</b><span>${word}</span><span class="jt">${esc(j.target.title)}</span><span class="tm">${j.status === 'working' ? `${dur(j.at)}` : ago(j.at)}</span></div>${jobCost(j) ? `<div class="jc">${esc(jobCost(j))}</div>` : ''}
+  const sendLabel = j.action === 'merge' ? '머지 승인' : '이대로 보내기';
+  return `<div class="job ${j.status}"><div class="jh"><b>감독 ${WHO[j.by] ?? ''}</b>${j.auto ? '<span class="auto-tag">자율</span>' : ''}<span>${word}</span><span class="jt">${esc(j.target.title)}</span><span class="tm">${j.status === 'working' ? `${dur(j.at)}` : ago(j.at)}</span></div>${jobCost(j) ? `<div class="jc">${esc(jobCost(j))}</div>` : ''}
     ${j.status === 'working' ? `<p>“${esc(j.ask)}”</p>` : `<p>${esc(j.report ?? '')}</p>`}${j.reply ? `<p class="jr">${j.status === 'held' ? '추천 답장' : '보낸 말'}: ${esc(j.reply)}</p>` : ''}
     ${JOBERR.has(j.id) ? `<p class="err-text" role="alert">${esc(JOBERR.get(j.id))}</p>` : ''}
-    <div class="ja">${j.status === 'working' ? '' : j.status === 'held' ? `${b('send', '이대로 보내기', '')}${n ? `<button type="button" class="btn ghost sm" data-n="${n}" data-draft="${esc(j.reply)}">고쳐서 보내기</button>` : ''}${b('drop', '버리기')}` : b('drop', '확인')}</div></div>`;
+    <div class="ja">${j.status === 'working' ? '' : j.status === 'held' ? `${j.reply || j.action === 'merge' ? b('send', sendLabel, '') : ''}${n && j.reply ? `<button type="button" class="btn ghost sm" data-n="${n}" data-draft="${esc(j.reply)}">고쳐서 보내기</button>` : ''}${b('drop', '버리기')}` : b('drop', '확인')}</div></div>`;
 }
+let mgrTicking = false;
+function renderMgr() {
+  const m = DASHDATA?.manager;
+  if (!m) return;
+  const btn = $('#hqMgr');
+  btn.classList.toggle('on', !!m.enabled);
+  $('#hqMgrTxt').textContent = m.enabled ? `자율 감독 · ${WHO[m.by] ?? m.by}` : '자율 감독';
+  const bar = $('#mgrBar');
+  if (!m.enabled) { bar.hidden = true; return; }
+  const scope = m.projects?.length ? `프로젝트 ${m.projects.length}개` : '전체 프로젝트';
+  const allow = m.allow?.length ? ` · 허용: ${m.allow.map(k => ({ commit: '커밋', merge: '머지' }[k] ?? k)).join(', ')}` : '';
+  bar.hidden = false;
+  bar.innerHTML = `<span><b>자율 감독 가동 중</b> (${esc(WHO[m.by] ?? m.by)} · ${scope} · 최대 ${m.maxTurns}회${esc(allow)})</span><span class="sp"></span>`
+    + `<button type="button" class="btn ghost sm" id="mgrTickBtn" ${mgrTicking ? 'disabled' : ''}>${mgrTicking ? '점검 중…' : '지금 점검'}</button>`
+    + `<button type="button" class="btn ghost sm" id="mgrOpenBtn">설정</button>`
+    + `<button type="button" class="btn ghost sm danger" id="mgrOffBtn">끄기</button>`;
+}
+function openMgrDlg() {
+  const m = DASHDATA?.manager ?? { enabled: false, by: 'sonnet', policy: '', projects: [], allow: [], maxTurns: 3 };
+  const f = $('#mgrForm');
+  f.enabled.checked = !!m.enabled;
+  f.by.value = WHO[m.by] ? m.by : 'sonnet';
+  f.maxTurns.value = m.maxTurns ?? 3;
+  f.policy.value = m.policy ?? '';
+  for (const el of f.querySelectorAll('input[name="allow"]')) el.checked = (m.allow ?? []).includes(el.value);
+  const allP = [...new Set([...(DASHDATA?.order ?? []), ...(m.projects ?? [])])];
+  $('#mgrProjects').innerHTML = allP.length
+    ? allP.map(p => `<label><input type="checkbox" name="projects" value="${esc(p)}" ${(m.projects ?? []).includes(p) ? 'checked' : ''}>${esc(p)}</label>`).join('')
+    : '<span class="mgr-note">등록된 프로젝트가 없습니다.</span>';
+  $('#mgrErr').textContent = '';
+  $('#mgrDlg').showModal();
+}
+$('#hqMgr').onclick = openMgrDlg;
+$('#mgrClose').onclick = () => $('#mgrDlg').close();
+$('#mgrDlg').addEventListener('click', e => { if (e.target === $('#mgrDlg')) $('#mgrDlg').close(); });
+$('#mgrForm').addEventListener('click', e => {
+  const p = e.target.closest('[data-preset]');
+  if (p) { $('#mgrForm').policy.value = p.dataset.preset; $('#mgrForm').policy.focus(); }
+});
+$('#mgrForm').onsubmit = async e => {
+  e.preventDefault();
+  const f = $('#mgrForm');
+  $('#mgrSave').disabled = true; $('#mgrErr').textContent = '';
+  const body = {
+    enabled: f.enabled.checked,
+    by: f.by.value,
+    maxTurns: Number(f.maxTurns.value) || 3,
+    policy: f.policy.value,
+    allow: [...f.querySelectorAll('input[name="allow"]:checked')].map(x => x.value),
+    projects: [...f.querySelectorAll('input[name="projects"]:checked')].map(x => x.value),
+  };
+  const r = await fetch('/api/manager', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  $('#mgrSave').disabled = false;
+  if (r.error) { $('#mgrErr').textContent = r.error; return; }
+  $('#mgrDlg').close();
+  await refresh();
+};
+$('#mgrBar').onclick = async e => {
+  if (e.target.closest('#mgrOpenBtn')) return openMgrDlg();
+  if (e.target.closest('#mgrOffBtn')) {
+    await fetch('/api/manager', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: false }) });
+    return refresh();
+  }
+  if (e.target.closest('#mgrTickBtn') && !mgrTicking) {
+    mgrTicking = true; renderMgr();
+    await fetch('/api/manager/tick', { method: 'POST' }).catch(() => {});
+    mgrTicking = false;
+    await refresh();
+  }
+};
 let briefing = false, briefErr = '', quietAll = false, hqHtml = '';
 function renderHq() {
+  renderMgr();
   const rows = hqRows(), jobs = DASHDATA?.jobs ?? [], jobsOf = r => jobs.filter(j => j.project === r.name), live = rows.filter(r => r.talks.length || jobsOf(r).length), quiet = rows.filter(r => !live.includes(r));
   const nn = live.filter(r => r.talks.some(needs)).length, nw = live.reduce((a, r) => a + r.talks.filter(t => t.status === 'working').length, 0);
   $('#hqSum').textContent = briefErr || [nn ? `손댈 프로젝트 ${nn}개` : '손댈 것 없음', nw ? `일하는 AI ${nw}개` : ''].filter(Boolean).join(' · ');
