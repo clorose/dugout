@@ -1,30 +1,20 @@
-// 열린 세션: tmux 칸 읽기·보내기·띄우기(가짜 tmux 명령)와 세 출처 합치기.   node --test
+// 열린 세션: 출처 합치기, 안 본 답, 숨기기, Orca 상태 고치기 (lib/live.mjs의 순수 함수와 파일).   node --test
+//   tmux 칸 읽기·보내기는 test/tmux.test.mjs, 가짜 실행 파일을 거치는 길(모으기·열기·보내기)은 test/live-route.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, chmodSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, statSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-live-'));
-process.env.DUGOUT_ROOT = join(tmp, 'root');
+const ROOT = join(tmp, 'root');
+process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = ROOT;
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude');
-const LOG = join(tmp, 'calls.jsonl'), FAKE = join(tmp, 'tmux');
-// 받은 인자(와 붙여 넣은 글)를 기록하고, 명령마다 정해 둔 출력을 낸다
-writeFileSync(FAKE, `#!/usr/bin/env node
-const fs = require('fs'); const a = process.argv.slice(2);
-let input = ''; if (a[0] === 'load-buffer') input = fs.readFileSync(0, 'utf8');
-fs.appendFileSync(${JSON.stringify(LOG)}, JSON.stringify(input ? [...a, input] : a) + '\\n');
-if (a[0] === '-V') console.log('tmux 3.8');
-else if (a[0] === 'list-panes') console.log(['%1\\twork\\t100\\t/tmp/p/my-app\\tt', '%2\\tdugout-codex-x\\t200\\t/tmp/p/api\\tt', '%3\\tshell\\t300\\t/tmp/p/x\\tt'].join('\\n'));
-else if (a[0] === 'capture-pane') console.log('╭────╮\\n│ 테스트 5개 통과했어 │\\n╰────╯\\n› \\n  ? for shortcuts');
-else if (a[0] === 'new-session') console.log('%9');
-`);
-chmodSync(FAKE, 0o755);
-process.env.DUGOUT_TMUX = FAKE;
-const { tmuxPanes, agentOf, screenLine, sendText, sendKey, startSession, capture } = await import('../lib/tmux.mjs');
-const { mergeSessions, hostOf, sessionOfMark } = await import('../lib/live.mjs');
+process.env.DUGOUT_CODEX_DIR = join(tmp, 'codex');
+process.env.DUGOUT_TMUX = join(tmp, '없는-tmux');
+process.env.DUGOUT_ORCA = join(tmp, '없는-orca');
+const { mergeSessions, hostOf, sessionOfMark, doneAt, markUnseen, markSessionSeen, sessionSeenAt, hideSession, hiddenSessions, settleOrca } = await import('../lib/live.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
-const calls = () => existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
 
 // 프로세스 표: 칸 %1(셸 100 → claude 101), 칸 %2(셸 200 → node 201 → codex), 칸 %3(셸만), Orca 안의 claude 401
 const table = new Map([
@@ -35,77 +25,197 @@ const table = new Map([
   [500, { ppid: 1, args: 'login' }], [501, { ppid: 500, args: 'claude' }],
 ]);
 
-test('칸 안의 AI CLI를 찾는다 (셸만 있는 칸은 뺀다)', async () => {
-  assert.equal(agentOf('node /x/bin/codex --yolo'), 'codex');
-  assert.equal(agentOf('/Users/u/.local/share/claude/versions/2.1.346'), 'claude');
-  assert.equal(agentOf('vim notes.md'), null);
-  assert.equal(agentOf('opencode run -m zai-coding-plan/glm-5.4'), 'glm');
-  const panes = await tmuxPanes(table);
-  assert.deepEqual(panes.map(p => [p.paneId, p.agent, p.agentPid]), [['%1', 'claude', 101], ['%2', 'codex', 201]]);
+// ---------- hostOf ----------
+// [L1·EP] ARCHITECTURE: 프로세스 조상으로 Orca·tmux 안의 세션을 가린다
+test('프로세스의 조상에서 그 세션을 띄운 곳(Orca·tmux)을 찾는다', () => {
   assert.equal(hostOf(401, table), 'orca');
   assert.equal(hostOf(101, table), 'tmux');
   assert.equal(hostOf(501, table), null);
 });
 
-test('화면 미리보기는 테두리·입력칸을 건너뛴 마지막 글 줄', async () => {
-  assert.equal(screenLine(await capture('%2')), '테스트 5개 통과했어');
-  // OpenCode: 위쪽 탭 줄, 모델 줄, 오른쪽 옆 칸, 아래 경로 줄은 건너뛴다
-  const oc = [' • 숫자 6만 답하기     • 숫자 9만 답하기     +', '  ┃  숫자 9만 답해', '     9                                    1% used',
-    '     Build · GLM-5.4 · 10.0s · 266.7 tok/s', '  ┃', '  ┃  Build · GLM-5.4 Z.AI Coding Plan', '  ╹▀▀▀▀', '  ~/dugout-tmux-test            12.3K (1%)  ctrl+p commands'].join('\n');
-  assert.equal(screenLine(oc), '9');
+// [L1·EP][L3·Neg] 리눅스의 tmux 서버는 "tmux: server"로 보인다. 경로에 tmux 글자만 든 프로세스는 tmux가 아니다
+test('tmux 서버 표기는 알아보고, 이름에 tmux가 섞인 다른 프로세스는 tmux로 보지 않는다', () => {
+  const t = new Map([
+    [10, { ppid: 1, args: 'tmux: server (/tmp/tmux-501/default)' }], [11, { ppid: 10, args: 'claude' }],
+    [20, { ppid: 1, args: '/opt/homebrew/bin/tmux' }], [21, { ppid: 20, args: 'claude' }],
+    [30, { ppid: 1, args: 'sh /Users/u/tmux-notes/run.sh' }], [31, { ppid: 30, args: 'claude' }],
+  ]);
+  assert.equal(hostOf(11, t), 'tmux');
+  assert.equal(hostOf(21, t), 'tmux');
+  assert.equal(hostOf(31, t), null);
 });
 
-test('보내기는 붙여 넣기 + Enter, 키는 정해 둔 것만, 띄우기는 백그라운드 세션', async () => {
-  rmSync(LOG, { force: true });
-  await sendText('%2', ' 첫 줄\n둘째 줄 ');
-  await sendKey('%1', 'Down');
-  await assert.rejects(sendKey('%1', 'C-c'), /보낼 수 없는 키/);
-  await assert.rejects(sendText('%1', '  '), /보낼 글이 없습니다/);
-  const r = await startSession({ cli: 'claude', cwd: '/tmp/p/my-app', text: "it's 테스트" });
-  assert.equal(r.id, 'tmux:%9');
-  await assert.rejects(startSession({ cli: 'cursor', cwd: '/tmp' }), /띄울 수 없는 CLI/);
-  await startSession({ cli: 'opencode', cwd: '/tmp/p/x', text: '안녕' });
-  const c = calls();
-  const buf = c[0][2];
-  assert.match(buf, /^dugout-send-[0-9a-f]{12}$/); // 보낼 때마다 다른 버퍼 (동시에 보내도 섞이지 않게)
-  assert.deepEqual(c[0], ['load-buffer', '-b', buf, '-', '첫 줄\n둘째 줄']);
-  assert.deepEqual(c[1], ['paste-buffer', '-p', '-d', '-b', buf, '-t', '%2']);
-  assert.deepEqual(c[2], ['send-keys', '-t', '%2', 'Enter']);
-  assert.deepEqual(c[3], ['send-keys', '-t', '%1', 'Down']);
-  const ns = c.find(x => x[0] === 'new-session');
-  assert.equal(ns.at(-1), `'claude' 'it'\\''s 테스트'`, '첫 메시지를 셸에 안전하게 넘긴다');
-  assert.ok(ns.includes('-d') && ns.includes('/tmp/p/my-app'));
-  // OpenCode는 첫 메시지를 --prompt 뒤에 넘긴다
-  assert.equal(c.filter(x => x[0] === 'new-session').at(-1).at(-1), `'opencode' '--prompt' '안녕'`);
+// [L2·EP·invalid] 표에 없는 pid는 어디서 띄웠는지 모른다
+test('프로세스 표에 없는 pid는 띄운 곳이 없다', () => {
+  assert.equal(hostOf(99999, table), null);
+  assert.equal(hostOf(undefined, table), null);
 });
 
-test('세 출처를 합친다: 같은 세션은 답장할 수 있는 쪽 하나만', () => {
-  const now = 1_000_000;
-  const claude = [
+// [L2·BV][Assumption] 구현은 조상을 12단계까지만 올라간다
+test('조상은 12단계까지만 올라가 찾는다', () => {
+  const chain = depth => { const t = new Map([[1000, { ppid: 1, args: 'tmux new-session' }]]); for (let i = 1; i <= depth; i++) t.set(1000 + i, { ppid: 1000 + i - 1, args: i === depth ? 'claude' : '-zsh' }); return t; };
+  assert.equal(hostOf(1012, chain(12)), 'tmux', 'tmux가 12번째 조상');
+  assert.equal(hostOf(1013, chain(13)), null, 'tmux가 13번째 조상');
+});
+
+// ---------- mergeSessions: tmux · Orca · 그 밖의 Claude Code ----------
+const now = 1_000_000;
+// 테스트마다 새 객체를 만든다 (화면 변화 기억이 칸 id별이라 칸 id도 테스트마다 다르게 준다)
+const fixture = (codexPane = '%2') => ({
+  claude: [
     { pid: 101, id: 's-tmux', name: '랭킹 고치기', entrypoint: 'cli', cwd: '/tmp/p/my-app', status: 'working', since: now - 5000, reply: { label: '지시', text: '고쳐줘' } },
     { pid: 401, id: 's-orca', name: 'Orca 안', entrypoint: 'cli', cwd: '/tmp/p/x', status: 'idle', since: now - 9000, reply: null },
     { pid: 501, id: 's-term', name: '그냥 터미널', entrypoint: 'cli', cwd: '/tmp/p/y', status: 'idle', since: now - 1000, reply: { label: 'Claude', text: '끝' } },
-  ];
-  const panes = [
+  ],
+  panes: [
     { paneId: '%1', session: 'work', cwd: '/tmp/p/my-app', agent: 'claude', agentPid: 101 },
-    { paneId: '%2', session: 'dugout-codex-x', cwd: '/tmp/p/api', agent: 'codex', agentPid: 201, screen: '› \n테스트 통과' },
-  ];
-  const orca = [{ id: 'o1', kind: 'chat', agent: 'claude', title: 'Orca 채팅', projectName: 'z', status: 'idle', since: now - 2000, text: '전문', pane: 'p' }];
-  const list = mergeSessions({ orca, panes, claude, table, now });
-  const by = Object.fromEntries(list.map(x => [x.id, x]));
-  assert.deepEqual(list.map(x => x.id).sort(), ['cc:s-term', 'o1', 'tmux:%1', 'tmux:%2']);
-  assert.deepEqual([by['tmux:%1'].title, by['tmux:%1'].status, by['tmux:%1'].canReply], ['랭킹 고치기', 'working', true]);
-  assert.deepEqual([by['tmux:%2'].title, by['tmux:%2'].agent, by['tmux:%2'].reply.text], ['Codex 세션', 'codex', '테스트 통과']);
-  assert.equal(by['cc:s-term'].canReply, false);
-  assert.equal(by.o1.text, undefined, '목록에는 전문을 싣지 않는다');
-  assert.equal(list[0].id, 'tmux:%1', '일하는 중 먼저');
-  // Orca가 꺼져 있으면 Orca 안의 Claude도 보기만으로 보인다
-  assert.ok(mergeSessions({ orca: null, panes: [], claude, table, now }).some(x => x.id === 'cc:s-orca'));
+    { paneId: codexPane, session: 'dugout-codex-x', cwd: '/tmp/p/api', agent: 'codex', agentPid: 201, screen: '› \n테스트 통과' },
+  ],
+  orca: [{ id: 'o1', kind: 'chat', agent: 'claude', title: 'Orca 채팅', projectName: 'z', status: 'idle', since: now - 2000, text: '전문', pane: 'p' }],
 });
 
-test('안 본 답: 처음 보는 세션은 본 것으로, 그 뒤에 끝난 답만 답 기다림', async () => {
-  const { markUnseen, markSessionSeen } = await import('../lib/live.mjs');
-  const now = 1_000_000;
+// [L1·EP] README: 같은 세션이 두 곳에 나오면 답장할 수 있는 쪽 하나만 보인다
+test('세 출처를 합친다: 같은 세션은 답장할 수 있는 쪽 하나만', () => {
+  const { orca, panes, claude } = fixture('%merge-a');
+  const list = mergeSessions({ orca, panes, claude, table, now });
+  assert.deepEqual(list.map(x => x.id).sort(), ['cc:s-term', 'o1', 'tmux:%1', 'tmux:%merge-a']);
+});
+
+// [L1·EP] tmux 칸의 Claude는 Claude가 남긴 이름·상태를 쓰고 답장할 수 있다
+test('tmux 칸의 Claude는 Claude 세션의 이름과 상태를 따르고 답장할 수 있다', () => {
+  const { orca, panes, claude } = fixture('%merge-b');
+  const by = Object.fromEntries(mergeSessions({ orca, panes, claude, table, now }).map(x => [x.id, x]));
+  assert.deepEqual([by['tmux:%1'].title, by['tmux:%1'].status, by['tmux:%1'].canReply], ['랭킹 고치기', 'working', true]);
+  assert.deepEqual([by['tmux:%1'].source, by['tmux:%1'].claudeId, by['tmux:%1'].where, by['tmux:%1'].attach, by['tmux:%1'].reply], ['tmux', 's-tmux', 'tmux', 'tmux attach -t work', { label: '지시', text: '고쳐줘' }]);
+});
+
+// [L1·EP] README: Claude·Codex 말고는(여기서는 기록을 못 읽은 Codex 칸) 화면으로 짐작한다. duggle이 띄운 세션은 이름 대신 AI 이름을 보인다
+test('Claude가 아닌 tmux 칸은 화면에서 미리보기를 읽고, duggle이 띄운 세션은 "Codex 세션"으로 보인다', () => {
+  const { orca, panes, claude } = fixture('%merge-c');
+  const by = Object.fromEntries(mergeSessions({ orca, panes, claude, table, now }).map(x => [x.id, x]));
+  assert.deepEqual([by['tmux:%merge-c'].title, by['tmux:%merge-c'].agent, by['tmux:%merge-c'].reply.text], ['Codex 세션', 'codex', '테스트 통과']);
+  assert.deepEqual([by['tmux:%merge-c'].status, by['tmux:%merge-c'].claudeId, by['tmux:%merge-c'].canReply, by['tmux:%merge-c'].reply.label], ['idle', null, true, 'Codex']);
+});
+
+// [L1·EP] 사용자가 직접 만든 tmux 세션은 그 세션 이름이 제목이다
+test('사용자가 만든 tmux 세션의 Claude가 아닌 칸은 세션 이름이 제목이다', () => {
+  const panes = [{ paneId: '%merge-d', session: 'backend', cwd: '/tmp/p/api', agent: 'opencode', agentPid: 201, screen: '' }];
+  const [x] = mergeSessions({ orca: null, panes, claude: [], table, now });
+  assert.deepEqual([x.id, x.title, x.attach, x.projectName, x.reply], ['tmux:%merge-d', 'backend', 'tmux attach -t backend', 'api', null]);
+});
+
+// [L3·Neg] README 표: 그 밖의 Claude Code 세션은 보기만. AGENTS: 목록에는 마지막 답 전문을 싣지 않는다(열 때 읽는다)
+test('그냥 터미널의 Claude는 보기만 되고, Orca 세션은 목록에 답 전문을 싣지 않는다', () => {
+  const { orca, panes, claude } = fixture('%merge-e');
+  const by = Object.fromEntries(mergeSessions({ orca, panes, claude, table, now }).map(x => [x.id, x]));
+  assert.equal(by['cc:s-term'].canReply, false);
+  assert.deepEqual([by['cc:s-term'].source, by['cc:s-term'].claudeId, by['cc:s-term'].title, by['cc:s-term'].pid], ['claude', 's-term', '그냥 터미널', 501]);
+  assert.equal(by.o1.text, undefined, '목록에는 전문을 싣지 않는다');
+  assert.deepEqual([by.o1.source, by.o1.canReply], ['orca', true]);
+});
+
+// [Inv] 목록은 일하는 중이 먼저, 그 안에서는 최근에 바뀐 순
+test('합친 목록은 일하는 중 먼저, 그다음 최근에 바뀐 순이다', () => {
+  const { orca, panes, claude } = fixture('%merge-f');
+  const list = mergeSessions({ orca, panes, claude, table, now });
+  assert.equal(list[0].id, 'tmux:%1', '일하는 중 먼저');
+  // 쉬는 세션: 그냥 터미널(now-1000) → Orca 채팅(now-2000) → 처음 본 Codex 칸(화면 변화 시각 = now-60000)
+  assert.deepEqual(list.map(x => x.id), ['tmux:%1', 'cc:s-term', 'o1', 'tmux:%merge-f']);
+});
+
+// [L3·Neg] Orca가 꺼져 있으면 Orca 안의 Claude도 보기만으로 보인다
+test('Orca가 꺼져 있으면 Orca 안에서 켠 Claude도 목록에 남는다', () => {
+  const { claude } = fixture();
+  const list = mergeSessions({ orca: null, panes: [], claude, table, now });
+  assert.ok(list.some(x => x.id === 'cc:s-orca'));
+  assert.deepEqual(list.map(x => x.id).sort(), ['cc:s-orca', 'cc:s-term', 'cc:s-tmux']);
+});
+
+// [DT] Orca가 켜져 있을 때만, Orca가 띄웠다고 Claude가 적은 세션(entrypoint)을 Orca 쪽에 맡기고 뺀다
+test('Orca가 띄운 것으로 적힌 Claude 세션은 Orca가 켜져 있을 때만 뺀다', () => {
+  const claude = [{ pid: 501, id: 's-entry', name: 'Orca 채팅의 Claude', entrypoint: 'orca', cwd: '/tmp/p/y', status: 'idle', since: now, reply: null }];
+  assert.deepEqual(mergeSessions({ orca: [], panes: [], claude, table, now }).map(x => x.id), []);
+  assert.deepEqual(mergeSessions({ orca: null, panes: [], claude, table, now }).map(x => x.id), ['cc:s-entry']);
+});
+
+// [ST][L2·BV] 화면이 바뀐 지 8초 안이면 일하는 중으로 본다. 일하는 중에는 화면 한 줄을 답으로 보이지 않는다
+test('Claude가 아닌 tmux 칸은 화면이 바뀐 뒤 8초 동안 일하는 중이다', () => {
+  const pane = screen => [{ paneId: '%merge-g', session: 'work', cwd: '/tmp/p/api', agent: 'codex', agentPid: 201, screen }];
+  const at = (screen, t) => mergeSessions({ orca: null, panes: pane(screen), claude: [], table, now: t })[0];
+  assert.deepEqual([at('• 첫 답', now).status, at('• 첫 답', now + 1000).status], ['idle', 'idle'], '처음 본 화면은 일하는 중이 아니다');
+  const w = at('• 답을 쓰는 중', now + 2000);
+  assert.deepEqual([w.status, w.reply, w.since], ['working', null, now + 2000]);
+  assert.equal(at('• 답을 쓰는 중', now + 2000 + 7999).status, 'working');
+  const done = at('• 답을 쓰는 중', now + 2000 + 8000);
+  assert.deepEqual([done.status, done.reply], ['idle', { label: 'Codex', text: '답을 쓰는 중' }]);
+});
+
+// ---------- mergeSessions: duggle 터미널(pty) ----------
+// [L1·EP] ARCHITECTURE: duggle 터미널은 pty:<id>. 터미널 pid = AI pid라 Claude는 그 pid로 상태를 잇는다
+test('duggle 터미널의 Claude는 pid로 Claude 세션과 이어져 그 이름·상태·마지막 말을 쓴다', () => {
+  const claude = [{ pid: 7001, id: 's-pty', name: '결제 리팩터링', entrypoint: 'cli', cwd: '/tmp/p/pay', status: 'working', state: 'busy', since: now - 300, reply: { label: '지시', text: '리팩터링해줘' } }];
+  const ptys = [{ id: 'a1b2c3d4', cli: 'claude', cmd: 'claude', args: [], pid: 7001, cwd: '/tmp/p/pay', title: null, changedAt: now - 60_000 }];
+  const list = mergeSessions({ orca: null, panes: [], ptys, claude, table, now });
+  assert.deepEqual(list.map(x => x.id), ['pty:a1b2c3d4'], '같은 Claude가 cc:로 또 나오지 않는다');
+  const [x] = list;
+  assert.deepEqual({ source: x.source, kind: x.kind, agent: x.agent, session: x.session, title: x.title, project: x.project, projectName: x.projectName, where: x.where, status: x.status, state: x.state, since: x.since, reply: x.reply, claudeId: x.claudeId, canReply: x.canReply, attach: x.attach },
+    { source: 'pty', kind: 'terminal', agent: 'claude', session: 'a1b2c3d4', title: '결제 리팩터링', project: '/tmp/p/pay', projectName: 'pay', where: 'duggle', status: 'working', state: 'busy', since: now - 300, reply: { label: '지시', text: '리팩터링해줘' }, claudeId: 's-pty', canReply: true, attach: 'duggle attach a1b2c3d4' });
+});
+
+// [DT] 어느 AI인지는 띄울 때 적은 CLI, 없으면 명령에서 찾는다 (duggle run <명령>)
+test('duggle 터미널의 AI는 띄운 CLI 이름이나 명령으로 가린다', () => {
+  const pty = o => ({ id: 'a1b2c3d4', args: [], pid: 7100, cwd: '/tmp/p/api', title: null, changedAt: now - 60_000, screen: '', ...o });
+  const rows = [
+    ['codex로 띄움', pty({ cli: 'codex', cmd: 'codex' }), 'codex', 'Codex 세션'],
+    ['glm으로 띄움(프로세스는 opencode)', pty({ cli: 'glm', cmd: 'opencode', args: ['--standalone'] }), 'glm', 'GLM 세션'],
+    ['duggle run node …/codex', pty({ cmd: 'node', args: ['/opt/homebrew/bin/codex'] }), 'codex', 'Codex 세션'],
+    ['duggle run agy', pty({ cmd: 'agy' }), 'agy', 'Antigravity 세션'],
+    ['터미널이 준 제목이 있으면 그 제목', pty({ cli: 'opencode', cmd: 'opencode', title: 'api 서버 손보기' }), 'opencode', 'api 서버 손보기'],
+  ];
+  for (const [name, t, agent, title] of rows) {
+    const [x] = mergeSessions({ orca: null, panes: [], ptys: [t], claude: [], table, now });
+    assert.deepEqual([x.agent, x.title], [agent, title], name);
+  }
+});
+
+// [L2·BV] Claude가 아닌 duggle 터미널은 화면이 바뀐 지 8초 안이면 일하는 중, 쉬면 화면 한 줄이 마지막 답이다
+test('Claude가 아닌 duggle 터미널은 화면이 바뀐 지 8초가 되면 쉬는 것으로 보고 화면 한 줄을 답으로 보인다', () => {
+  const pty = changedAt => [{ id: 'b1b2c3d4', cli: 'codex', cmd: 'codex', args: [], pid: 7200, cwd: '/tmp/p/api', title: null, changedAt, screen: '• 마이그레이션을 끝냈습니다\n› ' }];
+  const [w] = mergeSessions({ orca: null, panes: [], ptys: pty(now - 7999), claude: [], table, now });
+  assert.deepEqual([w.status, w.reply, w.since], ['working', null, now - 7999]);
+  const [i] = mergeSessions({ orca: null, panes: [], ptys: pty(now - 8000), claude: [], table, now });
+  assert.deepEqual([i.status, i.reply, i.since, i.claudeId], ['idle', { label: 'Codex', text: '마이그레이션을 끝냈습니다' }, now - 8000, null]);
+});
+
+// ---------- mergeSessions: 맥 iTerm2 · Terminal.app ----------
+// [L1·EP] README 표: 맥 iTerm2·Terminal.app에서 켠 Claude Code는 답장도 된다
+test('iTerm2·Terminal.app 안의 Claude는 답장할 수 있고 어느 앱인지 적힌다', () => {
+  const claude = [
+    { pid: 501, id: 's-iterm', name: 'iTerm의 Claude', entrypoint: 'cli', cwd: '/tmp/p/y', status: 'idle', since: now - 1, reply: null },
+    { pid: 601, id: 's-term', name: 'Terminal의 Claude', entrypoint: 'cli', cwd: '/tmp/p/y', status: 'idle', since: now - 2, reply: null },
+    { pid: 701, id: 's-other', name: '다른 터미널 앱', entrypoint: 'cli', cwd: '/tmp/p/y', where: '터미널', status: 'idle', since: now - 3, reply: null },
+  ];
+  const list = mergeSessions({ orca: null, panes: [], claude, table, terms: new Map([[501, 'iterm'], [601, 'terminal']]), now });
+  assert.deepEqual(list.map(x => [x.id, x.canReply, x.where, x.term]), [['cc:s-iterm', true, 'iTerm2', 'iterm'], ['cc:s-term', true, 'Terminal', 'terminal'], ['cc:s-other', false, '터미널', undefined]]);
+});
+
+// ---------- 안 본 답 ----------
+// [DT] ARCHITECTURE: 일을 마친 시각 = 쉬는 중일 때 마지막 답 시각, 없으면 상태가 바뀐 시각
+test('일을 마친 시각은 쉬는 세션의 마지막 답 시각이고, 없으면 상태가 바뀐 시각이다', () => {
+  const rows = [
+    ['일하는 중이면 없다', { status: 'working', since: 500, reply: { ts: 400 } }, null],
+    ['마지막 답 시각', { status: 'idle', since: 500, reply: { ts: 400 } }, 400],
+    ['답 시각이 없으면 상태가 바뀐 시각', { status: 'idle', since: 500, reply: { text: '끝' } }, 500],
+    ['답이 없으면 상태가 바뀐 시각', { status: 'idle', since: 500, reply: null }, 500],
+    ['둘 다 없으면 없다', { status: 'idle' }, null],
+  ];
+  for (const [name, x, want] of rows) assert.equal(doneAt(x), want, name);
+});
+
+// [L1·EP][ST] README: duggle이 처음 본 세션은 본 것으로 친다. 그 뒤에 끝난 답만 안 본 답이다
+test('안 본 답: 처음 보는 세션은 본 것으로, 그 뒤에 끝난 답만 답 기다림', () => {
+  const seenFile = join(ROOT, 'sessions-seen.json');
+  rmSync(seenFile, { force: true });
   // 처음 봄: 이미 끝나 있던 세션도 본 것으로 친다, 일하는 중인 세션도 지금 본 것
   let r = markUnseen([{ id: 'a', status: 'idle', reply: { ts: now - 5000 } }, { id: 'b', status: 'working', since: now - 100 }], {}, now);
   assert.deepEqual(r.list.map(x => x.unseen), [false, false]);
@@ -116,10 +226,149 @@ test('안 본 답: 처음 보는 세션은 본 것으로, 그 뒤에 끝난 답�
   assert.deepEqual(Object.keys(r.seen).sort(), ['a', 'b']);
   // 열어 보면 내려간다
   markSessionSeen('b', now + 5000);
-  const saved = JSON.parse(readFileSync(join(process.env.DUGOUT_ROOT, 'sessions-seen.json'), 'utf8'));
+  const saved = JSON.parse(readFileSync(seenFile, 'utf8'));
   assert.equal(markUnseen([{ id: 'b', status: 'idle', since: now + 3000 }], saved, now + 6000).list[0].unseen, false);
 });
 
+// [L2·BV] 끝난 시각이 본 시각보다 "뒤"여야 안 본 답이다
+test('끝난 시각이 본 시각과 같으면 본 것이고, 1ms라도 뒤면 안 본 답이다', () => {
+  const at = done => markUnseen([{ id: 'a', status: 'idle', reply: { ts: done } }], { a: 5000 }, 9000).list[0].unseen;
+  assert.deepEqual([at(4999), at(5000), at(5001)], [false, false, true]);
+});
+
+// [L3·Neg] 본 시각 표가 그대로면 바뀌었다고 하지 않는다 (5초마다 파일을 다시 쓰지 않게)
+test('아는 세션뿐이고 닫힌 세션도 없으면 본 시각 표는 바뀌지 않는다', () => {
+  const r = markUnseen([{ id: 'a', status: 'idle', since: 100 }, { id: 'b', status: 'working' }], { a: 50, b: 60 }, 9000);
+  assert.equal(r.changed, false);
+  assert.deepEqual(r.seen, { a: 50, b: 60 });
+  assert.equal(markUnseen([{ id: 'a', status: 'idle', since: 100 }], { a: 50, b: 60 }, 9000).changed, true, '닫힌 세션이 빠지면 바뀐 것이다');
+});
+
+// [L2·EP·invalid] 본 적 없는 세션, 깨진 파일은 본 시각 0
+test('본 시각을 모르는 세션은 0이고, 깨진 파일도 0으로 읽는다', () => {
+  const seenFile = join(ROOT, 'sessions-seen.json');
+  mkdirSync(ROOT, { recursive: true });
+  writeFileSync(seenFile, JSON.stringify({ 'cc:known': 1234 }));
+  assert.equal(sessionSeenAt('cc:known'), 1234);
+  assert.equal(sessionSeenAt('cc:never'), 0);
+  writeFileSync(seenFile, '{깨진 파일');
+  assert.equal(sessionSeenAt('cc:known'), 0);
+});
+
+// [Inv] 본 시각은 뒤로 가지 않는다 (늦게 도착한 옛 요청이 안 본 답을 되살리지 않게)
+test('본 시각은 더 이른 시각으로 내려가지 않는다', () => {
+  const seenFile = join(ROOT, 'sessions-seen.json');
+  mkdirSync(ROOT, { recursive: true });
+  writeFileSync(seenFile, JSON.stringify({ 'cc:other': 7 }));
+  markSessionSeen('cc:mono', 5000);
+  markSessionSeen('cc:mono', 3000);
+  assert.equal(sessionSeenAt('cc:mono'), 5000);
+  markSessionSeen('cc:mono', 5001);
+  assert.deepEqual(JSON.parse(readFileSync(seenFile, 'utf8')), { 'cc:other': 7, 'cc:mono': 5001 }, '다른 세션의 본 시각은 그대로다');
+});
+
+// ---------- 숨긴 세션 ----------
+const hiddenFile = join(ROOT, 'hidden-sessions.json');
+// [L1·EP] ARCHITECTURE: 닫을 수 없는 외부 세션은 hideSession(<ROOT>/hidden-sessions.json)으로 숨긴다
+test('외부 세션을 숨기고 다시 보이게 한다', () => {
+  rmSync(hiddenFile, { force: true });
+  assert.deepEqual(hiddenSessions(), []);
+  assert.deepEqual(hideSession('orca-chat-1'), { ok: true });
+  hideSession('cc:s-term');
+  assert.deepEqual(hiddenSessions(), ['orca-chat-1', 'cc:s-term']);
+  assert.deepEqual(JSON.parse(readFileSync(hiddenFile, 'utf8')), ['orca-chat-1', 'cc:s-term']);
+  hideSession('orca-chat-1', false);
+  assert.deepEqual(hiddenSessions(), ['cc:s-term']);
+});
+
+// [L3·Neg] 같은 세션을 두 번 숨겨도 한 번만 적힌다. 숨기지 않은 세션을 풀어도 그대로다
+test('같은 세션을 두 번 숨겨도 하나만 남고, 숨기지 않은 세션을 풀어도 목록은 그대로다', () => {
+  rmSync(hiddenFile, { force: true });
+  hideSession('o1'); hideSession('o2'); hideSession('o1');
+  assert.deepEqual(hiddenSessions(), ['o2', 'o1']);
+  hideSession('없는-세션', false);
+  assert.deepEqual(hiddenSessions(), ['o2', 'o1']);
+});
+
+// [L2·EP·invalid] 세션 ID가 없거나 글자가 아니면 거절하고 파일을 만들지 않는다 (원인별로 따로 본다)
+for (const [name, id] of [['빈 글자', ''], ['undefined', undefined], ['숫자', 42], ['배열', ['o1']]]) {
+  test(`숨길 세션 ID가 ${name}이면 거절하고 파일을 건드리지 않는다`, () => {
+    rmSync(hiddenFile, { force: true });
+    assert.throws(() => hideSession(id), /세션 ID가 없습니다/);
+    assert.equal(existsSync(hiddenFile), false);
+  });
+}
+
+// [L2·EP·invalid] 깨졌거나 목록이 아닌 파일은 빈 목록으로 읽는다
+test('숨김 파일이 깨졌거나 목록이 아니면 숨긴 세션이 없는 것으로 본다', () => {
+  mkdirSync(ROOT, { recursive: true });
+  writeFileSync(hiddenFile, '[깨짐'); assert.deepEqual(hiddenSessions(), []);
+  writeFileSync(hiddenFile, JSON.stringify({ o1: true })); assert.deepEqual(hiddenSessions(), []);
+  hideSession('o9');
+  assert.deepEqual(hiddenSessions(), ['o9'], '깨진 파일 위에서도 다시 숨길 수 있다');
+});
+
+// [L2·BV][Assumption] 구현은 숨긴 세션을 1000개까지만 들고, 넘으면 가장 오래된 것부터 버린다. 파일은 나만 읽게(0600) 쓴다
+test('숨긴 세션은 1000개까지 들고 있고 파일은 나만 읽을 수 있다', () => {
+  mkdirSync(ROOT, { recursive: true });
+  writeFileSync(hiddenFile, JSON.stringify(Array.from({ length: 999 }, (_, i) => `old-${i}`)));
+  hideSession('new-1');
+  assert.equal(hiddenSessions().length, 1000);
+  assert.equal(hiddenSessions()[0], 'old-0');
+  hideSession('new-2');
+  const list = hiddenSessions();
+  assert.deepEqual([list.length, list[0], list.at(-2), list.at(-1)], [1000, 'old-1', 'new-1', 'new-2']);
+  rmSync(hiddenFile, { force: true });
+  hideSession('o1');
+  assert.equal(statSync(hiddenFile).mode & 0o777, 0o600);
+});
+
+// ---------- settleOrca ----------
+const orcaTerm = o => ({ id: 'o-term', kind: 'terminal', agent: 'claude', status: 'working', state: 'working', pane: 'tab1:leaf1', since: 100, text: '**빌드 끝**\n자세히는 아래', reply: null, ...o });
+const paneEnv = pane => async () => ['TERM=xterm', `ORCA_AGENT_PANE=${pane}`, 'LANG=ko_KR.UTF-8'];
+// [L1·EP] ARCHITECTURE: Orca는 백그라운드 셸만 돌아도 working이라 한다. 그 칸의 Claude 상태가 shell·idle이면 쉬는 것으로 본다
+test('Orca가 일하는 중이라 해도 그 칸의 Claude가 백그라운드 셸만 돌리면 쉬는 것으로 고친다', async () => {
+  const orca = [orcaTerm()];
+  await settleOrca(orca, [{ pid: 4242, state: 'shell', since: 900 }], paneEnv('tab1:leaf1'));
+  assert.deepEqual(orca[0], orcaTerm({ status: 'idle', state: 'done', shell: true, since: 900, reply: { label: 'Claude', text: '빌드 끝' } }));
+});
+
+// [L1·EP] Claude가 그냥 쉬는 중(idle)이면 셸 표시 없이 쉬는 것으로 고친다
+test('그 칸의 Claude가 쉬는 중이면 백그라운드 셸 표시 없이 쉬는 것으로 고친다', async () => {
+  const orca = [orcaTerm({ text: '' })];
+  await settleOrca(orca, [{ pid: 4242, state: 'idle' }], paneEnv('tab1:leaf1'));
+  assert.deepEqual([orca[0].status, orca[0].state, orca[0].shell, orca[0].since, orca[0].reply], ['idle', 'done', false, 100, null], 'Claude 쪽 시각이 없으면 Orca의 시각을, 답이 없으면 미리보기 없음을 그대로 둔다');
+});
+
+// [L3·Neg][DT] 고치면 안 되는 경우: 조건마다 따로 본다
+for (const [name, orcaOver, cc, pane] of [
+  ['Claude도 일하는 중(busy)', {}, { pid: 4242, state: 'busy' }, 'tab1:leaf1'],
+  ['Claude가 허락을 기다리는 중(waiting)', {}, { pid: 4242, state: 'waiting' }, 'tab1:leaf1'],
+  ['쉬는 Claude가 다른 칸의 것', {}, { pid: 4242, state: 'shell' }, 'tab9:leaf9'],
+  ['Orca 세션이 Claude가 아님', { agent: 'codex' }, { pid: 4242, state: 'shell' }, 'tab1:leaf1'],
+  ['Orca가 허락을 기다린다고 함(blocked)', { state: 'blocked', status: 'idle' }, { pid: 4242, state: 'shell' }, 'tab1:leaf1'],
+  ['Orca가 칸을 알려 주지 않음', { pane: null }, { pid: 4242, state: 'shell' }, 'tab1:leaf1'],
+]) {
+  test(`Orca 상태를 고치지 않는다: ${name}`, async () => {
+    const orca = [orcaTerm(orcaOver)], before = structuredClone(orca);
+    await settleOrca(orca, [cc], paneEnv(pane));
+    assert.deepEqual(orca, before);
+  });
+}
+
+// [L3·Neg] 고칠 후보가 없으면 프로세스 환경을 읽지 않는다 (5초마다 ps를 띄우지 않게). Orca가 꺼져 있어도(null) 던지지 않는다
+test('일하는 Orca Claude나 쉬는 Claude가 없으면 프로세스 환경을 읽지 않는다', async () => {
+  let asked = 0; const env = async () => { asked++; return []; };
+  await settleOrca(null, [{ pid: 4242, state: 'shell' }], env);
+  await settleOrca([orcaTerm({ status: 'idle', state: 'done' })], [{ pid: 4242, state: 'shell' }], env);
+  await settleOrca([orcaTerm()], [{ pid: 4242, state: 'busy' }], env);
+  assert.equal(asked, 0);
+  await settleOrca([orcaTerm()], [{ pid: 4242, state: 'shell' }, { pid: 4343, state: 'idle' }], env);
+  assert.equal(asked, 2, '쉬는 Claude마다 한 번씩만 읽는다');
+});
+
+// ---------- sessionOfMark ----------
+// [L1·EP][L3·Neg] ARCHITECTURE: 서버 프로세스에 남은 표시(Claude 세션 ID, Orca 칸)로 그걸 켠 대화를 찾는다
 test('서버에 남은 표시로 그걸 켠 대화를 찾는다', () => {
   const list = [{ id: 'o1', source: 'orca', kind: 'terminal', pane: 't1:a' }, { id: 'o2', source: 'orca', kind: 'chat', pane: 'c1:b' }, { id: 'tmux:%1', source: 'tmux', claudeId: 's1' }];
   const id = (mark, open = []) => sessionOfMark(mark, list, new Set(open))?.id ?? null;
@@ -128,4 +377,12 @@ test('서버에 남은 표시로 그걸 켠 대화를 찾는다', () => {
   assert.equal(id({ claude: 's8', orca: 'c1:b' }), 'o2');
   assert.equal(id({ claude: 's1', orca: null }), 'tmux:%1');
   assert.equal(id(null), null);
+});
+
+// [L3·Neg] Claude 세션 표시가 없는 서버(터미널에서 직접 켠 것)는 어느 대화에도 잇지 않는다
+test('Claude 세션 표시가 없는 서버는 칸이 같아도 대화에 잇지 않는다', () => {
+  const list = [{ id: 'o1', source: 'orca', kind: 'chat', pane: 'c1:b' }, { id: 'tmux:%1', source: 'tmux', claudeId: undefined }];
+  assert.equal(sessionOfMark({ orca: 'c1:b' }, list, new Set()), null);
+  assert.equal(sessionOfMark({ claude: '', orca: 'c1:b' }, list, new Set()), null);
+  assert.equal(sessionOfMark(undefined, list, new Set()), null);
 });
