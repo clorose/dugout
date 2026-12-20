@@ -8,6 +8,7 @@ export default defineConfig({
   forbidOnly: true, // test.only를 남긴 채 통과시키지 않는다
   use: {
     headless: true,
+    locale: 'ko-KR',
     viewport: { width: 1440, height: 900 },
     trace: 'retain-on-failure',
   },

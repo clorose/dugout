@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### 추가
+- **다국어(i18n) 지원 (`ko` · `en` · `ja` · `zh-CN`)**: 공통 번역 엔진(`lib/i18n.mjs`), 4개 언어팩(`locales/*.json`), `/api/i18n` API, 사이드바 하단 언어 선택기를 추가했습니다. 브라우저 `Accept-Language` 자동 감지와 `<ROOT>/locale.json` 영구 저장을 지원하며, `locales/README.md`에 커뮤니티 번역 기여 PR 가이드를 추가했습니다.
+
 ### 변경
 - 자율 감독 4단계 모드 표기를 `꺼짐 · 승인 · 반자동 · 자동`으로 통일했습니다(내부 설정 키 `off`·`approve`·`semi`·`full` 유지).
 - `README.md`를 0.3 구조(허들 2단 + 하단 고정 지시 바, Node 20 이상, 번호 규칙, 프로젝트 스크린샷)에 맞게 정리했습니다.

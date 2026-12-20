@@ -24,6 +24,7 @@
     "debate.mjs",
     "CHANGELOG.md",
     "lib/",
+    "locales/",
     "adapters/",
     "ui/index.html",
     "ui/server.mjs",

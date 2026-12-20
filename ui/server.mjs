@@ -40,6 +40,7 @@ import { projectOrder, moveProject, removeProject, removedProjects, withoutRemov
 import { setTag, setTagName, loadTags } from '../lib/tags.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
+import { resolveLocale, saveLocalePref } from '../lib/i18n.mjs';
 import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash } from '../lib/trash.mjs';
 import { createHash } from 'node:crypto';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
@@ -178,6 +179,19 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/vendor/sortable.min.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }); return res.end(readFileSync(join(here, 'vendor/sortable.min.js'))); }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? '최신 모델 자동' : (a.defaultModel ?? null) })));
   if (req.method === 'GET' && p === '/api/changelog') { const cl = loadChangelog(); return json(res, 200, { version: cl.version, releases: cl.releases }); }
+  // 다국어(i18n) 사전 및 언어 설정 (lib/i18n.mjs)
+  if (req.method === 'GET' && p === '/api/i18n') {
+    const r = resolveLocale({ queryLang: url.searchParams.get('lang') ?? '', acceptLanguage: String(req.headers['accept-language'] ?? ''), envLang: process.env.LC_ALL || process.env.LANG || '' });
+    return json(res, 200, { locale: r.locale, pref: r.pref, supported: r.supported, messages: r.messages, fallback: r.fallback });
+  }
+  if (req.method === 'POST' && p === '/api/i18n') {
+    const b = await readBody(req);
+    try {
+      saveLocalePref(String(b?.locale ?? ''));
+      const r = resolveLocale({ acceptLanguage: String(req.headers['accept-language'] ?? ''), envLang: process.env.LC_ALL || process.env.LANG || '' });
+      return json(res, 200, { locale: r.locale, pref: r.pref, supported: r.supported, messages: r.messages, fallback: r.fallback });
+    } catch (e) { return json(res, 400, { error: e.message }); }
+  }
   // 휴지통 (~/.duggle/.trash/) 조회 · 복구 · 영구 삭제 · 비우기
   if (req.method === 'GET' && p === '/api/trash') return json(res, 200, { items: listTrash() });
   if (req.method === 'DELETE' && p === '/api/trash') {

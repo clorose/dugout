@@ -242,3 +242,24 @@ test('모바일(390px): 가로 넘침 없이 메뉴→프로젝트→대화 화�
   const overflowChat = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   expect(overflowChat).toBe(false);
 });
+
+test('다국어(i18n): 언어 전환이 UI에 즉시 반영되고 새로고침 후에도 유지된다', async ({ page }) => {
+  await page.goto(baseUrl);
+  await expect(page.locator('#langSel')).toBeVisible();
+
+  await page.selectOption('#langSel', 'en');
+  await expect(page.locator('#hqView h2')).toHaveText('Huddle');
+  await expect(page.locator('#mgrSeg [data-mode="semi"]')).toHaveText('Semi-Auto');
+
+  await page.reload();
+  await expect(page.locator('#langSel')).toHaveValue('en');
+  await expect(page.locator('#hqView h2')).toHaveText('Huddle');
+
+  await page.selectOption('#langSel', 'ja');
+  await expect(page.locator('#hqView h2')).toHaveText('ハドル');
+
+  await page.selectOption('#langSel', 'zh-CN');
+  await expect(page.locator('#hqView h2')).toHaveText('集中看板');
+
+  await page.selectOption('#langSel', 'auto');
+});

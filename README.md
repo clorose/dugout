@@ -334,4 +334,4 @@ pnpm test        # 단위 테스트 (가짜 CLI·가짜 Discord)
 pnpm test:e2e    # 웹 UI E2E 테스트 (Playwright)
 ```
 
-아키텍처와 UI 설계 원칙은 `ARCHITECTURE.md`, 버전별 변경 내역은 `CHANGELOG.md`를 참고한다.
+아키텍처와 UI 설계 원칙은 `ARCHITECTURE.md`, 버전별 변경 내역은 `CHANGELOG.md`, 다국어(한국어·영어·일본어·중국어) 번역 추가·수정 PR 안내는 `locales/README.md`를 참고한다.
