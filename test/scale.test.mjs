@@ -2,15 +2,15 @@
 // 조용한 방 1만 개 + 손댈 방 3개. 대시보드는 최근 바뀐 방 표시만 읽어야 한다 (전체를 훑으면 수백 ms~초가 걸린다)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-scale-'));
-process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열린 세션을 읽지 않게
 mkdirSync(join(process.env.DUGOUT_ROOT, '.index'), { recursive: true });
-const { ROOT, createRoom, appendHistory } = await import('../lib/room.mjs');
+const { ROOT, INDEX, createRoom, appendHistory } = await import('../lib/room.mjs');
 const { dashboard, searchRooms } = await import('../lib/dashboard.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -46,4 +46,6 @@ test(`방 ${N.toLocaleString()}개에서도 대시보드는 손댈 방만 읽는
   assert.equal(s.total, Array.from({ length: N }, (_, i) => String(i)).filter(x => x.includes('99')).length);
   assert.equal(s.rooms.length, 30);
   assert.equal(searchRooms('옛 토론 9999').rooms[0].id, 'old-9999');
+  // [Inv] 검색으로 전체를 훑은 뒤에도 최근에 바뀐 방 표시는 손댈 방 셋뿐이다 (훑은 방이 대시보드에 딸려 들어오지 않는다)
+  assert.deepEqual(readdirSync(INDEX).sort(), ['a', 'b', 'c']);
 });

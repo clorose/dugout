@@ -1,0 +1,230 @@
+// 작업 폴더 찾기: ~ 줄임, 묶음 폴더, 이름 정렬, 하위 폴더, 받는 작업 폴더, 프로젝트 후보.   node --test
+// 가짜 홈에서만 본다. 실제 홈은 읽지 않는다
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+
+const base = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-folders-')));
+const HOME = join(base, 'home'), OUT = join(base, 'outside');
+process.env.HOME = HOME; // lib/folders.mjs는 읽어 들일 때 홈을 정한다
+delete process.env.DUGOUT_PROJECTS; delete process.env.AI_DEBATE_PROJECTS;
+const dir = (...p) => { const d = join(...p); mkdirSync(d, { recursive: true }); return d; };
+const repo = (...p) => dir(...p, '.git') && join(...p);
+
+// 번호 폴더 묶음
+for (const n of ['alpha', 'Beta', '2_two', '10_ten', '한글', '가나', '.secret', 'node_modules', 'dist', 'build', 'target', 'venv', '__pycache__']) dir(HOME, '10_Work', n);
+dir(HOME, '10_Work', 'alpha', 'deep');
+writeFileSync(join(HOME, '10_Work', 'note.txt'), '메모');
+dir(HOME, '20_Side', 'blog');
+for (const n of ['1_x', '100_x', 'a10_x', 'stuff/tool']) dir(HOME, n);
+// 링크: 폴더를 가리키는 것, 파일을 가리키는 것, 끊긴 것
+dir(HOME, 'links', 'real');
+symlinkSync(join(HOME, 'links', 'real'), join(HOME, 'links', 'to-dir'));
+symlinkSync(join(HOME, '10_Work', 'note.txt'), join(HOME, 'links', 'to-file'));
+symlinkSync(join(HOME, 'links', 'gone'), join(HOME, 'links', 'broken'));
+// git 저장소: 홈 아래 1·2·3단계는 찾고 4단계는 안 찾는다
+repo(HOME, 'solo'); repo(HOME, 'code', 'repo1'); repo(HOME, 'code', 'work', 'repo2'); repo(HOME, 'code', 'a', 'b', 'repo3');
+repo(HOME, 'code', 'repo1', 'vendor', 'inner'); repo(HOME, 'Library', 'cache'); repo(HOME, '.dot', 'conf'); repo(HOME, 'node_modules', 'pkg');
+dir(HOME, 'misc', 'deep', 'deeper', 'proj');
+// 홈 밖
+dir(OUT, 'etc'); dir(base, 'home-evil');
+symlinkSync(join(OUT, 'etc'), join(HOME, 'links', 'escape'));
+
+const f = await import('../lib/folders.mjs');
+test.after(() => rmSync(base, { recursive: true, force: true }));
+
+// 환경 변수를 잠깐 바꾼다 (groupRoots는 부를 때마다 읽는다)
+function env(t, vars) {
+  const old = Object.fromEntries(Object.keys(vars).map(k => [k, process.env[k]]));
+  for (const [k, v] of Object.entries(vars)) if (v == null) delete process.env[k]; else process.env[k] = v;
+  t.after(() => { for (const [k, v] of Object.entries(old)) if (v == null) delete process.env[k]; else process.env[k] = v; });
+}
+// projectFolders는 훑은 결과를 1분 기억한다. 테스트마다 시계를 10분씩 앞으로 돌려 늘 새로 훑게 한다
+let clock = Date.now();
+const rescan = t => { clock += 10 * 60_000; t.mock.timers.enable({ apis: ['Date'], now: clock }); };
+
+// ---------- tilde · untilde ----------
+// [L1·EP] [L2·BV] 홈과 홈 아래만 ~로 줄인다. 홈과 앞 글자만 같은 형제 폴더는 홈이 아니다
+for (const [name, from, to] of [
+  ['홈 자체', HOME, '~'],
+  ['홈 아래 폴더', join(HOME, '10_Work', 'alpha'), '~/10_Work/alpha'],
+  ['홈과 앞 글자만 같은 형제 폴더', join(base, 'home-evil'), join(base, 'home-evil')],
+  ['홈 밖', '/etc/hosts', '/etc/hosts'],
+]) test(`tilde: ${name}`, () => assert.equal(f.tilde(from), to));
+
+// [L1·EP] [L2·BV] 맨 앞의 ~만 홈으로 편다
+for (const [name, from, to] of [
+  ['~ 하나', '~', HOME],
+  ['~/ 아래', '~/10_Work/alpha', join(HOME, '10_Work', 'alpha')],
+  ['~로 시작하는 이름(~backup)', '~backup', '~backup'],
+  ['중간에 있는 ~', '/data/~/x', '/data/~/x'],
+  ['절대 경로', '/etc/hosts', '/etc/hosts'],
+]) test(`untilde: ${name}`, () => assert.equal(f.untilde(from), to));
+
+test('줄였다 편 경로는 처음과 같다', () => {
+  // [Inv] untilde(tilde(p)) === p
+  for (const p of [HOME, join(HOME, '20_Side', 'blog'), join(base, 'home-evil'), '/etc/hosts']) assert.equal(f.untilde(f.tilde(p)), p, p);
+});
+
+// ---------- isDir ----------
+// [L1·EP] [L2·EP·invalid] 실제로 있는 폴더만 참
+for (const [name, p, want] of [
+  ['폴더', join(HOME, '10_Work'), true],
+  ['폴더를 가리키는 링크', join(HOME, 'links', 'to-dir'), true],
+  ['파일', join(HOME, '10_Work', 'note.txt'), false],
+  ['없는 경로', join(HOME, 'nope'), false],
+  ['끊긴 링크', join(HOME, 'links', 'broken'), false],
+]) test(`isDir: ${name} → ${want}`, () => assert.equal(f.isDir(p), want));
+
+// ---------- groupRoots ----------
+test('묶음은 홈에서 두 자리 숫자와 _로 시작하는 폴더다', t => {
+  // [L1·EP] [L2·BV] README: ~/10_Work, ~/20_Side처럼 두 자리 숫자로 시작하는 폴더. 한 자리(1_x)·세 자리(100_x)·글자가 앞에 붙은 것(a10_x)은 아니다
+  env(t, { DUGOUT_PROJECTS: null, AI_DEBATE_PROJECTS: null });
+  assert.deepEqual(f.groupRoots().sort(), [join(HOME, '10_Work'), join(HOME, '20_Side')]);
+});
+test('DUGOUT_PROJECTS를 적으면 쉼표로 나눠 그 폴더들만 쓰고 번호 폴더는 쓰지 않는다', t => {
+  // [L1·EP] [L3·Neg] README: DUGOUT_PROJECTS=~/code,~/work (번호 폴더 대신 쓴다)
+  env(t, { DUGOUT_PROJECTS: '~/code,~/stuff', AI_DEBATE_PROJECTS: null });
+  assert.deepEqual(f.groupRoots(), [join(HOME, 'code'), join(HOME, 'stuff')]);
+});
+test('DUGOUT_PROJECTS의 앞뒤 공백과 빈 칸은 버린다', t => {
+  // [L2·BV] 빈 항목, 공백
+  env(t, { DUGOUT_PROJECTS: ' ~/code , ,/srv/app,', AI_DEBATE_PROJECTS: null });
+  assert.deepEqual(f.groupRoots(), [join(HOME, 'code'), '/srv/app']);
+});
+test('옛 이름 AI_DEBATE_PROJECTS도 받는다', t => {
+  // [L1·EP] ARCHITECTURE: DUGOUT_PROJECTS (하위 호환: AI_DEBATE_PROJECTS)
+  env(t, { DUGOUT_PROJECTS: null, AI_DEBATE_PROJECTS: '~/stuff' });
+  assert.deepEqual(f.groupRoots(), [join(HOME, 'stuff')]);
+});
+test('둘 다 있으면 DUGOUT_PROJECTS가 이긴다', t => {
+  // [Prio] 새 이름 > 옛 이름
+  env(t, { DUGOUT_PROJECTS: '~/code', AI_DEBATE_PROJECTS: '~/stuff' });
+  assert.deepEqual(f.groupRoots(), [join(HOME, 'code')]);
+});
+
+// ---------- byName ----------
+test('이름은 숫자 → 영어 → 한글 순으로 놓인다', () => {
+  // [L1·EP] README: 숫자 → 영어 → 한글 순
+  assert.deepEqual(['한글', 'beta', '10_ten', 'alpha', '가나', '2_two'].sort(f.byName), ['2_two', '10_ten', 'alpha', 'beta', '가나', '한글']);
+});
+test('숫자는 크기로 견준다 (2가 10보다 앞)', () => {
+  // [L2·BV] 글자 순이면 10이 2보다 앞에 온다
+  assert.deepEqual(['10_ten', '9_nine', '2_two', '100_hundred'].sort(f.byName), ['2_two', '9_nine', '10_ten', '100_hundred']);
+});
+test('영어는 대소문자를 가리지 않고 놓인다', () => {
+  // [L2·EP] 대문자가 소문자보다 먼저 몰리지 않는다
+  assert.deepEqual(['delta', 'Charlie', 'bravo', 'Alpha'].sort(f.byName), ['Alpha', 'bravo', 'Charlie', 'delta']);
+});
+
+// ---------- subdirs ----------
+test('하위 폴더는 이름 순으로 나오고 숨김·빌드·패키지 폴더와 파일은 빠진다', () => {
+  // [L1·EP] [L3·Neg] README: node_modules 같은 빌드·패키지 폴더는 뺀다
+  assert.deepEqual(f.subdirs(join(HOME, '10_Work')), ['2_two', '10_ten', 'alpha', 'Beta', '가나', '한글']);
+});
+test('폴더를 가리키는 링크는 하위 폴더로 치고, 파일 링크와 끊긴 링크는 뺀다', () => {
+  // [DT] 링크 대상: 폴더 / 파일 / 없음 / (escape는 홈 밖 폴더를 가리키는 링크)
+  assert.deepEqual(f.subdirs(join(HOME, 'links')), ['escape', 'real', 'to-dir']);
+});
+for (const [name, p] of [['없는 폴더', join(HOME, 'nope')], ['폴더가 아닌 파일', join(HOME, '10_Work', 'note.txt')], ['하위 폴더가 없는 폴더', join(HOME, '20_Side', 'blog')]])
+  test(`subdirs: ${name}는 빈 목록`, () => assert.deepEqual(f.subdirs(p), [])); // [L2·EP·invalid] 던지지 않는다
+
+// ---------- checkCwd ----------
+// [L1·EP] README: 서버는 홈 안의 실제로 있는 폴더만 받는다
+for (const [name, raw, want] of [
+  ['홈 자체', HOME, HOME],
+  ['홈 아래 절대 경로', join(HOME, '10_Work', 'alpha'), join(HOME, '10_Work', 'alpha')],
+  ['~/ 경로', '~/20_Side/blog', join(HOME, '20_Side', 'blog')],
+]) test(`checkCwd: ${name}는 받는다`, () => assert.equal(f.checkCwd(raw), want));
+
+// [L2·EP·invalid] 실패 원인마다 따로
+for (const [name, raw, why] of [
+  ['홈 밖의 폴더', join(OUT, 'etc'), /홈 폴더 안/],
+  ['..로 홈을 빠져나가는 경로', '~/10_Work/../../outside/etc', /홈 폴더 안/],
+  ['홈과 앞 글자만 같은 형제 폴더', join(base, 'home-evil'), /홈 폴더 안/],
+  ['홈의 부모 폴더', dirname(HOME), /홈 폴더 안/],
+  ['홈 안의 없는 폴더', '~/10_Work/nope', /없는 폴더/],
+  ['홈 안의 파일', '~/10_Work/note.txt', /없는 폴더/],
+]) test(`checkCwd: ${name}는 거절한다`, () => assert.throws(() => f.checkCwd(raw), why));
+
+// 서버를 켠 폴더가 홈 안일 때를 만든다 (실제로 duggle은 홈 안의 저장소에서 켠다)
+const inHome = (t, at) => { const old = process.cwd(); process.chdir(at); t.after(() => process.chdir(old)); };
+test('checkCwd: 빈 값은 거절한다', { todo: '불일치 D2: lib/folders.mjs:21이 빈 값을 서버를 켠 폴더로 풀어서 받는다' }, t => {
+  // [L3·Neg] 고르지 않은 것은 폴더가 아니다. 서버를 켠 폴더가 대신 들어가면 안 된다
+  inHome(t, join(HOME, '10_Work'));
+  assert.throws(() => f.checkCwd(''));
+});
+test('checkCwd: 상대 경로는 거절한다', { todo: '불일치 D2: lib/folders.mjs:21이 상대 경로를 서버를 켠 폴더 기준으로 풀어서 받는다' }, t => {
+  // [L3·Neg] 화면은 경로를 직접 입력받지 않는다. 서버를 켠 곳에 따라 뜻이 달라지는 경로는 받지 않는다
+  inHome(t, join(HOME, '10_Work'));
+  assert.throws(() => f.checkCwd('alpha'));
+});
+test('checkCwd: 홈 안에 있어도 홈 밖을 가리키는 링크는 거절한다', { todo: '불일치 D2: lib/folders.mjs:21-22가 realpath로 견주지 않아 홈 밖을 가리키는 링크를 받는다' }, () => {
+  // [L3·Neg] ARCHITECTURE: 경로는 realpath로 비교한다
+  assert.throws(() => f.checkCwd(join(HOME, 'links', 'escape')), /홈 폴더 안/);
+});
+
+// ---------- projectFolders ----------
+test('프로젝트 후보에는 번호 폴더와 그 바로 아래가 들어가고, 더 깊은 일반 폴더는 안 들어간다', t => {
+  // [L1·EP] [L2·BV] README: 홈의 번호 폴더(와 그 바로 아래)
+  env(t, { DUGOUT_PROJECTS: null, AI_DEBATE_PROJECTS: null }); rescan(t);
+  const list = f.projectFolders();
+  for (const p of [join(HOME, '10_Work'), join(HOME, '10_Work', 'alpha'), join(HOME, '10_Work', '한글'), join(HOME, '20_Side'), join(HOME, '20_Side', 'blog')]) assert.ok(list.includes(p), p);
+  assert.ok(!list.includes(join(HOME, '10_Work', 'alpha', 'deep')), '두 단계 아래는 후보가 아니다');
+  assert.ok(!list.includes(join(HOME, '10_Work', 'node_modules')), '패키지 폴더는 후보가 아니다');
+  assert.ok(!list.includes(join(HOME, '1_x')) && !list.includes(join(HOME, '100_x')), '번호 폴더가 아닌 것');
+});
+test('홈 아래 3단계까지의 git 저장소가 들어가고 4단계는 안 들어간다', t => {
+  // [L2·BV] README: 홈 아래 3단계까지의 git 저장소
+  env(t, { DUGOUT_PROJECTS: null, AI_DEBATE_PROJECTS: null }); rescan(t);
+  const list = f.projectFolders();
+  for (const p of [join(HOME, 'solo'), join(HOME, 'code', 'repo1'), join(HOME, 'code', 'work', 'repo2')]) assert.ok(list.includes(p), p);
+  assert.ok(!list.includes(join(HOME, 'code', 'a', 'b', 'repo3')), '4단계');
+});
+test('저장소 안의 저장소, 숨김 폴더, Library, node_modules 안은 훑지 않는다', t => {
+  // [L3·Neg]
+  env(t, { DUGOUT_PROJECTS: null, AI_DEBATE_PROJECTS: null }); rescan(t);
+  const list = f.projectFolders();
+  for (const p of [join(HOME, 'code', 'repo1', 'vendor', 'inner'), join(HOME, '.dot', 'conf'), join(HOME, 'Library', 'cache'), join(HOME, 'node_modules', 'pkg')]) assert.ok(!list.includes(p), p);
+});
+test('전에 쓴 작업 폴더는 남아 있는 것만 뒤에 붙는다', t => {
+  // [L1·EP] [L3·Neg] README: 전에 쓴 작업 폴더
+  env(t, { DUGOUT_PROJECTS: null, AI_DEBATE_PROJECTS: null }); rescan(t);
+  const used = join(HOME, 'misc', 'deep', 'deeper', 'proj'), gone = join(HOME, 'misc', 'removed');
+  assert.ok(!f.projectFolders().includes(used), '훑어서는 안 나오는 깊은 폴더');
+  const list = f.projectFolders([used, gone]);
+  assert.equal(list.at(-1), used);
+  assert.ok(!list.includes(gone));
+});
+test('같은 폴더는 링크 경로로 또 와도 한 번만 나온다', t => {
+  // [Inv] ARCHITECTURE: 경로는 realpath로 비교한다
+  env(t, { DUGOUT_PROJECTS: null, AI_DEBATE_PROJECTS: null }); rescan(t);
+  const real = join(HOME, 'links', 'real'), link = join(HOME, 'links', 'to-dir');
+  assert.deepEqual(f.projectFolders([real, link]).filter(p => p === real || p === link), [real]);
+  const again = f.projectFolders([join(HOME, 'solo')]); // 이미 훑어서 나온 것
+  assert.equal(again.filter(p => p === join(HOME, 'solo')).length, 1);
+  assert.equal(new Set(again.map(p => realpathSync(p))).size, again.length, '실제 경로가 겹치는 것이 없다');
+});
+test('DUGOUT_PROJECTS를 적으면 번호 폴더 대신 그 폴더와 바로 아래가 후보다', t => {
+  // [L3·Neg] README: 찾을 곳을 직접 정하려면 DUGOUT_PROJECTS (번호 폴더 대신 쓴다)
+  env(t, { DUGOUT_PROJECTS: '~/stuff,~/nope', AI_DEBATE_PROJECTS: null }); rescan(t);
+  const list = f.projectFolders();
+  assert.ok(list.includes(join(HOME, 'stuff')) && list.includes(join(HOME, 'stuff', 'tool')));
+  assert.ok(!list.includes(join(HOME, 'nope')), '없는 폴더는 넣지 않는다');
+  assert.ok(!list.includes(join(HOME, '10_Work')) && !list.includes(join(HOME, '10_Work', 'alpha')), '번호 폴더는 쓰지 않는다');
+  assert.ok(list.includes(join(HOME, 'solo')), 'git 저장소는 그대로 찾는다');
+});
+test('훑은 결과는 1분 동안 기억하고 그 뒤에 다시 훑는다', t => {
+  // [L2·BV] [Assumption] 코드 주석의 "1분 동안 기억한다". 정확히 60초까지는 예전 결과, 60초 + 1ms부터 새 결과
+  env(t, { DUGOUT_PROJECTS: null, AI_DEBATE_PROJECTS: null }); rescan(t);
+  const fresh = join(HOME, '20_Side', 'just-made');
+  assert.ok(!f.projectFolders().includes(fresh));
+  mkdirSync(fresh); t.after(() => rmSync(fresh, { recursive: true, force: true }));
+  t.mock.timers.setTime(clock + 60_000);
+  assert.ok(!f.projectFolders().includes(fresh), '60초: 아직 예전 결과');
+  t.mock.timers.setTime(clock + 60_001);
+  assert.ok(f.projectFolders().includes(fresh), '60초 + 1ms: 다시 훑는다');
+  clock += 60_001;
+});
