@@ -103,7 +103,7 @@ test('기록에서 마지막으로 도구를 마친 때를 읽는다', () => {
   assert.equal(lastStep(join(tmp, '없음')), null);
 });
 
-test('지휘통제실에서 보낸 말은 허락을 묻는 세션에 바로 들어가지 않는다', async () => {
+test('허들에서 보낸 말은 허락을 묻는 세션에 바로 들어가지 않는다', async () => {
   const f = fake('perm'); f.set('blocked');
   assert.equal((await say('perm', '커밋해', { ...f.d, hold: true })).queued, true); await deliver(f.d); assert.deepEqual(f.sent, []);
   f.set('done'); await deliver(f.d); assert.deepEqual(f.sent, ['커밋해']);

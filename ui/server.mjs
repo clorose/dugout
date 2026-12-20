@@ -300,7 +300,7 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/briefing') {
     try { const r = await briefing({ save: true }); return json(res, 200, { n: r.items.length, more: r.more }); } catch (e) { return json(res, 500, { error: e.message }); }
   }
-  // 지휘자가 보류한 답장 보내기(send), 보고 치우기(drop)
+  // 감독이 보류한 답장 보내기(send), 보고 치우기(drop)
   if (req.method === 'POST' && p === '/api/commander') {
     const b = await readBody(req);
     try { return json(res, 200, b.op === 'send' ? await approve(String(b.id)) : dismiss(String(b.id))); } catch (e) { return json(res, 400, { error: e.message }); }

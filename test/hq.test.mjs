@@ -1,4 +1,4 @@
-// 지휘통제실: 프로젝트별 상황, 번호로 나누기, 열린 세션으로 보내기, 정리 저장.   node --test
+// 허들: 프로젝트별 상황, 번호로 나누기, 열린 세션으로 보내기, 정리 저장.   node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, statSync, realpathSync } from 'node:fs';

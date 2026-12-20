@@ -1761,18 +1761,18 @@ const hqRows = () => {
 };
 const syncSeats = () => { const busy = !!cmdIn.value.trim() || !!PLAN; if (busy && !SEATS) SEATS = new Map((DASHDATA?.hq ?? []).filter(r => r.n).map(r => [r.name, r.n])); else if (!busy && SEATS) { SEATS = null; renderHq(); } };
 const talkWord = t => t.status === 'blocked' ? ['허락 기다림', 'waiting', 'lock'] : t.ask ? ['물어봄', 'waiting', 'ask'] : t.status === 'merge' ? [`머지 대기 · 파일 ${t.files}`, 'merge', 'merge'] : t.status === 'waiting' ? ['입력 대기', 'waiting', 'reply'] : t.status === 'working' ? ['일하는 중', 'working', 'work'] : ['', ''];
-// 지휘자가 맡은 일: 보는 중 → 보냄(보고) | 보류(사용자가 정함) | 못 함
+// 감독이 맡은 일: 보는 중 → 보냄(보고) | 보류(사용자가 정함) | 못 함
 const WHO = { sonnet: 'Sonnet', opus: 'Opus', fable: 'Fable', haiku: 'Haiku', codex: 'Codex' };
 const whoGa = k => WHO[k] + (['sonnet', 'fable'].includes(k) ? '이' : '가');
 // 입력칸 아래에서 고른 것: '' = 쓴 말 그대로(AI 안 씀), 모델 = 그 AI가 판단해서. 처음은 그대로
 let HOW = ''; try { const v = localStorage.getItem('dugout:how'); if (WHO[v]) HOW = v; } catch {}
 const JOBERR = new Map(); // 누른 버튼의 오류
-// 지휘자가 쓴 모델·시간·토큰: "sonnet 5.5 · 12초 · 입력 8.1천 · 출력 320"
+// 감독이 쓴 모델·시간·토큰: "sonnet 5.5 · 12초 · 입력 8.1천 · 출력 320"
 const jobCost = j => [j.usage?.model?.replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2'), j.took != null ? `${j.took}초` : '', j.usage ? usageText(j.usage) : ''].filter(Boolean).join(' · ');
 function jobCard(j, n) {
   const word = { working: '대화를 읽고 판단하는 중', sent: !j.reply ? '답할 것이 없었음' : j.mine ? '내가 확인하고 보냄' : `${{ asis: '쓴 말 그대로', polish: '내 말을 정리해서' }[j.how] ?? '답을 지어서'} ${j.queued ? '대기열에 넣음' : '보냄'}`, held: '보내지 않음 · 정해 주세요', failed: '답하지 못함' }[j.status];
   const b = (op, t, c = 'ghost') => `<button type="button" class="btn ${c} sm" data-job="${esc(j.id)}" data-op="${op}">${t}</button>`;
-  return `<div class="job ${j.status}"><div class="jh"><b>지휘자 ${WHO[j.by] ?? ''}</b><span>${word}</span><span class="jt">${esc(j.target.title)}</span><span class="tm">${j.status === 'working' ? `${dur(j.at)}` : ago(j.at)}</span></div>${jobCost(j) ? `<div class="jc">${esc(jobCost(j))}</div>` : ''}
+  return `<div class="job ${j.status}"><div class="jh"><b>감독 ${WHO[j.by] ?? ''}</b><span>${word}</span><span class="jt">${esc(j.target.title)}</span><span class="tm">${j.status === 'working' ? `${dur(j.at)}` : ago(j.at)}</span></div>${jobCost(j) ? `<div class="jc">${esc(jobCost(j))}</div>` : ''}
     ${j.status === 'working' ? `<p>“${esc(j.ask)}”</p>` : `<p>${esc(j.report ?? '')}</p>`}${j.reply ? `<p class="jr">${j.status === 'held' ? '추천 답장' : '보낸 말'}: ${esc(j.reply)}</p>` : ''}
     ${JOBERR.has(j.id) ? `<p class="err-text" role="alert">${esc(JOBERR.get(j.id))}</p>` : ''}
     <div class="ja">${j.status === 'working' ? '' : j.status === 'held' ? `${b('send', '이대로 보내기', '')}${n ? `<button type="button" class="btn ghost sm" data-n="${n}" data-draft="${esc(j.reply)}">고쳐서 보내기</button>` : ''}${b('drop', '버리기')}` : b('drop', '확인')}</div></div>`;
