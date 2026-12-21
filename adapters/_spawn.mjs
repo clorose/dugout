@@ -1,5 +1,6 @@
 // 공용: 자식 프로세스 실행. stdin으로 프롬프트를 넘기고 stdout/stderr를 모은다.
 import { spawn } from 'node:child_process';
+import { tt } from '../lib/i18n.mjs';
 
 // sandbox = 감싸서 실행할 명령 (격리된 참가자, lib/sandbox.mjs). 예: ['bwrap', ..., '--']
 export function run(cmd, args, { cwd, stdin = '', timeoutMs, env, sandbox } = {}) {
@@ -15,7 +16,7 @@ export function run(cmd, args, { cwd, stdin = '', timeoutMs, env, sandbox } = {}
     child.on('error', e => { if (timer) clearTimeout(timer); reject(e); });
     child.on('close', code => {
       if (timer) clearTimeout(timer);
-      if (killed) return reject(Object.assign(new Error(`${cmd} 시간 초과 (${timeoutMs / 1000}s)`), { timeout: true }));
+      if (killed) return reject(Object.assign(new Error(tt('err.aiTimeout', { cmd, sec: timeoutMs / 1000 })), { timeout: true }));
       resolve({ code, out, err });
     });
     run.current = child;

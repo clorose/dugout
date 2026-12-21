@@ -3,6 +3,7 @@
 // defaultModel 이 'latest:<prefix>' 이면 실행 시점에 `opencode models`에서 가장 높은 버전을 고른다.
 // (프로바이더 모델 목록이 자주 바뀌어서 고정 이름은 금방 깨진다)
 import { run } from './_spawn.mjs';
+import { tt } from '../lib/i18n.mjs';
 
 const resolved = new Map();
 export async function resolveModel(spec) {
@@ -14,7 +15,7 @@ export async function resolveModel(spec) {
   const cands = out.split('\n').map(s => s.trim()).filter(s => s.startsWith(prefix) && /^[\d.]+$/.test(s.slice(prefix.length)));
   cands.sort((a, b) => { const x = ver(a), y = ver(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] ?? 0) - (y[i] ?? 0); if (d) return d; } return 0; });
   const pick = cands.at(-1);
-  if (!pick) throw new Error(`opencode models 에서 ${prefix}* 모델을 찾지 못했습니다. 로그인/플랜을 확인하세요.`);
+  if (!pick) throw new Error(tt('err.opencodeNoModel', { prefix }));
   resolved.set(spec, pick);
   return pick;
 }
@@ -44,7 +45,7 @@ export function makeOpencode({ name, label, defaultModel }) {
       for (const line of out.split('\n')) {
         let e; try { e = JSON.parse(line); } catch { continue; }
         if (e.sessionID) sid = e.sessionID;
-        if (e.type === 'error') throw new Error(`${label} 오류: ${cause() || e.error?.data?.message || JSON.stringify(e.error).slice(0, 300)}`);
+        if (e.type === 'error') throw new Error(tt('err.aiError', { name: label, msg: cause() || e.error?.data?.message || JSON.stringify(e.error).slice(0, 300) }));
         if (e.type === 'step_finish' && e.part?.tokens) {
           const t = e.part.tokens, read = t.cache?.read ?? 0;
           usage.input += (t.input ?? 0) + read + (t.cache?.write ?? 0); usage.cached += read; usage.output += (t.output ?? 0) + (t.reasoning ?? 0);
@@ -55,7 +56,7 @@ export function makeOpencode({ name, label, defaultModel }) {
         }
       }
       const text = (lastMsg && texts.get(lastMsg)) || '';
-      if (!text.trim()) throw new Error(`${label} 응답 없음 (exit ${code}): ${cause() || (err || out).slice(0, 400)}`);
+      if (!text.trim()) throw new Error(tt('err.aiNoReply', { name: label, code, out: cause() || (err || out).slice(0, 400) }));
       if (usage.model?.includes('/')) usage.model = usage.model.split('/').pop();
       return { text: text.trim(), sessionId: sid, usage };
     },

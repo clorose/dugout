@@ -1,6 +1,7 @@
 // Claude Code 어댑터: `claude -p` 헤드리스 모드. 세션은 --resume으로 이어간다.
 import { run } from './_spawn.mjs';
 import { readyUploads } from '../lib/uploads.mjs';
+import { tt } from '../lib/i18n.mjs';
 
 // modelUsage는 세션 누적이라 이전 차례에 쓴 모델도 들어 있다. 이번 호출에서 쓴 모델에만 canonicalModel이 붙어 있어서
 // 그중 출력이 가장 많은 것(보조 모델 제외)을 이번 차례 모델로 본다.
@@ -42,8 +43,8 @@ export default {
 
     const { code, out, err } = await run(this.bin, args, { cwd, stdin: prompt, timeoutMs, sandbox });
     let data;
-    try { data = JSON.parse(out); } catch { throw new Error(`claude 출력 파싱 실패 (exit ${code}): ${err || out}`.slice(0, 800)); }
-    if (data.is_error) throw new Error(`claude 오류: ${data.result}`);
+    try { data = JSON.parse(out); } catch { throw new Error(tt('err.claudeParse', { code, out: err || out }).slice(0, 800)); }
+    if (data.is_error) throw new Error(tt('err.claudeError', { msg: data.result }));
     const u = data.usage ?? {};
     const cached = u.cache_read_input_tokens ?? 0;
     const usage = {

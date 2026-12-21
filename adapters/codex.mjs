@@ -3,6 +3,7 @@ import { run } from './_spawn.mjs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
+import { tt } from '../lib/i18n.mjs';
 
 const codexDir = () => process.env.DUGOUT_CODEX_DIR || join(homedir(), '.codex');
 
@@ -46,11 +47,11 @@ export default {
         if (e.type === 'turn.completed' && e.usage) {
           usage.input += e.usage.input_tokens ?? 0; usage.cached += e.usage.cached_input_tokens ?? 0; usage.output += e.usage.output_tokens ?? 0;
         }
-        if (e.type === 'error') throw new Error(`codex 오류: ${e.message ?? JSON.stringify(e)}`);
+        if (e.type === 'error') throw new Error(tt('err.codexError', { msg: e.message ?? JSON.stringify(e) }));
       }
       let text = lastMsg;
       try { text = readFileSync(lastFile, 'utf8'); } catch { /* -o 파일이 없으면 JSONL에서 뽑은 값 사용 */ }
-      if (!text.trim()) throw new Error(`codex 응답 없음 (exit ${code}): ${err.slice(0, 800)}`);
+      if (!text.trim()) throw new Error(tt('err.codexNoReply', { code, out: err.slice(0, 800) }));
       return { text: text.trim(), sessionId: threadId, usage };
     } finally {
       rmSync(dir, { recursive: true, force: true });

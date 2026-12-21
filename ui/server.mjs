@@ -40,7 +40,7 @@ import { projectOrder, moveProject, removeProject, removedProjects, withoutRemov
 import { setTag, setTagName, loadTags } from '../lib/tags.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
-import { resolveLocale, saveLocalePref } from '../lib/i18n.mjs';
+import { resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
 import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash } from '../lib/trash.mjs';
 import { createHash } from 'node:crypto';
 import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
@@ -155,10 +155,11 @@ function withOwner(servers, sessions) {
 }
 // ---------- 라우팅 ----------
 // 요청 하나에서 난 예외로 서버 전체가 꺼지지 않게 한다 (잘못 인코딩된 주소 등)
-const server = http.createServer((req, res) => handle(req, res).catch(e => {
+// 요청마다 그 화면의 언어로 답한다 (오류 글, 서버가 지어 주는 이름)
+const server = http.createServer((req, res) => withLocale(requestLocale(String(req.headers['accept-language'] ?? '')), () => handle(req, res).catch(e => {
   console.error(e);
-  if (!res.headersSent) json(res, 400, { error: '요청을 처리하지 못했습니다.' }); else res.end();
-}));
+  if (!res.headersSent) json(res, 400, { error: tt('err.badRequest') }); else res.end();
+})));
 async function handle(req, res) {
   const no = blocked(req);
   if (no) return json(res, 403, { error: no });
@@ -177,11 +178,12 @@ async function handle(req, res) {
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=3600' }); return res.end(readFileSync(f));
   }
   if (req.method === 'GET' && p === '/vendor/sortable.min.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }); return res.end(readFileSync(join(here, 'vendor/sortable.min.js'))); }
-  if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? '최신 모델 자동' : (a.defaultModel ?? null) })));
+  if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? tt('common.latestAuto') : (a.defaultModel ?? null) })));
   if (req.method === 'GET' && p === '/api/changelog') { const cl = loadChangelog(); return json(res, 200, { version: cl.version, releases: cl.releases }); }
   // 다국어(i18n) 사전 및 언어 설정 (lib/i18n.mjs)
   if (req.method === 'GET' && p === '/api/i18n') {
     const r = resolveLocale({ queryLang: url.searchParams.get('lang') ?? '', acceptLanguage: String(req.headers['accept-language'] ?? ''), envLang: process.env.LC_ALL || process.env.LANG || '' });
+    noteSeenLocale(r.locale);
     return json(res, 200, { locale: r.locale, pref: r.pref, supported: r.supported, messages: r.messages, fallback: r.fallback });
   }
   if (req.method === 'POST' && p === '/api/i18n') {
@@ -189,6 +191,7 @@ async function handle(req, res) {
     try {
       saveLocalePref(String(b?.locale ?? ''));
       const r = resolveLocale({ acceptLanguage: String(req.headers['accept-language'] ?? ''), envLang: process.env.LC_ALL || process.env.LANG || '' });
+      noteSeenLocale(r.locale);
       return json(res, 200, { locale: r.locale, pref: r.pref, supported: r.supported, messages: r.messages, fallback: r.fallback });
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
@@ -219,11 +222,11 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/upload') {
     const chunks = []; let n = 0, over = false;
     for await (const c of req) { n += c.length; if (n > MAX_UPLOAD) { over = true; break; } chunks.push(c); }
-    if (over) return json(res, 413, { error: '10MB보다 큰 그림은 붙일 수 없습니다.' });
+    if (over) return json(res, 413, { error: tt('err.uploadTooBig') });
     try { return json(res, 200, { path: saveUpload(Buffer.concat(chunks), req.headers['content-type']) }); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if (req.method === 'GET' && p.startsWith('/api/upload/')) {
-    const f = uploadPath(decodeURIComponent(p.slice(12))); if (!f) return json(res, 404, { error: '없는 그림입니다.' });
+    const f = uploadPath(decodeURIComponent(p.slice(12))); if (!f) return json(res, 404, { error: tt('err.noImage') });
     const type = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[f.split('.').pop()];
     res.writeHead(200, { 'content-type': type, 'cache-control': 'max-age=86400', 'x-content-type-options': 'nosniff' }); return res.end(readFileSync(f));
   }
@@ -264,7 +267,7 @@ async function handle(req, res) {
     const name = decodeURIComponent(pm[1]), act = pm[2];
     try {
       if (req.method === 'GET' && !act) return json(res, 200, { servers: withOwner(await serversOf(name), await liveSessions()) });
-      if (req.method === 'GET' && act === 'output') { const text = await serverLog(name, url.searchParams.get('id')); return text == null ? json(res, 404, { error: '로그가 없습니다.' }) : json(res, 200, { text }); }
+      if (req.method === 'GET' && act === 'output') { const text = await serverLog(name, url.searchParams.get('id')); return text == null ? json(res, 404, { error: tt('err.noLog') }) : json(res, 200, { text }); }
       if (req.method === 'GET' && act === 'scripts') return json(res, 200, { scripts: await scriptsOf(name) });
       if (req.method === 'POST' && act === 'add') return json(res, 200, await addServer(name, (await readBody(req)).key));
       if (req.method === 'POST' && act === 'remove') return json(res, 200, await removeServer(name, (await readBody(req)).key));
@@ -291,8 +294,8 @@ async function handle(req, res) {
     const act = sm[2];
     try {
       // 읽어 가는 것만으로는 본 것이 아니다. 사용자가 그 화면을 보고 있을 때 화면이 seen으로 알린다
-      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); return d ? json(res, 200, { ...d, ...queueView(id, d) }) : json(res, 404, { error: '그 세션을 찾지 못했습니다. 닫혔을 수 있습니다.' }); }
-      if (req.method === 'GET' && act === 'history') { const h = await sessionHistory(id, url.searchParams.get('key'), Math.max(0, Number(url.searchParams.get('before')) || 0)); return h ? json(res, 200, h) : json(res, 404, { error: '그 대화 기록을 찾지 못했습니다.' }); }
+      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); return d ? json(res, 200, { ...d, ...queueView(id, d) }) : json(res, 404, { error: tt('err.noSession') }); }
+      if (req.method === 'GET' && act === 'history') { const h = await sessionHistory(id, url.searchParams.get('key'), Math.max(0, Number(url.searchParams.get('before')) || 0)); return h ? json(res, 200, h) : json(res, 404, { error: tt('err.noHistory') }); }
       if (req.method === 'POST' && act === 'seen') { markSessionSeen(id); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && act === 'message') { const r = await say(id, (await readBody(req)).text); markSessionSeen(id); return json(res, 200, { ...r, ...queueView(id) }); }
       // 기다리는 말: take = 꺼내기(고치기, 빼기), now = 지금 보내기, move = 순서, when = 언제 보낼지
@@ -308,7 +311,7 @@ async function handle(req, res) {
     try {
       const q = url.searchParams;
       if (req.method === 'GET' && p === '/api/archive') { const n = Number(q.get('limit')); return json(res, 200, await listArchive({ project: q.get('project') || null, limit: Math.min(1000, Number.isFinite(n) && n > 0 ? Math.floor(n) : 50) })); }
-      if (req.method === 'GET' && p === '/api/archive/turns') { const t = await archivedTurns(q.get('id') ?? '', Number(q.get('before')) || null); return t ? json(res, 200, t) : json(res, 404, { error: '그 대화를 찾지 못했습니다. 지웠을 수 있습니다.' }); }
+      if (req.method === 'GET' && p === '/api/archive/turns') { const t = await archivedTurns(q.get('id') ?? '', Number(q.get('before')) || null); return t ? json(res, 200, t) : json(res, 404, { error: tt('err.noArchived') }); }
       const b = req.method === 'POST' ? await readBody(req) : null;
       if (b && p === '/api/archive') { await setArchive({ on: b.on, ...(typeof b.db === 'string' && { db: b.db }) }); syncArchive(); return json(res, 200, await listArchive()); }
       if (b && p === '/api/archive/delete') return json(res, 200, await removeArchived(b.kind, String(b.id ?? '')));
@@ -317,12 +320,12 @@ async function handle(req, res) {
   // 한 번에 지시: 나눈 결과를 먼저 돌려주고(plan), 사용자가 확인한 항목만 보낸다(dispatch)
   if (req.method === 'POST' && p === '/api/plan') {
     const b = await readBody(req);
-    if (!b.text?.trim()) return json(res, 400, { error: '지시를 적어 주세요.' });
+    if (!b.text?.trim()) return json(res, 400, { error: tt('err.needInstruction') });
     try { return json(res, 200, await plan(b.text.trim(), { rows: Array.isArray(b.rows) ? b.rows.slice(0, 1000) : [] })); } catch (e) { return json(res, 500, { error: e.message }); }
   }
   if (req.method === 'POST' && p === '/api/dispatch') {
     const b = await readBody(req);
-    if (!Array.isArray(b.items) || !b.items.length) return json(res, 400, { error: '보낼 지시가 없습니다.' });
+    if (!Array.isArray(b.items) || !b.items.length) return json(res, 400, { error: tt('err.nothingToSend') });
     return json(res, 200, await dispatch(b.items));
   }
   // 브리핑: 안 본 답을 AI가 한 줄씩 정리해 저장한다. 허들이 그 줄을 보여 준다 (답이 바뀐 대화만 새로 정리한다)
@@ -358,8 +361,8 @@ async function handle(req, res) {
   // 주제에 맞춰 각자 할 일을 정한다. 방은 아직 만들지 않는다. prev와 ask를 주면 그 안을 고친다
   if (req.method === 'POST' && p === '/api/debate/plan') {
     const b = await readBody(req), seats = Array.isArray(b.seats) ? b.seats : [];
-    if (!String(b.text ?? '').trim()) return json(res, 400, { error: '주제를 적어 주세요.' });
-    if (seats.length < 2 || seats.length > 20) return json(res, 400, { error: '토론은 둘 이상이 있어야 합니다.' });
+    if (!String(b.text ?? '').trim()) return json(res, 400, { error: tt('err.needTopic') });
+    if (seats.length < 2 || seats.length > 20) return json(res, 400, { error: tt('err.needTwo') });
     const prev = b.prev && STYLES[b.prev.style] ? { style: b.prev.style, roles: seats.map((_, i) => cleanRole(b.prev.roles?.[i])), files: Array.isArray(b.prev.files) ? b.prev.files.map(String).slice(0, 500) : [] } : null;
     let cwd; try { cwd = b.cwd?.trim() ? checkCwd(b.cwd.trim()) : null; } catch (e) { return json(res, 400, { error: e.message }); }
     return json(res, 200, await planRoles({ style: STYLES[b.style] ? b.style : '토론', text: String(b.text).trim(), seats: seats.map(s => ({ label: String(s.label) })), cwd, prev, ask: String(b.ask ?? '') }));
@@ -378,7 +381,7 @@ async function handle(req, res) {
   const mm = p.match(/^\/api\/models\/([^/]+)$/);
   if (req.method === 'GET' && mm) {
     const ad = adapters[mm[1]];
-    if (!ad) return json(res, 404, { error: '알 수 없는 참가자' });
+    if (!ad) return json(res, 404, { error: tt('err.unknownMember') });
     return json(res, 200, await listModels(ad));
   }
 
@@ -389,11 +392,11 @@ async function handle(req, res) {
     // seats = [{ cli, model }] 말하는 순서대로. 같은 CLI가 여러 번 와도 된다. 없으면 기본 멤버
     const seats = Array.isArray(b.seats) && b.seats.length ? b.seats : BASE.map(cli => ({ cli }));
     const bad = seats.find(x => !adapters[x?.cli]);
-    if (bad) return json(res, 400, { error: `알 수 없는 참가자: ${bad?.cli}` });
+    if (bad) return json(res, 400, { error: tt('err.unknownMemberNamed', { name: bad?.cli }) });
     const id = newRoomId(title);
     try {
       // 작업 폴더를 안 고르면 방 폴더 (다른 방 기록을 읽지 않게). 1:1 작업은 폴더가 있어야 한다
-      if (b.mode === 'solo' && !b.cwd?.trim()) throw new Error('1:1 작업은 작업 폴더를 골라야 합니다.');
+      if (b.mode === 'solo' && !b.cwd?.trim()) throw new Error(tt('err.soloNeedsCwd'));
       const cwd = b.cwd?.trim() ? checkCwd(b.cwd.trim()) : dirOf(id);
       const files = b.mode !== 'solo' && b.cwd?.trim() && Array.isArray(b.files) && b.files.length ? pickedFiles(cwd, b.files) : [];
       const wt = b.mode === 'solo' ? makeWorktree(cwd, id) : null;
@@ -415,7 +418,7 @@ async function handle(req, res) {
   const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|role|summary|doc|work|merge|discard|switch)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
-    if (!isRoom(dir)) return json(res, 404, { error: '방이 없습니다.' });
+    if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
 
     if (action === 'events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
@@ -441,7 +444,7 @@ async function handle(req, res) {
 
     if (req.method === 'POST' && action === 'message') {
       const b = await readBody(req);
-      if (!b.text?.trim()) return json(res, 400, { error: '빈 메시지' });
+      if (!b.text?.trim()) return json(res, 400, { error: tt('err.emptyMessage') });
       postToInbox(dir, b.text.trim());
       ensureRunner(dirOf(id));
       return json(res, 200, { ok: true });
@@ -451,25 +454,25 @@ async function handle(req, res) {
       const b = await readBody(req);
       // join의 who는 CLI 이름 (같은 CLI를 또 넣을 수 있다), leave의 who는 참가자 ID
       const st = loadState(dir);
-      if (action === 'join' && !adapters[b.who]) return json(res, 400, { error: `알 수 없는 참가자: ${b.who}` });
-      if (action === 'join' && st.mode === 'solo') return json(res, 400, { error: '1:1 작업 방에는 초대할 수 없습니다.' });
-      if (action === 'leave' && !st.members.some(m => m.id === b.who)) return json(res, 400, { error: `참가자가 아닙니다: ${b.who}` });
-      if (action === 'leave' && st.members.length <= 2) return json(res, 400, { error: '토론은 둘 이상이 있어야 합니다.' });
+      if (action === 'join' && !adapters[b.who]) return json(res, 400, { error: tt('err.unknownMemberNamed', { name: b.who }) });
+      if (action === 'join' && st.mode === 'solo') return json(res, 400, { error: tt('err.soloNoInvite') });
+      if (action === 'leave' && !st.members.some(m => m.id === b.who)) return json(res, 400, { error: tt('err.notMember', { name: b.who }) });
+      if (action === 'leave' && st.members.length <= 2) return json(res, 400, { error: tt('err.needTwo') });
       postControl(dir, action, b.who, b.model);
       applyControlIfIdle(dir);
       return json(res, 200, { ok: true });
     }
     if (req.method === 'POST' && action === 'model') {
       const b = await readBody(req);
-      if (!loadState(dir)?.members.some(m => m.id === b.who)) return json(res, 400, { error: `참가자가 아닙니다: ${b.who}` });
+      if (!loadState(dir)?.members.some(m => m.id === b.who)) return json(res, 400, { error: tt('err.notMember', { name: b.who }) });
       postControl(dir, 'model', b.who, b.model);
       applyControlIfIdle(dir);
       return json(res, 200, { ok: true });
     }
     if (req.method === 'POST' && action === 'role') {
       const b = await readBody(req), st = loadState(dir);
-      if (!st?.members.some(m => m.id === b.who)) return json(res, 400, { error: `참가자가 아닙니다: ${b.who}` });
-      if (st.mode === 'solo') return json(res, 400, { error: '맡은 일은 토론에서만 정합니다.' });
+      if (!st?.members.some(m => m.id === b.who)) return json(res, 400, { error: tt('err.notMember', { name: b.who }) });
+      if (st.mode === 'solo') return json(res, 400, { error: tt('err.dutyDebateOnly') });
       postControl(dir, 'role', b.who, null, { role: cleanRole(b.role) });
       applyControlIfIdle(dir);
       return json(res, 200, { ok: true });
@@ -478,14 +481,14 @@ async function handle(req, res) {
     if (req.method === 'POST' && action === 'summary') {
       const b = await readBody(req);
       const st = loadState(dir);
-      if (st.mode === 'solo') return json(res, 400, { error: '1:1 작업 방에는 정리할 결론이 없습니다.' });
-      if (lockHolder(dir) || hasTask(dir)) return json(res, 400, { error: '진행 중인 일이 끝난 뒤에 정리할 수 있습니다.' });
-      if (!docTarget(loadHistory(dir))) return json(res, 400, { error: '정리할 결론이 없습니다.' });
-      if (b.writer && !st.members.some(m => m.id === b.writer)) return json(res, 400, { error: `참가자가 아닙니다: ${b.writer}` });
+      if (st.mode === 'solo') return json(res, 400, { error: tt('err.soloNoConclusion') });
+      if (lockHolder(dir) || hasTask(dir)) return json(res, 400, { error: tt('err.busyForDoc') });
+      if (!docTarget(loadHistory(dir))) return json(res, 400, { error: tt('err.noConclusion') });
+      if (b.writer && !st.members.some(m => m.id === b.writer)) return json(res, 400, { error: tt('err.notMember', { name: b.writer }) });
       let dest = null;
       if (b.dest) { try { dest = checkCwd(b.dest); } catch (e) { return json(res, 400, { error: e.message }); } }
       else if (openOf(st)) { /* 원래 폴더에 저장한다 (debate.mjs) */ }
-      else if (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) return json(res, 400, { error: '작업 폴더 없이 한 토론이라 저장할 폴더를 골라야 합니다.' });
+      else if (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) return json(res, 400, { error: tt('err.docNeedsFolder') });
       postTask(dir, { op: 'doc', writer: b.writer || null, dest });
       ensureRunner(dirOf(id));
       return json(res, 200, { ok: true });
@@ -494,9 +497,9 @@ async function handle(req, res) {
     const docOf = ts => loadHistory(dir).find(e => e.kind === 'doc' && e.ts === Number(ts));
     if (req.method === 'GET' && action === 'doc') {
       const d = docOf(url.searchParams.get('ts'));
-      if (!d) return json(res, 404, { error: '문서가 없습니다.' });
+      if (!d) return json(res, 404, { error: tt('err.noDoc') });
       try { return json(res, 200, { name: d.name, path: tilde(d.path), text: readFileSync(d.path, 'utf8') }); }
-      catch { return json(res, 404, { error: `파일이 없습니다. 옮겼거나 지웠습니다: ${tilde(d.path)}` }); }
+      catch { return json(res, 404, { error: tt('err.fileGone', { path: tilde(d.path) }) }); }
     }
     // 이 문서로 작업: 정리한 참가자와 1:1 작업 방을 만들고 문서대로 하라고 보낸다.
     // 같은 폴더에서 토론했고 CLI가 세션을 가를 수 있으면(Claude) 토론 세션을 갈라서 이어 간다 → 문서에 없는 맥락까지 안고 작업한다.
@@ -504,13 +507,13 @@ async function handle(req, res) {
     if (req.method === 'POST' && action === 'work') {
       const b = await readBody(req);
       const d = docOf(b.ts);
-      if (!d) return json(res, 404, { error: '문서가 없습니다.' });
-      if (!existsSync(d.path)) return json(res, 400, { error: `파일이 없습니다. 옮겼거나 지웠습니다: ${tilde(d.path)}` });
+      if (!d) return json(res, 404, { error: tt('err.noDoc') });
+      if (!existsSync(d.path)) return json(res, 400, { error: tt('err.fileGone', { path: tilde(d.path) }) });
       const st = loadState(dir);
       const src = st.members.find(m => m.id === d.id);
       const cli = src?.cli ?? d.cli ?? d.id.replace(/-\d+$/, '');
-      if (!adapters[cli]) return json(res, 400, { error: `알 수 없는 참가자: ${cli}` });
-      const title = `${d.title} 작업`;
+      if (!adapters[cli]) return json(res, 400, { error: tt('err.unknownMemberNamed', { name: cli }) });
+      const title = tt('room.taskTitle', { title: d.title });
       const nid = newRoomId(title);
       try { createRoom(dirOf(nid), { title, with: src?.model ? `${cli}:${src.model}` : cli, mode: 'solo', cwd: d.cwd }); }
       catch (e) { return json(res, 400, { error: e.message }); }
@@ -519,7 +522,7 @@ async function handle(req, res) {
       ns.from = { room: id, doc: d.ts };
       if (inherit) Object.assign(ns.members[0], { sessionId: src.sessionId, fork: true });
       saveState(dirOf(nid), ns);
-      postToInbox(dirOf(nid), `${relative(d.cwd, d.path)} 대로 작업해줘.`);
+      postToInbox(dirOf(nid), tt('room.workPerDoc', { path: relative(d.cwd, d.path) }));
       ensureRunner(dirOf(nid));
       return json(res, 201, { id: nid, inherit });
     }
@@ -527,15 +530,15 @@ async function handle(req, res) {
     if (req.method === 'POST' && action === 'switch') {
       const b = await readBody(req);
       const name = b?.to === 'solo' ? '작업' : b?.to === 'debate' ? '토론' : null;
-      if (!name) return json(res, 400, { error: '전환할 방식(solo/debate)이 필요합니다.' });
+      if (!name) return json(res, 400, { error: tt('err.needSwitchMode') });
       const r = await roomCommand(dir, { name, args: String(b?.args ?? '') });
       if (r.send) { postToInbox(dir, r.send); ensureRunner(dir); return json(res, 200, { ok: true, text: r.text ?? null }); }
-      return json(res, 400, { error: r.text ?? '전환할 수 없습니다.' });
+      return json(res, 400, { error: r.text ?? tt('err.cannotSwitch') });
     }
     // 작업 브랜치 합치기·버리기 (Discord의 !머지 · !버리기와 같은 엔진 명령). 결과는 방 기록에도 남긴다
     if (req.method === 'POST' && (action === 'merge' || action === 'discard')) {
       const r = await roomCommand(dir, { name: action === 'merge' ? '머지' : '버리기', args: '' });
-      if (!r.closed && !r.done) return json(res, 400, { error: r.text ?? '할 수 없습니다.' });
+      if (!r.closed && !r.done) return json(res, 400, { error: r.text ?? tt('err.cannotDo') });
       const text = r.text.split('\n')[0].replace(/^(✅|🗑️)\s*/u, '');
       appendHistory(dir, loadHistory(dir), { kind: 'system', event: action, text });
       return json(res, 200, { ok: true, text });
