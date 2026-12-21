@@ -12,4 +12,6 @@
 | `opencode.png` | https://opencode.ai/brand 의 `opencode-avatar-light-1024.png` | https://opencode.ai/brand |
 | `cursor.png` | https://cursor.com/brand 의 `apple-touch-icon-light.png` | https://cursor.com/brand |
 
+`orca.png`는 AI가 아니라 대화를 여는 앱 Orca의 아이콘이다. https://github.com/stablyai/orca 의 `resources/icon.png`(MIT)를 128×128로 줄였고 흰 바탕은 넣지 않았다. 목록에서 Orca 채팅·터미널 앞에 쓴다.
+
 `chair.png`(의장)는 회사 로고가 아니라 duggle이 그린 그림이다.

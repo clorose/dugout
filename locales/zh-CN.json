@@ -473,6 +473,7 @@
   "tag.autoTitle": "2 天无回复已归档 · AI 再次回复后会重新出现",
   "src.orcaTerm": "Orca 终端",
   "src.orcaChat": "Orca 对话",
+  "src.chat": "对话",
   "src.terminal": "终端",
   "nav.unseenCount": "{n} 个未读对话",
   "srv.byChat": "由 {name} 对话启动",

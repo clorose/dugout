@@ -63,6 +63,17 @@ const tagDot = x => x.tag ? `<span class="tg ${x.tag}" role="img" aria-label="${
   : x.archived === 'auto' ? `<span class="tg auto" role="img" aria-label="${esc(tr('nav.kept'))}" title="${esc(tr('tag.autoTitle'))}"></span>` : '';
 const membersWord = r => (r.members ?? []).map(m => m.label).join(' · ');
 
+// 줄의 둘째 칸: 폴더 그림과 프로젝트 이름, 그다음 어디서 하는 대화인지(그 앱의 아이콘). Orca 아이콘은 공식 그림 그대로다 (discord/avatars/SOURCES.md)
+const WH_SVG = d => `<svg class="wi" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const WH = {
+  folder: WH_SVG('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.5h8.4A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/>'),
+  branch: WH_SVG('<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 4-4 4.5-7 5s-5 1.5-5 3"/>'),
+  term: WH_SVG('<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15H16"/>'),
+  duggle: () => `<img class="wi" src="${document.querySelector('link[rel="icon"]').href}" alt="duggle">`,
+  orca: () => `<img class="wi app" src="${apiUrl('/avatars/orca.png')}" alt="Orca">`,
+};
+const whItem = (icon, text, cls = '') => `<span class="w ${cls}">${icon}${text ? `<span>${esc(text)}</span>` : ''}</span>`;
+const whLine = (project, ...items) => `<div class="wh">${project && !inProject() ? whItem(WH.folder, project, 'pjn') : ''}${items.join('')}</div>`;
 const inProject = () => !!PROJECT && !searchQ; // 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
 function dashRow(r) {
   const tm = r.status === 'working' ? `${r.since ? dur(r.since) : tr('status.working')}` : ago(r.reply?.ts ?? r.mtime);
@@ -70,8 +81,8 @@ function dashRow(r) {
   const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
   const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button><span class="aerr" role="alert"></span></div>` : '';
   return `<div class="dr ${r.archived ? 'kept' : r.status} ${r.unseen ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), !['done', 'new'].includes(r.status), r.mode === 'solo' ? r.id : null)}
-    <div class="l0">${r.projectName && !inProject() ? `<span class="pjn">${esc(r.projectName)}</span>·` : ''}<span class="meta">${r.mode === 'solo' ? `${esc(tr('new.modeSolo'))} · ` : ''}${esc(membersWord(r))}</span>${st}<span class="tm">${tm}</span></div>
-    <div class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${esc(r.title)}</div>${line2}${acts}</div>`;
+    <div class="l0"><span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
+    ${whLine(r.projectName, whItem(WH.duggle(), `${r.mode === 'solo' ? `${tr('new.modeSolo')} · ` : ''}${membersWord(r)}`))}${line2}${acts}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
@@ -84,9 +95,16 @@ function sessionRow(x) {
   const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : tr('status.working')) : [inProject() && !stateOf(x)[0] ? tr('common.idle') : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
   return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${x.unseen ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || need, x.id)}
-    <div class="l0">${x.projectName && !inProject() ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${esc(whereOf(x))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
-    <div class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${esc(x.title ?? tr('common.untitled'))}</div>
+    <div class="l0"><span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${esc(x.title ?? tr('common.untitled'))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
+    ${whLine(x.projectName, whereItems(x))}
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
+}
+// 목록 줄에 넣을 것. 앱 아이콘이 있는 곳은 이름 대신 아이콘을 쓴다 (글로만 적는 곳은 whereOf)
+function whereItems(x) {
+  const app = x.source === 'peer' ? x.via : x.source, ro = x.canReply ? '' : ` · ${tr('common.readOnly')}`, far = ['peer', 'remote'].includes(x.source) ? x.host : '';
+  const kind = app === 'orca' ? tr(x.kind === 'terminal' ? 'src.terminal' : 'src.chat') : app === 'pty' ? tr('src.terminal') : app === 'tmux' ? 'tmux' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : far ? '' : x.where ?? 'Terminal';
+  const branch = x.branch && !['main', x.projectName].includes(x.branch) ? whItem(WH.branch, x.branch, 'br') : '';
+  return whItem(app === 'orca' ? WH.orca() : app === 'pty' ? WH.duggle() : WH.term, [far, kind].filter(Boolean).join(' · ') + ro) + branch;
 }
 const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'duggle' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : x.source === 'remote' || x.source === 'peer' ? x.host : tr('src.terminal')))].join(' · ');
 
@@ -115,8 +133,8 @@ async function loadArchive() {
 }
 const mb = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))}KB` : `${(n / 1e6).toFixed(1)}MB`;
 const archRow = x => `<div class="dr idle ${x.id === currentArch ? 'sel' : ''}" data-arch="${esc(x.id)}" role="link" tabindex="0">${face(['claude'])}
-    <div class="l0">${archProject ? '' : `<span class="pjn">${esc(x.project)}</span>·`}<span class="meta">${esc(tr('arch.msgCount', { n: x.n }))}</span><span class="tm">${x.last_at ? ago(x.last_at) : ''}</span></div>
-    <div class="tt">${esc(x.title ?? tr('common.untitled'))}</div></div>`;
+    <div class="l0"><span class="tt">${esc(x.title ?? tr('common.untitled'))}</span><span class="tm">${x.last_at ? ago(x.last_at) : ''}</span></div>
+    ${whLine(archProject ? '' : x.project, whItem('', tr('arch.msgCount', { n: x.n })))}</div>`;
 const archBar = () => `<div class="archbar"><div><span>${esc(ARCH.on ? tr('arch.on') : tr('arch.off'))}${ARCH.total ? ` · ${mb(ARCH.size)}` : ''}</span><button type="button" class="btn ghost sm" data-archset>${esc(ARCH.on || ARCH.total ? tr('arch.settings') : tr('arch.enable'))}</button></div>
     ${ARCH.error ? `<p class="err-text">${esc(ARCH.error)}</p>` : ''}
     ${ARCH.projects.length ? `<div class="pjs"><button type="button" data-archp="" aria-pressed="${!archProject}">${esc(tr('common.all'))}</button>${ARCH.projects.map(p => `<button type="button" data-archp="${esc(p.name)}" aria-pressed="${archProject === p.name}">${esc(p.name)} ${p.n}</button>`).join('')}</div>` : ''}
@@ -130,8 +148,8 @@ async function loadTrash() {
   if (FILTER === 'trash') renderDash(); else renderNav();
 }
 const trashRow = x => `<div class="dr idle" data-trash="${esc(x.id)}">${face((x.members ?? []).map(m => m.cli))}
-    <div class="l0">${x.projectName ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${esc(x.mode === 'solo' ? tr('new.modeSolo') : tr('new.modeDebate'))} · ${esc(tr('trash.daysLeft', { n: x.daysLeft }))}</span><span class="tm">${ago(x.deletedAt)}</span></div>
-    <div class="tt">${esc(x.title)}</div>
+    <div class="l0"><span class="tt">${esc(x.title)}</span><span class="tm">${ago(x.deletedAt)}</span></div>
+    ${whLine(x.projectName, whItem(WH.duggle(), `${x.mode === 'solo' ? tr('new.modeSolo') : tr('new.modeDebate')} · ${tr('trash.daysLeft', { n: x.daysLeft })}`))}
     <div class="acts"><button type="button" class="btn sm" data-tr-restore="${esc(x.id)}">${esc(tr('trash.restore'))}</button><button type="button" class="btn ghost sm danger" data-tr-del="${esc(x.id)}">${ICON.trash}${esc(tr('trash.deleteForever'))}</button><span class="aerr" role="alert"></span></div></div>`;
 const trashBar = () => `<div class="archbar"><div><span>${esc(tr('trash.notice'))}</span>${TRASH.items.length ? `<button type="button" class="btn ghost sm danger" data-tr-empty>${esc(tr('trash.emptyBtn'))}</button>` : ''}</div></div>`;
 const listOf = (d, k) => k === 'trash' ? TRASH.items : k === 'archive' ? ARCH.sessions : k === 'debates' ? DEBATES.rooms : k === 'agents' ? (d.sessions ?? []) : k === 'waiting' ? needOf(d) : k === 'kept' ? keptOf(d) : k.startsWith('tag-') ? byTime([...rooms(d), ...(d.sessions ?? [])].filter(x => `tag-${x.tag}` === k)) : k === 'working' ? [...d.working, ...(d.sessions ?? []).filter(x => x.status === 'working')] : d[k] ?? []; // 일하는 중 = 일하는 방 + 일하는 열린 세션

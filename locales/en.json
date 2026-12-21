@@ -473,6 +473,7 @@
   "tag.autoTitle": "Archived after 2 days without replies · comes back when the AI replies again",
   "src.orcaTerm": "Orca terminal",
   "src.orcaChat": "Orca chat",
+  "src.chat": "Chat",
   "src.terminal": "Terminal",
   "nav.unseenCount": "{n} unread chats",
   "srv.byChat": "started from the {name} chat",

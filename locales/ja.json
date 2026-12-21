@@ -473,6 +473,7 @@
   "tag.autoTitle": "2日間返信がなくアーカイブ済み · AIが新しく返信すると戻ります",
   "src.orcaTerm": "Orcaターミナル",
   "src.orcaChat": "Orcaチャット",
+  "src.chat": "チャット",
   "src.terminal": "ターミナル",
   "nav.unseenCount": "未読の会話{n}件",
   "srv.byChat": "{name} の会話から起動",
