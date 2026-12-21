@@ -642,17 +642,19 @@
   .fc { position:absolute; left:11px; top:13px; width:34px; height:34px; }
   .fc .av { width:34px; height:34px; min-width:34px; border-radius:8px; font-size:14px; }
   .fc.duo .av { position:absolute; width:24px; height:24px; min-width:24px; border-radius:6px; font-size:11px; }
-  /* 같은 AI 여러 세션 구분용 아이콘 4종 바리에이션 (상태 점 색에는 영향 없음) */
-  .av.v1 { filter:hue-rotate(-38deg) saturate(1.18); }
-  .av.v2 { filter:hue-rotate(42deg) saturate(1.2) brightness(1.04); }
-  .av.v3 { filter:hue-rotate(155deg) saturate(1.08); }
+  /* 아이콘은 각 회사의 진짜 로고라 색·모양을 바꾸지 않는다. 흰 바탕이 배경에 묻히지 않게 얇은 선만 두르고,
+     같은 AI 여러 세션은 테두리 색 4종으로 구분한다 (상태 점의 빨강·주황·초록은 쓰지 않는다) */
+  .av { box-shadow:0 0 0 1px var(--line-2); }
+  .av.v1 { box-shadow:0 0 0 2px #0ea5b7; }
+  .av.v2 { box-shadow:0 0 0 2px #8b5cf6; }
+  .av.v3 { box-shadow:0 0 0 2px #e255a1; }
   .pin-ic { display:inline-block; width:12px; height:12px; margin-right:4px; vertical-align:-1.5px; color:var(--accent); fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
-  .ctx .vars { display:flex; gap:6px; padding:4px 8px 6px; border-bottom:1px solid var(--line); margin-bottom:2px; }
+  .ctx .vars { display:flex; gap:8px; padding:4px 8px 6px; border-bottom:1px solid var(--line); margin-bottom:2px; }
   .ctx .vars button { padding:2px; border-radius:8px; width:auto; border:2px solid transparent; }
   .ctx .vars button[aria-pressed="true"] { border-color:var(--accent); }
   .ctx .vars .av { width:24px; height:24px; min-width:24px; border-radius:6px; font-size:11px; }
   .fc.duo .av:first-child { left:0; top:0; }
-  .fc.duo .av:nth-child(2) { right:0; bottom:0; box-shadow:0 0 0 2px var(--bg); }
+  .fc.duo .av:nth-child(2) { right:0; bottom:0; box-shadow:0 0 0 1px var(--line-2), 0 0 0 3px var(--bg); }
   .fc .dot { position:absolute; right:-4px; top:-4px; width:10px; height:10px; border-radius:50%; background:var(--muted); box-shadow:0 0 0 2px var(--bg); }
   .dr.waiting .fc .dot { background:var(--red); } .dr.merge .fc .dot { background:var(--accent); } .dr.working .fc .dot { background:var(--amber); }
   .kind { display:inline-block; margin-right:6px; padding:1px 6px; border-radius:5px; background:var(--sel); color:var(--accent); font-size:11.5px; line-height:1.5; font-weight:700; vertical-align:1px; }
@@ -923,7 +925,7 @@
   @media (max-width:720px) { #cmdForm .hint { display:none; } .howpick { margin-right:auto; } #cmdHow { height:40px; font-size:15px; } #cmdHowMenu button { min-height:44px; font-size:15px; } }
   .plan select.how { margin-right:6px; } .plan select.how.on { border-color:var(--accent); color:var(--accent); font-weight:600; }
   .job { margin:6px 0 4px; padding:10px 12px; border-radius:10px; background:var(--soft); font-size:14px; line-height:1.5; } .job.held { background:var(--amber-bg); } .job.failed { background:var(--red-bg); }
-  .job .jh { display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--tx-2); } .job .jh b, .job .jh span:not(.jt) { flex:none; } .job .jh b { color:var(--text); } .job .jt { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); } .job .jh .tm { margin-left:auto; color:var(--muted); white-space:nowrap; }
+  .job .jh { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; font-size:12.5px; color:var(--tx-2); } .job .jh b, .job .jh span:not(.jt) { flex:none; } .job .jh b { color:var(--text); } .job .jt { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); } .job .jh .tm { margin-left:auto; color:var(--muted); white-space:nowrap; }
   .job .jc { margin-top:2px; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
   .job p { margin:4px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; } .job .jr { margin-top:8px; padding-top:8px; border-top:1px solid var(--line); color:var(--tx-2); } .job .ja { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; } .job .ja:empty { display:none; }
   @media (max-width:720px) { .job .ja .btn { height:40px; padding:0 14px; } }

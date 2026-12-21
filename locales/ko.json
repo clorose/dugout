@@ -567,7 +567,7 @@
   "tag.remove": "{name} 태그 제거",
   "tag.renameAria": "{name} 태그 이름 (비우면 {name})",
   "tag.resetTo": "{name}(으)로 되돌리기",
-  "ctx.iconColor": "아이콘 색",
+  "ctx.iconColor": "아이콘 테두리 색",
   "ctx.iconN": "아이콘 {n}",
   "ctx.thisChat": "이 채팅",
   "nav.projRemoved": "{name}을 삭제했습니다",

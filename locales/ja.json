@@ -567,7 +567,7 @@
   "tag.remove": "{name} を外す",
   "tag.renameAria": "{name}タグの名前（空欄なら{name}）",
   "tag.resetTo": "{name} に戻す",
-  "ctx.iconColor": "アイコンの色",
+  "ctx.iconColor": "アイコンの枠の色",
   "ctx.iconN": "アイコン{n}",
   "ctx.thisChat": "このチャット",
   "nav.projRemoved": "{name} を削除しました",

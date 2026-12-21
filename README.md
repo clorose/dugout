@@ -97,7 +97,7 @@ Click **Briefing** in Huddle to have Claude Haiku summarize unread waiting repli
 
 - **Sidebar**: Needs Reply, Working, Open Sessions, Debates, Recent, Archived, History DB, Trash, Running Servers, Tags, Projects, Language (`Auto · ko · en · ja · zh-CN`), and Theme (`System · Light · Dark`).
 - **Projects**: Add folders with `+`, start chats per project via `+ New Chat`, and reorder with drag-and-drop or `Alt+↑/↓`. Removing a project only hides it from duggle without deleting files.
-- **Chat UX**: Pinned chats stay on top; drag-select any text to quote (`Add to chat`); view model picker, context ring, and cumulative token usage; distinguish multiple instances of the same AI via 4 icon color variants; switch between `Review in Debate` and `Switch to Task`.
+- **Chat UX**: Pinned chats stay on top; drag-select any text to quote (`Add to chat`); view model picker, context ring, and cumulative token usage; distinguish multiple instances of the same AI via 4 icon border colors; switch between `Review in Debate` and `Switch to Task`.
 - **Dev Servers**: Auto-detects running servers per repo, supports start/stop, log inspection, **Ask AI with this log**, and custom server labels (`package.json` `"duggle": { "servers": { "dev": "Admin" } }`).
 - **Tags & Archive**: Right-click (long-press on mobile) for 6 color tags or gray Archive. Unanswered chats older than 2 days auto-archive.
 
@@ -229,3 +229,7 @@ pnpm test:e2e    # Web UI E2E tests (Playwright)
 - Architecture & UI principles: [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - Release history: [`CHANGELOG.md`](CHANGELOG.md)
 - Adding or improving translations (`ko`, `en`, `ja`, `zh-CN`, or new languages): [`locales/README.md`](locales/README.md)
+
+## Trademarks
+
+Claude, Codex, OpenAI, Antigravity, GLM, Z.ai, OpenCode, and Cursor names and logos are trademarks of their respective owners. duggle uses them only to show which AI is which, and is not affiliated with or endorsed by these companies.

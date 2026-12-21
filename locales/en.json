@@ -567,7 +567,7 @@
   "tag.remove": "Remove {name}",
   "tag.renameAria": "{name} tag name (empty resets to {name})",
   "tag.resetTo": "Reset to {name}",
-  "ctx.iconColor": "Icon color",
+  "ctx.iconColor": "Icon border color",
   "ctx.iconN": "Icon {n}",
   "ctx.thisChat": "this chat",
   "nav.projRemoved": "Removed {name}",

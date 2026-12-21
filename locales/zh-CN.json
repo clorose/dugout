@@ -567,7 +567,7 @@
   "tag.remove": "移除 {name}",
   "tag.renameAria": "{name}标签名称（留空则为{name}）",
   "tag.resetTo": "恢复为{name}",
-  "ctx.iconColor": "图标颜色",
+  "ctx.iconColor": "图标边框颜色",
   "ctx.iconN": "图标 {n}",
   "ctx.thisChat": "此对话",
   "nav.projRemoved": "已删除 {name}",

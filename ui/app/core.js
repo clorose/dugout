@@ -54,7 +54,7 @@ const cliOf = id => memberOf(id)?.cli ?? String(id).replace(/-\d+$/, '');
 const colorOf = id => COLORS[id] ?? COLORS[cliOf(id)] ?? '#64748b';
 const initial = label => [...(label || '?')][0].toUpperCase();
 // 같은 CLI가 여럿이면 이름 끝 번호(Claude 2)를 아바타 귀퉁이에 붙인다
-// 그림은 Discord와 같은 공개용 그림(discord/avatars). 그림이 없는 참가자만 색 네모에 첫 글자
+// 그림은 Discord와 같은 공식 로고(discord/avatars, 출처는 SOURCES.md). 그림이 없는 참가자만 색 네모에 첫 글자
 const FACES = new Set(['agy', 'chair', 'claude', 'codex', 'cursor', 'glm', 'opencode']);
 const faceOf = id => FACES.has(id) ? id : FACES.has(cliOf(id)) ? cliOf(id) : null;
 // 세션·1:1 방별 아이콘 바리에이션(0~3): ID 해시로 자동 배정하고 우클릭에서 바꿀 수 있다

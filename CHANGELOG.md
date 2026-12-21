@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### 변경
+- **AI 아이콘을 진짜 로고로**: 직접 그린 그림 대신 Claude, Codex(OpenAI), Antigravity, GLM(Z.ai), OpenCode, Cursor의 공식 로고를 웹과 Discord에 씁니다. 같은 AI를 여러 개 띄웠을 때는 로고 색을 바꾸지 않고 테두리 색으로 구분합니다. README에 상표 안내를 넣었습니다.
+
 ### 추가
 - **AI CLI 설치·로그인 상태 점검 (`duggle doctor`, `GET /api/setup`)**: 설치 여부와 로그인 상태(`yes` · `no` · `unknown`), 설치·로그인 명령을 한 번에 확인하는 공통 엔진(`lib/setup.mjs`)과 터미널 명령 `duggle doctor`를 추가했습니다.
 

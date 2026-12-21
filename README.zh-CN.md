@@ -229,3 +229,7 @@ pnpm test:e2e    # Web UI E2E 测试 (Playwright)
 - 架构与 UI 设计原则：[`ARCHITECTURE.md`](ARCHITECTURE.md)
 - 更新日志：[`CHANGELOG.md`](CHANGELOG.md)
 - 多语言翻译（`ko`、`en`、`ja`、`zh-CN` 等）新增与改进 PR 指南：[`locales/README.md`](locales/README.md)
+
+## 商标
+
+Claude、Codex、OpenAI、Antigravity、GLM、Z.ai、OpenCode、Cursor 的名称和标志是其各自所有者的商标。duggle 仅用它们标明是哪个 AI，与这些公司没有关联，也未获得其认可。

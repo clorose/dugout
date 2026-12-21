@@ -108,7 +108,7 @@ async function hookFor(channel, cli) {
   if (!hooks.has(channel)) hooks.set(channel, await rest('GET', `/channels/${channel}/webhooks`));
   const list = hooks.get(channel), name = cli === 'chair' ? '의장' : adapters[cli]?.label ?? cli; // 웹훅을 찾는 이름이라 언어가 바뀌어도 그대로 둔다. 보이는 이름은 보낼 때 username으로 준다
   let h = list.find(h => h.application_id === app.id && h.token && h.name === name);
-  // ~/.dugout/.discord/avatars/<cli>.png가 있으면 그걸 쓴다 (저장소에 넣지 않을 그림, 예: 공식 로고). 없으면 저장소의 공개용 그림
+  // ~/.dugout/.discord/avatars/<cli>.png가 있으면 그걸 쓴다 (내가 고른 그림). 없으면 저장소의 공식 로고
   const local = join(HOME_DIR, 'avatars', `${cli}.png`);
   const png = existsSync(local) ? local : new URL(`./avatars/${cli}.png`, import.meta.url);
   const img = existsSync(png) ? readFileSync(png) : null, avatar = img && `data:image/png;base64,${img.toString('base64')}`;
