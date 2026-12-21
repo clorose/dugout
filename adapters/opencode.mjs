@@ -33,7 +33,7 @@ export function makeOpencode({ name, label, defaultModel, authMatch = null }) {
       parseLogin(code, out, err) {
         if (code !== 0) return 'unknown';
         const lines = stripAnsi(out).split('\n').map(l => l.trim()).filter(Boolean);
-        if (!lines.length || lines.every(l => /no\s+credentials|0\s+credentials|not\s+logged\s+in|^none$/i.test(l))) return 'no';
+        if (!lines.length || lines.every(l => /no\s+authenticated\s+integrations|no\s+credentials|\b0\s+credentials|not\s+logged\s+in|^none$/i.test(l))) return 'no';
         if (authMatch) return lines.some(l => authMatch.test(l)) ? 'yes' : 'no';
         if (lines.some(l => /\b(stored|oauth|api\s*key|env)\b/i.test(l))) return 'yes';
         return 'unknown';

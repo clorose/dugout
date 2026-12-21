@@ -49,7 +49,7 @@ const snapshot = (d = root, out = {}) => { for (const n of readdirSync(d).sort()
 const R = 'guard-room', S = 'pty:0a1b2c3d';
 const ROUTES = [
   ['GET', '/'], ['GET', '/avatars/claude.png'], ['GET', '/vendor/sortable.min.js'], ['GET', '/app.css'], ['GET', '/app/core.js'],
-  ['GET', '/api/adapters'], ['GET', '/api/changelog'],
+  ['GET', '/api/adapters'], ['GET', '/api/setup'], ['GET', '/api/changelog'],
   ['GET', '/api/i18n'], ['POST', '/api/i18n'],
   ['GET', '/api/trash'], ['DELETE', '/api/trash'], ['POST', '/api/trash/old-room/restore'], ['DELETE', '/api/trash/old-room'],
   ['GET', '/api/dashboard'],

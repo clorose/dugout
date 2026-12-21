@@ -114,6 +114,18 @@ test('로그인 안 됨: 각 CLI가 미로그인을 알리면 login: no, OpenCod
   assert.equal(m2.glm.login, 'no');
 });
 
+// 근거: OpenCode 2.4.1의 실제 `opencode auth list` 출력 (로그인이 없을 때, 코딩 플랜만 있을 때)
+test('OpenCode 실제 출력: 로그인이 없으면 no, GLM은 코딩 플랜이 있을 때만 yes', async () => {
+  const check = async out => {
+    const m = byId(await checkSetup({ env: { ...process.env, PATH: makeFakeBin({ opencode: { out, exit: 0 } }) } }));
+    return [m.opencode.login, m.glm.login];
+  };
+  assert.deepEqual(await check('No authenticated integrations\n'), ['no', 'no']);
+  assert.deepEqual(await check('Z.AI Coding Plan  API key                     stored\n'), ['yes', 'yes']);
+  // 일반 Z.AI 키만 있으면 OpenCode는 쓸 수 있지만 GLM(코딩 플랜)은 못 쓴다
+  assert.deepEqual(await check('Z.AI  API key                     stored\n'), ['yes', 'no']);
+});
+
 test('응답 없음 및 판별 불가: 멈춘 CLI는 제한 시간 뒤 unknown, 다른 CLI는 동시에 완료된다', async () => {
   const bin = makeFakeBin({
     claude: { out: JSON.stringify({ loggedIn: true }), exit: 0, sleep: 20 },
