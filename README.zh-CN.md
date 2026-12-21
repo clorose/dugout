@@ -6,10 +6,10 @@
 
 在一个界面中统一监控、回复并指挥多个项目的编程 AI（Claude Code、Codex、Antigravity、OpenCode 等）。
 
-- **集中看板（Huddle）**: 按项目一目了然地查看等待回复的对话、待合并的工作树、运行中的会话与本地开发服务。
-- **批量分发 & 自主监督**: 通过底部固定指令栏一次向多个项目发送指令，并支持 4 档监督模式（`关闭 · 审批 · 半自动 · 自动`）自动推进常规回复。
+- **集中看板（Huddle）**: 按项目一目了然地查看待回复对话、待合并工作树、运行中会话与本地开发服务。
+- **批量分发 & 自主监督**: 通过底部固定指令栏一次向多个项目派发指令，并支持 4 档监督模式（`关闭 · 审批 · 半自动 · 自动`）自动推进常规回复。
 - **多 AI 讨论 & 1:1 任务**: 支持带主席与角色分工的多 AI 讨论；1:1 编码任务在独立 git worktree 中安全修改，确认后再合并。
-- **随时随地访问**: 支持 Web UI（`localhost:4747`）、Tailscale 远程访问与个人 Discord 机器人。
+- **随时随地访问**: 支持本地 Web UI（`localhost:4747`）、Tailscale 远程访问、跨设备配对与个人 Discord 机器人。
 
 <img src="docs/screenshots/huddle.png" alt="集中看板界面" width="100%">
 
@@ -22,69 +22,194 @@ npm i -g duggle      # 安装 duggle、duggle-ui、duggle-discord 命令
 duggle               # 后台启动服务并打开 http://localhost:4747
 ```
 
-- 更新：`npm update -g duggle`
-- 查看前台日志：`duggle-ui`（后台日志位于 `~/.duggle/ui.log`）
-- 数据目录：`~/.duggle/`（若仅存在旧目录 `~/.dugout/` 会自动兼容，可用 `DUGGLE_ROOT=路径` 自定义）
-- 默认安全策略：无登录鉴权，因此默认仅绑定 `localhost`。远程访问请参见 [跨设备使用](#跨设备使用)。
+- **更新**：`npm update -g duggle`
+- **查看前台日志**：`duggle-ui`（后台日志写入 `~/.duggle/ui.log`）
+- **数据目录**：`~/.duggle/`（若仅存在旧目录 `~/.dugout/` 会自动兼容，可用 `DUGGLE_ROOT=<路径>` 自定义）
+- **默认安全策略**：无登录鉴权，因此默认仅绑定 `localhost`。远程访问请参见 [跨设备使用](#跨设备使用)。
 
-## 核心功能
+<details>
+<summary>可选集成工具与源码安装</summary>
 
-### 集中看板（`⌘K`）与批量分发
-- **左侧 — 项目状态**：按项目编号展示提问、待回复、待合并、运行中状态及开发服务端口，支持快速筛选与搜索。
-- **右侧 — 自主监督面板**：一键切换 `关闭 · 审批 · 半自动 · 自动` 模式，查看待审批草稿与处理记录（默认关闭，连续自主上限默认 3 次、可设 1–20 次，配置保存在 `~/.duggle/manager.json`）。
-- **底部 — 固定指令栏**：支持 `1/ 提交代码 3/ 运行测试` 批量向多项目派发指令；写在最前面的无编号指令由 Claude Haiku 自动识别目标项目。
+| 工具 | 提供的能力 |
+| --- | --- |
+| `tmux` | 查看并回复 tmux 窗格中运行的 AI 会话 |
+| Orca | 查看并回复 Orca 聊天与终端会话（可用 `DUGOUT_ORCA` 指定路径） |
+| Tailscale | 在手机或其他电脑上安全打开 Web UI |
+| Discord 机器人 | 在 Discord 发起讨论、派发任务并接收私信简报与提醒 |
+| `lsof` | 按仓库自动检测运行中的开发服务 |
+
+- Windows 请在 WSL 中运行。
+- `node-pty` 为 macOS 和 Linux（`x64`、`arm64`）提供预编译包；其他平台需要 C++ 构建工具（`build-essential`、`python3`）。
+
+```bash
+git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && pnpm add -g "link:$PWD"
+```
+
+</details>
+
+## Web UI
+
+### 集中看板（`⌘K`）
+
+默认首页。与常规三栏列表视图（侧边栏 · 列表 · 对话）不同，集中看板采用 **双栏布局 + 底部通栏固定指令栏**，聚焦项目状态与即时操作：
+
+- **左侧 — 项目状态**：按项目编号展示提问、待回复、待合并、运行中状态及开发服务端口，支持即时筛选与搜索。
+- **右侧 — 自主监督面板**：一键切换监督模式（`关闭 · 审批 · 半自动 · 自动`），查看待审批草稿与处理记录。
+- **底部 — 固定指令栏**：常驻页面底部，随时向任意项目发送指令。
+
+### 批量分发
+
+在底部指令栏输入带项目编号的指令，即可一次向多个项目派发任务：
+
+```text
+1/ 提交这次修复
+3/ 运行测试套件
+```
+
+- **编号拆分**：按行首或空格后的 `编号/`（支持单行 `1/ 提交 3/ 跑测试`）拆分目标，不会把 `2/3` 这类分数误判为项目编号。
+- **发送前确认**：发送前预览目标会话/房间；若无活跃任务则自动新建 git worktree 任务房间，若 AI 正忙则自动入队。
+- **自动路由**：写在最前面的无编号指令由 Claude Haiku 根据对话上下文自动匹配目标并展示理由，容易混淆的名称可保存为别名（`~/.duggle/aliases.json`）。
+- **快捷合并**：输入 `"merge"` 可直接合并已就绪的工作树。
+- **起草模型**：可选择 **按原文发送**，或选择监督模型（`Sonnet`、`Opus`、`Fable`、`Haiku`、`Codex`）结合仓库上下文润色回复。涉及提交、合并、推送、删除、部署、计费或权限变更的生成回复会始终拦截等待确认。
+
+### 自主监督（Autonomous Manager）
+
+可在集中看板右侧开启自动跟进。**默认关闭。**
+
+| 模式 | 行为 |
+| --- | --- |
+| **关闭** | 不进行任何自动调用 |
+| **审批** | 仅生成回复草稿，确认后才发送 |
+| **半自动** | 常规跟进自动发送，涉及决策或风险操作时请求审批 |
+| **自动** | 自主推进至任务完成（含提交与本地合并）；始终拦截推送、删除、部署、计费与敏感凭据 |
+
+无人工干预的连续自动轮次默认为 **3 次**（可设为 **1–20 次**），配置保存在 `~/.duggle/manager.json`（`0600`）。
+
+### 简报（Briefing）
+
+点击集中看板的 **简报**，由 Claude Haiku 将未读的待回复对话与讨论结论汇总为单行卡片并附可选回复草稿。点击草稿仅填入输入框而不会自动发送；不点击按钮不会调用 AI。
 
 ### 项目 · 对话 · 开发服务
 
 <img src="docs/screenshots/project.png" alt="项目界面" width="100%">
 
-- 侧边栏底部支持切换 **语言**（`自动 · 한국어 · English · 日本語 · 简体中文`）与 **主题**（`跟随系统 · 浅色 · 深色`）。
-- 支持对话置顶、划词引用（`引用到对话`）、模型切换、上下文占用环形图与累计 Token 统计、4 色 AI 图标区分，以及开发服务启停与日志一键交给 AI 分析。
+- **侧边栏**：待回复、运行中、打开的会话、讨论、最近、已归档、历史记录库、回收站、运行中服务、标签、项目、语言（`自动 · 한국어 · English · 日本語 · 简体中文`）与主题（`跟随系统 · 浅色 · 深色`）。
+- **项目管理**：点击 `+` 添加目录，通过 `+ 新建对话` 快速开启会话，支持拖拽或 `Alt+↑/↓` 排序；移除项目不会删除本地文件。
+- **对话体验**：支持置顶、划词引用（`引用到对话`）、模型选择、上下文占用环形图与累计 Token 统计、4 色 AI 图标区分同款 AI 多实例，以及 `转为讨论评审` / `切换为任务`。
+- **开发服务**：按仓库自动识别运行中服务，支持启停、日志查看、**用此日志问 AI**，以及在 `package.json` 中自定义服务别名（`"duggle": { "servers": { "dev": "管理后台" } }`）。
+- **标签与归档**：右键（移动端长按）可设置 6 色标签或归档；超过 2 天未回复的对话会自动归档。
 
-### 终端会话接入 & 消息队列
-- 用 `duggle claude` 代替 `claude` 启动（`codex`、`agy`、`opencode` 同理），终端照常使用的同时即可在 Web 端查看与回复（`Ctrl+]` 后台分离）。
-- 同时整合 tmux、Orca、macOS iTerm2/Terminal.app、SSH 远程主机与配对设备的会话。
-- AI 运行期间发送的消息会按分组编号排队，支持间隙发送、完成后发送或立即发送。
+<details>
+<summary>快捷键 · 图片粘贴 · 回收站 · 更新日志</summary>
 
-### 多 AI 讨论 & 1:1 任务
+- **快捷键**：`⌘K` 集中看板、`/` 搜索、`J` / `K` 上下移动、`Esc` 关闭。
+- **图片粘贴**：在输入框粘贴或拖入图片（`png`、`jpg`、`gif`、`webp`，最大 10 MB），会自动保存到 `~/.duggle/uploads/`。
+- **回收站**：右键 **删除** 会将频道移入回收站（`~/.duggle/.trash/`，30 天后自动清理），支持恢复与彻底删除。
+- **更新日志**：点击 `duggle` 旁的版本徽章即可在应用内查看 `CHANGELOG.md`。
+
+</details>
+
+## 终端会话接入 & 消息队列
+
+用 `duggle claude` 代替 `claude` 启动（`codex`、`agy`、`opencode` 同理），终端照常使用的同时即可在 Web 端查看与回复。
+
+```bash
+duggle claude --resume
+duggle run <命令>      # 包装任意 CLI 命令
+duggle ls              # 查看运行中的会话
+duggle attach [ID]     # 重新接入已分离的会话
+```
+
+按 `Ctrl+]` 分离后后台守护进程会继续保持会话运行（无活跃会话 10 分钟后自动退出）。
+
+| 会话来源 | Web 回复 | 前置条件 |
+| --- | --- | --- |
+| `duggle claude` / Web 终端会话 | 支持 | 无 |
+| tmux 窗格 | 支持 | `tmux` |
+| Orca 聊天与终端 | 支持 | Orca |
+| macOS iTerm2 / Terminal.app 中的 Claude Code | 支持（首次需允许自动化） | 无 |
+| 其他终端中的 Claude Code | 只读 | 无 |
+| SSH 远程主机上的 Claude Code | 只读 | `~/.duggle/hosts.json` |
+| 配对设备上的 duggle 会话 | 远端可回复时支持 | Tailscale、双端安装 duggle |
+
+- **监听（Watch）**：可让一个会话在另一个会话结束时自动接收其最终回复。
+- **队列**：AI 运行期间发送的消息会按分组编号（`1, 1, 2`）排队，支持 `间隙发送`、`完成后发送`、`立即发送`。
+
+## 多 AI 讨论
 
 <img src="docs/screenshots/debate.png" alt="讨论界面" width="100%">
 
+多个 AI 参与者轮流发言直至达成共识。讨论期间参与者对工作区仅有只读权限。
+
 ```bash
 duggle "会话存储选 Redis 还是 Memcached"
-duggle "鉴权方案设计评审" --cwd ~/code/my-app --chair claude:opus
-duggle "修复排序问题" --solo --cwd ~/code/my-app
+duggle "鉴权方案设计评审" --cwd ~/code/my-app --first codex
+duggle "主题" --with claude:opus,claude:sonnet,codex --max-rounds 4
+duggle "主题" --chair claude:opus --lang en
+duggle "主题" --style redteam --files src/pay.ts,src/refund.ts
+duggle --room <ID> "缓存失效策略怎么处理？"
 ```
 
-- **主席模式（Web 默认）**：主席负责点名发言、偏题提醒、结束判定与最终结论汇总（共识、依据、分歧与执行人）。
-- **讨论风格**：`普通讨论`、`红队演练`、`代码评审`、`头脑风暴`。结束后可一键生成文档（`docs/debate/`）并直接开启 1:1 工作树任务。
-- **1:1 任务**：在 git 仓库中自动创建独立 `task/<ID>` worktree 进行修改，合并前不改动原工作区。
+- **主席模式（Web 默认）**：主席负责点名发言、偏题提醒、结束判定与最终结论汇总（共识、依据、分歧与负责人）。
+- **投票模式**：无主席时，参与者通过 `{"proposal": "...", "vote": "..."}` 投票，全员同意后结束。
+- **讨论风格**：`普通讨论`、`红队演练`（1 名防守 vs 盲测攻击）、`代码评审`（1 名辩护 vs 盲测评审）、`头脑风暴`（发散后收敛）。可选复制文件工作区安全产出修改方案，点击 **采纳** 后才写回原目录。
+- **结论 → 文档 → 任务**：点击 **整理为文档** 生成 `docs/debate/<日期>-<标题>.md`，随后点击 **基于此文档开始任务** 直接开启 1:1 工作树任务。
 
-## 跨设备使用 & Discord
+## 1:1 任务
+
+与单个 AI 直接在仓库中协作修改代码（`新建频道 → 1:1 任务` 或 `duggle "..." --solo`）。
+
+- 在 git 仓库中会自动创建独立 `task/<room-id>` worktree（含未提交改动），点击 **合并** 前不会改动主工作区。
+
+## 历史记录库（可选）
+
+默认关闭。在侧边栏开启 **保存历史记录** 后，每分钟会将 Claude Code 的用户指令与 AI 回复增量归档至 `~/.duggle/archive.db`（SQLite，需 **Node 24+**）或 PostgreSQL（`pnpm add pg`），避免旧对话被清理。
+
+## 跨设备使用
+
+通过 [Tailscale](https://tailscale.com) 将端口 `4747` 私有开放给自己的其他设备：
 
 ```bash
-tailscale serve --bg 4747          # 通过 Tailscale 在手机或其他电脑安全访问
-duggle pair / duggle join <配对码>  # 跨设备互联 duggle 会话
-duggle-discord --setup             # 配置个人 Discord 机器人（支持 ! 命令与 / 菜单）
+tailscale serve --bg 4747
 ```
+
+- 仅允许 `localhost`、`127.0.0.1` 与 `*.ts.net` 主机访问（自定义主机通过 `DUGOUT_HOSTS` 配置）。无登录机制，切勿使用 `0.0.0.0` 或 `tailscale funnel` 公开暴露。
+- 跨设备配对两台 duggle 实例（仅在开启时监听 `4748` 端口）：
+
+```bash
+duggle pair                         # 托管会话的设备
+duggle join <配对码> --name win      # 查看端设备
+duggle peers                        # 查看已连接设备
+```
+
+## Discord
+
+在本地运行的个人 Discord 机器人（先执行 `duggle-discord --setup`，再运行 `duggle-discord`），仅响应你本人的消息。
+
+- 支持 `!debate`、`!redteam`、`!codereview`、`!ideas`、`!role`、`!start`、`!cancel`、`!participants`、`!invite`、`!kick`、`!order`、`!chair`、`!isolate`、`!unisolate`、`!folder`、`!task`、`!merge`、`!take`、`!discard`、`!stop`、`!briefing`、`!notify`、`!help`。
+- 所有命令均同步提供 `/` 斜杠菜单（简体中文 Discord 客户端会自动显示英文命令名与简体中文说明）。
+- 隔离参与者（`🔒`）运行在 `sandbox-exec`（macOS）或 `bwrap`（Linux/WSL）沙箱中，除 CLI 配置目录外屏蔽工作区与主目录访问。
 
 ## 支持的参与者
 
 | 名称 | 调用命令 | 说明 |
 | --- | --- | --- |
-| claude | `claude -p` | |
-| codex | `codex exec` | 讨论模式使用 read-only 沙箱 |
-| glm | `opencode run` | Z.ai 编程方案最新 GLM 模型 |
-| agy | `agy -p` | Antigravity（讨论使用 plan 模式） |
-| opencode | `opencode run` | OpenCode 默认模型 |
-| cursor | `cursor-agent -p` | 尚未实测调用 |
+| `claude` | `claude -p` | |
+| `codex` | `codex exec` | 讨论模式使用 read-only 沙箱 |
+| `glm` | `opencode run` | Z.ai 编程方案最新 GLM 模型 |
+| `agy` | `agy -p` | Antigravity（讨论使用 plan 模式） |
+| `opencode` | `opencode run` | OpenCode 默认模型 |
+| `cursor` | `cursor-agent -p` | 尚未实测调用 |
+
+新增参与者只需在 `adapters/<name>.mjs` 中实现 `async turn({ prompt, sessionId, cwd, model, timeoutMs, write })` 并注册到 `adapters/index.mjs`。
 
 ## 开发与翻译贡献
 
 ```bash
-pnpm test        # 单元测试
+pnpm test        # 单元测试（模拟 CLI 与 Discord）
 pnpm test:e2e    # Web UI E2E 测试 (Playwright)
 ```
 
-- 架构说明：`ARCHITECTURE.md` / 更新日志：`CHANGELOG.md`
-- 多语言翻译新增与改进 PR 指南：[`locales/README.md`](locales/README.md)
+- 架构与 UI 设计原则：[`ARCHITECTURE.md`](ARCHITECTURE.md)
+- 更新日志：[`CHANGELOG.md`](CHANGELOG.md)
+- 多语言翻译（`ko`、`en`、`ja`、`zh-CN` 等）新增与改进 PR 指南：[`locales/README.md`](locales/README.md)

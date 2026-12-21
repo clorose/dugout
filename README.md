@@ -7,9 +7,9 @@
 A unified workspace to monitor, reply to, and direct coding AI agents (Claude Code, Codex, Antigravity, OpenCode, etc.) across multiple projects from one screen.
 
 - **Huddle**: See every project's pending replies, merge-ready worktrees, active sessions, and running dev servers at a glance.
-- **Batch Dispatch & Autonomous Manager**: Send instructions to multiple projects at once from the fixed bottom bar, and optionally delegate follow-up replies via 4 manager modes (`Off · Approve · Semi-Auto · Auto`).
+- **Batch Dispatch & Autonomous Manager**: Send instructions to multiple projects at once from the fixed bottom bar, and optionally delegate routine follow-ups via 4 manager modes (`Off · Approve · Semi-Auto · Auto`).
 - **Multi-AI Debates & 1:1 Tasks**: Run structured debates with a Chair and roles, or isolate 1:1 coding tasks in git worktrees before merging safely.
-- **Access Anywhere**: Web UI (`localhost:4747`), Tailscale remote access, and a personal Discord bot.
+- **Access Anywhere**: Local Web UI (`localhost:4747`), Tailscale remote access, cross-device pairing, and a personal Discord bot.
 
 <img src="docs/screenshots/huddle.png" alt="Huddle screen" width="100%">
 
@@ -22,24 +22,24 @@ npm i -g duggle      # installs duggle, duggle-ui, duggle-discord
 duggle               # starts the background server and opens http://localhost:4747
 ```
 
-- Update: `npm update -g duggle`
-- Foreground logs: `duggle-ui` (background logs live at `~/.duggle/ui.log`)
-- Data directory: `~/.duggle/` (automatically reuses legacy `~/.dugout/` if present; override with `DUGGLE_ROOT=path`)
-- Security default: Because there is no login, the server binds only to `localhost`. For remote access, see [Use from Other Devices](#use-from-other-devices).
+- **Update**: `npm update -g duggle`
+- **Foreground logs**: `duggle-ui` (background logs are written to `~/.duggle/ui.log`)
+- **Data directory**: `~/.duggle/` (automatically reuses legacy `~/.dugout/` if present; override with `DUGGLE_ROOT=<path>`)
+- **Security default**: Because there is no login, the server binds only to `localhost`. For remote access, see [Use from Other Devices](#use-from-other-devices).
 
 <details>
 <summary>Optional integrations & installing from source</summary>
 
 | Tool | What it enables |
 | --- | --- |
-| tmux | View and reply to AI sessions running inside tmux panes |
+| `tmux` | View and reply to AI sessions running inside tmux panes |
 | Orca | View and reply to Orca chat & terminal sessions (override path with `DUGOUT_ORCA`) |
 | Tailscale | Safely open the web UI from your phone or another computer |
 | Discord bot | Start debates, assign tasks, and receive DM briefings/alerts in Discord |
 | `lsof` | Detect running dev servers per repository |
 
 - On Windows, run inside WSL.
-- `node-pty` ships prebuilt binaries for macOS and Linux (x64, arm64); other platforms require C++ build tools (`build-essential`, `python3`).
+- `node-pty` ships prebuilt binaries for macOS and Linux (`x64`, `arm64`); other platforms require C++ build tools (`build-essential`, `python3`).
 
 ```bash
 git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && pnpm add -g "link:$PWD"
@@ -51,9 +51,9 @@ git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && 
 
 ### Huddle (`⌘K`)
 
-The landing screen. Unlike standard list views (3 columns: sidebar · list · conversation), Huddle uses a **2-column layout + full-width fixed command bar** focused on project status and action:
+The landing screen. Unlike standard 3-column list views (sidebar · list · conversation), Huddle uses a **2-column layout + full-width fixed command bar** focused on project status and action:
 
-- **Left — Project Status**: Numbered projects showing questions, waiting replies, merge-ready worktrees, active runs, and server ports, with instant filter/search.
+- **Left — Project Status**: Numbered projects showing questions, waiting replies, merge-ready worktrees, active runs, and dev server ports, with instant filter/search.
 - **Right — Autonomous Manager**: One-click mode switch (`Off · Approve · Semi-Auto · Auto`), pending approval drafts, and collapsible activity logs.
 - **Bottom — Fixed Command Bar**: Always anchored at the bottom so you can dispatch instructions to any project immediately.
 
@@ -61,16 +61,16 @@ The landing screen. Unlike standard list views (3 columns: sidebar · list · co
 
 Type numbered instructions into the bottom bar to address multiple projects at once:
 
-```
+```text
 1/ commit the fix
 3/ run the test suite
 ```
 
-- Splits targets by `number/` at the start of a line or after whitespace (including inline `1/ commit 3/ run tests`). Fractions like `2/3` are never mistaken for project numbers.
-- Review target rooms/sessions before clicking **Send**. Messages route to the project's active session or open task room (opening a new git worktree task room if none exists, or queueing if busy).
-- Unnumbered instructions placed at the top are routed by Claude Haiku using conversation context, with reasons shown before sending. Ambiguous names can be saved as aliases (`~/.duggle/aliases.json`).
-- Saying `"merge"` merges a merge-ready worktree directly.
-- Choose **Send as written** or pick a manager model (`Sonnet`, `Opus`, `Fable`, `Haiku`, `Codex`) to draft/polish replies using repo context. Risky generated replies (commit, merge, push, delete, deploy, billing, permissions) are always held for confirmation.
+- **Number routing**: Splits targets by `number/` at the start of a line or after whitespace (including inline `1/ commit 3/ run tests`). Fractions like `2/3` are never mistaken for project numbers.
+- **Safe confirmation**: Review target rooms/sessions before clicking **Send**. Messages route to the project's active session or open task room (opening a new git worktree task room if none exists, or queueing if busy).
+- **Auto-routing**: Unnumbered instructions placed at the top are routed by Claude Haiku using conversation context, with reasons shown before sending. Ambiguous project names can be saved as aliases (`~/.duggle/aliases.json`).
+- **Quick merge**: Typing `"merge"` merges a merge-ready worktree directly.
+- **Drafting models**: Choose **Send as written** or pick a manager model (`Sonnet`, `Opus`, `Fable`, `Haiku`, `Codex`) to draft/polish replies using repo context. Risky generated replies (commit, merge, push, delete, deploy, billing, permissions) are always held for confirmation.
 
 ### Autonomous Manager
 
@@ -78,12 +78,12 @@ Enable automated follow-up in the right Huddle panel. **Off by default.**
 
 | Mode | Behavior |
 | --- | --- |
-| Off | No automatic calls |
-| Approve | Drafts replies only; waits for your approval before sending |
-| Semi-Auto | Sends routine follow-ups automatically; asks approval for decisions & risky actions |
-| Auto | Runs autonomously until done, including commits & local merges; always blocks push, delete, deploy, billing, and secrets |
+| **Off** | No automatic calls |
+| **Approve** | Drafts replies only; waits for your approval before sending |
+| **Semi-Auto** | Sends routine follow-ups automatically; asks approval for decisions & risky actions |
+| **Auto** | Runs autonomously until done, including commits & local merges; always blocks push, delete, deploy, billing, and secrets |
 
-Default consecutive auto-turn limit is 3 (configurable 1–20). Settings are stored in `~/.duggle/manager.json` (`0600`).
+The consecutive auto-turn limit defaults to **3** (configurable **1–20**). Settings are stored in `~/.duggle/manager.json` (`0600`).
 
 ### Briefing
 
@@ -93,25 +93,23 @@ Click **Briefing** in Huddle to have Claude Haiku summarize unread waiting repli
 
 <img src="docs/screenshots/project.png" alt="Project screen" width="100%">
 
-- **Sidebar**: Needs Reply, Working, Open Sessions, Debates, Recent, Archived, History DB, Trash, Running Servers, Tags, Projects, Language (`ko` · `en` · `ja` · `zh-CN`), and Theme (`System · Light · Dark`).
-- **Projects**: Add folders with `+`, start chats per project via `+ New Chat`, reorder with drag-and-drop or `Alt+↑/↓`. Removing a project only hides it from duggle without deleting files.
+- **Sidebar**: Needs Reply, Working, Open Sessions, Debates, Recent, Archived, History DB, Trash, Running Servers, Tags, Projects, Language (`Auto · ko · en · ja · zh-CN`), and Theme (`System · Light · Dark`).
+- **Projects**: Add folders with `+`, start chats per project via `+ New Chat`, and reorder with drag-and-drop or `Alt+↑/↓`. Removing a project only hides it from duggle without deleting files.
 - **Chat UX**: Pinned chats stay on top; drag-select any text to quote (`Add to chat`); view model picker, context ring, and cumulative token usage; distinguish multiple instances of the same AI via 4 icon color variants; switch between `Review in Debate` and `Switch to Task`.
-- **Dev Servers**: Auto-detects running servers per repo, supports start/stop, log inspection, `[Ask AI with this log]`, and custom server labels (`package.json` `"duggle": { "servers": { ... } }`).
+- **Dev Servers**: Auto-detects running servers per repo, supports start/stop, log inspection, **Ask AI with this log**, and custom server labels (`package.json` `"duggle": { "servers": { "dev": "Admin" } }`).
 - **Tags & Archive**: Right-click (long-press on mobile) for 6 color tags or gray Archive. Unanswered chats older than 2 days auto-archive.
 
 <details>
 <summary>Shortcuts, image paste, trash & release notes</summary>
 
-- Shortcuts: `⌘K` Huddle, `/` Search, `J` / `K` Navigate, `Esc` Close.
-- Paste or drag images (`png`, `jpg`, `gif`, `webp`, up to 10MB) into the composer to save under `~/.duggle/uploads/`.
-- Right-click **Delete** moves channels to Trash (`~/.duggle/.trash/`, auto-purged after 30 days) with restore and permanent delete.
-- Click the version badge next to `duggle` to open in-app Release Notes (`CHANGELOG.md`).
+- **Shortcuts**: `⌘K` Huddle, `/` Search, `J` / `K` Navigate, `Esc` Close.
+- **Image paste**: Paste or drag images (`png`, `jpg`, `gif`, `webp`, up to 10 MB) into the composer to save under `~/.duggle/uploads/`.
+- **Trash**: Right-click **Delete** moves channels to Trash (`~/.duggle/.trash/`, auto-purged after 30 days) with restore and permanent delete.
+- **Release notes**: Click the version badge next to `duggle` to open in-app Release Notes (`CHANGELOG.md`).
 
 </details>
 
 ## Terminal Sessions & Queue
-
-### Connect Terminal Sessions
 
 Run `duggle claude` instead of `claude` (same for `codex`, `agy`, `opencode`) to use your terminal normally while viewing and replying from the web UI.
 
@@ -122,20 +120,20 @@ duggle ls              # list running sessions
 duggle attach [ID]     # reattach to a detached session
 ```
 
-Detach with `Ctrl+]` while the background daemon keeps sessions alive.
+Detach with `Ctrl+]` while the background daemon keeps sessions alive (auto-exits after 10 minutes with no open sessions).
 
 | Source | Web Reply | Requirement |
 | --- | --- | --- |
 | `duggle claude` / Web Terminal Session | Yes | None |
-| tmux pane | Yes | tmux |
+| tmux pane | Yes | `tmux` |
 | Orca chat & terminal | Yes | Orca |
 | macOS iTerm2 / Terminal.app Claude Code | Yes (one-time Automation prompt) | None |
 | Other terminal Claude Code | Read-only | None |
 | SSH remote Claude Code | Read-only | `~/.duggle/hosts.json` |
 | Paired device duggle session | Yes (if replyable on remote) | Tailscale, duggle on both |
 
-- `[Watch]` lets one session automatically receive the final reply of another session when it finishes.
-- Messages sent while an AI is busy stack in the **Queue** with group numbers (`1, 1, 2`) and configurable delivery timing (`Between steps`, `When done`, `Send now`).
+- **Watch**: Lets one session automatically receive the final reply of another session when it finishes.
+- **Queue**: Messages sent while an AI is busy stack with group numbers (`1, 1, 2`) and configurable delivery timing (`Between steps`, `When done`, `Send now`).
 
 ## Debates
 
@@ -154,7 +152,7 @@ duggle --room <ID> "What about cache invalidation?"
 
 - **Chair Mode (web default)**: A dedicated Chair picks the next speaker, warns on off-topic loops, decides when to conclude, and summarizes agreements, rationale, disagreements, and next owner.
 - **Vote Mode**: Without a Chair, participants append `{"proposal": "...", "vote": "..."}` until unanimous agreement.
-- **Styles & Roles**: `Debate`, `Red Team` (1 defender vs blind attackers), `Code Review` (1 defender vs blind reviewers), `Ideas` (diverge then converge). Optional copied-file workspace lets AIs propose edits safely until you click **Take**.
+- **Styles & Roles**: `Debate`, `Red Team` (1 defender vs blind attackers), `Code Review` (1 defender vs blind reviewers), and `Ideas` (diverge then converge). Optional copied-file workspace lets AIs propose edits safely until you click **Take**.
 - **Conclusion → Doc → Task**: Click **Document** to write `docs/debate/<date>-<title>.md`, then **Work from this doc** to open a 1:1 worktree task room.
 
 ## 1:1 Tasks
@@ -165,7 +163,7 @@ Work with a single AI directly on your repository (`New Channel → 1:1 Task` or
 
 ## History DB (Optional)
 
-Off by default. Turn on **Save History** in the sidebar to archive Claude Code user prompts and AI replies into `~/.duggle/archive.db` (SQLite, **Node 24+**) or PostgreSQL (`pnpm add pg`) so old conversations survive Claude's retention cleanup.
+Off by default. Turn on **Save History** in the sidebar to archive Claude Code user prompts and AI replies into `~/.duggle/archive.db` (SQLite, **Node 24+**) or PostgreSQL (`pnpm add pg`) every minute so old conversations survive Claude's retention cleanup.
 
 ## Use from Other Devices
 
@@ -176,25 +174,32 @@ tailscale serve --bg 4747
 ```
 
 - Only `localhost`, `127.0.0.1`, and `*.ts.net` hosts are accepted (`DUGOUT_HOSTS` for custom hosts). Never expose with `0.0.0.0` or `tailscale funnel`.
-- Pair two duggle instances with `duggle pair` / `duggle join <code > --name win` to view and reply to sessions across machines.
+- Pair two duggle instances across machines (listens on port `4748` only when enabled):
+
+```bash
+duggle pair                         # on the machine hosting sessions
+duggle join <pair-code> --name win  # on the viewing machine
+duggle peers                        # check connected peers
+```
 
 ## Discord
 
-Run a personal Discord bot on your own machine (`duggle-discord --setup` then `duggle-discord`). Only responds to your messages.
+Run a personal Discord bot on your own machine (`duggle-discord --setup`, then `duggle-discord`). It only responds to your messages.
 
-- Supports `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!merge`, `!take`, `!discard`, `!stop`, `!briefing`, `!notify`, `!help` — all mirrored as `/` slash commands.
+- Supports `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!merge`, `!take`, `!discard`, `!stop`, `!briefing`, `!notify`, `!help`.
+- All commands are also available in the `/` slash menu (automatically localized to English command names outside Korean Discord clients, with Japanese and Simplified Chinese descriptions included).
 - Isolated participants (`🔒`) run inside `sandbox-exec` (macOS) or `bwrap` (Linux/WSL) with workspace and home blocked except CLI config directories.
 
 ## Participants
 
 | Name | Command | Notes |
 | --- | --- | --- |
-| claude | `claude -p` | |
-| codex | `codex exec` | Read-only sandbox for debates |
-| glm | `opencode run` | Latest GLM via Z.ai coding plan |
-| agy | `agy -p` | Antigravity, plan mode for debates |
-| opencode | `opencode run` | OpenCode default model |
-| cursor | `cursor-agent -p` | Unverified in live runs |
+| `claude` | `claude -p` | |
+| `codex` | `codex exec` | Read-only sandbox for debates |
+| `glm` | `opencode run` | Latest GLM via Z.ai coding plan |
+| `agy` | `agy -p` | Antigravity, plan mode for debates |
+| `opencode` | `opencode run` | OpenCode default model |
+| `cursor` | `cursor-agent -p` | Unverified in live runs |
 
 To add a participant, implement `async turn({ prompt, sessionId, cwd, model, timeoutMs, write })` in `adapters/<name>.mjs` and register it in `adapters/index.mjs`.
 
@@ -205,6 +210,6 @@ pnpm test        # Unit tests (mock CLI & mock Discord)
 pnpm test:e2e    # Web UI E2E tests (Playwright)
 ```
 
-- Architecture & UI principles: `ARCHITECTURE.md`
-- Release history: `CHANGELOG.md`
-- Adding or improving translations (`ko`, `en`, `ja`, `zh-CN`, or new languages): see [`locales/README.md`](locales/README.md)
+- Architecture & UI principles: [`ARCHITECTURE.md`](ARCHITECTURE.md)
+- Release history: [`CHANGELOG.md`](CHANGELOG.md)
+- Adding or improving translations (`ko`, `en`, `ja`, `zh-CN`, or new languages): [`locales/README.md`](locales/README.md)
