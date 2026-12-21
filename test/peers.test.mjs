@@ -308,7 +308,7 @@ test('그 기기에 닿지 않으면 붙지 않고 저장도 하지 않는다', 
   // [L2·EP·invalid] [L3·Neg]
   clean();
   const port = await freePort();
-  await assert.rejects(P.join(codeOf({ u: `http://127.0.0.1:${port}`, k: SECRET, n: 'win' })), /그 기기에 닿지 않습니다 \(http:\/\/127\.0\.0\.1:\d+\)/);
+  await assert.rejects(P.join(codeOf({ u: `http://127.0.0.1:${port}`, k: SECRET, n: 'win' })), /그 기기에 연결할 수 없습니다 \(http:\/\/127\.0\.0\.1:\d+\)/);
   assert.equal(existsSync(LIST), false);
 });
 
@@ -347,12 +347,12 @@ test('붙은 기기를 떼면 그 기기만 빠지고, 붙은 적 없는 이름�
   // [L1·EP] [L2·EP·invalid] README: 붙은 기기 떼기는 duggle unpair <이름>
   const list = [{ name: 'win', url: 'http://100.101.2.3:4748', secret: SECRET }, { name: 'mini', url: 'http://100.101.2.4:4748', secret: SECRET }];
   put(LIST, list);
-  assert.throws(() => P.unjoin('nobody'), /붙은 기기가 아닙니다: nobody/);
+  assert.throws(() => P.unjoin('nobody'), /연결된 기기가 아닙니다: nobody/);
   assert.deepEqual(saved(LIST), list, '거절하면 목록은 그대로다');
   P.unjoin('win');
   assert.deepEqual(saved(LIST), [list[1]]);
   assert.equal(mode(LIST), 0o600);
-  assert.throws(() => P.unjoin('win'), /붙은 기기가 아닙니다/, '두 번 떼지 못한다');
+  assert.throws(() => P.unjoin('win'), /연결된 기기가 아닙니다/, '두 번 떼지 못한다');
 });
 
 test('peers.json에서 이름·주소·비밀 값이 온전한 줄만 붙은 기기로 읽는다', () => {
@@ -380,7 +380,7 @@ test('붙은 기기의 세션 id가 아니면 어느 기기로도 풀지 않는�
   // [L3·Neg] 이 기기 세션 id나 붙지 않은 이름으로 다른 기기에 요청이 나가면 안 된다
   put(LIST, [{ name: 'win', url: 'http://100.101.2.3:4748', secret: SECRET }]);
   for (const id of ['pty:0a1b2c3d', 'tmux:%3', 'p:win', 'p:win:', 'p::pty:0a1b2c3d', 'p:mini:pty:0a1b2c3d', 'r:win:abc-1', 'P:win:pty:0a1b2c3d', '', undefined]) {
-    assert.throws(() => P.splitPeerId(id), /붙은 기기의 세션이 아닙니다/, String(id));
+    assert.throws(() => P.splitPeerId(id), /연결된 기기의 세션이 아닙니다/, String(id));
   }
 });
 
@@ -438,11 +438,11 @@ test('붙지 않은 기기나 이 기기의 세션 id로는 답장·키·끝내�
   const box = await fakePeer(t, () => [200, { ok: true }]);
   put(LIST, [{ name: 'win', url: box.url, secret: SECRET }]);
   for (const id of ['p:mini:pty:0a1b2c3d', 'pty:0a1b2c3d', 'r:win:abc-1']) {
-    await assert.rejects(P.peerSend(id, 'rm -rf 해 줘'), /붙은 기기의 세션이 아닙니다/, id);
-    await assert.rejects(P.peerKey(id, 'Enter'), /붙은 기기의 세션이 아닙니다/, id);
-    await assert.rejects(P.peerClose(id), /붙은 기기의 세션이 아닙니다/, id);
-    await assert.rejects(P.peerHistory(id, 'k', 0), /붙은 기기의 세션이 아닙니다/, id);
-    await assert.rejects(P.peerDetail(id), /붙은 기기의 세션이 아닙니다/, id);
+    await assert.rejects(P.peerSend(id, 'rm -rf 해 줘'), /연결된 기기의 세션이 아닙니다/, id);
+    await assert.rejects(P.peerKey(id, 'Enter'), /연결된 기기의 세션이 아닙니다/, id);
+    await assert.rejects(P.peerClose(id), /연결된 기기의 세션이 아닙니다/, id);
+    await assert.rejects(P.peerHistory(id, 'k', 0), /연결된 기기의 세션이 아닙니다/, id);
+    await assert.rejects(P.peerDetail(id), /연결된 기기의 세션이 아닙니다/, id);
   }
   assert.equal(box.got.length, 0);
 });
@@ -521,5 +521,5 @@ test('짝을 지으면 그쪽 세션을 보고 답장하고, 비밀 값이 틀�
 
   P.unjoin('far');
   assert.equal(P.loadPeers().length, 0);
-  assert.throws(() => P.splitPeerId('p:far:pty:abc'), /붙은 기기의 세션이 아닙니다/);
+  assert.throws(() => P.splitPeerId('p:far:pty:abc'), /연결된 기기의 세션이 아닙니다/);
 });

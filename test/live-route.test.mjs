@@ -309,15 +309,15 @@ T('iTerm2 안의 Claude에는 그 tty의 탭에 붙여 넣기와 Enter를 보낸
 T('터미널 앱 밖의 Claude 세션에는 보내지 않고 보기만 된다고 알린다', async () => {
   reset({ ttys: [`${ME} ttys995`], apps: 'iterm:/dev/ttys999\n' });
   ccSession('s-view', dir('blog'));
-  await assert.rejects(sendToSession('cc:s-view', '커밋해'), /이 세션은 보기만 됩니다/);
-  await assert.rejects(keyToSession('cc:s-view', 'Enter'), /이 세션은 보기만 됩니다/);
-  await assert.rejects(sendToSession('cc:닫힌-세션', '커밋해'), /이 세션은 보기만 됩니다/);
+  await assert.rejects(sendToSession('cc:s-view', '커밋해'), /읽기 전용 세션입니다/);
+  await assert.rejects(keyToSession('cc:s-view', 'Enter'), /읽기 전용 세션입니다/);
+  await assert.rejects(sendToSession('cc:닫힌-세션', '커밋해'), /읽기 전용 세션입니다/);
   assert.deepEqual(calls('osascript').filter(c => c.args.length > 1), [], '쓰는 스크립트는 한 번도 부르지 않는다');
   assert.deepEqual(calls('tmux').concat(calls('orca')), []);
 });
 T('다른 기기의 SSH 세션에는 보내지 않고 보기만 된다고 알린다', async () => {
   reset();
-  await assert.rejects(sendToSession('r:win:abc-123', '커밋해'), /이 세션은 보기만 됩니다/);
+  await assert.rejects(sendToSession('r:win:abc-123', '커밋해'), /읽기 전용 세션입니다/);
   assert.deepEqual(calls(), []);
 });
 
@@ -361,7 +361,7 @@ T('AI가 없는 tmux 칸은 끝내지 않는다', async () => {
 T('그냥 터미널의 Claude 세션은 끝내지 않고 그 터미널에서 끝내라고 알린다', async () => {
   reset({ ...inITerm });
   ccSession('s-close', dir('blog'));
-  await assert.rejects(closeSession('cc:s-close'), /그 터미널에서 끝내 주세요/);
+  await assert.rejects(closeSession('cc:s-close'), /터미널에서 직접 종료해 주세요/);
   assert.deepEqual(calls(), []);
 });
 

@@ -56,7 +56,7 @@ test('duggle pair는 Tailscale 주소와 포트 4748로 듣는 설정을 쓰고 
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /100\.101\.2\.3:4748에서 듣습니다/);
   assert.match(r.out, /이 코드는 비밀번호와 같습니다/);
-  assert.doesNotMatch(r.out, /시험용/);
+  assert.doesNotMatch(r.out, /테스트용/);
   const code = r.out.match(/duggle join (dugout1:[\w-]+)/)[1], c = saved(CONF);
   assert.deepEqual([c.on, c.bind, c.port], [true, '100.101.2.3', 4748]);
   assert.deepEqual([openCode(code).u, openCode(code).k], ['http://100.101.2.3:4748', c.secret]);
@@ -88,7 +88,7 @@ test('--bind와 --port로 들을 곳을, --address로 상대가 부를 주소를
   const r = await duggle(t, 'pair', '--bind', '127.0.0.1', '--address', '100.101.2.3', '--port', '5123');
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /127\.0\.0\.1:5123에서 듣습니다/);
-  assert.match(r.out, /시험용/);
+  assert.match(r.out, /테스트용/);
   const c = saved(CONF);
   assert.deepEqual([c.bind, c.address, c.port], ['127.0.0.1', '100.101.2.3', 5123]);
   assert.equal(openCode(r.out.match(/duggle join (dugout1:[\w-]+)/)[1]).u, 'http://100.101.2.3:5123');
@@ -110,7 +110,7 @@ test('duggle join <코드> --name 이름으로 붙고, 그 이름으로 저장�
   const box = await fakePeer(t);
   const r = await duggle(t, 'join', codeOf({ u: box.url, k: SECRET, n: 'box' }), '--name', 'win');
   assert.equal(r.code, 0, r.err);
-  assert.ok(r.out.startsWith(`붙었습니다: win (${box.url}, wsl).`), r.out);
+  assert.ok(r.out.startsWith(`연결했습니다: win (${box.url}, wsl).`), r.out);
   assert.deepEqual(saved(LIST), [{ name: 'win', url: box.url, secret: SECRET }]);
   assert.equal(mode(LIST), 0o600);
   assert.deepEqual(box.got, ['GET /peer/ping']);
@@ -145,7 +145,7 @@ test('그 기기에 닿지 않으면 duggle join은 확인할 것을 알리고 1
   const port = await freePort();
   const r = await duggle(t, 'join', codeOf({ u: `http://127.0.0.1:${port}`, k: SECRET, n: 'win' }));
   assert.equal(r.code, 1);
-  assert.match(r.err, /그 기기에 닿지 않습니다/);
+  assert.match(r.err, /그 기기에 연결할 수 없습니다/);
   assert.match(r.err, /duggle-ui가 켜져 있는지/);
   assert.equal(existsSync(LIST), false);
 });
@@ -172,7 +172,7 @@ test('duggle unpair는 듣기를 끄고, 그 뒤 duggle peers는 듣지 않는�
   const after = await duggle(t, 'peers');
   assert.equal(after.code, 0);
   assert.match(after.out, /이 기기: 듣지 않음/);
-  assert.match(after.out, /붙은 기기: 없음/);
+  assert.match(after.out, /연결된 기기: 없음/);
 });
 
 test('pair를 한 적 없는 기기에서 duggle unpair를 해도 설정 파일이 생기지 않는다', async t => {
@@ -188,10 +188,10 @@ test('duggle unpair <이름>은 그 기기만 떼고, 붙은 적 없는 이름�
   writeFileSync(LIST, JSON.stringify(list));
   const bad = await duggle(t, 'unpair', 'nobody');
   assert.equal(bad.code, 1);
-  assert.match(bad.err, /붙은 기기가 아닙니다: nobody/);
+  assert.match(bad.err, /연결된 기기가 아닙니다: nobody/);
   assert.deepEqual(saved(LIST), list);
   const r = await duggle(t, 'unpair', 'win');
-  assert.deepEqual([r.code, r.out], [0, '떼어 냈습니다: win']);
+  assert.deepEqual([r.code, r.out], [0, '연결을 끊었습니다: win']);
   assert.deepEqual(saved(LIST), [list[1]]);
   assert.equal(existsSync(CONF), false, '이름을 주면 이 기기의 듣기 설정은 건드리지 않는다');
 });
@@ -204,9 +204,9 @@ test('duggle peers는 붙은 기기마다 닿는지 보여 준다', async t => {
   assert.equal(r.code, 0);
   const lines = r.out.split('\n');
   assert.equal(lines[0], '이 기기: 듣지 않음 (duggle pair로 켭니다)');
-  assert.equal(lines[1], `붙은 기기: win  ${box.url}  닿음 (wsl)`);
-  assert.match(lines[2], /^붙은 기기: gone  http:\/\/127\.0\.0\.1:\d+  안 닿음: /);
-  assert.equal(lines[3], `붙은 기기: stale  ${box.url}  안 닿음: 짝 코드가 맞지 않습니다.`);
+  assert.equal(lines[1], `연결된 기기: win  ${box.url}  연결됨 (wsl)`);
+  assert.match(lines[2], /^연결된 기기: gone  http:\/\/127\.0\.0\.1:\d+  연결 안 됨: /);
+  assert.equal(lines[3], `연결된 기기: stale  ${box.url}  연결 안 됨: 짝 코드가 맞지 않습니다.`);
   assert.equal(lines.length, 4);
 });
 

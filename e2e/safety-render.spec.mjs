@@ -164,7 +164,7 @@ test('화면이 새로 바뀌면: 쓰던 글이 없으면 새로고침해 보던
   await page.evaluate(() => { window.__alive = true; });
   ver = 'e2e-새-화면-1';
   await refreshNow(page);
-  await expect(page.locator('#uiNew')).toContainText('화면이 새로 바뀌었습니다');
+  await expect(page.locator('#uiNew')).toContainText('새 버전이 있습니다.');
   expect(await page.evaluate(() => window.__alive)).toBe(true);
   await expect(page.locator('#input')).toHaveValue('아직 보내지 않은 글');
   await refreshNow(page);

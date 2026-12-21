@@ -1,4 +1,4 @@
-// 열린 세션(터미널에서 켠 AI): 대화 보기, 답장, 기다리는 말, 보기 전용, 세션 끝내기.
+// 열린 세션(터미널에서 켠 AI): 대화 보기, 답장, 기다리는 말, 읽기 전용, 세션 끝내기.
 // 세션은 지어낸 것이다: 가짜 tmux(e2e/_server.mjs)의 칸 + 임시 폴더의 Claude Code 기록 + 테스트가 띄운 더미 프로세스. 사용자의 tmux·~/.claude에는 닿지 않는다.
 import { test, expect } from '@playwright/test';
 import { launch, gotoApp, refreshNow, ago } from './_server.mjs';
@@ -97,7 +97,7 @@ test('답장: 쉬는 세션에는 그 tmux 칸에 붙여 넣고 Enter를 보낸�
   expect(tmuxOps('%1')).toEqual([]);
   await page.locator('#agentIn').press('Enter');
 
-  await expect(page.locator('#agentHint')).toHaveText('보냈습니다. 그 창에 들어갔습니다.');
+  await expect(page.locator('#agentHint')).toHaveText('전송 완료.');
   await expect(page.locator('#agentIn')).toHaveValue('');
   // 화면 글자: README는 "○○가 답하는 중…"
   await expect(page.locator('#agentBody .replying')).toHaveText('Claude가 답하는 중…');
@@ -157,14 +157,14 @@ test('보기만 되는 세션: 답장 칸이 잠기고 이유를 알려 주며, 
   await openSession(page, S.view);
   await expect(page.locator('#agentBody .turn:not(.mine) .text').last()).toHaveText('의존성은 모두 최신입니다.'); // 마지막 답은 보인다
   await expect(page.locator('#agentIn')).toBeDisabled();
-  await expect(page.locator('#agentIn')).toHaveAttribute('placeholder', '보기만 됩니다');
-  await expect(page.locator('#agentHint')).toContainText('보기만 되는 세션입니다.');
+  await expect(page.locator('#agentIn')).toHaveAttribute('placeholder', '읽기 전용');
+  await expect(page.locator('#agentHint')).toContainText('읽기 전용 세션입니다.');
   await expect(page.locator('#agentActs [data-close]')).toHaveCount(0);
   await expect(page.locator('#agentKeys')).toBeHidden();
   // 화면을 거치지 않고 보내도 거절한다
   const r = await page.request.post(`${app.url}/api/sessions/${encodeURIComponent(`cc:${S.view.id}`)}/message`, { data: { text: '몰래 보내기' } });
   expect(r.ok()).toBe(false);
-  expect((await r.json()).error).toContain('보기만 됩니다');
+  expect((await r.json()).error).toContain('읽기 전용 세션입니다');
   expect(app.calls('tmux').filter(c => c.op === 'paste' && c.text === '몰래 보내기')).toEqual([]);
   expect(app.calls('osascript')).toEqual([]); // 터미널 앱을 건드리지 않았다
 });

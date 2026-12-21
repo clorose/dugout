@@ -958,7 +958,7 @@
   <div id="navSay" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
   <div class="side-foot">
     <select id="langSel" class="lang-sel" aria-label="언어" data-i18n-aria="lang.label">
-      <option value="auto" data-i18n="lang.auto">자동 (Auto)</option>
+      <option value="auto" data-i18n="lang.auto">자동</option>
       <option value="ko">한국어</option>
       <option value="en">English</option>
       <option value="ja">日本語</option>
@@ -987,17 +987,17 @@
     <header>
       <button class="icon-btn" id="hqBack" aria-label="메뉴로" data-i18n-aria="nav.backToMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
       <h2 data-i18n="hq.title">허들</h2><span id="hqSum"></span>
-      <button type="button" class="btn ghost sm" id="hqBrief" title="안 본 답을 Claude Haiku가 읽고 한 줄로 정리합니다. 바뀐 답만 새로 읽습니다" data-i18n-title="hq.briefTitle" data-i18n="hq.brief">브리핑</button>
+      <button type="button" class="btn ghost sm" id="hqBrief" title="읽지 않은 답을 Claude Haiku가 읽고 한 줄로 요약합니다." data-i18n-title="hq.briefTitle" data-i18n="hq.brief">브리핑</button>
     </header>
     <div id="hqBody">
       <div id="hqMain">
         <div class="hq-tools">
-          <div class="hq-seg" id="hqFilter" role="group" aria-label="프로젝트 거르기" data-i18n-aria="hq.filterAria">
+          <div class="hq-seg" id="hqFilter" role="group" aria-label="프로젝트 필터" data-i18n-aria="hq.filterAria">
             <button type="button" data-hf="all" class="on" data-i18n="hq.filterAll">전체</button>
-            <button type="button" data-hf="need" data-i18n="hq.filterNeed">손댈 것</button>
+            <button type="button" data-hf="need" data-i18n="hq.filterNeed">확인 필요</button>
             <button type="button" data-hf="working" data-i18n="hq.filterWorking">일하는 중</button>
           </div>
-          <input id="hqQ" type="search" placeholder="번호, 프로젝트, 대화 찾기" data-i18n-placeholder="hq.searchPlaceholder" autocomplete="off" spellcheck="false">
+          <input id="hqQ" type="search" placeholder="번호, 프로젝트, 대화 검색" data-i18n-placeholder="hq.searchPlaceholder" autocomplete="off" spellcheck="false">
         </div>
         <div id="hqRows"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div>
       </div>
@@ -1034,16 +1034,16 @@
       <div id="cmdPlan" aria-live="polite"></div>
       <div class="composer"><textarea id="cmdIn" rows="2" placeholder="예: 1/ 커밋해 3/ 테스트 돌려 · 번호는 위 목록 번호, 번호 없는 지시는 맨 위에" data-i18n-placeholder="hq.cmdPlaceholder" aria-label="번호로 여러 프로젝트에 한 번에 지시" data-i18n-aria="hq.cmdAria" aria-describedby="cmdHelp"></textarea>
       <div id="cmdHelp" hidden>
-        <b data-i18n="hq.cmdHelp">쓰는 법</b>
+        <b data-i18n="hq.cmdHelp">사용법</b>
         <dl>
           <dt><code data-i18n="hq.help1Code">1/ 커밋해</code></dt><dd data-i18n-html="hq.help1">위 목록 1번 프로젝트의 대화로 보냅니다. <code>1/ 커밋해 3/ 테스트 돌려</code>처럼 여러 개를 한 번에 써도 됩니다. <code>1, 3/ 보고해</code>는 두 곳에 같은 말을 보냅니다.</dd>
           <dt data-i18n="hq.help2Title">줄 바꿈</dt><dd data-i18n="hq.help2">번호 뒤의 말은 줄이 바뀌어도 다음 번호가 나올 때까지 전부 그 번호로 갑니다.</dd>
-          <dt data-i18n="hq.help3Title">번호 없는 지시</dt><dd data-i18n-html="hq.help3"><b>맨 위에</b> 씁니다. AI가 목록의 대화를 읽고 받을 곳을 골라 두면, 보내기 전에 "여기 맞아?"로 확인합니다. 번호 밑에 쓰면 앞 번호에 붙습니다.</dd>
+          <dt data-i18n="hq.help3Title">번호 없는 지시</dt><dd data-i18n-html="hq.help3"><b>맨 위에</b> 씁니다. AI가 목록의 대화를 읽고 받을 곳을 고르면, 보내기 전에 맞는지 확인할 수 있습니다. 번호 밑에 쓰면 앞 번호에 붙습니다.</dd>
           <dt data-i18n="hq.help4Title">이름으로 부르기</dt><dd data-i18n-html="hq.help4"><code>1/ wizord는 커밋해</code>처럼 번호 뒤에 프로젝트 이름을 쓰면 번호 대신 그 프로젝트로 갑니다.</dd>
           <dt data-i18n="hq.help5Title">확인</dt><dd data-i18n="hq.help5">[나누기]를 누르면 어디로 갈지 먼저 보여 줍니다. 받을 곳을 바꾸거나 빼고 보낼 수 있습니다.</dd>
         </dl>
       </div>
-      <div class="bar"><button type="button" class="qhelp" id="cmdHelpBtn" aria-controls="cmdHelp" aria-expanded="false" aria-label="쓰는 법" title="쓰는 법" data-i18n-title="hq.cmdHelp" data-i18n-aria="hq.cmdHelp">?</button><span class="hint" id="cmdHint"></span><div class="howpick"><button type="button" id="cmdHow" aria-haspopup="menu" aria-expanded="false" aria-controls="cmdHowMenu"></button><div id="cmdHowMenu" role="menu" aria-label="보내는 방법" data-i18n-aria="hq.howAria" popover="manual"></div></div><button type="submit" class="btn sm" id="cmdGo" data-i18n="hq.cmdSplit" disabled>나누기</button></div></div>
+      <div class="bar"><button type="button" class="qhelp" id="cmdHelpBtn" aria-controls="cmdHelp" aria-expanded="false" aria-label="사용법" title="사용법" data-i18n-title="hq.cmdHelp" data-i18n-aria="hq.cmdHelp">?</button><span class="hint" id="cmdHint"></span><div class="howpick"><button type="button" id="cmdHow" aria-haspopup="menu" aria-expanded="false" aria-controls="cmdHowMenu"></button><div id="cmdHowMenu" role="menu" aria-label="보내는 방법" data-i18n-aria="hq.howAria" popover="manual"></div></div><button type="submit" class="btn sm" id="cmdGo" data-i18n="hq.cmdSplit" disabled>나누기</button></div></div>
     </form>
   </section>
 
@@ -1062,7 +1062,7 @@
       <div class="composer">
         <div class="qbar" id="agentQuote" hidden></div>
         <textarea id="agentIn" rows="2" placeholder="답장 · Enter로 보내기" data-i18n-placeholder="common.replyPlaceholder"></textarea>
-        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기" data-i18n-title="common.expand" data-i18n-aria="common.expand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><select id="agentModel" class="mdl-sel" aria-label="모델 선택" data-i18n-aria="common.pickModel" hidden></select><span id="agentCtx" class="ctx-ring" hidden></span><span class="hint" id="agentHint"></span><span class="keys" id="agentKeys" hidden><button type="button" class="btn ghost sm" data-key="Up" aria-label="위" data-i18n-aria="keys.up">↑</button><button type="button" class="btn ghost sm" data-key="Down" aria-label="아래" data-i18n-aria="keys.down">↓</button><button type="button" class="btn ghost sm" data-key="Enter">Enter</button><button type="button" class="btn ghost sm" data-key="Escape">Esc</button></span><button type="button" class="btn sm" id="agentSend" data-i18n="common.send" disabled>보내기</button></div>
+        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 보기" title="크게 보기" data-i18n-title="common.expand" data-i18n-aria="common.expand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><select id="agentModel" class="mdl-sel" aria-label="모델 선택" data-i18n-aria="common.pickModel" hidden></select><span id="agentCtx" class="ctx-ring" hidden></span><span class="hint" id="agentHint"></span><span class="keys" id="agentKeys" hidden><button type="button" class="btn ghost sm" data-key="Up" aria-label="위" data-i18n-aria="keys.up">↑</button><button type="button" class="btn ghost sm" data-key="Down" aria-label="아래" data-i18n-aria="keys.down">↓</button><button type="button" class="btn ghost sm" data-key="Enter">Enter</button><button type="button" class="btn ghost sm" data-key="Escape">Esc</button></span><button type="button" class="btn sm" id="agentSend" data-i18n="common.send" disabled>보내기</button></div>
       </div>
       <div id="agentErr" role="alert"></div>
     </footer>
@@ -1082,7 +1082,7 @@
       <div class="composer" id="srvForm" hidden>
         <div class="bar to"><label class="hint" for="srvTo" data-i18n="srv.to">받을 AI 대화</label><select id="srvTo"></select><button type="button" class="icon-btn" id="srvAskX" aria-label="닫기" data-i18n-aria="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <textarea id="srvIn" rows="2" placeholder="예: 이 오류 고쳐 줘" data-i18n-placeholder="srv.placeholder"></textarea>
-        <div class="bar"><label class="hint" id="srvWithBox"><input type="checkbox" id="srvWith" checked> <span data-i18n="srv.attachLog">로그 끝부분 붙이기</span></label><button type="button" class="btn sm" id="srvSend" data-i18n="common.send">보내기</button></div>
+        <div class="bar"><label class="hint" id="srvWithBox"><input type="checkbox" id="srvWith" checked> <span data-i18n="srv.attachLog">로그 끝부분 첨부</span></label><button type="button" class="btn sm" id="srvSend" data-i18n="common.send">보내기</button></div>
       </div>
       <div id="srvErr" role="alert"></div>
     </footer>
@@ -1111,7 +1111,7 @@
         <div id="rolePlan" hidden></div>
         <datalist id="roleNames"></datalist>
         <div class="adv" id="adv" hidden>
-          <div class="r"><span data-i18n="new.name">이름</span><input class="nameIn" name="title" placeholder="비우면 메시지 앞부분" data-i18n-placeholder="new.namePlaceholder" autocomplete="off"></div>
+          <div class="r"><span data-i18n="new.name">이름</span><input class="nameIn" name="title" placeholder="비우면 메시지 앞부분을 씁니다" data-i18n-placeholder="new.namePlaceholder" autocomplete="off"></div>
           <div class="r debate-only"><span data-i18n="new.lang">토론 언어</span><div class="seg"><label><input type="radio" name="lang" value="" checked><span data-i18n="new.langUser">사용자 언어</span></label><label><input type="radio" name="lang" value="en"><span data-i18n="new.langEn">영어</span></label><label><input type="radio" name="lang" value="compact"><span data-i18n="new.langCompact">압축</span></label></div></div>
           <div class="r debate-only"><span data-i18n="new.maxRounds">메시지당 최대 라운드</span><input class="num" name="maxRounds" type="number" value="6" min="1"></div>
         </div>
@@ -1140,7 +1140,7 @@
       <div class="composer">
         <div class="qbar" id="roomQuote" hidden></div>
         <textarea id="input" rows="1" placeholder="메시지 보내기" data-i18n-placeholder="chat.inputPlaceholder" disabled></textarea>
-        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 쓰기" title="크게 쓰기" data-i18n-title="common.expand" data-i18n-aria="common.expand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><select id="roomModel" class="mdl-sel" aria-label="Model" hidden></select><span id="roomCtx" class="ctx-ring" hidden></span><button id="send" disabled aria-label="보내기" data-i18n-aria="common.send"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div>
+        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 보기" title="크게 보기" data-i18n-title="common.expand" data-i18n-aria="common.expand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><select id="roomModel" class="mdl-sel" aria-label="Model" hidden></select><span id="roomCtx" class="ctx-ring" hidden></span><button id="send" disabled aria-label="보내기" data-i18n-aria="common.send"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div>
       </div>
       <div id="typing"></div>
     </footer>
@@ -1174,7 +1174,7 @@
 <dialog id="cwdDlg">
   <div id="cwdWrap">
     <div class="fhead"><b data-i18n="cwd.title">작업 폴더</b><button type="button" id="cwdClose" data-i18n="common.close">닫기</button></div>
-    <div class="fbar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="cwdQ" autocomplete="off" spellcheck="false" placeholder="폴더 이름으로 거르기" data-i18n-placeholder="cwd.searchPlaceholder"><button type="button" class="tidy" id="tidyBtn" data-i18n="common.tidy">정리</button></div>
+    <div class="fbar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="cwdQ" autocomplete="off" spellcheck="false" placeholder="폴더 이름 검색" data-i18n-placeholder="cwd.searchPlaceholder"><button type="button" class="tidy" id="tidyBtn" data-i18n="common.tidy">정리</button></div>
     <div class="fbody"><div class="froots" id="fRoots"></div><div class="flist" id="fList"></div><div class="az" id="fAz"></div></div>
     <div class="ffoot" id="fFoot"></div>
   </div>
@@ -1993,7 +1993,7 @@ const talkWord = t => t.status === 'blocked' ? [tr('status.blocked'), 'waiting',
 // 감독이 맡은 일: 보는 중 → 보냄(보고) | 보류(사용자가 정함) | 못 함
 const WHO = { sonnet: 'Sonnet', opus: 'Opus', fable: 'Fable', haiku: 'Haiku', codex: 'Codex' };
 const whoGa = k => WHO[k] + (I18N.locale !== 'ko' ? '' : ['sonnet', 'fable'].includes(k) ? '이' : '가'); // 한국어일 때만 조사를 붙인다
-// 입력칸 아래에서 고른 것: '' = 쓴 말 그대로(AI 안 씀), 모델 = 그 AI가 판단해서. 처음은 그대로
+// 입력칸 아래에서 고른 것: '' = 원문 그대로(AI 안 씀), 모델 = 그 AI가 판단해서. 처음은 그대로
 let HOW = ''; try { const v = localStorage.getItem('dugout:how'); if (WHO[v]) HOW = v; } catch {}
 const JOBERR = new Map(); // 누른 버튼의 오류
 // 감독이 쓴 모델·시간·토큰: "sonnet 5.5 · 12초 · 입력 8.1천 · 출력 320"
@@ -2218,7 +2218,7 @@ function renderHow() {
   const item = (k, t) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${HOW === k}" data-how="${k}">${howFace(k)}${esc(t)}<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>`;
   $('#cmdHow').innerHTML = `${howFace(HOW)}<span>${esc(HOW ? WHO[HOW] : tr('hq.cmdAsIs'))}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>`;
   $('#cmdHowMenu').innerHTML = `${item('', tr('hq.cmdAsIsFull'))}<div class="g" role="presentation">${esc(tr('hq.cmdAiGroup'))}</div>${Object.entries(WHO).map(([k, v]) => item(k, v)).join('')}`;
-  $('#cmdHint').textContent = HOW ? `${tr('hq.cmdHintAi', { name: WHO[HOW] ?? HOW })}${HOW === 'codex' ? tr('hq.cmdHintCodex') : ''}` : tr('hq.cmdHintAsIs');
+  $('#cmdHint').textContent = HOW ? `${tr('hq.cmdHintAi', { name: whoGa(HOW) })}${HOW === 'codex' ? tr('hq.cmdHintCodex') : ''}` : tr('hq.cmdHintAsIs');
 }
 // 기본 선택창은 고른 항목을 버튼에 맞춰 열어서 아래 항목이 화면 밖으로 밀린다. 그래서 늘 버튼 위로 여는 메뉴를 쓴다
 // 입력칸 영역은 넘치는 것을 자르므로 popover로 맨 위 층에 띄우고 버튼 위에 맞춘다
@@ -2925,7 +2925,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeProfile
 // 채널 메뉴: 우클릭, 폰에서는 길게 누르기
 let ctxMenu = null, longPressed = false, pressTimer = null;
 function closeCtx() { ctxMenu?.remove(); ctxMenu = null; }
-// 우클릭(폰은 길게 누르기) 메뉴: 색 태그 일곱 개(같은 색을 다시 누르면 뗀다), 저절로 보관된 것은 [보관 풀기], 방은 [채널 삭제]
+// 우클릭(폰은 길게 누르기) 메뉴: 색 태그 일곱 개(같은 색을 다시 누르면 뗀다), 저절로 보관된 것은 [보관 해제], 방은 [채널 삭제]
 const itemOf = id => DASHDATA && [...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].find(x => x.id === id);
 async function tagIt(id, color) {
   const r = await (await fetch('/api/tag', { method: 'POST', body: JSON.stringify({ id, color }) }).catch(() => new Response('{}'))).json().catch(() => ({}));
@@ -3421,7 +3421,7 @@ $('#newBtn').onclick = () => openNew();
 // 경로를 직접 입력하지 않는다. 입력칸은 거르기만 하고, 폴더는 목록에서 눌러야 정해진다.
 // 즐겨찾기 · 숨긴 폴더 · 숨긴 묶음은 서버(folders.json)에 저장한다.
 let FOLDERS = { groups: [], recent: [], favorites: [], hidden: [], hiddenRoots: [] };
-// fSel = 창 안에서 선택한 폴더. "이 폴더 고르기"(또는 두 번 누르기)를 해야 작업 폴더가 된다
+// fSel = 창 안에서 선택한 폴더. "이 폴더 선택"(또는 두 번 누르기)를 해야 작업 폴더가 된다
 let cwdValue = '', fView = null, fq = '', tidy = false, fSel = '';
 // fHome = 폰에서 묶음 목록(첫 화면)을 보고 있는지. PC에서는 쓰지 않는다
 let fHome = true;

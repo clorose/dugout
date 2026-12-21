@@ -234,12 +234,12 @@ test('판단하는 사이에 그 AI가 다시 일하기 시작했으면 머지�
 
 test('읽어 보니 이미 일하는 중이거나 허락을 기다리는 중이면 감독 AI를 부르지 않고 건드리지 않는다', async t => {
   // [L3·Neg] 허락을 묻는 창에 답장이 들어가면 Enter가 승인이 된다
-  for (const [busy, kind] of [['일하는 중', 'room'], ['허락을 기다리는 중', 'session']]) {
+  for (const [busy, kind, word = busy] of [['일하는 중', 'room'], ['허락을 기다리는 중', 'session', '권한 승인을 기다리는 중']]) {
     await t.test(busy, async () => {
       const r = await judge({ mode: 'full', allow: ['commit', 'merge'], kind, reads: [talkOf('rm -rf build 를 실행해도 될까요?', { busy })], out: { action: 'reply', reply: '응', report: 'r' } });
       nothingDone(r);
       assert.equal(count(r, 'ai'), 0);
-      assert.match(r.job.report, new RegExp(`이미 ${busy}이라 건드리지 않았어`));
+      assert.match(r.job.report, new RegExp(`이미 ${word}이라 건드리지 않았어`));
       assert.notEqual(r.job.status, 'working');
     });
   }
@@ -402,7 +402,7 @@ test('연속 자율 한도가 2회면 두 번째까지 보내고, 세 번째는 
   const b = await l.tick(2, AUTO); assert.deepEqual([b.job.status, b.turns, l.sent.length], ['sent', 2, 2]);
   const c = await l.tick(3, AUTO);
   assert.deepEqual([c.job.status, l.sent.length, l.aiCalls()], ['held', 2, 2]);
-  assert.match(c.job.report, /연속 자율 실행 한도\(2회\)/);
+  assert.match(c.job.report, /연속으로 실행할 수 있는 한도\(2회\)/);
   assert.equal(c.job.reply, '', '지어 둔 답장도 없다');
   // [L3·Neg] 한도에 걸린 답을 다음 점검에서 다시 판단하지 않는다
   assert.equal((await l.tick(3, AUTO)).started, 0);

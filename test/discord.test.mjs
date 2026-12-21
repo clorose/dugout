@@ -334,7 +334,7 @@ test('"!"와 "/"로 토론 종류 보기, 역할 미리 보고 고치기, 버튼
   assert.match((await said(th, '· 의장 Claude ·')).content, /Claude\(공격\), Codex\(방어\)/);
   assert.ok(!d.sent.some(m => m.content.includes('다른 곳에서')));
   assert.ok(d.sent.some(m => m.as === 'Claude · 공격'));
-  d.user(th, '!클로드 역할 비용'); await said(th, 'Claude 님이 맡은 일: 비용');
+  d.user(th, '!클로드 역할 비용'); await said(th, 'Claude 님의 역할: 비용');
   assert.equal(d.sent.filter(m => m.content.includes('AI들에게 토론시키기')).length, 1);
 
   // "!"로 열고 취소

@@ -87,7 +87,7 @@ test('우클릭 태그: 색 태그를 붙이면 왼쪽 태그 목록에 모이�
 });
 
 test('보관: 회색 태그를 붙인 대화는 입력 대기와 허들에서 빠지고 보관됨에 모인다', async ({ page }) => {
-  // [ST] README "보관": 입력 대기 → 보관됨 → (보관 풀기) → 입력 대기
+  // [ST] README "보관": 입력 대기 → 보관됨 → (보관 해제) → 입력 대기
   await gotoApp(page, app);
   await expect(page.locator('#hqRows')).toContainText('감마 대화');
   await openProject(page, 'gamma-cli');

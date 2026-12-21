@@ -252,7 +252,7 @@ test('브리핑: 안 본 답은 번호를 붙여 한 줄씩, 남은 일도 한 �
   // [L1·EP] 근거: README "!브리핑은 입력 대기인 대화와 안 읽은 토론 결론을 번호를 붙여 한 줄씩, TODO.md에서 바로 할 일도 한 줄씩 … 1/ 응 그렇게 해 2/ 머지해처럼 답장"
   const out = renderBriefing({ items: [item({ ask: true, draft: '점수순으로 해' }), item({ id: 'r2', projectName: 'blog', title: '글 목록', line: '배포 끝남' })], todos: [{ projectName: 'my-app', line: '랭킹 화면' }], more: 0 });
   const l = out.split('\n');
-  assert.equal(l[0], '📋 **브리핑** · 안 본 답 2개');
+  assert.equal(l[0], '📋 **브리핑** · 읽지 않은 답 2개');
   assert.equal(l[1], '**1. my-app** ❓ 정렬 기준을 물어봄');
   assert.equal(l[2], '-# 랭킹 정렬 고치기');
   assert.equal(l[3], '> 점수순으로 해');
@@ -264,7 +264,7 @@ test('브리핑: 안 본 답은 번호를 붙여 한 줄씩, 남은 일도 한 �
 test('브리핑: 남은 일만 있으면 안 본 답이 없다고 밝히고 답장 안내는 뺀다', () => {
   // [L2·EP] [L3·Neg]
   const out = renderBriefing({ items: [], todos: [{ projectName: 'blog', line: '댓글 기능' }], more: 0 });
-  assert.equal(out, '📋 **브리핑** · 안 본 답 없음\n**남은 일**\n- **blog** 댓글 기능');
+  assert.equal(out, '📋 **브리핑** · 읽지 않은 답 없음\n**남은 일**\n- **blog** 댓글 기능');
 });
 
 test('브리핑: 안 본 답만 있으면 남은 일 칸이 없다', () => {
@@ -275,7 +275,7 @@ test('브리핑: 안 본 답만 있으면 남은 일 칸이 없다', () => {
 test('브리핑: 다 싣지 못한 것은 개수에 넣어 세고 뺐다고 알린다', () => {
   // [L2·BV] 근거: README "한 번에 최근 20개까지 정리한다". 2개 싣고 3개 뺌 → 5개
   const out = renderBriefing({ items: [item(), item({ id: 'r2' })], todos: [], more: 3 });
-  assert.ok(out.startsWith('📋 **브리핑** · 안 본 답 5개\n'));
+  assert.ok(out.startsWith('📋 **브리핑** · 읽지 않은 답 5개\n'));
   assert.match(out, /오래된 3개는 뺐습니다/);
   assert.ok(!renderBriefing({ items: [item()], todos: [], more: 0 }).includes('뺐습니다'));
 });
@@ -288,7 +288,7 @@ test('브리핑: 프로젝트 이름이 없으면 제목으로 부르고 둘째 
 });
 
 // [DT] 머지 대기 × 답장 가능
-const MARKS = [[{}, '-# 랭킹 정렬 고치기'], [{ status: 'merge' }, '-# 랭킹 정렬 고치기 · 머지 대기'], [{ canReply: false }, '-# 랭킹 정렬 고치기 · 보기만'], [{ status: 'merge', canReply: false }, '-# 랭킹 정렬 고치기 · 머지 대기 · 보기만']];
+const MARKS = [[{}, '-# 랭킹 정렬 고치기'], [{ status: 'merge' }, '-# 랭킹 정렬 고치기 · 머지 대기'], [{ canReply: false }, '-# 랭킹 정렬 고치기 · 읽기 전용'], [{ status: 'merge', canReply: false }, '-# 랭킹 정렬 고치기 · 머지 대기 · 읽기 전용']];
 for (const [more, want] of MARKS) test(`브리핑 표시: ${want.slice(3)}`, () => {
   // [DT] 근거: README 열린 세션 표 "보기만", "머지 대기"
   assert.equal(renderBriefing({ items: [item(more)], todos: [], more: 0 }).split('\n')[2], want);

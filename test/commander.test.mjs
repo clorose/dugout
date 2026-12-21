@@ -106,7 +106,7 @@ test('보내지 않는 때: 읽는 사이에 그 AI가 일하기 시작했으면
 });
 test('보내지 않는 때: 그 AI가 허락을 기다리는 중이면', async () => {
   // [L3·Neg]
-  assert.match((await st('h5', ok, { reads: [talk({ busy: '허락을 기다리는 중' })] })).report, /허락을 기다리는 중이라 보내지 않았어/);
+  assert.match((await st('h5', ok, { reads: [talk({ busy: '허락을 기다리는 중' })] })).report, /권한 승인을 기다리는 중이라 보내지 않았어/);
 });
 test('보내지 않는 때: 감독의 답이 JSON이 아니면 실패로 남는다', async () => {
   // [L2·EP·invalid]

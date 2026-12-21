@@ -65,7 +65,7 @@ test('말하는 순서: 빈 답으로 건너뛴 차례는 말한 것으로 세�
   const red = [m('a', '방어'), m('b', '공격', true), m('c', '공격', true)];
   const skipped = { kind: 'system', id: 'b', label: 'B', text: 'B 님의 응답이 비어 있어 이번 차례를 건너뜁니다.' };
   assert.deepEqual(order(turnRule(red, [{ kind: 'user' }, skipped])), [['c'], false]);
-  const notice = { kind: 'system', event: 'role', who: 'b', text: 'B 님이 맡은 일: 공격' };
+  const notice = { kind: 'system', event: 'role', who: 'b', text: 'B 님의 역할: 공격' };
   assert.deepEqual(order(turnRule(red, [{ kind: 'user' }, notice])), [['b', 'c'], false]);
 });
 
@@ -399,7 +399,7 @@ test('토론 방의 !역할: 도중에 바꾸면 저장되고 기록에 남는�
   assert.deepEqual(loadState(dir).members.map(m => m.role.name), ['공격', '공격', '방어']);
   await roomCommand(dir, parseCommand('!역할 클로드2 비용'));
   assert.deepEqual(loadState(dir).members[1].role, { name: '', duty: '비용' });
-  assert.equal(loadHistory(dir).at(-1).text, 'Claude 2 님이 맡은 일: 비용');
+  assert.equal(loadHistory(dir).at(-1).text, 'Claude 2 님의 역할: 비용');
   assert.match((await roomCommand(dir, parseCommand('!역할'))).text, /\*\*Claude 2\*\* · 비용[\s\S]*\*\*크리틱\*\*/);
   await roomCommand(dir, parseCommand('!역할 클로드2 없음')); assert.equal(loadState(dir).members[1].role, undefined);
   assert.match((await roomCommand(dir, parseCommand('!레드팀 다른 거'))).text, /새 토론은 채널에서/);

@@ -217,7 +217,7 @@ test('맡은 일: 방어를 다른 참가자에게 주면 둘의 역할이 바�
   put(dir, 'role.json', { op: 'role', who: 'codex', role: { name: '방어', duty: '이제 내가 지킨다' } });
   const { st, added } = apply(dir);
   assert.deepEqual(st.members.map(m => [m.id, m.role.name, m.role.duty]), [['claude', '공격', '환불을 본다'], ['codex', '방어', '이제 내가 지킨다'], ['glm', '공격', '장애를 본다']]);
-  assert.deepEqual(added.map(e => [e.event, e.who, e.text]), [['role', 'codex', 'Codex 님이 맡은 일: 방어: 이제 내가 지킨다'], ['role', 'claude', 'Claude 님이 맡은 일: 공격: 환불을 본다']]);
+  assert.deepEqual(added.map(e => [e.event, e.who, e.text]), [['role', 'codex', 'Codex 님의 역할: 방어: 이제 내가 지킨다'], ['role', 'claude', 'Claude 님의 역할: 공격: 환불을 본다']]);
 });
 
 test('맡은 일: 빼면 역할이 없어지고 뺐다는 알림이 남는다', () => {
@@ -226,7 +226,7 @@ test('맡은 일: 빼면 역할이 없어지고 뺐다는 알림이 남는다', 
   put(dir, 'role.json', { op: 'role', who: 'codex', role: null });
   const { st, added } = apply(dir);
   assert.equal('role' in st.members[1], false);
-  assert.deepEqual(notes(added), [{ kind: 'system', event: 'role', who: 'codex', text: 'Codex 님이 맡은 일을 없앴습니다.' }]);
+  assert.deepEqual(notes(added), [{ kind: 'system', event: 'role', who: 'codex', text: 'Codex 님의 역할을 없앴습니다.' }]);
 });
 
 test('맡은 일: 지금과 같은 역할이거나 1:1 작업 방이면 아무것도 바꾸지 않는다', async t => {
