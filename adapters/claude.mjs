@@ -2,6 +2,7 @@
 import { run } from './_spawn.mjs';
 import { readyUploads } from '../lib/uploads.mjs';
 import { tt } from '../lib/i18n.mjs';
+import { splitEffort } from '../lib/effort.mjs';
 
 // modelUsage는 세션 누적이라 이전 차례에 쓴 모델도 들어 있다. 이번 호출에서 쓴 모델에만 canonicalModel이 붙어 있어서
 // 그중 출력이 가장 많은 것(보조 모델 제외)을 이번 차례 모델로 본다.
@@ -36,10 +37,11 @@ export default {
   },
   // 세션을 갈라서 이어 갈 수 있다 (토론 세션을 1:1 작업 방으로 넘길 때 원래 방의 세션은 그대로 둔다)
   canFork: true,
+  canEffort: true, // 노력 수준을 고를 수 있다 (models()의 efforts)
   // 목록을 주는 명령이 없어서 CLI가 받는 별칭을 쓴다. 별칭은 각 계열의 최신 모델로 연결되고,
-  // 이름 옆 버전은 2026-10-08에 실제로 불러 본 결과다 (새 버전이 나오면 여기 숫자만 고친다)
+  // 이름 옆 버전은 2026-12-21에 실제로 불러 본 결과다 (새 버전이 나오면 여기 숫자만 고친다)
   async models() {
-    return [['fable', 'Fable 5.1'], ['opus', 'Opus 5.5'], ['sonnet', 'Sonnet 5.5'], ['haiku', 'Haiku 5.5']].map(([id, name]) => ({ id, name }));
+    return [['fable', 'Fable 5.2'], ['opus', 'Opus 5.5'], ['sonnet', 'Sonnet 5.5'], ['haiku', 'Haiku 5.5']].map(([id, name]) => ({ id, name, efforts: ['low', 'medium', 'high', 'xhigh', 'max'] })); // claude --help의 --effort
   },
 
   // { prompt, sessionId, cwd, model, timeoutMs, write, fork } -> { text, sessionId, usage }
@@ -47,10 +49,12 @@ export default {
   //   격리 안 함: Claude Code 자체 샌드박스를 켠다. 셸 명령은 작업 폴더와 임시 폴더에만 쓸 수 있고, 샌드박스를 끄고 실행하는 것은 막는다
   //   격리함: 이미 duggle 샌드박스 안이라 셸만 허용한다 (맥은 샌드박스 안에서 샌드박스를 또 켤 수 없다)
   // fork: 이어 가되 새 세션 ID로 (원래 세션에는 이번 대화가 붙지 않는다)
-  async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs, write, fork }) {
+  async turn({ sandbox, prompt, sessionId, cwd, model: spec, timeoutMs, write, fork }) {
+    const { model, effort } = splitEffort(spec);
     const args = ['-p', '--output-format', 'json', '--add-dir', readyUploads()]; // 붙여넣은 이미지(lib/uploads.mjs)를 작업 폴더 밖에서도 읽게 한다
     if (sessionId) args.push('--resume', sessionId, ...(fork ? ['--fork-session'] : []));
     if (model) args.push('--model', model);
+    if (effort) args.push('--effort', effort);
     // 토론에서는 읽기 도구만 준다 (다른 참가자들도 각 CLI의 읽기 전용 모드로 파일을 읽는다).
     // --tools는 가변 인자라 반드시 마지막에 두고 프롬프트는 stdin으로 넘긴다.
     if (write) {
@@ -69,7 +73,7 @@ export default {
     const usage = {
       model: turnModel(data.modelUsage) ?? model ?? null,
       input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + cached, cached,
-      output: u.output_tokens ?? 0,
+      output: u.output_tokens ?? 0, ...(effort && { effort }),
     };
     return { text: String(data.result ?? '').trim(), sessionId: data.session_id, usage };
   },

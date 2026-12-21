@@ -457,7 +457,8 @@ function chairConclude(r) {
 function control(onLeave) {
   const before = history.length;
   for (const ev of applyControl(dir, state, history, { echo })) {
-    if (ev.op === 'join') ev.member.adapter = getAdapter(ev.member.cli);
+    if (ev.op !== 'leave') ev.member.adapter = getAdapter(ev.member.cli);
+    if (ev.op === 'swap') continue; // 1:1 작업에는 찬반이 없다
     else { delete state.votes[ev.member.id]; onLeave?.(ev.index); }
     resetVotes(ev.op === 'join' ? 'sys.resetJoin' : 'sys.resetLeave', { who: ev.member.label });
   }

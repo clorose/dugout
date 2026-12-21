@@ -118,7 +118,7 @@ function renderRoom(view) {
       html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:md(e.text), cont, me:true }));
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
-      html.push(msg({ id:e.id, label:e.label, role:e.role, model:e.usage?.model ?? member?.model, ts:e.ts, html:bodyHtml(e.text, e.proposal), vote:e.vote, cont, title:`${tr('room.turnTitle', { turn: e.turn, sec: e.took })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+      html.push(msg({ id:e.id, label:e.label, role:e.role, model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, html:bodyHtml(e.text, e.proposal), vote:e.vote, cont, title:`${tr('room.turnTitle', { turn: e.turn, sec: e.took })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
     } else if (e.kind === 'chair') {
       // 의장: 경고는 눈에 띄게, 지목·계속은 작은 한 줄로
       html.push(`<div class="chairln ${e.warn ? 'warn' : ''}" title="${esc(e.took != null ? tr('time.sec', { n: e.took }) : '')}${e.usage ? ` · ${esc(usageText(e.usage))}` : ''}"><b>${esc(tr('common.chair'))}</b> ${esc(e.text)}</div>`);
@@ -143,7 +143,7 @@ function renderRoom(view) {
 function renderPeople(state, history = []) {
   const members = state?.members ?? [];
   const solo = state.mode === 'solo';
-  $('#inRoom').innerHTML = members.map(m => `<div class="person">${av(m.id, m.label)}<div class="name" data-who="${esc(m.id)}">${esc(m.label)}${roleWord(m.id) ? `<small title="${esc(roleWord(m.id))}">${esc(roleWord(m.id))}</small>` : ''}${m.model ? `<small>${esc(m.model.split('/').pop())}</small>` : ''}</div>
+  $('#inRoom').innerHTML = members.map(m => `<div class="person">${av(m.id, m.label)}<div class="name" data-who="${esc(m.id)}">${esc(m.label)}${roleWord(m.id) ? `<small title="${esc(roleWord(m.id))}">${esc(roleWord(m.id))}</small>` : ''}${m.model ? `<small>${esc(modelText(m.model))}</small>` : ''}</div>
     ${!solo && members.length > 2 ? `<button class="btn ghost sm" data-leave="${m.id}">${esc(tr('act.kick'))}</button>` : ''}</div>`).join('') || '<div class="person" style="color:var(--muted)">—</div>';
   $('#inviteHead').hidden = $('#invite').hidden = solo;
   $('#invite').innerHTML = ADAPTERS.map(a => { const n = members.filter(m => (m.cli ?? m.id) === a.id).length; return `<div class="person">${av(a.id, a.label)}<div class="name">${esc(a.label)}<small>${esc(n ? tr('chat.inRoomCount', { n }) : adapterModel(a) ?? tr('common.defaultModel'))}</small></div>
@@ -183,9 +183,9 @@ function applyView(view) {
   const u = sumUsage(history);
   $('#roomTok').hidden = !(u.input || u.output);
   if (u.input || u.output) { $('#roomTok').textContent = tr('tok.label', { n: tok(u.input + u.output) }); $('#roomTok').title = tr('tok.roomTitleUsage', { usage: usageText(u) }); }
-  const lastU = history.findLast(e => e.usage?.input)?.usage;
+  const lastE = history.findLast(e => e.usage?.input), lastU = lastE?.usage;
   renderCtxRing($('#roomCtx'), lastU?.input || 0, lastU?.model);
-  syncRoomModel(state);
+  syncRoomModel(state, lastU && { cli: lastE.cli ?? lastE.id, model: lastU.model });
   renderRoomActs();
   renderPeople(state, history);
 }

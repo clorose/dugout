@@ -116,3 +116,18 @@ test('네 기능이 실제로 정해 둔 CLI와 모델을 부른다', async t =>
   await think(modelFor('manager'), 'x', tmp);
   assert.deepEqual(calls, [['glm', 'zai-coding-plan/glm-5.4'], ['agy', 'gemini-helium-low'], ['claude', 'opus'], ['codex', 'gpt-6-luna']]);
 });
+
+test('노력 수준을 바꾸면 그 모델을 쓰던 기능이 그대로 따라가고, 같은 것이 이미 있으면 하나로 합친다', () => {
+  const root = fresh(); add(root, 'claude:opus', 'codex:gpt-6-sol');
+  editModels({ op: 'fn', fn: 'briefing', id: 'codex:gpt-6-sol' }, root);
+  editModels({ op: 'effort', id: 'claude:opus', effort: 'high' }, root);
+  const s = editModels({ op: 'effort', id: 'codex:gpt-6-sol', effort: 'low' }, root);
+  assert.deepEqual([s.models.map(m => [m.id, m.model, m.name, m.effort]), s.base, s.fns], [[['claude:opus@high', 'opus@high', 'Opus', 'high'], ['codex:gpt-6-sol@low', 'gpt-6-sol@low', 'gpt-6-sol', 'low']], 'claude:opus@high', { briefing: 'codex:gpt-6-sol@low' }]);
+  assert.equal(nameOf('claude:opus@high', root), 'Opus · 높음');
+  assert.equal(nameOf('codex:@low', root), 'Codex · 낮음');
+  add(root, 'claude:opus');
+  const m = editModels({ op: 'effort', id: 'claude:opus@high', effort: null }, root);
+  assert.deepEqual([m.models.map(x => x.id), m.base], [['codex:gpt-6-sol@low', 'claude:opus'], 'claude:opus']);
+  assert.throws(() => editModels({ op: 'effort', id: 'claude:opus', effort: 'x --y' }, root));
+  assert.throws(() => editModels({ op: 'effort', id: 'claude:haiku', effort: 'low' }, root), '등록하지 않은 모델');
+});

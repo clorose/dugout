@@ -102,7 +102,8 @@ git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && 
 - **채팅 편의 기능**:
   - **상단 고정(핀) → 최근 활동 순** 정렬로 답장을 보내도 대화가 아래로 밀리지 않습니다.
   - 대화 본문을 드래그하면 `❞ 채팅에 추가` 버튼이 떠서 원하는 구절만 인용 답장할 수 있습니다.
-  - 입력창 하단에서 모델 변경과 현재 컨텍스트 사용량(원형 게이지), 헤더에서 누적 토큰 사용량을 확인합니다.
+  - 입력창 하단의 모델 버튼에서 모델과 노력 수준(Claude·Codex)을 대화 중간에 바꿉니다. 1:1 채널은 다른 AI로도 바꿀 수 있고, 새 AI는 앞 대화를 처음부터 읽고 이어 갑니다. 터미널이나 Orca로 연 세션은 Claude만 바꿀 수 있고, Codex는 지금 쓰는 모델과 노력 수준을 보여 줍니다.
+  - 모델 버튼 옆에서 현재 컨텍스트 사용량(원형 게이지), 헤더에서 누적 토큰 사용량을 확인합니다.
   - 같은 AI를 여러 개 띄워도 4종 아이콘 테두리 색으로 구분되며, 우클릭 메뉴에서 직접 바꿀 수 있습니다.
   - 1:1 작업 방 헤더에서 `토론으로 리뷰` / `작업으로 전환`으로 바로 넘길 수 있습니다.
 - **개발 서버**: 터미널이나 AI가 켠 서버를 프로젝트별로 모아 보여 주고 바로 켜고 끕니다. **이 로그로 AI에게 시키기**로 끝부분 로그를 대화에 바로 넘길 수 있으며, `package.json`의 `"duggle": { "servers": { "dev": "어드민" } }`이나 우클릭으로 별명을 붙입니다. duggle에서 켠 서버는 앱을 꺼도 유지됩니다.
@@ -165,6 +166,7 @@ AI가 일하는 동안 보낸 메시지는 입력칸 위에 번호가 붙어 쌓
 duggle "redis와 memcached 중 세션 저장소로 뭐가 나은가"
 duggle "소켓 세션 검증 설계 리뷰" --cwd ~/code/my-app --first codex
 duggle "주제" --with claude:opus,claude:sonnet,codex --max-rounds 4 --title "모델 비교"
+duggle "주제" --with claude:opus@high,codex:@low   # 모델 뒤에 @노력 수준
 duggle "주제" --chair claude:opus          # 의장 지정
 duggle "주제" --lang en                    # 영어로 토론하고 결론만 사용자 언어로
 duggle "주제" --lang compact               # 영어 압축 메모로 토론하고 결론만 사용자 언어로

@@ -24,7 +24,7 @@ function projectSelect(it, i) {
     + '</select>';
 }
 // 그대로 보낼지, AI가 판단해서 보낼지. 처음 값은 입력칸에서 고른 것
-const howSelect = (it, i) => `<select class="how ${it.by ? 'on' : ''}" data-how="${i}" aria-label="${esc(tr('plan.howAria', { name: it.name }))}"><option value="">${esc(tr('hq.cmdAsIs'))}</option><optgroup label="${esc(tr('plan.aiGroup'))}">${MINE.models.map(m => `<option value="${esc(m.id)}" ${it.by === m.id ? 'selected' : ''}>${esc(tr('plan.howBy', { name: m.name }))}</option>`).join('')}</optgroup></select>`;
+const howSelect = (it, i) => `<select class="how ${it.by ? 'on' : ''}" data-how="${i}" aria-label="${esc(tr('plan.howAria', { name: it.name }))}"><option value="">${esc(tr('hq.cmdAsIs'))}</option><optgroup label="${esc(tr('plan.aiGroup'))}">${MINE.models.map(m => `<option value="${esc(m.id)}" ${it.by === m.id ? 'selected' : ''}>${esc(tr('plan.howBy', { name: mineName(m) }))}</option>`).join('')}</optgroup></select>`;
 const noTalk = it => it.by && !it.merge && !['session', 'room'].includes(it.target?.kind);
 // 받을 대화 고르기: 열린 세션, 안 끝난 작업 방, 새 작업 채널
 const destWord = o => o.kind === 'session' ? `${tr('plan.destSession', { title: o.title })}${o.status === 'working' ? tr('plan.destWorking') : o.status === 'blocked' ? tr('plan.destBlocked') : ''}` : tr('plan.destRoom', { title: o.title });
@@ -54,7 +54,7 @@ function renderHow() {
   const now = mineOf(HOW), id = now?.id ?? '';
   const item = (k, t, m) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${id === k}" data-how="${esc(k)}">${howFace(m)}${esc(t)}<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>`;
   $('#cmdHow').innerHTML = `${howFace(now)}<span>${esc(now?.name ?? tr('hq.cmdAsIs'))}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>`;
-  $('#cmdHowMenu').innerHTML = `${item('', tr('hq.cmdAsIsFull'))}<div class="g" role="presentation">${esc(tr('hq.cmdAiGroup'))}</div>${MINE.models.map(m => item(m.id, m.name, m)).join('') || `<button type="button" role="menuitem" tabindex="-1" data-goset>${esc(tr('set.goAdd'))}</button>`}`;
+  $('#cmdHowMenu').innerHTML = `${item('', tr('hq.cmdAsIsFull'))}<div class="g" role="presentation">${esc(tr('hq.cmdAiGroup'))}</div>${MINE.models.map(m => item(m.id, mineName(m), m)).join('') || `<button type="button" role="menuitem" tabindex="-1" data-goset>${esc(tr('set.goAdd'))}</button>`}`;
   $('#cmdHint').textContent = now ? tr('hq.cmdHintAi') + tr('hq.cmdHintTo', { to: SENDS_TO[now.cli] ?? now.cli }) : tr('hq.cmdHintAsIs');
 }
 // 기본 선택창은 고른 항목을 버튼에 맞춰 열어서 아래 항목이 화면 밖으로 밀린다. 그래서 늘 버튼 위로 여는 메뉴를 쓴다

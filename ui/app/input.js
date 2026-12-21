@@ -83,8 +83,8 @@ let profile = null;
 // CLI별 모델 목록 (CLI 호출이 느려서 한 번만 받는다)
 const MODELS = {};
 const modelsOf = cli => MODELS[cli] ??= api(`/api/models/${encodeURIComponent(cli)}`).then(r => r.json()).catch(() => []).then(l => { if (!l.length) delete MODELS[cli]; return l; }); // 로그인 전의 빈 목록을 붙들지 않는다
-function closeProfile() { profile?.remove(); profile = null; }
-async function showProfile(who, anchor) {
+function closeProfile() { if (MP && profile?.contains(MP.btn)) closePick(); profile?.remove(); profile = null; }
+function showProfile(who, anchor) {
   closeProfile();
   const m = curState?.members.find(x => x.id === who);
   // 기준은 그 메시지의 아바타 (아바타 칸은 메시지 높이만큼 늘어나서 칸 자체를 기준으로 하면 긴 메시지 아래로 밀린다)
@@ -92,7 +92,7 @@ async function showProfile(who, anchor) {
   profile = document.createElement('div');
   profile.className = 'profile';
   profile.innerHTML = `<div class="top">${av(who, labelOf(who))}<div><b>${esc(labelOf(who))}</b><small>${esc(m ? (curState.mode === 'solo' ? tr('new.modeSolo') : m.base ? tr('chat.memberBase') : tr('chat.memberInvited')) : tr('chat.memberLeft'))}</small></div></div>`
-    + (m ? `<label>${esc(tr('common.model'))}<select disabled><option>${esc(tr('common.loading'))}</option></select></label><div class="note">${esc(tr('chat.modelNote'))}</div>` : '')
+    + (m ? `<div class="lb">${esc(tr('common.model'))}<button type="button" class="mp-btn box" aria-haspopup="dialog" aria-expanded="false"></button></div><div class="note">${esc(tr('chat.modelNote'))}</div>` : '')
     + (m && curState.mode !== 'solo' ? `<label>${esc(tr('chat.duty'))}<select class="roleSel"><option value="">${esc(tr('chat.dutyCustom'))}</option>${Object.keys(STYLES.duties).map(n => `<option value="${esc(n)}" ${m.role?.name === n ? 'selected' : ''}>${esc(dutyName(n))}</option>`).join('')}</select></label>
       <textarea class="roleDuty" aria-label="${esc(tr('chat.dutyAria'))}" placeholder="${esc(tr('chat.dutyPlaceholder'))}">${esc(m.role ? dutyShown(m.role) : '')}</textarea><button type="button" class="btn sm roleSave">${esc(tr('chat.dutySave'))}</button>` : '');
   document.body.append(profile);
@@ -110,21 +110,12 @@ async function showProfile(who, anchor) {
       closeProfile();
     };
   }
-  const card = profile, sel = card.querySelector('select');
-  const list = [...await modelsOf(cliOf(who))];
-  if (card !== profile) return; // 그사이 닫힘
-  if (m.model && !list.some(x => x.id === m.model)) list.unshift({ id: m.model, name: m.model.split('/').pop() });
-  sel.innerHTML = `<option value="">${esc(tr('common.defaultModel'))}</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === m.model ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
-  sel.disabled = false;
-  sel.onchange = async () => {
-    sel.disabled = true;
-    const r = await post('model', { who, model: sel.value || null });
-    if (r.error) { alert(r.error); sel.disabled = false; return; }
-    closeProfile();
-  };
+  const btn = profile.querySelector('.mp-btn'), show = c => drawPickBtn(btn, c);
+  show(memberCur(m));
+  btn.onclick = () => openPick(btn, { cur: BTN.get(btn), apply: async n => { const r = await post('model', { who, model: joinModel(n.model, n.effort) }); if (!r.error) show(n); return r.error ?? ''; } });
 }
 for (const id of ['#log', '#inRoom']) $(id).addEventListener('click', e => { const w = e.target.closest('[data-who]'); if (w) showProfile(w.dataset.who, w); });
-document.addEventListener('mousedown', e => { if (profile && !profile.contains(e.target) && !e.target.closest('[data-who]')) closeProfile(); });
+document.addEventListener('mousedown', e => { if (profile && !profile.contains(e.target) && !e.target.closest('[data-who], .mp')) closeProfile(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeProfile(); });
 
 // 채널 메뉴: 우클릭, 폰에서는 길게 누르기
@@ -136,7 +127,7 @@ async function tagIt(id, color) {
   const r = await (await api('/api/tag', { method: 'POST', body: JSON.stringify({ id, color }) }).catch(() => new Response('{}'))).json().catch(() => ({}));
   if (r.error) alert(r.error); refresh();
 }
-// 컨텍스트 링 게이지 & 입력칸 모델 선택 (1:1 방, 열린 세션)
+// 컨텍스트 링 게이지 (1:1 방, 열린 세션). 옆의 모델·노력 수준 버튼은 picker.js
 // 한 번에 담을 수 있는 크기. window = 기록에 적힌 실제 값(Codex). Claude는 4.5까지와 Opus 4.1·Sonnet 4 등이 20만, 그 뒤는 100만 (platform.claude.com 모델 표, 2026-12-21)
 const CTX_200K = /claude-3|(opus|sonnet|haiku)-4-([0-5](-|$)|\d{8})/;
 const ctxLimit = (m, window, input = 0) => window || (/gemini|agy|1m|1000k/i.test(m ?? '') || (/claude|opus|sonnet|haiku|fable/i.test(m ?? '') && !CTX_200K.test(m)) || input > 200_000 ? 1_000_000 : 200_000);
@@ -151,55 +142,6 @@ function renderCtxRing(el, input, model, window) {
   el.setAttribute('aria-label', el.title);
   el.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="${r}"/><circle class="fg" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>`;
 }
-let roomModelSig = '';
-async function syncRoomModel(state) {
-  const sel = $('#roomModel'), m = state?.mode === 'solo' ? state.members?.[0] : null;
-  if (!m) { sel.hidden = true; roomModelSig = ''; return; }
-  const sig = `${current}:${m.id}:${m.model ?? ''}`;
-  sel.hidden = false;
-  if (sig === roomModelSig || document.activeElement === sel) return;
-  roomModelSig = sig;
-  const list = [...await modelsOf(cliOf(m.id))];
-  if (sig !== roomModelSig) return;
-  if (m.model && !list.some(x => x.id === m.model)) list.unshift({ id: m.model, name: m.model.split('/').pop() });
-  sel.innerHTML = `<option value="">${esc(tr('common.defaultModel'))}</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === m.model ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
-  sel.disabled = false;
-}
-$('#roomModel').onchange = async e => {
-  const sel = e.target, m = curState?.members?.[0]; if (!m) return;
-  sel.disabled = true;
-  const r = await post('model', { who: m.id, model: sel.value || null });
-  if (r.error) alert(r.error);
-  roomModelSig = ''; sel.disabled = false;
-};
-let agentModelSig = '';
-async function syncAgentModel(id, r) {
-  const sel = $('#agentModel');
-  const can = !$('#agentIn').disabled && !$('#agentView > footer').hidden && r.agent === 'claude';
-  const cur = r.usage?.model ?? '';
-  if (!can && !cur) { sel.hidden = true; agentModelSig = ''; return; }
-  const sig = `${id}:${can}:${cur}`;
-  sel.hidden = false;
-  if (sig === agentModelSig || document.activeElement === sel) return;
-  agentModelSig = sig;
-  if (!can) {
-    sel.innerHTML = `<option value="">${esc(cur.replace(/^claude-/, ''))}</option>`;
-    sel.disabled = true; return;
-  }
-  const list = [...await modelsOf('claude')];
-  if (sig !== agentModelSig) return;
-  const matched = list.find(x => cur.toLowerCase().includes(x.id));
-  sel.innerHTML = (matched ? '' : `<option value="">${esc(cur ? cur.replace(/^claude-/, '') : tr('common.model'))}</option>`) + list.map(x => `<option value="${esc(x.id)}" ${matched?.id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
-  sel.disabled = false;
-}
-$('#agentModel').onchange = async e => {
-  const sel = e.target, v = sel.value; if (!v || !currentAgent) return;
-  sel.disabled = true;
-  const r = await api(`/api/sessions/${encodeURIComponent(currentAgent)}/message`, { json: { text: `/model ${v}` } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
-  if (r.error) $('#agentErr').textContent = r.error;
-  sel.disabled = false;
-};
-
 const canCloseAgent = x => x && (x.source === 'tmux' || x.source === 'pty' || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal'));
 function showCtx(ch, x, y) {
   closeCtx();

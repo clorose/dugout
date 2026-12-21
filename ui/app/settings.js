@@ -11,7 +11,7 @@ const setAis = () => SETUP ?? ADAPTERS.filter(a => a.id !== 'cursor');
 const aiOf = cli => setAis().find(a => a.id === cli) ?? { id: cli, label: cli };
 const aiState = a => !SETUP ? 'wait' : !a.installed ? 'off' : a.login;
 const aiUsable = a => ['yes', 'unknown'].includes(aiState(a));
-const fullName = m => m.name.startsWith(aiOf(m.cli).label) ? m.name : `${aiOf(m.cli).label} · ${m.name}`;
+const fullName = m => m.name.startsWith(aiOf(m.cli).label) ? mineName(m) : `${aiOf(m.cli).label} · ${mineName(m)}`;
 const fnName = f => tr(`set.fn.${f}`);
 const usedBy = id => [...(MINE.base === id ? [tr('set.base')] : []), ...MINE.functions.filter(f => MINE.fns[f] === id).map(fnName)];
 
@@ -54,7 +54,7 @@ function setPicks(cli) {
   if (!all) return { n: '', html: `<p class="ai-none">${esc(tr('common.loading'))}</p>` };
   const l = q ? all.filter(x => `${x.name} ${x.id}`.toLowerCase().includes(q.toLowerCase())) : all;
   return { n: countText(q ? `${num(l.length)} / ${num(all.length)}` : num(all.length)),
-    html: l.map(x => { const id = `${cli}:${x.id}`; return `<label><input type="checkbox" data-m="${esc(id)}" data-name="${esc(x.name)}"${mineOf(id) ? ' checked' : ''}><span class="nm">${esc(x.name)}</span>${x.name === x.id ? '' : `<code>${esc(x.id)}</code>`}</label>`; }).join('')
+    html: l.map(x => { const id = `${cli}:${x.id}`; return `<label><input type="checkbox" data-m="${esc(id)}" data-name="${esc(x.name)}"${mineBare(id) ? ' checked' : ''}><span class="nm">${esc(x.name)}</span>${x.name === x.id ? '' : `<code>${esc(x.id)}</code>`}</label>`; }).join('')
       + (q && !all.some(x => x.id === q) ? `<button type="button" class="pick-add" data-addm="${esc(`${cli}:${q}`)}">${esc(tr('set.addTyped', { name: q }))}</button>` : !all.length ? `<p class="ai-none">${esc(tr('set.emptyList'))}</p>` : '') };
 }
 function dropNote(m) {
@@ -62,10 +62,18 @@ function dropNote(m) {
   const next = MINE.models.find(x => x.id !== m.id);
   return next ? tr('set.dropBase', { name: fullName(next) }) : tr('set.dropLast');
 }
+// 내 모델마다 노력 수준. 고를 수 있는 AI(Claude, Codex)만 보인다
+function effortSel(m) {
+  if (!ADAPTERS.find(a => a.id === m.cli)?.effort) return '';
+  const can = effortsOf(m.cli, splitModel(m.model).model), l = m.effort && !can.includes(m.effort) ? [...can, m.effort] : can; if (!l.length) return '';
+  return `<select class="set-sel ef" data-ef="${esc(m.id)}" aria-label="${esc(tr('effort.aria', { name: m.name }))}"><option value="">${esc(tr('effort.follow'))}</option>${l.map(e => `<option value="${e}"${e === m.effort ? ' selected' : ''}>${esc(effortName(e))}</option>`).join('')}</select>`;
+}
+// 노력 수준이 붙었든 아니든 등록한 그 모델
+const mineBare = id => MINE.models.find(m => `${m.cli}:${splitModel(m.model).model ?? ''}` === id) ?? null;
 const AI_WORD = { wait: ['', 'set.checking'], yes: ['yes', 'set.on'], no: ['no', 'setup.needLogin'], unknown: ['', 'set.unknown'], off: ['off', 'set.gone'] };
 function setAi(a, first) {
   const st = aiState(a), [cls, word] = AI_WORD[st], can = aiUsable(a), open = can && setOpen.has(a.id), mine = MINE.models.filter(m => m.cli === a.id);
-  const rows = mine.map(m => { const arm = setArm === m.id; return `<li class="${arm ? 'arm' : ''}"><span class="nm">${esc(m.name)}</span><span class="use">${esc(arm ? dropNote(m) : usedBy(m.id).join(', '))}</span><button type="button" class="rm${arm ? ' armed' : ''}" data-drop="${esc(m.id)}" aria-label="${esc(arm ? tr('set.removeSure') : tr('set.removeAria', { name: m.name }))}">${esc(tr(arm ? 'set.removeSure' : 'set.remove'))}</button></li>`; }).join('');
+  const rows = mine.map(m => { const arm = setArm === m.id; return `<li class="${arm ? 'arm' : ''}"><span class="nm">${esc(m.name)}</span><span class="use">${esc(arm ? dropNote(m) : usedBy(m.id).join(', '))}</span>${arm ? '' : effortSel(m)}<button type="button" class="rm${arm ? ' armed' : ''}" data-drop="${esc(m.id)}" aria-label="${esc(arm ? tr('set.removeSure') : tr('set.removeAria', { name: m.name }))}">${esc(tr(arm ? 'set.removeSure' : 'set.remove'))}</button></li>`; }).join('');
   const p = open && setPicks(a.id);
   return `<section class="ai" data-ai="${a.id}"><div class="ai-h">${av(a.id, a.label, 'sm')}<b>${esc(a.label)}</b><span class="ai-st ${cls}"><i></i>${esc(tr(word))}</span>`
     + (can ? `<button type="button" class="btn ghost sm" data-pick="${a.id}" aria-expanded="${open}">${esc(tr(open ? 'set.fold' : 'set.addModel'))}</button>` : st === 'off' ? wayBtns(a) : '') + '</div><div class="ai-b">'
@@ -79,7 +87,7 @@ const recheckBtn = () => `<button type="button" class="btn ghost sm" data-rechec
 // 등록한 모델만 든 고르기 목록. follow = 맨 위에 '기본 모델'을 둔다 (감독 설정 창도 쓴다)
 function modelOptions(sel, follow = false) {
   if (!MINE.models.length) return `<option value="">${esc(tr('set.noModel'))}</option>`;
-  const opt = m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)}</option>`;
+  const opt = m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(mineName(m))}</option>`;
   return (follow ? `<option value="">${esc(tr('set.follow', { name: fullName(mineOf(MINE.base)) }))}</option>` : '')
     + [...new Set(MINE.models.map(m => m.cli))].map(c => `<optgroup label="${esc(aiOf(c).label)}">${MINE.models.filter(m => m.cli === c).map(opt).join('')}</optgroup>`).join('');
 }
@@ -163,7 +171,8 @@ for (const box of setBoxes()) {
   });
   box.addEventListener('change', e => {
     const d = e.target.dataset, id = e.target.value;
-    if (d.m) editMine(e.target.checked ? { op: 'add', id: d.m, name: d.name } : { op: 'remove', id: d.m });
+    if (d.m) editMine(e.target.checked ? { op: 'add', id: d.m, name: d.name } : { op: 'remove', id: mineBare(d.m)?.id ?? d.m });
+    else if (d.ef) editMine({ op: 'effort', id: d.ef, effort: id || null });
     else if ('base' in d) editMine({ op: 'base', id });
     else if (d.fn) editMine({ op: 'fn', fn: d.fn, id });
   });

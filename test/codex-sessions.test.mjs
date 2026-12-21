@@ -234,3 +234,9 @@ test('시작한 뒤 기록이 많이 쌓인 긴 작업도 끝나기 전에는 �
   const f = writeRollout('rollout-status-long.jsonl', [meta(proj), event('task_started', 2), user('전체 테스트 돌려줘', 2), ...Array(16).fill(output)]); // 시작 뒤 약 400KB
   assert.equal(codexStatusOf(f).working, true);
 });
+
+test('codexUsageOf: 마지막 턴의 노력 수준을 준다', () => {
+  const proj = project('usage-effort');
+  const f = writeRollout('rollout-usage-effort.jsonl', [meta(proj), { type: 'turn_context', timestamp: T(1), payload: { cwd: proj, model: 'gpt-6-luna', effort: 'low' } }, tokens(2, { input_tokens: 10, output_tokens: 5 }, { input_tokens: 10 })]);
+  assert.equal(codexUsageOf(f).effort, 'low');
+});

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, applyControlIfIdle, markSeen, seenAt, INDEX,
-  postToInbox, listInbox, takeInbox, moveInbox, postControl, hasInbox, lockHolder, hasTask, postTask, docTarget,
+  postToInbox, listInbox, takeInbox, moveInbox, postControl, hasInbox, lockHolder, hasTask, postTask, docTarget, cliOf,
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
@@ -189,7 +189,7 @@ async function handle(req, res) {
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=3600' }); return res.end(readFileSync(f));
   }
   if (req.method === 'GET' && p === '/vendor/sortable.min.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }); return res.end(readFileSync(join(here, 'vendor/sortable.min.js'))); }
-  if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? tt('common.latestAuto') : (a.defaultModel ?? null), latest: !!a.defaultModel?.startsWith('latest:') }))); // latest면 화면이 고른 언어로 다시 쓴다 (목록은 처음 한 번만 받아 가므로)
+  if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? tt('common.latestAuto') : (a.defaultModel ?? null), latest: !!a.defaultModel?.startsWith('latest:'), effort: !!a.canEffort }))); // latest면 화면이 고른 언어로 다시 쓴다 (목록은 처음 한 번만 받아 가므로)
   if (req.method === 'GET' && p === '/api/setup') return json(res, 200, await checkSetup());
   // 내 모델과 기능별 모델 (lib/models.mjs). CLI가 가진 모델 목록은 /api/models/<cli>
   if (req.method === 'GET' && p === '/api/models') return json(res, 200, modelSettings());
@@ -487,8 +487,14 @@ async function handle(req, res) {
     }
     if (req.method === 'POST' && action === 'model') {
       const b = await readBody(req);
-      if (!loadState(dir)?.members.some(m => m.id === b.who)) return json(res, 400, { error: tt('err.notMember', { name: b.who }) });
-      postControl(dir, 'model', b.who, b.model);
+      const st = loadState(dir), m = st?.members.find(m => m.id === b.who);
+      if (!m) return json(res, 400, { error: tt('err.notMember', { name: b.who }) });
+      // cli가 다르면 그 AI로 바꾼다 (1:1 작업만. 토론은 초대하고 내보낸다)
+      if (b.cli && b.cli !== cliOf(m)) {
+        if (!Object.hasOwn(adapters, b.cli)) return json(res, 400, { error: tt('err.unknownMemberNamed', { name: b.cli }) });
+        if (st.mode !== 'solo') return json(res, 400, { error: tt('err.swapSoloOnly') });
+        postControl(dir, 'swap', b.who, b.model, { cli: b.cli });
+      } else postControl(dir, 'model', b.who, b.model);
       applyControlIfIdle(dir);
       return json(res, 200, { ok: true });
     }

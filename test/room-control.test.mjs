@@ -177,6 +177,32 @@ test('모델 바꾸기: 이미 그 모델이거나 없는 참가자면 기록을
   });
 });
 
+test('노력 수준은 모델 뒤에 붙어 다니고, 알림에는 사람이 읽을 말로 나온다', () => {
+  const dir = room({ with: 'claude:opus@high,codex:@low' });
+  put(dir, 'model.json', { op: 'model', who: 'claude', model: 'opus@max' });
+  const { st, added } = apply(dir);
+  assert.deepEqual(st.members.map(m => m.model), ['opus@max', '@low']);
+  assert.equal(added[0].text, 'Claude 모델 변경: opus · 높음 → opus · 최대');
+});
+
+// ---------- 1:1 작업을 다른 AI로 ----------
+test('1:1 작업을 다른 AI가 이어받으면 새 세션으로 시작해 앞 대화를 다시 받고, 전에 쓴 ID와 겹치지 않는다', () => {
+  const dir = room({ mode: 'solo', with: 'claude:opus' });
+  put(dir, 'a.json', { op: 'swap', who: 'claude', cli: 'codex', model: 'gpt-6-sol@high' });
+  const { st, added, events } = apply(dir, s => { Object.assign(s.members[0], { sessionId: 's1', isolated: true }); });
+  assert.deepEqual(st.members.map(m => [m.id, m.cli, m.label, m.model, m.sessionId, m.isolated]), [['codex', 'codex', 'Codex', 'gpt-6-sol@high', null, true]]);
+  assert.deepEqual(notes(added), [{ kind: 'system', event: 'swap', who: 'codex', text: '맡은 AI 변경: Claude → Codex (gpt-6-sol · 높음). 앞 대화를 처음부터 다시 읽고 시작합니다.' }]);
+  assert.deepEqual(events.map(e => [e.op, e.member.id]), [['swap', 'codex']]);
+});
+
+test('AI 바꾸기는 토론 방, 없는 참가자, 모르는 AI에는 듣지 않는다', () => {
+  for (const [opt, c] of [[{}, { who: 'claude', cli: 'glm' }], [{ mode: 'solo', with: 'claude' }, { who: 'codex', cli: 'glm' }], [{ mode: 'solo', with: 'claude' }, { who: 'claude', cli: 'nope' }]]) {
+    const dir = room(opt); put(dir, 'a.json', { op: 'swap', ...c });
+    const { st, events } = apply(dir);
+    assert.deepEqual([st.members[0].id, events], ['claude', []]);
+  }
+});
+
 // ---------- 격리 ----------
 test('격리: 격리하거나 풀면 그 참가자만 새 세션으로 시작한다', () => {
   // [ST] 안 격리 → 격리 → 안 격리. README "격리하거나 풀면 그 참가자는 새 세션으로 대화 기록을 다시 받는다"

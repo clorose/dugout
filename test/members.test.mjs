@@ -142,3 +142,11 @@ test('참가자 표시: 이름 뒤에 모델의 짧은 이름과 격리 표시�
   ];
   for (const [name, args, want] of rows) await t.test(name, () => assert.equal(showSeat(...args), want));
 });
+
+test('모델 뒤에 @노력 수준을 붙여 부르고, 그 AI에 없는 수준은 고를 수 있는 것을 알려 준다', async t => {
+  fakeModels(t, { claude: CLAUDE_MODELS.map(m => ({ ...m, efforts: ['low', 'high'] })), glm: [{ id: 'z/glm-5', name: 'glm-5' }] });
+  assert.deepEqual(await parseSeats('클로드:opus@high 클로드:@low'), [{ cli: 'claude', model: 'anthropic/claude-opus-5@high' }, { cli: 'claude', model: '@low' }]);
+  await assert.rejects(parseSeats('클로드:opus@max'), /low, high/);
+  await assert.rejects(parseSeats('GLM:glm-5@high'));
+  assert.equal(showSeat({ cli: 'claude', model: 'opus@high' }), 'Claude (opus · 높음)');
+});

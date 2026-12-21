@@ -192,3 +192,14 @@ test('아직 안 읽은 말은 보내기 전의 같은 말이나 AI의 말로는
   assert.deepEqual(passing('pass-neg', [], true), [], '끝난 뒤에는 다시 나오지 않는다');
   assert.deepEqual(passing('한 번도 안 보낸 세션', [], true), []);
 });
+
+// 근거: Claude Code에서 /model, /effort는 답하는 차례를 만들지 않는다 (2026-12-21 실제 채팅에서 확인)
+test('모델이나 노력 수준을 바꾼 뒤에 보낸 말은 10초를 기다리지 않는다', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  for (const [cmd, waits] of [['/effort high', false], ['/model opus', false], ['/compact', true]]) {
+    const id = `quick-${cmd}`, sent = [], d = { sessions: async () => [{ id, source: 'orca', kind: 'chat', canReply: true, status: 'idle', state: 'done' }], send: async (_, x) => { sent.push(x); } };
+    await say(id, cmd, d); t.mock.timers.tick(2000);
+    assert.equal((await say(id, '이어서 해줘', d)).queued, waits, cmd);
+    assert.deepEqual(sent, waits ? [cmd] : [cmd, '이어서 해줘']);
+  }
+});

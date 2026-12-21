@@ -1,0 +1,172 @@
+// ---------- 모델·노력 수준 고르기 ----------
+// 입력칸 아래의 버튼을 누르면 위로 뜨는 창: 찾기, 왼쪽에 AI, 오른쪽에 모델, 아래에 노력 수준.
+// 1:1 방(다른 AI로도 바꾼다), 열린 Claude 세션(/model, /effort를 보낸다), 토론 참가자 카드가 같이 쓴다.
+// 모델은 "opus@high"처럼 노력 수준을 뒤에 붙여 나른다 (lib/effort.mjs)
+const effortName = e => (MINE.efforts ?? []).includes(e) ? tr(`effort.${e}`) : e;
+function splitModel(s) {
+  const m = /^(.*)@([a-z]+)$/.exec(s ?? '');
+  return m && (MINE.efforts ?? []).includes(m[2]) ? { model: m[1] || null, effort: m[2] } : { model: s || null, effort: null };
+}
+const joinModel = (model, effort) => (model ?? '') + (effort ? `@${effort}` : '') || null;
+// 받아 둔 목록. 없으면 받아 오고 버튼을 다시 그린다 (로그인 전이라 비어 있으면 1분 뒤에 다시 묻는다)
+const LISTED_AT = {};
+function modelsIn(cli) {
+  if (!LISTS[cli]?.length && !(Date.now() - LISTED_AT[cli] < 60e3)) { LISTED_AT[cli] = Date.now(); modelsOf(cli).then(l => { LISTS[cli] = l; if (l.length) { redrawPicks(); renderSet(true); } if (MP) paintPick(); }); }
+  return LISTS[cli] ?? [];
+}
+// 기록에 적힌 이름(claude-opus-5-5)과 목록의 별칭(opus)을 같은 이름으로 보인다
+function modelName(cli, id) {
+  const hit = modelsIn(cli).find(x => x.id === id); if (hit) return hit.name;
+  const c = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2})(?!\d))?/.exec(id ?? '');
+  return c ? `${c[1][0].toUpperCase()}${c[1].slice(1)} ${c[2]}${c[3] ? `.${c[3]}` : ''}` : id ? id.split('/').pop() : tr('common.defaultModel');
+}
+const mineName = m => [m.name, m.effort && effortName(m.effort)].filter(Boolean).join(' · ');
+// 방 기록과 참가자 목록에 적는 이름
+const modelText = s => { const { model, effort } = splitModel(s); return [model ? model.split('/').pop() : tr('common.defaultModel'), effort && effortName(effort)].filter(Boolean).join(' · '); };
+// 그 모델에서 고를 수 있는 노력 수준. 기본 모델이거나 목록에 없는 모델이면 그 AI의 모든 모델이 받는 것만
+function effortsOf(cli, model) {
+  const l = modelsIn(cli), x = l.find(m => m.id === model || (model && modelName(cli, model) === m.name));
+  return x ? x.efforts ?? [] : (l[0]?.efforts ?? []).filter(e => l.every(m => m.efforts?.includes(e)));
+}
+
+const BTN = new Map(); // 버튼 → 지금 보일 것. 목록이 늦게 와도 이름을 다시 쓴다
+const redrawPicks = () => { for (const [b, v] of BTN) if (b.isConnected) drawPickBtn(b, v); else BTN.delete(b); };
+// v = { cli, model, effort, off(고를 수 없는 까닭) } | null(숨긴다)
+function drawPickBtn(btn, v) {
+  btn.hidden = !v; if (!v) { BTN.delete(btn); if (MP?.btn === btn) closePick(); return; }
+  BTN.set(btn, v);
+  const name = modelName(v.cli, v.model), html = `${av(v.cli, name, 'sm')}<span class="nm">${esc(name)}</span>${v.effort ? `<span class="ef">${esc(effortName(v.effort))}</span>` : ''}${v.off ? '' : ICON_DOWN}`;
+  if (btn.dataset.h !== html) { btn.innerHTML = html; btn.dataset.h = html; }
+  btn.disabled = !!v.off; btn.title = v.off ?? tr('common.pickModel');
+  btn.setAttribute('aria-label', [tr('common.pickModel'), name, v.effort && effortName(v.effort)].filter(Boolean).join(', '));
+}
+
+let MP = null; // 떠 있는 창 { btn, el, cur: { cli, model, effort }, tab, clis, def, apply, busy, next, err }
+function closePick(back) {
+  if (!MP) return;
+  const { btn, el } = MP; MP = null; el.remove(); btn.setAttribute('aria-expanded', 'false');
+  if (back) btn.focus();
+}
+// clis = 고를 수 있는 AI, def = '기본 모델'도 고를 수 있다, apply({ cli, model, effort }, before) → 오류 글 | ''
+function openPick(btn, { cur, clis = [cur.cli], def = true, apply }) {
+  if (MP?.btn === btn) return closePick(true);
+  closePick();
+  const el = document.createElement('div');
+  el.className = 'mp'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', tr('common.pickModel'));
+  el.innerHTML = `<input type="search" class="mp-q" placeholder="${esc(tr(clis.length > 1 ? 'pick.searchAll' : 'pick.search'))}" aria-label="${esc(tr('pick.search'))}" autocomplete="off" spellcheck="false"><div class="mp-b">${clis.length > 1 ? '<div class="mp-r" role="tablist" aria-orientation="vertical"></div>' : ''}<div class="mp-l"></div></div><div class="mp-f"></div>`;
+  document.body.append(el); btn.setAttribute('aria-expanded', 'true');
+  MP = { btn, el, cur: { ...cur }, tab: cur.cli, clis, def, apply, busy: false, err: '' };
+  paintPick(); placePick();
+  el.querySelector('.mp-l .on')?.scrollIntoView({ block: 'nearest' });
+  if (matchMedia('(pointer:fine)').matches) el.querySelector('.mp-q').focus(); // 폰에서는 자판이 창을 가리지 않게
+}
+function placePick() {
+  const { btn, el } = MP, r = btn.getBoundingClientRect(), up = r.top - 12, down = innerHeight - r.bottom - 12, below = down > up;
+  el.style.maxHeight = `${Math.min(440, Math.max(up, down))}px`;
+  el.style.left = `${Math.max(8, Math.min(r.left, innerWidth - el.offsetWidth - 8))}px`;
+  el.style.top = below ? `${r.bottom + 6}px` : ''; el.style.bottom = below ? '' : `${innerHeight - r.top + 6}px`;
+}
+const isCur = (cli, id) => { const c = MP.cur; return cli === c.cli && (id === (c.model ?? '') || (!!id && !!c.model && !modelsIn(cli).some(x => x.id === c.model) && modelName(cli, id) === modelName(cli, c.model))); };
+function paintPick() {
+  const { el, cur, tab, clis, def, err } = MP, q = el.querySelector('.mp-q').value.trim().toLowerCase();
+  const rail = el.querySelector('.mp-r'), list = el.querySelector('.mp-l'), foot = el.querySelector('.mp-f');
+  const row = (cli, x) => { const on = isCur(cli, x.id); return `<button type="button" class="mp-m${on ? ' on' : ''}" data-cli="${cli}" data-m="${esc(x.id)}" aria-pressed="${on}">${q && clis.length > 1 ? av(cli, x.name, 'sm') : ''}<span>${esc(x.name)}</span>${on ? '<i aria-hidden="true">✓</i>' : ''}</button>`; };
+  // 목록이 길면 등록해 둔 내 모델을 위에 따로 모은다
+  const rows = cli => {
+    let l = modelsIn(cli); const loading = !LISTS[cli];
+    if (cli === cur.cli && cur.model && !l.some(x => isCur(cli, x.id))) l = [{ id: cur.model, name: modelName(cli, cur.model) }, ...l];
+    if (q) return l.filter(x => `${x.name} ${x.id}`.toLowerCase().includes(q)).slice(0, 200).map(x => row(cli, x)).join('');
+    const top = (def ? row(cli, { id: '', name: tr('common.defaultModel') }) : '');
+    if (loading) return `${top}<p>${esc(tr('common.loading'))}</p>`;
+    const mine = l.length > 12 ? l.filter(x => MINE.models.some(m => m.cli === cli && splitModel(m.model).model === x.id)) : [];
+    return top + (mine.length ? `<p>${esc(tr('set.tabModels'))}</p>${mine.map(x => row(cli, x)).join('')}<p>${esc(tr('pick.rest'))}</p>` : '') + l.filter(x => !mine.includes(x)).map(x => row(cli, x)).join('');
+  };
+  if (rail) rail.innerHTML = clis.map(c => `<button type="button" role="tab" data-tab="${c}" aria-selected="${c === tab && !q}" aria-label="${esc(aiOf(c).label)}" title="${esc(aiOf(c).label)}">${av(c, aiOf(c).label, 'sm')}</button>`).join('');
+  const on = document.activeElement, keep = list.contains(on) ? [on.dataset.cli, on.dataset.m] : null, top = list.scrollTop;
+  list.innerHTML = (q ? clis.map(rows).join('') : rows(tab)) || `<p>${esc(tr('pick.none'))}</p>`;
+  list.scrollTop = top;
+  if (keep) list.querySelector(`[data-cli="${keep[0]}"][data-m="${CSS.escape(keep[1])}"]`)?.focus({ preventScroll: true });
+  const steps = effortsOf(cur.cli, cur.model), at = steps.indexOf(cur.effort), had = foot.contains(on) ? on.dataset.e : null;
+  const other = !q && tab !== cur.cli;
+  foot.innerHTML = (other ? `<p class="mp-n">${esc(tr('pick.swapNote', { name: aiOf(tab).label }))}</p>` : steps.length ? `<div class="mp-e"><b>${esc(tr('effort.title'))}</b><span class="v">${esc(cur.effort ? effortName(cur.effort) : tr('effort.default'))}</span>${def && cur.effort ? `<button type="button" class="mp-d" data-e="">${esc(tr('effort.reset'))}</button>` : ''}</div>
+    <div class="mp-s" role="radiogroup" aria-label="${esc(tr('effort.title'))}">${steps.map((e, i) => `<button type="button" role="radio" data-e="${e}" aria-checked="${i === at}" tabindex="${i === Math.max(0, at) ? 0 : -1}" class="${i <= at ? 'fill' : ''}${i === at ? ' at' : ''}" aria-label="${esc(effortName(e))}" title="${esc(effortName(e))}"></button>`).join('')}</div>` : '')
+    + (err ? `<p class="mp-err" role="alert">${esc(err)}</p>` : '');
+  foot.hidden = !foot.innerHTML;
+  if (had != null) (foot.querySelector(`[data-e="${had}"]`) ?? foot.querySelector('.at'))?.focus();
+}
+async function choose(next) {
+  const p = MP, before = p.cur; if (p.busy) { p.next = next; return; } // 바꾸는 중에 또 누르면 마지막에 누른 것만 이어서 바꾼다
+  // 옮겨 간 모델이 그 노력 수준을 모르면 기본으로 돌린다
+  if (next.effort && !effortsOf(next.cli, next.model).includes(next.effort)) next.effort = null;
+  if (next.cli === before.cli && (next.model ?? '') === (before.model ?? '') && next.effort === before.effort) return;
+  Object.assign(p, { cur: next, tab: next.cli, busy: true, err: '' }); paintPick();
+  const err = await p.apply(next, before).catch(() => tr('common.netError'));
+  Object.assign(p, { busy: false, err: err || '' }); if (err) p.cur = before;
+  const then = p.next; p.next = null;
+  if (MP === p) { paintPick(); placePick(); if (then) choose(then); }
+}
+document.addEventListener('click', e => {
+  if (!MP?.el.contains(e.target)) return;
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.tab) { MP.tab = d.tab; MP.el.querySelector('.mp-q').value = ''; paintPick(); MP.el.querySelector(`[data-tab="${d.tab}"]`).focus(); placePick(); }
+  else if (d.cli) choose({ cli: d.cli, model: d.m || null, effort: d.cli === MP.cur.cli ? MP.cur.effort : null });
+  else if (d.e !== undefined) choose({ ...MP.cur, effort: d.e || null });
+});
+document.addEventListener('input', e => { if (MP?.el.contains(e.target)) { paintPick(); MP.el.querySelector('.mp-l').scrollTop = 0; } });
+document.addEventListener('mousedown', e => { if (MP && !MP.el.contains(e.target) && !MP.btn.contains(e.target)) closePick(); });
+addEventListener('resize', () => MP && placePick());
+// 화살표로 모델을 오르내리고, 노력 수준은 좌우로 옮긴다
+addEventListener('keydown', e => {
+  if (!MP || !(MP.el.contains(e.target) || MP.btn === e.target)) return;
+  if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); return closePick(true); }
+  const stop = e.target.closest?.('.mp-s'), dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key], dy = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+  if (stop && (dx || dy)) { e.preventDefault(); const l = [...stop.children], n = l[l.indexOf(e.target) + (dx ?? -dy)]; n?.focus(); return; } // 옮기기만 하고 Enter로 정한다 (지나가는 수준마다 명령을 보내지 않게)
+  if (!dy || !MP.el.contains(e.target)) return;
+  const l = [...MP.el.querySelectorAll(e.target.closest('.mp-r') ? '.mp-r button' : '.mp-m')], i = l.indexOf(e.target), n = l[i + dy];
+  if (e.target.matches('.mp-q') && dy < 0) return;
+  e.preventDefault(); if (n) n.focus(); else if (i === 0) MP.el.querySelector('.mp-q').focus();
+}, true);
+
+// ---------- 1:1 방 ----------
+// 다른 AI를 고르면 그 AI가 이어받는다. 새로 들어온 AI는 앞 대화를 처음부터 다시 읽는다
+function syncRoomModel(state, lastUsage) {
+  const m = state?.mode === 'solo' ? state.members?.[0] : null; if (!m) return drawPickBtn($('#roomModel'), null);
+  const { model, effort } = splitModel(m.model);
+  drawPickBtn($('#roomModel'), { cli: cliOf(m.id), model: model ?? (cliOf(m.id) === lastUsage?.cli ? lastUsage.model : null), effort });
+}
+const memberCur = m => ({ cli: cliOf(m.id), ...splitModel(m.model) });
+$('#roomModel').onclick = e => {
+  const m = curState?.members?.[0]; if (!m) return;
+  const cli = cliOf(m.id), clis = [...new Set([cli, ...ADAPTERS.map(a => a.id).filter(id => id !== 'cursor' && (!SETUP || aiUsable(aiOf(id))))])].sort((a, b) => ADAPTERS.findIndex(x => x.id === a) - ADAPTERS.findIndex(x => x.id === b));
+  if (!SETUP) loadSetup();
+  // 바꾸면 참가자 ID가 달라질 수 있어서 누를 때마다 지금 참가자에게 보낸다
+  openPick(e.currentTarget, { cur: memberCur(m), clis, apply: async n => (await post('model', { who: curState.members[0].id, cli: n.cli, model: joinModel(n.model, n.effort) })).error ?? '' });
+};
+
+// ---------- 열린 세션 ----------
+// 대화 중에 바꾸는 명령(/model, /effort)은 Claude Code만 받는다. 다른 AI는 지금 쓰는 것만 보인다
+// 바꾼 것은 기록에 남은 뒤에 읽히므로, 그 전까지는 고른 것을 보인다
+let sent = null; // { id, was, model, effort }
+const usageSig = u => `${u?.model ?? ''}|${u?.effort ?? ''}`;
+let agentCur = null;
+function syncAgentModel(id, r) {
+  const can = !$('#agentIn').disabled && !$('#agentView > footer').hidden && r.agent === 'claude', u = r.usage;
+  if (!u?.model && !can) { agentCur = null; return drawPickBtn($('#agentModel'), null); }
+  if (sent && (sent.id !== id || sent.was !== usageSig(u))) sent = null;
+  agentCur = { cli: r.agent, model: sent?.model ?? u?.model ?? null, effort: sent?.effort ?? u?.effort ?? null, sig: usageSig(u) };
+  drawPickBtn($('#agentModel'), { ...agentCur, off: can ? null : tr('pick.claudeOnly') });
+}
+$('#agentModel').onclick = e => {
+  const id = currentAgent; if (!id || !agentCur) return;
+  openPick(e.currentTarget, { cur: agentCur, def: false, apply: async (n, before) => {
+    if (currentAgent !== id) return '';
+    for (const [k, cmd] of [['model', '/model'], ['effort', '/effort']]) {
+      if (!n[k] || n[k] === before[k]) continue;
+      const r = await api(`/api/sessions/${encodeURIComponent(id)}/message`, { json: { text: `${cmd} ${n[k]}` } }).then(x => x.json());
+      if (r.error) return r.error;
+    }
+    sent = { id, was: agentCur?.sig ?? '|', model: n.model, effort: n.effort };
+    agentCur = { ...agentCur, ...n }; drawPickBtn($('#agentModel'), agentCur);
+    return '';
+  } });
+};

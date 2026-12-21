@@ -72,7 +72,7 @@ const ICON_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const adLabel = cli => ADAPTERS.find(a => a.id === cli)?.label ?? cli;
 const seatName = i => { const same = seats.filter(x => x.cli === seats[i].cli); return adLabel(seats[i].cli) + (same.length > 1 ? ` ${same.indexOf(seats[i]) + 1}` : ''); };
-const modelLabel = x => x.model ? (mineOf(`${x.cli}:${x.model}`)?.name ?? x.model) : (adapterModel(ADAPTERS.find(a => a.id === x.cli)) ?? tr('common.defaultModel'));
+const modelLabel = x => x.model ? (mine => mine ? mineName(mine) : modelText(x.model))(mineOf(`${x.cli}:${x.model}`)) : (adapterModel(ADAPTERS.find(a => a.id === x.cli)) ?? tr('common.defaultModel'));
 function showNew(on) { if (on) showPane('newView'); }
 // live = 터미널 세션: duggle이 연 터미널(없으면 tmux)에서 대화형 CLI를 띄운다 (토론·작업 방이 아니라 열린 세션에 들어간다)
 let LIVE = { tmux: false, clis: [] };
@@ -91,7 +91,7 @@ function seatMenu(i) {
   if (mode === 'live') return addMenu(); // 터미널 세션은 모델을 CLI 안에서 고른다. 누르면 CLI 바꾸기
   const x = seats[i], list = MINE.models.filter(m => m.cli === x.cli && m.model);
   const opt = (id, name) => `<button type="button" class="opt" data-model="${i}" data-m="${esc(id)}"><span class="tx">${esc(name)}</span>${(x.model ?? '') === id ? '<span class="ck">✓</span>' : ''}</button>`;
-  return `<div class="pop menu"><div class="grp">${esc(tr('new.seatModel', { name: seatName(i) }))}</div>${opt('', tr('common.defaultModel'))}${list.map(m => opt(m.model, m.name)).join('')}<div class="sepl"></div><button type="button" class="opt" data-goset><span class="tx">${esc(tr('set.goAdd'))}</span></button>`
+  return `<div class="pop menu"><div class="grp">${esc(tr('new.seatModel', { name: seatName(i) }))}</div>${opt('', tr('common.defaultModel'))}${list.map(m => opt(m.model, mineName(m))).join('')}<div class="sepl"></div><button type="button" class="opt" data-goset><span class="tx">${esc(tr('set.goAdd'))}</span></button>`
     + (mode === 'debate' ? `<div class="sepl"></div><button type="button" class="opt danger" data-rm="${i}" ${seats.length > 2 ? '' : 'disabled'}>${esc(tr('act.remove'))}</button>` : '') + '</div>';
 }
 // 추가 메뉴: 같은 AI도 계속 넣을 수 있다. 1:1 작업이면 바꾸기

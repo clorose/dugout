@@ -247,3 +247,14 @@ test('줄이 반만 쓰인 순간에 읽었어도 나머지가 붙으면 그 답
   appendFileSync(f, line.slice(cut) + '\n');
   assert.deepEqual(usageOf(f), { input: 300, cached: 0, output: 30, context: 200 });
 });
+
+test('대화 중에 모델이나 노력 수준을 바꾸면 다음 답이 나오기 전에도 바꾼 것이 보인다', () => {
+  // 근거: Claude Code가 실제로 남긴 줄 (2026-12-21)
+  const cmd = content => ({ type: 'system', subtype: 'local_command', content: `<local-command-stdout>${content}</local-command-stdout>` });
+  const first = ai('m1', { input_tokens: 10, output_tokens: 1 }, { effort: 'medium' }); first.message.model = 'claude-haiku-5-5';
+  const at = (name, ...more) => { const u = usageOf(save(name, [first, ...more])); return [u.model, u.effort]; };
+  assert.deepEqual(at('sw0'), ['claude-haiku-5-5', 'medium']);
+  assert.deepEqual(at('sw1', cmd('Set model to `Sonnet 5.5` for this session only'), cmd('Set effort level to high (this session only): Comprehensive')), ['claude-sonnet-5-5', 'high']);
+  assert.deepEqual(at('sw2', cmd('Set model to `claude-opus-5-5`')), ['claude-opus-5-5', 'medium']);
+  assert.deepEqual(at('sw3', { type: 'user', message: { role: 'user', content: 'Set model to `x`라고 나왔어 <local-command-stdout>Set model to y' } }), ['claude-haiku-5-5', 'medium'], '사용자가 쓴 글은 아니다');
+});

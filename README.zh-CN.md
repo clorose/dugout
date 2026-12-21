@@ -98,7 +98,7 @@ git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && 
 
 - **侧边栏**：等待回复、运行中、活跃会话、讨论、最近、已归档、历史记录库、回收站、运行中服务、标签、项目、语言（`自动 · 한국어 · English · 日本語 · 简体中文`）与主题（`跟随系统 · 浅色 · 深色`）。
 - **项目管理**：点击 `+` 添加目录，通过 `+ 新建对话` 快速开启会话，支持拖拽或 `Alt+↑/↓` 排序；移除项目不会删除本地文件。
-- **对话体验**：支持置顶、划词引用（`引用到对话`）、模型选择、上下文占用环形图与累计 Token 统计、4 色 AI 图标区分同款 AI 多实例，以及 `转入讨论评审` / `切换为任务`。
+- **对话体验**：支持置顶、划词引用（`引用到对话`）、在输入框下方的按钮中随时更改模型和思考强度（Claude、Codex；1:1 频道还可换成其他 AI，新 AI 会先重新阅读之前的对话；从终端或 Orca 打开的会话只有 Claude 可以更改）、上下文占用环形图与累计 Token 统计、4 色 AI 图标区分同款 AI 多实例，以及 `转入讨论评审` / `切换为任务`。
 - **开发服务**：按仓库自动识别运行中服务，支持启停、日志查看、**用此日志交给 AI 处理**，以及在 `package.json` 中自定义服务别名（`"duggle": { "servers": { "dev": "管理后台" } }`）。
 - **标签与归档**：右键（移动端长按）可设置 6 色标签或归档；超过 2 天未回复的对话会自动归档。
 
@@ -148,6 +148,7 @@ duggle attach [ID]     # 重新接入已分离的会话
 duggle "会话存储选 Redis 还是 Memcached"
 duggle "鉴权方案设计评审" --cwd ~/code/my-app --first codex
 duggle "主题" --with claude:opus,claude:sonnet,codex --max-rounds 4
+duggle "主题" --with claude:opus@high,codex:@low   # @ 后面是思考强度
 duggle "主题" --chair claude:opus --lang en
 duggle "主题" --style redteam --files src/pay.ts,src/refund.ts
 duggle --room <ID> "缓存失效策略怎么处理？"

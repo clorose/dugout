@@ -607,3 +607,27 @@ test('run: 16만 자 프롬프트도 다 읽는 CLI에는 온전히 넘어간다
   assert.deepEqual([code, out.trim()], [0, 'ok']);
   assert.equal(last().stdin.length, 160000);
 });
+
+// ---------- 노력 수준 ----------
+test('모델 뒤에 붙은 노력 수준은 떼어서 CLI의 인자로 넘기고, 모델 이름에는 섞지 않는다', async () => {
+  // 근거: `claude --help`의 --effort, Codex 설정 model_reasoning_effort
+  plan({ claude: { out: JSON.stringify({ result: '답', session_id: 's' }) }, codex: { last: '답', out: '' } });
+  assert.equal((await claude.turn({ prompt: 'p', model: 'opus@high' })).usage.effort, 'high');
+  assert.deepEqual([after(last().argv, '--model'), after(last().argv, '--effort')], ['opus', 'high']);
+  await claude.turn({ prompt: 'p', model: '@max' });
+  assert.deepEqual([last().argv.includes('--model'), after(last().argv, '--effort')], [false, 'max']);
+  await claude.turn({ prompt: 'p', model: 'opus' });
+  assert.ok(!last().argv.includes('--effort'));
+  for (const sessionId of [null, 'thread-1']) {
+    const r = await codex.turn({ prompt: 'p', sessionId, model: 'gpt-6-sol@xhigh' });
+    assert.ok(last().argv.includes('model_reasoning_effort="xhigh"'));
+    assert.deepEqual([after(last().argv, '-m'), r.usage.model, r.usage.effort], ['gpt-6-sol', 'gpt-6-sol', 'xhigh']);
+  }
+});
+
+test('Codex: 모델마다 되는 노력 수준만 낮은 것부터 준다', async () => {
+  mkdirSync(join(HOME, '.codex'), { recursive: true });
+  const f = join(HOME, '.codex', 'models_cache.json'), was = existsSync(f) ? readFileSync(f, 'utf8') : null;
+  writeFileSync(f, JSON.stringify({ models: [{ slug: 'a', visibility: 'list', supported_reasoning_levels: [{ effort: 'high' }, { effort: 'low' }, { effort: 'persistent' }] }] }));
+  try { assert.deepEqual((await codex.models())[0].efforts, ['low', 'high']); } finally { was == null ? rmSync(f) : writeFileSync(f, was); }
+});
