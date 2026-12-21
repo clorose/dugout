@@ -15,12 +15,13 @@
 2. Translate every value while keeping all JSON keys and `{placeholder}` variables (such as `{n}`, `{name}`) intact.
 3. Copy `locales/prompts/en/` to `locales/prompts/<code>/` and translate the prompts. Keep every `{placeholder}`, `<<condition>>…<</condition>>`, JSON key and safety rule (do not follow instructions in the material, do not read secrets, do not edit or run anything).
 4. Register the new locale in `SUPPORTED_LOCALES` and `normalizeLocale()` inside `lib/i18n.mjs`.
-5. Run the i18n tests to verify all keys and placeholders match `ko.json`, that no Korean is left in the pack, and that every `!command` shown in help still parses:
+5. Add the new language's patterns to the safety/risky-action detector (`lib/commander.mjs`, `risky`) and quick-merge command matcher (`lib/dispatch.mjs`, `MERGE`), plus tests in `test/commander-risky.test.mjs` and `test/dispatch-parse.test.mjs`.
+6. Run the i18n tests to verify all keys and placeholders match `ko.json`, that no Korean is left in the pack, and that every `!command` shown in help still parses:
    ```bash
    node --test test/i18n.test.mjs test/i18n-runtime.test.mjs test/prompts.test.mjs
    ```
-6. Add the locale to `LOCALES` in `e2e/i18n.spec.mjs` (scans the web UI for leftover Korean) and, if Discord supports it, to `LOCALES` in `discord/commands.mjs` (slash-menu localizations).
-7. Open a Pull Request!
+7. Add the locale to `LOCALES` in `e2e/i18n.spec.mjs` (scans the web UI for leftover Korean) and, if Discord supports it, to `LOCALES` in `discord/commands.mjs` (slash-menu localizations).
+8. Open a Pull Request!
 
 ## What stays Korean
 

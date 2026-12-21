@@ -15,7 +15,7 @@ A unified workspace to monitor, reply to, and direct coding AI agents (Claude Co
 
 ## Quick Start
 
-Requires **Node 20+** on macOS or Linux (including WSL). Install and sign in to the AI CLIs you plan to use (`claude` and `codex` are the default debate participants; `claude` is also used for auto-routing and briefings).
+Requires **Node 20+** on macOS or Linux (including WSL) — **Node 22+** for the Discord bot, **Node 24+** for built-in SQLite History DB. Install and sign in to the AI CLIs you plan to use (`claude` and `codex` are the default debate participants; `claude` is also used for auto-routing and briefings).
 
 ```bash
 npm i -g duggle      # installs duggle, duggle-ui, duggle-discord
@@ -25,6 +25,7 @@ duggle               # starts the background server and opens http://localhost:4
 - **Update**: `npm update -g duggle`
 - **Foreground logs**: `duggle-ui` (background logs are written to `~/.duggle/ui.log`)
 - **Data directory**: `~/.duggle/` (automatically reuses legacy `~/.dugout/` if present; override with `DUGGLE_ROOT=<path>`)
+- **CLI language**: Follows the language saved in the web UI, or set `DUGGLE_LANG=en` (`ko`, `en`, `ja`, `zh-CN`) directly in your shell (without a saved setting or `DUGGLE_LANG`, CLI help defaults to Korean).
 - **Project folders**: Add the folders that hold your projects once, from the Working Folder window in the web app or in `~/.duggle/.env` (`DUGGLE_PROJECTS=~/code,~/work`). duggle finds the projects inside them and looks nowhere else.
 - **Security default**: Because there is no login, the server binds only to `localhost`. For remote access, see [Use from Other Devices](#use-from-other-devices).
 
@@ -67,7 +68,7 @@ Type numbered instructions into the bottom bar to address multiple projects at o
 3/ run the test suite
 ```
 
-- **Number routing**: Splits targets by `number/` at the start of a line or after whitespace (including inline `1/ commit 3/ run tests`). Fractions like `2/3` are never mistaken for project numbers.
+- **Number routing**: Splits targets by `number/` at the start of a line or after whitespace (including inline `1/ commit 3/ run tests`). When placing an unnumbered instruction at the top, the first `number/` must start at the beginning of a line. Fractions like `2/3` are never mistaken for project numbers.
 - **Safe confirmation**: Review target rooms/sessions before clicking **Send**. Messages route to the project's active session or open task room (opening a new git worktree task room if none exists, or queueing if busy).
 - **Auto-routing**: Unnumbered instructions placed at the top are routed by Claude Haiku using conversation context, with reasons shown before sending. Ambiguous project names can be saved as aliases (`~/.duggle/aliases.json`).
 - **Quick merge**: Typing `"merge"` or `"merge it"` (with or without a project number, e.g. `1/ merge`) merges a merge-ready worktree directly.
@@ -185,10 +186,24 @@ duggle peers                        # check connected peers
 
 ## Discord
 
-Run a personal Discord bot on your own machine (`duggle-discord --setup`, then `duggle-discord`). It only responds to your messages.
+Run a personal Discord bot on your own machine (**Node 22+** required for built-in `WebSocket`). It only responds to your messages.
+
+<details>
+<summary>One-time setup</summary>
+
+1. Create a New Application in the [Discord Developer Portal](https://discord.com/developers/applications).
+2. In the **Bot** tab, enable **Message Content Intent** and copy the bot token.
+3. Run `duggle-discord --setup` (`pnpm discord:setup` from source) to save the token to `~/.duggle/.discord/config.json` (`0600`).
+4. Invite the bot to a private server with only yourself using the printed invite link (anyone who can read the channel can see AI replies containing code).
+5. Create channels matching your project folder names (`#my-app` → `~/code/my_app`). Use `#debate` for debates without a working folder.
+
+</details>
+
+Start the bot with `duggle-discord` (`pnpm discord` from source).
 
 - Supports `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!merge`, `!take`, `!discard`, `!stop`, `!briefing`, `!notify`, `!help`.
 - All commands are also available in the `/` slash menu (automatically localized to English command names outside Korean Discord clients, with Japanese and Simplified Chinese descriptions included).
+- Notifications are off by default (`!notify on` sends a DM if an Orca chat reply goes unread for 10 minutes; reply to the DM to answer directly). Reply to `!briefing` DMs with numbered lines such as `1/ sounds good 2/ merge`.
 - Isolated participants (`🔒`) run inside `sandbox-exec` (macOS) or `bwrap` (Linux/WSL) with workspace and home blocked except CLI config directories.
 
 ## Participants

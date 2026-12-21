@@ -15,7 +15,7 @@
 
 ## クイックスタート
 
-macOS または Linux（WSL含む）の **Node 20以上** が必要です。使用するAI CLIは事前にインストール・ログインしておきます（ディベートのデフォルト参加者は `claude` と `codex`、自動振り分け・ブリーフィングには `claude` を使用します）。
+macOS または Linux（WSL含む）の **Node 20以上** が必要です（Discordボットは **Node 22以上**、組み込みSQLiteの会話履歴DBは **Node 24以上**）。使用するAI CLIは事前にインストール・ログインしておきます（ディベートのデフォルト参加者は `claude` と `codex`、自動振り分け・ブリーフィングには `claude` を使用します）。
 
 ```bash
 npm i -g duggle      # duggle, duggle-ui, duggle-discord コマンドをインストール
@@ -25,6 +25,7 @@ duggle               # バックグラウンドサーバーを起動し http://l
 - **更新**: `npm update -g duggle`
 - **フォアグラウンドログ確認**: `duggle-ui`（バックグラウンドログは `~/.duggle/ui.log`）
 - **データ保存先**: `~/.duggle/`（旧 `~/.dugout/` のみ存在する場合は自動継承、`DUGGLE_ROOT=<パス>` で変更可能）
+- **CLI言語**: Web UIで選んだ言語を引き継ぎます。シェルから直接指定する場合は `DUGGLE_LANG=ja`（`ko`, `en`, `ja`, `zh-CN`）を設定します（未設定時の既定は韓国語）。
 - **プロジェクトフォルダの登録**: プロジェクトをまとめたフォルダを一度登録します。Webの作業フォルダ画面で［フォルダを登録］を押すか、`~/.duggle/.env` に `DUGGLE_PROJECTS=~/code,~/work` と書きます。その中のプロジェクトは自動で見つけ、登録していない場所は見ません。
 - **セキュリティ既定値**: ログイン機能がないため `localhost` のみにバインドされます。外部アクセスは [他デバイスからの利用](#他デバイスからの利用) を参照してください。
 
@@ -67,7 +68,7 @@ git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && 
 3/ テストを実行して
 ```
 
-- **番号による振り分け**: 行頭または空白後の `番号/`（`1/ コミット 3/ テスト` のような1行入力も可）で宛先を分割します。`2/3` のような分数は誤認しません。
+- **番号による振り分け**: 行頭または空白後の `番号/`（`1/ コミット 3/ テスト` のような1行入力も可）で宛先を分割します。先頭に番号なしの指示を置く場合、最初の `番号/` は行頭に書く必要があります。`2/3` のような分数は誤認しません。
 - **確認後の送信**: 送信前に宛先セッション・ルームを確認できます。作業中ならキューに入り、未起動なら新規ワークツリータスクを開きます。
 - **自動振り分け**: 番号なしの指示を先頭に書くと、Claude Haikuが会話文脈から宛先と理由を提案します。曖昧な名称はエイリアス（`~/.duggle/aliases.json`）として保存できます。
 - **即マージ**: `"マージして"` や `"merge"`（番号付き `1/ マージして` も可）を入力すると、マージ待ちワークツリーをそのままマージできます。
@@ -185,10 +186,24 @@ duggle peers                           # 接続状況の確認
 
 ## Discord
 
-自分のPCで動かす個人用Discordボット（`duggle-discord --setup` → `duggle-discord`）です。自分のメッセージのみ処理します。
+自分のPCで動かす個人用Discordボットです（組み込み `WebSocket` を使用するため **Node 22以上** が必要）。自分のメッセージのみ処理します。
+
+<details>
+<summary>初期設定（初回のみ）</summary>
+
+1. [Discord Developer Portal](https://discord.com/developers/applications) で New Application を作成します。
+2. **Bot** メニューで **Message Content Intent** を有効にし、トークンをコピーします。
+3. `duggle-discord --setup`（ソースからは `pnpm discord:setup`）でトークンを `~/.duggle/.discord/config.json`（`0600`）に保存します。
+4. 表示された招待リンクから自分専用のサーバーへボットを招待します（チャンネルを閲覧できる人はコードを含むAIの返信も閲覧できます）。
+5. プロジェクトフォルダ名と同じ名前のチャンネルを作成します（`#my-app` → `~/code/my_app`）。作業フォルダなしのディベートには `#debate` を使います。
+
+</details>
+
+起動は `duggle-discord`（ソースからは `pnpm discord`）です。
 
 - `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!merge`, `!take`, `!discard`, `!stop`, `!briefing`, `!notify`, `!help` に対応。
 - すべて `/` スラッシュメニューでも利用できます（日本語Discordでは英語コマンド名＋日本語説明で自動表示されます）。
+- 通知は既定でオフです（`!notify on` でOrcaチャット完了後10分間未確認ならDM通知、DM返信でそのまま応答可能）。`!briefing` DM には `1/ それで進めて 2/ マージして` のように番号付きで返信できます。
 - 隔離参加者（`🔒`）は `sandbox-exec`（macOS）または `bwrap`（Linux/WSL）内で実行され、CLI設定ディレクトリ以外のワークスペース・ホームへのアクセスを遮断します。
 
 ## 対応参加者

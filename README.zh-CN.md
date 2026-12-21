@@ -15,7 +15,7 @@
 
 ## 快速开始
 
-需要 macOS 或 Linux（含 WSL）上的 **Node 20+**。请提前安装并登录要使用的 AI CLI（讨论默认参与者为 `claude` 与 `codex`；自动路由与简报使用 `claude`）。
+需要 macOS 或 Linux（含 WSL）上的 **Node 20+**（Discord 机器人需要 **Node 22+**，内置 SQLite 历史记录库需要 **Node 24+**）。请提前安装并登录要使用的 AI CLI（讨论默认参与者为 `claude` 与 `codex`；自动路由与简报使用 `claude`）。
 
 ```bash
 npm i -g duggle      # 安装 duggle、duggle-ui、duggle-discord 命令
@@ -25,6 +25,7 @@ duggle               # 后台启动服务并打开 http://localhost:4747
 - **更新**：`npm update -g duggle`
 - **查看前台日志**：`duggle-ui`（后台日志写入 `~/.duggle/ui.log`）
 - **数据目录**：`~/.duggle/`（若仅存在旧目录 `~/.dugout/` 会自动兼容，可用 `DUGGLE_ROOT=<路径>` 自定义）
+- **CLI 语言**：默认跟随在 Web 端保存的语言，也可在终端直接设置 `DUGGLE_LANG=zh-CN`（支持 `ko`、`en`、`ja`、`zh-CN`；未保存且未设置时默认为韩语）。
 - **添加项目目录**：把存放项目的目录添加一次即可。在网页的工作目录窗口点击［添加项目目录］，或在 `~/.duggle/.env` 中写入 `DUGGLE_PROJECTS=~/code,~/work`。duggle 会自动查找其中的项目，不会查看其他位置。
 - **默认安全策略**：无登录鉴权，因此默认仅绑定 `localhost`。远程访问请参见 [跨设备使用](#跨设备使用)。
 
@@ -67,7 +68,7 @@ git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && 
 3/ 运行测试套件
 ```
 
-- **编号拆分**：按行首或空格后的 `编号/`（支持单行 `1/ 提交 3/ 跑测试`）拆分目标，不会把 `2/3` 这类分数误判为项目编号。
+- **编号拆分**：按行首或空格后的 `编号/`（支持单行 `1/ 提交 3/ 跑测试`）拆分目标。如果在最前面同时写了无编号指令，第一个 `编号/` 必须位于行首才会被识别。不会把 `2/3` 这类分数误判为项目编号。
 - **发送前确认**：发送前预览目标会话/房间；若无活跃任务则自动新建 git worktree 任务房间，若 AI 正忙则自动入队。
 - **自动路由**：写在最前面的无编号指令由 Claude Haiku 根据对话上下文自动匹配目标并展示理由，容易混淆的名称可保存为别名（`~/.duggle/aliases.json`）。
 - **快捷合并**：输入 `"合并吧"` 或 `"merge"`（支持带编号如 `1/ 合并吧`），可直接合并已就绪的工作树。
@@ -185,10 +186,24 @@ duggle peers                        # 查看已连接设备
 
 ## Discord
 
-在本地运行的个人 Discord 机器人（先执行 `duggle-discord --setup`，再运行 `duggle-discord`），仅响应你本人的消息。
+在本地运行的个人 Discord 机器人（使用内置 `WebSocket`，需要 **Node 22+**），仅响应你本人的消息。
+
+<details>
+<summary>初次配置（仅需一次）</summary>
+
+1. 在 [Discord Developer Portal](https://discord.com/developers/applications) 创建 New Application。
+2. 在 **Bot** 页面开启 **Message Content Intent** 并复制 Bot Token。
+3. 运行 `duggle-discord --setup`（源码目录运行 `pnpm discord:setup`）将 Token 保存到 `~/.duggle/.discord/config.json`（`0600`）。
+4. 使用输出的邀请链接将机器人邀请到仅你本人的私密服务器（能查看该频道的人都会看到包含代码的 AI 回复）。
+5. 创建与项目目录同名的频道（`#my-app` → `~/code/my_app`）。无工作目录的讨论可使用 `#debate`。
+
+</details>
+
+运行 `duggle-discord` 启动机器人（源码目录运行 `pnpm discord`）。
 
 - 支持 `!debate`、`!redteam`、`!codereview`、`!ideas`、`!role`、`!start`、`!cancel`、`!participants`、`!invite`、`!kick`、`!order`、`!chair`、`!isolate`、`!unisolate`、`!folder`、`!task`、`!merge`、`!take`、`!discard`、`!stop`、`!briefing`、`!notify`、`!help`。
 - 所有命令均同步提供 `/` 斜杠菜单（简体中文 Discord 客户端会自动显示英文命令名与简体中文说明）。
+- 提醒默认关闭（`!notify on` 会在 Orca 聊天完成 10 分钟未读时私信提醒，回复私信可直接应答）。对 `!briefing` 私信可用 `1/ 可以 2/ 合并吧` 的编号格式回复。
 - 隔离参与者（`🔒`）运行在 `sandbox-exec`（macOS）或 `bwrap`（Linux/WSL）沙箱中，除 CLI 配置目录外屏蔽工作区与主目录访问。
 
 ## 支持的参与者
