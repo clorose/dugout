@@ -105,6 +105,14 @@ test('비우거나 기본 글로 되돌리면 저장한 글이 사라지고, 다
   assert.throws(() => saveManager({ guide: 'x'.repeat(GUIDE_MAX + 1) }, root), /6000/);
 }));
 
+test('설정 창을 연 뒤 다른 탭에서 언어가 바뀌어도 연 언어에 저장한다', () => {
+  const root = fresh(), opened = withLocale('ko', () => managerSettings(root).guide.locale);
+  withLocale('en', () => saveManager({ guide: '내 기준', guideLocale: opened }, root));
+  assert.deepEqual(Object.keys(loadManager(root).guides), ['ko']);
+  for (const bad of ['xx', '__proto__', 1]) assert.throws(() => saveManager({ guide: 'x', guideLocale: bad }, root));
+  assert.deepEqual(Object.keys(loadManager(root).guides), ['ko']);
+});
+
 test('고친 뒤 기본 글이 바뀌면 알리고, 다시 고치면 알림이 사라진다', () => withLocale('ko', () => {
   const root = fresh(), f = join(root, 'manager.json');
   saveManager({ guide: '내 기준' }, root);

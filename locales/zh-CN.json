@@ -504,7 +504,7 @@
   "mgr.jobPolishQueued": "整理我的话后加入队列",
   "mgr.jobDraftSent": "撰写回复后发送",
   "mgr.jobDraftQueued": "撰写回复后加入队列",
-  "mgr.jobHeld": "已搁置 · 需要老板确认",
+  "mgr.jobHeld": "已搁置 · 需要你确认",
   "mgr.jobFailed": "无法判断",
   "mgr.noProjects": "暂无已登记的项目。",
   "hq.draftTitle": "填入输入框，不会立即发送",

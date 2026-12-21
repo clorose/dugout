@@ -226,6 +226,17 @@ test('자율 감독: 우측 패널에서 4단계 모드 전환과 설정 저장�
   await expect(page.locator('#mgrDlg')).not.toBeVisible();
   expect(own.rootJson('manager.json').guides).toEqual({});
 
+  // 다른 탭에서 방금 바꾼 설정이 5초 갱신을 기다리지 않고 보이고, 연 뒤에 언어가 바뀌어도 연 언어에 저장된다
+  await page.request.post(`${own.url}/api/manager`, { data: { policy: '다른 탭에서 쓴 지침' } });
+  await openGuide();
+  await expect(page.locator('#mgrForm textarea[name="policy"]')).toHaveValue('다른 탭에서 쓴 지침');
+  await page.request.post(`${own.url}/api/i18n`, { data: { locale: 'en' } });
+  await guide.fill('한국어 기준');
+  await page.locator('#mgrSave').click();
+  await expect(page.locator('#mgrDlg')).not.toBeVisible();
+  expect(Object.keys(own.rootJson('manager.json').guides)).toEqual(['ko']);
+  await page.request.post(`${own.url}/api/i18n`, { data: { locale: 'ko' } });
+
   // 다시 꺼짐으로 복구
   await page.locator('#mgrSeg [data-mode="off"]').click();
   await expect(page.locator('#mgrSeg [data-mode="off"]')).toHaveAttribute('aria-pressed', 'true');

@@ -16,7 +16,7 @@ Choosing the recipient:
 Rules:
 - said is exactly what the user called the project (e.g. "blog", "beauty blog", "wizord"). null if they did not name it.
 - If it equals an alias, it is that project.
-- Otherwise find the matching project among the candidates. Match abbreviations and names written in another script against the candidate names too (e.g. "blog" → my-blog).
+- Otherwise find the matching project among the candidates. Match abbreviations and names written in another script against the candidate names too (e.g. "blog" or "ブログ" → my-blog).
 - If two or more candidates could match, do not choose: set path to null and put their paths in candidates (e.g. "blog" when both my-blog and beauty-blog exist). If only one matches, put it in path and leave candidates an empty array.
 - If no candidate matches, set path to null and candidates to an empty array.
 - text is the instruction to send to that project's AI. Do not translate it. Keep the user's own words and remove only the leading number ("1/", "2.") and the project name. If it ends with a connective leading into the next instruction ("and then"), drop the connective so it reads as a complete instruction.
