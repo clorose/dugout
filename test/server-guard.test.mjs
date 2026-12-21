@@ -50,6 +50,7 @@ const R = 'guard-room', S = 'pty:0a1b2c3d';
 const ROUTES = [
   ['GET', '/'], ['GET', '/avatars/claude.png'], ['GET', '/vendor/sortable.min.js'],
   ['GET', '/api/adapters'], ['GET', '/api/changelog'],
+  ['GET', '/api/i18n'], ['POST', '/api/i18n'],
   ['GET', '/api/trash'], ['DELETE', '/api/trash'], ['POST', '/api/trash/old-room/restore'], ['DELETE', '/api/trash/old-room'],
   ['GET', '/api/dashboard'],
   ['POST', '/api/upload'], ['GET', '/api/upload/20261215-090507-0a1b2c3d.png'],

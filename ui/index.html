@@ -1314,14 +1314,14 @@ const av = (id, label, cls = '', seed = null) => {
 };
 // 맡은 일: 지금 맡은 것. 메시지 옆에는 그 말을 할 때 맡았던 것(e.role)을 보여 준다
 const roleWord = id => { const r = curState?.mode === 'solo' ? null : memberOf(id)?.role; return r ? [r.name, r.duty].filter(Boolean).join(': ') : ''; };
-const labelOf = id => id === 'chair' ? '의장' : memberOf(id)?.label ?? ADAPTERS.find(a => a.id === id)?.label ?? id;
+const labelOf = id => id === 'chair' ? tr('common.chair') : memberOf(id)?.label ?? ADAPTERS.find(a => a.id === id)?.label ?? id;
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 const hm = ts => new Date(ts).toLocaleTimeString('ko-KR', { hour:'numeric', minute:'2-digit' });
 function dayLabel(ts) {
   const now = Date.now();
-  if (sameDay(ts, now)) return '오늘';
-  if (sameDay(ts, now - 864e5)) return '어제';
+  if (sameDay(ts, now)) return tr('time.today');
+  if (sameDay(ts, now - 864e5)) return tr('time.yesterday');
   return new Date(ts).toLocaleDateString('ko-KR', { month:'long', day:'numeric', weekday:'long' });
 }
 
@@ -1358,7 +1358,7 @@ const chip = v => v && !/등록/.test(v) ? `<div class="chips"><span class="chip
 // 토큰 수: 1만 이상은 "3.4만", 그 아래는 "8,400"
 const tok = n => n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}만` : n.toLocaleString();
 const sumUsage = entries => entries.reduce((a, e) => e.usage ? { input: a.input + e.usage.input, cached: a.cached + e.usage.cached, output: a.output + e.usage.output } : a, { input: 0, cached: 0, output: 0 });
-const usageText = u => `입력 ${tok(u.input)}${u.cached ? ` (캐시 ${tok(u.cached)})` : ''} · 출력 ${tok(u.output)}`;
+const usageText = u => tr('tok.usage', { in: tok(u.input), cache: u.cached ? tr('tok.cache', { n: tok(u.cached) }) : '', out: tok(u.output) });
 
 function msg({ id, label, role, model, ts, html, vote, cont, me, title }) {
   const acts = `<span class="macts"><button type="button" class="qte" data-quote aria-label="답장" title="이 말에 답장">${ICON.quote}</button><button type="button" class="cpy" data-copy aria-label="복사" title="복사">${ICON.copy}</button></span>`;
@@ -1451,26 +1451,26 @@ function syncAppVersion(ver) {
   if (!seen) { try { localStorage.setItem('dugout:seenVersion', ver); } catch {} }
 }
 async function openChangelog() {
-  $('#changelogBody').innerHTML = '<div class="cl-empty">불러오는 중…</div>';
+  $('#changelogBody').innerHTML = `<div class="cl-empty">${esc(tr('cl.loading'))}</div>`;
   $('#changelogDlg').showModal();
   try {
     const r = await (await fetch('/api/changelog')).json();
     const cur = r.version || APP_VER;
-    $('#changelogHead').textContent = cur ? `업데이트 노트 · v${cur}` : '업데이트 노트';
+    $('#changelogHead').textContent = cur ? `${tr('app.changelog')} · v${cur}` : tr('app.changelog');
     if (cur) { try { localStorage.setItem('dugout:seenVersion', cur); } catch {} $('#verBtn').classList.remove('new'); }
-    if (!r.releases?.length) { $('#changelogBody').innerHTML = '<div class="cl-empty">표시할 업데이트 내역이 없습니다.</div>'; return; }
+    if (!r.releases?.length) { $('#changelogBody').innerHTML = `<div class="cl-empty">${esc(tr('cl.empty'))}</div>`; return; }
     const clInline = t => esc(t).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     $('#changelogBody').innerHTML = r.releases.map(rel => {
-      const title = rel.unreleased ? '미출시 (Unreleased)' : `v${esc(rel.version)}`;
+      const title = rel.unreleased ? tr('cl.unreleased') : `v${esc(rel.version)}`;
       const isCur = !rel.unreleased && cur && rel.version === cur;
       const secs = (rel.sections?.length ? rel.sections : []).map(s =>
         `<div class="cl-sec">${s.title ? `<h4>${esc(s.title)}</h4>` : ''}<ul>${s.items.map(it => `<li>${clInline(it)}</li>`).join('')}</ul></div>`
       ).join('') || `<div class="text">${md(rel.body || '')}</div>`;
-      return `<article class="cl-rel"><div class="cl-hd"><b>${title}</b>${isCur ? '<span class="cl-cur">현재 버전</span>' : ''}${rel.date ? `<span class="cl-date">${esc(rel.date)}</span>` : ''}</div>${secs}</article>`;
+      return `<article class="cl-rel"><div class="cl-hd"><b>${title}</b>${isCur ? `<span class="cl-cur">${esc(tr('cl.current'))}</span>` : ''}${rel.date ? `<span class="cl-date">${esc(rel.date)}</span>` : ''}</div>${secs}</article>`;
     }).join('');
     $('#changelogBody').scrollTop = 0;
   } catch {
-    $('#changelogBody').innerHTML = '<div class="cl-empty">업데이트 노트를 불러오지 못했습니다.</div>';
+    $('#changelogBody').innerHTML = `<div class="cl-empty">${esc(tr('cl.error'))}</div>`;
   }
 }
 $('#verBtn').onclick = openChangelog;
@@ -1488,7 +1488,7 @@ function renderRoom(view) {
     if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
     const cont = continues(prev, e);
     if (e.kind === 'user') {
-      html.push(msg({ id:'me', label:'사용자', ts:e.ts, html:md(e.text), cont, me:true }));
+      html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:md(e.text), cont, me:true }));
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
       html.push(msg({ id:e.id, label:e.label, role:e.role, model:e.usage?.model ?? member?.model, ts:e.ts, html:bodyHtml(e.text, e.proposal), vote:e.vote, cont, title:`턴 ${e.turn} · ${e.took}초${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
@@ -1503,7 +1503,7 @@ function renderRoom(view) {
         <div class="text">${md(e.proposal.text)}</div>${e.tally ? `<div class="tally">${esc(e.tally)}</div>` : ''}${debateUsage(history, i)}</div>`);
     } else if (e.event === 'pick') {
       const [head, ...rest] = e.text.split('\n');
-      html.push(`<div class="att pick"><div class="ah">${esc(head)}</div>${rest.length ? `<pre class="pickf">${esc(rest.join('\n'))}</pre>` : ''}${e.patch ? `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>바뀐 내용 보기</summary><pre>${e.patch.split('\n').map(l => `<span class="${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}">${esc(l) || ' '}</span>`).join('')}</pre></details>` : ''}${e.files.length ? '<div class="tally">위쪽 [가져오기]를 누르면 원래 폴더로 옮깁니다. 더 고칠 것은 이어서 말하세요.</div>' : ''}</div>`);
+      html.push(`<div class="att pick"><div class="ah">${esc(head)}</div>${rest.length ? `<pre class="pickf">${esc(rest.join('\n'))}</pre>` : ''}${e.patch ? `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary><pre>${e.patch.split('\n').map(l => `<span class="${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}">${esc(l) || ' '}</span>`).join('')}</pre></details>` : ''}${e.files.length ? '<div class="tally">위쪽 [가져오기]를 누르면 원래 폴더로 옮깁니다. 더 고칠 것은 이어서 말하세요.</div>' : ''}</div>`);
     } else {
       html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.kind === 'end' ? 'end' : ''));
     }
@@ -1527,7 +1527,7 @@ function renderPeople(state, history = []) {
     const u = sumUsage(es), models = [...new Set(es.map(e => e.usage.model).filter(Boolean))].join(', ');
     return `<tr><td>${esc(es[0].label)}${models ? `<small>${esc(models)}</small>` : ''}</td><td>${tok(u.input)}</td><td>${tok(u.output)}</td></tr>`;
   }).join('')}<tr class="sum"><td>합계</td>${(u => `<td>${tok(u.input)}</td><td>${tok(u.output)}</td>`)(sumUsage(history))}</tr></table>`
-    : '<div class="info" style="margin:4px 16px">아직 기록이 없습니다</div>';
+    : `<div class="info" style="margin:4px 16px">${esc(tr('room.noHistory'))}</div>`;
   $('#peopleBtn').hidden = false;
   $('#peopleBtn .faces').innerHTML = members.slice(0, 3).map(m => av(m.id, m.label, 'sm')).join('');
   $('#peopleBtn .cnt').textContent = members.length;
@@ -1537,7 +1537,7 @@ let curState = null, lastView = null;
 function applyView(view) {
   const { state, history, running } = view;
   curState = state; lastView = view;
-  const title = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || '새 채널';
+  const title = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || tr('new.title');
   const pj = DASHDATA && rooms(DASHDATA).find(r => r.id === current)?.projectName;
   $('#title').innerHTML = `${pj ? `<span class="pjn">${esc(pj)}</span>` : ''}${kindTag(lastView?.kind)}${esc(title)}`;
   document.title = `${title} · duggle`;
@@ -1555,7 +1555,7 @@ function applyView(view) {
   syncEnd(log, $('#logEnd'));
   const u = sumUsage(history);
   $('#roomTok').hidden = !(u.input || u.output);
-  if (u.input || u.output) { $('#roomTok').textContent = `토큰 ${tok(u.input + u.output)}`; $('#roomTok').title = `${usageText(u)} · 눌러서 참가자별 보기`; }
+  if (u.input || u.output) { $('#roomTok').textContent = tr('tok.label', { n: tok(u.input + u.output) }); $('#roomTok').title = `${usageText(u)} · 눌러서 참가자별 보기`; }
   const lastU = history.findLast(e => e.usage?.input)?.usage;
   renderCtxRing($('#roomCtx'), lastU?.input || 0, lastU?.model);
   syncRoomModel(state);
@@ -1578,7 +1578,7 @@ const ICON = {
   copy: '<svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
   quote: '<svg class="i" viewBox="0 0 24 24"><path d="M9 17l-5-5 5-5"/><path d="M4 12h11a5 5 0 0 1 5 5v2"/></svg>',
 };
-const dur = ts => { const m = Math.round((Date.now() - ts) / 6e4); return m < 1 ? '방금' : m < 60 ? `${m}분` : m < 1440 ? `${Math.round(m / 60)}시간` : `${Math.round(m / 1440)}일`; };
+const dur = ts => { const m = Math.round((Date.now() - ts) / 6e4); return m < 1 ? tr('time.now') : m < 60 ? tr('time.min', { n: m }) : m < 1440 ? tr('time.hour', { n: Math.round(m / 60) }) : tr('time.day', { n: Math.round(m / 1440) }); };
 let DASHDATA = null;
 // 지금 보는 목록: 상태(waiting · merge · working · agents · recent) 또는 프로젝트 이름
 let FILTER = 'hq', PROJECT = null, picked = false;
@@ -1629,27 +1629,27 @@ const membersWord = r => (r.members ?? []).map(m => m.label).join(' · ');
 
 const inProject = () => !!PROJECT && !searchQ; // 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
 function dashRow(r) {
-  const tm = r.status === 'working' ? `${r.since ? `${dur(r.since)}째` : '일하는 중'}` : ago(r.reply?.ts ?? r.mtime);
+  const tm = r.status === 'working' ? `${r.since ? dur(r.since) : tr('status.working')}` : ago(r.reply?.ts ?? r.mtime);
   const st = pill(stateOf(r));
   const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
-  const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}버리기</button><span class="aerr" role="alert"></span></div>` : '';
+  const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button><span class="aerr" role="alert"></span></div>` : '';
   return `<div class="dr ${r.archived ? 'kept' : r.status} ${r.unseen ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), !['done', 'new'].includes(r.status), r.mode === 'solo' ? r.id : null)}
-    <div class="l0">${r.projectName && !inProject() ? `<span class="pjn">${esc(r.projectName)}</span>·` : ''}<span class="meta">${r.mode === 'solo' ? '1:1 작업 · ' : ''}${esc(membersWord(r))}</span>${st}<span class="tm">${tm}</span></div>
+    <div class="l0">${r.projectName && !inProject() ? `<span class="pjn">${esc(r.projectName)}</span>·` : ''}<span class="meta">${r.mode === 'solo' ? `${esc(tr('new.modeSolo'))} · ` : ''}${esc(membersWord(r))}</span>${st}<span class="tm">${tm}</span></div>
     <div class="tt">${PINNED.has(r.id) ? PIN_SVG : ''}${tagDot(r)}${kindTag(r.kind)}${esc(r.title)}</div>${line2}${acts}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
-const whereOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orca' : AGENT_LABEL[x.agent] ?? x.agent}${x.canReply ? '' : ' · 보기만'}`
+const whereOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orca' : AGENT_LABEL[x.agent] ?? x.agent}${x.canReply ? '' : ` · ${tr('common.readOnly')}`}`
   : x.source === 'tmux' || x.source === 'pty' ? `${x.source === 'pty' ? 'duggle' : 'tmux'} · ${AGENT_LABEL[x.agent] ?? x.agent}`
   : x.source === 'orca' ? `${x.kind === 'terminal' ? 'Orca 터미널' : 'Orca 채팅'}${x.branch && !['main', x.projectName].includes(x.branch) ? ` · ${x.branch}` : ''}`
-  : x.term ? `${x.term === 'iterm' ? 'iTerm2' : 'Terminal'} · ${AGENT_LABEL[x.agent] ?? x.agent}` : `${x.where ?? '터미널'} · 보기만`;
+  : x.term ? `${x.term === 'iterm' ? 'iTerm2' : 'Terminal'} · ${AGENT_LABEL[x.agent] ?? x.agent}` : `${x.where ?? 'Terminal'} · ${tr('common.readOnly')}`;
 function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
-  const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? `${dur(x.since)}째` : '일하는 중') : [inProject() && !stateOf(x)[0] ? '쉬는 중' : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
+  const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : tr('status.working')) : [inProject() && !stateOf(x)[0] ? tr('common.idle') : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
   return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${x.unseen ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || need, x.id)}
     <div class="l0">${x.projectName && !inProject() ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${esc(whereOf(x))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
-    <div class="tt">${PINNED.has(x.id) ? PIN_SVG : ''}${tagDot(x)}${esc(x.title ?? '제목 없음')}</div>
+    <div class="tt">${PINNED.has(x.id) ? PIN_SVG : ''}${tagDot(x)}${esc(x.title ?? tr('common.untitled'))}</div>
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
 }
 const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'duggle' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : x.source === 'remote' || x.source === 'peer' ? x.host : '터미널'))].join(' · ');
@@ -1679,12 +1679,12 @@ async function loadArchive() {
 }
 const mb = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))}KB` : `${(n / 1e6).toFixed(1)}MB`;
 const archRow = x => `<div class="dr idle ${x.id === currentArch ? 'sel' : ''}" data-arch="${esc(x.id)}" role="link" tabindex="0">${face(['claude'])}
-    <div class="l0">${archProject ? '' : `<span class="pjn">${esc(x.project)}</span>·`}<span class="meta">말 ${x.n}개</span><span class="tm">${x.last_at ? ago(x.last_at) : ''}</span></div>
-    <div class="tt">${esc(x.title ?? '제목 없음')}</div></div>`;
-const archBar = () => `<div class="archbar"><div><span>${ARCH.on ? '저장하고 있습니다' : '저장이 꺼져 있습니다'}${ARCH.total ? ` · ${mb(ARCH.size)}` : ''}</span><button type="button" class="btn ghost sm" data-archset>${ARCH.on || ARCH.total ? '저장 설정' : '저장 켜기'}</button></div>
+    <div class="l0">${archProject ? '' : `<span class="pjn">${esc(x.project)}</span>·`}<span class="meta">${esc(tr('arch.msgCount', { n: x.n }))}</span><span class="tm">${x.last_at ? ago(x.last_at) : ''}</span></div>
+    <div class="tt">${esc(x.title ?? tr('common.untitled'))}</div></div>`;
+const archBar = () => `<div class="archbar"><div><span>${esc(ARCH.on ? tr('arch.on') : tr('arch.off'))}${ARCH.total ? ` · ${mb(ARCH.size)}` : ''}</span><button type="button" class="btn ghost sm" data-archset>${esc(ARCH.on || ARCH.total ? tr('arch.settings') : tr('arch.enable'))}</button></div>
     ${ARCH.error ? `<p class="err-text">${esc(ARCH.error)}</p>` : ''}
-    ${ARCH.projects.length ? `<div class="pjs"><button type="button" data-archp="" aria-pressed="${!archProject}">전체</button>${ARCH.projects.map(p => `<button type="button" data-archp="${esc(p.name)}" aria-pressed="${archProject === p.name}">${esc(p.name)} ${p.n}</button>`).join('')}</div>` : ''}
-    ${archProject ? `<div><span>${esc(archProject)}의 저장된 대화 ${ARCH.total}개</span><button type="button" class="btn ghost sm danger" data-archdel>모두 지우기</button></div>` : ''}</div>`;
+    ${ARCH.projects.length ? `<div class="pjs"><button type="button" data-archp="" aria-pressed="${!archProject}">${esc(tr('common.all'))}</button>${ARCH.projects.map(p => `<button type="button" data-archp="${esc(p.name)}" aria-pressed="${archProject === p.name}">${esc(p.name)} ${p.n}</button>`).join('')}</div>` : ''}
+    ${archProject ? `<div><span>${esc(tr('arch.savedCount', { project: archProject, n: ARCH.total }))}</span><button type="button" class="btn ghost sm danger" data-archdel>${esc(tr('arch.deleteAll'))}</button></div>` : ''}</div>`;
 // 휴지통: 삭제한 방 목록 (~/.duggle/.trash/). 30일 보관 후 자동 삭제
 let TRASH = { items: [] };
 async function loadTrash() {
@@ -1694,7 +1694,7 @@ async function loadTrash() {
   if (FILTER === 'trash') renderDash(); else renderNav();
 }
 const trashRow = x => `<div class="dr idle" data-trash="${esc(x.id)}">${face((x.members ?? []).map(m => m.cli))}
-    <div class="l0">${x.projectName ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${x.mode === 'solo' ? '1:1 작업' : '토론'} · ${x.daysLeft}일 후 자동 삭제</span><span class="tm">${ago(x.deletedAt)}</span></div>
+    <div class="l0">${x.projectName ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${esc(x.mode === 'solo' ? tr('new.modeSolo') : tr('new.modeDebate'))} · ${esc(tr('trash.daysLeft', { n: x.daysLeft }))}</span><span class="tm">${ago(x.deletedAt)}</span></div>
     <div class="tt">${esc(x.title)}</div>
     <div class="acts"><button type="button" class="btn sm" data-tr-restore="${esc(x.id)}">${esc(tr('trash.restore'))}</button><button type="button" class="btn ghost sm danger" data-tr-del="${esc(x.id)}">${ICON.trash}${esc(tr('trash.deleteForever'))}</button><span class="aerr" role="alert"></span></div></div>`;
 const trashBar = () => `<div class="archbar"><div><span>${esc(tr('trash.notice'))}</span>${TRASH.items.length ? `<button type="button" class="btn ghost sm danger" data-tr-empty>${esc(tr('trash.emptyBtn'))}</button>` : ''}</div></div>`;
@@ -1718,7 +1718,7 @@ const PAGE = 50; let shown = PAGE; // 목록에 한 번에 그리는 줄 수
 const allRepos = async () => (await (await fetch('/api/repos')).json()).repos;
 const BY = { duggle: 'duggle에서 켬', devdock: 'devdock에서 켬', terminal: '터미널에서 켬', claude: 'Claude가 켬', codex: 'Codex가 켬' };
 const byWord = s => s.owner ? `${s.owner.title ?? 'Claude'} 대화에서 켬` : s.by === 'claude' ? '닫힌 Claude 대화에서 켬' : s.by ? BY[s.by] ?? `${AGENT_LABEL[s.by] ?? s.by}가 켬` : '';
-const srvApi = (project, path, body) => fetch(`/api/repos/${encodeURIComponent(project)}/servers${path}`, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+const srvApi = (project, path, body) => fetch(`/api/repos/${encodeURIComponent(project)}/servers${path}`, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
 const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 // 켜고 끄면 id가 바뀌어서(key:… ↔ pid:…) 같은 서버인지는 key로 먼저 본다
 let currentSrv = null;
@@ -1727,14 +1727,14 @@ const isSrv = s => !!currentSrv && s.project === currentSrv.project && (s.id ===
 const srvRaw = s => [s.name !== '서버' ? s.name : '', s.script !== s.name ? s.script : ''].filter(Boolean).join(' · ');
 const srvName = s => s.label || srvRaw(s) || s.role || '서버';
 function serverRow(s) {
-  const up = s.on || s.starting, title = srvName(s), raw = srvRaw(s), state = s.starting ? '켜는 중' : !s.on ? s.busy ? `${s.port}번 사용 중` : '꺼짐' : s.ports.length ? '' : '켜짐';
-  const meta = [inProject() ? '' : s.project, s.role && s.role !== title ? s.role : '', raw && raw !== title ? raw : '', s.on ? s.ports.map(p => `localhost:${p}`).join(' ') : s.port && !s.busy ? `포트 ${s.port}` : '', state, s.tag, s.on ? byWord(s) : ''].filter(Boolean).join(' · ');
+  const up = s.on || s.starting, title = srvName(s), raw = srvRaw(s), state = s.starting ? tr('srv.starting') : !s.on ? s.busy ? tr('srv.portBusy', { port: s.port }) : tr('srv.off') : s.ports.length ? '' : tr('srv.on');
+  const meta = [inProject() ? '' : s.project, s.role && s.role !== title ? s.role : '', raw && raw !== title ? raw : '', s.on ? s.ports.map(p => `localhost:${p}`).join(' ') : s.port && !s.busy ? tr('srv.portNum', { port: s.port }) : '', state, s.tag, s.on ? byWord(s) : ''].filter(Boolean).join(' · ');
   return `<div class="dr srv ${s.on ? 'on' : 'idle'} ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0">${ICON.role(s.role, s.on)}
-    <div class="sl"><span class="ad">${esc(title)}</span><span class="meta" title="${esc(meta)}">${esc(meta)}</span><span class="tm">${s.on && s.since ? `${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}</span>${inProject() && s.key && !up ? `<button type="button" class="off" data-rmsrv aria-label="${esc(title)} 목록에서 빼기" title="목록에서 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}${s.self ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-rowsrv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>`}</div></div>`;
+    <div class="sl"><span class="ad">${esc(title)}</span><span class="meta" title="${esc(meta)}">${esc(meta)}</span><span class="tm">${s.on && s.since ? `${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}</span>${inProject() && s.key && !up ? `<button type="button" class="off" data-rmsrv aria-label="${esc(title)} 목록에서 빼기" title="목록에서 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}${s.self ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-rowsrv="${up ? 'stop' : 'start'}">${esc(up ? tr('act.stop') : tr('act.start'))}</button>`}</div></div>`;
 }
 // [+]: package.json의 스크립트를 골라 서버 목록에 추가한다. 명령을 직접 쓰는 칸은 두지 않는다 (로그인이 없는 화면이라 아무 명령이나 실행하게 된다)
 let PICK = null; // { project, list, err }
-const pickPanel = () => PICK?.project !== PROJECT ? '' : `<div class="picks">${PICK.err ? `<div class="dnote" role="alert">${esc(PICK.err)}</div>` : ''}${!PICK.list ? '<div class="dnote">불러오는 중</div>' : PICK.list.map(c => `<button type="button" data-pick="${esc(c.key)}" title="${esc(c.body)}"><b>${ICON.role(c.role, false)}${esc(c.label || (c.dir ? `${c.dir} · ${c.script}` : c.script))}<span>${esc([c.role, c.label ? c.script : '', c.label ? c.dir : '', c.port ? `포트 ${c.port}` : '', c.tag].filter(Boolean).join(' · '))}</span></b><small>${esc(c.body)}</small></button>`).join('') || '<div class="dnote">추가할 서버가 없습니다. package.json의 scripts에 적으면 여기에 나옵니다. build나 lint처럼 돌리면 끝나는 것은 나오지 않습니다.</div>'}</div>`;
+const pickPanel = () => PICK?.project !== PROJECT ? '' : `<div class="picks">${PICK.err ? `<div class="dnote" role="alert">${esc(PICK.err)}</div>` : ''}${!PICK.list ? `<div class="dnote">${esc(tr('common.loading'))}</div>` : PICK.list.map(c => `<button type="button" data-pick="${esc(c.key)}" title="${esc(c.body)}"><b>${ICON.role(c.role, false)}${esc(c.label || (c.dir ? `${c.dir} · ${c.script}` : c.script))}<span>${esc([c.role, c.label ? c.script : '', c.label ? c.dir : '', c.port ? `포트 ${c.port}` : '', c.tag].filter(Boolean).join(' · '))}</span></b><small>${esc(c.body)}</small></button>`).join('') || `<div class="dnote">${esc(tr('srv.noScripts'))}</div>`}</div>`;
 // 프로젝트 안 칸(채팅·토론·서버) 접기 상태. 프로젝트별로 저장해 5초 새로고침·새로열기에도 유지한다
 const FOLDED = new Set((() => { try { const a = JSON.parse(localStorage.getItem('dugout:psec') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })());
 const secKey = k => `${PROJECT}\t${k}`;
@@ -1788,8 +1788,8 @@ async function loadServer() {
   drawServer();
   const b = $('#srvBody'), end = !b.querySelector('pre') || b.scrollHeight - b.scrollTop - b.clientHeight < 30, top = b.scrollTop;
   srvNow.text = log ?? '';
-  b.innerHTML = log != null ? `<div class="lbl">로그${srvNow.on || srvNow.starting ? '' : ' · 마지막으로 켰을 때'}</div><pre>${esc(log || '(비어 있음)')}</pre>`
-    : `<div class="lbl">로그</div><div style="color:var(--muted)">${srvNow.on ? '켠 창에만 로그가 나오는 서버입니다. 여기서 껐다 켜면 로그가 보입니다.' : srvNow.gone ? '꺼졌습니다.' : '켜면 여기에 로그가 나옵니다.'}</div>`;
+  b.innerHTML = log != null ? `<div class="lbl">${esc(tr('srv.log'))}${srvNow.on || srvNow.starting ? '' : esc(tr('srv.logLast'))}</div><pre>${esc(log || tr('common.empty'))}</pre>`
+    : `<div class="lbl">${esc(tr('srv.log'))}</div><div style="color:var(--muted)">${esc(srvNow.on ? tr('srv.logTermOnly') : srvNow.gone ? tr('srv.logStopped') : tr('srv.logWaitStart'))}</div>`;
   b.scrollTop = end ? b.scrollHeight : top; syncSrv();
   // 켜는 중이면 주소가 나올 때까지 1초마다 본다
   clearTimeout(srvTimer); if (srvNow.starting) srvTimer = setTimeout(() => c === currentSrv && loadServer().then(() => srvNow.on && refresh()), 1000);
@@ -1797,19 +1797,19 @@ async function loadServer() {
 function drawServer() {
   const s = srvNow, d = DASHDATA; if (!s) return;
   $('#srvTitle').textContent = `${s.project} · ${srvName(s)}`;
-  const ports = s.on && !s.ports.length ? '켜짐' : s.on ? s.ports.map(p => isLocal ? `<a href="http://localhost:${p}" target="_blank" rel="noopener">localhost:${p}</a>` : `localhost:${p}`).join(' ') : s.starting ? '켜는 중' : '꺼짐';
-  $('#srvSub').textContent = s.starting ? '켜는 중' : !s.on ? '꺼짐' : `켜짐${s.since ? ` · ${dur(s.since)}${dur(s.since) === '방금' ? '' : '째'}` : ''}`;
+  const ports = s.on && !s.ports.length ? tr('srv.on') : s.on ? s.ports.map(p => isLocal ? `<a href="http://localhost:${p}" target="_blank" rel="noopener">localhost:${p}</a>` : `localhost:${p}`).join(' ') : s.starting ? tr('srv.starting') : tr('srv.off');
+  $('#srvSub').textContent = s.starting ? tr('srv.starting') : !s.on ? tr('srv.off') : `${tr('srv.on')}${s.since ? ` · ${dur(s.since)}` : ''}`;
   const who = !s.on ? '' : s.owner ? `<button type="button" data-owner="${esc(s.owner.id)}">${esc(s.owner.title ?? 'Claude')}</button> 대화` : esc(byWord(s).replace(/(에서 켬|가 켬)$/, ''));
-  const info = [['이름', srvRaw(s) !== srvName(s) ? esc(srvRaw(s)) : '', 'srvmono'], ['주소', !s.on ? '' : s.ports.length ? ports : '없음 (포트를 열지 않는 프로그램)'], ['명령', esc(s.cmd ?? ''), 'srvmono'], ['폴더', esc(s.dir ?? ''), 'srvmono'], ['워크트리', esc(s.worktree ?? '')], ['켠 곳', who],
-    ['켠 시각', s.on && s.since ? esc(new Date(s.since).toLocaleString('ko', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : '']]
+  const info = [[tr('srv.infoName'), srvRaw(s) !== srvName(s) ? esc(srvRaw(s)) : '', 'srvmono'], [tr('srv.infoAddr'), !s.on ? '' : s.ports.length ? ports : esc(tr('srv.noPort'))], [tr('srv.infoCmd'), esc(s.cmd ?? ''), 'srvmono'], [tr('srv.infoDir'), esc(s.dir ?? ''), 'srvmono'], [tr('srv.infoWt'), esc(s.worktree ?? '')], [tr('srv.infoBy'), who],
+    [tr('srv.infoAt'), s.on && s.since ? esc(new Date(s.since).toLocaleString(I18N.locale || 'ko', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : '']]
     .filter(x => x[1]).map(([k, v, c]) => `<dt>${k}</dt><dd class="${c ?? ''}">${v}</dd>`).join('');
   if (info !== infoDrawn) { $('#srvInfo').innerHTML = infoDrawn = info; } // 같으면 그대로 둔다 (글자를 고르는 중에 풀리지 않게)
   const up = s.on || s.starting, acts = $('#srvActs');
-  if (!srvBusy && !acts.querySelector('.armed')) acts.innerHTML = (s.key ? '<button type="button" class="btn ghost sm" data-srv="rename">이름 바꾸기</button>' : '') + (s.self ? '<small>지금 보는 화면</small>' : s.gone && !s.key ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-srv="${up ? 'stop' : 'start'}">${up ? '끄기' : '켜기'}</button>${s.key && !up ? '<button type="button" class="btn ghost sm" data-srv="remove">목록에서 빼기</button>' : ''}`);
+  if (!srvBusy && !acts.querySelector('.armed')) acts.innerHTML = (s.key ? '<button type="button" class="btn ghost sm" data-srv="rename">이름 바꾸기</button>' : '') + (s.self ? '<small>지금 보는 화면</small>' : s.gone && !s.key ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-srv="${up ? 'stop' : 'start'}">${esc(up ? tr('act.stop') : tr('act.start'))}</button>${s.key && !up ? '<button type="button" class="btn ghost sm" data-srv="remove">목록에서 빼기</button>' : ''}`);
   // 받을 대화: 켠 대화가 먼저, 그다음 이 레포에서 답장할 수 있는 열린 세션과 1:1 작업 방
   const to = $('#srvTo'), keep = to.value, opts = [...(d?.sessions ?? []).filter(x => x.canReply && (x.projectName === s.project || x.id === s.owner?.id)).map(x => [`s:${x.id}`, `${x.title ?? '제목 없음'}${x.id === s.owner?.id ? ' (켠 대화)' : ''}`, x.id === s.owner?.id]),
     ...(d ? rooms(d) : []).filter(x => x.projectName === s.project && x.mode === 'solo' && !x.closed).map(x => [`r:${x.id}`, x.title, false])].sort((a, b) => b[2] - a[2]);
-  if (document.activeElement !== to) { to.innerHTML = opts.length ? opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('') : '<option value="">이 레포에 열린 대화가 없습니다</option>'; if (opts.some(o => o[0] === keep)) to.value = keep; }
+  if (document.activeElement !== to) { to.innerHTML = opts.length ? opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('') : `<option value="">${esc(tr('srv.noOpenChats'))}</option>`; if (opts.some(o => o[0] === keep)) to.value = keep; }
   to.disabled = !opts.length; syncSrv();
 }
 // 로그는 대부분 보기만 한다. 입력칸은 누를 때만 열고, 쓰다 만 글이 있으면 열어 둔다
@@ -1856,7 +1856,7 @@ function renderNav() {
 async function moveProject(name, before) {
   const shown = navOrder(DASHDATA), rest = shown.filter(p => p !== name), i = before == null ? rest.length : rest.indexOf(before);
   DASHDATA.order = [...rest.slice(0, i), name, ...rest.slice(i)]; renderNav();
-  const r = await fetch('/api/projects/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, before, shown }) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const r = await fetch('/api/projects/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, before, shown }) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
   $('#navSay').textContent = r.error ?? `${name}, ${shown.length}개 중 ${i + 1}번째로 옮겼습니다`;
   refresh();
 }
@@ -1874,7 +1874,7 @@ $('#projects').addEventListener('keydown', e => {
   if (e.key === 'ArrowUp' ? i > 0 : i < l.length - 1) moveProject(p, e.key === 'ArrowUp' ? l[i - 1] : l[i + 2] ?? null);
 });
 function setHead(title, n, sub = '') { $('#listTitle').textContent = title; $('#listCount').textContent = n; $('#listSub').textContent = sub; }
-const moreBtn = l => l.length > shown ? `<button type="button" class="btn ghost sm dmore" data-morerows>${l.length - shown}개 더 보기</button>` : '';
+const moreBtn = l => l.length > shown ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: l.length - shown }))}</button>` : '';
 function renderDash() {
   const d = DASHDATA; if (!d) return;
   if (pressing) { pendingDash = true; return; }
@@ -1943,7 +1943,7 @@ $('#projects').onclick = async e => {
   const np = e.target.closest('[data-newp]'); if (np) { e.stopPropagation(); return openNewFor(np.dataset.newp); }
   const b = e.target.closest('[data-p]'); if (b) pickFilter(null, b.dataset.p); };
 $('#projAddBtn').onclick = () => openPicker(async p => {
-  const r = await fetch('/api/projects/add', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cwd: p }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const r = await fetch('/api/projects/add', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cwd: p }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) return alert(r.error);
   await refresh(); pickFilter(null, r.name);
 }, '프로젝트 추가');
@@ -2074,7 +2074,7 @@ $('#mgrForm').onsubmit = async e => {
     allow: [...f.querySelectorAll('input[name="allow"]:checked')].map(x => x.value),
     projects: [...f.querySelectorAll('input[name="projects"]:checked')].map(x => x.value),
   };
-  const r = await fetch('/api/manager', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const r = await fetch('/api/manager', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   $('#mgrSave').disabled = false;
   if (r.error) { $('#mgrErr').textContent = r.error; return; }
   $('#mgrDlg').close();
@@ -2110,10 +2110,10 @@ function renderHq() {
   $('#hqSum').textContent = briefErr || [nh ? tr('hq.sumHeld', { n: nh }) : '', nn ? tr('hq.sumNeed', { n: nn }) : tr('hq.sumNone'), nw ? tr('hq.sumWorking', { n: nw }) : ''].filter(Boolean).join(' · ');
   $('#hqBrief').disabled = briefing || !allRows.some(r => r.talks.some(needs)); $('#hqBrief').textContent = briefing ? tr('hq.briefing') : tr('hq.brief');
   const talk = (t, r) => { const mine = r.target?.id === t.id;
-    return `<button type="button" class="hqt ${t.status}" data-k="${t.kind}" data-go="${esc(t.id)}"><span class="a">${face(t.agents)}<span class="t">${tagDot(t)}${esc(t.title)}</span>${pill(talkWord(t))}${t.kind === 'session' && !t.canReply ? '<span>보기만 · 여기서는 보낼 수 없음</span>' : ''}<span class="tm">${t.status === 'working' || !t.at ? '' : ago(t.at)}</span></span>${t.status === 'blocked' ? '<span class="b">허락을 기다리고 있습니다. 눌러서 확인하세요.</span>' : t.line ? `<span class="b">${esc(t.line)}</span>` : ''}</button>
-      ${t.draft && mine && r.n && needs(t) && !jobs.some(j => j.target.id === t.id) ? `<button type="button" class="hqd" data-n="${r.n}" data-draft="${esc(t.draft)}" title="입력칸에 넣습니다. 바로 보내지 않습니다">답장 초안: ${esc(t.draft)}</button>` : ''}`; };
+    return `<button type="button" class="hqt ${t.status}" data-k="${t.kind}" data-go="${esc(t.id)}"><span class="a">${face(t.agents)}<span class="t">${tagDot(t)}${esc(t.title)}</span>${pill(talkWord(t))}${t.kind === 'session' && !t.canReply ? `<span>${esc(tr('hq.readOnlyNote'))}</span>` : ''}<span class="tm">${t.status === 'working' || !t.at ? '' : ago(t.at)}</span></span>${t.status === 'blocked' ? `<span class="b">${esc(tr('hq.blockedHint'))}</span>` : t.line ? `<span class="b">${esc(t.line)}</span>` : ''}</button>
+      ${t.draft && mine && r.n && needs(t) && !jobs.some(j => j.target.id === t.id) ? `<button type="button" class="hqd" data-n="${r.n}" data-draft="${esc(t.draft)}" title="입력칸에 넣습니다. 바로 보내지 않습니다">${esc(tr('hq.draftPrefix'))}${esc(t.draft)}</button>` : ''}`; };
   const plug = r => r.servers.length ? `<span class="sv" title="서버가 켜져 있음">${ICON.plug(true)}${r.servers.join(', ')}</span>` : '';
-  const html = (live.map(r => `<div class="hq">${r.n ? `<button type="button" class="no" data-n="${r.n}" aria-label="${r.n}번 ${esc(r.name)}에 지시 쓰기" title="이 번호로 지시 쓰기">${r.n}</button>` : '<span></span>'}<div><div class="hd">${r.name ? `<button type="button" data-hp="${esc(r.name)}" title="프로젝트 열기">${esc(r.name)}</button>${plug(r)}` : '<b>프로젝트 없음</b>'}</div>${r.talks.map(t => talk(t, r)).join('')}</div></div>`).join('')
+  const html = (live.map(r => `<div class="hq">${r.n ? `<button type="button" class="no" data-n="${r.n}" aria-label="${r.n}번 ${esc(r.name)}에 지시 쓰기" title="이 번호로 지시 쓰기">${r.n}</button>` : '<span></span>'}<div><div class="hd">${r.name ? `<button type="button" data-hp="${esc(r.name)}" title="프로젝트 열기">${esc(r.name)}</button>${plug(r)}` : `<b>${esc(tr('hq.noProject'))}</b>`}</div>${r.talks.map(t => talk(t, r)).join('')}</div></div>`).join('')
       || `<div class="none"><b>${esc(tr('hq.emptyTitle'))}</b>${esc(tr('hq.emptyDesc'))}</div>`)
     + (quiet.length ? `<div class="hqq"><p>${esc(tr('hq.quietHead', { n: quiet.length }))}</p><div>${quiet.slice(0, quietAll ? 1e9 : 24).map(r => `<button type="button" data-n="${r.n}"><b>${r.n}</b>${esc(r.name)}${r.servers.length ? ICON.plug(true) : ''}</button>`).join('')}${quiet.length > 24 && !quietAll ? `<button type="button" data-quiet>${esc(tr('hq.quietMore', { n: quiet.length - 24 }))}</button>` : ''}</div></div>` : '');
   if (html === hqHtml) return; // 그대로면 다시 그리지 않는다 (누르던 줄과 키보드 자리를 지킨다)
@@ -2134,13 +2134,13 @@ $('#hqRows').onclick = e => {
 async function runBrief() {
   if (briefing) return;
   briefing = true; briefErr = ''; renderHq();
-  const r = await (await fetch('/api/briefing', { method: 'POST' }).catch(() => new Response('x'))).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const r = await (await fetch('/api/briefing', { method: 'POST' }).catch(() => new Response('x'))).json().catch(() => ({ error: tr('common.netError') }));
   briefing = false; briefErr = r.error ?? ''; await refresh();
 }
 $('#hqBrief').onclick = runBrief;
 async function jobAct(id, op, b) {
   b.disabled = true;
-  const r = await (await fetch('/api/commander', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, op }) }).catch(() => new Response('x'))).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const r = await (await fetch('/api/commander', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, op }) }).catch(() => new Response('x'))).json().catch(() => ({ error: tr('common.netError') }));
   if (r.error) JOBERR.set(id, r.error); else JOBERR.delete(id);
   hqHtml = ''; asideHtml = ''; await refresh();
 }
@@ -2158,7 +2158,7 @@ function pickProject(it, path) {
   it.path = d.path; it.name = d.name; it.guess = false;
   if (it.merge && !d.mergeTarget && d.target?.kind === 'session') it.merge = false;
   it.target = it.merge ? d.mergeTarget : d.target;
-  it.error = it.merge && !d.mergeTarget ? '머지할 작업이 없습니다.' : null;
+  it.error = it.merge && !d.mergeTarget ? tr('plan.noMerge') : null;
   // AI가 정하지 못했거나 사용자가 바꾼 것만 별칭으로 기억할지 묻는다
   it.askAlias = !!it.said && it.said.toLowerCase() !== d.name.toLowerCase();
 }
@@ -2166,7 +2166,7 @@ function projectSelect(it, i) {
   const opt = (p, sel) => `<option value="${esc(p.path)}" ${sel ? 'selected' : ''}>${esc(p.name)}</option>`;
   const cands = PROJECTS.filter(p => it.candidates?.includes(p.path));
   const rest = PROJECTS.filter(p => !it.candidates?.includes(p.path));
-  return `<select class="pn ${it.path ? '' : 'none'}" data-proj="${i}" aria-label="보낼 프로젝트">${it.path ? '' : '<option value="" selected disabled>골라 주세요</option>'}`
+  return `<select class="pn ${it.path ? '' : 'none'}" data-proj="${i}" aria-label="보낼 프로젝트">${it.path ? '' : `<option value="" selected disabled>${esc(tr('plan.pickProj'))}</option>`}`
     + (cands.length ? `<optgroup label="${it.ambiguous ? '후보' : '최근 프로젝트'}">${cands.map(p => opt(p, p.path === it.path)).join('')}</optgroup><optgroup label="다른 프로젝트">${rest.map(p => opt(p, p.path === it.path)).join('')}</optgroup>` : rest.map(p => opt(p, p.path === it.path)).join(''))
     + '</select>';
 }
@@ -2191,7 +2191,7 @@ function renderPlan() {
   const alias = (it, i) => it.askAlias && it.path ? `<label class="to alias"><input type="checkbox" data-alias="${i}" ${it.remember ? 'checked' : ''}> 다음부터 "${esc(it.said)}"라고 하면 ${esc(it.name)}로 보내기</label>` : '';
   $('#cmdPlan').innerHTML = `<div class="plan">${PLAN.map((it, i) => `<div class="pi">${projectSelect(it, i)}
     <input data-i="${i}" value="${esc(it.text)}" ${it.merge && !it.error ? 'disabled' : ''} aria-label="${esc(it.name ?? '')}에 보낼 지시"><button type="button" class="rm" data-rm="${i}" aria-label="빼기">${X}</button>${guess(it)}${to(it, i)}${alias(it, i)}</div>`).join('')}
-    <div class="pf"><span class="msg">${[[PLAN.filter(it => !it.path).length, n => `프로젝트를 골라야 하는 ${n}개가 있습니다`], [PLAN.filter(it => it.path && (it.error || noTalk(it))).length, n => `보낼 수 없는 ${n}개는 빼고 보냅니다`]].filter(x => x[0]).map(([n, f]) => f(n)).join(' · ')}</span><button type="button" class="btn ghost sm" data-cancel>취소</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${ok.length}개 보내기</button></div></div>`;
+    <div class="pf"><span class="msg">${[[PLAN.filter(it => !it.path).length, n => `프로젝트를 골라야 하는 ${n}개가 있습니다`], [PLAN.filter(it => it.path && (it.error || noTalk(it))).length, n => `보낼 수 없는 ${n}개는 빼고 보냅니다`]].filter(x => x[0]).map(([n, f]) => f(n)).join(' · ')}</span><button type="button" class="btn ghost sm" data-cancel>${esc(tr('common.cancel'))}</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${esc(tr('act.sendCount', { n: ok.length }))}</button></div></div>`;
 }
 const syncCmd = () => { $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; syncSeats(); };
 const howFace = k => k ? face([k === 'codex' ? 'codex' : 'claude']) : '';
@@ -2241,7 +2241,7 @@ $('#cmdForm').onsubmit = async e => {
   const rows = hqRows().filter(r => r.n).map(r => ({ n: r.n, name: r.name, target: r.target, talks: (r.talks ?? []).map(t => ({ id: t.id, title: t.title, line: (t.line ?? '').slice(0, 300) })) }));
   $('#cmdGo').disabled = true; $('#cmdGo').textContent = '나누는 중…'; PLAN = null;
   $('#cmdPlan').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
-  const r = await (await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, rows }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const r = await (await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, rows }) })).json().catch(() => ({ error: tr('common.netError') }));
   $('#cmdGo').textContent = '나누기'; syncCmd();
   if (r.error) return $('#cmdPlan').innerHTML = `<div class="res"><div class="no">${esc(r.error)}</div></div>`;
   PLAN = r.items.map(it => ({ ...it, by: HOW || null })); PROJECTS = r.projects ?? []; renderPlan();
@@ -2265,7 +2265,7 @@ $('#cmdPlan').onclick = async e => {
     t.disabled = true; t.textContent = '보내는 중…';
     // 기억하기로 한 별칭부터 저장한다 (실패해도 지시는 보낸다)
     for (const it of items.filter(it => it.askAlias && it.remember)) await fetch('/api/aliases', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ alias: it.said, path: it.path }) }).catch(() => {});
-    const r = await (await fetch('/api/dispatch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+    const r = await (await fetch('/api/dispatch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }) })).json().catch(() => ({ error: tr('common.netError') }));
     PLAN = null;
     $('#cmdPlan').innerHTML = `<div class="res">${r.error ? `<div class="no">${esc(r.error)}</div>` : r.results.map(x => `<div class="${x.ok ? 'ok' : 'no'}"><b>${esc(x.name)}</b> · ${esc(x.text)}${x.id ? ` <button type="button" class="res-open" data-k="${x.kind ?? 'room'}" data-open="${esc(x.id)}" style="color:var(--link)">열기</button>` : ''}</div>`).join('')}</div>`;
     if (!r.error && r.results.every(x => x.ok)) { cmdIn.value = ''; syncCmd(); cmdIn.focus(); }
@@ -2311,7 +2311,7 @@ function checkUi(v) {
   const reload = () => { try { sessionStorage.setItem('dugout:back', JSON.stringify({ f: FILTER, p: PROJECT, room: current, agent: currentAgent })); } catch {} location.reload(); };
   const typing = [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(t => t.offsetParent && t.value.trim()) || Object.values(AGENT_DRAFTS).some(Boolean) || !!ctxMenu || !!PLAN;
   if (!typing) return reload();
-  if (!$('#uiNew')) { document.body.insertAdjacentHTML('beforeend', '<div id="uiNew" role="status">화면이 새로 바뀌었습니다<button type="button" class="btn sm">새로고침</button></div>'); $('#uiNew button').onclick = reload; }
+  if (!$('#uiNew')) { document.body.insertAdjacentHTML('beforeend', `<div id="uiNew" role="status">${esc(tr('common.uiUpdated'))}<button type="button" class="btn sm">${esc(tr('common.reload'))}</button></div>`); $('#uiNew button').onclick = reload; }
 }
 async function refresh() {
   DASHDATA = await (await fetch('/api/dashboard')).json();
@@ -2366,18 +2366,18 @@ function showPane(id) {
 const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentArch && r.dataset.arch === currentArch) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
 
 // 머지 대기 방의 버튼 (목록 줄 · 채널 화면 위쪽). 버리기는 한 번 더 눌러야 실행한다 (되돌릴 수 없어서)
-const takeWord = r => r?.copy ? '가져오기' : '머지'; // 파일만 복사해 놓고 한 토론은 머지가 아니라 파일을 옮긴다
+const takeWord = r => r?.copy ? tr('act.take') : tr('act.merge'); // 파일만 복사해 놓고 한 토론은 머지가 아니라 파일을 옮긴다
 async function rowAct(b) {
   const box = b.closest('[data-id]'), act = b.dataset.act, err = box.querySelector('.aerr'), word = takeWord(DASHDATA?.merge.find(r => r.id === box.dataset.id));
-  if (act === 'discard' && !b.classList.contains('armed')) { b.classList.add('armed'); b.lastChild.textContent = '정말 버리기'; setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.lastChild.textContent = '버리기'; } }, 4000); return; }
+  if (act === 'discard' && !b.classList.contains('armed')) { b.classList.add('armed'); b.lastChild.textContent = tr('act.confirmDiscard'); setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.lastChild.textContent = '버리기'; } }, 4000); return; }
   box.querySelectorAll('[data-act]').forEach(x => x.disabled = true);
-  b.lastChild.textContent = act === 'merge' ? (word === '머지' ? '머지하는 중…' : '가져오는 중…') : '버리는 중…'; err.textContent = '';
-  const r = await (await fetch(`/api/rooms/${encodeURIComponent(box.dataset.id)}/${act}`, { method: 'POST' })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  b.lastChild.textContent = act === 'merge' ? (word === tr('act.merge') ? tr('act.merging') : tr('act.taking')) : tr('act.discarding'); err.textContent = '';
+  const r = await (await fetch(`/api/rooms/${encodeURIComponent(box.dataset.id)}/${act}`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
   if (r.error) {
     err.textContent = r.error;
     box.querySelectorAll('[data-act]').forEach(x => x.disabled = false);
     box.querySelector('[data-act="merge"]').lastChild.textContent = word;
-    const d = box.querySelector('[data-act="discard"]'); d.lastChild.textContent = '버리기'; d.classList.remove('armed');
+    const d = box.querySelector('[data-act="discard"]'); d.lastChild.textContent = tr('common.discard'); d.classList.remove('armed');
     return;
   }
   box.querySelectorAll('[data-act]').forEach(x => x.remove());
@@ -2391,7 +2391,7 @@ function renderRoomActs() {
   const swBtn = canSwitch ? `<button type="button" class="btn ghost sm" data-switch="${curState.mode === 'solo' ? 'debate' : 'solo'}">${curState.mode === 'solo' ? '토론으로 리뷰' : '작업으로 전환'}</button>` : '';
   box.dataset.id = current ?? '';
   box.innerHTML = (m || swBtn ? '<span class="aerr" role="alert"></span>' : '') + swBtn
-    + (m ? `<button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(m)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}버리기</button>` : '');
+    + (m ? `<button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(m)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button>` : '');
 }
 $('#roomActs').onclick = async e => {
   const sw = e.target.closest('[data-switch]');
@@ -2434,42 +2434,42 @@ $('#dashBody').onkeydown = e => { const r = e.target.closest('.dr'); if (r && e.
 
 $('#srvInfo').onclick = e => { const b = e.target.closest('[data-owner]'); if (b) openAgent(b.dataset.owner); };
 async function restoreTrashRow(b, id) {
-  b.disabled = true; b.textContent = '복구 중…';
-  const r = await fetch(`/api/trash/${encodeURIComponent(id)}/restore`, { method: 'POST' }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  b.disabled = true; b.textContent = tr('trash.restoring');
+  const r = await fetch(`/api/trash/${encodeURIComponent(id)}/restore`, { method: 'POST' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   b.disabled = false;
-  if (r.error) { b.textContent = '복구'; const err = b.closest('.acts')?.querySelector('.aerr'); if (err) err.textContent = r.error; return; }
+  if (r.error) { b.textContent = tr('trash.restore'); const err = b.closest('.acts')?.querySelector('.aerr'); if (err) err.textContent = r.error; return; }
   await Promise.all([loadTrash(), refresh()]);
 }
 async function deleteTrashRow(b, id) {
   if (!b.classList.contains('armed')) {
-    b.classList.add('armed'); b.textContent = '정말 삭제';
-    setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.innerHTML = `${ICON.trash}영구 삭제`; } }, 4000);
+    b.classList.add('armed'); b.textContent = tr('common.confirm');
+    setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.innerHTML = `${ICON.trash}${esc(tr('trash.deleteForever'))}`; } }, 4000);
     return;
   }
-  b.disabled = true; b.textContent = '삭제 중…';
-  const r = await fetch(`/api/trash/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  b.disabled = true; b.textContent = tr('trash.deleting');
+  const r = await fetch(`/api/trash/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   b.disabled = false; b.classList.remove('armed');
-  if (r.error) { b.innerHTML = `${ICON.trash}영구 삭제`; const err = b.closest('.acts')?.querySelector('.aerr'); if (err) err.textContent = r.error; return; }
+  if (r.error) { b.innerHTML = `${ICON.trash}${esc(tr('trash.deleteForever'))}`; const err = b.closest('.acts')?.querySelector('.aerr'); if (err) err.textContent = r.error; return; }
   await loadTrash();
 }
 async function emptyTrashAll(b) {
   if (!b.classList.contains('armed')) {
-    b.classList.add('armed'); b.textContent = '정말 모두 삭제';
-    setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '휴지통 비우기'; } }, 4000);
+    b.classList.add('armed'); b.textContent = tr('trash.confirmEmpty');
+    setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = tr('trash.emptyBtn'); } }, 4000);
     return;
   }
-  b.disabled = true; b.textContent = '비우는 중…';
-  const r = await fetch('/api/trash', { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  b.disabled = true; b.textContent = tr('trash.emptying');
+  const r = await fetch('/api/trash', { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   b.disabled = false; b.classList.remove('armed');
-  if (r.error) { b.textContent = '휴지통 비우기'; return alert(r.error); }
+  if (r.error) { b.textContent = tr('trash.emptyBtn'); return alert(r.error); }
   await loadTrash();
 }
 
 // 끄면 그 서버를 쓰던 AI의 일도 멈출 수 있다. 한 번 더 눌러야 끈다
 function armStop(b) {
   if (b.classList.contains('armed')) return true;
-  b.classList.add('armed'); b.textContent = '정말 끄기';
-  setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '끄기'; } }, 4000);
+  b.classList.add('armed'); b.textContent = tr('srv.confirmStop');
+  setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = tr('act.stop'); } }, 4000);
 }
 // 목록에서 빼기. [+]에서 다시 넣을 수 있어서 되묻지 않는다
 async function dropSrv(s) {
@@ -2481,7 +2481,7 @@ async function dropSrv(s) {
 // 목록 줄의 켜기/끄기. 안 되면 그 서버를 열어 이유와 로그를 보여 준다
 async function rowSrv(b, s) {
   const act = b.dataset.rowsrv; if (act === 'stop' && !armStop(b)) return;
-  b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? '켜는 중…' : '끄는 중…';
+  b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? tr('srv.startingDots') : tr('srv.stoppingDots');
   const r = await srvApi(s.project, `/${act}`, act === 'start' ? { key: s.key } : { id: s.id });
   b.disabled = false;
   if (r.error) { openServer(s); $('#srvErr').className = ''; $('#srvErr').textContent = r.error.split('\n')[0]; }
@@ -2493,7 +2493,7 @@ $('#srvActs').onclick = async e => {
   if (act === 'rename') return renameSrv(srvNow);
   if (act === 'remove') { const r = await srvApi(c.project, '/remove', { key: srvNow.key }); if (c !== currentSrv) return; if (r.error) { $('#srvErr').className = ''; $('#srvErr').textContent = r.error; return; } $('#srvView [data-pane-close]').click(); return loadServers(); }
   if (act === 'stop' && !armStop(b)) return;
-  srvBusy = true; b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? '켜는 중…' : '끄는 중…'; $('#srvErr').className = ''; $('#srvErr').textContent = '';
+  srvBusy = true; b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? tr('srv.startingDots') : tr('srv.stoppingDots'); $('#srvErr').className = ''; $('#srvErr').textContent = '';
   const r = await srvApi(c.project, `/${act}`, act === 'start' ? { key: srvNow.key } : { id: srvNow.id });
   srvBusy = false;
   if (c === currentSrv && r.error) $('#srvErr').textContent = r.error.split('\n')[0];
@@ -2504,9 +2504,9 @@ $('#srvIn').onkeydown = e => { if (e.key === 'Escape' && !e.isComposing) { e.pre
 $('#srvSend').onclick = async () => {
   const c = currentSrv, to = $('#srvTo').value, toName = $('#srvTo').selectedOptions[0]?.textContent ?? '', err = $('#srvErr'), key = srvDraft(); let text = $('#srvIn').value.trim(); if (!c || !to || !text) return;
   if ($('#srvWith').checked && srvNow.text) text += `\n\n${srvNow.name === '서버' ? '' : `${srvNow.name} `}서버(${srvNow.dir}) 로그 끝부분:\n\`\`\`\n${srvNow.text.trimEnd().split('\n').slice(-40).join('\n').slice(-4000)}\n\`\`\``;
-  srvBusy = true; $('#srvSend').textContent = '보내는 중…'; syncSrv(); err.className = ''; err.textContent = '';
-  const r = await fetch(`/api/${to[0] === 's' ? 'sessions' : 'rooms'}/${encodeURIComponent(to.slice(2))}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
-  srvBusy = false; $('#srvSend').textContent = '보내기';
+  srvBusy = true; $('#srvSend').textContent = tr('common.sending'); syncSrv(); err.className = ''; err.textContent = '';
+  const r = await fetch(`/api/${to[0] === 's' ? 'sessions' : 'rooms'}/${encodeURIComponent(to.slice(2))}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  srvBusy = false; $('#srvSend').textContent = tr('common.send');
   if (!r.error) delete SRV_DRAFTS[key];
   if (c !== currentSrv) return;
   if (r.error) err.textContent = r.error; else { $('#srvIn').value = ''; askSrv(false, true); err.className = 'ok'; err.textContent = `보냈습니다. 답은 "${toName}" 대화에 올라옵니다.`; }
@@ -2522,16 +2522,16 @@ async function openAgent(id) {
   current = null; currentSrv = null; currentArch = null; currentAgent = id; markSel(); $('#agentView > footer').hidden = false;
   showPane('agentView'); screen('detail');
   const x = DASHDATA?.sessions?.find(s => s.id === id);
-  $('#agentTitle').textContent = x?.title ?? '제목 없음';
-  agentSubBase = [x?.projectName, x ? whereOf(x) : null, x?.status === 'working' ? '일하는 중' : x?.since ? ago(x.since) : null].filter(Boolean).join(' · ');
+  $('#agentTitle').textContent = x?.title ?? tr('common.untitled');
+  agentSubBase = [x?.projectName, x ? whereOf(x) : null, x?.status === 'working' ? tr('status.working') : x?.since ? ago(x.since) : null].filter(Boolean).join(' · ');
   $('#agentSub').textContent = agentSubBase;
   const can = x?.canReply !== false;
-  $('#agentHint').textContent = !can ? `보기만 되는 세션입니다. ${x?.host ? x.host + ' ' : ''}iTerm2·Terminal·tmux·Orca 안에서 켜거나 duggle claude 로 켜면 답장할 수 있어요.` : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : 'Enter 보내기 · Shift+Enter 줄 바꿈';
+  $('#agentHint').textContent = !can ? `보기만 되는 세션입니다. ${x?.host ? x.host + ' ' : ''}iTerm2·Terminal·tmux·Orca 안에서 켜거나 duggle claude 로 켜면 답장할 수 있어요.` : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? '일하는 중에 보내면 그 칸에 바로 들어갑니다' : '지금 차례가 끝나면 들어갑니다') : tr('agent.enterHint');
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
-  $('#agentActs').innerHTML = (can ? '<span class="wwrap"><button type="button" class="btn ghost sm" data-watch title="다른 세션이 일을 마치면 그 마지막 답을 이 세션에 넣습니다">지켜보기</button></span>' : '') + (x?.source === 'tmux' || x?.source === 'pty' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">터미널에서 보기</button>` : '')
-    + (x?.source === 'tmux' || x?.source === 'pty' || (x?.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x?.source === 'orca' && x.kind === 'terminal') ? '<button type="button" class="btn ghost sm danger" data-close>세션 끝내기</button>' : x?.source === 'orca' ? '<small>끝내기는 Orca에서 우클릭</small>' : '');
+  $('#agentActs').innerHTML = (can ? `<span class="wwrap"><button type="button" class="btn ghost sm" data-watch>${esc(tr('act.watch'))}</button></span>` : '') + (x?.source === 'tmux' || x?.source === 'pty' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">${esc(tr('agent.openTerm'))}</button>` : '')
+    + (x?.source === 'tmux' || x?.source === 'pty' || (x?.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x?.source === 'orca' && x.kind === 'terminal') ? `<button type="button" class="btn ghost sm danger" data-close>${esc(tr('act.closeSession'))}</button>` : x?.source === 'orca' ? `<small>${esc(tr('agent.orcaClose'))}</small>` : '');
   $('#agentErr').textContent = ''; setQuote(false, '');
-  const ta = $('#agentIn'); ta.value = AGENT_DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? '답장 · Enter로 보내기' : '보기만 됩니다'; syncAgent();
+  const ta = $('#agentIn'); ta.value = AGENT_DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? tr('common.replyPlaceholder') : tr('agent.readOnlyHint'); syncAgent();
   drawQueue($('#agentQ')); drawWatches();
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
   await loadAgent(id, false);
@@ -2555,7 +2555,7 @@ const replying = (id, r) => { const t = REPLYING[id], last = HIST?.items.at(-1);
 //   펼친 덩어리는 다시 그려도 펼친 채로 둔다 (THINK_OPEN = 덩어리 첫 생각의 기록 위치)
 const THINK_OPEN = new Set();
 const thinkHtml = run => { const k = String(run[0].at), last = run.at(-1).text.split('\n').find(l => l.trim()) ?? '';
-  return `<details class="think" data-k="${esc(k)}" ${THINK_OPEN.has(k) ? 'open' : ''}><summary><span class="tk">생각${run.length > 1 ? ` ${run.length}개` : ''}</span><span class="tl">${esc(last)}</span></summary>${run.map(t => `<p>${esc(t.text)}</p>`).join('')}</details>`; };
+  return `<details class="think" data-k="${esc(k)}" ${THINK_OPEN.has(k) ? 'open' : ''}><summary><span class="tk">${esc(run.length > 1 ? tr('agent.thinkCount', { n: run.length }) : tr('agent.think'))}</span><span class="tl">${esc(last)}</span></summary>${run.map(t => `<p>${esc(t.text)}</p>`).join('')}</details>`; };
 function turnsHtml(items, who) {
   const out = [];
   for (let i = 0; i < items.length; i++) {
@@ -2567,13 +2567,13 @@ function turnsHtml(items, who) {
 }
 function drawTurns(who) {
   const { items, start, limited, err } = HIST;
-  $('#turns').innerHTML = (err ? `<button type="button" class="btn ghost sm" id="histMore">앞 대화를 못 읽었습니다. 다시 읽기</button>` : start > 0 ? '<div class="tnote">앞 대화를 읽는 중…</div>' : items.length ? `<div class="tnote">${limited ? '이 앞의 대화는 Orca에서 볼 수 있습니다' : '대화의 처음입니다'}</div>` : '<div class="tnote">아직 대화가 없습니다.</div>')
+  $('#turns').innerHTML = (err ? `<button type="button" class="btn ghost sm" id="histMore">${esc(tr('agent.loadFailed'))}</button>` : start > 0 ? `<div class="tnote">${esc(tr('agent.loadingOlder'))}</div>` : items.length ? `<div class="tnote">${limited ? '이 앞의 대화는 Orca에서 볼 수 있습니다' : '대화의 처음입니다'}</div>` : `<div class="tnote">${esc(tr('agent.noChats'))}</div>`)
     + turnsHtml(items, who);
 }
 // quiet = 열어 둔 채 다시 읽을 때. 읽던 위치를 지키고, 맨 아래를 보고 있었으면 새 답을 따라간다
 async function loadAgent(id, quiet) {
   const n = ++agentLoad;
-  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}`)).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}`)).json().catch(() => ({ error: tr('common.netError') }));
   if (n !== agentLoad || currentAgent !== id) return; // 그사이 다른 것을 열었다
   const body = $('#agentBody'), who = AGENT_LABEL[r.agent] ?? r.agent ?? '';
   if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
@@ -2596,7 +2596,7 @@ async function loadAgent(id, quiet) {
   if (on && !dots) $('#turns')?.insertAdjacentHTML('afterend', `<div class="replying" role="status">${esc(who || 'AI')}가 답하는 중…</div>`); else if (!on) dots?.remove();
   if (r.screen != null) {
     const scr = body.querySelector('pre.screen'), low = !scr || scr.scrollHeight - scr.scrollTop - scr.clientHeight < 20, top = scr?.scrollTop;
-    $('#agentScreen').innerHTML = `<div class="lbl">화면${r.turns ? '' : ` · ${esc(who)}`}</div><pre class="screen">${esc(r.screen || '(비어 있음)')}</pre>`;
+    $('#agentScreen').innerHTML = `<div class="lbl">${esc(tr('agent.screen'))}${r.turns ? '' : ` · ${esc(who)}`}</div><pre class="screen">${esc(r.screen || tr('common.empty'))}</pre>`;
     const ns = body.querySelector('pre.screen'); ns.scrollTop = low ? ns.scrollHeight : top;
   }
   body.scrollTop = atEnd ? body.scrollHeight : keep;
@@ -2622,11 +2622,11 @@ async function openArch(id) {
   current = null; currentAgent = null; currentSrv = null; showPane('agentView'); currentArch = id; markSel(); screen('detail'); agentLoad++;
   const x = ARCH.sessions.find(s => s.id === id), body = $('#agentBody'); HIST = null;
   $('#agentView > footer').hidden = true; $('#agentErr').textContent = '';
-  $('#agentTitle').textContent = x?.title ?? '제목 없음';
-  $('#agentSub').textContent = [x?.project, x?.first_at ? new Date(x.first_at).toLocaleDateString('ko-KR') : null, '저장한 대화'].filter(Boolean).join(' · ');
-  $('#agentActs').innerHTML = '<button type="button" class="btn ghost sm danger" data-archs>이 대화 지우기</button>';
+  $('#agentTitle').textContent = x?.title ?? tr('common.untitled');
+  $('#agentSub').textContent = [x?.project, x?.first_at ? new Date(x.first_at).toLocaleDateString('ko-KR') : null, tr('arch.savedChat')].filter(Boolean).join(' · ');
+  $('#agentActs').innerHTML = `<button type="button" class="btn ghost sm danger" data-archs>${esc(tr('arch.deleteChat'))}</button>`;
   body.innerHTML = '<div id="turns"><div class="dskel"></div><div class="dskel"></div></div>';
-  const r = await fetch(`/api/archive/turns?id=${encodeURIComponent(id)}`).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const r = await fetch(`/api/archive/turns?id=${encodeURIComponent(id)}`).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (currentArch !== id) return;
   if (r.error) { body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; return; }
   HIST = { id, arch: true, who: 'Claude', key: r.key, items: r.items, start: r.start }; drawTurns('Claude'); body.scrollTop = body.scrollHeight; syncEnd(body, $('#agentEnd')); olderTurns();
@@ -2635,8 +2635,8 @@ async function openArch(id) {
 async function delArch(b, kind, id, ask) {
   if (b.disabled) return;
   if (!b.classList.contains('armed')) { const was = b.innerHTML; b.classList.add('armed'); b.textContent = ask; setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.innerHTML = was; } }, 5000); return; }
-  b.disabled = true; b.textContent = '지우는 중…';
-  const r = await fetch('/api/archive/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, id }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  b.disabled = true; b.textContent = tr('arch.deleting');
+  const r = await fetch('/api/archive/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, id }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) { b.disabled = false; b.textContent = r.error; return; }
   b.classList.remove('armed');
   if (kind === 'turn') { if (HIST?.arch) { const body = $('#agentBody'), top = body.scrollTop; HIST.items = HIST.items.filter(t => t.uuid !== id); drawTurns('Claude'); body.scrollTop = top; } }
@@ -2655,10 +2655,10 @@ $('#archClose').onclick = () => $('#archDlg').close();
 $('#archDlg').addEventListener('click', e => { if (e.target === $('#archDlg')) $('#archDlg').close(); });
 $('#archForm').onsubmit = async e => {
   e.preventDefault(); const f = e.target, pg = f.kind.value === 'postgres', url = f.db.value.trim(), b = $('#archGo');
-  if (pg && !url && ARCH.kind !== 'postgres') { $('#archErr').textContent = 'DB 주소를 넣어 주세요.'; return f.db.focus(); }
-  b.disabled = true; b.textContent = '확인하는 중…'; $('#archErr').textContent = '';
-  const r = await fetch('/api/archive', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: f.on.checked, ...(!pg ? { db: '' } : url && { db: url }) }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
-  b.disabled = false; b.textContent = '저장';
+  if (pg && !url && ARCH.kind !== 'postgres') { $('#archErr').textContent = tr('arch.dbRequired'); return f.db.focus(); }
+  b.disabled = true; b.textContent = tr('arch.checking'); $('#archErr').textContent = '';
+  const r = await fetch('/api/archive', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: f.on.checked, ...(!pg ? { db: '' } : url && { db: url }) }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  b.disabled = false; b.textContent = tr('common.save');
   if (r.error) { $('#archErr').textContent = r.error; return; }
   f.db.value = ''; $('#archDlg').close(); await loadArchive(); setTimeout(loadArchive, 3000);
 };
@@ -2667,35 +2667,35 @@ $('#agentBody').addEventListener('click', e => { if (e.target.closest('#histMore
 $('#agentBody').addEventListener('toggle', e => { const d = e.target.closest?.('details.think'); if (d) d.open ? THINK_OPEN.add(d.dataset.k) : THINK_OPEN.delete(d.dataset.k); }, true);
 $('#agentKeys').onclick = async e => {
   const b = e.target.closest('[data-key]'); if (!b || !currentAgent) return;
-  const r = await (await fetch(`/api/sessions/${encodeURIComponent(currentAgent)}/keys`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: b.dataset.key }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const r = await (await fetch(`/api/sessions/${encodeURIComponent(currentAgent)}/keys`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: b.dataset.key }) })).json().catch(() => ({ error: tr('common.netError') }));
   $('#agentErr').textContent = r.error ?? '';
   setTimeout(() => currentAgent && loadAgent(currentAgent, true), 400);
 };
 $('#agentActs').onclick = async e => {
   const at = e.target.closest('[data-attach]');
-  if (at) { try { await navigator.clipboard.writeText(at.dataset.attach); at.textContent = '명령을 복사했어요'; } catch { at.textContent = at.dataset.attach; } setTimeout(() => { if (at.isConnected) at.textContent = '터미널에서 보기'; }, 2500); return; }
+  if (at) { try { await navigator.clipboard.writeText(at.dataset.attach); at.textContent = tr('agent.copiedCmd'); } catch { at.textContent = at.dataset.attach; } setTimeout(() => { if (at.isConnected) at.textContent = tr('agent.openTerm'); }, 2500); return; }
   const c = e.target.closest('[data-close]'); if (!c || c.disabled) return;
   // 그 칸의 AI가 끝난다. 한 번 더 눌러야 실행한다
   const id = currentAgent, busy = DASHDATA?.sessions?.find(s => s.id === id)?.status === 'working';
-  if (!c.classList.contains('armed')) { c.classList.add('armed'); c.textContent = busy ? '일하는 중입니다. 그래도 끝내기' : '정말 끝내기'; setTimeout(() => { if (c.isConnected && !c.disabled) { c.classList.remove('armed'); c.textContent = '세션 끝내기'; } }, 4000); return; }
-  c.disabled = true; c.textContent = '끝내는 중…';
-  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  if (!c.classList.contains('armed')) { c.classList.add('armed'); c.textContent = busy ? tr('agent.confirmCloseBusy') : tr('agent.confirmClose'); setTimeout(() => { if (c.isConnected && !c.disabled) { c.classList.remove('armed'); c.textContent = tr('act.closeSession'); } }, 4000); return; }
+  c.disabled = true; c.textContent = tr('agent.closing');
+  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
   if (currentAgent !== id) return refresh(); // 그사이 다른 대화를 열었으면 그 화면은 그대로 둔다
-  if (r.error) { $('#agentErr').textContent = r.error; c.disabled = false; c.classList.remove('armed'); c.textContent = '세션 끝내기'; return; }
+  if (r.error) { $('#agentErr').textContent = r.error; c.disabled = false; c.classList.remove('armed'); c.textContent = tr('act.closeSession'); return; }
   showDash(); screen('list'); refresh();
 };
 // ---------- 기다리는 말: AI가 일하는 동안 보낸 것. 연필은 입력칸으로 꺼내 고치고, ×는 뺀다 ----------
 // 순서는 왼쪽 손잡이를 끌거나 Alt+↑/↓로 정한다. 세션은 언제 보낼지도 고른다 (when이 null이면 고르는 칸이 없다)
 // mine = 고칠 수 있는 것 [{ id, text, err }], term = 터미널에서 직접 친 것 [글] (거기서 ↑로 고친다), sent = 보냈고 AI가 곧 읽을 것
-const WHENS = [['gap', '틈나면', '1번 묶음: AI가 하던 일 하나를 마치면 도중에 들어갑니다'], ['end', '다 끝나면', '1번 묶음: 일이 다 끝나면 들어갑니다']];
+const WHENS = () => [['gap', tr('queue.gap'), ''], ['end', tr('queue.end'), '']];
 const qIcon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 function drawQueue(box, mine = [], term = [], when = null, sent = []) {
   if (box.dragging) return;
   // 열린 세션의 대기열은 말마다 번호가 있다. 같은 번호는 한꺼번에, 다음 번호는 앞 묶음을 다 끝낸 뒤에 (lib/queue.mjs)
   const top = Math.max(0, ...mine.map(x => x.g ?? 1)), num = x => when ? `<select class="qn" data-qg aria-label="보낼 차례. 같은 번호는 한꺼번에 보냅니다" title="같은 번호는 한꺼번에, 다음 번호는 앞 묶음을 끝낸 뒤에 보냅니다">${Array.from({ length: top + 1 }, (_, i) => `<option value="${i + 1}" ${i + 1 === (x.g ?? 1) ? 'selected' : ''}>${i + 1}번</option>`).join('')}</select>` : '';
-  const row = x => `<div class="qi ${when && x.g > 1 && mine[mine.indexOf(x) - 1]?.g !== x.g ? 'gs' : ''}" data-q="${esc(x.id)}">${mine.length > 1 ? `<button type="button" class="qb qg" aria-label="순서 바꾸기. Alt와 위아래 화살표" title="끌어서 순서 바꾸기">${qIcon('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01')}</button>` : ''}${num(x)}<span class="qt">${x.err ? `<span class="qe">못 보냈습니다: ${esc(x.err)}</span>` : ''}${esc(x.text)}</span>${when ? `<button type="button" class="btn ghost sm" data-qop="now">${x.err ? '다시 보내기' : '지금 보내기'}</button>` : ''}<button type="button" class="qb" data-qop="edit" aria-label="고치기" title="고치기">${qIcon('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z')}</button><button type="button" class="qb" data-qop="drop" aria-label="빼기" title="빼기">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`;
-  const how = when && mine.length ? `<span class="seg" role="group" aria-label="언제 보낼지">${WHENS.map(([k, t, tip]) => `<button type="button" class="${k === when ? 'on' : ''}" aria-pressed="${k === when}" title="${tip}" data-qwhen="${k}">${t}</button>`).join('')}</span>` : '', n = mine.length + term.length + sent.length;
-  const html = !n ? '' : `<div class="qh"><span>대기 중 ${n}</span>${how}</div>${sent.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>보냄 · 곧 읽습니다</small></div>`).join('')}${term.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>터미널에서 보냄</small></div>`).join('')}${mine.map(row).join('')}`;
+  const row = x => `<div class="qi ${when && x.g > 1 && mine[mine.indexOf(x) - 1]?.g !== x.g ? 'gs' : ''}" data-q="${esc(x.id)}">${mine.length > 1 ? `<button type="button" class="qb qg" aria-label="순서 바꾸기. Alt와 위아래 화살표" title="끌어서 순서 바꾸기">${qIcon('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01')}</button>` : ''}${num(x)}<span class="qt">${x.err ? `<span class="qe">${esc(tr('queue.failed'))}${esc(x.err)}</span>` : ''}${esc(x.text)}</span>${when ? `<button type="button" class="btn ghost sm" data-qop="now">${esc(x.err ? tr('queue.retry') : tr('queue.sendNow'))}</button>` : ''}<button type="button" class="qb" data-qop="edit" aria-label="고치기" title="고치기">${qIcon('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z')}</button><button type="button" class="qb" data-qop="drop" aria-label="빼기" title="빼기">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`;
+  const how = when && mine.length ? `<span class="seg" role="group" aria-label="언제 보낼지">${WHENS().map(([k, t, tip]) => `<button type="button" class="${k === when ? 'on' : ''}" aria-pressed="${k === when}" title="${tip}" data-qwhen="${k}">${t}</button>`).join('')}</span>` : '', n = mine.length + term.length + sent.length;
+  const html = !n ? '' : `<div class="qh"><span>${esc(tr('queue.count', { n }))}</span>${how}</div>${sent.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>${esc(tr('queue.sentSoon'))}</small></div>`).join('')}${term.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>${esc(tr('queue.fromTerm'))}</small></div>`).join('')}${mine.map(row).join('')}`;
   if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }
 for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'), $('#input'), true]]) {
@@ -2703,7 +2703,7 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
   const act = async body => {
     const id = openId(), edit = body.op === 'edit'; if (!id) return;
     for (const b of box.querySelectorAll('button')) b.disabled = true;
-    const r = await fetch(`/api/${room ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/queue`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, op: edit || body.op === 'drop' ? 'take' : body.op }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+    const r = await fetch(`/api/${room ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/queue`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, op: edit || body.op === 'drop' ? 'take' : body.op }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
     if (id !== openId()) { if (edit && r.text && !room) AGENT_DRAFTS[id] = [r.text, AGENT_DRAFTS[id]].filter(Boolean).join('\n'); return; }
     box.drawn = null;
     if (edit && r.text) { ta.value = [r.text, ta.value].filter(x => x.trim()).join('\n'); ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(r.text.length, r.text.length); }
@@ -2725,15 +2725,15 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
 }
 // ---------- 지켜보기: 이 세션이 다른 세션을 지켜본다. 그 세션이 일을 다 마치면(백그라운드 작업까지) 마지막 답이 이 세션에 들어온다 (lib/watch.mjs) ----------
 function drawWatches(list = []) {
-  const box = $('#agentW'), html = list.map(w => `<span class="wchip" data-w="${esc(w.id)}" title="${w.busy ? '일하는 중입니다. 끝나면 알립니다' : '다음에 일을 마치면 알립니다'}">지켜보는 중 <b>${esc(w.title ?? w.subject)}</b>${w.busy ? ' · 일하는 중' : ''}<button type="button" data-wx aria-label="그만 보기" title="그만 보기">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`).join('');
+  const box = $('#agentW'), html = list.map(w => `<span class="wchip" data-w="${esc(w.id)}" title="${w.busy ? '일하는 중입니다. 끝나면 알립니다' : '다음에 일을 마치면 알립니다'}">${esc(tr('watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="그만 보기" title="그만 보기">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`).join('');
   if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }
 // 세션 이름은 AI가 지어서 알아보기 어렵다. 프로젝트·어디서 켰는지·마지막 말로 고른다
 const watchName = s => [s.projectName, whereOf(s).replace(/ · 보기만$/, '')].filter(Boolean).join(' · ');
-const watchMenu = () => { const l = (DASHDATA?.sessions ?? []).filter(s => s.id !== currentAgent); return `<div class="pop menu wmenu"><div class="grp">이 세션이 일을 마치면 여기에 알립니다</div>${l.length ? l.map(s => `<button type="button" class="opt" data-wsub="${esc(s.id)}">${av(s.agent, AGENT_LABEL[s.agent] ?? s.agent)}<span class="tx"><b>${esc(watchName(s))}</b>${s.status === 'working' ? '<small> · 일하는 중</small>' : ''}<small class="wl">${esc(s.reply?.text ?? s.title ?? '')}</small></span></button>`).join('') : '<div class="grp">다른 열린 세션이 없습니다</div>'}</div>`; };
+const watchMenu = () => { const l = (DASHDATA?.sessions ?? []).filter(s => s.id !== currentAgent); return `<div class="pop menu wmenu"><div class="grp">${esc(tr('watch.menuHead'))}</div>${l.length ? l.map(s => `<button type="button" class="opt" data-wsub="${esc(s.id)}">${av(s.agent, AGENT_LABEL[s.agent] ?? s.agent)}<span class="tx"><b>${esc(watchName(s))}</b>${s.status === 'working' ? '<small> · 일하는 중</small>' : ''}<small class="wl">${esc(s.reply?.text ?? s.title ?? '')}</small></span></button>`).join('') : `<div class="grp">${esc(tr('watch.none'))}</div>`}</div>`; };
 async function watchAct(body) {
   const id = currentAgent; if (!id) return;
-  const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/watch`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/watch`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (currentAgent !== id) return;
   $('#agentErr').textContent = r.error ?? ''; if (r.watches) drawWatches(r.watches);
 }
@@ -2752,13 +2752,13 @@ $('#agentIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isCo
 $('#agentSend').onclick = async () => {
   const id = currentAgent, ta = $('#agentIn'), b = $('#agentSend'), raw = ta.value.trim(), q = QUOTES.agent; if (!id || !raw) return;
   const text = q ? `${quoteText(q, true)}${raw}` : raw;
-  ta.disabled = true; b.disabled = true; b.textContent = '보내는 중…'; $('#agentErr').textContent = '';
-  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
-  b.textContent = '보내기'; ta.disabled = false;
+  ta.disabled = true; b.disabled = true; b.textContent = tr('common.sending'); $('#agentErr').textContent = '';
+  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })).json().catch(() => ({ error: tr('common.netError') }));
+  b.textContent = tr('common.send'); ta.disabled = false;
   if (r.error) { $('#agentErr').textContent = r.error; syncAgent(); return; }
   delete AGENT_DRAFTS[id]; ta.value = ''; setQuote(false, ''); syncAgent(); refresh(); // 답하면 일하는 중으로 간다
   if (!r.queued) { REPLYING[id] = Date.now(); if (currentAgent === id) loadAgent(id, true); }
-  $('#agentErr').textContent = ''; $('#agentHint').textContent = r.queued ? '' : '보냈습니다. 그 창에 들어갔습니다.';
+  $('#agentErr').textContent = ''; $('#agentHint').textContent = r.queued ? '' : tr('agent.sent');
   if (currentAgent === id) drawQueue($('#agentQ'), r.queue, [], r.when);
   refresh(); setTimeout(() => currentAgent === id && loadAgent(id, true), 1500);
 };
@@ -2807,7 +2807,7 @@ setTheme(themePref());
 for (const h of document.querySelectorAll('.bighint')) h.textContent = matchMedia('(pointer:coarse)').matches ? '' : `${/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} Enter로 보내기`;
 function setBig(box, on) {
   box.classList.toggle('big', on);
-  const b = box.querySelector('[data-big]'), word = on ? '작게 보기' : '크게 쓰기';
+  const b = box.querySelector('[data-big]'), word = on ? tr('common.shrink') : tr('common.expand');
   b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', word); b.title = word;
   box.querySelector('textarea').dispatchEvent(new Event('input')); // 글 길이에 맞는 높이로 다시 잰다
 }
@@ -2832,7 +2832,7 @@ const insertAt = (ta, t) => { const a = ta.selectionStart ?? ta.value.length, pr
 async function addImages(ta, files) {
   for (const f of files) {
     const mark = `[이미지 올리는 중 ${Math.random().toString(36).slice(2, 6)}]`; insertAt(ta, mark);
-    const r = await fetch('/api/upload', { method: 'POST', headers: { 'content-type': f.type }, body: f }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+    const r = await fetch('/api/upload', { method: 'POST', headers: { 'content-type': f.type }, body: f }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
     ta.value = ta.value.replace(mark + ' ', r.path ? `[이미지: ${r.path}] ` : '').replace(mark, r.path ? `[이미지: ${r.path}]` : ''); ta.dispatchEvent(new Event('input'));
     if (r.error) alert(r.error);
   }
@@ -2890,7 +2890,7 @@ async function showProfile(who, anchor) {
   const list = [...await modelsOf(cliOf(who))];
   if (card !== profile) return; // 그사이 닫힘
   if (m.model && !list.some(x => x.id === m.model)) list.unshift({ id: m.model, name: m.model.split('/').pop() });
-  sel.innerHTML = `<option value="">기본 모델</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === m.model ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  sel.innerHTML = `<option value="">${esc(tr('common.defaultModel'))}</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === m.model ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   sel.disabled = false;
   sel.onchange = async () => {
     sel.disabled = true;
@@ -2921,7 +2921,7 @@ function renderCtxRing(el, input, model) {
   el.hidden = false;
   el.classList.toggle('warn', pct >= 70 && pct < 85);
   el.classList.toggle('hot', pct >= 85);
-  el.title = `컨텍스트 ${pct}% (${tok(input)} / ${tok(lim)})`;
+  el.title = tr('tok.ctx', { pct, in: tok(input), lim: tok(lim) });
   el.setAttribute('aria-label', el.title);
   el.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="${r}"/><circle class="fg" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>`;
 }
@@ -2936,7 +2936,7 @@ async function syncRoomModel(state) {
   const list = [...await modelsOf(cliOf(m.id))];
   if (sig !== roomModelSig) return;
   if (m.model && !list.some(x => x.id === m.model)) list.unshift({ id: m.model, name: m.model.split('/').pop() });
-  sel.innerHTML = `<option value="">기본 모델</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === m.model ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  sel.innerHTML = `<option value="">${esc(tr('common.defaultModel'))}</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === m.model ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   sel.disabled = false;
 }
 $('#roomModel').onchange = async e => {
@@ -2969,7 +2969,7 @@ async function syncAgentModel(id, r) {
 $('#agentModel').onchange = async e => {
   const sel = e.target, v = sel.value; if (!v || !currentAgent) return;
   sel.disabled = true;
-  const r = await fetch(`/api/sessions/${encodeURIComponent(currentAgent)}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: `/model ${v}` }) }).then(x => x.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const r = await fetch(`/api/sessions/${encodeURIComponent(currentAgent)}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: `/model ${v}` }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) $('#agentErr').textContent = r.error;
   sel.disabled = false;
 };
@@ -2985,11 +2985,11 @@ function showCtx(ch, x, y) {
   ctxMenu.className = 'ctx';
   ctxMenu.innerHTML = `<div class="tags" role="group" aria-label="태그">${TAGS.map(([c]) => [c, tagWord(c)]).map(([c, w]) => `<button type="button" class="tg ${c}" data-tag="${c}" aria-pressed="${it.tag === c}" aria-label="${w}${it.tag === c ? ' 떼기' : ''}" title="${w}${it.tag === c ? ' 떼기' : ''}"></button>`).join('')}</div>`
     + (soloCli ? `<div class="vars" role="group" aria-label="아이콘 색">${[0, 1, 2, 3].map(v => `<button type="button" data-avvar="${v}" aria-pressed="${curVar === v}" title="아이콘 ${v + 1}"><div class="av${v ? ` v${v}` : ''}" style="background:${faceOf(soloCli) ? `url(/avatars/${faceOf(soloCli)}.png) center/cover` : colorOf(soloCli)}">${faceOf(soloCli) ? '' : esc(initial(AGENT_LABEL[soloCli] ?? soloCli))}</div></button>`).join('')}</div>` : '')
-    + `<button type="button" data-act="pin">${PINNED.has(id) ? '고정 해제' : '상단 고정'}</button>`
-    + (it.archived === 'auto' ? '<button type="button" data-tag="">보관 풀기</button>' : '')
-    + (room ? '<button type="button" class="danger" data-act="delete">삭제</button>'
-      : closable ? '<button type="button" class="danger" data-act="close">세션 닫기</button>'
-      : '<button type="button" class="danger" data-act="hide">목록에서 숨기기</button>');
+    + `<button type="button" data-act="pin">${esc(PINNED.has(id) ? tr('act.unpin') : tr('act.pin'))}</button>`
+    + (it.archived === 'auto' ? `<button type="button" data-tag="">${esc(tr('act.unarchive'))}</button>` : '')
+    + (room ? `<button type="button" class="danger" data-act="delete">${esc(tr('act.delete'))}</button>`
+      : closable ? `<button type="button" class="danger" data-act="close">${esc(tr('ctx.closeSession'))}</button>`
+      : `<button type="button" class="danger" data-act="hide">${esc(tr('act.hide'))}</button>`);
   document.body.append(ctxMenu);
   ctxMenu.style.left = Math.min(x, innerWidth - ctxMenu.offsetWidth - 8) + 'px';
   ctxMenu.style.top = Math.min(y, innerHeight - ctxMenu.offsetHeight - 8) + 'px';
@@ -3002,19 +3002,19 @@ function showCtx(ch, x, y) {
     if (b.dataset.tag != null) return tagIt(id, b.dataset.tag && b.dataset.tag !== it.tag ? b.dataset.tag : null);
     const title = ch.title || it.title || '이 채팅';
     if (b.dataset.act === 'close') {
-      if (!confirm(`"${title}" 세션을 닫을까요?`)) return;
-      const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+      if (!confirm(tr('ctx.confirmClose', { title }))) return;
+      const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
       if (r.error) return alert(r.error);
       if (id === currentAgent) showDash(); else refresh();
       return;
     }
     if (b.dataset.act === 'hide') {
-      const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/hide`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: true }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+      const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/hide`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: true }) })).json().catch(() => ({ error: tr('common.netError') }));
       if (r.error) return alert(r.error);
       if (id === currentAgent) showDash(); else refresh();
       return;
     }
-    if (!confirm(`#${title} 채널을 삭제할까요?\n휴지통으로 옮겨지고 30일 뒤 완전히 지워집니다.`)) return;
+    if (!confirm(tr('ctx.confirmDelete', { title }))) return;
     const r = await (await fetch(`/api/rooms/${encodeURIComponent(id)}/delete`, { method:'POST' })).json();
     if (r.error) return alert(r.error);
     loadTrash();
@@ -3034,8 +3034,8 @@ function menuAt(x, y, items) {
 }
 // 프로젝트 삭제: duggle에서만 뺀다 (폴더와 대화 파일은 그대로). 되살리기는 프로젝트 옆 +로 같은 폴더를 다시 추가 (lib/projects.mjs addProject)
 async function removeProj(name, on = true) {
-  if (on && !confirm(`${name} 프로젝트를 duggle에서 삭제할까요?\n폴더와 대화 파일은 그대로 두고, 왼쪽 메뉴·입력 대기·허들·브리핑에서만 빠집니다.\n되살리려면 프로젝트 옆 +로 같은 폴더를 다시 추가하세요.`)) return;
-  const r = await fetch('/api/projects/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, on }) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  if (on && !confirm(tr('ctx.confirmRemoveProj', { name }))) return;
+  const r = await fetch('/api/projects/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, on }) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) return alert(r.error);
   $('#navSay').textContent = on ? `${name}을 삭제했습니다` : `${name}을 되살렸습니다`;
   if (on && PROJECT === name) pickFilter('hq');
@@ -3048,7 +3048,7 @@ function startRename(c) { renaming = c; renderNav(); const i = $(`#tagnav [data-
 async function endRename(save) {
   const i = $('#tagnav input.rn'), c = renaming; if (!c) return; renaming = null;
   if (save && i && i.value.trim() !== tagWord(c)) {
-    const r = await fetch('/api/tag-name', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ color: c, name: i.value }) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+    const r = await fetch('/api/tag-name', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ color: c, name: i.value }) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
     if (r.error) alert(r.error); else DASHDATA.tagNames = { ...DASHDATA.tagNames, [c]: i.value.trim() || undefined };
   }
   renderNav(); $(`#tagnav [data-f="tag-${c}"]`)?.focus();
@@ -3059,7 +3059,7 @@ $('#tagnav').addEventListener('focusout', e => { if (e.target.matches('input.rn'
 // 왼쪽 프로젝트 줄과 태그 줄의 우클릭(폰은 길게 누르기)
 function sideMenu(el, x, y) {
   const p = el.closest('#projects [data-p], #projMore [data-p]')?.dataset.p, t = el.closest('#tagnav [data-f^="tag-"]')?.dataset.f.slice(4);
-  if (p) { menuAt(x, y, [['프로젝트 삭제', () => removeProj(p), 'danger']]); return true; }
+  if (p) { menuAt(x, y, [[tr('act.removeProj'), () => removeProj(p), 'danger']]); return true; }
   if (t) { menuAt(x, y, [['이름 바꾸기', () => startRename(t)], ...(DASHDATA?.tagNames?.[t] ? [[`${TAG_COLOR[t]}(으)로 되돌리기`, async () => { renaming = t; renderNav(); $('#tagnav input.rn').value = ''; endRename(true); }]] : [])]); return true; }
   return false;
 }
@@ -3153,8 +3153,8 @@ document.addEventListener('click', async e => {
     const ta = Object.assign(document.createElement('textarea'), { value: text }); ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select();
     try { ok = document.execCommand('copy'); } catch {} ta.remove();
   }
-  b.classList.toggle('done', ok); b.setAttribute('aria-label', ok ? '복사됨' : '복사 못 함'); b.title = ok ? '복사됨' : '복사 못 함';
-  setTimeout(() => { b.classList.remove('done'); b.setAttribute('aria-label', '복사'); b.title = '복사'; }, 1500);
+  b.classList.toggle('done', ok); b.setAttribute('aria-label', ok ? tr('act.copied') : tr('common.copyFail')); b.title = ok ? tr('act.copied') : tr('common.copyFail');
+  setTimeout(() => { b.classList.remove('done'); b.setAttribute('aria-label', tr('act.copy')); b.title = tr('act.copy'); }, 1500);
 });
 async function renameSrv(s, clear = false) {
   if (!s?.key) return;
@@ -3171,7 +3171,7 @@ for (const box of [$('#dashList'), $('#hqRows')]) {
     if (ch.dataset.sid) {
       const s = srvList().find(x => x.id === ch.dataset.sid); if (!s?.key) return;
       e.preventDefault();
-      menuAt(e.clientX, e.clientY, [['이름 바꾸기', () => renameSrv(s)], ...(s.customLabel ? [['원래 이름으로 되돌리기', () => renameSrv(s, true)]] : [])]);
+      menuAt(e.clientX, e.clientY, [[tr('act.rename'), () => renameSrv(s)], ...(s.customLabel ? [[tr('ctx.resetName'), () => renameSrv(s, true)]] : [])]);
       return;
     }
     e.preventDefault(); showCtx(ch, e.clientX, e.clientY);
@@ -3197,9 +3197,9 @@ $('#closePeople').onclick = () => $('#people').classList.remove('open');
 $('#people').onclick = async e => {
   const j = e.target.closest('[data-join]'), l = e.target.closest('[data-leave]');
   if (!current || !(j || l)) return;
-  const btn = j || l; btn.disabled = true; btn.textContent = j ? '초대 중' : '내보내는 중';
+  const btn = j || l; btn.disabled = true; btn.textContent = j ? tr('room.inviting') : tr('room.removing');
   const r = await post(j ? 'join' : 'leave', { who: btn.dataset.join || btn.dataset.leave });
-  if (r.error) { btn.textContent = '실패'; btn.title = r.error; }
+  if (r.error) { btn.textContent = tr('common.failed'); btn.title = r.error; }
 };
 $('#stop').onclick = () => current && post('stop');
 
@@ -3240,7 +3240,7 @@ async function makeRoles(ask = '') {
   const seq = ++planSeq, prev = ask ? ROLES : null;
   planBusy = true; $('#newErr').textContent = ''; if (ROLES) ROLES.v = planSeq; renderSeats();
   const body = { text: $('#newForm').text.value, style, cwd: cwdValue, seats: seats.map((_, i) => ({ label: seatName(i) })), prev, ask };
-  const r = await fetch('/api/debate/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+  const r = await fetch('/api/debate/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
   if (seq !== planSeq) return; // 그사이 참가자나 종류를 바꿨다
   planBusy = false;
   if (r.error) $('#newErr').textContent = r.error; else ROLES = { ...r, kept: !!prev };
@@ -3316,13 +3316,13 @@ function renderSeats() {
     : seats.length < 2 ? '토론은 둘 이상 있어야 합니다.' : orderNote() ? `말하는 순서: ${orderNote()} → 결론` : `말하는 순서: ${seats.map((_, i) => seatName(i)).join(' → ')} · 칩을 끌어서 바꿉니다${chair ? ' · 의장이 순서를 바꾸고 끝낼 때를 정합니다' : ''}`;
   const text = $('#newForm').text.value.trim();
   // 첫 메시지가 있으면 바로 시작, 비어 있으면 빈 채널만 만든다
-  $('#create').innerHTML = live ? '세션 띄우기' : text ? `${solo ? '작업 시작' : '토론 시작'} <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg>` : '만들기';
+  $('#create').innerHTML = live ? esc(tr('new.createLive')) : text ? `${esc(solo ? tr('new.createSolo') : tr('new.createDebate'))} <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg>` : esc(tr('new.createPlain'));
   $('#create').disabled = solo ? seats.length !== 1 || !cwdValue : seats.length < 2 || planBusy || (!!style && !text);
   // 종류를 골랐으면 먼저 각자 할 일을 정해 보여 주고, 그다음에 시작한다
-  if (mode === 'debate' && style && !ROLES) $('#create').textContent = planBusy ? '역할 정하는 중…' : '역할 정하기';
+  if (mode === 'debate' && style && !ROLES) $('#create').textContent = planBusy ? tr('new.planningRoles') : tr('new.planRoles');
   if (mode === 'debate' && planBusy && !ROLES) $('#whoNote').textContent = 'Claude가 주제와 작업 폴더를 보고 각자 할 일을 정하고 있습니다. 시작하기 전에 보여 드립니다.';
   renderStyles();
-  $('#newForm').text.placeholder = live ? '첫 메시지 (비워도 됩니다)' : solo ? '예: 랭킹 결론대로 ranking-routes.ts 고쳐줘' : '예: 랭킹 페이지 기준을 정하자. 코드부터 확인해줘';
+  $('#newForm').text.placeholder = live ? tr('new.placeholderLive') : solo ? tr('new.placeholderSolo') : tr('new.placeholderDebate');
   for (const r of document.querySelectorAll('#adv .debate-only')) r.hidden = solo;
   $('#advBtn').hidden = live;
 }
@@ -3421,7 +3421,7 @@ let CHILDREN = {};
 // 처음 보여 줄 칸: 고른 폴더가 있는 곳 > 즐겨찾기 > 최근 > 첫 묶음
 const startView = () => cwdValue && rootOf(groupOf(cwdValue)) ? groupOf(cwdValue)
   : FOLDERS.favorites.length ? '@fav' : FOLDERS.recent.length ? '@recent' : visibleGroups()[0]?.path ?? '@recent';
-const ago = ts => { const m = (Date.now() - ts) / 6e4; return m < 1 ? '방금' : m < 60 ? `${Math.floor(m)}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
+const ago = ts => { const m = (Date.now() - ts) / 6e4; return m < 1 ? tr('time.now') : m < 60 ? tr('time.minAgo', { n: Math.floor(m) }) : m < 1440 ? tr('time.hourAgo', { n: Math.floor(m / 60) }) : tr('time.dayAgo', { n: Math.floor(m / 1440) }); };
 const hlName = n => { if (!fq) return esc(n); const i = n.toLowerCase().indexOf(fq.toLowerCase()); return i < 0 ? esc(n) : esc(n.slice(0, i)) + `<mark>${esc(n.slice(i, i + fq.length))}</mark>` + esc(n.slice(i + fq.length)); };
 // 폴더 한 줄: [글자] 이름 · 변경 수 · 지침 파일 · ★ · 숨기기 · (하위 폴더 있으면) ›
 // 줄 전체를 누르면 선택되고, open이면 하위 폴더 칸도 열린다. 작은 버튼을 눌러 들어갈 필요가 없다
@@ -3429,7 +3429,7 @@ function frow(f, { lt = null, sub = '', hideBtn = true, open = false, onPath = f
   const fav = FOLDERS.favorites.some(x => x.path === f.path), hid = FOLDERS.hidden.includes(f.path), d = DIRTY[f.path];
   return `<div class="frow ${fSel === f.path ? 'sel' : onPath ? 'path' : ''} ${f.git ? '' : 'nogit'} ${hid ? 'hid' : ''}" ${tidy ? '' : `data-sel="${esc(f.path)}"${open && f.kids ? ' data-open' : ''}`} title="${esc(f.path)}"${lt?.id ? ` id="${lt.id}"` : ''}>
     ${lt ? `<span class="lt">${esc(lt.ch)}</span>` : '<span class="lt"></span>'}<span class="nm">${hlName(f.name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>
-    <span class="meta">${d ? `<span class="d">변경 ${d}</span>` : ''}${f.guide ? `<span class="g">${f.guide}</span>` : ''}</span>
+    <span class="meta">${d ? `<span class="d">${esc(tr('cwd.dirty', { n: d }))}</span>` : ''}${f.guide ? `<span class="g">${f.guide}</span>` : ''}</span>
     <button type="button" class="ic ${fav ? 'fav' : ''}" data-fav="${esc(f.path)}" title="${fav ? '즐겨찾기에서 빼기' : '즐겨찾기'}">${ICON_STAR}</button>
     ${hideBtn ? `<button type="button" class="ic" data-hide="${esc(f.path)}" title="${hid ? '다시 보이기' : '목록에서 숨기기'}">${hid ? ICON_EYE : ICON_EYE_OFF}</button>` : ''}
     ${open && f.kids ? '<span class="chev">›</span>' : ''}</div>`;
@@ -3449,14 +3449,14 @@ function wantDirty(list) {
 function renderPicker() {
   const groups = visibleGroups();
   $('#cwdWrap').classList.toggle('tidying', tidy);
-  $('#tidyBtn').textContent = tidy ? '정리 끝' : '정리';
+  $('#tidyBtn').textContent = tidy ? tr('cwd.tidyDone') : tr('common.tidy');
   $('#tidyBtn').classList.toggle('on', tidy);
   const shownCount = g => g.folders.filter(f => !FOLDERS.hidden.includes(f.path)).length;
-  $('#fRoots').innerHTML = `<button type="button" class="${fView === '@fav' ? 'on' : ''}" data-view="@fav">★ 즐겨찾기<small>${FOLDERS.favorites.length}</small></button>
-    <button type="button" class="${fView === '@recent' ? 'on' : ''}" data-view="@recent">최근 작업<small>${FOLDERS.recent.length}</small></button><div class="gap"></div>`
+  $('#fRoots').innerHTML = `<button type="button" class="${fView === '@fav' ? 'on' : ''}" data-view="@fav">★ ${esc(tr('cwd.fav'))}<small>${FOLDERS.favorites.length}</small></button>
+    <button type="button" class="${fView === '@recent' ? 'on' : ''}" data-view="@recent">${esc(tr('cwd.recent'))}<small>${FOLDERS.recent.length}</small></button><div class="gap"></div>`
     + groups.map(g => `<button type="button" class="${fView === g.path || fView.startsWith(g.path + '/') ? 'on' : ''} ${FOLDERS.hiddenRoots.includes(g.path) ? 'off' : ''}" data-view="${esc(g.path)}">${esc(g.name)}<small>${shownCount(g)}</small></button>`).join('')
     + (!tidy && FOLDERS.hiddenRoots.length ? `<div class="gap"></div><button type="button" class="quiet" data-tidy>숨긴 묶음 ${FOLDERS.hiddenRoots.length}개</button>` : '')
-    + (mode === 'debate' && !pickFor ? `<div class="gap"></div><button type="button" class="quiet ${cwdValue === '' ? 'on' : ''}" data-pick="">폴더 없이</button>` : '');
+    + (mode === 'debate' && !pickFor ? `<div class="gap"></div><button type="button" class="quiet ${cwdValue === '' ? 'on' : ''}" data-pick="">${esc(tr('cwd.noFolder'))}</button>` : '');
   let html = '', shown = [], az = '', colsMode = false;
   if (fq) {
     // 거르기: 숨기지 않은 묶음 전체에서, 묶음별 가나다순 그대로
@@ -3465,15 +3465,15 @@ function renderPicker() {
       const hits = g.folders.filter(f => f.name.toLowerCase().includes(q) && !FOLDERS.hidden.includes(f.path));
       if (hits.length) { html += `<div class="fsec">${esc(g.name)} <span class="cnt">${hits.length}</span></div><div class="frows">${hits.map(f => frow(f)).join('')}</div>`; shown.push(...hits); }
     }
-    html ||= '<div class="fempty">맞는 폴더가 없습니다.</div>';
+    html ||= `<div class="fempty">${esc(tr('cwd.noMatch'))}</div>`;
   } else if (fView === '@fav') {
     shown = FOLDERS.favorites;
-    html = `<div class="fsec">즐겨찾기 <span class="cnt">${shown.length}</span></div><div class="frows">${shown.map(f => frow(f, { sub: groupOf(f.path).split('/').pop(), hideBtn: false })).join('')}</div>`
-      + (shown.length ? '' : '<div class="fempty">폴더 줄의 ★를 누르면 여기에 모입니다.</div>');
+    html = `<div class="fsec">${esc(tr('cwd.fav'))} <span class="cnt">${shown.length}</span></div><div class="frows">${shown.map(f => frow(f, { sub: groupOf(f.path).split('/').pop(), hideBtn: false })).join('')}</div>`
+      + (shown.length ? '' : `<div class="fempty">${esc(tr('cwd.favEmpty'))}</div>`);
   } else if (fView === '@recent') {
     shown = FOLDERS.recent;
-    html = `<div class="fsec">최근 작업 <span class="cnt">${shown.length}</span></div><div class="frows">${shown.map(f => frow(f, { sub: `${groupOf(f.path).split('/').pop()} · ${ago(f.at)}`, hideBtn: false })).join('')}</div>`
-      + (shown.length ? '' : '<div class="fempty">아직 작업 폴더를 고른 방이 없습니다.</div>');
+    html = `<div class="fsec">${esc(tr('cwd.recent'))} <span class="cnt">${shown.length}</span></div><div class="frows">${shown.map(f => frow(f, { sub: `${groupOf(f.path).split('/').pop()} · ${ago(f.at)}`, hideBtn: false })).join('')}</div>`
+      + (shown.length ? '' : `<div class="fempty">${esc(tr('cwd.recentEmpty'))}</div>`);
   } else if (rootOf(fView)) {
     // 열 보기: 묶음부터 지금 단계까지 칸을 하나씩. 각 칸은 그 폴더의 바로 아래를 가나다순으로
     const root = rootOf(fView);
@@ -3497,17 +3497,17 @@ function renderPicker() {
       const openHid = showHid[path] || tidy;
       if (chain.length === 1 && vis.length > 12) az = [...(letters.has('#') ? ['#'] : []), ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...[...CHO].filter(c => letters.has(c))].map(L => `<button type="button" data-az="${L}" ${letters.has(L) ? '' : 'disabled'}>${L}</button>`).join('');
       if (last) shown = openHid ? folders : vis;
-      return `<div class="fcol"${chain.length === 1 ? ' style="padding-right:28px"' : ''}><div class="fsec">${esc(name)} <span class="cnt">${vis.length}</span><span class="sp"></span>${ci === 0 && tidy ? `<button type="button" data-hideroot="${esc(root.path)}">${off ? '묶음 보이기' : '묶음 통째로 숨기기'}</button>` : ''}</div><div class="frows">${rows || '<div class="fempty">하위 폴더가 없습니다.</div>'}</div>`
+      return `<div class="fcol"${chain.length === 1 ? ' style="padding-right:28px"' : ''}><div class="fsec">${esc(name)} <span class="cnt">${vis.length}</span><span class="sp"></span>${ci === 0 && tidy ? `<button type="button" data-hideroot="${esc(root.path)}">${esc(off ? tr('cwd.showRoot') : tr('cwd.hideRoot'))}</button>` : ''}</div><div class="frows">${rows || `<div class="fempty">${esc(tr('cwd.noSub'))}</div>`}</div>`
         + (hid.length ? `<button type="button" class="hidbtn" data-showhid="${esc(path)}">${openHid ? '▾' : '▸'} 숨긴 폴더 ${hid.length}개</button>${openHid ? `<div class="frows">${hid.map(f => frow(f, { open: true })).join('')}</div>` : ''}` : '') + '</div>';
     });
     // 경로 줄: 폰에서는 칸이 하나만 보여서 여기로 돌아온다. ‹ = 한 단계 위
     // 폰에서는 칸이 하나뿐이라 묶음 단계에서도 '홈'으로 돌아갈 줄이 필요하다 (PC는 두 단계부터)
-    const crumbs = `<div class="fcrumbs ${chain.length > 1 ? '' : 'solo'}"><button type="button" data-view="${esc(chain.at(-2) ?? '')}" ${chain.length > 1 ? '' : 'data-home'} title="위로">‹</button><button type="button" class="home" data-home>홈</button><span class="sl">›</span>${chain.map((p, i) => `${i ? '<span class="sl">›</span>' : ''}${i === chain.length - 1 ? `<span class="cur">${esc(p.split('/').pop())}</span>` : `<button type="button" data-view="${esc(p)}">${esc(p.split('/').pop())}</button>`}`).join('')}</div>`;
+    const crumbs = `<div class="fcrumbs ${chain.length > 1 ? '' : 'solo'}"><button type="button" data-view="${esc(chain.at(-2) ?? '')}" ${chain.length > 1 ? '' : 'data-home'} title="위로">‹</button><button type="button" class="home" data-home>${esc(tr('common.home'))}</button><span class="sl">›</span>${chain.map((p, i) => `${i ? '<span class="sl">›</span>' : ''}${i === chain.length - 1 ? `<span class="cur">${esc(p.split('/').pop())}</span>` : `<button type="button" data-view="${esc(p)}">${esc(p.split('/').pop())}</button>`}`).join('')}</div>`;
     html = `${crumbs}<div class="fcols">${cols.join('')}</div>`;
     colsMode = true;
-  } else html = '<div class="fempty">폴더가 없습니다.</div>';
+  } else html = `<div class="fempty">${esc(tr('cwd.empty'))}</div>`;
   // 다시 그려도 스크롤 위치를 지킨다 (칸마다). 새 칸이 생기면 오른쪽 끝이 보이게
-  if (!colsMode) html = `<div class="fcrumbs phone-only"><button type="button" data-home>‹ 홈</button></div>` + html;
+  if (!colsMode) html = `<div class="fcrumbs phone-only"><button type="button" data-home>‹ ${esc(tr('common.home'))}</button></div>` + html;
   $('#cwdWrap').classList.toggle('home', fHome && !fq);
   const list = $('#fList'), top = list.scrollTop, colTops = [...list.querySelectorAll('.fcol')].map(c => c.scrollTop), nCols = colTops.length;
   list.classList.toggle('cols', colsMode);
@@ -3517,11 +3517,11 @@ function renderPicker() {
   const fc = list.querySelector('.fcols'); if (fc && fc.children.length > nCols) fc.scrollLeft = fc.scrollWidth;
   $('#fAz').innerHTML = az;
   $('#fFoot').innerHTML = tidy ? `눈 아이콘으로 숨기거나 다시 보이게 합니다. 어느 기기에서 열어도 같습니다. (숨긴 폴더 ${FOLDERS.hidden.length}개 · 숨긴 묶음 ${FOLDERS.hiddenRoots.length}개)`
-    : `${fSel ? `<b>${esc(fSel)}</b>` : '폴더를 고르세요'}<span class="sp"></span><button type="button" class="btn go" data-choose ${fSel ? '' : 'disabled'}>이 폴더 고르기</button>`;
+    : `${fSel ? `<b>${esc(fSel)}</b>` : esc(tr('cwd.pickPrompt'))}<span class="sp"></span><button type="button" class="btn go" data-choose ${fSel ? '' : 'disabled'}>${esc(tr('cwd.chooseThis'))}</button>`;
   wantDirty(shown);
 }
 function setCwd(p) { cwdValue = p; syncCwd(); renderSeats(); }
-const syncCwd = () => { $('#cwdBtn').innerHTML = `${ICON_FOLDER}${cwdValue ? esc(cwdValue.split('/').pop()) : solo1() ? '폴더를 고르세요' : '작업 폴더'}${ICON_DOWN}`; $('#cwdBtn').title = cwdValue || '폴더 없이 (프로젝트 파일을 읽지 않습니다)'; };
+const syncCwd = () => { $('#cwdBtn').innerHTML = `${ICON_FOLDER}${cwdValue ? esc(cwdValue.split('/').pop()) : solo1() ? tr('cwd.pickPrompt') : tr('cwd.title')}${ICON_DOWN}`; $('#cwdBtn').title = cwdValue || '폴더 없이 (프로젝트 파일을 읽지 않습니다)'; };
 $('#cwdQ').oninput = e => { fq = e.target.value.trim(); $('#fList').scrollTop = 0; renderPicker(); };
 // Enter = 거른 결과의 첫 폴더
 const chooseFolder = p => {
@@ -3536,7 +3536,7 @@ $('#cwdWrap').addEventListener('dblclick', e => { const r = e.target.closest('[d
 let pickFor = null;
 function openPicker(cb = null, title = null) {
   pickFor = cb;
-  $('#cwdWrap .fhead b').textContent = title ?? (cb ? '문서를 저장할 폴더' : '작업 폴더');
+  $('#cwdWrap .fhead b').textContent = title ?? (cb ? tr('cwd.docFolder') : tr('cwd.title'));
   fq = ''; $('#cwdQ').value = ''; tidy = false; CHILDREN = {}; fSel = cb ? '' : cwdValue; fView = startView(); fHome = cb ? true : !cwdValue;
   $('#cwdDlg').showModal(); renderPicker(); loadFolders();
 }
@@ -3574,8 +3574,8 @@ $('#newForm').onsubmit = async e => {
   e.preventDefault();
   const f = new FormData(e.target);
   if (mode === 'live') {
-    $('#create').disabled = true; $('#create').textContent = '띄우는 중…';
-    const r = await (await fetch('/api/sessions', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ cli: seats[0]?.cli, cwd: cwdValue, text: f.get('text') }) })).json().catch(() => ({ error: '서버에 닿지 못했습니다.' }));
+    $('#create').disabled = true; $('#create').textContent = tr('new.creatingLive');
+    const r = await (await fetch('/api/sessions', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ cli: seats[0]?.cli, cwd: cwdValue, text: f.get('text') }) })).json().catch(() => ({ error: tr('common.netError') }));
     renderSeats();
     if (r.error) { $('#newErr').textContent = r.error; return; }
     e.target.reset();
