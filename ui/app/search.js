@@ -84,7 +84,8 @@ function showDash() {
 function showPane(id) {
   if (id !== 'srvView') currentSrv = null;
   if (id !== 'agentView') currentArch = null;
-  for (const s of ['emptyView', 'hqView', 'agentView', 'srvView', 'newView', 'chat']) $('#' + s).hidden = s !== id;
+  if (id !== 'firstView' && !$('#firstView').hidden) leaveFirst();
+  for (const s of ['firstView', 'emptyView', 'hqView', 'agentView', 'srvView', 'newView', 'chat']) $('#' + s).hidden = s !== id;
   if (id !== 'chat') $('#people').classList.remove('open');
 }
 const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentArch && r.dataset.arch === currentArch) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
@@ -134,7 +135,7 @@ $('#dashBody').onclick = e => {
   if (longPressed) { longPressed = false; return; }
   if (e.target.closest('[data-more]')) return runSearch(true);
   if (e.target.closest('[data-morerows]')) { shown += PAGE; return FILTER === 'debates' ? loadDebates() : FILTER === 'archive' ? loadArchive() : renderDash(); }
-  if (e.target.closest('[data-archset]')) return openArchSet();
+  if (e.target.closest('[data-archset]')) return openSet('arch');
   const ap = e.target.closest('[data-archp]'); if (ap) { archProject = ap.dataset.archp || null; shown = PAGE; return loadArchive(); }
   const ad = e.target.closest('[data-archdel]'); if (ad) return delArch(ad, 'project', archProject, tr('arch.confirmAll', { n: ARCH.total }));
   const trR = e.target.closest('[data-tr-restore]'); if (trR) return restoreTrashRow(trR, trR.dataset.trRestore);

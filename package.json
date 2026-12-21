@@ -129,6 +129,7 @@
     "ui/app/search.js",
     "ui/app/servers.js",
     "ui/app/session.js",
+    "ui/app/settings.js",
     "ui/index.html",
     "ui/logo.svg",
     "ui/mark.svg",

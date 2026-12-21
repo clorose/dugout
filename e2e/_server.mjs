@@ -57,7 +57,15 @@ const arg = k => { const i = args.indexOf(k); return i < 0 ? null : args[i + 1];
     log({ op: 'refused' }); console.error('가짜 tmux: 지원하지 않는 명령 ' + cmd); process.exit(1);
   }
   // AI CLI: 목록 명령은 빈 출력, 그 밖에는 프롬프트(stdin)를 읽고 규칙에 맞는 답을 낸다
-  if (args[0] === 'models') { log({ op: 'models' }); return; }
+  if (args[0] === 'models') { log({ op: 'models' }); for (const l of read('models.json', {})[tool] || []) console.log(l); return; }
+  // 로그인 상태 확인 (lib/setup.mjs). fakeState('login.json', { codex: false })로 로그아웃한 것처럼 보이게 한다
+  if (args[0] === 'auth' || args[0] === 'login') {
+    const on = read('login.json', {})[tool] !== false; log({ op: 'login' });
+    if (tool === 'claude') console.log(JSON.stringify({ loggedIn: on }));
+    else if (tool === 'opencode') console.log(on ? 'Z.AI Coding Plan stored' : 'no credentials');
+    else { console.log(on ? 'Logged in' : 'Not logged in'); process.exit(on ? 0 : 1); }
+    return;
+  }
   const prompt = await stdin(), n = count() + 1;
   const rule = read('rules.json', []).find(r => (r.tool || tool) === tool && (!r.match || prompt.includes(r.match)) && (!r.nth || r.nth === n)) || {};
   log({ op: 'turn', n, prompt });
@@ -90,8 +98,9 @@ const alive = pid => { try { process.kill(pid, 0); return true; } catch { return
 // → app. projects = 서버를 띄우기 전에 만들어 둘 프로젝트 폴더 이름(서버가 프로젝트 폴더 목록을 1분 동안 기억한다),
 //   gitProjects = 그중 git 저장소로 만들 것, sessions = 열린 세션 시험용(지어낸 Claude 기록 폴더 + 가짜 tmux),
 //   register = false면 프로젝트 폴더를 등록하지 않은, 처음 쓰는 상태로 띄운다,
+//   first = true면 모델을 등록하지 않은, duggle을 처음 켠 상태로 띄운다 (첫 실행 안내가 뜬다),
 //   seed(app) = 서버를 띄우기 직전에 부른다 (방·휴지통·파일 심기)
-export async function launch({ projects = [], gitProjects = [], sessions = false, seed = null, register = true } = {}) {
+export async function launch({ projects = [], gitProjects = [], sessions = false, seed = null, register = true, first = false } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-e2e-')));
   const dir = Object.fromEntries(['home', 'root', 'bin', 'log', 'fake', 'dummy', 'claude'].map(n => [n, join(base, n)]));
   for (const d of Object.values(dir)) mkdirSync(d, { recursive: true });
@@ -196,6 +205,7 @@ export async function launch({ projects = [], gitProjects = [], sessions = false
     writeFileSync(join(p, 'README.md'), `# ${name}\n`);
     git(p, 'init', '-q', '-b', 'main'); git(p, 'add', '-A'); git(p, 'commit', '-q', '-m', '처음 커밋');
   }
+  if (!first) writeFileSync(join(dir.root, 'models.json'), JSON.stringify({ models: [{ id: 'claude:sonnet', name: '' }, { id: 'claude:haiku', name: '' }], base: 'claude:sonnet', fns: { briefing: 'claude:haiku', split: 'claude:haiku' } }));
   if (seed) await seed(app);
 
   const port = await getFreePort();
@@ -210,6 +220,12 @@ export async function launch({ projects = [], gitProjects = [], sessions = false
 // ---------- 화면 쪽 도우미 ----------
 // 5초 주기를 기다리지 않고 화면의 갱신 함수를 바로 부른다 (ui/index.html의 전역 refresh)
 export const refreshNow = page => page.evaluate(() => refresh());
+// 설정 창의 '화면' 칸에서 언어를 바꾸고 창을 닫는다
+export async function pickLang(page, locale) {
+  await page.evaluate(() => openSet('look')); // 폰에서는 설정 버튼이 메뉴 화면에만 있다
+  await page.selectOption('#langSel', locale);
+  await page.locator('#setClose').click();
+}
 export const overflowX = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 // 첫 화면이 다 그려질 때까지 기다린다. 첫 갱신 뒤에 왼쪽 메뉴 개수(토론·지난 대화·휴지통)를 받아 목록을 한 번씩 더 그리므로,
 //   그것까지 끝난 뒤에 시작한다 (그리는 도중의 요소를 잡으면 '붙어 있지 않은 요소' 오류가 난다)

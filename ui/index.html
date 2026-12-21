@@ -24,16 +24,7 @@
   <nav class="nav" id="projects" aria-label="프로젝트별 · Alt와 위아래 화살표로 자리 옮기기" data-i18n-aria="nav.byProject"></nav>
   <nav class="nav" id="projMore" aria-label="다른 프로젝트" data-i18n-aria="nav.otherProjects" hidden></nav>
   <div id="navSay" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
-  <div class="side-foot">
-    <select id="langSel" class="lang-sel" aria-label="언어" data-i18n-aria="lang.label">
-      <option value="auto" data-i18n="lang.auto">자동</option>
-      <option value="ko">한국어</option>
-      <option value="en">English</option>
-      <option value="ja">日本語</option>
-      <option value="zh-CN">简体中文</option>
-    </select>
-    <div class="theme" id="themeSeg" role="group" aria-label="테마" data-i18n-aria="theme.label"><button type="button" data-theme="system" data-i18n="theme.system">시스템</button><button type="button" data-theme="light" data-i18n="theme.light">라이트</button><button type="button" data-theme="dark" data-i18n="theme.dark">다크</button></div>
-  </div>
+  <div class="side-foot set-foot"><button type="button" class="fl" id="setBtn" aria-haspopup="dialog"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span class="tx" data-i18n="set.title">설정</span><span class="set-alert" id="setAlert" data-i18n="setup.needLogin" hidden>로그인 필요</span></button></div>
 </aside>
 
 <section id="list">
@@ -45,6 +36,7 @@
 </section>
 
 <div id="main">
+  <section id="firstView" hidden aria-labelledby="firstH"></section>
   <section id="emptyView">
     <div><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 13h5l1.5 3h3l1.5-3h5"/><path d="M5.5 6h13L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg></div>
     <b data-i18n="list.emptyTitle">목록에서 하나를 고르세요</b><span data-i18n="list.emptyDesc">채널을 고르면 대화 전체가, 열린 세션을 고르면 대화 전체와 답장 칸이 여기에 열립니다.</span>
@@ -225,18 +217,38 @@
   </aside>
 </div>
 
-<dialog id="archDlg">
-  <div class="fhead"><b data-i18n="arch.title">지난 대화 저장</b><button type="button" id="archClose" data-i18n="common.close">닫기</button></div>
-  <form id="archForm">
-    <label class="ck"><input type="checkbox" name="on"><span><b data-i18n="arch.enableTitle">대화를 저장합니다</b><span data-i18n="arch.enableDesc">시킨 말과 AI의 답만 남깁니다. AI가 읽은 파일과 명령 결과는 저장하지 않습니다.</span></span></label>
-    <fieldset><legend data-i18n="arch.dest">저장할 곳</legend>
-      <label class="ck"><input type="radio" name="kind" value="sqlite"><span><b data-i18n="arch.sqliteTitle">이 컴퓨터의 파일</b><span data-i18n="arch.sqliteDesc">따로 준비할 것이 없습니다 (SQLite, ~/.duggle/archive.db).</span></span></label>
-      <label class="ck"><input type="radio" name="kind" value="postgres"><span><b data-i18n="arch.pgTitle">내 PostgreSQL</b><span data-i18n="arch.pgDesc">쓰고 있는 DB에 dugout_로 시작하는 표를 만들어 저장합니다.</span></span></label>
-      <div id="archDb" hidden><input name="db" type="text" autocomplete="off" spellcheck="false" aria-label="PostgreSQL URL"><small data-i18n="arch.pgNote">주소와 비밀번호는 이 컴퓨터의 설정 파일에 저장합니다. 다른 컴퓨터의 DB를 넣으면 대화가 그 컴퓨터로 나갑니다.</small></div>
-    </fieldset>
-    <ul><li data-i18n="arch.warn1">비밀번호나 키처럼 생긴 글자는 가리지만, 전부 찾아내지는 못합니다.</li><li data-i18n="arch.warn2">저장할 곳을 바꿔도 이미 저장한 대화는 옮기지 않습니다.</li><li data-i18n="arch.warn3">저장한 대화를 지우면 되돌릴 수 없습니다.</li></ul>
-    <div class="afoot"><span id="archErr" role="alert"></span><button type="submit" class="btn sm" id="archGo" data-i18n="common.save">저장</button></div>
-  </form>
+<dialog id="setDlg" aria-labelledby="setH">
+  <div class="fhead"><b id="setH" data-i18n="set.title">설정</b><button type="button" id="setClose" data-i18n="common.close">닫기</button></div>
+  <div class="set-in">
+    <div class="set-tabs" role="tablist" aria-label="설정" data-i18n-aria="set.title"><button type="button" role="tab" id="setTab-models" data-tab="models" aria-controls="setPane-models" aria-selected="true" tabindex="0" data-i18n="set.tabModels">내 모델</button><button type="button" role="tab" id="setTab-fns" data-tab="fns" aria-controls="setPane-fns" aria-selected="false" tabindex="-1" data-i18n="set.tabFns">기능별 모델</button><button type="button" role="tab" id="setTab-look" data-tab="look" aria-controls="setPane-look" aria-selected="false" tabindex="-1" data-i18n="set.tabLook">화면</button><button type="button" role="tab" id="setTab-arch" data-tab="arch" aria-controls="setPane-arch" aria-selected="false" tabindex="-1" data-i18n="set.tabArch">대화 저장</button></div>
+    <div class="set-body" id="setBody" tabindex="-1">
+      <p class="err-text" id="setErr" role="alert"></p>
+      <div id="setPane-models" role="tabpanel" aria-labelledby="setTab-models"></div>
+      <div id="setPane-fns" role="tabpanel" aria-labelledby="setTab-fns" hidden></div>
+      <div id="setPane-look" role="tabpanel" aria-labelledby="setTab-look" hidden>
+        <div class="set-row"><b id="lbLang" data-i18n="lang.label">언어</b><select id="langSel" class="set-sel" aria-labelledby="lbLang">
+            <option value="auto" data-i18n="lang.auto">자동</option>
+            <option value="ko">한국어</option>
+            <option value="en">English</option>
+            <option value="ja">日本語</option>
+            <option value="zh-CN">简体中文</option>
+          </select></div>
+        <div class="set-row"><b id="lbTheme" data-i18n="theme.label">테마</b><div class="theme" id="themeSeg" role="group" aria-labelledby="lbTheme"><button type="button" data-theme="system" data-i18n="theme.system">시스템</button><button type="button" data-theme="light" data-i18n="theme.light">라이트</button><button type="button" data-theme="dark" data-i18n="theme.dark">다크</button></div></div>
+      </div>
+      <div id="setPane-arch" role="tabpanel" aria-labelledby="setTab-arch" hidden>
+      <form id="archForm">
+        <label class="ck"><input type="checkbox" name="on"><span><b data-i18n="arch.enableTitle">대화를 저장합니다</b><span data-i18n="arch.enableDesc">시킨 말과 AI의 답만 남깁니다. AI가 읽은 파일과 명령 결과는 저장하지 않습니다.</span></span></label>
+        <fieldset><legend data-i18n="arch.dest">저장할 곳</legend>
+          <label class="ck"><input type="radio" name="kind" value="sqlite"><span><b data-i18n="arch.sqliteTitle">이 컴퓨터의 파일</b><span data-i18n="arch.sqliteDesc">따로 준비할 것이 없습니다 (SQLite, ~/.duggle/archive.db).</span></span></label>
+          <label class="ck"><input type="radio" name="kind" value="postgres"><span><b data-i18n="arch.pgTitle">내 PostgreSQL</b><span data-i18n="arch.pgDesc">쓰고 있는 DB에 dugout_로 시작하는 표를 만들어 저장합니다.</span></span></label>
+          <div id="archDb" hidden><input name="db" type="text" autocomplete="off" spellcheck="false" aria-label="PostgreSQL URL"><small data-i18n="arch.pgNote">주소와 비밀번호는 이 컴퓨터의 설정 파일에 저장합니다. 다른 컴퓨터의 DB를 넣으면 대화가 그 컴퓨터로 나갑니다.</small></div>
+        </fieldset>
+        <ul><li data-i18n="arch.warn1">비밀번호나 키처럼 생긴 글자는 가리지만, 전부 찾아내지는 못합니다.</li><li data-i18n="arch.warn2">저장할 곳을 바꿔도 이미 저장한 대화는 옮기지 않습니다.</li><li data-i18n="arch.warn3">저장한 대화를 지우면 되돌릴 수 없습니다.</li></ul>
+        <div class="afoot"><span id="archErr" role="alert"></span><span id="archOk" role="status"></span><button type="submit" class="btn sm" id="archGo" data-i18n="common.save">저장</button></div>
+      </form>
+      </div>
+    </div>
+  </div>
 </dialog>
 
 <dialog id="cwdDlg">
@@ -272,12 +284,7 @@
     </label>
     <div class="mgr-row">
       <label class="fld"><b data-i18n="mgr.dlgModel">감독 모델</b>
-        <select name="by">
-          <option value="sonnet" data-i18n="mgr.optSonnet">Claude Sonnet (권장)</option>
-          <option value="opus">Claude Opus</option>
-          <option value="haiku" data-i18n="mgr.optHaiku">Claude Haiku (빠름)</option>
-          <option value="codex">Codex</option>
-        </select>
+        <select name="by"></select>
       </label>
       <label class="fld"><b data-i18n="mgr.dlgMaxTurns">연속 자율 한도</b>
         <input type="number" name="maxTurns" min="1" max="20" value="3">
@@ -320,6 +327,7 @@
 <script src="/app/room.js"></script>
 <script src="/app/list.js"></script>
 <script src="/app/servers.js"></script>
+<script src="/app/settings.js"></script>
 <script src="/app/hq.js"></script>
 <script src="/app/dispatch.js"></script>
 <script src="/app/search.js"></script>

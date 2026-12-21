@@ -15,13 +15,14 @@ A unified workspace to monitor, reply to, and direct coding AI agents (Claude Co
 
 ## Quick Start
 
-Requires **Node 20+** on macOS or Linux (including WSL) — **Node 22+** for the Discord bot, **Node 24+** for built-in SQLite History DB. Install and sign in to the AI CLIs you plan to use (`claude` and `codex` are the default debate participants; `claude` is also used for auto-routing and briefings).
+Requires **Node 20+** on macOS or Linux (including WSL) — **Node 22+** for the Discord bot, **Node 24+** for built-in SQLite History DB. Install and sign in to the AI CLIs you plan to use (`claude` and `codex` are the default debate participants).
 
 ```bash
 npm i -g duggle      # installs duggle, duggle-ui, duggle-discord
 duggle               # starts the background server and opens http://localhost:4747
 ```
 
+- **First run**: The first screen shows which AI CLIs are installed and logged in, with the commands to run if any are missing. Pick at least one model to use for briefings, splitting instructions, debate roles, and the Manager. Change it anytime from **Settings** at the bottom of the sidebar.
 - **Update**: `npm update -g duggle`
 - **Foreground logs**: `duggle-ui` (background logs are written to `~/.duggle/ui.log`)
 - **Data directory**: `~/.duggle/` (automatically reuses legacy `~/.dugout/` if present; override with `DUGGLE_ROOT=<path>`)
@@ -70,9 +71,9 @@ Type numbered instructions into the bottom bar to address multiple projects at o
 
 - **Number routing**: Splits targets by `number/` at the start of a line or after whitespace (including inline `1/ commit 3/ run tests`). When placing an unnumbered instruction at the top, the first `number/` must start at the beginning of a line. Fractions like `2/3` are never mistaken for project numbers.
 - **Safe confirmation**: Review target rooms/sessions before clicking **Send**. Messages route to the project's active session or open task room (opening a new git worktree task room if none exists, or queueing if busy).
-- **Auto-routing**: Unnumbered instructions placed at the top are routed by Claude Haiku using conversation context, with reasons shown before sending. Ambiguous project names can be saved as aliases (`~/.duggle/aliases.json`).
+- **Auto-routing**: Unnumbered instructions placed at the top are routed by the model you set for splitting instructions, using conversation context, with reasons shown before sending. Ambiguous project names can be saved as aliases (`~/.duggle/aliases.json`).
 - **Quick merge**: Typing `"merge"` or `"merge it"` (with or without a project number, e.g. `1/ merge`) merges a merge-ready worktree directly.
-- **Drafting models**: Choose **Send as written** or pick a manager model (`Sonnet`, `Opus`, `Fable`, `Haiku`, `Codex`) to draft/polish replies using repo context. Risky generated replies (commit, merge, push, delete, deploy, billing, permissions) are always held for confirmation.
+- **Drafting models**: Choose **Send as written** or pick one of the models you added in **Settings → My Models** to draft/polish replies using repo context. The hint line shows which company receives the chat. Risky generated replies (commit, merge, push, delete, deploy, billing, permissions) are always held for confirmation.
 
 ### Autonomous Manager
 
@@ -89,7 +90,7 @@ The consecutive auto-turn limit defaults to **3** (configurable **1–20**). Set
 
 ### Briefing
 
-Click **Briefing** in Huddle to have Claude Haiku summarize unread waiting replies and debate conclusions into one-line cards with optional draft replies. Clicking a draft fills the input box without auto-sending. Nothing is called unless you click the button.
+Click **Briefing** in Huddle to have the model you set for briefing summarize unread waiting replies and debate conclusions into one-line cards with optional draft replies. Clicking a draft fills the input box without auto-sending. Nothing is called unless you click the button.
 
 ### Projects, Chats & Dev Servers
 

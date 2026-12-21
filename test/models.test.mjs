@@ -49,6 +49,16 @@ test('처음 켠 사람은 빈 목록에서 시작하고, 처음 등록한 모�
   assert.equal(statSync(file(root)).mode & 0o777, 0o600);
 });
 
+test('첫 실행 안내는 처음 켠 사람에게만 보이고, 건너뛰면 방이 생긴 뒤에도 고르지 않은 모델이 끼어들지 않는다', () => {
+  assert.equal(modelSettings(fresh({ 'manager.json': { mode: 'off' } })).fresh, false); // 쓰던 사람
+  const root = fresh();
+  assert.equal(modelSettings(root).fresh, true);
+  assert.equal(editModels({ op: 'start' }, root).fresh, false);
+  mkdirSync(join(root, 'room-a')); writeFileSync(join(root, 'room-a', 'state.json'), '{}');
+  const s = modelSettings(root);
+  assert.deepEqual([s.fresh, s.models, s.base], [false, [], null]);
+  assert.equal(modelFor('briefing', root), null);
+});
 test('기능에 따로 정한 모델이 기본 모델보다 먼저이고, 비우면 기본 모델을 따른다', () => {
   const root = fresh(); add(root, 'claude:sonnet', 'codex:gpt-6-luna');
   editModels({ op: 'fn', fn: 'briefing', id: 'codex:gpt-6-luna' }, root);

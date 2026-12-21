@@ -2,7 +2,10 @@
   await loadI18n();
   ADAPTERS = await (await api('/api/adapters')).json();
   api('/api/sessions/clis').then(r => r.json()).then(r => { LIVE = r; if (!$('#newView').hidden) renderSeats(); }).catch(() => {});
+  await loadMine();
   showDash(); screen('list');
+  if (MINE.fresh) { showPane('firstView'); screen('detail'); renderSet(); }
+  if (MINE.fresh || MINE.models.length) loadSetup(); // 로그인이 풀린 AI를 왼쪽 메뉴에 알린다
   await refresh();
   // 새 화면으로 새로고침했으면 보던 곳으로 돌아간다
   try { const b = JSON.parse(sessionStorage.getItem('dugout:back') ?? 'null'); sessionStorage.removeItem('dugout:back');

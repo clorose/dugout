@@ -147,7 +147,7 @@ async function listModels(ad) {
   if (c && Date.now() - c.at < 600e3) return c.list;
   let list = [];
   try { list = await ad.models?.() ?? []; } catch {}
-  modelCache.set(ad.name, { at: Date.now(), list });
+  if (list.length) modelCache.set(ad.name, { at: Date.now(), list }); // 로그인 전의 빈 목록을 붙들지 않는다
   return list;
 }
 

@@ -23,6 +23,7 @@ function applyI18n() {
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', tr(el.dataset.i18nAria));
   if (typeof lastFiltersHtml !== 'undefined') { lastFiltersHtml = ''; lastTagHtml = ''; lastDashHtml = ''; asideHtml = ''; hqHtml = ''; }
   if (typeof renderHow === 'function') renderHow();
+  if (typeof renderSet === 'function') renderSet();
   if (typeof lastView !== 'undefined' && lastView && current) applyView(lastView); // 열려 있는 대화도 고른 언어로 다시 그린다 (역할·표결·제안 이름)
   if (typeof DASHDATA !== 'undefined' && DASHDATA) {
     renderNav();

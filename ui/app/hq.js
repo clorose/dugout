@@ -20,10 +20,9 @@ const hqRows = () => {
 const syncSeats = () => { const busy = !!cmdIn.value.trim() || !!PLAN; if (busy && !SEATS) SEATS = new Map((DASHDATA?.hq ?? []).filter(r => r.n).map(r => [r.name, r.n])); else if (!busy && SEATS) { SEATS = null; renderHq(); } };
 const talkWord = t => t.status === 'blocked' ? [tr('status.blocked'), 'waiting', 'lock'] : t.ask ? [tr('status.ask'), 'waiting', 'ask'] : t.status === 'merge' ? [tr('status.mergeFiles', { n: t.files }), 'merge', 'merge'] : t.status === 'waiting' ? [tr('status.waiting'), 'waiting', 'reply'] : t.status === 'working' ? [tr('status.working'), 'working', 'work'] : ['', ''];
 // 감독이 맡은 일: 보는 중 → 보냄(보고) | 보류(사용자가 정함) | 못 함
-const WHO = { sonnet: 'Sonnet', opus: 'Opus', fable: 'Fable', haiku: 'Haiku', codex: 'Codex' };
-const whoGa = k => WHO[k] + (I18N.locale !== 'ko' ? '' : ['sonnet', 'fable'].includes(k) ? '이' : '가'); // 한국어일 때만 조사를 붙인다
-// 입력칸 아래에서 고른 것: '' = 원문 그대로(AI 안 씀), 모델 = 그 AI가 판단해서. 처음은 그대로
-let HOW = ''; try { const v = localStorage.getItem('dugout:how'); if (WHO[v]) HOW = v; } catch {}
+// 입력칸 아래에서 고른 것: '' = 원문 그대로(AI 안 씀), 등록한 모델의 id = 그 AI가 판단해서. 처음은 그대로
+// 0.4까지는 'sonnet'처럼 저장했다
+let HOW = ''; try { const v = localStorage.getItem('dugout:how') ?? ''; HOW = !v || v.includes(':') ? v : v === 'codex' ? 'codex:' : `claude:${v}`; } catch {}
 const JOBERR = new Map(); // 누른 버튼의 오류
 // 감독이 쓴 모델·시간·토큰: "sonnet 5.5 · 12초 · 입력 8.1천 · 출력 320"
 const jobCost = j => [j.usage?.model?.replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2'), j.took != null ? tr('time.sec', { n: j.took }) : '', j.usage ? usageText(j.usage) : ''].filter(Boolean).join(' · ');
@@ -36,7 +35,7 @@ function jobCard(j, n) {
   }[j.status];
   const b = (op, t, c = 'ghost') => `<button type="button" class="btn ${c} sm" data-job="${esc(j.id)}" data-op="${op}">${t}</button>`;
   const sendLabel = j.action === 'merge' ? tr('act.approveMerge') : tr('act.sendAsDraft');
-  return `<div class="job ${j.status}"><div class="jh"><b>${esc(tr('mgr.title'))} ${WHO[j.by] ?? ''}</b>${j.auto ? `<span class="auto-tag">${esc(tr('act.autoTag'))}</span>` : ''}<span>${word}</span><span class="jt">${esc(j.target.title)}</span><span class="tm">${j.status === 'working' ? `${dur(j.at)}` : ago(j.at)}</span></div>${jobCost(j) ? `<div class="jc">${esc(jobCost(j))}</div>` : ''}
+  return `<div class="job ${j.status}"><div class="jh"><b>${esc(tr('mgr.title'))} ${esc(j.who ?? '')}</b>${j.auto ? `<span class="auto-tag">${esc(tr('act.autoTag'))}</span>` : ''}<span>${word}</span><span class="jt">${esc(j.target.title)}</span><span class="tm">${j.status === 'working' ? `${dur(j.at)}` : ago(j.at)}</span></div>${jobCost(j) ? `<div class="jc">${esc(jobCost(j))}</div>` : ''}
     ${j.status === 'working' ? `<p>“${esc(j.ask)}”</p>` : `<p>${esc(j.report ?? '')}</p>`}${j.reply ? `<p class="jr">${esc(j.status === 'held' ? tr('act.suggestedReply') : tr('act.sentReply'))}: ${esc(j.reply)}</p>` : ''}
     ${JOBERR.has(j.id) ? `<p class="err-text" role="alert">${esc(JOBERR.get(j.id))}</p>` : ''}
     <div class="ja">${j.status === 'working' ? '' : j.status === 'held' ? `${j.reply || j.action === 'merge' ? b('send', sendLabel, '') : ''}${n && j.reply ? `<button type="button" class="btn ghost sm" data-n="${n}" data-draft="${esc(j.reply)}">${esc(tr('act.editDraft'))}</button>` : ''}${b('drop', tr('common.discard'))}` : b('drop', tr('act.confirm'))}</div></div>`;
@@ -49,9 +48,9 @@ const MGR_DESC = {
   full: 'mgr.desc.full',
 };
 function renderMgr(rows, jobs) {
-  const m = DASHDATA?.manager ?? { mode: 'off', by: 'sonnet', maxTurns: 3, allow: [], projects: [] };
+  const m = DASHDATA?.manager ?? { mode: 'off', maxTurns: 3, allow: [], projects: [] };
   const mode = MGR_DESC[m.mode] ? m.mode : (m.enabled ? 'semi' : 'off');
-  $('#mgrMdl').textContent = `${WHO[m.by] ?? m.by} · ${m.maxTurns ?? 3}x`;
+  $('#mgrMdl').textContent = `${m.who || '—'} · ${m.maxTurns ?? 3}x`;
   for (const b of document.querySelectorAll('#mgrSeg [data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
   $('#mgrDesc').textContent = tr(MGR_DESC[mode]);
   $('#mgrTickBtn').disabled = mgrTicking;
@@ -84,14 +83,14 @@ function syncMgrGuide() {
 async function openMgrDlg() {
   if (mgrOpening || $('#mgrDlg').open) return;
   mgrOpening = true;
-  const now = await api('/api/manager').then(r => r.json()).then(r => r.guide ? r : null).catch(() => null);
+  const [now] = await Promise.all([api('/api/manager').then(r => r.json()).then(r => r.guide ? r : null).catch(() => null), loadMine()]);
   mgrOpening = false; mgrGuide = now?.guide ?? null;
   $('#mgrGuide').hidden = !mgrGuide; $('#mgrGuide').open = !!mgrGuide?.outdated;
   if (mgrGuide) { $('#mgrForm').guide.maxLength = mgrGuide.max; $('#mgrForm').guide.value = mgrGuide.text; syncMgrGuide(); }
-  const m = now ?? DASHDATA?.manager ?? { mode: 'off', by: 'sonnet', policy: '', projects: [], allow: [], maxTurns: 3 };
+  const m = now ?? DASHDATA?.manager ?? { mode: 'off', policy: '', projects: [], allow: [], maxTurns: 3 };
   const f = $('#mgrForm');
   f.mode.value = MGR_DESC[m.mode] ? m.mode : (m.enabled ? 'semi' : 'off');
-  f.by.value = WHO[m.by] ? m.by : 'sonnet';
+  f.by.innerHTML = modelOptions(MINE.fns.manager, true); f.by.disabled = !MINE.models.length;
   f.maxTurns.value = m.maxTurns ?? 3;
   f.policy.value = m.policy ?? '';
   for (const el of f.querySelectorAll('input[name="allow"]')) el.checked = (m.allow ?? []).includes(el.value);
@@ -131,13 +130,14 @@ $('#mgrForm').onsubmit = async e => {
   $('#mgrSave').disabled = true; $('#mgrErr').textContent = '';
   const body = {
     mode: f.mode.value,
-    by: f.by.value,
     maxTurns: Number(f.maxTurns.value) || 3,
     policy: f.policy.value,
     ...(mgrGuide && f.guide.value !== mgrGuide.text ? { guide: f.guide.value, guideLocale: mgrGuide.locale } : {}),
     allow: [...f.querySelectorAll('input[name="allow"]:checked')].map(x => x.value),
     projects: [...f.querySelectorAll('input[name="projects"]:checked')].map(x => x.value),
   };
+  // 감독 모델은 설정 창의 기능별 모델과 같은 값이다
+  if (MINE.models.length && f.by.value !== (MINE.fns.manager ?? '') && !await editMine({ op: 'fn', fn: 'manager', id: f.by.value })) { $('#mgrSave').disabled = false; $('#mgrErr').textContent = setErr; return; }
   const r = await api('/api/manager', { json: body }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   $('#mgrSave').disabled = false;
   if (r.error) { $('#mgrErr').textContent = r.error; return; }

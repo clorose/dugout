@@ -2,7 +2,7 @@
 // 예시 데이터의 제목·본문은 로마자로만 쓰고, 기록에 저장되는 한국어 기준 값(역할 이름, 표결, 제안 이름, 의장)은 그대로 넣어
 // 화면이 그 값을 고른 언어로 바꿔 보여 주는지 본다 (ARCHITECTURE.md "다국어").
 import { test, expect } from '@playwright/test';
-import { launch, gotoApp, openProject, openRoomRow, watchErrors, overflowX, ago } from './_server.mjs';
+import { launch, gotoApp, openProject, openRoomRow, watchErrors, overflowX, ago, pickLang } from './_server.mjs';
 import { DUTIES } from '../lib/roles.mjs';
 
 let app;
@@ -56,7 +56,7 @@ const hangulIn = page => page.evaluate(() => {
 
 async function setLang(page, locale) {
   const got = page.waitForResponse(r => new URL(r.url()).pathname === '/api/i18n' && r.request().method() === 'POST');
-  await page.selectOption('#langSel', locale);
+  await pickLang(page, locale);
   await got;
   await expect(page.locator('html')).toHaveAttribute('lang', locale);
 }
@@ -70,7 +70,6 @@ for (const locale of LOCALES) {
       const clean = async where => { expect(await hangulIn(page), `${where} 화면에 남은 한글`).toEqual([]); expect(await overflowX(page), `${where} 화면 가로 넘침(px)`).toBe(0); };
       const nav = async () => { if (phone && await page.locator('body').getAttribute('data-screen') !== 'nav') await page.evaluate(() => screen('nav')); };
       await gotoApp(page, app);
-      await nav(); // 폰에서는 언어 고르기 칸이 메뉴 화면에 있다
       await setLang(page, locale);
       await clean('허들');
 
@@ -106,6 +105,17 @@ for (const locale of LOCALES) {
       await clean('새 채널(토론)');
       await page.locator('#modeSeg [data-mode="solo"]').click();
       await clean('새 채널(1:1)');
+
+      // 설정 창 네 칸
+      await nav();
+      await page.locator('#setBtn').click();
+      for (const t of ['models', 'fns', 'look', 'arch']) {
+        await page.locator(`#setTab-${t}`).click();
+        await expect(page.locator(`#setPane-${t}`)).toBeVisible();
+        await expect(page.locator('#setPane-models [data-recheck]')).toBeEnabled({ timeout: 10_000 });
+        await clean(`설정(${t})`);
+        expect(await page.locator('#setBody').evaluate(e => e.scrollWidth - e.clientWidth), `설정(${t}) 가로 넘침(px)`).toBe(0);
+      }
 
       expect(errors).toEqual([]);
     });

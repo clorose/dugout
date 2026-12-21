@@ -130,22 +130,22 @@ async function delArch(b, kind, id, ask) {
 }
 $('#agentBody').addEventListener('click', e => { const b = e.target.closest('.tdel'); if (b) delArch(b, 'turn', b.closest('[data-uuid]').dataset.uuid, tr('arch.confirmTurn')); });
 $('#agentActs').addEventListener('click', e => { const b = e.target.closest('[data-archs]'); if (b) delArch(b, 'session', currentArch, tr('arch.confirmSession')); });
-function openArchSet() {
-  const f = $('#archForm'); f.on.checked = ARCH.on; f.kind.value = ARCH.kind ?? 'sqlite'; f.db.value = ''; f.db.placeholder = ARCH.kind === 'postgres' ? tr('arch.dbKeep', { where: ARCH.where }) : tr('arch.dbExample');
-  $('#archErr').textContent = ''; syncArchSet(); $('#archDlg').showModal();
+const archHint = () => { $('#archForm').db.placeholder = ARCH.kind === 'postgres' ? tr('arch.dbKeep', { where: ARCH.where }) : tr('arch.dbExample'); };
+// 설정 창의 '대화 저장' 칸을 지금 설정으로 채운다 (ui/app/settings.js가 창을 열 때)
+function fillArchSet() {
+  const f = $('#archForm'); $('#archOk').textContent = ''; f.on.checked = ARCH.on; f.kind.value = ARCH.kind ?? 'sqlite'; f.db.value = ''; archHint();
+  $('#archErr').textContent = ''; syncArchSet();
 }
 const syncArchSet = () => { $('#archDb').hidden = $('#archForm').kind.value !== 'postgres'; };
-$('#archForm').onchange = syncArchSet;
-$('#archClose').onclick = () => $('#archDlg').close();
-$('#archDlg').addEventListener('click', e => { if (e.target === $('#archDlg')) $('#archDlg').close(); });
+$('#archForm').onchange = () => { $('#archOk').textContent = ''; syncArchSet(); };
 $('#archForm').onsubmit = async e => {
   e.preventDefault(); const f = e.target, pg = f.kind.value === 'postgres', url = f.db.value.trim(), b = $('#archGo');
   if (pg && !url && ARCH.kind !== 'postgres') { $('#archErr').textContent = tr('arch.dbRequired'); return f.db.focus(); }
-  b.disabled = true; b.textContent = tr('arch.checking'); $('#archErr').textContent = '';
+  b.disabled = true; b.textContent = tr('arch.checking'); $('#archErr').textContent = $('#archOk').textContent = '';
   const r = await api('/api/archive', { json: { on: f.on.checked, ...(!pg ? { db: '' } : url && { db: url }) } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   b.disabled = false; b.textContent = tr('common.save');
   if (r.error) { $('#archErr').textContent = r.error; return; }
-  f.db.value = ''; $('#archDlg').close(); await loadArchive(); setTimeout(loadArchive, 3000);
+  await loadArchive(); fillArchSet(); $('#archOk').textContent = tr('set.saved'); setTimeout(loadArchive, 3000);
 };
 $('#agentBody').addEventListener('scroll', () => olderTurns(), { passive: true });
 $('#agentBody').addEventListener('click', e => { if (e.target.closest('#histMore')) olderTurns(true); });

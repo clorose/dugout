@@ -82,7 +82,7 @@ $('#send').onclick = async () => {
 let profile = null;
 // CLI별 모델 목록 (CLI 호출이 느려서 한 번만 받는다)
 const MODELS = {};
-const modelsOf = cli => MODELS[cli] ??= api(`/api/models/${encodeURIComponent(cli)}`).then(r => r.json()).catch(() => []);
+const modelsOf = cli => MODELS[cli] ??= api(`/api/models/${encodeURIComponent(cli)}`).then(r => r.json()).catch(() => []).then(l => { if (!l.length) delete MODELS[cli]; return l; }); // 로그인 전의 빈 목록을 붙들지 않는다
 function closeProfile() { profile?.remove(); profile = null; }
 async function showProfile(who, anchor) {
   closeProfile();

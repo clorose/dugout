@@ -24,7 +24,7 @@ function projectSelect(it, i) {
     + '</select>';
 }
 // 그대로 보낼지, AI가 판단해서 보낼지. 처음 값은 입력칸에서 고른 것
-const howSelect = (it, i) => `<select class="how ${it.by ? 'on' : ''}" data-how="${i}" aria-label="${esc(tr('plan.howAria', { name: it.name }))}"><option value="">${esc(tr('hq.cmdAsIs'))}</option><optgroup label="${esc(tr('plan.aiGroup'))}">${Object.entries(WHO).map(([k, v]) => `<option value="${k}" ${it.by === k ? 'selected' : ''}>${esc(tr('plan.howBy', { name: whoGa(k) }))}</option>`).join('')}</optgroup></select>`;
+const howSelect = (it, i) => `<select class="how ${it.by ? 'on' : ''}" data-how="${i}" aria-label="${esc(tr('plan.howAria', { name: it.name }))}"><option value="">${esc(tr('hq.cmdAsIs'))}</option><optgroup label="${esc(tr('plan.aiGroup'))}">${MINE.models.map(m => `<option value="${esc(m.id)}" ${it.by === m.id ? 'selected' : ''}>${esc(tr('plan.howBy', { name: m.name }))}</option>`).join('')}</optgroup></select>`;
 const noTalk = it => it.by && !it.merge && !['session', 'room'].includes(it.target?.kind);
 // 받을 대화 고르기: 열린 세션, 안 끝난 작업 방, 새 작업 채널
 const destWord = o => o.kind === 'session' ? `${tr('plan.destSession', { title: o.title })}${o.status === 'working' ? tr('plan.destWorking') : o.status === 'blocked' ? tr('plan.destBlocked') : ''}` : tr('plan.destRoom', { title: o.title });
@@ -47,12 +47,15 @@ function renderPlan() {
     <div class="pf"><span class="msg">${[[PLAN.filter(it => !it.path).length, n => esc(tr('plan.needProj', { n }))], [PLAN.filter(it => it.path && (it.error || noTalk(it))).length, n => esc(tr('plan.skipCount', { n }))]].filter(x => x[0]).map(([n, f]) => f(n)).join(' · ')}</span><button type="button" class="btn ghost sm" data-cancel>${esc(tr('common.cancel'))}</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${esc(tr('act.sendCount', { n: ok.length }))}</button></div></div>`;
 }
 const syncCmd = () => { $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; syncSeats(); };
-const howFace = k => k ? face([k === 'codex' ? 'codex' : 'claude']) : '';
+const howFace = m => m ? face([m.cli]) : '';
+const howId = () => mineOf(HOW)?.id ?? null; // 고른 뒤에 등록에서 뺀 모델이면 원문 그대로 보낸다
+const SENDS_TO = { claude: 'Anthropic', codex: 'OpenAI', agy: 'Google', glm: 'Z.AI', opencode: 'OpenCode' };
 function renderHow() {
-  const item = (k, t) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${HOW === k}" data-how="${k}">${howFace(k)}${esc(t)}<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>`;
-  $('#cmdHow').innerHTML = `${howFace(HOW)}<span>${esc(HOW ? WHO[HOW] : tr('hq.cmdAsIs'))}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>`;
-  $('#cmdHowMenu').innerHTML = `${item('', tr('hq.cmdAsIsFull'))}<div class="g" role="presentation">${esc(tr('hq.cmdAiGroup'))}</div>${Object.entries(WHO).map(([k, v]) => item(k, v)).join('')}`;
-  $('#cmdHint').textContent = HOW ? `${tr('hq.cmdHintAi', { name: whoGa(HOW) })}${HOW === 'codex' ? tr('hq.cmdHintCodex') : ''}` : tr('hq.cmdHintAsIs');
+  const now = mineOf(HOW), id = now?.id ?? '';
+  const item = (k, t, m) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${id === k}" data-how="${esc(k)}">${howFace(m)}${esc(t)}<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>`;
+  $('#cmdHow').innerHTML = `${howFace(now)}<span>${esc(now?.name ?? tr('hq.cmdAsIs'))}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>`;
+  $('#cmdHowMenu').innerHTML = `${item('', tr('hq.cmdAsIsFull'))}<div class="g" role="presentation">${esc(tr('hq.cmdAiGroup'))}</div>${MINE.models.map(m => item(m.id, m.name, m)).join('') || `<button type="button" role="menuitem" tabindex="-1" data-goset>${esc(tr('set.goAdd'))}</button>`}`;
+  $('#cmdHint').textContent = now ? tr('hq.cmdHintAi') + tr('hq.cmdHintTo', { to: SENDS_TO[now.cli] ?? now.cli }) : tr('hq.cmdHintAsIs');
 }
 // 기본 선택창은 고른 항목을 버튼에 맞춰 열어서 아래 항목이 화면 밖으로 밀린다. 그래서 늘 버튼 위로 여는 메뉴를 쓴다
 // 입력칸 영역은 넘치는 것을 자르므로 popover로 맨 위 층에 띄우고 버튼 위에 맞춘다
@@ -68,10 +71,11 @@ function howMenu(on, back = true) {
 }
 $('#cmdHow').onclick = () => howMenu(!howOpen());
 $('#cmdHowMenu').onclick = e => {
+  if (e.target.closest('[data-goset]')) { howMenu(false, false); return openSet('models'); }
   const b = e.target.closest('[data-how]'); if (!b) return;
   HOW = b.dataset.how; try { localStorage.setItem('dugout:how', HOW); } catch {}
   renderHow(); howMenu(false, false); cmdIn.focus();
-  if (PLAN) { for (const it of PLAN) it.by = HOW || null; renderPlan(); }
+  if (PLAN) { for (const it of PLAN) it.by = howId(); renderPlan(); }
 };
 $('.howpick').onkeydown = e => {
   if (!howOpen()) { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); howMenu(true); } return; }
@@ -97,7 +101,7 @@ $('#cmdForm').onsubmit = async e => {
   const r = await (await api('/api/plan', { json: { text, rows } })).json().catch(() => ({ error: tr('common.netError') }));
   $('#cmdGo').textContent = tr('hq.cmdSplit'); syncCmd();
   if (r.error) return $('#cmdPlan').innerHTML = `<div class="res"><div class="no">${esc(r.error)}</div></div>`;
-  PLAN = r.items.map(it => ({ ...it, by: HOW || null })); PROJECTS = r.projects ?? []; renderPlan();
+  PLAN = r.items.map(it => ({ ...it, by: howId() })); PROJECTS = r.projects ?? []; renderPlan();
   $('#cmdPlan [data-send]:not(:disabled)')?.focus(); // 맞으면 Enter 한 번 더로 보낸다
 };
 $('#cmdPlan').oninput = e => { const i = e.target.dataset.i; if (i != null) PLAN[i].text = e.target.value; };

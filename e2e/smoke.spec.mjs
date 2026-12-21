@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { launch, dragSelect } from './_server.mjs';
+import { launch, dragSelect, pickLang } from './_server.mjs';
 
 // 서버·임시 폴더·가짜 CLI 준비는 e2e/_server.mjs가 한다 (HOME도 임시 폴더라 실제 홈에 아무것도 만들지 않는다)
 let app;
@@ -275,9 +275,10 @@ test('모바일(390px): 가로 넘침 없이 메뉴→프로젝트→대화 화�
 
 test('다국어(i18n): 언어 전환이 UI에 즉시 반영되고 영어 모드에서 주요 화면에 한글이 남지 않는다', async ({ page }) => {
   await page.goto(baseUrl);
-  await expect(page.locator('#langSel')).toBeVisible();
-
+  await page.locator('#setBtn').click();
+  await page.locator('#setTab-look').click();
   await page.selectOption('#langSel', 'en');
+  await page.locator('#setClose').click();
   await expect(page.locator('#hqView h2')).toHaveText('Huddle');
   await expect(page.locator('#mgrSeg [data-mode="semi"]')).toHaveText('Semi-Auto');
 
@@ -319,11 +320,11 @@ test('다국어(i18n): 언어 전환이 UI에 즉시 반영되고 영어 모드�
   await expect(page.locator('#langSel')).toHaveValue('en');
   await expect(page.locator('#hqView h2')).toHaveText('Huddle');
 
-  await page.selectOption('#langSel', 'ja');
+  await pickLang(page, 'ja');
   await expect(page.locator('#hqView h2')).toHaveText('ハドル');
 
-  await page.selectOption('#langSel', 'zh-CN');
+  await pickLang(page, 'zh-CN');
   await expect(page.locator('#hqView h2')).toHaveText('集中看板');
 
-  await page.selectOption('#langSel', 'auto');
+  await pickLang(page, 'auto');
 });
