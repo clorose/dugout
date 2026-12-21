@@ -14,6 +14,8 @@ const { risky, assign, settled } = await import('../lib/commander.mjs');
 const { runAutoJob, loadManager } = await import('../lib/manager.mjs');
 const { MERGE } = await import('../lib/dispatch.mjs');
 const { briefing } = await import('../lib/briefing.mjs');
+const { editModels } = await import('../lib/models.mjs');
+for (const id of ['claude:opus', 'claude:sonnet', 'claude:haiku']) editModels({ op: 'add', id }); // 등록한 모델만 감독으로 고를 수 있다
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const HANGUL = /[가-힣]/, LANGS = { ko: '한국어', en: 'in English', ja: '日本語', 'zh-CN': '简体中文' };

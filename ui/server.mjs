@@ -19,6 +19,7 @@ import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { makeWorktree, workDir, discardWorktree } from '../lib/worktree.mjs';
+import { modelSettings, editModels } from '../lib/models.mjs';
 import { planRoles, styleList, STYLES, DUTIES, cleanRole, kindOf } from '../lib/roles.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
 import { briefing } from '../lib/briefing.mjs';
@@ -190,6 +191,12 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/vendor/sortable.min.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }); return res.end(readFileSync(join(here, 'vendor/sortable.min.js'))); }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? tt('common.latestAuto') : (a.defaultModel ?? null), latest: !!a.defaultModel?.startsWith('latest:') }))); // latest면 화면이 고른 언어로 다시 쓴다 (목록은 처음 한 번만 받아 가므로)
   if (req.method === 'GET' && p === '/api/setup') return json(res, 200, await checkSetup());
+  // 내 모델과 기능별 모델 (lib/models.mjs). CLI가 가진 모델 목록은 /api/models/<cli>
+  if (req.method === 'GET' && p === '/api/models') return json(res, 200, modelSettings());
+  if (req.method === 'POST' && p === '/api/models') {
+    const b = await readBody(req);
+    try { return json(res, 200, editModels(b)); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
   if (req.method === 'GET' && p === '/api/changelog') { const cl = loadChangelog(); return json(res, 200, { version: cl.version, releases: cl.releases }); }
   // 다국어(i18n) 사전 및 언어 설정 (lib/i18n.mjs)
   if (req.method === 'GET' && p === '/api/i18n') {

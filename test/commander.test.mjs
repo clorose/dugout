@@ -10,6 +10,8 @@ const tmp = mkdtempSync(join(tmpdir(), 'dugout-cmd-'));
 Object.assign(process.env, { DUGGLE_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
 const { risky, assign, settled, jobs, approve, dismiss } = await import('../lib/commander.mjs');
 const { dispatch } = await import('../lib/dispatch.mjs');
+const { editModels } = await import('../lib/models.mjs');
+for (const id of ['claude:opus', 'claude:sonnet', 'claude:haiku']) editModels({ op: 'add', id }); // 등록한 모델만 감독으로 고를 수 있다
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const FILE = join(tmp, 'root', 'commander.json');
 
@@ -36,7 +38,7 @@ test('읽고, 대신 답하고, 보고한다', async () => {
   // [L1·EP]
   const { sent, asked, job } = await run('a', { hold: false, reply: '파란색으로 해', report: '색을 물어서 파란색으로 하라고 했어.' });
   assert.deepEqual(sent, ['[사용자가 맡긴 감독(Opus)의 답]\n파란색으로 해']);
-  assert.equal(asked[0][0], 'opus'); assert.match(asked[0][1], /<사용자의 말>\n알아서 답장해줘/); assert.equal(asked[0][2], tmp);
+  assert.equal(asked[0][0], 'claude:opus'); assert.match(asked[0][1], /<사용자의 말>\n알아서 답장해줘/); assert.equal(asked[0][2], tmp);
   assert.deepEqual([job.status, job.report, job.mark], ['sent', '색을 물어서 파란색으로 하라고 했어.', undefined]); assert.equal(typeof job.took, 'number');
 });
 

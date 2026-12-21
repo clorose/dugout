@@ -51,10 +51,12 @@ test('미설치: 빈 PATH에서는 모든 참가자가 installed: false, login: 
   assert.ok(!ids.includes('cursor'), 'Cursor는 결과 목록에서 제외된다');
   assert.deepEqual(ids.sort(), ['agy', 'claude', 'codex', 'glm', 'opencode']);
   for (const it of items) {
-    assert.deepEqual(Object.keys(it).sort(), ['id', 'install', 'installed', 'label', 'login', 'loginCmd']);
+    assert.deepEqual(Object.keys(it).sort(), ['id', 'install', 'installed', 'installs', 'label', 'login', 'loginCmd']);
     assert.equal(it.installed, false);
     assert.equal(it.login, 'no');
     assert.ok(it.install.length > 0, `${it.id} install 명령`);
+    assert.equal(it.install, it.installs.curl, `${it.id}: 추천은 brew나 npm이 없어도 되는 방법`);
+    for (const [how, cmd] of Object.entries(it.installs)) assert.ok(cmd.startsWith(`${how} `), `${it.id} ${how}`);
     assert.ok(it.loginCmd.length > 0, `${it.id} loginCmd 명령`);
   }
 });

@@ -6,7 +6,10 @@ import { tt } from '../lib/i18n.mjs';
 export default {
   name: 'agy', label: 'Antigravity', bin: 'agy',
   setup: {
-    install: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+    installs: {
+      curl: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+      brew: 'brew install --cask antigravity-cli',
+    },
     loginCmd: 'agy login',
     statusArgs: ['login', '--status'],
     parseLogin(code, out, err) {

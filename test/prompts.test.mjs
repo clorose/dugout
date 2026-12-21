@@ -15,6 +15,8 @@ const { saveManager, loadManager, managerState, managerSettings, runAutoJob, GUI
 const { settled, assign } = await import('../lib/commander.mjs');
 const { plan } = await import('../lib/dispatch.mjs');
 const { briefing } = await import('../lib/briefing.mjs');
+const { editModels } = await import('../lib/models.mjs');
+for (const id of ['claude:opus', 'claude:sonnet', 'claude:haiku']) editModels({ op: 'add', id }); // 등록한 모델만 감독으로 고를 수 있다
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const fresh = () => mkdtempSync(join(tmp, 'r-'));
 

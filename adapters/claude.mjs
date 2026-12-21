@@ -16,7 +16,11 @@ export default {
   label: 'Claude',
   bin: 'claude',
   setup: {
-    install: 'curl -fsSL https://claude.ai/install.sh | bash',
+    installs: {
+      curl: 'curl -fsSL https://claude.ai/install.sh | bash',
+      brew: 'brew install --cask claude-code',
+      npm: 'npm install -g @anthropic-ai/claude-code@latest',
+    },
     loginCmd: 'claude auth login',
     statusArgs: ['auth', 'status'],
     parseLogin(code, out, err) {

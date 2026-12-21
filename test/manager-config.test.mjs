@@ -9,6 +9,7 @@ import { join } from 'node:path';
 const tmp = mkdtempSync(join(tmpdir(), 'duggle-mgrcfg-'));
 Object.assign(process.env, { DUGGLE_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
 const { loadManager, saveManager, managerState, MANAGER_MODES, ALLOW_OPTIONS } = await import('../lib/manager.mjs');
+const { editModels } = await import('../lib/models.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
 // 테스트마다 따로 쓰는 데이터 폴더 (다른 테스트가 남긴 설정에 기대지 않는다)
@@ -31,7 +32,7 @@ test('설정 파일이 없으면 꺼짐이다', () => {
   assert.deepEqual([c.allow, c.projects, c.policy], [[], [], ''], '허용 권한·감시 프로젝트·지침은 비어 있다');
   assert.ok(!existsSync(file(root)), '읽기만 해서는 파일을 만들지 않는다');
   // [Assumption] 기본 감독 모델 sonnet, 기본 한도 3회 (문서에는 범위 1~20만 있다)
-  assert.deepEqual([c.by, c.maxTurns], ['sonnet', 3]);
+  assert.deepEqual([c.by, c.maxTurns], ['claude:sonnet', 3]);
 });
 
 test('설정 파일이 깨졌으면 켜짐으로 읽지 않는다', () => {
@@ -68,7 +69,7 @@ test('파일을 손으로 고쳐도 허용 권한에는 커밋·머지만 남고
   // [L3·Neg] 푸시·삭제·배포는 허용 권한으로 줄 수 없다
   const c = loadManager(withFile({ mode: 'full', allow: ['push', 'merge', 'delete', 'deploy', 'merge', 7, null], by: 'gpt', projects: ['app', '', 3, 'app', '  '] }));
   assert.deepEqual(c.allow, ['merge']);
-  assert.equal(c.by, 'sonnet');
+  assert.equal(c.by, 'claude:sonnet');
   assert.deepEqual(c.projects, ['app']);
   assert.deepEqual(loadManager(withFile({ mode: 'semi', allow: 'merge' })).allow, [], '배열이 아닌 allow는 권한 없음');
 });
@@ -101,21 +102,19 @@ test('모르는 모드로 저장하면 거절하고 파일을 그대로 둔다',
   assert.equal(readFileSync(file(root), 'utf8'), before);
 });
 
-test('모르는 감독 모델로 저장하면 거절하고 파일을 그대로 둔다', () => {
-  // [L2·EP·invalid] 실패 원인이 모드와 달라 따로 본다
-  const root = fresh(); saveManager({ mode: 'semi', by: 'opus' }, root);
-  const before = readFileSync(file(root), 'utf8');
-  for (const by of ['gpt', '--model', '', null]) assert.throws(() => saveManager({ by, mode: 'full' }, root), /모르는 감독입니다/, `by: ${JSON.stringify(by)}`);
-  assert.equal(readFileSync(file(root), 'utf8'), before, '같이 보낸 모드도 저장되지 않는다');
+test('감독 모델은 설정의 기능별 모델에서 읽고, 감독 설정으로는 바뀌지 않는다', () => {
+  // [Inv] 같은 값을 두 곳에 두지 않는다 (models.json 한 곳)
+  const root = withFile({ mode: 'semi', by: 'opus' });
+  assert.equal(loadManager(root).by, 'claude:opus', '설정이 생기기 전에 고른 모델을 이어서 쓴다');
+  assert.equal(saveManager({ by: 'haiku', policy: 'p' }, root).by, 'claude:opus');
+  assert.equal(loadManager(root).by, 'claude:opus', '다른 것을 저장해도 남는다');
+  editModels({ op: 'fn', fn: 'manager', id: 'claude:haiku' }, root);
+  assert.equal(loadManager(root).by, 'claude:haiku');
+  saveManager({ mode: 'full' }, root);
+  assert.ok(!('by' in JSON.parse(readFileSync(file(root), 'utf8'))), '설정이 생기면 manager.json에는 남기지 않는다');
 });
 
-test('감독 모델은 Sonnet·Opus·Fable·Haiku·Codex 다섯 가운데 고른다', () => {
-  // [L1·EP] README "모델(Sonnet, Opus, Fable, Haiku, Codex)"
-  const root = fresh();
-  for (const by of ['sonnet', 'opus', 'fable', 'haiku', 'codex']) assert.equal(saveManager({ by }, root).by, by);
-});
-
-// 불일치 D3: `MANAGER_MODES[x]`·`COMMANDERS[x]`·`ALLOW_OPTIONS[x]`로 검사해서 객체에 원래 있는 이름(constructor 등)이 통과한다
+// 불일치 D3: `MANAGER_MODES[x]`·`ALLOW_OPTIONS[x]`로 검사해서 객체에 원래 있는 이름(constructor 등)이 통과한다
 for (const mode of ['constructor', '__proto__', 'toString']) {
   test(`모드 "${mode}"는 4단계에 없으니 거절한다`, () => {
     // [L3·Neg] README "꺼짐 · 승인 · 반오토 · 풀오토 4단계"
@@ -124,10 +123,6 @@ for (const mode of ['constructor', '__proto__', 'toString']) {
     assert.equal(loadManager(root).enabled, false, '감독이 켜지지 않는다');
   });
 }
-test('감독 모델 "constructor"는 고를 수 없으니 거절한다', () => {
-  // [L3·Neg]
-  assert.throws(() => saveManager({ by: 'constructor' }, fresh()), /모르는 감독입니다/);
-});
 test('허용 권한에 "constructor"·"toString"은 남지 않는다', () => {
   // [L3·Neg] ARCHITECTURE "허용 권한(commit, merge)"
   assert.deepEqual(saveManager({ allow: ['constructor', 'toString', 'merge'] }, fresh()).allow, ['merge']);
@@ -211,7 +206,7 @@ test('한 가지만 바꿔 저장해도 나머지 설정과 처리 기록은 그
   // [Inv]
   const root = withFile({ mode: 'semi', by: 'opus', policy: '지침', projects: ['app'], allow: ['commit'], maxTurns: 5, lastTick: 1234, handled: { 'room-1': { at: 10, mark: 'm', turns: 2, ts: 99 } } });
   const next = saveManager({ policy: '새 지침' }, root);
-  assert.deepEqual([next.mode, next.by, next.policy, next.projects, next.allow, next.maxTurns, next.lastTick], ['semi', 'opus', '새 지침', ['app'], ['commit'], 5, 1234]);
+  assert.deepEqual([next.mode, next.by, next.policy, next.projects, next.allow, next.maxTurns, next.lastTick], ['semi', 'claude:opus', '새 지침', ['app'], ['commit'], 5, 1234]);
   assert.deepEqual(loadManager(root).handled, { 'room-1': { at: 10, mark: 'm', turns: 2, ts: 99 } });
   // 모드를 바꿔도 연속 횟수 기록은 남는다
   assert.equal(saveManager({ mode: 'full' }, root).handled['room-1'].turns, 2);
@@ -242,6 +237,6 @@ test('화면에 주는 상태에는 처리 기록의 내용이 없고 개수만 
   assert.ok(!('handled' in s));
   assert.equal(s.handledCount, 2);
   assert.doesNotMatch(JSON.stringify(s), /room-secret|cc:xyz|abc/);
-  assert.deepEqual([s.mode, s.enabled, s.by, s.policy, s.projects, s.allow, s.maxTurns], ['approve', true, 'haiku', 'p', ['app'], ['merge'], 7]);
+  assert.deepEqual([s.mode, s.enabled, s.by, s.policy, s.projects, s.allow, s.maxTurns], ['approve', true, 'claude:haiku', 'p', ['app'], ['merge'], 7]);
   assert.equal(managerState(fresh()).handledCount, 0);
 });

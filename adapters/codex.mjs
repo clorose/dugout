@@ -17,7 +17,11 @@ export default {
   label: 'Codex',
   bin: 'codex',
   setup: {
-    install: 'npm i -g @openai/codex',
+    installs: {
+      curl: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh',
+      brew: 'brew install --cask codex',
+      npm: 'npm install -g @openai/codex',
+    },
     loginCmd: 'codex login',
     statusArgs: ['login', 'status'],
     parseLogin(code, out, err) {

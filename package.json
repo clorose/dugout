@@ -61,6 +61,7 @@
     "lib/manager.mjs",
     "lib/members.mjs",
     "lib/open-ui.mjs",
+    "lib/models.mjs",
     "lib/orca.mjs",
     "lib/peer-cli.mjs",
     "lib/peer-server.mjs",

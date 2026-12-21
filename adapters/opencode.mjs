@@ -27,7 +27,11 @@ export function makeOpencode({ name, label, defaultModel, authMatch = null }) {
   return {
     name, label, bin: 'opencode', defaultModel,
     setup: {
-      install: 'curl -fsSL https://opencode.ai/v2/install | bash',
+      installs: {
+        curl: 'curl -fsSL https://opencode.ai/v2/install | bash',
+        brew: 'brew install anomalyco/tap/opencode-v2',
+        npm: 'npm i -g @opencode/cli@latest',
+      },
       loginCmd: 'opencode auth login',
       statusArgs: ['auth', 'list'],
       parseLogin(code, out, err) {
