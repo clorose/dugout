@@ -48,7 +48,7 @@ const snapshot = (d = root, out = {}) => { for (const n of readdirSync(d).sort()
 // ui/server.mjs의 모든 라우트. 새 라우트를 넣으면 아래 "소스와 표가 같다" 테스트가 실패하니 여기에 한 줄 넣는다
 const R = 'guard-room', S = 'pty:0a1b2c3d';
 const ROUTES = [
-  ['GET', '/'], ['GET', '/avatars/claude.png'], ['GET', '/vendor/sortable.min.js'],
+  ['GET', '/'], ['GET', '/avatars/claude.png'], ['GET', '/vendor/sortable.min.js'], ['GET', '/app.css'], ['GET', '/app/core.js'],
   ['GET', '/api/adapters'], ['GET', '/api/changelog'],
   ['GET', '/api/i18n'], ['POST', '/api/i18n'],
   ['GET', '/api/trash'], ['DELETE', '/api/trash'], ['POST', '/api/trash/old-room/restore'], ['DELETE', '/api/trash/old-room'],
@@ -93,7 +93,7 @@ test('ui/server.mjs의 라우트가 하나도 빠짐없이 이 표에 있다', (
   for (const pre of prefixes) assert.ok(paths.some(p => p.startsWith(pre) && p.length > pre.length), `표에 없는 라우트: ${pre}…`);
   // 3. 정규식으로 견주는 경로 (p.match(/…/)). 괄호 안에 나열한 동작 하나하나가 표에 있어야 한다
   const patterns = all(/\bp\.match\(\/(\^.+?\$)\/\)/g);
-  assert.equal(patterns.length, 6, `정규식 라우트 수가 달라졌다: ${patterns.length}`);
+  assert.equal(patterns.length, 7, `정규식 라우트 수가 달라졌다: ${patterns.length}`);
   for (const source of patterns) {
     const re = new RegExp(source), hits = paths.filter(p => re.test(p));
     assert.ok(hits.length, `표에 없는 라우트: ${source}`);
@@ -147,7 +147,7 @@ test('상태를 바꾸는 라우트는 GET으로 부르면 없는 경로이고 �
 
 // [L2·EP·invalid] 없는 경로와 받지 않는 메서드
 test('없는 경로와 받지 않는 메서드는 404 JSON으로 답한다', { timeout: 10000 }, async t => {
-  for (const [method, path] of [['GET', '/api/no-such-route'], ['GET', '/index.html'], ['GET', '/../lib/guard.mjs'], ['GET', '/avatars/../../package.json'], ['PUT', '/api/aliases'], ['PATCH', '/api/manager'], ['DELETE', '/api/rooms/guard-room'], ['POST', '/'], ['GET', '/api/trash/guard-room'], ['POST', '/api/trash/guard-room']])
+  for (const [method, path] of [['GET', '/api/no-such-route'], ['GET', '/index.html'], ['GET', '/../lib/guard.mjs'], ['GET', '/avatars/../../package.json'], ['GET', '/app/../server.mjs'], ['GET', '/app/none.js'], ['PUT', '/api/aliases'], ['PATCH', '/api/manager'], ['DELETE', '/api/rooms/guard-room'], ['POST', '/'], ['GET', '/api/trash/guard-room'], ['POST', '/api/trash/guard-room']])
     await t.test(`${method} ${path}`, async () => {
       const res = await ask(method, path);
       assert.equal(res.status, 404); assert.equal(typeof res.json?.error, 'string');
