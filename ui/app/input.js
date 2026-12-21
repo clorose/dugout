@@ -137,11 +137,13 @@ async function tagIt(id, color) {
   if (r.error) alert(r.error); refresh();
 }
 // 컨텍스트 링 게이지 & 입력칸 모델 선택 (1:1 방, 열린 세션)
-const ctxLimit = m => /gemini|agy|1m|1000k/i.test(String(m ?? '')) ? 1_000_000 : 200_000;
-function renderCtxRing(el, input, model) {
+// 한 번에 담을 수 있는 크기. window = 기록에 적힌 실제 값(Codex). Claude는 4.5까지와 Opus 4.1·Sonnet 4 등이 20만, 그 뒤는 100만 (platform.claude.com 모델 표, 2026-12-21)
+const CTX_200K = /claude-3|(opus|sonnet|haiku)-4-([0-5](-|$)|\d{8})/;
+const ctxLimit = (m, window, input = 0) => window || (/gemini|agy|1m|1000k/i.test(m ?? '') || (/claude|opus|sonnet|haiku|fable/i.test(m ?? '') && !CTX_200K.test(m)) || input > 200_000 ? 1_000_000 : 200_000);
+function renderCtxRing(el, input, model, window) {
   if (!el) return;
   if (!input) { el.hidden = true; return; }
-  const lim = ctxLimit(model), pct = Math.min(100, Math.round((input / lim) * 100)), r = 7, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
+  const lim = ctxLimit(model, window, input), pct = Math.min(100, Math.round((input / lim) * 100)), r = 7, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
   el.hidden = false;
   el.classList.toggle('warn', pct >= 70 && pct < 85);
   el.classList.toggle('hot', pct >= 85);

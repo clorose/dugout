@@ -340,6 +340,14 @@ test('그 칸의 Claude가 쉬는 중이면 백그라운드 셸 표시 없이 �
   assert.deepEqual([orca[0].status, orca[0].state, orca[0].shell, orca[0].since, orca[0].reply], ['idle', 'done', false, 100, null], 'Claude 쪽 시각이 없으면 Orca의 시각을, 답이 없으면 미리보기 없음을 그대로 둔다');
 });
 
+// [L1·EP] Orca 채팅은 칸 대신 세션 ID를 환경 변수로 준다. 백그라운드 명령을 켜 둔 채 답을 마친 채팅이 '답하는 중'으로 남아 보낸 말이 대기열에 묶이던 문제
+test('Orca 채팅도 답을 마치고 백그라운드 셸만 돌리면 쉬는 것으로 고친다', async () => {
+  const chat = () => orcaTerm({ id: 'chat-1', kind: 'chat', pane: 'structured-agent-session-chat-1:x' });
+  const orca = [chat(), { ...chat(), id: 'chat-2', pane: null }];
+  await settleOrca(orca, [{ pid: 4242, state: 'shell', since: 900 }], async () => ['TERM=xterm', 'ORCA_AGENT_SESSION_ID=chat-1', 'ORCA_STRUCTURED_SESSION=1']);
+  assert.deepEqual(orca.map(a => [a.id, a.status, a.state, a.shell]), [['chat-1', 'idle', 'done', true], ['chat-2', 'working', 'working', undefined]]);
+});
+
 // [L3·Neg][DT] 고치면 안 되는 경우: 조건마다 따로 본다
 for (const [name, orcaOver, cc, pane] of [
   ['Claude도 일하는 중(busy)', {}, { pid: 4242, state: 'busy' }, 'tab1:leaf1'],

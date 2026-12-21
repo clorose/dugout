@@ -63,7 +63,7 @@ async function loadAgent(id, quiet) {
   const body = $('#agentBody'), who = AGENT_LABEL[r.agent] ?? r.agent ?? '';
   if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
   $('#agentSub').textContent = [agentSubBase, r.usage ? `${r.usage.partial ? '~' : ''}${usageText(r.usage)}` : ''].filter(Boolean).join(' · ');
-  renderCtxRing($('#agentCtx'), r.usage?.context || 0, r.usage?.model);
+  renderCtxRing($('#agentCtx'), r.usage?.context || 0, r.usage?.model, r.usage?.window);
   syncAgentModel(id, r);
   drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent); drawWatches(r.watches);
   const atEnd = !quiet || body.scrollHeight - body.scrollTop - body.clientHeight < 40, keep = body.scrollTop;
