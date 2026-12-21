@@ -29,19 +29,21 @@ import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
 import { changes, commitsOf, gitDirOf } from './lib/worktree.mjs';
 import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
-import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule, planRoles, STYLES } from './lib/roles.mjs';
-import { isStyle, pickedFiles, roomCommand, parseCommand } from './lib/engine.mjs';
+import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule, planRoles, STYLES, styleText } from './lib/roles.mjs';
+import { isStyle, pickedFiles, roomCommand, parseCommand, cmd } from './lib/engine.mjs';
+import { proposalLabel } from './lib/room.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
   applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, makeMember, relabel, takeTask, docTarget,
 } from './lib/room.mjs';
+import { tt } from './lib/i18n.mjs';
 
 // ---------- 인자 ----------
 function parseArgs(argv) {
   const o = { with: null, first: null, maxRounds: 6, cwd: process.cwd(), timeout: 600, title: null, room: null, text: null, lang: null, solo: false, chair: null, style: null, files: null, end: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    const next = () => { const v = argv[++i]; if (v == null || v.startsWith('--')) fail(`${a} 뒤에 값이 필요합니다.`); return v; };
+    const next = () => { const v = argv[++i]; if (v == null || v.startsWith('--')) fail(tt('cli.needValue', { opt: a })); return v; };
     if (a === '--with') o.with = next();
     else if (a === '--first') o.first = next();
     else if (a === '--max-rounds') o.maxRounds = posInt(a, next());
@@ -52,52 +54,26 @@ function parseArgs(argv) {
     else if (a === '--room') o.room = next();
     else if (a === '--solo') o.solo = true;
     else if (a === '--chair') o.chair = next();
-    else if (a === '--style') { const v = next(); o.style = parseCommand(`!${v}`)?.name; if (!isStyle(o.style)) fail(`모르는 토론 종류: ${v} (${Object.keys(STYLES).join(', ')} 중 하나)`); }
+    else if (a === '--style') { const v = next(); o.style = parseCommand(`!${v}`)?.name; if (!isStyle(o.style)) fail(tt('cli.badStyle', { v, list: Object.keys(STYLES).map(cmd).join(', ') })); }
     else if (a === '--files') (o.files ??= []).push(...next().split(',').map(f => f.trim()).filter(Boolean));
     else if (a === '--take') o.end = '가져오기';
     else if (a === '--discard') o.end = '버리기';
-    else if (a === '--role') { const m = next().match(/^([\w-]+)\s*=\s*([\s\S]+)$/); if (!m) fail('--role은 "참가자 ID=할 일" 형식입니다. 예: --role "claude-2=반대한다"'); (o.roles ??= []).push({ id: m[1], role: roleFrom(m[2]) }); }
+    else if (a === '--role') { const m = next().match(/^([\w-]+)\s*=\s*([\s\S]+)$/); if (!m) fail(tt('cli.badRole')); (o.roles ??= []).push({ id: m[1], role: roleFrom(m[2]) }); }
     else if (a === '-h' || a === '--help') { usage(); process.exit(0); }
-    else if (a.startsWith('--')) { console.error(`알 수 없는 옵션: ${a}`); usage(); process.exit(2); }
+    else if (a.startsWith('--')) { console.error(tt('cli.unknownOpt', { opt: a })); usage(); process.exit(2); }
     else o.text = o.text == null ? a : `${o.text} ${a}`;
   }
   if (!o.room && !o.text) { usage(); process.exit(2); }
-  if (o.end && (!o.room || o.text)) fail('--take와 --discard는 끝난 토론에 씁니다. 예: --room <방 ID> --take');
-  if ((o.style || o.files) && (o.room || o.solo)) fail('--style과 --files는 새 토론을 시작할 때만 씁니다.');
+  if (o.end && (!o.room || o.text)) fail(tt('cli.endNeedsRoom'));
+  if ((o.style || o.files) && (o.room || o.solo)) fail(tt('cli.styleNewOnly'));
   if (o.style || o.files) o.chair ??= 'claude'; // 웹·Discord와 같이 의장이 진행하고 가져갈 파일을 고른다. 빼려면 --chair none
   o.with ??= o.solo ? 'claude' : 'claude,codex';
   return o;
 }
 function fail(msg) { console.error(msg); process.exit(2); }
-function posInt(opt, v) { return /^[1-9]\d*$/.test(v) ? Number(v) : fail(`${opt}는 1 이상의 정수여야 합니다: ${v}`); }
+function posInt(opt, v) { return /^[1-9]\d*$/.test(v) ? Number(v) : fail(tt('cli.needInt', { opt, v })); }
 function usage() {
-  console.error(`사용법:
-  duggle                           웹 화면 열기 (서버가 안 떠 있으면 뒤에서 켠다)
-  duggle "메시지" [옵션]           새 방을 만들고 메시지로 토론 시작
-  duggle --room ID ["메시지"]      기존 방에 이어서 말하기
-  duggle --room ID --take          토론에서 고른 파일을 원래 폴더로 옮기기 (버리려면 --discard)
-  duggle claude [인자…]            이 폴더에서 Claude를 띄우고 이 터미널에 붙이기. 웹에서 보고 답장할 수 있다 (codex, agy, opencode도 같다)
-  duggle run [--] <명령> [인자…]   다른 명령을 띄울 때 (duggle run --help)
-  duggle pair / join <코드>        다른 기기의 duggle과 짝 짓기. 그쪽 세션을 이쪽 웹에서 보고 답장한다 (duggle pair --help)
-
-새 방 옵션:
-  --with a,b         참가자 (기본 claude,codex). 모델 지정: claude:opus,codex:gpt-5.1. 같은 CLI를 여러 번 넣어도 된다 (claude:opus,claude:sonnet)
-  --solo             1:1 작업 방 (--with 에 하나만, 기본 claude). 작업 폴더의 파일을 고친다
-  --chair CLI        의장 (예: claude, claude:opus). 토론하지 않고 진행만 한다: 다음 발언자, 논점 경고, 끝낼 때와 결론. 없으면 찬반 투표로 끝낸다
-  --role ID=할 일    참가자가 맡을 일. 여러 번 쓸 수 있다 (예: --role "claude-2=반대한다. 꼭 해야 하는지 따진다"). 쓴 그대로 말할 차례마다 넣는다
-  --style 종류       ${Object.entries(STYLES).map(([n, s]) => `${n}(${s.what})`).join(', ')}.
-                     역할을 주제에 맞춰 정하고(Claude를 한 번 부른다) 묻지 않고 바로 시작한다. --role로 적은 참가자는 그대로 둔다
-  --files a,b        이 파일만 새 폴더에 복사해서 읽고 고치며 토론한다. 폴더도 된다. 원래 폴더는 --take 전까지 그대로다.
-                     --style만 쓰면 역할을 정하는 AI가 파일도 고른다. --style이나 --files를 쓰면 의장은 기본으로 claude다 (빼려면 --chair none)
-  --first ID         먼저 말할 참가자 ID (기본: --with 의 첫 번째. 같은 CLI 두 번째부터는 claude-2 식)
-  --max-rounds N     메시지 하나당 최대 라운드 수 (기본 6). 1라운드 = 모두가 한 번씩 말하기
-  --cwd DIR          참가자가 파일을 읽을 작업 폴더 (기본: 현재 폴더)
-  --timeout SEC      턴당 제한 시간 (기본 600)
-  --title 이름       방 이름 (기본: 첫 메시지 앞부분)
-  --lang en          토론은 영어로 하고 제안 문안만 사용자 언어로 (토큰 절약). 기본: 사용자 언어로 토론
-  --lang compact     압축 모드. 토론은 AI끼리만 읽는 압축 메모(영어)로, 제안 문안만 사용자 언어의 온전한 문장으로
-참가 가능: ${Object.keys(adapters).join(', ')}
-방 폴더: ${ROOT}`);
+  console.error(tt('cli.usage', { styles: Object.keys(STYLES).map(n => tt('cli.styleItem', { name: cmd(n), what: styleText(n, 'what') })).join(', '), adapters: Object.keys(adapters).join(', '), root: ROOT }));
 }
 
 // ---------- 프롬프트 ----------
@@ -172,7 +148,7 @@ const o = parseArgs(process.argv.slice(2));
 let dir;
 if (o.room) {
   dir = existsSync(o.room) ? resolve(o.room) : join(ROOT, o.room);
-  if (!isRoom(dir)) { console.error(`방을 찾을 수 없습니다: ${o.room}`); process.exit(2); }
+  if (!isRoom(dir)) { console.error(tt('cli.noRoom', { room: o.room })); process.exit(2); }
 } else {
   const title = o.title ?? o.text.split('\n')[0].slice(0, 30);
   dir = join(ROOT, newRoomId(title));
@@ -183,11 +159,11 @@ if (o.room) {
       // 웹과 달리 확인을 받지 않는다: 터미널로 토론을 여는 쪽(주로 다른 AI)은 이미 시킬 일을 알고 있다
       const taken = new Set(), seats = o.with.split(',').map(s => s.trim()).filter(Boolean).map(s => makeMember(s, true, taken)); relabel(seats);
       const mine = new Map((o.roles ?? []).map(r => [r.id, r.role]));
-      for (const id of mine.keys()) if (!seats.some(m => m.id === id)) fail(`역할을 줄 참가자가 없습니다: ${id}`);
+      for (const id of mine.keys()) if (!seats.some(m => m.id === id)) fail(tt('err.roleNoMember', { id }));
       if (!o.files || seats.some(m => !mine.has(m.id))) {
-        console.log('역할과 쓸 파일을 정하는 중…');
+        console.log(tt('cli.planning'));
         const p = await planRoles({ style: o.style, text: o.text, seats, cwd: o.cwd });
-        if (p.fallback) console.log(`⚠️ 주제에 맞춰 정하지 못해 기본 역할로 시작합니다. (${p.fallback})`);
+        if (p.fallback) console.log(tt('cli.planFallback', { reason: p.fallback }));
         if (!o.files) { files = p.files ?? []; if (p.skipped?.length) console.log(skippedText(p.skipped)); }
         o.roles = seats.map((m, i) => mine.get(m.id) ?? p.roles[i]);
       }
@@ -197,9 +173,9 @@ if (o.room) {
   try { made = createRoom(dir, { title, cwd: o.cwd, maxRounds: o.maxRounds, first: o.first, timeout: o.timeout, with: o.with, lang: o.lang, mode: o.solo ? 'solo' : 'debate', chair: o.chair && o.chair !== 'none' ? o.chair : null, roles: o.roles }); }
   catch (e) { console.error(e.message); process.exit(2); }
   if (files.length) openWorkspace(dir, made, o.cwd, files);
-  console.log(`방: ${dir}`);
+  console.log(tt('cli.room', { dir }));
   for (const m of made.members) if (m.role) console.log(`- ${m.label}: ${[m.role.name, m.role.duty].filter(Boolean).join(': ')}`);
-  if (files.length) console.log(`- 쓸 파일: ${files.join(', ')}`);
+  if (files.length) console.log(tt('cli.files', { list: files.join(', ') }));
 }
 if (o.end) {
   const r = await roomCommand(dir, { name: o.end, args: '' });
@@ -211,7 +187,7 @@ if (o.end) {
 if (o.text) postToInbox(dir, o.text);
 
 if (!acquireLock(dir)) {
-  console.log('이 방은 이미 토론 중입니다. 메시지는 다음 턴에 전달됩니다.');
+  console.log(tt('cli.alreadyRunning'));
   process.exit(0);
 }
 
@@ -233,15 +209,17 @@ process.on('SIGTERM', () => { aborted = true; run.current?.kill('SIGTERM'); });
 // 토론의 첫 제안은 "제안", 그다음부터는 앞 제안을 고친 것으로 보고 "수정안 N"
 const label = id => members.find(m => m.id === id)?.label ?? id;
 const proposalName = n => n === 1 ? '제안' : `수정안 ${n - 1}`;
-function resetVotes(reason) {
+function resetVotes(key, params = {}) {
   if (!state.proposal || Object.keys(state.votes).length === 0) return;
   state.votes = {};
-  add({ kind: 'system', event: 'reset', text: `${reason} ${state.proposal.name}의 찬반이 초기화됐습니다. 다시 표시해 주세요.` });
+  add({ kind: 'system', event: 'reset', text: tt(key, { ...params, name: proposalLabel(state.proposal.name) }) });
 }
-function tallyLine() {
+// 프롬프트에는 한국어 그대로, 사용자에게 보일 때(shown)는 고른 언어로
+function tallyLine(shown = false) {
   const agree = members.filter(m => state.votes[m.id] === 'agree').map(m => m.label);
   const object = members.filter(m => state.votes[m.id] === 'object').map(m => m.label);
   const pending = members.filter(m => !state.votes[m.id]).map(m => m.label);
+  if (shown) return tt('vote.tally', { agree: agree.join(', ') || tt('eng.none'), object: object.join(', ') || tt('eng.none'), pending: pending.join(', ') || tt('eng.none') });
   return `찬성: ${agree.join(', ') || '없음'}\n반대: ${object.join(', ') || '없음'}\n미표시: ${pending.join(', ') || '없음'}`;
 }
 // 매 차례 붙이는 현황. 대화가 길어져 처음 안내를 잊어도 형식은 지키도록 끝에 한 줄 다시 알린다
@@ -311,7 +289,7 @@ ${state.lang === 'compact' ? '영어 압축 메모로, 200단어 이내로' : `$
     writer.sessionId = res.sessionId;
     const summary = parseReply(res.text ?? '').text;
     if (!summary) return null;
-    add({ kind: 'system', event: 'summary', id: writer.id, label: writer.label, usage: res.usage ?? null, summary, text: `${writer.label} 님이 ${me.label} 님에게 지금까지의 대화를 요약해 전달했습니다.` });
+    add({ kind: 'system', event: 'summary', id: writer.id, label: writer.label, usage: res.usage ?? null, summary, text: tt('sys.summarized', { writer: writer.label, name: me.label }) });
     return { by: writer, summary };
   } catch {
     return null;
@@ -368,7 +346,7 @@ const sleep = async ms => { for (const end = Date.now() + ms; Date.now() < end &
 async function speak(me, others, again = null) {
   let prompt = again ?? await buildPrompt(me, others);
   for (let attempt = 0; ; attempt++) {
-    if (aborted) throw new Error('중단됨');
+    if (aborted) throw new Error(tt('end.aborted'));
     state.speaking = me.id; save();
     try {
       // fork = 토론 방에서 넘겨받은 세션. 첫 차례에 갈라서 원래 방의 세션은 그대로 둔다
@@ -378,12 +356,12 @@ async function speak(me, others, again = null) {
     } catch (e) {
       if (aborted || e.timeout) throw e;
       if (attempt < RETRY_WAIT.length) {
-        add({ kind: 'system', event: 'retry', text: `${me.label} 응답 실패, ${RETRY_WAIT[attempt]}초 뒤 다시 시도합니다. (${e.message.slice(0, 200)})` });
+        add({ kind: 'system', event: 'retry', text: tt('sys.retry', { name: me.label, sec: RETRY_WAIT[attempt], msg: e.message.slice(0, 200) }) });
         await sleep(RETRY_WAIT[attempt] * 1000);
         continue;
       }
       if (!me.sessionId) throw e;
-      add({ kind: 'system', event: 'session-reset', text: `${me.label} 님의 이전 세션을 이어갈 수 없어 새 세션으로 다시 시작합니다.` });
+      add({ kind: 'system', event: 'session-reset', text: tt('sys.sessionReset', { name: me.label }) });
       me.sessionId = null; save();
       prompt = await buildPrompt(me, others);
     }
@@ -445,12 +423,12 @@ async function chairTurn(force = false) {
       take: Array.isArray(meta?.take) ? meta.take.map(f => String(f).trim().replace(/^\.\//, '')) : null,
     };
     // 의장의 판단도 기록에 남긴다 (토론자가 경고·지목을 읽고, 화면에는 작게 보인다). 쓴 토큰도 여기에 붙는다
-    const text = r.end ? '쟁점이 정리돼 토론을 마칩니다.' : [r.warn && `⚠️ ${r.warn}`, r.next && `다음은 ${r.next.label} 님.`].filter(Boolean).join(' ') || '계속합니다.';
-    add({ kind: 'chair', id: 'chair', label: '의장', warn: r.warn, next: r.next?.id ?? null, text, took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
+    const text = r.end ? tt('chair.ending') : [r.warn && `⚠️ ${r.warn}`, r.next && tt('chair.nextIs', { name: r.next.label })].filter(Boolean).join(' ') || tt('chair.continue');
+    add({ kind: 'chair', id: 'chair', label: '의장', warn: r.warn, next: r.next?.id ?? null, nextLabel: r.next?.label ?? undefined, ended: r.end || undefined, text, took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
     return r;
   } catch (e) {
     if (aborted) throw e;
-    add({ kind: 'system', event: 'chair-fail', text: `의장이 응답하지 못해 이번엔 순서대로 진행합니다. (${e.message.slice(0, 200)})` });
+    add({ kind: 'system', event: 'chair-fail', text: tt('sys.chairFail', { msg: e.message.slice(0, 200) }) });
     return null;
   } finally { state.speaking = null; save(); }
 }
@@ -461,8 +439,8 @@ function offerFiles(take) {
   if (!all.length) return;
   const pick = take ? all.filter(c => take.includes(c.file)) : all, left = all.filter(c => !pick.includes(c));
   ws().pick = pick.map(c => c.file); save();
-  const head = !pick.length ? '의장이 가져갈 파일이 없다고 정리했습니다' : take ? `의장이 가져갈 파일 ${pick.length}개를 골랐습니다` : `바뀐 파일 ${pick.length}개`;
-  add({ kind: 'system', event: 'pick', files: pick, patch: wsDiff(ws(), pick), text: [head, ...pick.map(fileMark), ...(left.length ? [`두고 가는 파일: ${left.map(c => c.file).join(', ')}`] : [])].join('\n') });
+  const head = !pick.length ? tt('pick.none') : take ? tt('pick.chairPicked', { n: pick.length }) : tt('pick.changed', { n: pick.length });
+  add({ kind: 'system', event: 'pick', files: pick, patch: wsDiff(ws(), pick), text: [head, ...pick.map(fileMark), ...(left.length ? [tt('pick.left', { list: left.map(c => c.file).join(', ') })] : [])].join('\n') });
 }
 // 의장이 끝내면: 결론을 제안 자리에 넣어 둔다 (결론 표시·정리 문서·작업 담당이 그대로 쓴다)
 function chairConclude(r) {
@@ -477,7 +455,7 @@ function control(onLeave) {
   for (const ev of applyControl(dir, state, history, { echo })) {
     if (ev.op === 'join') ev.member.adapter = getAdapter(ev.member.cli);
     else { delete state.votes[ev.member.id]; onLeave?.(ev.index); }
-    resetVotes(`${ev.member.label} 님이 ${ev.op === 'join' ? '들어와서' : '나가서'}`);
+    resetVotes(ev.op === 'join' ? 'sys.resetJoin' : 'sys.resetLeave', { who: ev.member.label });
   }
   // 반영했으면 바로 저장한다 (기록에는 들어왔다고 나오는데 참가자 목록에는 없는 틈이 생기지 않게)
   if (history.length !== before) save();
@@ -489,7 +467,7 @@ async function soloTurn() {
   const t0 = Date.now();
   const res = await speak(me, []);
   me.sessionId = res.sessionId;
-  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text: res.text?.trim() || '(응답이 비어 있습니다)', took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text: res.text?.trim() || tt('sys.emptyReply'), took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
   state.speaking = null; save();
   if (state.worktree) reportChanges();
 }
@@ -498,8 +476,8 @@ function reportChanges() {
   const list = changes(state.worktree), n = commitsOf(state.worktree);
   const mark = { A: '+', D: '-', R: '→' };
   const text = list.length
-    ? `차례 끝 · 바뀐 파일 ${list.length}개${n ? ` · 커밋 ${n}개` : ''}\n${list.slice(0, 20).map(c => `${mark[c.status] ?? '~'} ${c.file}`).join('\n')}${list.length > 20 ? `\n… 외 ${list.length - 20}개` : ''}`
-    : '차례 끝 · 바뀐 파일 없음';
+    ? `${tt('sys.turnEnd', { n: list.length })}${n ? tt('sys.turnCommits', { n }) : ''}\n${list.slice(0, 20).map(c => `${mark[c.status] ?? '~'} ${c.file}`).join('\n')}${list.length > 20 ? `\n${tt('sys.andMore', { n: list.length - 20 })}` : ''}`
+    : tt('sys.turnEndNone');
   add({ kind: 'system', event: 'changes', ping: true, files: list, commits: n, text });
 }
 
@@ -556,34 +534,34 @@ ${end.proposal.text}
   try {
     const w = await call(writer, `${sinceOwn(writer)}\n\n${ask}`);
     let { doc } = docOf(w.text ?? '');
-    if (!doc) throw new Error('빈 문서');
+    if (!doc) throw new Error(tt('doc.empty'));
     // 저장: <작업 폴더>/docs/debate/<날짜>-<제목>.md. 제목 줄 아래에 어느 토론에서 나왔는지 한 줄
-    const title = doc.match(/^# (.+)/m)?.[1].trim() || state.title || '결론';
+    const title = doc.match(/^# (.+)/m)?.[1].trim() || state.title || tt('doc.defaultTitle');
     const date = new Date().toLocaleDateString('sv');
     const slug = title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'debate';
     const folder = join(dest, 'docs', 'debate');
     mkdirSync(folder, { recursive: true });
     let name = `${date}-${slug}.md`;
     for (let i = 2; existsSync(join(folder, name)); i++) name = `${date}-${slug}-${i}.md`;
-    const by = `> 토론 #${state.title || '대화방'} · ${end.proposal.name} · 정리 ${writer.label}`;
+    const by = tt('doc.byline', { title: state.title || tt('doc.room'), name: proposalLabel(end.proposal.name), writer: writer.label });
     const body = /^# .+\n/.test(doc) ? doc.replace(/^(# .+\n)/, `$1\n${by}\n`) : `${by}\n\n${doc}`;
     writeFileSync(join(folder, name), body.trimEnd() + '\n');
     const path = join(folder, name);
-    add({ kind: 'doc', id: writer.id, cli: writer.cli, label: writer.label, title, name, path, where: tilde(folder), cwd: dest, todos: todosOf(doc), usage: w.usage ?? null, text: `${writer.label} 님이 결론을 문서로 정리했습니다: ${tilde(path)}` });
+    add({ kind: 'doc', id: writer.id, cli: writer.cli, label: writer.label, title, name, path, where: tilde(folder), cwd: dest, todos: todosOf(doc), usage: w.usage ?? null, text: tt('doc.written', { name: writer.label, path: tilde(path) }) });
   } catch (e) {
-    add({ kind: 'system', event: 'doc-error', text: `결론 정리 실패: ${e.message.slice(0, 300)}` });
+    add({ kind: 'system', event: 'doc-error', text: tt('doc.failed', { msg: e.message.slice(0, 300) }) });
   } finally {
     state.task = null; state.speaking = null; state.status = 'idle'; save();
   }
 }
 
 function endRound(status, extra = '', take = null) {
-  const text = status === 'consensus' ? (state.proposal.chair ? '의장이 토론을 마치고 결론을 냈습니다' : `합의 도달 (${state.proposal.name})`)
-    : status === 'max-rounds' ? '최대 라운드 도달. 합의 없이 멈춤'
-    : status === 'aborted' ? '중단됨'
-    : `오류: ${extra}`;
+  const text = status === 'consensus' ? (state.proposal.chair ? tt('end.chair') : tt('end.consensus', { name: proposalLabel(state.proposal.name) }))
+    : status === 'max-rounds' ? tt('end.maxRounds')
+    : status === 'aborted' ? tt('end.aborted')
+    : tt('end.error', { msg: extra });
   const withProposal = state.proposal && (status === 'consensus' || status === 'max-rounds');
-  add({ kind: 'end', status, text, proposal: withProposal ? { id: state.proposal.id, name: state.proposal.name, text: state.proposal.text } : null, tally: withProposal && status !== 'consensus' ? tallyLine() : null });
+  add({ kind: 'end', status, text, proposal: withProposal ? { id: state.proposal.id, name: state.proposal.name, text: state.proposal.text } : null, tally: withProposal && status !== 'consensus' ? tallyLine(true) : null });
   if (status === 'consensus' || status === 'max-rounds') offerFiles(take);
 }
 
@@ -602,7 +580,7 @@ try {
     if (solo) {
       state.status = 'running'; save();
       try { await soloTurn(); }
-      catch (e) { state.speaking = null; if (aborted) { endRound('aborted'); break; } endRound('error', `${members[0].label} 응답 실패: ${e.message.slice(0, 300)}`); }
+      catch (e) { state.speaking = null; if (aborted) { endRound('aborted'); break; } endRound('error', tt('end.replyFailed', { name: members[0].label, msg: e.message.slice(0, 300) })); }
       continue;
     }
     // 새 토론은 제안 없이 시작 (이전 결론은 기록에 남아 있다)
@@ -619,7 +597,7 @@ try {
       const more = drainInbox(dir);
       if (more.length) {
         for (const t of more) add({ kind: 'user', text: t });
-        resetVotes('사용자 메시지가 들어와서');
+        resetVotes('sys.resetUser');
         rounds = 0; lapTurns = 0; extraTurn = false; // 사용자가 더 말하면 라운드를 새로 센다
       }
       if (lapTurns >= members.length) { rounds++; lapTurns = 0; }
@@ -636,7 +614,7 @@ try {
         const onlyProposer = p && !state.votes[p.id] && members.every(m => m === p || state.votes[m.id] === 'agree');
         if (!onlyProposer || extraTurn) { endRound('max-rounds'); break; }
         extraTurn = true; nextIdx = members.indexOf(p);
-        add({ kind: 'system', event: 'extra', text: `최대 라운드에 닿았지만 ${p.label} 님의 표만 남아서 한 번 더 차례를 줍니다.` });
+        add({ kind: 'system', event: 'extra', text: tt('sys.extraTurn', { name: p.label }) });
       }
       if (nextIdx >= members.length) nextIdx = 0;
       // 맡은 일에 따라 순서가 정해져 있으면 지금 말할 수 있는 참가자까지 건너뛴다
@@ -657,11 +635,11 @@ try {
         if (!me.base) {
           members.splice(members.indexOf(me), 1); nextIdx--; relabel(members);
           delete state.votes[me.id];
-          add({ kind: 'system', event: 'leave', who: me.id, text: `${me.label} 님이 오류로 나갔습니다. (${e.message.slice(0, 200)})` });
+          add({ kind: 'system', event: 'leave', who: me.id, text: tt('sys.leftByError', { name: me.label, msg: e.message.slice(0, 200) }) });
           save();
           continue;
         }
-        endRound('error', `${me.label} 응답 실패: ${e.message.slice(0, 300)}`);
+        endRound('error', tt('end.replyFailed', { name: me.label, msg: e.message.slice(0, 300) }));
         break;
       }
       me.sessionId = res.sessionId;
@@ -675,7 +653,7 @@ try {
       // 그래도 비면 발언으로 남기지 않고 차례만 넘긴다
       if (!res.text?.trim()) {
         state.speaking = null;
-        add({ kind: 'system', id: me.id, label: me.label, usage: res.usage ?? null, text: `${me.label} 님의 응답이 비어 있어 이번 차례를 건너뜁니다.` }); // 쓴 토큰은 집계에 넣는다
+        add({ kind: 'system', id: me.id, label: me.label, usage: res.usage ?? null, text: tt('sys.emptySkip', { name: me.label }) }); // 쓴 토큰은 집계에 넣는다
         save();
         continue;
       }
@@ -699,14 +677,14 @@ try {
     if (aborted) { endRound('aborted'); break rounds; }
   }
 } catch (e) {
-  add({ kind: 'end', status: 'error', text: `오류: ${e.message}` });
+  add({ kind: 'end', status: 'error', text: tt('end.error', { msg: e.message }) });
   process.exitCode = 1;
 } finally {
   state.status = 'idle'; state.speaking = null; state.pid = null; save();
   releaseLock(dir);
   if (ws() && wsPicked(ws()).length) {
     const self = `node ${process.argv[1]} --room ${dir.split('/').pop()}`;
-    console.log(`\n가져갈 파일: ${wsPicked(ws()).map(fileMark).join(', ')}\n고친 파일은 ${ws().path}, 고치기 전은 ${ws().base}에 있습니다.\n원래 폴더로 옮기기: ${self} --take\n버리기: ${self} --discard`);
+    console.log(tt('cli.takeHint', { files: wsPicked(ws()).map(fileMark).join(', '), path: ws().path, base: ws().base, self }));
   }
-  console.log(`\n대기 중. 이어서 말하기: duggle --room ${dir.split('/').pop()} "메시지"`);
+  console.log(tt('cli.waiting', { room: dir.split('/').pop() }));
 }

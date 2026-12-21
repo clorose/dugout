@@ -1,36 +1,49 @@
 // Discord의 "/" 메뉴. 고른 것을 같은 뜻의 "!명령" 글로 바꿔 넘기므로, "!"와 "/"는 늘 똑같이 동작한다 (명령 처리는 한 곳).
-// 여기에는 메뉴에 보일 이름과 설명만 둔다.
-import { STYLES } from '../lib/roles.mjs';
+// 여기에는 메뉴에 보일 이름과 설명만 둔다. 글은 언어 팩(locales/*.json)의 slash.* 에 있다.
+import { STYLES, STYLE_ID } from '../lib/roles.mjs';
+import { englishName } from '../lib/engine.mjs';
+import { t } from '../lib/i18n.mjs';
 
-const str = (name, description, more = {}) => ({ type: 3, name, description, max_length: 1500, ...more });
-const pick = (name, description, values) => ({ type: 3, name, description, choices: values.map(v => ({ name: v, value: v })) });
+// 메뉴의 기본 이름·설명은 한국어이고, 보는 사람의 Discord 앱 언어가 아래에 있으면 그 언어로 보인다.
+// 고른 결과로 오는 이름과 값은 언제나 기본(한국어)이라서 처리하는 쪽은 그대로다. 영어 밖의 언어도 명령 이름은 "!명령"과 같은 영어 이름을 쓴다
+const LOCALES = { 'en-US': 'en', 'en-GB': 'en', ja: 'ja', 'zh-CN': 'zh-CN' };
+const each = make => Object.fromEntries(Object.entries(LOCALES).map(([discord, locale]) => [discord, make(locale)]));
+// 설명: 문구 키 하나, 또는 언어를 받아 글을 만드는 함수
+const text = desc => typeof desc === 'function' ? desc : locale => t(locale, desc);
+const described = desc => ({ description: text(desc)('ko'), description_localizations: each(text(desc)) });
+const named = key => ({ name: t('ko', key), name_localizations: each(locale => t(locale, key)) });
+
+const str = (key, desc, more = {}) => ({ type: 3, ...named(key), ...described(desc), max_length: 1500, ...more });
+const pick = (key, desc, keys) => ({ type: 3, ...named(key), ...described(desc), choices: keys.map(k => ({ ...named(k), value: t('ko', k) })) });
 const need = { required: true };
-const who = (more = {}) => str('이름', '참가자 이름. 예: 클로드, 코덱스, 클로드2, 클로드:opus', more);
+const who = (more = {}, desc = 'slash.who') => str('slash.opt.name', desc, more);
 const DM = [0, 1]; // 서버와 봇 DM 양쪽
+const styleDesc = n => locale => t(locale, 'slash.styleDesc', { when: t(locale, `style.${STYLE_ID[n]}.when`), what: t(locale, `style.${STYLE_ID[n]}.what`) });
 
+// [명령 이름, 설명, 옵션, 쓸 수 있는 곳]
 const LIST = [
-  ...Object.entries(STYLES).map(([n, s]) => [n, n === '토론' ? '역할을 나눠서 토론하기. 비워서 보내면 어떤 토론이 있는지 알려 줍니다' : `"${s.when}" ${s.what}`, [str('주제', '무엇을 토론할까요')]]),
-  ['역할', '누가 무엇을 맡았는지 보거나 바꾸기 (토론 스레드에서)', [who(), str('할일', '크리틱 같은 역할 이름이나 시킬 일. 빼려면 "없음"')]],
-  ['시작', '보여 드린 역할대로 토론 시작 (시작 전 스레드에서)'],
-  ['취소', '시작 전 토론 그만두기'],
-  ['작업', '토론 없이 AI 하나에게 파일을 고치게 하기', [str('할일', '무엇을 시킬까요'), who()]],
-  ['중단', '진행 중인 토론이나 작업 멈추기 (스레드에서)'],
-  ['머지', '작업한 내용을 원래 폴더에 합치기 (작업 스레드에서)'],
-  ['가져오기', '토론에서 고른 파일을 원래 폴더로 옮기기 (토론 스레드에서)'],
-  ['버리기', '작업이나 토론에서 바꾼 파일 버리기 (스레드에서)'],
-  ['참가자', '지금 참가자와 순서 보기'],
-  ['초대', '참가자 늘리기', [who(need)]],
-  ['내보내기', '참가자 빼기', [who(need)]],
-  ['순서', '먼저 말할 참가자 정하기', [who(need)]],
-  ['의장', '토론을 진행할 의장 보기·바꾸기 (채널에서)', [who({ description: '의장을 맡을 AI. 의장 없이 하려면 "없음"' })]],
-  ['격리', '참가자가 파일을 못 읽게 하기', [who(need)]],
-  ['격리해제', '참가자가 다시 파일을 읽게 하기', [who(need)]],
-  ['폴더', '이 채널의 작업 폴더 보기·정하기', [str('경로', '예: ~/code/my-app, my-app, 폴더 없이 토론하려면 "없음"')]],
-  ['브리핑', '안 본 답과 남은 일을 DM으로 받기', [str('시각', '매일 받을 시각. 예: 9시. 그만 받으려면 "끄기"')], DM],
-  ['알림', '채팅이 끝나면 DM으로 알리기 켜고 끄기 (기본 꺼짐)', [pick('상태', '비우면 지금 상태를 봅니다', ['켜기', '끄기'])], DM],
-  ['명령어', '쓸 수 있는 명령 보기'],
+  ...Object.keys(STYLES).map(n => [n, n === '토론' ? 'slash.debate' : styleDesc(n), [str('slash.opt.topic', 'slash.topic')]]),
+  ['역할', 'slash.role', [who(), str('slash.opt.duty', 'slash.roleDuty')]],
+  ['시작', 'slash.start'],
+  ['취소', 'slash.cancel'],
+  ['작업', 'slash.task', [str('slash.opt.duty', 'slash.taskWhat'), who()]],
+  ['중단', 'slash.stop'],
+  ['머지', 'slash.merge'],
+  ['가져오기', 'slash.take'],
+  ['버리기', 'slash.discard'],
+  ['참가자', 'slash.participants'],
+  ['초대', 'slash.invite', [who(need)]],
+  ['내보내기', 'slash.kick', [who(need)]],
+  ['순서', 'slash.order', [who(need)]],
+  ['의장', 'slash.chair', [who({}, 'slash.chairWho')]],
+  ['격리', 'slash.isolate', [who(need)]],
+  ['격리해제', 'slash.unisolate', [who(need)]],
+  ['폴더', 'slash.folder', [str('slash.opt.path', 'slash.folderPath')]],
+  ['브리핑', 'slash.briefing', [str('slash.opt.time', 'slash.briefingTime')], DM],
+  ['알림', 'slash.notify', [pick('slash.opt.state', 'slash.notifyState', ['slash.on', 'slash.off'])], DM],
+  ['명령어', 'slash.help'],
 ];
-export const SLASH = LIST.map(([name, description, options = [], contexts = [0]]) => ({ type: 1, name, description, options, contexts, integration_types: [0] }));
+export const SLASH = LIST.map(([name, desc, options = [], contexts = [0]]) => ({ type: 1, name, name_localizations: each(() => englishName(name)), ...described(desc), options, contexts, integration_types: [0] }));
 
 // 메뉴에서 고른 것 → "!레드팀 주제". 값은 "!명령"이 읽는 순서로 놓는다
 const ORDER = { 작업: ['이름', '할일'] };

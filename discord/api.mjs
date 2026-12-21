@@ -1,4 +1,5 @@
 // Discord와 직접 통신하는 부분. 의존성 없음 (REST는 fetch, 실시간 이벤트는 내장 WebSocket이라 Node 22 이상).
+import { tt } from '../lib/i18n.mjs';
 const API = process.env.DISCORD_API || 'https://discord.com/api/v10'; // 바꾸는 건 테스트용
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -27,10 +28,10 @@ export function makeRest(token) {
 // ---------- 게이트웨이 ----------
 // 맥에서 Discord로 나가는 연결 하나로 메시지를 받는다. 끊기면 이어받고(Resume), 안 되면 새로 접속한다.
 const INTENTS = 1 | 1 << 9 | 1 << 12 | 1 << 15; // 서버, 서버 메시지, DM, 메시지 내용
-const FATAL = {
-  4004: '봇 토큰이 틀렸습니다. --setup으로 다시 넣으세요.',
-  4014: '개발자 포털의 Bot 화면에서 Message Content Intent를 켜야 합니다.',
-  4010: '잘못된 shard', 4011: 'shard가 필요합니다.', 4012: 'API 버전 오류', 4013: 'intent 값 오류',
+const FATAL = { // 닫힘 코드 → 문구 키
+  4004: 'gw.badToken',
+  4014: 'gw.needIntent',
+  4010: 'gw.badShard', 4011: 'gw.needShard', 4012: 'gw.badApiVersion', 4013: 'gw.badIntent',
 };
 
 export function connectGateway({ token, url, onEvent, onFatal, log }) {
@@ -46,12 +47,12 @@ export function connectGateway({ token, url, onEvent, onFatal, log }) {
       done = true; clearTimeout(beat); clearTimeout(opening);
       try { sock.close(4000); } catch {}
       wait ??= Math.min(60_000, 1000 * 2 ** fails++);
-      log(`연결 끊김 (${why}), ${Math.round(wait / 1000)}초 뒤 다시 연결`);
+      log(tt('gw.retry', { why, sec: Math.round(wait / 1000) }));
       setTimeout(open, wait);
     };
-    const opening = setTimeout(() => retry('응답 없음'), 30_000);
+    const opening = setTimeout(() => retry(tt('gw.noResponse')), 30_000);
     const heartbeat = every => {
-      if (!acked) return retry('응답 없음');
+      if (!acked) return retry(tt('gw.noResponse'));
       acked = false; send(1, seq);
       beat = setTimeout(heartbeat, every, every);
     };
@@ -65,18 +66,18 @@ export function connectGateway({ token, url, onEvent, onFatal, log }) {
         else send(2, { token, intents: INTENTS, properties: { os: process.platform, browser: 'duggle', device: 'duggle' } });
       } else if (op === 11) acked = true;
       else if (op === 1) send(1, seq);
-      else if (op === 7) retry('Discord 요청', 0);
-      else if (op === 9) { if (!d) { session = null; seq = null; } retry('세션 만료', 1000 + Math.random() * 4000); }
+      else if (op === 7) retry(tt('gw.requested'), 0);
+      else if (op === 9) { if (!d) { session = null; seq = null; } retry(tt('gw.sessionExpired'), 1000 + Math.random() * 4000); }
       else if (op === 0) {
         if (t === 'READY') { session = d.session_id; resumeUrl = d.resume_gateway_url; }
         if (t === 'READY' || t === 'RESUMED') { fails = 0; clearTimeout(opening); }
         onEvent(t, d);
       }
     };
-    sock.onerror = () => retry('연결 오류');
+    sock.onerror = () => retry(tt('gw.connError'));
     sock.onclose = ev => {
       if (done) return;
-      if (FATAL[ev.code]) { done = true; clearTimeout(beat); clearTimeout(opening); return onFatal(FATAL[ev.code]); }
+      if (FATAL[ev.code]) { done = true; clearTimeout(beat); clearTimeout(opening); return onFatal(tt(FATAL[ev.code])); }
       if (ev.code === 4007 || ev.code === 4009) { session = null; seq = null; }
       retry(ev.code);
     };
