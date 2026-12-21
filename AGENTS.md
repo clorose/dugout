@@ -15,8 +15,12 @@
 
 1. 브랜치를 만든다(`feat/…`, `fix/…`, `docs/…`, `chore/…`). 작업 성격이 바뀌면 새 브랜치를 판다. Discord 봇이 main 체크아웃(`~/20_Dev/dugout`)의 파일을 `node --watch`로 실행하므로, **main에 머지하는 순간 실제 봇이 새 코드로 다시 시작한다.** main에서 바로 고치지 않는다.
 2. 기능은 공통 엔진(`lib/`)에 먼저 넣고, 웹(`ui/server.mjs` 라우트 + `ui/index.html`)과 Discord(`discord/`)가 그걸 부르게 한다. Discord 명령을 늘리면 `discord/commands.mjs`의 `/` 메뉴에도 함께 넣는다.
-3. 테스트를 붙인다(`test/*.test.mjs`). 진짜 `~/.claude`·`~/.codex`·`~/.duggle`을 읽지 않게 임시 폴더를 환경 변수(`DUGGLE_ROOT`, `DUGOUT_CLAUDE_DIR`, `DUGOUT_CODEX_DIR` 등)로 넘긴다.
-4. `pnpm test`를 실행해 전체 테스트를 통과시킨다.
+3. 테스트를 붙인다. 단위 테스트는 `test/*.test.mjs`(`node --test`), 화면 흐름은 E2E `e2e/*.spec.mjs`(Playwright, 지어낸 데이터로 임시 서버를 띄운다)에 둔다. 진짜 `~/.claude`·`~/.codex`·`~/.duggle`을 읽지 않게 임시 폴더를 환경 변수(`DUGGLE_ROOT`, `DUGOUT_CLAUDE_DIR`, `DUGOUT_CODEX_DIR` 등)로 넘긴다.
+4. 테스트를 돌린다. 전체 단위 테스트(`pnpm test`)는 100초쯤, 전체 E2E(`pnpm test:e2e`)는 30초쯤 걸리므로 고칠 때마다 전체를 돌리지 않는다.
+   - 고치는 동안: 바꾼 것과 관련된 파일만 돌린다. `node --test test/<이름>.test.mjs`, `pnpm exec playwright test e2e/<이름>.spec.mjs`.
+   - main에 머지하기 직전: 전체를 한 번 돌린다. `pnpm test`는 코드를 바꿨으면 항상, `pnpm test:e2e`는 `ui/`나 화면에 보이는 값을 만드는 코드를 바꿨을 때 돌린다.
+   - 전체에서 실패하면 고친 뒤 실패한 파일만 다시 돌린다. 여러 모듈을 함께 고쳤을 때만 전체를 다시 돌린다.
+   - 문서만 바꿨으면 돌리지 않는다.
 5. UI를 바꿨으면 복사한 데이터로 임시 서버(포트 4790)를 띄워 실제 초기화·렌더링을 확인한다. 끝나면 내가 켠 서버와 토론 프로세스를 pid로 끈다.
    ```bash
    rsync -a --exclude .discord --exclude 'inbox/*' --exclude task.json --exclude queue.json --exclude peer.json --exclude peers.json --exclude hosts.json <데이터 폴더>/ <scratchpad>/root/
@@ -45,7 +49,7 @@
 
 ## 품질·안전 체크리스트
 
-- `pnpm test`가 통과한다. `test/scale.test.mjs`(방 1만 개, 대시보드 50ms 안)가 실패하면 어딘가 전체 방을 훑고 있다.
+- 머지 전에 `pnpm test`(화면을 바꿨으면 `pnpm test:e2e`도)가 통과한다. `test/scale.test.mjs`(방 1만 개, 대시보드 50ms 안)가 실패하면 어딘가 전체 방을 훑고 있다.
 - 같은 기능이 웹과 Discord에 따로 구현되지 않고 `lib/` 엔진을 거친다.
 - UI를 수정할 때는 `ARCHITECTURE.md`의 **UI 설계 원칙**을 따른다. 5초마다 다시 그려도 쓰던 글, 누르는 중인 버튼, 줄 위치가 바뀌지 않아야 한다.
 - 데스크톱(1440px)과 폰(390px) 둘 다 확인한다. 확인 못 한 건 못 했다고 보고한다.
