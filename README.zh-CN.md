@@ -11,7 +11,7 @@
 - **多 AI 讨论 & 1:1 任务**: 支持带主席与角色分工的多 AI 讨论；1:1 编码任务在独立 git worktree 中安全修改，确认后再合并。
 - **随时随地访问**: 支持本地 Web UI（`localhost:4747`）、Tailscale 远程访问、跨设备配对与个人 Discord 机器人。
 
-<img src="docs/screenshots/huddle.png" alt="集中看板界面" width="100%">
+<img src="docs/screenshots/zh-CN/huddle.png" alt="集中看板界面" width="100%">
 
 ## 快速开始
 
@@ -70,7 +70,7 @@ git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && 
 - **编号拆分**：按行首或空格后的 `编号/`（支持单行 `1/ 提交 3/ 跑测试`）拆分目标，不会把 `2/3` 这类分数误判为项目编号。
 - **发送前确认**：发送前预览目标会话/房间；若无活跃任务则自动新建 git worktree 任务房间，若 AI 正忙则自动入队。
 - **自动路由**：写在最前面的无编号指令由 Claude Haiku 根据对话上下文自动匹配目标并展示理由，容易混淆的名称可保存为别名（`~/.duggle/aliases.json`）。
-- **快捷合并**：不带编号输入 `"merge"`（由 Claude Haiku 自动识别），或带编号使用韩语合并关键词（如 `1/ 머지해`），可直接合并已就绪的工作树。
+- **快捷合并**：输入 `"合并吧"` 或 `"merge"`（支持带编号如 `1/ 合并吧`），可直接合并已就绪的工作树。
 - **起草模型**：可选择 **原样发送**，或选择监督模型（`Sonnet`、`Opus`、`Fable`、`Haiku`、`Codex`）结合仓库上下文润色回复。涉及提交、合并、推送、删除、部署、计费或权限变更的生成回复会始终拦截等待确认。
 
 ### 自主监督（Autonomous Manager）
@@ -92,7 +92,7 @@ git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && 
 
 ### 项目 · 对话 · 开发服务
 
-<img src="docs/screenshots/project.png" alt="项目界面" width="100%">
+<img src="docs/screenshots/zh-CN/project.png" alt="项目界面" width="100%">
 
 - **侧边栏**：等待回复、运行中、活跃会话、讨论、最近、已归档、历史记录库、回收站、运行中服务、标签、项目、语言（`自动 · 한국어 · English · 日本語 · 简体中文`）与主题（`跟随系统 · 浅色 · 深色`）。
 - **项目管理**：点击 `+` 添加目录，通过 `+ 新建对话` 快速开启会话，支持拖拽或 `Alt+↑/↓` 排序；移除项目不会删除本地文件。
@@ -138,7 +138,7 @@ duggle attach [ID]     # 重新接入已分离的会话
 
 ## 多 AI 讨论
 
-<img src="docs/screenshots/debate.png" alt="讨论界面" width="100%">
+<img src="docs/screenshots/zh-CN/debate.png" alt="讨论界面" width="100%">
 
 多个 AI 参与者轮流发言直至达成共识。讨论期间参与者对工作区仅有只读权限。
 

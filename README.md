@@ -11,7 +11,7 @@ A unified workspace to monitor, reply to, and direct coding AI agents (Claude Co
 - **Multi-AI Debates & 1:1 Tasks**: Run structured debates with a Chair and roles, or isolate 1:1 coding tasks in git worktrees before merging safely.
 - **Access Anywhere**: Local Web UI (`localhost:4747`), Tailscale remote access, cross-device pairing, and a personal Discord bot.
 
-<img src="docs/screenshots/huddle.png" alt="Huddle screen" width="100%">
+<img src="docs/screenshots/en/huddle.png" alt="Huddle screen" width="100%">
 
 ## Quick Start
 
@@ -70,7 +70,7 @@ Type numbered instructions into the bottom bar to address multiple projects at o
 - **Number routing**: Splits targets by `number/` at the start of a line or after whitespace (including inline `1/ commit 3/ run tests`). Fractions like `2/3` are never mistaken for project numbers.
 - **Safe confirmation**: Review target rooms/sessions before clicking **Send**. Messages route to the project's active session or open task room (opening a new git worktree task room if none exists, or queueing if busy).
 - **Auto-routing**: Unnumbered instructions placed at the top are routed by Claude Haiku using conversation context, with reasons shown before sending. Ambiguous project names can be saved as aliases (`~/.duggle/aliases.json`).
-- **Quick merge**: Typing `"merge"` without a project number (routed by Claude Haiku), or numbered Korean merge keywords such as `1/ 머지해`, merges a merge-ready worktree directly.
+- **Quick merge**: Typing `"merge"` or `"merge it"` (with or without a project number, e.g. `1/ merge`) merges a merge-ready worktree directly.
 - **Drafting models**: Choose **Send as written** or pick a manager model (`Sonnet`, `Opus`, `Fable`, `Haiku`, `Codex`) to draft/polish replies using repo context. Risky generated replies (commit, merge, push, delete, deploy, billing, permissions) are always held for confirmation.
 
 ### Autonomous Manager
@@ -92,7 +92,7 @@ Click **Briefing** in Huddle to have Claude Haiku summarize unread waiting repli
 
 ### Projects, Chats & Dev Servers
 
-<img src="docs/screenshots/project.png" alt="Project screen" width="100%">
+<img src="docs/screenshots/en/project.png" alt="Project screen" width="100%">
 
 - **Sidebar**: Needs Reply, Working, Open Sessions, Debates, Recent, Archived, History DB, Trash, Running Servers, Tags, Projects, Language (`Auto · ko · en · ja · zh-CN`), and Theme (`System · Light · Dark`).
 - **Projects**: Add folders with `+`, start chats per project via `+ New Chat`, and reorder with drag-and-drop or `Alt+↑/↓`. Removing a project only hides it from duggle without deleting files.
@@ -138,7 +138,7 @@ Detach with `Ctrl+]` while the background daemon keeps sessions alive (auto-exit
 
 ## Debates
 
-<img src="docs/screenshots/debate.png" alt="Debate screen" width="100%">
+<img src="docs/screenshots/en/debate.png" alt="Debate screen" width="100%">
 
 Multiple AI participants take turns discussing a topic until consensus. Debate participants have read-only access to the workspace.
 
