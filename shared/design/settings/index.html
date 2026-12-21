@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안: 설정과 첫 실행 안내</title>
+<!-- 실제 화면의 CSS를 그대로 쓴다. 아래 style에는 새로 필요한 것만 둔다 (승인되면 ui/app.css로 옮긴다) -->
+<link rel="stylesheet" href="../../../ui/app.css">
+<link rel="stylesheet" href="settings.css">
+</head>
+<body data-screen="detail" data-hq>
+<aside id="side">
+  <div class="brand"><b>duggle</b><span class="ver-btn">v0.5.0</span></div>
+  <button type="button" class="newch"><svg class="i" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg><span>새 채널</span></button>
+  <nav class="nav" id="navs" aria-label="상태별"></nav>
+  <div class="nav-h">프로젝트</div>
+  <nav class="nav" id="projs" aria-label="프로젝트별"></nav>
+  <div class="side-foot set-foot"><button type="button" class="fl" id="setBtn"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span class="tx">설정</span><span class="set-alert" id="setAlert" hidden></span></button></div>
+</aside>
+<main id="main">
+  <section id="hqView">
+    <header><button class="icon-btn" id="hqBack" aria-label="메뉴로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2>허들</h2><span id="hqSum">확인할 프로젝트 2개</span><button type="button" class="btn ghost sm">브리핑</button></header>
+    <div id="hqBody" style="grid-template-columns:1fr"><div id="hqMain"><div id="hqRows"></div></div></div>
+  </section>
+  <section id="firstView" hidden aria-labelledby="firstH"></section>
+</main>
+
+<dialog id="setDlg" aria-labelledby="setH">
+  <div class="fhead"><b id="setH">설정</b><button type="button" id="setClose">닫기</button></div>
+  <div class="set-in">
+    <div class="set-tabs" role="tablist" aria-label="설정"></div>
+    <div class="set-body" id="setBody" role="tabpanel" tabindex="-1"></div>
+  </div>
+</dialog>
+
+<div class="mock-bar" id="mockBar"><label for="scene">시안 장면</label><select id="scene"></select></div>
+<script src="mock.js"></script>
+</body>
+</html>

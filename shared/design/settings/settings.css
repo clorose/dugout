@@ -1,0 +1,107 @@
+/* 설정·첫 실행 안내에 새로 필요한 것만. 색·글꼴·버튼은 ui/app.css 것을 쓴다 */
+
+/* 왼쪽 메뉴 맨 아래: 프로젝트가 많아도 늘 보인다 */
+.set-foot { position:sticky; bottom:-12px; margin:auto -10px -12px; padding:8px 10px; background:var(--side); border-top:1px solid var(--line); }
+.set-foot .ki { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.set-alert { margin-left:auto; font:500 12px/1 var(--sans); color:var(--amber); }
+
+/* 설정 창: 칸을 바꿔도 크기가 그대로다 */
+#setDlg { width:min(780px, calc(100vw - 32px)); height:min(86dvh, 660px); max-height:none; padding:0; border:0; border-radius:14px; overflow:hidden; color:var(--text); background:var(--raise); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); }
+#setDlg[open] { display:flex; flex-direction:column; }
+#setDlg::backdrop { background:var(--backdrop); }
+.set-in { flex:1; min-height:0; display:grid; grid-template-columns:168px minmax(0,1fr); }
+.set-tabs { display:flex; flex-direction:column; gap:1px; padding:12px 10px; border-right:1px solid var(--line); background:var(--side); }
+.set-tabs button { min-height:32px; padding:0 10px; border-radius:6px; color:var(--tx-2); font:500 13px/1.3 var(--sans); text-align:left; white-space:nowrap; }
+.set-tabs button:hover { background:var(--hover); color:var(--text); }
+.set-tabs button[aria-selected="true"] { background:var(--soft); color:var(--text); font-weight:600; box-shadow:inset 0 0 0 1px var(--line); }
+.set-body { min-width:0; overflow-y:auto; padding:18px 22px 28px; outline:0; }
+.set-lead { margin:0 0 6px; font-size:13px; line-height:1.55; color:var(--tx-2); text-wrap:pretty; word-break:keep-all; }
+.set-top { display:flex; align-items:flex-start; gap:16px; } .set-top .set-lead { flex:1; } .set-top .btn { flex:none; }
+
+/* AI 하나 */
+.ai { padding:16px 0; border-bottom:1px solid var(--line); }
+.ai:last-of-type { border-bottom:0; }
+.ai-h { display:flex; align-items:center; gap:10px; min-height:30px; }
+.ai-h b { font:650 14px/1.3 var(--sans); }
+.ai-st { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:var(--muted); }
+.ai-st i { width:7px; height:7px; border-radius:50%; background:var(--muted); }
+.ai-st.yes i { background:var(--green); } .ai-st.no { color:var(--amber); } .ai-st.no i { background:var(--amber); }
+.ai-st.off i { background:transparent; box-shadow:inset 0 0 0 1.5px var(--muted); }
+.ai-h .btn { margin-left:auto; }
+.ai-b { margin-left:34px; }
+.ai-none, .ai-note { margin:4px 0 0; font-size:13px; color:var(--muted); }
+
+/* 다음에 칠 명령 */
+.cmdline { display:flex; align-items:center; gap:8px; margin-top:8px; padding:4px 4px 4px 12px; border-radius:8px; background:var(--soft); }
+.cmdline code { flex:1; min-width:0; overflow-x:auto; padding:5px 0; font:500 12.5px/1.4 var(--mono); white-space:nowrap; scrollbar-width:none; }
+.cmdline .btn { flex:none; min-width:52px; }
+
+/* 등록한 모델 */
+.mdls { margin:4px 0 0; padding:0; list-style:none; }
+.mdls li { display:flex; align-items:center; gap:10px; min-height:34px; font-size:13.5px; }
+.mdls .nm { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mdls .use { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; color:var(--muted); }
+.mdls .rm { flex:none; margin-right:-8px; height:26px; padding:0 8px; border-radius:6px; font:500 12.5px/1 var(--sans); color:var(--muted); }
+.mdls .rm:hover { background:var(--hover); color:var(--text); }
+.mdls .rm.armed { background:var(--red); color:#fff; }
+.mdls li.arm .use { color:var(--red); white-space:normal; }
+
+/* 모델 고르기 */
+.pick { margin-top:8px; border:1px solid var(--line-2); border-radius:10px; overflow:hidden; background:var(--bg); }
+.pick-q { display:flex; align-items:center; gap:10px; padding:0 12px; border-bottom:1px solid var(--line); }
+.pick-q input { flex:1; min-width:0; height:36px; border:0; outline:0; background:none; font:400 13.5px/1 var(--sans); }
+.pick-q input::placeholder { color:var(--muted); }
+.pick:focus-within { border-color:var(--accent); }
+.pick-q span { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pick-l { max-height:216px; overflow-y:auto; padding:4px; }
+.pick-l label { display:flex; align-items:center; gap:10px; min-height:32px; padding:0 8px; border-radius:6px; font-size:13.5px; cursor:pointer; content-visibility:auto; contain-intrinsic-size:auto 32px; }
+.pick-l label:hover { background:var(--hover); }
+.pick-l input { flex:none; margin:0; width:15px; height:15px; accent-color:var(--accent); }
+.pick-l .nm { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pick-l code { margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 12px/1 var(--mono); color:var(--muted); }
+.pick-add { display:block; width:100%; min-height:36px; padding:0 8px; border-radius:6px; color:var(--accent); font:600 13px/1.3 var(--sans); text-align:left; overflow-wrap:anywhere; }
+.pick-add:hover { background:var(--accent-bg); }
+
+/* 기능마다 쓸 모델 */
+.fn { display:grid; grid-template-columns:minmax(0,1fr) 232px; gap:4px 20px; align-items:center; padding:14px 0; border-bottom:1px solid var(--line); }
+.fn:last-of-type { border-bottom:0; }
+.fn label b, .set-row > b { display:block; font:600 14px/1.4 var(--sans); }
+.fn label span { display:block; margin-top:2px; font-size:12.5px; line-height:1.5; color:var(--muted); text-wrap:pretty; }
+.fn.base { margin:0 -14px 4px; padding:12px 14px; border:0; border-radius:10px; background:var(--soft); }
+.set-sel { width:100%; height:34px; padding:0 8px; border:1px solid var(--line-2); border-radius:8px; background:var(--bg); color:var(--text); font:500 13px/1 var(--sans); }
+.set-sel:hover { border-color:var(--line-3); }
+.fn-warn { grid-column:1 / -1; margin:4px 0 0; font-size:12.5px; color:var(--amber); }
+.fn-warn button { padding:0; color:var(--text); font:600 12.5px/1.4 var(--sans); text-decoration:underline; text-underline-offset:3px; }
+
+.set-row { display:grid; grid-template-columns:minmax(0,1fr) 232px; gap:20px; align-items:center; padding:14px 0; border-bottom:1px solid var(--line); }
+.set-row:last-child { border-bottom:0; }
+.set-body #archForm { padding:0; }
+
+:is(.set-tabs, .set-body, .set-foot, #firstView) :is(button, select, code):focus-visible, .pick-l input:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+
+/* 첫 실행 */
+#firstView { flex:1; min-width:0; overflow-y:auto; padding:clamp(28px, 8vh, 84px) 32px 0; }
+.first { max-width:640px; margin:0 auto; }
+.first h1 { margin:0 0 8px; font:700 24px/1.3 var(--sans); letter-spacing:-.015em; text-wrap:balance; }
+.first .set-lead { font-size:14px; }
+.first-foot { position:sticky; bottom:0; display:flex; align-items:center; justify-content:flex-end; gap:8px; padding:14px 0 22px; background:var(--bg); border-top:1px solid var(--line); }
+.first-foot span { margin-right:auto; font-size:13px; color:var(--tx-2); }
+.first-foot .btn { height:36px; padding:0 18px; font-size:14px; }
+
+@media (max-width:720px) {
+  #setDlg { width:100vw; max-width:none; height:100dvh; border-radius:0; }
+  .set-in { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); }
+  .set-tabs { flex-direction:row; padding:6px 10px; border-right:0; border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
+  .set-tabs button { flex:1 0 auto; min-height:40px; text-align:center; font-size:14px; }
+  .set-body { padding:14px 16px 28px; }
+  .ai-b { margin-left:0; } .ai-h .btn, .cmdline .btn, .set-top .btn { height:40px; padding:0 14px; }
+  .mdls li { min-height:44px; } .mdls .rm { height:40px; padding:0 12px; }
+  .pick-q input { height:44px; font-size:16px; } .pick-l { max-height:280px; } .pick-l label, .pick-add { min-height:44px; } .pick-l input { width:18px; height:18px; }
+  .fn, .set-row { grid-template-columns:1fr; gap:8px; } .fn.base { margin-inline:-8px; padding-inline:8px; } .set-sel { height:44px; font-size:16px; }
+  .set-row .theme button { height:40px; font-size:14px; }
+  #firstView { padding:24px 16px 0; } .first h1 { font-size:22px; } .first-foot .btn { height:44px; }
+}
+
+/* 시안에서만 쓰는 장면 바꾸기. 실제 화면에는 없다 */
+.mock-bar { position:fixed; right:14px; bottom:14px; z-index:20; display:flex; align-items:center; gap:8px; padding:6px 8px 6px 12px; border-radius:8px; background:var(--text); color:var(--bg); font:500 12px/1 var(--sans); }
+.mock-bar select { height:26px; border:0; border-radius:5px; background:var(--bg); color:var(--text); font:500 12px/1 var(--sans); }
