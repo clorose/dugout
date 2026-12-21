@@ -102,13 +102,13 @@ const unseenOf = d => [...needOf(d)].filter(x => x.unseen);
 // 왼쪽 "토론": 지난 토론 전부 (최근 순). 전체 방을 훑어야 해서 열어 볼 때와 처음 한 번만 받는다
 let DEBATES = { total: 0, rooms: [] };
 async function loadDebates() {
-  const r = await fetch(`/api/search?q=&mode=debate&limit=${shown}`).then(r => r.json()).catch(() => null);
+  const r = await api(`/api/search?q=&mode=debate&limit=${shown}`).then(r => r.json()).catch(() => null);
   if (r) { DEBATES = r; renderDash(); }
 }
 // 지난 대화: 저장해 둔 Claude Code 대화. 저장은 기본이 꺼져 있다 (lib/archive.mjs)
 let ARCH = { on: false, total: 0, sessions: [], projects: [] }, archProject = null, currentArch = null;
 async function loadArchive() {
-  const r = await fetch(`/api/archive?limit=${shown}${archProject ? `&project=${encodeURIComponent(archProject)}` : ''}`).then(r => r.json()).catch(() => null);
+  const r = await api(`/api/archive?limit=${shown}${archProject ? `&project=${encodeURIComponent(archProject)}` : ''}`).then(r => r.json()).catch(() => null);
   if (!r || r.sessions == null) return;
   if (archProject && !r.projects.some(p => p.name === archProject)) { archProject = null; return loadArchive(); }
   ARCH = r; if (FILTER === 'archive' || !r.total) renderDash(); else renderNav();
@@ -124,7 +124,7 @@ const archBar = () => `<div class="archbar"><div><span>${esc(ARCH.on ? tr('arch.
 // 휴지통: 삭제한 방 목록 (~/.duggle/.trash/). 30일 보관 후 자동 삭제
 let TRASH = { items: [] };
 async function loadTrash() {
-  const r = await fetch('/api/trash').then(x => x.json()).catch(() => null);
+  const r = await api('/api/trash').then(x => x.json()).catch(() => null);
   if (!r || !Array.isArray(r.items)) return;
   TRASH = r;
   if (FILTER === 'trash') renderDash(); else renderNav();

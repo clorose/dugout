@@ -51,7 +51,7 @@ $('#log').addEventListener('click', async e => {
   const act = b.dataset.doc;
   if (act === 'go') { if (lastView.noCwd) openPicker(askDoc); else askDoc(); }
   else if (act === 'open') {
-    const r = await (await fetch(`/api/rooms/${encodeURIComponent(current)}/doc?ts=${b.dataset.ts}`)).json();
+    const r = await (await api(`/api/rooms/${encodeURIComponent(current)}/doc?ts=${b.dataset.ts}`)).json();
     if (r.error) return $('#log').insertAdjacentHTML('beforeend', sys(r.error));
     $('#docName').textContent = r.name; $('#docPath').textContent = r.path; $('#docBody').innerHTML = md(r.text);
     $('#docDlg').showModal(); $('#docBody').scrollTop = 0;
@@ -81,7 +81,7 @@ async function openChangelog() {
   $('#changelogBody').innerHTML = `<div class="cl-empty">${esc(tr('cl.loading'))}</div>`;
   $('#changelogDlg').showModal();
   try {
-    const r = await (await fetch('/api/changelog')).json();
+    const r = await (await api('/api/changelog')).json();
     const cur = r.version || APP_VER;
     $('#changelogHead').textContent = cur ? `${tr('app.changelog')} · v${cur}` : tr('app.changelog');
     if (cur) { try { localStorage.setItem('dugout:seenVersion', cur); } catch {} $('#verBtn').classList.remove('new'); }

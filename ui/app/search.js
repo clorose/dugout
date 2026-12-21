@@ -3,7 +3,7 @@ let searchQ = '', searchRows = [], searchTotal = 0, searchTimer = null;
 let REPOS = []; // 마지막으로 받은 레포 이름 (찾기용)
 async function runSearch(more = false) {
   const q = searchQ;
-  const r = await (await fetch(`/api/search?q=${encodeURIComponent(q)}&offset=${more ? searchRows.length : 0}`)).json();
+  const r = await (await api(`/api/search?q=${encodeURIComponent(q)}&offset=${more ? searchRows.length : 0}`)).json();
   if (q !== searchQ) return; // 그사이 입력이 바뀜
   searchRows = more ? [...searchRows, ...r.rooms] : r.rooms; searchTotal = r.total;
   drawSearch(q);
@@ -38,7 +38,7 @@ function checkUi(v) {
   if (!$('#uiNew')) { document.body.insertAdjacentHTML('beforeend', `<div id="uiNew" role="status">${esc(tr('common.uiUpdated'))}<button type="button" class="btn sm">${esc(tr('common.reload'))}</button></div>`); $('#uiNew button').onclick = reload; }
 }
 async function refresh() {
-  DASHDATA = await (await fetch('/api/dashboard')).json();
+  DASHDATA = await (await api('/api/dashboard')).json();
   checkUi(DASHDATA.ui);
   syncAppVersion(DASHDATA.appVersion);
   renderDash();
@@ -68,7 +68,7 @@ async function look() {
   const at = current ? lastView?.history?.findLast(e => e.kind === 'ai' || e.kind === 'end')?.ts : x?.unseen ? timeOf(x) : null;
   if (!at || looked === id + at || (current && $('#chat').hidden)) return;
   looked = id + at;
-  await fetch(`/api/${current ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/seen`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ at }) }).catch(() => { looked = ''; });
+  await api(`/api/${current ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/seen`, { json: { at } }).catch(() => { looked = ''; });
   if (was) refresh();
 }
 addEventListener('focus', look); document.addEventListener('visibilitychange', look);
@@ -96,7 +96,7 @@ async function rowAct(b) {
   if (act === 'discard' && !b.classList.contains('armed')) { b.classList.add('armed'); b.lastChild.textContent = tr('act.confirmDiscard'); setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.lastChild.textContent = tr('common.discard'); } }, 4000); return; }
   box.querySelectorAll('[data-act]').forEach(x => x.disabled = true);
   b.lastChild.textContent = act === 'merge' ? (word === tr('act.merge') ? tr('act.merging') : tr('act.taking')) : tr('act.discarding'); err.textContent = '';
-  const r = await (await fetch(`/api/rooms/${encodeURIComponent(box.dataset.id)}/${act}`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
+  const r = await (await api(`/api/rooms/${encodeURIComponent(box.dataset.id)}/${act}`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
   if (r.error) {
     err.textContent = r.error;
     box.querySelectorAll('[data-act]').forEach(x => x.disabled = false);
@@ -159,7 +159,7 @@ $('#dashBody').onkeydown = e => { const r = e.target.closest('.dr'); if (r && e.
 $('#srvInfo').onclick = e => { const b = e.target.closest('[data-owner]'); if (b) openAgent(b.dataset.owner); };
 async function restoreTrashRow(b, id) {
   b.disabled = true; b.textContent = tr('trash.restoring');
-  const r = await fetch(`/api/trash/${encodeURIComponent(id)}/restore`, { method: 'POST' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api(`/api/trash/${encodeURIComponent(id)}/restore`, { method: 'POST' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   b.disabled = false;
   if (r.error) { b.textContent = tr('trash.restore'); const err = b.closest('.acts')?.querySelector('.aerr'); if (err) err.textContent = r.error; return; }
   await Promise.all([loadTrash(), refresh()]);
@@ -171,7 +171,7 @@ async function deleteTrashRow(b, id) {
     return;
   }
   b.disabled = true; b.textContent = tr('trash.deleting');
-  const r = await fetch(`/api/trash/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api(`/api/trash/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   b.disabled = false; b.classList.remove('armed');
   if (r.error) { b.innerHTML = `${ICON.trash}${esc(tr('trash.deleteForever'))}`; const err = b.closest('.acts')?.querySelector('.aerr'); if (err) err.textContent = r.error; return; }
   await loadTrash();
@@ -183,7 +183,7 @@ async function emptyTrashAll(b) {
     return;
   }
   b.disabled = true; b.textContent = tr('trash.emptying');
-  const r = await fetch('/api/trash', { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api('/api/trash', { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   b.disabled = false; b.classList.remove('armed');
   if (r.error) { b.textContent = tr('trash.emptyBtn'); return alert(r.error); }
   await loadTrash();
@@ -229,7 +229,7 @@ $('#srvSend').onclick = async () => {
   const c = currentSrv, to = $('#srvTo').value, toName = $('#srvTo').selectedOptions[0]?.textContent ?? '', err = $('#srvErr'), key = srvDraft(); let text = $('#srvIn').value.trim(); if (!c || !to || !text) return;
   if ($('#srvWith').checked && srvNow.text) text += `\n\n${tr('srv.logTail', { name: srvNow.name === '서버' ? '' : `${srvNow.name} `, dir: srvNow.dir })}\n\`\`\`\n${srvNow.text.trimEnd().split('\n').slice(-40).join('\n').slice(-4000)}\n\`\`\``;
   srvBusy = true; $('#srvSend').textContent = tr('common.sending'); syncSrv(); err.className = ''; err.textContent = '';
-  const r = await fetch(`/api/${to[0] === 's' ? 'sessions' : 'rooms'}/${encodeURIComponent(to.slice(2))}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api(`/api/${to[0] === 's' ? 'sessions' : 'rooms'}/${encodeURIComponent(to.slice(2))}/message`, { json: { text } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   srvBusy = false; $('#srvSend').textContent = tr('common.send');
   if (!r.error) delete SRV_DRAFTS[key];
   if (c !== currentSrv) return;

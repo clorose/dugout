@@ -84,7 +84,7 @@ function syncMgrGuide() {
 async function openMgrDlg() {
   if (mgrOpening || $('#mgrDlg').open) return;
   mgrOpening = true;
-  const now = await fetch('/api/manager').then(r => r.json()).then(r => r.guide ? r : null).catch(() => null);
+  const now = await api('/api/manager').then(r => r.json()).then(r => r.guide ? r : null).catch(() => null);
   mgrOpening = false; mgrGuide = now?.guide ?? null;
   $('#mgrGuide').hidden = !mgrGuide; $('#mgrGuide').open = !!mgrGuide?.outdated;
   if (mgrGuide) { $('#mgrForm').guide.maxLength = mgrGuide.max; $('#mgrForm').guide.value = mgrGuide.text; syncMgrGuide(); }
@@ -108,14 +108,14 @@ $('#mgrDlg').addEventListener('click', e => { if (e.target === $('#mgrDlg')) $('
 $('#mgrSeg').onclick = async e => {
   const b = e.target.closest('[data-mode]'); if (!b) return;
   const mode = b.dataset.mode;
-  await fetch('/api/manager', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode }) });
+  await api('/api/manager', { json: { mode } });
   asideHtml = '';
   await refresh();
 };
 $('#mgrTickBtn').onclick = async () => {
   if (mgrTicking) return;
   mgrTicking = true; renderMgr(hqRows(), DASHDATA?.jobs ?? []);
-  await fetch('/api/manager/tick', { method: 'POST' }).catch(() => {});
+  await api('/api/manager/tick', { method: 'POST' }).catch(() => {});
   mgrTicking = false; asideHtml = '';
   await refresh();
 };
@@ -138,7 +138,7 @@ $('#mgrForm').onsubmit = async e => {
     allow: [...f.querySelectorAll('input[name="allow"]:checked')].map(x => x.value),
     projects: [...f.querySelectorAll('input[name="projects"]:checked')].map(x => x.value),
   };
-  const r = await fetch('/api/manager', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api('/api/manager', { json: body }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   $('#mgrSave').disabled = false;
   if (r.error) { $('#mgrErr').textContent = r.error; return; }
   $('#mgrDlg').close();
@@ -198,13 +198,13 @@ $('#hqRows').onclick = e => {
 async function runBrief() {
   if (briefing) return;
   briefing = true; briefErr = ''; renderHq();
-  const r = await (await fetch('/api/briefing', { method: 'POST' }).catch(() => new Response('x'))).json().catch(() => ({ error: tr('common.netError') }));
+  const r = await (await api('/api/briefing', { method: 'POST' }).catch(() => new Response('x'))).json().catch(() => ({ error: tr('common.netError') }));
   briefing = false; briefErr = r.error ?? ''; await refresh();
 }
 $('#hqBrief').onclick = runBrief;
 async function jobAct(id, op, b) {
   b.disabled = true;
-  const r = await (await fetch('/api/commander', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, op }) }).catch(() => new Response('x'))).json().catch(() => ({ error: tr('common.netError') }));
+  const r = await (await api('/api/commander', { json: { id, op } }).catch(() => new Response('x'))).json().catch(() => ({ error: tr('common.netError') }));
   if (r.error) JOBERR.set(id, r.error); else JOBERR.delete(id);
   hqHtml = ''; asideHtml = ''; await refresh();
 }

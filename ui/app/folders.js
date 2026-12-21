@@ -14,11 +14,11 @@ const ICON_STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5
 const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7M6.3 7.6C4.2 9.1 3 12 3 12s4 6 9 6a8.9 8.9 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 async function loadFolders() {
-  try { const r = await (await fetch('/api/folders')).json(); if (Array.isArray(r.groups)) FOLDERS = r; } catch {}
+  try { const r = await (await api('/api/folders')).json(); if (Array.isArray(r.groups)) FOLDERS = r; } catch {}
   if (solo1() && !cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? '');
   if ($('#cwdDlg').open && !regHome) { if (!fView || (fView[0] !== '@' && !FOLDERS.groups.some(g => g.path === fView))) fView = startView(); renderPicker(); }
 }
-const savePrefs = () => fetch('/api/folders/prefs', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ favorites: FOLDERS.favorites.map(f => f.path), hidden: FOLDERS.hidden, hiddenRoots: FOLDERS.hiddenRoots }) });
+const savePrefs = () => api('/api/folders/prefs', { json: { favorites: FOLDERS.favorites.map(f => f.path), hidden: FOLDERS.hidden, hiddenRoots: FOLDERS.hiddenRoots } });
 const groupOf = p => p.split('/').slice(0, -1).join('/');
 const visibleGroups = () => regHome ? [regHome] : FOLDERS.groups.filter(g => tidy || !FOLDERS.hiddenRoots.includes(g.path));
 // 이 경로가 속한 묶음 (묶음 자신이거나 그 아래)
@@ -32,7 +32,7 @@ const ago = ts => { const m = (Date.now() - ts) / 6e4; return m < 1 ? tr('time.n
 const hlName = n => { if (!fq) return esc(n); const i = n.toLowerCase().indexOf(fq.toLowerCase()); return i < 0 ? esc(n) : esc(n.slice(0, i)) + `<mark>${esc(n.slice(i, i + fq.length))}</mark>` + esc(n.slice(i + fq.length)); };
 // [폴더 등록]: 홈부터 들어가서 프로젝트를 모아 둔 폴더를 고른다. 등록하면 그 묶음을 연다
 async function startReg() {
-  const l = await fetch('/api/folders/children?path=~').then(r => r.json()).catch(() => []);
+  const l = await api('/api/folders/children?path=~').then(r => r.json()).catch(() => []);
   regHome = { path: '~', name: tr('common.home'), folders: Array.isArray(l) ? l : [], deep: [] };
   tidy = false; fq = ''; $('#cwdQ').value = ''; fSel = ''; fView = '~'; fHome = false; CHILDREN = {}; regTitle(); renderPicker();
 }
@@ -40,7 +40,7 @@ function endReg() { regHome = null; fSel = pickFor ? '' : cwdValue; fView = star
 let pickTitle = '';
 const regTitle = () => { $('#cwdWrap .fhead b').textContent = regHome ? tr('cwd.regTitle') : pickTitle; $('#tidyBtn').hidden = !!regHome; };
 async function setRoots(body) {
-  const r = await fetch('/api/folders/roots', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api('/api/folders/roots', { json: body }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) { $('#fFoot').innerHTML = `<b class="ferr" role="alert">${esc(r.error)}</b><span class="sp"></span>${regHome ? `<button type="button" class="btn ghost" data-regend>${esc(tr('common.cancel'))}</button>` : ''}`; return; }
   FOLDERS = r;
   if (body.add) { endReg(); fView = body.add; fHome = false; } else fView = startView();
@@ -63,7 +63,7 @@ function wantDirty(list) {
   for (const f of list) if (f.git && !(f.path in DIRTY) && !dirtyQueue.includes(f.path)) dirtyQueue.push(f.path);
   while (dirtyRunning < 6 && dirtyQueue.length) {
     const p = dirtyQueue.shift(); dirtyRunning++;
-    fetch(`/api/folders/status?path=${encodeURIComponent(p)}`).then(r => r.json()).catch(() => ({})).then(r => {
+    api(`/api/folders/status?path=${encodeURIComponent(p)}`).then(r => r.json()).catch(() => ({})).then(r => {
       DIRTY[p] = r.dirty ?? null; dirtyRunning--;
       if ($('#cwdDlg').open) renderPicker(); else wantDirty([]);
     });
@@ -111,7 +111,7 @@ function renderPicker() {
       const folders = path === root.path ? root.folders : CHILDREN[path];
       const name = path === '~' ? tr('common.home') : path.split('/').pop();
       if (!folders) {
-        fetch(`/api/folders/children?path=${encodeURIComponent(path)}`).then(r => r.json()).catch(() => []).then(l => { CHILDREN[path] = Array.isArray(l) ? l : []; renderPicker(); });
+        api(`/api/folders/children?path=${encodeURIComponent(path)}`).then(r => r.json()).catch(() => []).then(l => { CHILDREN[path] = Array.isArray(l) ? l : []; renderPicker(); });
         return `<div class="fcol"><div class="fsec">${esc(name)}</div><div class="fempty">${esc(tr('common.loading'))}</div></div>`;
       }
       const vis = folders.filter(f => !FOLDERS.hidden.includes(f.path)), hid = folders.filter(f => FOLDERS.hidden.includes(f.path));
@@ -206,7 +206,7 @@ $('#newForm').onsubmit = async e => {
   const f = new FormData(e.target);
   if (mode === 'live') {
     $('#create').disabled = true; $('#create').textContent = tr('new.creatingLive');
-    const r = await (await fetch('/api/sessions', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ cli: seats[0]?.cli, cwd: cwdValue, text: f.get('text') }) })).json().catch(() => ({ error: tr('common.netError') }));
+    const r = await (await api('/api/sessions', { json: { cli: seats[0]?.cli, cwd: cwdValue, text: f.get('text') } })).json().catch(() => ({ error: tr('common.netError') }));
     renderSeats();
     if (r.error) { $('#newErr').textContent = r.error; return; }
     e.target.reset();
@@ -217,7 +217,7 @@ $('#newForm').onsubmit = async e => {
   if (mode === 'debate' && style && !ROLES) { if (f.get('text').trim()) makeRoles(); return; }
   const body = { title: f.get('title'), text: f.get('text'), mode, seats, roles: mode === 'debate' && ROLES ? ROLES.roles : [], files: mode === 'debate' && cwdValue ? ROLES?.files ?? [] : [], chair: mode === 'debate' ? chair : null, cwd: cwdValue, lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
   $('#create').disabled = true;
-  const r = await (await fetch('/api/rooms', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body) })).json();
+  const r = await (await api('/api/rooms', { json: body })).json();
   $('#create').disabled = false;
   if (r.error) { $('#newErr').textContent = r.error; return; }
   e.target.reset();

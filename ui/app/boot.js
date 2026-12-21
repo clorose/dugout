@@ -1,7 +1,7 @@
 (async () => {
   await loadI18n();
-  ADAPTERS = await (await fetch('/api/adapters')).json();
-  fetch('/api/sessions/clis').then(r => r.json()).then(r => { LIVE = r; if (!$('#newView').hidden) renderSeats(); }).catch(() => {});
+  ADAPTERS = await (await api('/api/adapters')).json();
+  api('/api/sessions/clis').then(r => r.json()).then(r => { LIVE = r; if (!$('#newView').hidden) renderSeats(); }).catch(() => {});
   showDash(); screen('list');
   await refresh();
   // 새 화면으로 새로고침했으면 보던 곳으로 돌아간다

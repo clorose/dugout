@@ -58,7 +58,7 @@ function drawTurns(who) {
 // quiet = 열어 둔 채 다시 읽을 때. 읽던 위치를 지키고, 맨 아래를 보고 있었으면 새 답을 따라간다
 async function loadAgent(id, quiet) {
   const n = ++agentLoad;
-  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}`)).json().catch(() => ({ error: tr('common.netError') }));
+  const r = await (await api(`/api/sessions/${encodeURIComponent(id)}`)).json().catch(() => ({ error: tr('common.netError') }));
   if (n !== agentLoad || currentAgent !== id) return; // 그사이 다른 것을 열었다
   const body = $('#agentBody'), who = AGENT_LABEL[r.agent] ?? r.agent ?? '';
   if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
@@ -93,7 +93,7 @@ async function olderTurns(force) {
   const h = HIST, body = $('#agentBody');
   if (!h?.key || !(h.start > 0) || histBusy || (h.err && !force) || (body.scrollTop > 600 && !force)) return;
   histBusy = true;
-  const r = await fetch(h.arch ? `/api/archive/turns?id=${encodeURIComponent(h.id)}&before=${h.start}` : `/api/sessions/${encodeURIComponent(h.id)}/history?key=${encodeURIComponent(h.key)}&before=${h.start}`).then(x => x.json()).catch(() => ({ error: true }));
+  const r = await api(h.arch ? `/api/archive/turns?id=${encodeURIComponent(h.id)}&before=${h.start}` : `/api/sessions/${encodeURIComponent(h.id)}/history?key=${encodeURIComponent(h.key)}&before=${h.start}`).then(x => x.json()).catch(() => ({ error: true }));
   histBusy = false;
   if (!HIST || HIST.id !== h.id || HIST.key !== h.key || HIST.start !== h.start || (h.arch ? currentArch : currentAgent) !== h.id) return olderTurns();
   HIST.err = !!r.error;
@@ -111,7 +111,7 @@ async function openArch(id) {
   $('#agentSub').textContent = [x?.project, x?.first_at ? new Date(x.first_at).toLocaleDateString(I18N.locale || 'ko-KR') : null, tr('arch.savedChat')].filter(Boolean).join(' · ');
   $('#agentActs').innerHTML = `<button type="button" class="btn ghost sm danger" data-archs>${esc(tr('arch.deleteChat'))}</button>`;
   body.innerHTML = '<div id="turns"><div class="dskel"></div><div class="dskel"></div></div>';
-  const r = await fetch(`/api/archive/turns?id=${encodeURIComponent(id)}`).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api(`/api/archive/turns?id=${encodeURIComponent(id)}`).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (currentArch !== id) return;
   if (r.error) { body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; return; }
   HIST = { id, arch: true, who: 'Claude', key: r.key, items: r.items, start: r.start }; drawTurns('Claude'); body.scrollTop = body.scrollHeight; syncEnd(body, $('#agentEnd')); olderTurns();
@@ -121,7 +121,7 @@ async function delArch(b, kind, id, ask) {
   if (b.disabled) return;
   if (!b.classList.contains('armed')) { const was = b.innerHTML; b.classList.add('armed'); b.textContent = ask; setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.innerHTML = was; } }, 5000); return; }
   b.disabled = true; b.textContent = tr('arch.deleting');
-  const r = await fetch('/api/archive/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, id }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api('/api/archive/delete', { json: { kind, id } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) { b.disabled = false; b.textContent = r.error; return; }
   b.classList.remove('armed');
   if (kind === 'turn') { if (HIST?.arch) { const body = $('#agentBody'), top = body.scrollTop; HIST.items = HIST.items.filter(t => t.uuid !== id); drawTurns('Claude'); body.scrollTop = top; } }
@@ -142,7 +142,7 @@ $('#archForm').onsubmit = async e => {
   e.preventDefault(); const f = e.target, pg = f.kind.value === 'postgres', url = f.db.value.trim(), b = $('#archGo');
   if (pg && !url && ARCH.kind !== 'postgres') { $('#archErr').textContent = tr('arch.dbRequired'); return f.db.focus(); }
   b.disabled = true; b.textContent = tr('arch.checking'); $('#archErr').textContent = '';
-  const r = await fetch('/api/archive', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: f.on.checked, ...(!pg ? { db: '' } : url && { db: url }) }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api('/api/archive', { json: { on: f.on.checked, ...(!pg ? { db: '' } : url && { db: url }) } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   b.disabled = false; b.textContent = tr('common.save');
   if (r.error) { $('#archErr').textContent = r.error; return; }
   f.db.value = ''; $('#archDlg').close(); await loadArchive(); setTimeout(loadArchive, 3000);
@@ -152,7 +152,7 @@ $('#agentBody').addEventListener('click', e => { if (e.target.closest('#histMore
 $('#agentBody').addEventListener('toggle', e => { const d = e.target.closest?.('details.think'); if (d) d.open ? THINK_OPEN.add(d.dataset.k) : THINK_OPEN.delete(d.dataset.k); }, true);
 $('#agentKeys').onclick = async e => {
   const b = e.target.closest('[data-key]'); if (!b || !currentAgent) return;
-  const r = await (await fetch(`/api/sessions/${encodeURIComponent(currentAgent)}/keys`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: b.dataset.key }) })).json().catch(() => ({ error: tr('common.netError') }));
+  const r = await (await api(`/api/sessions/${encodeURIComponent(currentAgent)}/keys`, { json: { key: b.dataset.key } })).json().catch(() => ({ error: tr('common.netError') }));
   $('#agentErr').textContent = r.error ?? '';
   setTimeout(() => currentAgent && loadAgent(currentAgent, true), 400);
 };
@@ -164,7 +164,7 @@ $('#agentActs').onclick = async e => {
   const id = currentAgent, busy = DASHDATA?.sessions?.find(s => s.id === id)?.status === 'working';
   if (!c.classList.contains('armed')) { c.classList.add('armed'); c.textContent = busy ? tr('agent.confirmCloseBusy') : tr('agent.confirmClose'); setTimeout(() => { if (c.isConnected && !c.disabled) { c.classList.remove('armed'); c.textContent = tr('act.closeSession'); } }, 4000); return; }
   c.disabled = true; c.textContent = tr('agent.closing');
-  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
+  const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
   if (currentAgent !== id) return refresh(); // 그사이 다른 대화를 열었으면 그 화면은 그대로 둔다
   if (r.error) { $('#agentErr').textContent = r.error; c.disabled = false; c.classList.remove('armed'); c.textContent = tr('act.closeSession'); return; }
   showDash(); screen('list'); refresh();
@@ -188,7 +188,7 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
   const act = async body => {
     const id = openId(), edit = body.op === 'edit'; if (!id) return;
     for (const b of box.querySelectorAll('button')) b.disabled = true;
-    const r = await fetch(`/api/${room ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/queue`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, op: edit || body.op === 'drop' ? 'take' : body.op }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+    const r = await api(`/api/${room ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/queue`, { json: { ...body, op: edit || body.op === 'drop' ? 'take' : body.op } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
     if (id !== openId()) { if (edit && r.text && !room) AGENT_DRAFTS[id] = [r.text, AGENT_DRAFTS[id]].filter(Boolean).join('\n'); return; }
     box.drawn = null;
     if (edit && r.text) { ta.value = [r.text, ta.value].filter(x => x.trim()).join('\n'); ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(r.text.length, r.text.length); }
@@ -218,7 +218,7 @@ const watchName = s => [s.projectName, whereOf(s).replace(` · ${tr('common.read
 const watchMenu = () => { const l = (DASHDATA?.sessions ?? []).filter(s => s.id !== currentAgent); return `<div class="pop menu wmenu"><div class="grp">${esc(tr('watch.menuHead'))}</div>${l.length ? l.map(s => `<button type="button" class="opt" data-wsub="${esc(s.id)}">${av(s.agent, AGENT_LABEL[s.agent] ?? s.agent)}<span class="tx"><b>${esc(watchName(s))}</b>${s.status === 'working' ? `<small> · ${esc(tr('status.working'))}</small>` : ''}<small class="wl">${esc(s.reply?.text ?? s.title ?? '')}</small></span></button>`).join('') : `<div class="grp">${esc(tr('watch.none'))}</div>`}</div>`; };
 async function watchAct(body) {
   const id = currentAgent; if (!id) return;
-  const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/watch`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api(`/api/sessions/${encodeURIComponent(id)}/watch`, { json: body }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (currentAgent !== id) return;
   $('#agentErr').textContent = r.error ?? ''; if (r.watches) drawWatches(r.watches);
 }
@@ -238,7 +238,7 @@ $('#agentSend').onclick = async () => {
   const id = currentAgent, ta = $('#agentIn'), b = $('#agentSend'), raw = ta.value.trim(), q = QUOTES.agent; if (!id || !raw) return;
   const text = q ? `${quoteText(q, true)}${raw}` : raw;
   ta.disabled = true; b.disabled = true; b.textContent = tr('common.sending'); $('#agentErr').textContent = '';
-  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })).json().catch(() => ({ error: tr('common.netError') }));
+  const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/message`, { json: { text } })).json().catch(() => ({ error: tr('common.netError') }));
   b.textContent = tr('common.send'); ta.disabled = false;
   if (r.error) { $('#agentErr').textContent = r.error; syncAgent(); return; }
   delete AGENT_DRAFTS[id]; ta.value = ''; setQuote(false, ''); syncAgent(); refresh(); // 답하면 일하는 중으로 간다
@@ -254,8 +254,8 @@ function open(id) {
   $('#roomActs').innerHTML = ''; renderRoomActs();
   if (es) es.close();
   lastView = null;
-  es = new EventSource(`/api/rooms/${encodeURIComponent(id)}/events`);
+  es = apiEvents(`/api/rooms/${encodeURIComponent(id)}/events`);
   es.onmessage = e => { applyView(JSON.parse(e.data)); look(); };
 }
 
-const post = (path, body) => fetch(`/api/rooms/${encodeURIComponent(current)}/${path}`, { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body ?? {}) }).then(r => r.json());
+const post = (path, body) => api(`/api/rooms/${encodeURIComponent(current)}/${path}`, { json: body ?? {} }).then(r => r.json());

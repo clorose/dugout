@@ -6,7 +6,7 @@ let seats = [], mode = 'debate', openMenu = null, chair = 'claude'; // chair = �
 // ROLES = 시작 전에 보여 주는 각자 할 일 { style, roles }. 참가자나 종류를 바꾸면 지운다
 let STYLES = { styles: [], duties: {} }, style = '', ROLES = null, planBusy = false;
 const fillRoleNames = () => { $('#roleNames').innerHTML = Object.keys(STYLES.duties).map(n => `<option value="${esc(dutyName(n))}">`).join(''); };
-fetch('/api/styles').then(r => r.json()).then(r => { STYLES = r; fillRoleNames(); if (!$('#newView').hidden) renderSeats(); }).catch(() => {});
+api('/api/styles').then(r => r.json()).then(r => { STYLES = r; fillRoleNames(); if (!$('#newView').hidden) renderSeats(); }).catch(() => {});
 function renderStyles() {
   const on = mode === 'debate';
   $('#styles').hidden = !on; $('#styles').style.display = on ? '' : 'none';
@@ -39,7 +39,7 @@ async function makeRoles(ask = '') {
   const seq = ++planSeq, prev = ask ? ROLES : null;
   planBusy = true; $('#newErr').textContent = ''; if (ROLES) ROLES.v = planSeq; renderSeats();
   const body = { text: $('#newForm').text.value, style, cwd: cwdValue, seats: seats.map((_, i) => ({ label: seatName(i) })), prev, ask };
-  const r = await fetch('/api/debate/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api('/api/debate/plan', { json: body }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
   if (seq !== planSeq) return; // 그사이 참가자나 종류를 바꿨다
   planBusy = false;
   if (r.error) $('#newErr').textContent = r.error; else ROLES = { ...r, kept: !!prev };
@@ -186,7 +186,7 @@ async function openNewFor(projectName) {
     ?? [...rooms(DASHDATA ?? {}), ...(DASHDATA?.sessions ?? [])].find(x => x.projectName === projectName && x.project)?.project
     ?? '';
   if (!p) {
-    try { p = (await fetch(`/api/projects/path?name=${encodeURIComponent(projectName)}`).then(x => x.json())).path ?? ''; } catch {}
+    try { p = (await api(`/api/projects/path?name=${encodeURIComponent(projectName)}`).then(x => x.json())).path ?? ''; } catch {}
   }
   openNew(p, 'solo');
 }

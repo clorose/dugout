@@ -2,10 +2,10 @@
 // SRV = 지금 보는 레포의 서버, 누르면 오른쪽에 열린다 (openServer)
 let SRV = { project: null, list: [] }, MORE = null; // MORE = 펼쳤을 때 레포 전체 (서버를 켤 수 있는 레포까지)
 const PAGE = 50; let shown = PAGE; // 목록에 한 번에 그리는 줄 수
-const allRepos = async () => (await (await fetch('/api/repos')).json()).repos;
+const allRepos = async () => (await (await api('/api/repos')).json()).repos;
 const byWord = s => s.owner ? tr('srv.byChat', { name: s.owner.title ?? 'Claude' }) : s.by === 'claude' ? tr('srv.byClosedClaude') : ['duggle', 'devdock'].includes(s.by) ? tr('srv.byApp', { name: s.by }) : s.by === 'terminal' ? tr('srv.byTerminal') : s.by ? tr('srv.byAgent', { name: AGENT_LABEL[s.by] ?? s.by }) : '';
 const byWho = s => s.by === 'claude' ? tr('srv.whoClosedClaude') : ['duggle', 'devdock'].includes(s.by) ? s.by : s.by === 'terminal' ? tr('src.terminal') : s.by ? AGENT_LABEL[s.by] ?? s.by : ''; // 켠 곳 이름만
-const srvApi = (project, path, body) => fetch(`/api/repos/${encodeURIComponent(project)}/servers${path}`, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+const srvApi = (project, path, body) => api(`/api/repos/${encodeURIComponent(project)}/servers${path}`, body && { json: body }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
 const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 // 켜고 끄면 id가 바뀌어서(key:… ↔ pid:…) 같은 서버인지는 key로 먼저 본다
 let currentSrv = null;
@@ -146,7 +146,7 @@ function renderNav() {
 async function moveProject(name, before) {
   const shown = navOrder(DASHDATA), rest = shown.filter(p => p !== name), i = before == null ? rest.length : rest.indexOf(before);
   DASHDATA.order = [...rest.slice(0, i), name, ...rest.slice(i)]; renderNav();
-  const r = await fetch('/api/projects/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, before, shown }) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api('/api/projects/move', { json: { name, before, shown } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
   $('#navSay').textContent = r.error ?? tr('nav.movedTo', { name, total: shown.length, pos: i + 1 });
   refresh();
 }
@@ -233,7 +233,7 @@ $('#projects').onclick = async e => {
   const np = e.target.closest('[data-newp]'); if (np) { e.stopPropagation(); return openNewFor(np.dataset.newp); }
   const b = e.target.closest('[data-p]'); if (b) pickFilter(null, b.dataset.p); };
 $('#projAddBtn').onclick = () => openPicker(async p => {
-  const r = await fetch('/api/projects/add', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cwd: p }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api('/api/projects/add', { json: { cwd: p } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) return alert(r.error);
   await refresh(); pickFilter(null, r.name);
 }, tr('nav.addProject'));

@@ -94,7 +94,7 @@ $('#cmdForm').onsubmit = async e => {
   const rows = hqRows().filter(r => r.n).map(r => ({ n: r.n, name: r.name, target: r.target, talks: (r.talks ?? []).map(t => ({ id: t.id, title: t.title, line: (t.line ?? '').slice(0, 300) })) }));
   $('#cmdGo').disabled = true; $('#cmdGo').textContent = tr('hq.splitting'); PLAN = null;
   $('#cmdPlan').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
-  const r = await (await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, rows }) })).json().catch(() => ({ error: tr('common.netError') }));
+  const r = await (await api('/api/plan', { json: { text, rows } })).json().catch(() => ({ error: tr('common.netError') }));
   $('#cmdGo').textContent = tr('hq.cmdSplit'); syncCmd();
   if (r.error) return $('#cmdPlan').innerHTML = `<div class="res"><div class="no">${esc(r.error)}</div></div>`;
   PLAN = r.items.map(it => ({ ...it, by: HOW || null })); PROJECTS = r.projects ?? []; renderPlan();
@@ -117,8 +117,8 @@ $('#cmdPlan').onclick = async e => {
     const items = PLAN.filter(it => !it.error && it.path && it.text.trim() && !noTalk(it));
     t.disabled = true; t.textContent = tr('common.sending');
     // 기억하기로 한 별칭부터 저장한다 (실패해도 지시는 보낸다)
-    for (const it of items.filter(it => it.askAlias && it.remember)) await fetch('/api/aliases', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ alias: it.said, path: it.path }) }).catch(() => {});
-    const r = await (await fetch('/api/dispatch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }) })).json().catch(() => ({ error: tr('common.netError') }));
+    for (const it of items.filter(it => it.askAlias && it.remember)) await api('/api/aliases', { json: { alias: it.said, path: it.path } }).catch(() => {});
+    const r = await (await api('/api/dispatch', { json: { items } })).json().catch(() => ({ error: tr('common.netError') }));
     PLAN = null;
     $('#cmdPlan').innerHTML = `<div class="res">${r.error ? `<div class="no">${esc(r.error)}</div>` : r.results.map(x => `<div class="${x.ok ? 'ok' : 'no'}"><b>${esc(x.name)}</b> · ${esc(x.text)}${x.id ? ` <button type="button" class="res-open" data-k="${x.kind ?? 'room'}" data-open="${esc(x.id)}" style="color:var(--link)">${esc(tr('common.open'))}</button>` : ''}</div>`).join('')}</div>`;
     if (!r.error && r.results.every(x => x.ok)) { cmdIn.value = ''; syncCmd(); cmdIn.focus(); }

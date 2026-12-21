@@ -55,7 +55,7 @@ const insertAt = (ta, t) => { const a = ta.selectionStart ?? ta.value.length, pr
 async function addImages(ta, files) {
   for (const f of files) {
     const mark = `[${tr('chat.uploadingMark')} ${Math.random().toString(36).slice(2, 6)}]`; insertAt(ta, mark);
-    const r = await fetch('/api/upload', { method: 'POST', headers: { 'content-type': f.type }, body: f }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+    const r = await api('/api/upload', { method: 'POST', headers: { 'content-type': f.type }, body: f }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
     const tag = r.path ? `[${tr('chat.imageTag')}: ${r.path}]` : '';
     ta.value = ta.value.replace(mark + ' ', tag ? `${tag} ` : '').replace(mark, tag); ta.dispatchEvent(new Event('input'));
     if (r.error) alert(r.error);
@@ -82,7 +82,7 @@ $('#send').onclick = async () => {
 let profile = null;
 // CLI별 모델 목록 (CLI 호출이 느려서 한 번만 받는다)
 const MODELS = {};
-const modelsOf = cli => MODELS[cli] ??= fetch(`/api/models/${encodeURIComponent(cli)}`).then(r => r.json()).catch(() => []);
+const modelsOf = cli => MODELS[cli] ??= api(`/api/models/${encodeURIComponent(cli)}`).then(r => r.json()).catch(() => []);
 function closeProfile() { profile?.remove(); profile = null; }
 async function showProfile(who, anchor) {
   closeProfile();
@@ -133,7 +133,7 @@ function closeCtx() { ctxMenu?.remove(); ctxMenu = null; }
 // 우클릭(폰은 길게 누르기) 메뉴: 색 태그 일곱 개(같은 색을 다시 누르면 뗀다), 저절로 보관된 것은 [보관 해제], 방은 [채널 삭제]
 const itemOf = id => DASHDATA && [...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].find(x => x.id === id);
 async function tagIt(id, color) {
-  const r = await (await fetch('/api/tag', { method: 'POST', body: JSON.stringify({ id, color }) }).catch(() => new Response('{}'))).json().catch(() => ({}));
+  const r = await (await api('/api/tag', { method: 'POST', body: JSON.stringify({ id, color }) }).catch(() => new Response('{}'))).json().catch(() => ({}));
   if (r.error) alert(r.error); refresh();
 }
 // 컨텍스트 링 게이지 & 입력칸 모델 선택 (1:1 방, 열린 세션)
@@ -193,7 +193,7 @@ async function syncAgentModel(id, r) {
 $('#agentModel').onchange = async e => {
   const sel = e.target, v = sel.value; if (!v || !currentAgent) return;
   sel.disabled = true;
-  const r = await fetch(`/api/sessions/${encodeURIComponent(currentAgent)}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: `/model ${v}` }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api(`/api/sessions/${encodeURIComponent(currentAgent)}/message`, { json: { text: `/model ${v}` } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) $('#agentErr').textContent = r.error;
   sel.disabled = false;
 };
@@ -208,7 +208,7 @@ function showCtx(ch, x, y) {
   ctxMenu = document.createElement('div');
   ctxMenu.className = 'ctx';
   ctxMenu.innerHTML = `<div class="tags" role="group" aria-label="${esc(tr('nav.tags'))}">${TAGS.map(([c]) => [c, tagWord(c)]).map(([c, w]) => `<button type="button" class="tg ${c}" data-tag="${c}" aria-pressed="${it.tag === c}" aria-label="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}" title="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}"></button>`).join('')}</div>`
-    + (soloCli ? `<div class="vars" role="group" aria-label="${esc(tr('ctx.iconColor'))}">${[0, 1, 2, 3].map(v => `<button type="button" data-avvar="${v}" aria-pressed="${curVar === v}" title="${esc(tr('ctx.iconN', { n: v + 1 }))}"><div class="av${v ? ` v${v}` : ''}" style="background:${faceOf(soloCli) ? `url(/avatars/${faceOf(soloCli)}.png) center/cover` : colorOf(soloCli)}">${faceOf(soloCli) ? '' : esc(initial(AGENT_LABEL[soloCli] ?? soloCli))}</div></button>`).join('')}</div>` : '')
+    + (soloCli ? `<div class="vars" role="group" aria-label="${esc(tr('ctx.iconColor'))}">${[0, 1, 2, 3].map(v => `<button type="button" data-avvar="${v}" aria-pressed="${curVar === v}" title="${esc(tr('ctx.iconN', { n: v + 1 }))}"><div class="av${v ? ` v${v}` : ''}" style="background:${faceOf(soloCli) ? `url(${apiUrl(`/avatars/${faceOf(soloCli)}.png`)}) center/cover` : colorOf(soloCli)}">${faceOf(soloCli) ? '' : esc(initial(AGENT_LABEL[soloCli] ?? soloCli))}</div></button>`).join('')}</div>` : '')
     + `<button type="button" data-act="pin">${esc(PINNED.has(id) ? tr('act.unpin') : tr('act.pin'))}</button>`
     + (it.archived === 'auto' ? `<button type="button" data-tag="">${esc(tr('act.unarchive'))}</button>` : '')
     + (room ? `<button type="button" class="danger" data-act="delete">${esc(tr('act.delete'))}</button>`
@@ -227,19 +227,19 @@ function showCtx(ch, x, y) {
     const title = ch.title || it.title || tr('ctx.thisChat');
     if (b.dataset.act === 'close') {
       if (!confirm(tr('ctx.confirmClose', { title }))) return;
-      const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
+      const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
       if (r.error) return alert(r.error);
       if (id === currentAgent) showDash(); else refresh();
       return;
     }
     if (b.dataset.act === 'hide') {
-      const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/hide`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: true }) })).json().catch(() => ({ error: tr('common.netError') }));
+      const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/hide`, { json: { on: true } })).json().catch(() => ({ error: tr('common.netError') }));
       if (r.error) return alert(r.error);
       if (id === currentAgent) showDash(); else refresh();
       return;
     }
     if (!confirm(tr('ctx.confirmDelete', { title }))) return;
-    const r = await (await fetch(`/api/rooms/${encodeURIComponent(id)}/delete`, { method:'POST' })).json();
+    const r = await (await api(`/api/rooms/${encodeURIComponent(id)}/delete`, { method:'POST' })).json();
     if (r.error) return alert(r.error);
     loadTrash();
     if (id === current) showDash(); else refresh();
@@ -259,7 +259,7 @@ function menuAt(x, y, items) {
 // 프로젝트 삭제: duggle에서만 뺀다 (폴더와 대화 파일은 그대로). 되살리기는 프로젝트 옆 +로 같은 폴더를 다시 추가 (lib/projects.mjs addProject)
 async function removeProj(name, on = true) {
   if (on && !confirm(tr('ctx.confirmRemoveProj', { name }))) return;
-  const r = await fetch('/api/projects/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, on }) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api('/api/projects/remove', { json: { name, on } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) return alert(r.error);
   $('#navSay').textContent = tr(on ? 'nav.projRemoved' : 'nav.projRestored', { name });
   if (on && PROJECT === name) pickFilter('hq');
@@ -272,7 +272,7 @@ function startRename(c) { renaming = c; renderNav(); const i = $(`#tagnav [data-
 async function endRename(save) {
   const i = $('#tagnav input.rn'), c = renaming; if (!c) return; renaming = null;
   if (save && i && i.value.trim() !== tagWord(c)) {
-    const r = await fetch('/api/tag-name', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ color: c, name: i.value }) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+    const r = await api('/api/tag-name', { json: { color: c, name: i.value } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
     if (r.error) alert(r.error); else DASHDATA.tagNames = { ...DASHDATA.tagNames, [c]: i.value.trim() || undefined };
   }
   renderNav(); $(`#tagnav [data-f="tag-${c}"]`)?.focus();

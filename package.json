@@ -114,6 +114,7 @@
     "locales/prompts/zh-CN/manager.md",
     "locales/zh-CN.json",
     "ui/app.css",
+    "ui/app/api.js",
     "ui/app/boot.js",
     "ui/app/core.js",
     "ui/app/create.js",

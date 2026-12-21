@@ -34,7 +34,7 @@ function applyI18n() {
 async function loadI18n(langQuery = '') {
   try {
     const q = langQuery ? `?lang=${encodeURIComponent(langQuery)}` : '';
-    const r = await fetch(`/api/i18n${q}`).then(x => x.json());
+    const r = await api(`/api/i18n${q}`).then(x => x.json());
     if (r && r.messages) { I18N.locale = r.locale; I18N.pref = r.pref; I18N.messages = r.messages; I18N.fallback = r.fallback || r.messages; }
   } catch {}
   applyI18n();
@@ -43,7 +43,7 @@ $('#langSel')?.addEventListener('change', async e => {
   const pref = e.target.value;
   try { localStorage.setItem('dugout:lang', pref); } catch {}
   try {
-    const r = await fetch('/api/i18n', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ locale: pref }) }).then(x => x.json());
+    const r = await api('/api/i18n', { json: { locale: pref } }).then(x => x.json());
     if (r && r.messages) { I18N.locale = r.locale; I18N.pref = r.pref; I18N.messages = r.messages; I18N.fallback = r.fallback || r.messages; }
   } catch {}
   applyI18n();
@@ -72,7 +72,7 @@ function togglePin(id) {
 const PIN_SVG = () => `<svg class="pin-ic" viewBox="0 0 24 24" aria-label="${esc(tr('act.pinned'))}" title="${esc(tr('act.pin'))}"><path d="M12 17v5M9 4h6l1 6 3 2v2H5v-2l3-2z"/></svg>`;
 const av = (id, label, cls = '', seed = null) => {
   const v = seed ? varOf(seed) : 0;
-  return `<div class="av ${cls}${v ? ` v${v}` : ''}" style="background:${faceOf(id) ? `url(/avatars/${faceOf(id)}.png) center/cover` : colorOf(id)}">${faceOf(id) ? '' : esc(initial(label))}${/ \d+$/.test(label ?? '') ? `<sub>${label.match(/\d+$/)[0]}</sub>` : ''}</div>`;
+  return `<div class="av ${cls}${v ? ` v${v}` : ''}" style="background:${faceOf(id) ? `url(${apiUrl(`/avatars/${faceOf(id)}.png`)}) center/cover` : colorOf(id)}">${faceOf(id) ? '' : esc(initial(label))}${/ \d+$/.test(label ?? '') ? `<sub>${label.match(/\d+$/)[0]}</sub>` : ''}</div>`;
 };
 // 맡은 일: 지금 맡은 것. 메시지 옆에는 그 말을 할 때 맡았던 것(e.role)을 보여 준다
 // 역할 이름은 서버와 기록에 한국어로 남는다 (차례·판정에 쓴다). 보여 줄 때와 입력을 받을 때만 고른 언어로 바꾼다
@@ -96,7 +96,7 @@ function dayLabel(ts) {
 }
 
 // 붙인 그림 "[이미지/Image/画像/图片: …/uploads/이름]"을 작은 그림으로 보여 준다 (lib/uploads.mjs). 누르면 크게 연다
-const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g, (_, n) => `<a class="upimg" href="/api/upload/${n}" target="_blank" rel="noopener"><img src="/api/upload/${n}" alt="${esc(tr('chat.pastedImage'))}" loading="lazy"></a>`);
+const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g, (_, n) => `<a class="upimg" href="${apiUrl(`/api/upload/${n}`)}" target="_blank" rel="noopener"><img src="${apiUrl(`/api/upload/${n}`)}" alt="${esc(tr('chat.pastedImage'))}" loading="lazy"></a>`);
 function md(s) {
   s = esc(s);
   const pres = [];
