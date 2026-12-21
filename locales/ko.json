@@ -1106,7 +1106,7 @@
   "gw.requested": "Discord 요청",
   "gw.sessionExpired": "세션 만료",
   "gw.connError": "연결 오류",
-  "cli.usage": "사용법:\n  duggle                           웹 화면 열기 (서버가 안 떠 있으면 뒤에서 켠다)\n  duggle \"메시지\" [옵션]           새 방을 만들고 메시지로 토론 시작\n  duggle --room ID [\"메시지\"]      기존 방에 이어서 말하기\n  duggle --room ID --take          토론에서 고른 파일을 원래 폴더로 옮기기 (버리려면 --discard)\n  duggle claude [인자…]            이 폴더에서 Claude를 띄우고 이 터미널에 붙이기. 웹에서 보고 답장할 수 있다 (codex, agy, opencode도 같다)\n  duggle run [--] <명령> [인자…]   다른 명령을 띄울 때 (duggle run --help)\n  duggle pair / join <코드>        다른 기기의 duggle과 짝 짓기. 그쪽 세션을 이쪽 웹에서 보고 답장한다 (duggle pair --help)\n\n새 방 옵션:\n  --with a,b         참가자 (기본 claude,codex). 모델 지정: claude:opus,codex:gpt-5.1. 같은 CLI를 여러 번 넣어도 된다 (claude:opus,claude:sonnet)\n  --solo             1:1 작업 방 (--with 에 하나만, 기본 claude). 작업 폴더의 파일을 고친다\n  --chair CLI        의장 (예: claude, claude:opus). 토론하지 않고 진행만 한다: 다음 발언자, 논점 경고, 끝낼 때와 결론. 없으면 찬반 투표로 끝낸다\n  --role ID=할 일    참가자가 맡을 일. 여러 번 쓸 수 있다 (예: --role \"claude-2=반대한다. 꼭 해야 하는지 따진다\"). 쓴 그대로 말할 차례마다 넣는다\n  --style 종류       {styles}.\n                     역할을 주제에 맞춰 정하고(Claude를 한 번 부른다) 묻지 않고 바로 시작한다. --role로 적은 참가자는 그대로 둔다\n  --files a,b        이 파일만 새 폴더에 복사해서 읽고 고치며 토론한다. 폴더도 된다. 원래 폴더는 --take 전까지 그대로다.\n                     --style만 쓰면 역할을 정하는 AI가 파일도 고른다. --style이나 --files를 쓰면 의장은 기본으로 claude다 (빼려면 --chair none)\n  --first ID         먼저 말할 참가자 ID (기본: --with 의 첫 번째. 같은 CLI 두 번째부터는 claude-2 식)\n  --max-rounds N     메시지 하나당 최대 라운드 수 (기본 6). 1라운드 = 모두가 한 번씩 말하기\n  --cwd DIR          참가자가 파일을 읽을 작업 폴더 (기본: 현재 폴더)\n  --timeout SEC      턴당 제한 시간 (기본 600)\n  --title 이름       방 이름 (기본: 첫 메시지 앞부분)\n  --lang en          토론은 영어로 하고 제안 문안만 사용자 언어로 (토큰 절약). 기본: 사용자 언어로 토론\n  --lang compact     압축 모드. 토론은 AI끼리만 읽는 압축 메모(영어)로, 제안 문안만 사용자 언어의 온전한 문장으로\n참가 가능: {adapters}\n방 폴더: {root}",
+  "cli.usage": "사용법:\n  duggle                           웹 화면 열기 (서버가 안 떠 있으면 뒤에서 켠다)\n  duggle \"메시지\" [옵션]           새 방을 만들고 메시지로 토론 시작\n  duggle --room ID [\"메시지\"]      기존 방에 이어서 말하기\n  duggle --room ID --take          토론에서 고른 파일을 원래 폴더로 옮기기 (버리려면 --discard)\n  duggle claude [인자…]            이 폴더에서 Claude를 띄우고 이 터미널에 붙이기. 웹에서 보고 답장할 수 있다 (codex, agy, opencode도 같다)\n  duggle run [--] <명령> [인자…]   다른 명령을 띄울 때 (duggle run --help)\n  duggle pair / join <코드>        다른 기기의 duggle과 짝 짓기. 그쪽 세션을 이쪽 웹에서 보고 답장한다 (duggle pair --help)\n  duggle doctor                    설치된 AI CLI와 로그인 상태 확인\n\n새 방 옵션:\n  --with a,b         참가자 (기본 claude,codex). 모델 지정: claude:opus,codex:gpt-5.1. 같은 CLI를 여러 번 넣어도 된다 (claude:opus,claude:sonnet)\n  --solo             1:1 작업 방 (--with 에 하나만, 기본 claude). 작업 폴더의 파일을 고친다\n  --chair CLI        의장 (예: claude, claude:opus). 토론하지 않고 진행만 한다: 다음 발언자, 논점 경고, 끝낼 때와 결론. 없으면 찬반 투표로 끝낸다\n  --role ID=할 일    참가자가 맡을 일. 여러 번 쓸 수 있다 (예: --role \"claude-2=반대한다. 꼭 해야 하는지 따진다\"). 쓴 그대로 말할 차례마다 넣는다\n  --style 종류       {styles}.\n                     역할을 주제에 맞춰 정하고(Claude를 한 번 부른다) 묻지 않고 바로 시작한다. --role로 적은 참가자는 그대로 둔다\n  --files a,b        이 파일만 새 폴더에 복사해서 읽고 고치며 토론한다. 폴더도 된다. 원래 폴더는 --take 전까지 그대로다.\n                     --style만 쓰면 역할을 정하는 AI가 파일도 고른다. --style이나 --files를 쓰면 의장은 기본으로 claude다 (빼려면 --chair none)\n  --first ID         먼저 말할 참가자 ID (기본: --with 의 첫 번째. 같은 CLI 두 번째부터는 claude-2 식)\n  --max-rounds N     메시지 하나당 최대 라운드 수 (기본 6). 1라운드 = 모두가 한 번씩 말하기\n  --cwd DIR          참가자가 파일을 읽을 작업 폴더 (기본: 현재 폴더)\n  --timeout SEC      턴당 제한 시간 (기본 600)\n  --title 이름       방 이름 (기본: 첫 메시지 앞부분)\n  --lang en          토론은 영어로 하고 제안 문안만 사용자 언어로 (토큰 절약). 기본: 사용자 언어로 토론\n  --lang compact     압축 모드. 토론은 AI끼리만 읽는 압축 메모(영어)로, 제안 문안만 사용자 언어의 온전한 문장으로\n참가 가능: {adapters}\n방 폴더: {root}",
   "cli.styleItem": "{name}({what})",
   "cli.takeHint": "\n가져갈 파일: {files}\n고친 파일은 {path}, 고치기 전은 {base}에 있습니다.\n원래 폴더로 옮기기: {self} --take\n버리기: {self} --discard",
   "prop.first": "제안",
@@ -1209,5 +1209,14 @@
   "mgr.signAuto": "[감독({by})의 자율 지시]",
   "cmd.signPolish": "[사용자의 말을 감독({by})이 정리함]",
   "cmd.signWrite": "[사용자가 맡긴 감독({by})의 답]",
-  "brief.mergeDraft": "머지해"
+  "brief.mergeDraft": "머지해",
+  "setup.title": "AI CLI 설치 · 로그인 상태",
+  "setup.ready": "사용 가능",
+  "setup.needLogin": "로그인 필요",
+  "setup.loginUnknown": "설치됨 (로그인 상태 확인 불가)",
+  "setup.notInstalled": "미설치",
+  "setup.installHint": "설치: {cmd}",
+  "setup.loginHint": "로그인: {cmd}",
+  "setup.summaryReady": "바로 쓸 수 있는 CLI가 {n}개 있습니다.",
+  "setup.summaryNone": "바로 쓸 수 있는 AI CLI가 없습니다. 위 명령으로 하나 이상 설치·로그인하세요."
 }

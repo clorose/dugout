@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### 추가
+- **AI CLI 설치·로그인 상태 점검 (`duggle doctor`, `GET /api/setup`)**: 설치 여부와 로그인 상태(`yes` · `no` · `unknown`), 설치·로그인 명령을 한 번에 확인하는 공통 엔진(`lib/setup.mjs`)과 터미널 명령 `duggle doctor`를 추가했습니다.
+
 ### 수정
 - 왼쪽 위 `duggle` 로고와 브라우저 탭 아이콘이 비어 보이던 문제를 고쳤습니다.
 

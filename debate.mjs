@@ -145,6 +145,7 @@ if (['claude', 'codex', 'agy', 'opencode'].includes(process.argv[2])) process.ex
 // duggle (인자 없이) = 웹 화면 열기. 서버가 없으면 뒤에서 띄운다 (lib/open-ui.mjs)
 if (process.argv.length === 2) process.exit(await (await import('./lib/open-ui.mjs')).openUi());
 if (['pair', 'join', 'peers', 'unpair'].includes(process.argv[2])) process.exit(await (await import('./lib/peer-cli.mjs')).peerCli(process.argv.slice(2)));
+if (process.argv[2] === 'doctor') process.exit(await (await import('./lib/setup.mjs')).doctorCli(process.argv.slice(3)));
 
 // ---------- 방 준비 ----------
 const o = parseArgs(process.argv.slice(2));

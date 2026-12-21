@@ -5,6 +5,19 @@ import { tt } from '../lib/i18n.mjs';
 
 export default {
   name: 'agy', label: 'Antigravity', bin: 'agy',
+  setup: {
+    install: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+    loginCmd: 'agy login',
+    statusArgs: ['login', '--status'],
+    parseLogin(code, out, err) {
+      const text = `${out}\n${err}`;
+      if (/unknown\s+flag|usage\s+of\s+agy/i.test(text)) return 'unknown';
+      if (/not\s+signed\s+in|not\s+logged\s+in|signed\s+out/i.test(text)) return 'no';
+      if (code === 0) return 'yes';
+      if (code === 1) return 'no';
+      return 'unknown';
+    },
+  },
   async models() {
     const { out } = await run(this.bin, ['models'], { timeoutMs: 60000 });
     return out.split('\n').filter(l => l.includes('\t')).map(l => { const [id, name] = l.split('\t'); return { id: id.trim(), name: name.trim() }; });

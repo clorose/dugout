@@ -80,6 +80,7 @@
     "lib/server-role.mjs",
     "lib/servers.mjs",
     "lib/sessions.mjs",
+    "lib/setup.mjs",
     "lib/tags.mjs",
     "lib/tmux.mjs",
     "lib/transcript.mjs",

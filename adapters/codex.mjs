@@ -16,6 +16,17 @@ export default {
   name: 'codex',
   label: 'Codex',
   bin: 'codex',
+  setup: {
+    install: 'npm i -g @openai/codex',
+    loginCmd: 'codex login',
+    statusArgs: ['login', 'status'],
+    parseLogin(code, out, err) {
+      const text = `${out}\n${err}`;
+      if (/not\s+logged\s+in|logged\s+out/i.test(text)) return 'no';
+      if (code === 0 && /logged\s+in/i.test(text)) return 'yes';
+      return 'unknown';
+    },
+  },
   // Codex가 받아 둔 모델 목록 중 화면에 보이는 것만
   async models() {
     try {

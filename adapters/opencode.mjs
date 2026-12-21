@@ -20,9 +20,25 @@ export async function resolveModel(spec) {
   return pick;
 }
 
-export function makeOpencode({ name, label, defaultModel }) {
+// ANSI 색상 코드를 떼고 opencode auth list 출력을 판정한다. 출력 내용(이메일·토큰 등)은 밖으로 내보내지 않는다.
+const stripAnsi = s => String(s ?? '').replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '');
+
+export function makeOpencode({ name, label, defaultModel, authMatch = null }) {
   return {
     name, label, bin: 'opencode', defaultModel,
+    setup: {
+      install: 'curl -fsSL https://opencode.ai/v2/install | bash',
+      loginCmd: 'opencode auth login',
+      statusArgs: ['auth', 'list'],
+      parseLogin(code, out, err) {
+        if (code !== 0) return 'unknown';
+        const lines = stripAnsi(out).split('\n').map(l => l.trim()).filter(Boolean);
+        if (!lines.length || lines.every(l => /no\s+credentials|0\s+credentials|not\s+logged\s+in|^none$/i.test(l))) return 'no';
+        if (authMatch) return lines.some(l => authMatch.test(l)) ? 'yes' : 'no';
+        if (lines.some(l => /\b(stored|oauth|api\s*key|env)\b/i.test(l))) return 'yes';
+        return 'unknown';
+      },
+    },
     // 기본 모델과 같은 프로바이더의 모델 (기본 모델이 없으면 전부)
     async models() {
       const { out } = await run('opencode', ['models'], { timeoutMs: 60000 });

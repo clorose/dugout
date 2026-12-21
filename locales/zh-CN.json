@@ -1106,7 +1106,7 @@
   "gw.requested": "Discord 要求",
   "gw.sessionExpired": "会话已过期",
   "gw.connError": "连接错误",
-  "cli.usage": "用法：\n  duggle                           打开网页界面（服务未运行时会在后台启动）\n  duggle \"消息\" [选项]             新建房间并以该消息开始讨论\n  duggle --room ID [\"消息\"]        在已有房间中继续对话\n  duggle --room ID --take          将讨论中选定的文件采用到原目录（丢弃请用 --discard）\n  duggle claude [参数…]            在此目录启动 Claude 并接到此终端。可在网页上查看并回复（codex、agy、opencode 同理）\n  duggle run [--] <命令> [参数…]   启动其他命令时使用 (duggle run --help)\n  duggle pair / join <配对码>      与其他设备上的 duggle 配对。可在本机网页上查看并回复对方的会话 (duggle pair --help)\n\n新房间选项：\n  --with a,b         参与者（默认 claude,codex）。指定模型：claude:opus,codex:gpt-5.1。同一个 CLI 可以写多次 (claude:opus,claude:sonnet)\n  --solo             一对一任务房间（--with 只写一个，默认 claude）。会修改工作目录中的文件\n  --chair CLI        主席（例：claude, claude:opus）。不参与讨论，只负责主持：下一位发言者、跑题警告、何时结束以及结论。没有主席时以表决结束\n  --role ID=要做的事  参与者负责的事。可多次使用（例：--role \"claude-2=提出反对，追问是否必须做\"）。每轮发言时原样加入\n  --style 方式       {styles}。\n                     根据主题确定角色（调用一次 Claude），不询问直接开始。用 --role 指定的参与者保持不变\n  --files a,b        只把这些文件复制到新目录中，边读边改地讨论。也可以是目录。在 --take 之前原目录保持不变。\n                     只用 --style 时，由确定角色的 AI 同时选择文件。使用 --style 或 --files 时主席默认为 claude（移除请用 --chair none）\n  --first ID         先发言的参与者 ID（默认：--with 中的第一个。同一 CLI 的第二个起为 claude-2 这种形式）\n  --max-rounds N     每条消息的最大轮数（默认 6）。1 轮 = 所有人各发言一次\n  --cwd DIR          参与者读取文件的工作目录（默认：当前目录）\n  --timeout SEC      每轮的时间限制（默认 600）\n  --title 名称       房间名称（默认：第一条消息的开头）\n  --lang en          用英语讨论，仅提案文本使用用户的语言（节省 token）。默认：用用户的语言讨论\n  --lang compact     压缩模式。讨论内容为仅供 AI 之间阅读的压缩笔记（英语），仅提案文本使用用户语言的完整句子\n可参与：{adapters}\n房间目录：{root}",
+  "cli.usage": "用法：\n  duggle                           打开网页界面（服务未运行时会在后台启动）\n  duggle \"消息\" [选项]             新建房间并以该消息开始讨论\n  duggle --room ID [\"消息\"]        在已有房间中继续对话\n  duggle --room ID --take          将讨论中选定的文件采用到原目录（丢弃请用 --discard）\n  duggle claude [参数…]            在此目录启动 Claude 并接到此终端。可在网页上查看并回复（codex、agy、opencode 同理）\n  duggle run [--] <命令> [参数…]   启动其他命令时使用 (duggle run --help)\n  duggle pair / join <配对码>      与其他设备上的 duggle 配对。可在本机网页上查看并回复对方的会话 (duggle pair --help)\n  duggle doctor                    检查已安装的 AI CLI 与登录状态\n\n新房间选项：\n  --with a,b         参与者（默认 claude,codex）。指定模型：claude:opus,codex:gpt-5.1。同一个 CLI 可以写多次 (claude:opus,claude:sonnet)\n  --solo             一对一任务房间（--with 只写一个，默认 claude）。会修改工作目录中的文件\n  --chair CLI        主席（例：claude, claude:opus）。不参与讨论，只负责主持：下一位发言者、跑题警告、何时结束以及结论。没有主席时以表决结束\n  --role ID=要做的事  参与者负责的事。可多次使用（例：--role \"claude-2=提出反对，追问是否必须做\"）。每轮发言时原样加入\n  --style 方式       {styles}。\n                     根据主题确定角色（调用一次 Claude），不询问直接开始。用 --role 指定的参与者保持不变\n  --files a,b        只把这些文件复制到新目录中，边读边改地讨论。也可以是目录。在 --take 之前原目录保持不变。\n                     只用 --style 时，由确定角色的 AI 同时选择文件。使用 --style 或 --files 时主席默认为 claude（移除请用 --chair none）\n  --first ID         先发言的参与者 ID（默认：--with 中的第一个。同一 CLI 的第二个起为 claude-2 这种形式）\n  --max-rounds N     每条消息的最大轮数（默认 6）。1 轮 = 所有人各发言一次\n  --cwd DIR          参与者读取文件的工作目录（默认：当前目录）\n  --timeout SEC      每轮的时间限制（默认 600）\n  --title 名称       房间名称（默认：第一条消息的开头）\n  --lang en          用英语讨论，仅提案文本使用用户的语言（节省 token）。默认：用用户的语言讨论\n  --lang compact     压缩模式。讨论内容为仅供 AI 之间阅读的压缩笔记（英语），仅提案文本使用用户语言的完整句子\n可参与：{adapters}\n房间目录：{root}",
   "cli.styleItem": "{name}（{what}）",
   "cli.takeHint": "\n要采用的文件：{files}\n修改后的文件在 {path}，修改前的在 {base}。\n采用到原目录：{self} --take\n丢弃：{self} --discard",
   "prop.first": "提案",
@@ -1209,5 +1209,14 @@
   "mgr.signAuto": "[监督({by})的自动指示]",
   "cmd.signPolish": "[监督({by})整理了用户的话]",
   "cmd.signWrite": "[监督({by})受用户委托的回复]",
-  "brief.mergeDraft": "合并吧"
+  "brief.mergeDraft": "合并吧",
+  "setup.title": "AI CLI 安装与登录状态",
+  "setup.ready": "可用",
+  "setup.needLogin": "需要登录",
+  "setup.loginUnknown": "已安装（登录状态未知）",
+  "setup.notInstalled": "未安装",
+  "setup.installHint": "安装: {cmd}",
+  "setup.loginHint": "登录: {cmd}",
+  "setup.summaryReady": "有 {n} 个 CLI 可以直接使用。",
+  "setup.summaryNone": "目前没有可直接使用的 AI CLI。请用上面的命令至少安装并登录一个。"
 }

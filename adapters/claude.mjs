@@ -15,6 +15,21 @@ export default {
   name: 'claude',
   label: 'Claude',
   bin: 'claude',
+  setup: {
+    install: 'curl -fsSL https://claude.ai/install.sh | bash',
+    loginCmd: 'claude auth login',
+    statusArgs: ['auth', 'status'],
+    parseLogin(code, out, err) {
+      try {
+        const d = JSON.parse(out);
+        if (typeof d?.loggedIn === 'boolean') return d.loggedIn ? 'yes' : 'no';
+      } catch {}
+      const text = `${out}\n${err}`;
+      if (/not\s+logged\s+in|logged\s+out/i.test(text)) return 'no';
+      if (code === 0 && /logged\s+in/i.test(text)) return 'yes';
+      return 'unknown';
+    },
+  },
   // 세션을 갈라서 이어 갈 수 있다 (토론 세션을 1:1 작업 방으로 넘길 때 원래 방의 세션은 그대로 둔다)
   canFork: true,
   // 목록을 주는 명령이 없어서 CLI가 받는 별칭을 쓴다. 별칭은 각 계열의 최신 모델로 연결되고,

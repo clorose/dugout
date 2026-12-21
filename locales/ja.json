@@ -1106,7 +1106,7 @@
   "gw.requested": "Discord からの要求",
   "gw.sessionExpired": "セッション期限切れ",
   "gw.connError": "接続エラー",
-  "cli.usage": "使い方:\n  duggle                           ウェブ画面を開く（サーバーが起動していなければバックグラウンドで起動する）\n  duggle \"メッセージ\" [オプション]   新しいルームを作り、メッセージでディベートを開始\n  duggle --room ID [\"メッセージ\"]   既存のルームで続けて話す\n  duggle --room ID --take          ディベートで選んだファイルを元のフォルダに取り込む（破棄するには --discard）\n  duggle claude [引数…]            このフォルダで Claude を起動し、このターミナルに接続する。ウェブから見て返信できる（codex、agy、opencode も同じ）\n  duggle run [--] <コマンド> [引数…]  ほかのコマンドを起動するとき (duggle run --help)\n  duggle pair / join <コード>      ほかの端末の duggle とペアリングする。相手のセッションをこちらのウェブで見て返信できる (duggle pair --help)\n\n新しいルームのオプション:\n  --with a,b         参加者（既定 claude,codex）。モデル指定: claude:opus,codex:gpt-5.1。同じ CLI を複数回入れてもよい (claude:opus,claude:sonnet)\n  --solo             1対1の作業ルーム（--with には1つだけ、既定 claude）。作業フォルダのファイルを変更する\n  --chair CLI        議長（例: claude, claude:opus）。ディベートには加わらず進行のみ: 次の発言者、論点の警告、終了の判断と結論。いなければ賛否の投票で終了する\n  --role ID=やること  参加者が担当すること。複数回使える（例: --role \"claude-2=反対する。本当に必要かを問う\"）。書いたまま毎回の番に入れる\n  --style 種類       {styles}。\n                     役割をテーマに合わせて決め（Claude を1回呼ぶ）、確認せずにすぐ始める。--role で指定した参加者はそのまま\n  --files a,b        このファイルだけを新しいフォルダにコピーし、読んで変更しながらディベートする。フォルダも可。元のフォルダは --take までそのまま。\n                     --style だけなら、役割を決める AI がファイルも選ぶ。--style か --files を使うと議長は既定で claude（外すには --chair none）\n  --first ID         先に話す参加者の ID（既定: --with の最初。同じ CLI の2番目以降は claude-2 の形式）\n  --max-rounds N     メッセージ1件あたりの最大ラウンド数（既定 6）。1ラウンド = 全員が1回ずつ話す\n  --cwd DIR          参加者がファイルを読む作業フォルダ（既定: 現在のフォルダ）\n  --timeout SEC      1ターンの制限時間（既定 600）\n  --title 名前       ルーム名（既定: 最初のメッセージの冒頭）\n  --lang en          ディベートは英語で行い、提案文だけユーザーの言語で（トークン節約）。既定: ユーザーの言語でディベート\n  --lang compact     圧縮モード。ディベートは AI 同士だけが読む圧縮メモ（英語）で、提案文だけユーザーの言語の完全な文で\n参加可能: {adapters}\nルームフォルダ: {root}",
+  "cli.usage": "使い方:\n  duggle                           ウェブ画面を開く（サーバーが起動していなければバックグラウンドで起動する）\n  duggle \"メッセージ\" [オプション]   新しいルームを作り、メッセージでディベートを開始\n  duggle --room ID [\"メッセージ\"]   既存のルームで続けて話す\n  duggle --room ID --take          ディベートで選んだファイルを元のフォルダに取り込む（破棄するには --discard）\n  duggle claude [引数…]            このフォルダで Claude を起動し、このターミナルに接続する。ウェブから見て返信できる（codex、agy、opencode も同じ）\n  duggle run [--] <コマンド> [引数…]  ほかのコマンドを起動するとき (duggle run --help)\n  duggle pair / join <コード>      ほかの端末の duggle とペアリングする。相手のセッションをこちらのウェブで見て返信できる (duggle pair --help)\n  duggle doctor                    インストール済みの AI CLI とログイン状況を確認\n\n新しいルームのオプション:\n  --with a,b         参加者（既定 claude,codex）。モデル指定: claude:opus,codex:gpt-5.1。同じ CLI を複数回入れてもよい (claude:opus,claude:sonnet)\n  --solo             1対1の作業ルーム（--with には1つだけ、既定 claude）。作業フォルダのファイルを変更する\n  --chair CLI        議長（例: claude, claude:opus）。ディベートには加わらず進行のみ: 次の発言者、論点の警告、終了の判断と結論。いなければ賛否の投票で終了する\n  --role ID=やること  参加者が担当すること。複数回使える（例: --role \"claude-2=反対する。本当に必要かを問う\"）。書いたまま毎回の番に入れる\n  --style 種類       {styles}。\n                     役割をテーマに合わせて決め（Claude を1回呼ぶ）、確認せずにすぐ始める。--role で指定した参加者はそのまま\n  --files a,b        このファイルだけを新しいフォルダにコピーし、読んで変更しながらディベートする。フォルダも可。元のフォルダは --take までそのまま。\n                     --style だけなら、役割を決める AI がファイルも選ぶ。--style か --files を使うと議長は既定で claude（外すには --chair none）\n  --first ID         先に話す参加者の ID（既定: --with の最初。同じ CLI の2番目以降は claude-2 の形式）\n  --max-rounds N     メッセージ1件あたりの最大ラウンド数（既定 6）。1ラウンド = 全員が1回ずつ話す\n  --cwd DIR          参加者がファイルを読む作業フォルダ（既定: 現在のフォルダ）\n  --timeout SEC      1ターンの制限時間（既定 600）\n  --title 名前       ルーム名（既定: 最初のメッセージの冒頭）\n  --lang en          ディベートは英語で行い、提案文だけユーザーの言語で（トークン節約）。既定: ユーザーの言語でディベート\n  --lang compact     圧縮モード。ディベートは AI 同士だけが読む圧縮メモ（英語）で、提案文だけユーザーの言語の完全な文で\n参加可能: {adapters}\nルームフォルダ: {root}",
   "cli.styleItem": "{name}（{what}）",
   "cli.takeHint": "\n取り込むファイル: {files}\n変更後のファイルは {path}、変更前は {base} にあります。\n元のフォルダに取り込む: {self} --take\n破棄: {self} --discard",
   "prop.first": "提案",
@@ -1209,5 +1209,14 @@
   "mgr.signAuto": "[監督({by})の自動指示]",
   "cmd.signPolish": "[ユーザーの言葉を監督({by})が整理]",
   "cmd.signWrite": "[ユーザーに任された監督({by})の返答]",
-  "brief.mergeDraft": "マージして"
+  "brief.mergeDraft": "マージして",
+  "setup.title": "AI CLI のインストール・ログイン状況",
+  "setup.ready": "利用可能",
+  "setup.needLogin": "ログインが必要",
+  "setup.loginUnknown": "インストール済み（ログイン状態不明）",
+  "setup.notInstalled": "未インストール",
+  "setup.installHint": "インストール: {cmd}",
+  "setup.loginHint": "ログイン: {cmd}",
+  "setup.summaryReady": "すぐに使える CLI が {n} 個あります。",
+  "setup.summaryNone": "すぐに使える AI CLI がありません。上のコマンドで1つ以上インストール・ログインしてください。"
 }
