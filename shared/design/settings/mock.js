@@ -2,12 +2,15 @@
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const m = (id, name = id) => ({ id, name });
 const effort = (id, name) => ['low', 'medium', 'high'].map(e => m(`${id}-${e}`, `${name} (${e[0].toUpperCase() + e.slice(1)})`));
+// 설치 방법은 회사가 실제로 내놓은 것만 넣는다 (2026-12-21 확인). GLM은 OpenCode로 돌아서 설치가 같다.
+// 맨 앞이 추천: brew나 npm이 없어도 되는 방법
+const OPENCODE = { curl: 'curl -fsSL https://opencode.ai/v2/install | bash', brew: 'brew install anomalyco/tap/opencode-v2', npm: 'npm i -g @opencode/cli@latest' };
 const CLI = {
-  claude: { label: 'Claude', install: 'curl -fsSL https://claude.ai/install.sh | bash', loginCmd: 'claude auth login', models: [m('haiku', 'Claude Haiku'), m('sonnet', 'Claude Sonnet'), m('opus', 'Claude Opus'), m('fable', 'Claude Fable')] },
-  codex: { label: 'Codex', install: 'npm i -g @openai/codex', loginCmd: 'codex login', models: [m('gpt-6.3-astra', 'GPT-6.3-Astra'), m('gpt-6.2-sol', 'GPT-6.2-Sol'), m('gpt-6.1-terra', 'GPT-6.1 Terra'), m('gpt-6-luna', 'GPT-6-Luna')] },
-  agy: { label: 'Antigravity', install: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', loginCmd: 'agy login', models: [...effort('gemini-helium', 'Gemini Helium'), ...effort('gemini-4-hydrogen', 'Gemini Hydrogen'), ...effort('gemini-4-neon', 'Gemini Neon'), ...effort('gemini-4-carbon', 'Gemini Carbon')] },
-  glm: { label: 'GLM', install: 'curl -fsSL https://opencode.ai/v2/install | bash', loginCmd: 'opencode auth login', models: [m('zai-coding-plan/glm-5.4', 'GLM-5.4'), m('zai-coding-plan/glm-5.3', 'GLM-5.3'), m('zai-coding-plan/glm-5.3-flash', 'GLM-5.3-Flash')], note: 'GLM은 OpenCode에서 Z.AI Coding Plan으로 로그인해 씁니다.' },
-  opencode: { label: 'OpenCode', install: 'curl -fsSL https://opencode.ai/v2/install | bash', loginCmd: 'opencode auth login', models: [m('opencode/big-pickle'), m('opencode/iceman-free'), m('opencode/flint-v1.1-free')] },
+  claude: { label: 'Claude', install: { curl: 'curl -fsSL https://claude.ai/install.sh | bash', brew: 'brew install --cask claude-code', npm: 'npm install -g @anthropic-ai/claude-code@latest' }, loginCmd: 'claude auth login', models: [m('haiku', 'Claude Haiku'), m('sonnet', 'Claude Sonnet'), m('opus', 'Claude Opus'), m('fable', 'Claude Fable')] },
+  codex: { label: 'Codex', install: { curl: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', brew: 'brew install --cask codex', npm: 'npm install -g @openai/codex' }, loginCmd: 'codex login', models: [m('gpt-6.3-astra', 'GPT-6.3-Astra'), m('gpt-6.2-sol', 'GPT-6.2-Sol'), m('gpt-6.1-terra', 'GPT-6.1 Terra'), m('gpt-6-luna', 'GPT-6-Luna')] },
+  agy: { label: 'Antigravity', install: { curl: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', brew: 'brew install --cask antigravity-cli' }, loginCmd: 'agy login', models: [...effort('gemini-helium', 'Gemini Helium'), ...effort('gemini-4-hydrogen', 'Gemini Hydrogen'), ...effort('gemini-4-neon', 'Gemini Neon'), ...effort('gemini-4-carbon', 'Gemini Carbon')] },
+  glm: { label: 'GLM', install: OPENCODE, loginCmd: 'opencode auth login', models: [m('zai-coding-plan/glm-5.4', 'GLM-5.4'), m('zai-coding-plan/glm-5.3', 'GLM-5.3'), m('zai-coding-plan/glm-5.3-flash', 'GLM-5.3-Flash')], note: 'GLM은 OpenCode에서 Z.AI Coding Plan으로 로그인해 씁니다.' },
+  opencode: { label: 'OpenCode', install: OPENCODE, loginCmd: 'opencode auth login', models: [m('opencode/big-pickle'), m('opencode/iceman-free'), m('opencode/flint-v1.1-free')] },
 };
 const FN = [
   ['briefing', '브리핑', '안 읽은 답을 한 줄로 요약하고 답장 초안을 씁니다.'],
@@ -26,7 +29,7 @@ const SCENES = {
 const MANY = Array.from({ length: 1200 }, (_, i) => m(`provider-${String(i % 24 + 1).padStart(2, '0')}/model-${String(i + 1).padStart(4, '0')}`));
 const TABS = [['models', '내 모델'], ['fns', '기능별 모델'], ['look', '화면'], ['arch', '대화 저장']];
 
-let scene, st, mine, base, fns, tab = 'models', open = new Set(), q = {}, arm = null, first = false;
+let scene, st, mine, base, fns, tab = 'models', open = new Set(), q = {}, how = {}, arm = null, first = false;
 const modelsOf = c => scene === 'many' && c === 'opencode' ? MANY : CLI[c].models;
 const split = k => { const i = k.indexOf(':'); return [k.slice(0, i), k.slice(i + 1)]; };
 const nameOf = k => { const [c, id] = split(k); return modelsOf(c).find(x => x.id === id)?.name ?? id; };
@@ -39,6 +42,8 @@ const STATE = { yes: ['yes', '연결됨'], no: ['no', '로그인 필요'], unkno
 function add(k) { if (!mine.includes(k)) mine.push(k); base ??= k; }
 function drop(k) { mine = mine.filter(x => x !== k); for (const f in fns) if (fns[f] === k) delete fns[f]; if (base === k) base = mine[0] ?? null; }
 const command = cmd => `<div class="cmdline"><code tabindex="0">${esc(cmd)}</code><button type="button" class="btn ghost sm" data-copy="${esc(cmd)}">복사</button></div>`;
+const howOf = c => how[c] ?? Object.keys(CLI[c].install)[0];
+const ways = c => `<div class="seg how" role="group" aria-label="${CLI[c].label} 설치 방법">${Object.keys(CLI[c].install).map((w, i) => `<button type="button" data-how="${c}:${w}" class="${w === howOf(c) ? 'on' : ''}" aria-pressed="${w === howOf(c)}">${w}${i ? '' : '<small><i aria-hidden="true">★</i> 추천</small>'}</button>`).join('')}</div>`;
 function picks(c) {
   const all = modelsOf(c), s = (q[c] ?? '').trim(), l = s ? all.filter(x => `${x.name} ${x.id}`.toLowerCase().includes(s.toLowerCase())) : all;
   return { n: s ? `${l.length.toLocaleString()} / ${all.length.toLocaleString()}개` : `${all.length.toLocaleString()}개`,
@@ -48,8 +53,8 @@ function picks(c) {
 function ai(c) {
   const [cls, word] = STATE[st[c]], reg = mine.filter(k => split(k)[0] === c), isOpen = open.has(c), p = isOpen && usable(c) && picks(c);
   const list = reg.map(k => { const u = usedBy(k), a = arm === k; return `<li class="${a ? 'arm' : ''}"><span class="nm">${esc(nameOf(k))}</span><span class="use">${a ? esc(afterDrop(k)) : esc(u.join(', '))}</span><button type="button" class="rm${a ? ' armed' : ''}" data-rm="${esc(k)}" aria-label="${esc(nameOf(k))} 빼기">${a ? '한 번 더 눌러 빼기' : '빼기'}</button></li>`; }).join('');
-  return `<section class="ai" data-c="${c}"><div class="ai-h">${face(c)}<b>${CLI[c].label}</b><span class="ai-st ${cls}"><i></i>${word}</span>${usable(c) ? `<button type="button" class="btn ghost sm" data-pick="${c}" aria-expanded="${isOpen}">${isOpen ? '접기' : '모델 추가'}</button>` : ''}</div><div class="ai-b">`
-    + (CLI[c].note && st[c] !== on ? `<p class="ai-note">${CLI[c].note}</p>` : '') + (st[c] === gone ? command(CLI[c].install) : st[c] === on ? '' : command(CLI[c].loginCmd))
+  return `<section class="ai" data-c="${c}"><div class="ai-h">${face(c)}<b>${CLI[c].label}</b><span class="ai-st ${cls}"><i></i>${word}</span>${usable(c) ? `<button type="button" class="btn ghost sm" data-pick="${c}" aria-expanded="${isOpen}">${isOpen ? '접기' : '모델 추가'}</button>` : ''}${st[c] === gone ? ways(c) : ''}</div><div class="ai-b">`
+    + (CLI[c].note && st[c] !== on ? `<p class="ai-note">${CLI[c].note}</p>` : '') + (st[c] === gone ? command(CLI[c].install[howOf(c)]) : st[c] === on ? '' : command(CLI[c].loginCmd))
     + (list && !(first && isOpen) ? `<ul class="mdls">${list}</ul>` : usable(c) && !isOpen ? '<p class="ai-none">등록한 모델이 없습니다.</p>' : '')
     + (p ? `<div class="pick"><div class="pick-q"><input type="search" data-q="${c}" value="${esc(q[c])}" placeholder="모델 검색 또는 이름 직접 입력" aria-label="${CLI[c].label} 모델 검색" autocomplete="off" spellcheck="false"><span data-n>${p.n}</span></div><div class="pick-l">${p.html}</div></div>` : '')
     + '</div></section>';
@@ -97,6 +102,7 @@ document.addEventListener('click', e => {
   if (d.rm) { if (usedBy(d.rm).length && arm !== d.rm) arm = d.rm; else { drop(d.rm); arm = null; } return render(); }
   arm = null;
   if (d.tab) { tab = d.tab; render(); $('#setBody').scrollTop = 0; $(`.set-tabs [data-tab="${tab}"]`).focus(); }
+  else if (d.how) { const [c, w] = split(d.how); how[c] = w; render(); (first ? $('#firstView') : $('#setBody')).querySelector(`[data-how="${d.how}"]`).focus(); }
   else if (d.pick) { open.has(d.pick) ? open.delete(d.pick) : open.add(d.pick); q[d.pick] = ''; render(); (first ? $('#firstView') : $('#setBody')).querySelector(`[data-q="${d.pick}"]`)?.focus(); }
   else if (d.add) { add(d.add); const [c] = split(d.add); q[c] = ''; open.delete(c); render(); }
   else if (d.copy) { navigator.clipboard?.writeText(d.copy).catch(() => {}); b.textContent = '복사됨'; setTimeout(() => { b.textContent = '복사'; }, 1400); }
