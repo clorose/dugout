@@ -164,11 +164,11 @@ test('없는 기록 파일은 빈 쪽이다', () => {
 });
 
 // ---------- codexUsageOf ----------
-// [L1·EP] CHANGELOG 0.2.0: Codex 기록에서 토큰/컨텍스트를 읽는다. 출력 = 출력 + 추론, 컨텍스트 = 마지막 턴의 입력
 test('codexUsageOf: 기록에 적힌 컨텍스트 크기를 준다', () => {
-  const f = writeRollout('rollout-usage-window.jsonl', [meta(proj), event('token_count', 2, { info: { total_token_usage: { input_tokens: 10, output_tokens: 5 }, last_token_usage: { input_tokens: 10 }, model_context_window: 475000 } })]);
+  const f = writeRollout('rollout-usage-window.jsonl', [meta(project('usage-window')), event('token_count', 2, { info: { total_token_usage: { input_tokens: 10, output_tokens: 5 }, last_token_usage: { input_tokens: 10 }, model_context_window: 475000 } })]);
   assert.equal(codexUsageOf(f).window, 475000);
 });
+// [L1·EP] CHANGELOG 0.2.0: Codex 기록에서 토큰/컨텍스트를 읽는다. 출력 = 출력 + 추론, 컨텍스트 = 마지막 턴의 입력
 test('누적 토큰과 마지막 컨텍스트, 모델을 읽는다', () => {
   const f = writeRollout('rollout-usage.jsonl', finished(project('usage')));
   assert.deepEqual(codexUsageOf(f), { input: 12000, cached: 8000, output: 500, context: 5500, model: 'gpt-5.4' });
