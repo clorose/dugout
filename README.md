@@ -69,7 +69,7 @@ Type numbered instructions into the bottom bar to address multiple projects at o
 - **Number routing**: Splits targets by `number/` at the start of a line or after whitespace (including inline `1/ commit 3/ run tests`). Fractions like `2/3` are never mistaken for project numbers.
 - **Safe confirmation**: Review target rooms/sessions before clicking **Send**. Messages route to the project's active session or open task room (opening a new git worktree task room if none exists, or queueing if busy).
 - **Auto-routing**: Unnumbered instructions placed at the top are routed by Claude Haiku using conversation context, with reasons shown before sending. Ambiguous project names can be saved as aliases (`~/.duggle/aliases.json`).
-- **Quick merge**: Typing `"merge"` merges a merge-ready worktree directly.
+- **Quick merge**: Typing `"merge"` without a project number (routed by Claude Haiku), or numbered Korean merge keywords such as `1/ 머지해`, merges a merge-ready worktree directly.
 - **Drafting models**: Choose **Send as written** or pick a manager model (`Sonnet`, `Opus`, `Fable`, `Haiku`, `Codex`) to draft/polish replies using repo context. Risky generated replies (commit, merge, push, delete, deploy, billing, permissions) are always held for confirmation.
 
 ### Autonomous Manager
@@ -152,8 +152,8 @@ duggle --room <ID> "What about cache invalidation?"
 
 - **Chair Mode (web default)**: A dedicated Chair picks the next speaker, warns on off-topic loops, decides when to conclude, and summarizes agreements, rationale, disagreements, and next owner.
 - **Vote Mode**: Without a Chair, participants append `{"proposal": "...", "vote": "..."}` until unanimous agreement.
-- **Styles & Roles**: `Debate`, `Red Team` (1 defender vs blind attackers), `Code Review` (1 defender vs blind reviewers), and `Ideas` (diverge then converge). Optional copied-file workspace lets AIs propose edits safely until you click **Take**.
-- **Conclusion → Doc → Task**: Click **Document** to write `docs/debate/<date>-<title>.md`, then **Work from this doc** to open a 1:1 worktree task room.
+- **Styles & Roles**: `Plain Debate`, `Debate with roles`, `Red Team` (1 defender vs blind attackers), `Code Review` (1 defender vs blind reviewers), and `Ideas` (diverge then converge). Optional copied-file workspace lets AIs propose edits safely until you click **Take Files**.
+- **Conclusion → Doc → Task**: Click **Write up** to write `docs/debate/<date>-<title>.md`, then **Work from this doc** to open a 1:1 worktree task room.
 
 ## 1:1 Tasks
 
@@ -163,7 +163,7 @@ Work with a single AI directly on your repository (`New Channel → 1:1 Task` or
 
 ## History DB (Optional)
 
-Off by default. Turn on **Save History** in the sidebar to archive Claude Code user prompts and AI replies into `~/.duggle/archive.db` (SQLite, **Node 24+**) or PostgreSQL (`pnpm add pg`) every minute so old conversations survive Claude's retention cleanup.
+Off by default. Turn on **Enable Archive** in the sidebar (`History DB`) to archive Claude Code user prompts and AI replies into `~/.duggle/archive.db` (SQLite, **Node 24+**) or PostgreSQL (`pnpm add pg`) every minute so old conversations survive Claude's retention cleanup.
 
 ## Use from Other Devices
 
