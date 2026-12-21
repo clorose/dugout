@@ -108,3 +108,10 @@ test('언어팩 키 일치: en·ja·zh-CN은 ko.json과 키와 자리표시자({
     assert.equal(Object.keys(loaded).length, koKeys.length);
   }
 });
+
+test('번역 파일에 같은 키가 두 번 없다 (뒤의 것이 앞의 것을 조용히 덮어쓴다)', () => {
+  for (const { code: l } of SUPPORTED_LOCALES) {
+    const keys = [...readFileSync(join(LOCALES_DIR, `${l}.json`), 'utf8').matchAll(/^\s*"([^"]+)":/gm)].map(m => m[1]);
+    assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), [], l);
+  }
+});

@@ -360,3 +360,22 @@ test('토론 중인 방: 요청은 쌓아만 두고 상태와 기록을 건드�
   assert.equal(pending(dir).length, 1);
   assert.equal(readFileSync(join(dir, 'room.lock'), 'utf8'), String(runner.pid));
 });
+
+// ---------- 권한 ----------
+test('권한: 1:1 작업에서 그 AI가 받는 값만 바뀌고, 다른 AI로 바꾸면 기본값으로 돌아간다', () => {
+  const dir = room({ mode: 'solo', with: 'claude' });
+  put(dir, 'a.json', { op: 'perm', who: 'claude', perm: 'full' });
+  const { st, added } = apply(dir);
+  assert.equal(st.members[0].perm, 'full');
+  assert.deepEqual(notes(added), [{ kind: 'system', event: 'perm', who: 'claude', text: 'Claude 권한 변경: 편집 허용 → 전체 액세스' }]);
+  R.saveState(dir, st);
+  put(dir, 'b.json', { op: 'swap', who: 'claude', cli: 'codex' });
+  assert.equal(apply(dir).st.members[0].perm, undefined);
+});
+test('권한: 토론 방, 모르는 값, 그 AI에 없는 값, 지금과 같은 값은 그대로 둔다', () => {
+  for (const [opt, c] of [[{}, { who: 'claude', perm: 'full' }], [{ mode: 'solo', with: 'claude' }, { who: 'claude', perm: 'root' }], [{ mode: 'solo', with: 'claude' }, { who: 'claude', perm: 'edit' }], [{ mode: 'solo', with: 'opencode' }, { who: 'opencode', perm: 'edit' }], [{ mode: 'solo', with: 'opencode' }, { who: 'opencode', perm: 'full' }], [{ mode: 'solo', with: 'claude' }, { who: 'codex', perm: 'full' }]]) {
+    const dir = room(opt); put(dir, 'a.json', { op: 'perm', ...c });
+    const { st, added } = apply(dir);
+    assert.deepEqual([st.members[0].perm, added], [undefined, []], JSON.stringify(c));
+  }
+});

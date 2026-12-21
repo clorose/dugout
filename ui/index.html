@@ -122,7 +122,7 @@
       <div class="composer">
         <div class="qbar" id="agentQuote" hidden></div>
         <textarea id="agentIn" rows="2" placeholder="답장 · Enter로 보내기" data-i18n-placeholder="common.replyPlaceholder"></textarea>
-        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 보기" title="크게 보기" data-i18n-title="common.expand" data-i18n-aria="common.expand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><button type="button" id="agentModel" class="mp-btn" aria-haspopup="dialog" aria-expanded="false" hidden></button><span id="agentCtx" class="ctx-ring" hidden></span><span class="hint" id="agentHint"></span><span class="keys" id="agentKeys" hidden><button type="button" class="btn ghost sm" data-key="Up" aria-label="위" data-i18n-aria="keys.up">↑</button><button type="button" class="btn ghost sm" data-key="Down" aria-label="아래" data-i18n-aria="keys.down">↓</button><button type="button" class="btn ghost sm" data-key="Enter">Enter</button><button type="button" class="btn ghost sm" data-key="Escape">Esc</button></span><button type="button" class="btn sm" id="agentSend" data-i18n="common.send" disabled>보내기</button></div>
+        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 보기" title="크게 보기" data-i18n-title="common.expand" data-i18n-aria="common.expand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><button type="button" id="agentPerm" class="perm-btn" aria-haspopup="menu" aria-expanded="false" hidden></button><span class="bighint"></span><button type="button" id="agentModel" class="mp-btn" aria-haspopup="dialog" aria-expanded="false" hidden></button><span id="agentCtx" class="ctx-ring" hidden></span><span class="hint" id="agentHint"></span><span class="keys" id="agentKeys" hidden><button type="button" class="btn ghost sm" data-key="Up" aria-label="위" data-i18n-aria="keys.up">↑</button><button type="button" class="btn ghost sm" data-key="Down" aria-label="아래" data-i18n-aria="keys.down">↓</button><button type="button" class="btn ghost sm" data-key="Enter">Enter</button><button type="button" class="btn ghost sm" data-key="Escape">Esc</button></span><button type="button" class="btn sm" id="agentSend" data-i18n="common.send" disabled>보내기</button></div>
       </div>
       <div id="agentErr" role="alert"></div>
     </footer>
@@ -200,7 +200,7 @@
       <div class="composer">
         <div class="qbar" id="roomQuote" hidden></div>
         <textarea id="input" rows="1" placeholder="메시지 보내기" data-i18n-placeholder="chat.inputPlaceholder" disabled></textarea>
-        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 보기" title="크게 보기" data-i18n-title="common.expand" data-i18n-aria="common.expand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><span class="bighint"></span><button type="button" id="roomModel" class="mp-btn" aria-haspopup="dialog" aria-expanded="false" hidden></button><span id="roomCtx" class="ctx-ring" hidden></span><button id="send" disabled aria-label="보내기" data-i18n-aria="common.send"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div>
+        <div class="bar"><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 보기" title="크게 보기" data-i18n-title="common.expand" data-i18n-aria="common.expand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><button type="button" id="roomPerm" class="perm-btn" aria-haspopup="menu" aria-expanded="false" hidden></button><span class="bighint"></span><button type="button" id="roomModel" class="mp-btn" aria-haspopup="dialog" aria-expanded="false" hidden></button><span id="roomCtx" class="ctx-ring" hidden></span><button id="send" disabled aria-label="보내기" data-i18n-aria="common.send"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div>
       </div>
       <div id="typing"></div>
     </footer>
@@ -329,6 +329,7 @@
 <script src="/app/servers.js"></script>
 <script src="/app/settings.js"></script>
 <script src="/app/picker.js"></script>
+<script src="/app/perm.js"></script>
 <script src="/app/hq.js"></script>
 <script src="/app/dispatch.js"></script>
 <script src="/app/search.js"></script>

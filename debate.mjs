@@ -122,7 +122,7 @@ function soloBriefing(me) {
 사용자는 웹 메신저로 대화하고 있어서 당신의 터미널 출력은 볼 수 없습니다. 답장만 보입니다.
 
 규칙:
-- 사용자의 요청대로 파일을 읽고 고치세요. 요청이 모호하거나 되돌리기 어려운 변경이면 먼저 물어보세요.
+${me.perm === 'read' ? '- 지금 권한은 "읽기만"입니다. 파일을 고치거나 명령으로 바꾸지 말고, 읽고 답만 하세요. 고쳐야 할 것이 있으면 무엇을 어떻게 고칠지 말하세요. [알림]으로 권한이 바뀌면 그때부터 고칩니다.' : '- 사용자의 요청대로 파일을 읽고 고치세요. 요청이 모호하거나 되돌리기 어려운 변경이면 먼저 물어보세요.'}
 - 파일을 고쳤으면 답장 끝에 고친 파일 경로와 무엇을 바꿨는지 짧게 정리하세요.
 - 할 수 없는 일(권한이 없는 명령 등)은 했다고 하지 말고 할 수 없다고 말하세요.
 - 사용자 메시지가 쓰인 언어로 답하세요.${state.worktree ? `
@@ -354,7 +354,7 @@ async function speak(me, others, again = null) {
     state.speaking = me.id; save();
     try {
       // fork = 토론 방에서 넘겨받은 세션. 첫 차례에 갈라서 원래 방의 세션은 그대로 둔다
-      const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, write: solo || (!!ws() && !me.isolated), fork: me.fork, ...where(me) });
+      const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, write: solo ? me.perm !== 'read' : !!ws() && !me.isolated, ...(solo && me.perm && { perm: me.perm }), fork: me.fork, ...where(me) });
       delete me.fork;
       return res;
     } catch (e) {

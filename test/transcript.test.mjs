@@ -258,3 +258,13 @@ test('대화 중에 모델이나 노력 수준을 바꾸면 다음 답이 나오
   assert.deepEqual(at('sw2', cmd('Set model to `claude-opus-5-5`')), ['claude-opus-5-5', 'medium']);
   assert.deepEqual(at('sw3', { type: 'user', message: { role: 'user', content: 'Set model to `x`라고 나왔어 <local-command-stdout>Set model to y' } }), ['claude-haiku-5-5', 'medium'], '사용자가 쓴 글은 아니다');
 });
+
+test('usageOf: 권한은 마지막에 보낸 말에 적힌 것을 쓴다', () => {
+  const say = (mode, more = {}) => ({ type: 'user', message: { role: 'user', content: '"permissionMode":"plan"' }, ...(mode && { permissionMode: mode }), ...more });
+  const reply = ai('p1', { input_tokens: 10, output_tokens: 1 });
+  const at = (name, ...l) => usageOf(save(name, l)).perm;
+  assert.equal(at('pm1', say('default'), reply), 'ask');
+  assert.equal(at('pm2', say('default'), reply, say('bypassPermissions'), say(null)), 'full'); // 글 속의 같은 모양은 읽지 않는다
+  assert.equal(at('pm3', say('acceptEdits'), reply, say('bypassPermissions', { isSidechain: true })), 'edit');
+  assert.equal(at('pm4', say('somethingNew'), reply), undefined);
+});

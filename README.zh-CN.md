@@ -164,6 +164,7 @@ duggle --room <ID> "缓存失效策略怎么处理？"
 与单个 AI 直接在仓库中协作修改代码（`新建频道 → 1:1 任务` 或 `duggle "..." --solo`）。
 
 - 在 git 仓库中会自动创建独立 `task/<room-id>` worktree（含未提交改动），点击 **合并** 前不会改动主工作区。
+- 用输入框左下角的盾牌按钮选择权限：只读、允许编辑（默认）、自动批准、完全访问。每轮单独运行，中途无法询问，因此没有“先请求批准”。OpenCode 和 GLM 不会阻止写入工作文件夹以外的位置，所以只能选只读和完全访问（默认）。从终端或 Orca 打开的会话只显示当前权限。
 
 ## 历史记录库（可选）
 
@@ -219,7 +220,7 @@ duggle peers                        # 查看已连接设备
 | `opencode` | `opencode run` | OpenCode 默认模型 |
 | `cursor` | `cursor-agent -p` | 尚未实测调用 |
 
-新增参与者只需在 `adapters/<name>.mjs` 中实现 `async turn({ prompt, sessionId, cwd, model, timeoutMs, write })` 并注册到 `adapters/index.mjs`。
+新增参与者只需在 `adapters/<name>.mjs` 中实现 `async turn({ prompt, sessionId, cwd, model, timeoutMs, write, perm })` 并注册到 `adapters/index.mjs`。
 
 ## 开发与翻译贡献
 

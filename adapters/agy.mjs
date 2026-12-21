@@ -21,12 +21,13 @@ export default {
       return 'unknown';
     },
   },
+  perms: ['read', 'edit', 'auto', 'full'], // edit는 파일만 고친다. 명령은 물어볼 수 없어서 거절된다 (2026-12-21 실제로 확인)
   async models() {
     const { out } = await run(this.bin, ['models'], { timeoutMs: 60000 });
     return out.split('\n').filter(l => l.includes('\t')).map(l => { const [id, name] = l.split('\t'); return { id: id.trim(), name: name.trim() }; });
   },
-  async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs, write }) {
-    const args = ['--output-format', 'json', '--mode', write ? 'accept-edits' : 'plan'];
+  async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs, write, perm }) {
+    const args = ['--output-format', 'json', ...(write && perm === 'full' ? ['--dangerously-skip-permissions'] : ['--mode', !write ? 'plan' : perm === 'auto' ? 'auto' : 'accept-edits'])];
     if (sessionId) args.push('--conversation', sessionId);
     if (model) args.push('--model', model);
     args.push('-p', prompt);

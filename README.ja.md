@@ -164,6 +164,7 @@ duggle --room <ID> "キャッシュ失効はどうする？"
 1つのAIと直接リポジトリを編集します（`新規チャンネル → 1:1 作業` または `duggle "..." --solo`）。
 
 - gitリポジトリでは `task/<room-id>` ワークツリーを分離して作成し（未コミット変更も含む）、**マージ**を押すまで元の作業ツリーを安全に保ちます。
+- 入力欄左下の盾ボタンで権限を選びます: 読み取りのみ、編集を許可（既定）、自動承認、フルアクセス。1ターンずつ実行するため途中で確認する方法がなく、「承認を求める」はありません。OpenCode と GLM は作業フォルダー外への書き込みを止めないので、読み取りのみとフルアクセス（既定）だけ選べます。ターミナルや Orca で開いたセッションは現在の権限を表示します。
 
 ## 会話履歴DB（オプション）
 
@@ -219,7 +220,7 @@ duggle peers                           # 接続状況の確認
 | `opencode` | `opencode run` | OpenCode デフォルトモデル |
 | `cursor` | `cursor-agent -p` | 実呼び出し未検証 |
 
-新しい参加者を追加するには `adapters/<name>.mjs` に `async turn({ prompt, sessionId, cwd, model, timeoutMs, write })` を実装し、`adapters/index.mjs` に登録します。
+新しい参加者を追加するには `adapters/<name>.mjs` に `async turn({ prompt, sessionId, cwd, model, timeoutMs, write, perm })` を実装し、`adapters/index.mjs` に登録します。
 
 ## 開発・翻訳への貢献
 

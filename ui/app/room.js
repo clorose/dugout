@@ -186,6 +186,7 @@ function applyView(view) {
   const lastE = history.findLast(e => e.usage?.input), lastU = lastE?.usage;
   renderCtxRing($('#roomCtx'), lastU?.input || 0, lastU?.model);
   syncRoomModel(state, lastU && { cli: lastE.cli ?? lastE.id, model: lastU.model });
+  syncRoomPerm(state);
   renderRoomActs();
   renderPeople(state, history);
 }

@@ -240,3 +240,15 @@ test('codexUsageOf: 마지막 턴의 노력 수준을 준다', () => {
   const f = writeRollout('rollout-usage-effort.jsonl', [meta(proj), { type: 'turn_context', timestamp: T(1), payload: { cwd: proj, model: 'gpt-6-luna', effort: 'low' } }, tokens(2, { input_tokens: 10, output_tokens: 5 }, { input_tokens: 10 })]);
   assert.equal(codexUsageOf(f).effort, 'low');
 });
+
+test('codexUsageOf: 마지막 턴의 권한을 준다', () => {
+  const proj = project('usage-perm');
+  const at = (name, p) => codexUsageOf(writeRollout(`rollout-perm-${name}.jsonl`, [meta(proj), { type: 'turn_context', timestamp: T(1), payload: { cwd: proj, model: 'gpt-6-luna', ...p } }, tokens(2, { input_tokens: 10, output_tokens: 5 }, { input_tokens: 10 })])).perm;
+  const box = type => ({ sandbox_policy: { type } });
+  assert.equal(at('full', { ...box('danger-full-access'), approval_policy: 'never' }), 'full');
+  assert.equal(at('auto', { ...box('workspace-write'), approval_policy: 'on-request', approvals_reviewer: 'auto_review' }), 'auto');
+  assert.equal(at('edit', { ...box('workspace-write'), approval_policy: 'on-request', approvals_reviewer: 'user' }), 'edit');
+  assert.equal(at('ask', { ...box('read-only'), approval_policy: 'on-request' }), 'ask');
+  assert.equal(at('read', { ...box('read-only'), approval_policy: 'never' }), 'read');
+  assert.equal(at('none', {}), undefined);
+});

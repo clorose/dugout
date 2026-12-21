@@ -189,7 +189,7 @@ async function handle(req, res) {
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=3600' }); return res.end(readFileSync(f));
   }
   if (req.method === 'GET' && p === '/vendor/sortable.min.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }); return res.end(readFileSync(join(here, 'vendor/sortable.min.js'))); }
-  if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? tt('common.latestAuto') : (a.defaultModel ?? null), latest: !!a.defaultModel?.startsWith('latest:'), effort: !!a.canEffort }))); // latest면 화면이 고른 언어로 다시 쓴다 (목록은 처음 한 번만 받아 가므로)
+  if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? tt('common.latestAuto') : (a.defaultModel ?? null), latest: !!a.defaultModel?.startsWith('latest:'), effort: !!a.canEffort, perms: a.perms ?? [] }))); // latest면 화면이 고른 언어로 다시 쓴다 (목록은 처음 한 번만 받아 가므로)
   if (req.method === 'GET' && p === '/api/setup') return json(res, 200, await checkSetup());
   // 내 모델과 기능별 모델 (lib/models.mjs). CLI가 가진 모델 목록은 /api/models/<cli>
   if (req.method === 'GET' && p === '/api/models') return json(res, 200, modelSettings());
@@ -438,7 +438,7 @@ async function handle(req, res) {
     return json(res, 201, { id });
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|role|summary|doc|work|merge|discard|switch)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|perm|role|summary|doc|work|merge|discard|switch)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
@@ -495,6 +495,15 @@ async function handle(req, res) {
         if (st.mode !== 'solo') return json(res, 400, { error: tt('err.swapSoloOnly') });
         postControl(dir, 'swap', b.who, b.model, { cli: b.cli });
       } else postControl(dir, 'model', b.who, b.model);
+      applyControlIfIdle(dir);
+      return json(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && action === 'perm') {
+      const b = await readBody(req), st = loadState(dir), m = st?.members.find(m => m.id === b.who);
+      if (!m) return json(res, 400, { error: tt('err.notMember', { name: b.who }) });
+      if (st.mode !== 'solo') return json(res, 400, { error: tt('err.permSoloOnly') });
+      if (!adapters[cliOf(m)]?.perms?.includes(b.perm)) return json(res, 400, { error: tt('err.permMissing', { name: m.label }) });
+      postControl(dir, 'perm', b.who, null, { perm: b.perm });
       applyControlIfIdle(dir);
       return json(res, 200, { ok: true });
     }

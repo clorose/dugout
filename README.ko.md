@@ -209,12 +209,17 @@ AI 한 명과 대화하며 작업 폴더의 파일을 직접 고칩니다. 웹�
 duggle "ranking-routes.ts 정렬 고쳐줘" --solo --cwd ~/code/my-app
 ```
 
-| AI | 권한 범위 |
-| --- | --- |
-| Claude | 파일 수정 및 셸 명령(비격리 시 Claude Code 샌드박스로 작업 폴더·임시 폴더만 쓰기 허용) |
-| Codex | `workspace-write` 샌드박스 안에서 파일 수정 및 명령 |
-| Antigravity | 파일 수정 |
-| OpenCode, GLM | build 에이전트 |
+입력창 왼쪽 아래의 방패 버튼에서 권한을 고릅니다. 다음 차례부터 적용되고, 다른 AI로 바꾸면 기본값으로 돌아갑니다. 터미널이나 Orca로 연 세션은 지금 권한만 보여 줍니다.
+
+| 권한 | Claude | Codex | Antigravity | OpenCode, GLM |
+| --- | --- | --- | --- | --- |
+| 읽기만 | 읽기 도구만 | `read-only` | `plan` | plan 에이전트 |
+| 편집 허용(기본) | 파일 수정, 셸 명령은 샌드박스로 작업 폴더·임시 폴더에만 쓰기 | `workspace-write` | 파일만 수정, 명령은 거절됨 | 없음 |
+| 대신 승인 | `--permission-mode auto` | `auto_review` | `--mode auto` | 없음 |
+| 전체 액세스 | `--dangerously-skip-permissions` | `danger-full-access` | `--dangerously-skip-permissions` | build 에이전트(기본) |
+
+- AI를 한 차례씩 실행하는 방식이라 도중에 물어볼 수 없습니다. 그래서 "승인 요청"은 없습니다.
+- OpenCode와 GLM은 작업 폴더 밖에 쓰는 것을 막지 않아서 기본이 전체 액세스입니다. 고치지 못하게 하려면 읽기만을 고릅니다.
 
 git 저장소면 `task/<방 ID>` 브랜치의 워크트리를 따로 만들어 작업하므로 머지 전까지 원본 폴더가 안전합니다. 커밋하지 않은 변경도 함께 가져가며, 머지 시 커밋 후 현재 브랜치에 합치고 워크트리를 정리합니다.
 
@@ -310,7 +315,7 @@ duggle peers                 # 연결 확인
 `adapters/<이름>.mjs`를 만들고 `adapters/index.mjs`에 등록합니다. 메서드 하나만 구현하면 됩니다.
 
 ```js
-async turn({ prompt, sessionId, cwd, model, timeoutMs, write }) -> { text, sessionId, usage }
+async turn({ prompt, sessionId, cwd, model, timeoutMs, write, perm }) -> { text, sessionId, usage }
 ```
 
 OpenCode 기반 모델은 `makeOpencode({ name, label, defaultModel })` 한 줄로 추가합니다.

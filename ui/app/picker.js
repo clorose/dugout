@@ -68,6 +68,7 @@ function placePick() {
 }
 const isCur = (cli, id) => { const c = MP.cur; return cli === c.cli && (id === (c.model ?? '') || (!!id && !!c.model && !modelsIn(cli).some(x => x.id === c.model) && modelName(cli, id) === modelName(cli, c.model))); };
 function paintPick() {
+  if (MP.menu) return; // 권한 메뉴 (perm.js)도 이 창을 쓴다
   const { el, cur, tab, clis, def, err } = MP, q = el.querySelector('.mp-q').value.trim().toLowerCase();
   const rail = el.querySelector('.mp-r'), list = el.querySelector('.mp-l'), foot = el.querySelector('.mp-f');
   const row = (cli, x) => { const on = isCur(cli, x.id); return `<button type="button" class="mp-m${on ? ' on' : ''}" data-cli="${cli}" data-m="${esc(x.id)}" aria-pressed="${on}">${q && clis.length > 1 ? av(cli, x.name, 'sm') : ''}<span>${esc(x.name)}</span>${on ? '<i aria-hidden="true">✓</i>' : ''}</button>`; };
@@ -83,7 +84,7 @@ function paintPick() {
   };
   if (rail) rail.innerHTML = clis.map(c => `<button type="button" role="tab" data-tab="${c}" aria-selected="${c === tab && !q}" aria-label="${esc(aiOf(c).label)}" title="${esc(aiOf(c).label)}">${av(c, aiOf(c).label, 'sm')}</button>`).join('');
   const on = document.activeElement, keep = list.contains(on) ? [on.dataset.cli, on.dataset.m] : null, top = list.scrollTop;
-  list.innerHTML = (q ? clis.map(rows).join('') : rows(tab)) || `<p>${esc(tr('pick.none'))}</p>`;
+  list.innerHTML = (q ? clis.map(rows).join('') : rows(tab)) || `<p>${esc(tr('pick.noModel'))}</p>`;
   list.scrollTop = top;
   if (keep) list.querySelector(`[data-cli="${keep[0]}"][data-m="${CSS.escape(keep[1])}"]`)?.focus({ preventScroll: true });
   const steps = effortsOf(cur.cli, cur.model), at = steps.indexOf(cur.effort), had = foot.contains(on) ? on.dataset.e : null;
@@ -124,7 +125,7 @@ addEventListener('keydown', e => {
   if (!dy || !MP.el.contains(e.target)) return;
   const l = [...MP.el.querySelectorAll(e.target.closest('.mp-r') ? '.mp-r button' : '.mp-m')], i = l.indexOf(e.target), n = l[i + dy];
   if (e.target.matches('.mp-q') && dy < 0) return;
-  e.preventDefault(); if (n) n.focus(); else if (i === 0) MP.el.querySelector('.mp-q').focus();
+  e.preventDefault(); if (n) n.focus(); else if (i === 0) MP.el.querySelector('.mp-q')?.focus();
 }, true);
 
 // ---------- 1:1 방 ----------

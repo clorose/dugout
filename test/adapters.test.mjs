@@ -631,3 +631,26 @@ test('Codex: 모델마다 되는 노력 수준만 낮은 것부터 준다', asyn
   writeFileSync(f, JSON.stringify({ models: [{ slug: 'a', visibility: 'list', supported_reasoning_levels: [{ effort: 'high' }, { effort: 'low' }, { effort: 'persistent' }] }] }));
   try { assert.deepEqual((await codex.models())[0].efforts, ['low', 'high']); } finally { was == null ? rmSync(f) : writeFileSync(f, was); }
 });
+
+// ---------- 권한 ----------
+test('1:1 작업의 권한을 CLI마다 맞는 인자로 넘기고, 읽기만이면 어떤 권한도 넘기지 않는다', async () => {
+  // 근거: 2026-12-21 실제 CLI 호출로 확인한 인자. 토론(write 없음)은 perm이 섞여 와도 읽기 전용이다
+  plan({ claude: { out: JSON.stringify({ result: '답', session_id: 's' }) }, codex: { last: '답', out: '' }, agy: { out: JSON.stringify({ response: '답' }) }, opencode: { out: ocOut('답') } });
+  const args = async (ad, o) => { await ad.turn({ prompt: 'p', ...o }); return last().argv; };
+  const c = {}; for (const perm of ['edit', 'auto', 'full']) c[perm] = await args(claude, { write: true, perm });
+  assert.deepEqual([after(c.edit, '--permission-mode'), c.edit.includes('--settings'), c.edit.includes('--tools')], ['acceptEdits', true, true]);
+  assert.deepEqual([after(c.auto, '--permission-mode'), c.auto.includes('--settings'), c.auto.includes('--tools'), c.auto.includes('--dangerously-skip-permissions')], ['auto', false, false, false]);
+  assert.deepEqual([c.full.includes('--dangerously-skip-permissions'), c.full.includes('--permission-mode'), c.full.includes('--tools')], [true, false, false]);
+  for (const sessionId of [null, 'T1']) {
+    const box = a => sessionId ? a.find(x => x.startsWith('sandbox_mode=')) : `sandbox_mode="${after(a, '-s')}"`;
+    const x = {}; for (const perm of ['edit', 'auto', 'full']) x[perm] = await args(codex, { sessionId, write: true, perm });
+    assert.deepEqual(Object.values(x).map(box), ['sandbox_mode="workspace-write"', 'sandbox_mode="workspace-write"', 'sandbox_mode="danger-full-access"']);
+    assert.deepEqual(Object.values(x).map(a => a.includes('approvals_reviewer="auto_review"')), [false, true, false]);
+  }
+  assert.equal(after(await args(agy, { write: true, perm: 'auto' }), '--mode'), 'auto');
+  const g = await args(agy, { write: true, perm: 'full' }); assert.deepEqual([g.includes('--dangerously-skip-permissions'), g.includes('--mode'), g.at(-2)], [true, false, '-p']);
+  assert.equal(after(await args(opencode, { write: true, perm: 'full' }), '--agent'), 'build');
+  // 읽기 전용
+  const wide = /skip-permissions|acceptEdits|accept-edits|danger-full|workspace-write|auto_review|^auto$|^build$|^Bash$/;
+  for (const ad of [claude, codex, agy, opencode, glm]) assert.ok(!(await args(ad, { perm: 'full', model: 'a/b' })).some(a => wide.test(a)), ad.name);
+});

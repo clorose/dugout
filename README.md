@@ -164,6 +164,7 @@ duggle --room <ID> "What about cache invalidation?"
 Work with a single AI directly on your repository (`New Channel → 1:1 Task` or `duggle "..." --solo`).
 
 - On git repos, each task runs in an isolated `task/<room-id>` worktree (including uncommitted changes). Your main working tree stays untouched until you click **Merge**.
+- Pick permissions with the shield button at the bottom left of the input: read only, allow edits (default), auto-approve, or full access. There is no "ask first", because each turn runs without a prompt. OpenCode and GLM don't block writes outside the working folder, so they offer only read only and full access (default). Sessions opened from a terminal or Orca show their current permissions.
 
 ## History DB (Optional)
 
@@ -219,7 +220,7 @@ Start the bot with `duggle-discord` (`pnpm discord` from source).
 | `opencode` | `opencode run` | OpenCode default model |
 | `cursor` | `cursor-agent -p` | Unverified in live runs |
 
-To add a participant, implement `async turn({ prompt, sessionId, cwd, model, timeoutMs, write })` in `adapters/<name>.mjs` and register it in `adapters/index.mjs`.
+To add a participant, implement `async turn({ prompt, sessionId, cwd, model, timeoutMs, write, perm })` in `adapters/<name>.mjs` and register it in `adapters/index.mjs`.
 
 ## Development & Translations
 

@@ -43,6 +43,8 @@ export function makeOpencode({ name, label, defaultModel, authMatch = null }) {
         return 'unknown';
       },
     },
+    // build 에이전트는 작업 폴더 밖에 쓰는 것도 막지 않는다 (2026-12-21 실제로 확인). 그래서 중간 권한이 없다
+    perms: ['read', 'full'],
     // 기본 모델과 같은 프로바이더의 모델 (기본 모델이 없으면 전부)
     async models() {
       const { out } = await run('opencode', ['models'], { timeoutMs: 60000 });

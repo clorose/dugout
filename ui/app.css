@@ -828,6 +828,14 @@
   :lang(ko) .mp-n { word-break:keep-all; }
   .mp-e { display:flex; align-items:center; gap:8px; min-height:22px; font-size:13px; } .mp-e b { font-weight:600; } .mp-e .v { color:var(--tx-2); }
   .mp-d { margin:-2px -6px -2px auto; padding:3px 6px; border-radius:6px; font-size:12px; color:var(--muted); } .mp-d:hover { background:var(--hover); color:var(--text); }
+  .perm-btn { flex:none; width:30px; height:28px; margin-right:auto; border-radius:6px; display:grid; place-items:center; color:var(--muted); }
+  .bigbtn:has(+ .perm-btn:not([hidden])) { margin-right:0; }
+  .perm-btn:hover, .perm-btn[aria-expanded="true"] { background:var(--hover); color:var(--text); } .perm-btn:focus-visible { outline:2px solid var(--accent); outline-offset:-1px; }
+  .perm-btn.full, .perm-btn.full:hover, .mp-p.full svg, .mp-p.full b { color:var(--amber); }
+  .perm-btn svg, .mp-p svg { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .mp-w { flex:1; min-height:0; overflow-y:auto; padding:6px; } .mp-p { width:100%; display:flex; align-items:flex-start; gap:10px; padding:8px; border-radius:7px; text-align:left; } .mp-p:hover { background:var(--hover); } .mp-p.on { background:var(--sel); }
+  .mp-p svg { margin-top:1px; color:var(--tx-2); } .mp-p > span { white-space:normal; } .mp-p b { display:block; line-height:1.35; font-weight:600; } .mp-p small { display:block; margin-top:1px; font-size:12.5px; color:var(--tx-2); } :lang(ko) .mp-p small { word-break:keep-all; }
+  .mp-p > i { flex:none; margin-top:1px; font-style:normal; font-weight:700; color:var(--accent); }
   .mp-s { display:flex; margin:4px -4px 0; }
   .mp-s button { position:relative; flex:1; height:28px; opacity:1; }
   .mp-s button::before { content:""; position:absolute; left:0; right:0; top:50%; height:6px; margin-top:-3px; background:var(--line-2); } .mp-s button:first-child::before { border-radius:3px 0 0 3px; left:4px; } .mp-s button:last-child::before { border-radius:0 3px 3px 0; right:4px; }
@@ -835,14 +843,14 @@
   .mp-s button::after { content:""; position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px; border-radius:50%; background:var(--muted); } .mp-s .fill::after { background:var(--on-accent); }
   .mp-s .at::after { width:16px; height:16px; margin:-8px; background:var(--raise); box-shadow:0 0 0 2px var(--accent), 0 1px 4px var(--shadow); }
   .mp-s button:hover:not(.at)::after { width:8px; height:8px; margin:-4px; }
-  @media (pointer:coarse) { .mp-btn { height:36px; } .mp-m { min-height:44px; } .mp-q { height:40px; font-size:16px; } .mp-r button { width:44px; height:44px; } .mp-s button { height:44px; } .mp-d { padding:9px 10px; } }
+  @media (pointer:coarse) { .perm-btn { width:40px; height:40px; } .mp-btn { height:36px; } .mp-m { min-height:44px; } .mp-q { height:40px; font-size:16px; } .mp-r button { width:44px; height:44px; } .mp-s button { height:44px; } .mp-d { padding:9px 10px; } }
   .ctx-ring { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; flex:none; color:var(--muted); cursor:default; }
   .ctx-ring svg { width:18px; height:18px; transform:rotate(-90deg); }
   .ctx-ring .bg { fill:none; stroke:var(--line-2); stroke-width:2.6; }
   .ctx-ring .fg { fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; transition:stroke-dashoffset .2s; }
   .ctx-ring.warn { color:var(--amber); }
   .ctx-ring.hot { color:var(--red); }
-  .mp-btn[hidden], .ctx-ring[hidden], #projNew[hidden] { display:none; }
+  .mp-btn[hidden], .perm-btn[hidden], .ctx-ring[hidden], #projNew[hidden] { display:none; }
   /* 드래그 선택한 글 바로 위에 뜨는 "채팅에 추가" 플로팅 버튼 */
   .sel-quote { position:fixed; z-index:20; display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 11px; border-radius:9px; border:1px solid var(--line-2); background:var(--raise); color:var(--text); font:500 12.5px/1 var(--sans); box-shadow:0 6px 18px var(--shadow); cursor:pointer; white-space:nowrap; }
   .sel-quote:hover { background:var(--soft); }

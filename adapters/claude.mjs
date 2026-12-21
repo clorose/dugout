@@ -37,6 +37,7 @@ export default {
   },
   // 세션을 갈라서 이어 갈 수 있다 (토론 세션을 1:1 작업 방으로 넘길 때 원래 방의 세션은 그대로 둔다)
   canFork: true,
+  perms: ['read', 'edit', 'auto', 'full'], // 1:1 작업에서 고를 수 있는 권한 (lib/perm.mjs)
   canEffort: true, // 노력 수준을 고를 수 있다 (models()의 efforts)
   // 목록을 주는 명령이 없어서 CLI가 받는 별칭을 쓴다. 별칭은 각 계열의 최신 모델로 연결되고,
   // 이름 옆 버전은 2026-12-21에 실제로 불러 본 결과다 (새 버전이 나오면 여기 숫자만 고친다)
@@ -48,8 +49,10 @@ export default {
   // write: 1:1 작업 방. 파일 수정 도구와 셸을 주고 묻지 않고 받아들인다 (폰에서는 하나하나 허락할 수 없다)
   //   격리 안 함: Claude Code 자체 샌드박스를 켠다. 셸 명령은 작업 폴더와 임시 폴더에만 쓸 수 있고, 샌드박스를 끄고 실행하는 것은 막는다
   //   격리함: 이미 duggle 샌드박스 안이라 셸만 허용한다 (맥은 샌드박스 안에서 샌드박스를 또 켤 수 없다)
+  // perm: 1:1 작업의 권한. auto = 위험한 일만 Claude Code가 골라 막는다, full = 아무것도 막지 않는다. 둘 다 도구와 폴더를 제한하지 않는다
+  //   격리한 참가자는 어느 권한이든 duggle 샌드박스를 벗어나지 못한다
   // fork: 이어 가되 새 세션 ID로 (원래 세션에는 이번 대화가 붙지 않는다)
-  async turn({ sandbox, prompt, sessionId, cwd, model: spec, timeoutMs, write, fork }) {
+  async turn({ sandbox, prompt, sessionId, cwd, model: spec, timeoutMs, write, perm, fork }) {
     const { model, effort } = splitEffort(spec);
     const args = ['-p', '--output-format', 'json', '--add-dir', readyUploads()]; // 붙여넣은 이미지(lib/uploads.mjs)를 작업 폴더 밖에서도 읽게 한다
     if (sessionId) args.push('--resume', sessionId, ...(fork ? ['--fork-session'] : []));
@@ -57,12 +60,14 @@ export default {
     if (effort) args.push('--effort', effort);
     // 토론에서는 읽기 도구만 준다 (다른 참가자들도 각 CLI의 읽기 전용 모드로 파일을 읽는다).
     // --tools는 가변 인자라 반드시 마지막에 두고 프롬프트는 stdin으로 넘긴다.
-    if (write) {
+    const open = write && { auto: ['--permission-mode', 'auto'], full: ['--dangerously-skip-permissions'] }[perm];
+    if (open) args.push(...open);
+    else if (write) {
       args.push('--permission-mode', 'acceptEdits');
       if (sandbox) args.push('--allowedTools', 'Bash');
       else args.push('--settings', JSON.stringify({ sandbox: { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false } }));
     }
-    args.push('--tools', 'Read', 'Grep', 'Glob', ...(write ? ['Edit', 'Write', 'Bash'] : []));
+    if (!open) args.push('--tools', 'Read', 'Grep', 'Glob', ...(write ? ['Edit', 'Write', 'Bash'] : []));
 
     const { code, out, err } = await run(this.bin, args, { cwd, stdin: prompt, timeoutMs, sandbox });
     let data;
