@@ -4,9 +4,12 @@ import { STYLES, STYLE_ID } from '../lib/roles.mjs';
 import { englishName } from '../lib/engine.mjs';
 import { t } from '../lib/i18n.mjs';
 
-// 메뉴의 기본 이름·설명은 한국어이고, 보는 사람의 Discord 앱 언어가 아래에 있으면 그 언어로 보인다.
+// 메뉴의 기본 이름·설명은 한국어이고, 보는 사람의 Discord 앱 언어가 한국어가 아니면 그 언어(언어 팩이 없으면 영어)로 보인다.
 // 고른 결과로 오는 이름과 값은 언제나 기본(한국어)이라서 처리하는 쪽은 그대로다. 영어 밖의 언어도 명령 이름은 "!명령"과 같은 영어 이름을 쓴다
-const LOCALES = { 'en-US': 'en', 'en-GB': 'en', ja: 'ja', 'zh-CN': 'zh-CN' };
+// Discord가 받는 언어 코드 (ko 제외). 목록에 없는 코드를 보내면 등록 전체가 거절된다: https://discord.com/developers/docs/reference#locales
+const DISCORD_LOCALES = ['id', 'da', 'de', 'en-GB', 'en-US', 'es-ES', 'es-419', 'fr', 'hr', 'it', 'lt', 'hu', 'nl', 'no', 'pl', 'pt-BR', 'ro', 'fi', 'sv-SE', 'vi', 'tr', 'cs', 'el', 'bg', 'ru', 'uk', 'hi', 'th', 'zh-CN', 'ja', 'zh-TW'];
+const PACK = { ja: 'ja', 'zh-CN': 'zh-CN' }; // 우리 언어 팩이 있는 Discord 언어. 나머지는 영어
+const LOCALES = Object.fromEntries(DISCORD_LOCALES.map(l => [l, PACK[l] ?? 'en']));
 const each = make => Object.fromEntries(Object.entries(LOCALES).map(([discord, locale]) => [discord, make(locale)]));
 // 설명: 문구 키 하나, 또는 언어를 받아 글을 만드는 함수
 const text = desc => typeof desc === 'function' ? desc : locale => t(locale, desc);

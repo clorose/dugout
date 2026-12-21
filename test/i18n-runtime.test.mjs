@@ -123,6 +123,9 @@ test('"/" 메뉴: 언어별 이름과 설명이 Discord 규칙에 맞는다', ()
     for (const l of Object.keys(c.name_localizations)) { const ns = c.options.map(o => o.name_localizations[l]); assert.equal(new Set(ns).size, ns.length, `${c.name} ${l}`); }
     // 다른 언어의 이름으로 "!명령"을 써도 같은 명령이다
     assert.equal(parseCommand(`!${c.name_localizations['en-US']}`).name, c.name);
+    // README.md: 영어 "!명령"은 모두 "/" 메뉴에도 있다. 언어 팩이 없는 Discord 언어(프랑스어 등)에서도 한국어가 아니라 영어 이름으로 보인다
+    assert.equal(c.name_localizations.fr, c.name_localizations['en-US']); assert.equal(c.description_localizations.de, c.description_localizations['en-US']);
+    assert.equal(c.name_localizations.ko, undefined);
   }
   for (const l of Object.keys(SLASH[0].name_localizations)) { const ns = SLASH.map(c => c.name_localizations[l]); assert.equal(new Set(ns).size, ns.length, l); }
 });

@@ -76,7 +76,7 @@
   - 서버·엔진·Discord·CLI의 문구는 `tt(키, 값)`으로 만든다. 언어는 `currentLocale()`이 정한다: 웹 요청 범위(`withLocale`, 요청마다 `AsyncLocalStorage`) → 환경 변수 `DUGGLE_LANG` → 저장한 언어(자동이 아닐 때) → 마지막으로 본 웹 화면의 언어 → `ko`. 터미널의 `LANG`은 보지 않는다. 토론 프로세스에는 `lib/runner.mjs`가 `DUGGLE_LANG`으로 넘긴다
   - 기록·상태 파일에 저장되고 코드가 비교하는 값은 한국어 기준 값 그대로 둔다: 명령 이름(`!토론` 등), 토론 종류(토론·레드팀·코드리뷰·아이디어), 역할 이름(설계자 등), 표결(찬성·반대·형식 오류·등록), 제안 이름(제안·수정안 N), 의장. 보여 줄 때만 바꾼다(`lib/roles.mjs`의 `styleText`·`dutyName`, `lib/room.mjs`의 `proposalLabel`·`voteLabel`, `lib/engine.mjs`의 `cmd`, 웹 화면의 `kindName`·`dutyName`·`propName`·`voteText`·`srvWord`). 한국어가 아닌 언어의 도움말은 영어 명령 이름(`!debate` 등)을 보여 주고, 다른 언어로 쓴 역할 이름은 받아서 기준 값으로 바꿔 저장한다
   - AI에게 보내는 프롬프트는 번역하지 않는다. 이미 기록에 저장된 시스템 글은 쓰일 때의 언어로 남는다
-  - Discord `/` 메뉴는 `discord/commands.mjs`가 언어 팩에서 `name_localizations`·`description_localizations`(en-US·en-GB·ja·zh-CN)를 만든다. 기본 이름과 선택지 값은 한국어 그대로라 처리 코드는 같다
+  - Discord `/` 메뉴는 `discord/commands.mjs`가 언어 팩에서 `name_localizations`·`description_localizations`를 만든다. 한국어가 아닌 Discord 언어 전부에 넣고, 언어 팩이 없는 언어(프랑스어 등)는 영어로 보인다. 기본 이름과 선택지 값은 한국어 그대로라 처리 코드는 같다
 - `lib/trash.mjs`: 삭제한 방 휴지통(`<ROOT>/.trash/`, 30일 자동 정리)의 목록 조회·복구·영구 삭제·비우기를 담당한다(`/api/trash`). 테스트는 `test/trash.test.mjs`
 - `lib/open-ui.mjs`: 인자 없이 `duggle` 실행 시 4747을 확인하고 웹 서버가 꺼져 있으면 백그라운드로 띄운 뒤(`<ROOT>/ui.log`, 0600) 기본 브라우저로 연다. `duggle claude|codex|agy|opencode`는 `duggle run`과 같다
 - `ui/server.mjs`, `ui/index.html`: 웹 서버(`duggle-ui`, 기본 포트 4747)와 단일 HTML 앱. 프로젝트 끌기용 `ui/vendor/sortable.min.js` 포함. 세 칸(왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화·열린 세션·서버 로그)과 라이트·다크 테마. 웹 UI 회귀 테스트는 `e2e/*.spec.mjs`(`pnpm test:e2e`)이고, 서버 준비는 `e2e/_server.mjs`가 임시 폴더·가짜 AI CLI·닫힌 `PATH`로 한다
