@@ -1350,8 +1350,8 @@ function dayLabel(ts) {
   return new Date(ts).toLocaleDateString(I18N.locale || 'ko-KR', { month:'long', day:'numeric', weekday:'long' });
 }
 
-// 붙인 그림 "[이미지: …/uploads/이름]"을 작은 그림으로 보여 준다 (lib/uploads.mjs). 누르면 크게 연다
-const withImgs = h => h.replace(/\[이미지: [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g, (_, n) => `<a class="upimg" href="/api/upload/${n}" target="_blank" rel="noopener"><img src="/api/upload/${n}" alt="${esc(tr('chat.pastedImage'))}" loading="lazy"></a>`);
+// 붙인 그림 "[이미지/Image/画像/图片: …/uploads/이름]"을 작은 그림으로 보여 준다 (lib/uploads.mjs). 누르면 크게 연다
+const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g, (_, n) => `<a class="upimg" href="/api/upload/${n}" target="_blank" rel="noopener"><img src="/api/upload/${n}" alt="${esc(tr('chat.pastedImage'))}" loading="lazy"></a>`);
 function md(s) {
   s = esc(s);
   const pres = [];
@@ -2873,14 +2873,15 @@ for (const b of document.querySelectorAll('[data-big]')) {
 function syncSend() { $('#send').disabled = input.disabled || !input.value.trim(); }
 function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 200) + 'px'; }
 input.oninput = () => { grow(); syncSend(); };
-// 그림 붙여넣기·끌어다 놓기: 서버에 저장하고 입력칸에 "[이미지: 경로]"를 넣는다. 보내면 AI가 그 경로의 그림을 열어 본다
+// 그림 붙여넣기·끌어다 놓기: 서버에 저장하고 입력칸에 "[<이미지 태그>: 경로]"를 넣는다. 보내면 AI가 그 경로의 그림을 열어 본다
 const insertAt = (ta, t) => { const a = ta.selectionStart ?? ta.value.length, pre = ta.value.slice(0, a), add = (pre && !/\s$/.test(pre) ? ' ' : '') + t + ' ';
   ta.value = pre + add + ta.value.slice(ta.selectionEnd ?? a); ta.setSelectionRange((pre + add).length, (pre + add).length); ta.dispatchEvent(new Event('input')); };
 async function addImages(ta, files) {
   for (const f of files) {
     const mark = `[${tr('chat.uploadingMark')} ${Math.random().toString(36).slice(2, 6)}]`; insertAt(ta, mark);
     const r = await fetch('/api/upload', { method: 'POST', headers: { 'content-type': f.type }, body: f }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
-    ta.value = ta.value.replace(mark + ' ', r.path ? `[이미지: ${r.path}] ` : '').replace(mark, r.path ? `[이미지: ${r.path}]` : ''); ta.dispatchEvent(new Event('input'));
+    const tag = r.path ? `[${tr('chat.imageTag')}: ${r.path}]` : '';
+    ta.value = ta.value.replace(mark + ' ', tag ? `${tag} ` : '').replace(mark, tag); ta.dispatchEvent(new Event('input'));
     if (r.error) alert(r.error);
   }
 }

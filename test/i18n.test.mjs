@@ -46,6 +46,10 @@ test('t: 번역 조회, {param} 치환, 폴백, 프로토타입 키 차단을 �
   assert.equal(t('en', 'mgr.mode.semi'), 'Semi-Auto');
   assert.equal(t('ja', 'mgr.mode.semi'), '半自動');
   assert.equal(t('zh-CN', 'mgr.mode.semi'), '半自动');
+  assert.equal(t('ko', 'chat.imageTag'), '이미지');
+  assert.equal(t('en', 'chat.imageTag'), 'Image');
+  assert.equal(t('ja', 'chat.imageTag'), '画像');
+  assert.equal(t('zh-CN', 'chat.imageTag'), '图片');
   assert.equal(t('en', 'mgr.doneSummary', { n: 5 }), 'Manager Activity (5)');
   assert.equal(t('ko', 'mgr.doneSummary', { n: 3 }), '감독 처리 기록 (3)');
   // 없는 키는 키 문자열 그대로 반환

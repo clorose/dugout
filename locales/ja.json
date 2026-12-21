@@ -436,6 +436,7 @@
   "mgr.preset3Text": "作業が終わったか確認して不足分だけ補うよう指示し、完了したら要約報告だけ残してください。",
   "act.pinned": "固定済み",
   "chat.pastedImage": "貼り付けた画像",
+  "chat.imageTag": "画像",
   "act.reply": "返信",
   "act.replyTo": "このメッセージに返信",
   "act.deleteTurn": "このメッセージを削除",

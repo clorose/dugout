@@ -122,3 +122,36 @@ test('한국어로 되돌리면 기준 값이 원래 글자로 보인다', async
   await expect(page.locator('#chat')).toContainText('설계자');
   await expect(page.locator('#chat')).toContainText('수정안 2');
 });
+
+test('이미지 첨부 태그가 고른 언어로 들어가고 4개 언어 태그 모두 썸네일로 바뀐다', async ({ page }) => {
+  const errors = watchErrors(page);
+  await gotoApp(page, app);
+  await openProject(page, 'alpha-web');
+  await openRoomRow(page, 'Log cleanup');
+
+  const expected = [['ko', '이미지'], ['en', 'Image'], ['ja', '画像'], ['zh-CN', '图片']];
+  let uploadedPath = '';
+  for (const [locale, tag] of expected) {
+    await setLang(page, locale);
+    await page.evaluate(() => { $('#input').value = ''; });
+    await page.evaluate(async () => {
+      const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+      await addImages($('#input'), [new File([png], 'shot.png', { type: 'image/png' })]);
+    });
+    const val = await page.locator('#input').inputValue();
+    expect(val, `${locale} 입력칸 태그`).toMatch(new RegExp(`^\\[${tag}: [^\\]\\s]+/uploads/\\d{8}-\\d{6}-[0-9a-f]{8}\\.png\\] $`));
+    if (locale !== 'ko') expect(val, `${locale} 입력칸에 한글 없음`).not.toMatch(/[가-힣]/);
+    if (!uploadedPath) uploadedPath = val.match(/: ([^\]]+)\]/)[1];
+  }
+
+  // 기존 한국어([이미지: ...]) 포함 4개 언어 태그 모두 어느 언어에서든 썸네일 링크로 변환된다
+  await setLang(page, 'en');
+  const rendered = await page.evaluate(p =>
+    ['이미지', 'Image', '画像', '图片'].map(t => withImgs(`[${t}: ${p}]`)), uploadedPath);
+  for (const html of rendered) {
+    expect(html).toContain('<a class="upimg" href="/api/upload/');
+    expect(html).toContain('alt="Attached image"');
+    expect(html).not.toMatch(/[가-힣]/);
+  }
+  expect(errors).toEqual([]);
+});

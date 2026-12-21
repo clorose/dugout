@@ -436,6 +436,7 @@
   "mgr.preset3Text": "작업이 끝났는지 확인해서 빠진 것만 보완 지시하고, 완료되면 나에게 요약 보고만 남겨 줘.",
   "act.pinned": "고정됨",
   "chat.pastedImage": "첨부한 이미지",
+  "chat.imageTag": "이미지",
   "act.reply": "답장",
   "act.replyTo": "이 메시지에 답장",
   "act.deleteTurn": "이 메시지 삭제",

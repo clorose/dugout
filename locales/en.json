@@ -436,6 +436,7 @@
   "mgr.preset3Text": "Check whether the work is finished, instruct only what is missing, and when it is done just leave me a summary report.",
   "act.pinned": "Pinned",
   "chat.pastedImage": "Attached image",
+  "chat.imageTag": "Image",
   "act.reply": "Reply",
   "act.replyTo": "Reply to this message",
   "act.deleteTurn": "Delete this message",

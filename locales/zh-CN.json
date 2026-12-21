@@ -436,6 +436,7 @@
   "mgr.preset3Text": "确认工作是否完成，只对缺失部分下达补充指令，完成后只给我留一份摘要报告。",
   "act.pinned": "已置顶",
   "chat.pastedImage": "粘贴的图片",
+  "chat.imageTag": "图片",
   "act.reply": "回复",
   "act.replyTo": "回复这条消息",
   "act.deleteTurn": "删除这条消息",
