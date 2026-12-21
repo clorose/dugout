@@ -44,7 +44,7 @@
 - `lib/briefing.mjs`: 브리핑. 안 본 답을 모아 Haiku가 한 줄 정리와 답장 초안을 쓰고(`briefing`), 답장은 그 방·세션으로 보낸다(`reply`). 웹은 허들의 [브리핑]을 누를 때만 AI를 부르고, 정리한 줄을 `brief.json`에 저장해 답이 바뀐 대화만 다시 정리한다(`save`). Discord `!브리핑`(DM, 매일 정해진 시각)이 같이 쓴다. 테스트는 `test/briefing.test.mjs`
 - `lib/aliases.mjs`: 프로젝트 별칭(`<ROOT>/aliases.json`). AI 메모리가 아니라 duggle이 저장해 나누는 AI가 바뀌어도 같은 별칭을 쓴다
 - `lib/projects.mjs`: 왼쪽 프로젝트 순서·추가·경로·삭제(`project-order.json`). `addProject`로 사용자가 고른 폴더만 직접 추가하고 경로(`paths`)를 기억한다. 화면은 전체 순서가 아니라 "이것을 저것 앞으로"만 보낸다(PC와 폰이 서로의 순서를 덮어쓰지 않게). 테스트는 `test/projects.test.mjs`
-- `lib/folders.mjs`: 작업 폴더 탐색(홈의 `NN_` 번호 폴더 또는 `DUGOUT_PROJECTS`), 이름 정렬(숫자→영어→한글), 즐겨찾기·숨김
+- `lib/folders.mjs`: 사용자가 등록한 프로젝트 폴더(`<ROOT>/.env`의 `DUGGLE_PROJECTS`, `addRoot`·`removeRoot`)와 그 안의 프로젝트 찾기(바로 아래 + 3단계까지의 git 저장소). 등록하지 않은 곳은 훑지 않는다. 등록 줄이 없는 채로 켜지면 `initRoots`가 한 번 만든다(전부터 쓰던 사람은 홈의 `NN_` 번호 폴더를 옮겨 적는다), 이름 정렬(숫자→영어→한글), 즐겨찾기·숨김
 - `lib/tags.mjs`: 대화(방·열린 세션)의 색 점 태그와 보관(`<ROOT>/tags.json`). 회색이 보관이며 입력 대기 2일 초과 시 자동 보관. 테스트는 `test/tags.test.mjs`
 
 ### 3. 열린 세션·터미널·대기열·지켜보기
@@ -95,7 +95,7 @@
   - 주요 설정·상태 파일: `project-order.json`, `folders.json`, `tags.json`, `aliases.json`, `sessions-seen.json`, `hidden-sessions.json`, `queue.json`, `watches.json`, `brief.json`, `commander.json`, `manager.json`, `locale.json`, `archive.json`/`archive.db`, `hosts.json`, `peer.json`, `peers.json`, `pty.sock`, `ui.log`, `.servers/`, `.discord/`, `uploads/`
 - **환경 변수**:
   - `DUGGLE_ROOT` (하위 호환: `DUGOUT_ROOT`, `AI_DEBATE_ROOT`): 데이터 폴더 경로
-  - `DUGOUT_PROJECTS` (하위 호환: `AI_DEBATE_PROJECTS`): 프로젝트를 찾을 폴더 목록(쉼표 구분)
+  - `DUGGLE_PROJECTS` (하위 호환: `DUGOUT_PROJECTS`, `AI_DEBATE_PROJECTS`): 프로젝트를 찾을 폴더 목록(쉼표 구분). 주면 `<ROOT>/.env`보다 먼저고 화면에서 바꿀 수 없다
   - `DUGOUT_CLAUDE_DIR`: Claude 데이터 폴더(기본 `~/.claude`)
   - `DUGOUT_CODEX_DIR`: Codex 데이터 폴더(기본 `~/.codex`)
   - `DUGOUT_ORCA`: `orca` 실행 파일 경로

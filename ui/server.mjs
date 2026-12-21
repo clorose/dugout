@@ -5,6 +5,7 @@
 // 방의 변화를 SSE로 브라우저에 밀어준다. 대기 중인 방은 파일일 뿐이라 자원을 쓰지 않는다.
 
 import http from 'node:http';
+import { homedir } from 'node:os';
 import { spawn, execFile } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, renameSync, rmSync, existsSync, watchFile, unwatchFile } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
@@ -43,7 +44,7 @@ import { loadChangelog } from '../lib/changelog.mjs';
 import { resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
 import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash } from '../lib/trash.mjs';
 import { createHash } from 'node:crypto';
-import { tilde, untilde, groupRoots, isDir, byName, subdirs, checkCwd } from '../lib/folders.mjs';
+import { tilde, untilde, groupRoots, rootsLocked, addRoot, removeRoot, initRoots, under, isDir, byName, subdirs, checkCwd, ASKS, SCAN_SKIP } from '../lib/folders.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.argv[process.argv.indexOf('--port') + 1]) || 4747;
@@ -95,11 +96,12 @@ setInterval(purgeTrash, 3600e3);
 setTimeout(syncArchive, 3000); setInterval(syncArchive, 60_000);
 
 // ---------- 작업 폴더 ----------
-// 묶음 = 홈의 번호 폴더(~/10_AI, ~/20_Dev …). 묶음 바로 아래 폴더를 요청할 때마다 읽어서 가나다순으로 준다 (캐시 없음).
-// DUGOUT_PROJECTS(쉼표 구분)로 묶음을 바꿀 수 있다.
+// 묶음 = 등록한 프로젝트 폴더(lib/folders.mjs의 groupRoots). 묶음 바로 아래 폴더를 요청할 때마다 읽어서 가나다순으로 준다 (캐시 없음).
+// deep = 더 안쪽에 있는 저장소 (이름으로 거를 때 같이 찾는다)
+initRoots();
 // 즐겨찾기·숨긴 폴더·숨긴 묶음은 ~/.dugout/folders.json (서버에 있어서 어느 기기에서 열어도 같다). 경로는 ~/… 꼴로 저장
 // kids = 안으로 들어갈 하위 폴더가 있는지 (› 표시용)
-const folderInfo = p => ({ path: tilde(p), name: p.split('/').pop(), git: existsSync(join(p, '.git')), guide: ['CLAUDE.md', 'AGENTS.md'].find(f => existsSync(join(p, f))) ?? null, kids: subdirs(p).length > 0 });
+const folderInfo = p => ASKS.has(p) ? { path: tilde(p), name: p.split('/').pop(), git: false, guide: null, kids: true } : ({ path: tilde(p), name: p.split('/').pop(), git: existsSync(join(p, '.git')), guide: ['CLAUDE.md', 'AGENTS.md'].find(f => existsSync(join(p, f))) ?? null, kids: subdirs(p).length > 0 });
 
 const PREFS = join(ROOT, 'folders.json');
 const loadPrefs = () => { try { const j = JSON.parse(readFileSync(PREFS, 'utf8')); return { favorites: j.favorites ?? [], hidden: j.hidden ?? [], hiddenRoots: j.hiddenRoots ?? [] }; } catch { return { favorites: [], hidden: [], hiddenRoots: [] }; } };
@@ -119,11 +121,10 @@ function listFolders() {
     if (cwd && isDir(cwd) && !recent.some(x => x.path === tilde(cwd))) recent.push({ ...folderInfo(cwd), at: r.mtime });
   }
   const prefs = loadPrefs();
-  // 하위 폴더가 없는 묶음은 뺀다
-  const groups = groupRoots().filter(isDir).map(r => ({ path: tilde(r), name: r.split('/').pop(), folders: subdirs(r).map(n => folderInfo(join(r, n))) })).filter(g => g.folders.length).sort((a, b) => byName(a.name, b.name));
+  const groups = groupRoots().filter(isDir).map(r => ({ path: tilde(r), name: r.split('/').pop(), ...(({ top, deep }) => ({ folders: top.map(folderInfo), deep: deep.map(folderInfo) }))(under(r)) })).sort((a, b) => byName(a.name, b.name));
   const favorites = prefs.favorites.map(untilde).filter(isDir).map(folderInfo);
   // prefs.favorites(경로 문자열)가 폴더 정보를 덮어쓰지 않게 prefs를 먼저 펼친다
-  return { ...prefs, groups, recent: recent.slice(0, 5), favorites };
+  return { ...prefs, locked: rootsLocked(), groups, recent: recent.slice(0, 5), favorites };
 }
 // 커밋 안 한 변경 수. 폴더마다 git을 불러야 해서 목록과 따로 받는다
 function gitDirty(p) {
@@ -371,11 +372,16 @@ async function handle(req, res) {
   // 하위 폴더로 들어갈 때: 그 폴더 바로 아래를 가나다순으로
   if (req.method === 'GET' && p === '/api/folders/children') {
     let dir; try { dir = checkCwd(url.searchParams.get('path') ?? ''); } catch (e) { return json(res, 400, { error: e.message }); }
-    return json(res, 200, subdirs(dir).map(n => folderInfo(join(dir, n))));
+    return json(res, 200, subdirs(dir).filter(n => dir !== homedir() || !SCAN_SKIP.has(n)).map(n => folderInfo(join(dir, n))));
   }
   if (req.method === 'GET' && p === '/api/folders/status') {
     let dir; try { dir = checkCwd(url.searchParams.get('path') ?? ''); } catch (e) { return json(res, 400, { error: e.message }); }
     return json(res, 200, { dirty: existsSync(join(dir, '.git')) ? await gitDirty(dir) : null });
+  }
+  // 프로젝트 폴더 등록·해제: { add: "~/code" } 또는 { remove: "~/code" }. 해제해도 폴더는 그대로다
+  if (req.method === 'POST' && p === '/api/folders/roots') {
+    const b = await readBody(req);
+    try { if (b?.remove) removeRoot(b.remove); else addRoot(b?.add); return json(res, 200, listFolders()); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if (req.method === 'POST' && p === '/api/folders/prefs') return json(res, 200, savePrefs(await readBody(req)));
   const mm = p.match(/^\/api\/models\/([^/]+)$/);

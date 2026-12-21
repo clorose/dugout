@@ -66,7 +66,7 @@ const ROUTES = [
   ['GET', '/api/manager'], ['POST', '/api/manager'], ['POST', '/api/manager/tick'],
   ['GET', '/api/aliases'], ['POST', '/api/aliases'],
   ['GET', '/api/search?q=캐시'], ['GET', '/api/styles'], ['POST', '/api/debate/plan'],
-  ['GET', '/api/folders'], ['GET', '/api/folders/children?path=~'], ['GET', '/api/folders/status?path=~'], ['POST', '/api/folders/prefs'],
+  ['GET', '/api/folders'], ['GET', '/api/folders/children?path=~'], ['GET', '/api/folders/status?path=~'], ['POST', '/api/folders/prefs'], ['POST', '/api/folders/roots'],
   ['GET', '/api/models/claude'],
   ['POST', '/api/rooms'],
   ['GET', `/api/rooms/${R}/events`], ['POST', `/api/rooms/${R}/seen`], ['POST', `/api/rooms/${R}/message`], ['POST', `/api/rooms/${R}/queue`], ['POST', `/api/rooms/${R}/stop`],

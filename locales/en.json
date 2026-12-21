@@ -1185,5 +1185,17 @@
   "md.user": "User",
   "md.turn": "Turn {turn} · {label}",
   "md.conclusion": "Conclusion",
-  "md.lastProposal": "Last proposal"
+  "md.lastProposal": "Last proposal",
+  "cwd.reg": "Add project folder",
+  "cwd.regTitle": "Add a project folder",
+  "cwd.regPrompt": "Choose the folder that holds your projects",
+  "cwd.regThis": "Add this folder",
+  "cwd.regEmpty": "Add the folder that holds your projects. duggle finds the projects inside it and looks nowhere else.",
+  "cwd.unreg": "Remove",
+  "cwd.unregTitle": "Removes it from this list only. The folder is not deleted.",
+  "cwd.envNote": "Folders that hold your projects, separated by commas (e.g. ~/code,~/work). Projects are looked up only inside these",
+  "err.rootsLocked": "Project folders are set by an environment variable, so they cannot be changed here.",
+  "err.rootIsHome": "You cannot add your whole home folder. Choose a folder inside it.",
+  "err.rootBadName": "Folders with a comma or quote in the name cannot be added.",
+  "bot.noRoots": "Add your project folder in the Working Folder window of the web app, and channels are matched to projects by name."
 }

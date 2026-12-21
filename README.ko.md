@@ -25,6 +25,7 @@ duggle               # 백그라운드 서버 실행 후 http://localhost:4747 �
 - **업데이트**: `npm update -g duggle`
 - **포그라운드 로그 확인**: `duggle-ui` (백그라운드 로그는 `~/.duggle/ui.log`)
 - **데이터 경로**: `~/.duggle/` (기존 `~/.dugout/`만 있으면 그대로 사용, 변경은 `DUGGLE_ROOT=<경로>`)
+- **프로젝트 폴더 등록**: 프로젝트를 모아 둔 폴더를 한 번 등록합니다. 웹의 작업 폴더 창에서 [폴더 등록]을 누르거나 `~/.duggle/.env`에 `DUGGLE_PROJECTS=~/code,~/work`를 적습니다. 그 안의 프로젝트는 알아서 찾고, 등록하지 않은 곳은 보지 않습니다.
 - **보안 기본값**: 로그인이 없으므로 기본은 `localhost`에만 바인딩합니다. 외부 접속은 [다른 기기에서 쓰기](#다른-기기에서-쓰기)를 참고하세요.
 
 <details>
@@ -262,7 +263,7 @@ duggle peers                 # 연결 확인
 
 </details>
 
-실행은 `duggle-discord`(저장소에서는 `pnpm discord`)입니다. 프로젝트 폴더는 홈 아래 3단계 git 저장소·이전 작업 폴더·번호 폴더(`~/10_Work` 등)에서 찾으며, 직접 지정하려면 `DUGOUT_PROJECTS=~/work,~/side`를 씁니다.
+실행은 `duggle-discord`(저장소에서는 `pnpm discord`)입니다. 채널 이름과 같은 프로젝트를 등록한 프로젝트 폴더(3단계 아래의 git 저장소까지)와 이전 작업 폴더에서 찾습니다.
 
 | 할 일 | 명령 |
 | --- | --- |

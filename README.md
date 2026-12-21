@@ -25,6 +25,7 @@ duggle               # starts the background server and opens http://localhost:4
 - **Update**: `npm update -g duggle`
 - **Foreground logs**: `duggle-ui` (background logs are written to `~/.duggle/ui.log`)
 - **Data directory**: `~/.duggle/` (automatically reuses legacy `~/.dugout/` if present; override with `DUGGLE_ROOT=<path>`)
+- **Project folders**: Add the folders that hold your projects once, from the Working Folder window in the web app or in `~/.duggle/.env` (`DUGGLE_PROJECTS=~/code,~/work`). duggle finds the projects inside them and looks nowhere else.
 - **Security default**: Because there is no login, the server binds only to `localhost`. For remote access, see [Use from Other Devices](#use-from-other-devices).
 
 <details>

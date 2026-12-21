@@ -25,6 +25,7 @@ duggle               # 后台启动服务并打开 http://localhost:4747
 - **更新**：`npm update -g duggle`
 - **查看前台日志**：`duggle-ui`（后台日志写入 `~/.duggle/ui.log`）
 - **数据目录**：`~/.duggle/`（若仅存在旧目录 `~/.dugout/` 会自动兼容，可用 `DUGGLE_ROOT=<路径>` 自定义）
+- **添加项目目录**：把存放项目的目录添加一次即可。在网页的工作目录窗口点击［添加项目目录］，或在 `~/.duggle/.env` 中写入 `DUGGLE_PROJECTS=~/code,~/work`。duggle 会自动查找其中的项目，不会查看其他位置。
 - **默认安全策略**：无登录鉴权，因此默认仅绑定 `localhost`。远程访问请参见 [跨设备使用](#跨设备使用)。
 
 <details>

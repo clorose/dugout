@@ -1185,5 +1185,17 @@
   "md.user": "用户",
   "md.turn": "第 {turn} 轮 · {label}",
   "md.conclusion": "结论",
-  "md.lastProposal": "最后的提案"
+  "md.lastProposal": "最后的提案",
+  "cwd.reg": "添加项目目录",
+  "cwd.regTitle": "要添加的目录",
+  "cwd.regPrompt": "请选择存放项目的目录",
+  "cwd.regThis": "添加此目录",
+  "cwd.regEmpty": "请添加存放项目的目录。duggle 会在其中查找项目，不会查看其他位置。",
+  "cwd.unreg": "移除",
+  "cwd.unregTitle": "只从列表中移除，不会删除目录。",
+  "cwd.envNote": "存放项目的目录，用逗号分隔（例：~/code,~/work）。只在这些目录中查找项目",
+  "err.rootsLocked": "项目目录由环境变量指定，无法在此修改。",
+  "err.rootIsHome": "不能添加整个主目录，请选择其中的目录。",
+  "err.rootBadName": "名称中含有逗号或引号的目录无法添加。",
+  "bot.noRoots": "在网页的工作目录窗口中添加项目目录后，会按频道名称查找。"
 }

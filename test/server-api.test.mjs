@@ -410,3 +410,14 @@ test('참가자 그림과 화면 스크립트를 주고, 기본 참가자는 Cla
   // README: 그 CLI가 있을 때만 보인다 → 좁힌 PATH에는 AI CLI가 없다
   assert.deepEqual((await get('/api/sessions/clis')).json.clis, []);
 });
+
+test('프로젝트 폴더를 등록하면 바로 목록에 나오고, 해제하면 빠진다. 홈 밖은 400', async () => {
+  // 근거: README "프로젝트 폴더 등록". 등록하지 않은 곳은 보지 않는다
+  const names = l => l.groups.map(g => g.path), before = (await get('/api/folders')).json;
+  assert.equal(before.locked, false); assert.deepEqual(names(before), []);
+  const on = await post('/api/folders/roots', { add: '~/proj-a' });
+  assert.equal(on.status, 200); assert.deepEqual(on.json.groups[0].folders.map(f => f.name), ['2nd', 'sub1', '가나']);
+  assert.match(readFileSync(join(root, '.env'), 'utf8'), /^DUGGLE_PROJECTS=~\/proj-a$/m);
+  for (const add of ['~/link-out', '~', '~/none', '', null, 3]) assert.equal((await post('/api/folders/roots', { add })).status, 400, String(add));
+  assert.deepEqual(names((await post('/api/folders/roots', { remove: '~/proj-a' })).json), []);
+});

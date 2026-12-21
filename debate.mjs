@@ -37,6 +37,9 @@ import {
   applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, makeMember, relabel, takeTask, docTarget,
 } from './lib/room.mjs';
 import { tt } from './lib/i18n.mjs';
+import { initRoots } from './lib/folders.mjs';
+
+initRoots();
 
 // ---------- 인자 ----------
 function parseArgs(argv) {

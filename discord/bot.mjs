@@ -14,7 +14,7 @@ import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { ROOT, isRoom, loadState, loadHistory, hasInbox, lockHolder, acquireLock, releaseLock } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
-import { projectFolders, tilde, checkCwd } from '../lib/folders.mjs';
+import { projectFolders, tilde, checkCwd, groupRoots, initRoots } from '../lib/folders.mjs';
 import { adapters } from '../adapters/index.mjs';
 import { makeRest, connectGateway } from './api.mjs';
 import { render, renderBriefing, split } from './format.mjs';
@@ -54,6 +54,7 @@ if (process.argv.includes('--setup')) {
 
 const config = readJson(CONFIG);
 if (!config?.token) die(tt('bot.noToken'));
+initRoots();
 if (!acquireLock(HOME_DIR)) die(tt('bot.alreadyRunning', { pid: lockHolder(HOME_DIR) }));
 process.on('exit', () => releaseLock(HOME_DIR));
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(0));
@@ -72,11 +73,10 @@ const FREE = ['토론', 'debate']; // 작업 폴더 없이 토론하는 채널
 const FOLDERS = join(HOME_DIR, 'folders.json');
 const savedFolder = channel => readJson(FOLDERS)?.[channel];
 const saveFolder = (channel, value) => writeFileSync(FOLDERS, JSON.stringify({ ...readJson(FOLDERS), [channel]: value }, null, 2));
-// 이름이 같은 폴더 (번호 폴더와 그 바로 아래)
-// 이름이 같은 프로젝트 폴더 (번호 폴더, 홈 아래 git 저장소, 전에 쓴 작업 폴더 중에서)
+// 이름이 같은 프로젝트 폴더 (등록한 폴더 안, 전에 쓴 작업 폴더 중에서)
 const recentFolders = () => readdirSync(ROOT).map(id => loadState(join(ROOT, id))?.cwd).filter(c => c && !c.startsWith(ROOT + '/'));
 const byFolderName = name => projectFolders(recentFolders()).filter(p => norm(p.split('/').pop()) === norm(name));
-const notFound = () => tt('bot.notFound');
+const notFound = () => tt('bot.notFound') + (groupRoots().length ? '' : `\n${tt('bot.noRoots')}`);
 // → { cwd } | { error } | null (못 찾음)
 function folderFor(channel, id) {
   const saved = savedFolder(id);

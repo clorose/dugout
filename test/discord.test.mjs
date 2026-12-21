@@ -15,7 +15,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   const tmp = mkdtempSync(join(tmpdir(), 'debate-')), home = join(tmp, 'home'), root = join(tmp, 'rooms'), bin = join(tmp, 'bin');
   for (const p of [join(root, '.discord'), bin, join(home, '20_Dev', 'Wizord')]) mkdirSync(p, { recursive: true });
   const SECRET = join(home, '20_Dev', 'Wizord', 'secret.txt'), FORBIDDEN = join(tmp, 'forbidden'); writeFileSync(SECRET, 'x');
-  mkdirSync(join(home, 'code', 'work', 'My_App', '.git'), { recursive: true }); // 번호 폴더 밖의 git 저장소
+  mkdirSync(join(home, 'code', 'work', 'My_App', '.git'), { recursive: true }); // 등록한 폴더(code)의 두 단계 아래 git 저장소
   writeFileSync(join(root, '.discord', 'config.json'), JSON.stringify({ token: TOKEN }));
   fakeClis(bin);
   // Wizord는 git 저장소 (작업 모드가 워크트리를 만든다)
@@ -27,7 +27,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   let bot, out = '';
   const start = async () => {
     d.ready = false;
-    bot = spawn(process.execPath, [BOT], { env: botEnv({ root, home, bin, d, ...GIT, DUGOUT_PROJECTS: join(home, '20_Dev'), SECRET, FORBIDDEN }) });
+    bot = spawn(process.execPath, [BOT], { env: botEnv({ root, home, bin, d, ...GIT, DUGOUT_PROJECTS: [join(home, '20_Dev'), join(home, 'code')].join(','), SECRET, FORBIDDEN }) });
     bot.stdout.on('data', c => out += c); bot.stderr.on('data', c => out += c);
     await until(() => d.ready, '봇 접속');
   };
@@ -143,7 +143,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user('11', '!폴더 /etc'); await said('11', '홈 폴더 안의 폴더만');
   d.user('11', '!폴더 wizord'); await said('11', '이 채널의 작업 폴더: **~/20_Dev/Wizord**');
   d.user('11', '!folder none'); await said('11', '없음 (폴더 없이 토론)');
-  d.user('13', '!폴더'); await said('13', '이 채널의 작업 폴더: **~/code/work/My_App**'); // 번호 폴더로 정리하지 않은 사람도 채널 이름으로 찾는다
+  d.user('13', '!폴더'); await said('13', '이 채널의 작업 폴더: **~/code/work/My_App**'); // 등록한 폴더 안쪽의 저장소도 채널 이름으로 찾는다
   d.user(th, '!폴더'); await said(th, '이 토론의 작업 폴더: **~/20_Dev/Wizord**');
   d.user(th, '!participants'); await said(th, '지금 참가자: **Claude ⭐, Codex**');
   d.user(th, '!help'); await said(th, '영어로도 됩니다');
@@ -650,6 +650,7 @@ add('작업 폴더: 이름이 같은 폴더가 여럿이면 시작하지 않고 
   // [L2·EP·invalid] [Prio] 근거: README "#토론(또는 #debate)은 작업 폴더 없이 토론한다", "!폴더로 정한 폴더는 채널 이름보다 먼저 쓴다"
   const w = await world(t, { boot: false });
   for (const p of ['10_Work/dup', '20_Dev/dup', '20_Dev/Wizord', '20_Dev/Other']) mkdirSync(join(w.home, p), { recursive: true });
+  writeFileSync(join(w.root, '.env'), 'DUGGLE_PROJECTS=~/10_Work,~/20_Dev\n');
   Object.assign(w.d.channels, { 14: 'dup', 15: 'debate' });
   await w.start();
   w.d.user('14', '이 주제로 토론'); const many = await w.said('14', '이름이 같은 폴더가 여럿입니다');
