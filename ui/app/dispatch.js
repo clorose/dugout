@@ -1,0 +1,128 @@
+// ---------- 지시: 나누기 → 확인 → 보내기. 번호로 쓰면 바로, 이름으로 쓰면 AI가 나눈다 ----------
+const cmdIn = $('#cmdIn');
+// PLAN = 나눈 항목들, PROJECTS = 고를 수 있는 프로젝트 (받을 방 포함). 사용자가 프로젝트를 바꾸면 받을 곳도 다시 잇는다
+let PLAN = null, PROJECTS = [];
+const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function pickProject(it, path) {
+  const d = PROJECTS.find(p => p.path === path);
+  if (!d) return;
+  // AI가 못 정한 것(애매하거나 못 찾음)을 사용자가 고르면 기억하기를 기본으로 켠다
+  if (it.remember === undefined) it.remember = !it.path;
+  it.path = d.path; it.name = d.name; it.guess = false;
+  if (it.merge && !d.mergeTarget && d.target?.kind === 'session') it.merge = false;
+  it.target = it.merge ? d.mergeTarget : d.target;
+  it.error = it.merge && !d.mergeTarget ? tr('plan.noMerge') : null;
+  // AI가 정하지 못했거나 사용자가 바꾼 것만 별칭으로 기억할지 묻는다
+  it.askAlias = !!it.said && it.said.toLowerCase() !== d.name.toLowerCase();
+}
+function projectSelect(it, i) {
+  const opt = (p, sel) => `<option value="${esc(p.path)}" ${sel ? 'selected' : ''}>${esc(p.name)}</option>`;
+  const cands = PROJECTS.filter(p => it.candidates?.includes(p.path));
+  const rest = PROJECTS.filter(p => !it.candidates?.includes(p.path));
+  return `<select class="pn ${it.path ? '' : 'none'}" data-proj="${i}" aria-label="${esc(tr('plan.projAria'))}">${it.path ? '' : `<option value="" selected disabled>${esc(tr('plan.pickProj'))}</option>`}`
+    + (cands.length ? `<optgroup label="${esc(it.ambiguous ? tr('plan.candidates') : tr('plan.recentProj'))}">${cands.map(p => opt(p, p.path === it.path)).join('')}</optgroup><optgroup label="${esc(tr('plan.otherProj'))}">${rest.map(p => opt(p, p.path === it.path)).join('')}</optgroup>` : rest.map(p => opt(p, p.path === it.path)).join(''))
+    + '</select>';
+}
+// 그대로 보낼지, AI가 판단해서 보낼지. 처음 값은 입력칸에서 고른 것
+const howSelect = (it, i) => `<select class="how ${it.by ? 'on' : ''}" data-how="${i}" aria-label="${esc(tr('plan.howAria', { name: it.name }))}"><option value="">${esc(tr('hq.cmdAsIs'))}</option><optgroup label="${esc(tr('plan.aiGroup'))}">${Object.entries(WHO).map(([k, v]) => `<option value="${k}" ${it.by === k ? 'selected' : ''}>${esc(tr('plan.howBy', { name: whoGa(k) }))}</option>`).join('')}</optgroup></select>`;
+const noTalk = it => it.by && !it.merge && !['session', 'room'].includes(it.target?.kind);
+// 받을 대화 고르기: 열린 세션, 안 끝난 작업 방, 새 작업 채널
+const destWord = o => o.kind === 'session' ? `${tr('plan.destSession', { title: o.title })}${o.status === 'working' ? tr('plan.destWorking') : o.status === 'blocked' ? tr('plan.destBlocked') : ''}` : tr('plan.destRoom', { title: o.title });
+function destSelect(it, i) {
+  const d = PROJECTS.find(p => p.path === it.path), l = d?.options ?? [];
+  if (!l.length) return esc(tr('plan.newWorktree'));
+  return `→ <select data-dest="${i}" aria-label="${esc(tr('plan.destAria', { name: it.name }))}">${l.map(o => `<option value="${esc(o.id)}" ${it.target?.id === o.id ? 'selected' : ''}>${esc(destWord(o))}</option>`).join('')}<option value="" ${it.target?.kind === 'new' ? 'selected' : ''}>${esc(tr('plan.newTaskOpt'))}</option></select>`;
+}
+function renderPlan() {
+  syncSeats();
+  if (!PLAN) return $('#cmdPlan').innerHTML = '';
+  const ok = PLAN.filter(it => !it.error && it.path && !noTalk(it));
+  const to = (it, i) => it.error ? `<div class="to err">${esc(it.error)}</div>`
+    : it.merge ? `<div class="to merge">${esc(tr('plan.mergeDirect', { title: it.target.title }))}</div>`
+    : `<div class="to">${howSelect(it, i)}${destSelect(it, i)}</div>${noTalk(it) ? `<div class="to err">${esc(tr('plan.noTalkErr'))}</div>` : ''}`;
+  const guess = it => it.guess && it.path && !it.error ? `<div class="to guess">${esc(tr('plan.guessNote'))}${it.why ? ` · ${esc(it.why)}` : ''}</div>` : '';
+  const alias = (it, i) => it.askAlias && it.path ? `<label class="to alias"><input type="checkbox" data-alias="${i}" ${it.remember ? 'checked' : ''}> ${esc(tr('plan.aliasCheck', { said: it.said, name: it.name }))}</label>` : '';
+  $('#cmdPlan').innerHTML = `<div class="plan">${PLAN.map((it, i) => `<div class="pi">${projectSelect(it, i)}
+    <input data-i="${i}" value="${esc(it.text)}" ${it.merge && !it.error ? 'disabled' : ''} aria-label="${esc(tr('plan.textAria', { name: it.name ?? '' }))}"><button type="button" class="rm" data-rm="${i}" aria-label="${esc(tr('act.remove'))}">${X}</button>${guess(it)}${to(it, i)}${alias(it, i)}</div>`).join('')}
+    <div class="pf"><span class="msg">${[[PLAN.filter(it => !it.path).length, n => esc(tr('plan.needProj', { n }))], [PLAN.filter(it => it.path && (it.error || noTalk(it))).length, n => esc(tr('plan.skipCount', { n }))]].filter(x => x[0]).map(([n, f]) => f(n)).join(' · ')}</span><button type="button" class="btn ghost sm" data-cancel>${esc(tr('common.cancel'))}</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${esc(tr('act.sendCount', { n: ok.length }))}</button></div></div>`;
+}
+const syncCmd = () => { $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; syncSeats(); };
+const howFace = k => k ? face([k === 'codex' ? 'codex' : 'claude']) : '';
+function renderHow() {
+  const item = (k, t) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${HOW === k}" data-how="${k}">${howFace(k)}${esc(t)}<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>`;
+  $('#cmdHow').innerHTML = `${howFace(HOW)}<span>${esc(HOW ? WHO[HOW] : tr('hq.cmdAsIs'))}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>`;
+  $('#cmdHowMenu').innerHTML = `${item('', tr('hq.cmdAsIsFull'))}<div class="g" role="presentation">${esc(tr('hq.cmdAiGroup'))}</div>${Object.entries(WHO).map(([k, v]) => item(k, v)).join('')}`;
+  $('#cmdHint').textContent = HOW ? `${tr('hq.cmdHintAi', { name: whoGa(HOW) })}${HOW === 'codex' ? tr('hq.cmdHintCodex') : ''}` : tr('hq.cmdHintAsIs');
+}
+// 기본 선택창은 고른 항목을 버튼에 맞춰 열어서 아래 항목이 화면 밖으로 밀린다. 그래서 늘 버튼 위로 여는 메뉴를 쓴다
+// 입력칸 영역은 넘치는 것을 자르므로 popover로 맨 위 층에 띄우고 버튼 위에 맞춘다
+const howOpen = () => $('#cmdHowMenu').matches(':popover-open');
+function howPlace() {
+  const m = $('#cmdHowMenu'), r = $('#cmdHow').getBoundingClientRect(); if (!howOpen()) return;
+  m.style.left = `${Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8))}px`; m.style.top = `${Math.max(8, r.top - m.offsetHeight - 8)}px`;
+}
+function howMenu(on, back = true) {
+  if (on === howOpen()) return;
+  $('#cmdHowMenu').togglePopover(on); $('#cmdHow').setAttribute('aria-expanded', on); howPlace();
+  if (on) $('#cmdHowMenu [aria-checked=true]').focus(); else if (back) $('#cmdHow').focus();
+}
+$('#cmdHow').onclick = () => howMenu(!howOpen());
+$('#cmdHowMenu').onclick = e => {
+  const b = e.target.closest('[data-how]'); if (!b) return;
+  HOW = b.dataset.how; try { localStorage.setItem('dugout:how', HOW); } catch {}
+  renderHow(); howMenu(false, false); cmdIn.focus();
+  if (PLAN) { for (const it of PLAN) it.by = HOW || null; renderPlan(); }
+};
+$('.howpick').onkeydown = e => {
+  if (!howOpen()) { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); howMenu(true); } return; }
+  e.stopPropagation(); // 열려 있는 동안 J, K 같은 화면 단축키가 같이 눌리지 않게
+  if (e.key === 'Escape') { e.preventDefault(); return howMenu(false); }
+  const l = [...$('#cmdHowMenu').querySelectorAll('button')], i = l.indexOf(document.activeElement), to = { ArrowDown: (i + 1) % l.length, ArrowUp: (i - 1 + l.length) % l.length, Home: 0, End: l.length - 1 }[e.key];
+  if (to != null) { e.preventDefault(); l[to].focus(); }
+};
+$('.howpick').addEventListener('focusout', e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) howMenu(false, false); });
+addEventListener('resize', howPlace); // 폰에서 키보드가 내려가며 화면이 바뀌어도 열려 있게
+document.addEventListener('pointerdown', e => { if (howOpen() && !e.target.closest('.howpick')) howMenu(false, false); });
+renderHow();
+cmdIn.oninput = syncCmd;
+$('#cmdHelpBtn').onclick = e => { const h = $('#cmdHelp'); h.hidden = !h.hidden; e.currentTarget.setAttribute('aria-expanded', String(!h.hidden)); };
+cmdIn.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.repeat) { e.preventDefault(); $('#cmdForm').requestSubmit(); } };
+$('#cmdForm').onsubmit = async e => {
+  e.preventDefault();
+  const text = cmdIn.value.trim(); if (!text || $('#cmdGo').disabled) return;
+  if (text === '브리핑' || text === tr('hq.brief')) { cmdIn.value = ''; syncCmd(); return runBrief(); }
+  const rows = hqRows().filter(r => r.n).map(r => ({ n: r.n, name: r.name, target: r.target, talks: (r.talks ?? []).map(t => ({ id: t.id, title: t.title, line: (t.line ?? '').slice(0, 300) })) }));
+  $('#cmdGo').disabled = true; $('#cmdGo').textContent = tr('hq.splitting'); PLAN = null;
+  $('#cmdPlan').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
+  const r = await (await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, rows }) })).json().catch(() => ({ error: tr('common.netError') }));
+  $('#cmdGo').textContent = tr('hq.cmdSplit'); syncCmd();
+  if (r.error) return $('#cmdPlan').innerHTML = `<div class="res"><div class="no">${esc(r.error)}</div></div>`;
+  PLAN = r.items.map(it => ({ ...it, by: HOW || null })); PROJECTS = r.projects ?? []; renderPlan();
+  $('#cmdPlan [data-send]:not(:disabled)')?.focus(); // 맞으면 Enter 한 번 더로 보낸다
+};
+$('#cmdPlan').oninput = e => { const i = e.target.dataset.i; if (i != null) PLAN[i].text = e.target.value; };
+$('#cmdPlan').onchange = e => {
+  const d = e.target.dataset;
+  if (d.proj != null) { pickProject(PLAN[d.proj], e.target.value); renderPlan(); }
+  else if (d.dest != null) { const it = PLAN[d.dest]; it.guess = false; it.target = PROJECTS.find(p => p.path === it.path)?.options.find(o => o.id === e.target.value) ?? { kind: 'new' }; renderPlan(); }
+  else if (d.how != null) { const v = e.target.value; PLAN[d.how].by = v || null; renderPlan(); }
+  else if (d.alias != null) PLAN[d.alias].remember = e.target.checked;
+};
+$('#cmdPlan').onclick = async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.rm != null) { PLAN.splice(Number(t.dataset.rm), 1); if (!PLAN.length) PLAN = null; return renderPlan(); }
+  if ('cancel' in t.dataset) { PLAN = null; return renderPlan(); }
+  if ('open' in t.dataset) return t.dataset.k === 'session' ? openAgent(t.dataset.open) : open(t.dataset.open);
+  if ('send' in t.dataset) {
+    const items = PLAN.filter(it => !it.error && it.path && it.text.trim() && !noTalk(it));
+    t.disabled = true; t.textContent = tr('common.sending');
+    // 기억하기로 한 별칭부터 저장한다 (실패해도 지시는 보낸다)
+    for (const it of items.filter(it => it.askAlias && it.remember)) await fetch('/api/aliases', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ alias: it.said, path: it.path }) }).catch(() => {});
+    const r = await (await fetch('/api/dispatch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }) })).json().catch(() => ({ error: tr('common.netError') }));
+    PLAN = null;
+    $('#cmdPlan').innerHTML = `<div class="res">${r.error ? `<div class="no">${esc(r.error)}</div>` : r.results.map(x => `<div class="${x.ok ? 'ok' : 'no'}"><b>${esc(x.name)}</b> · ${esc(x.text)}${x.id ? ` <button type="button" class="res-open" data-k="${x.kind ?? 'room'}" data-open="${esc(x.id)}" style="color:var(--link)">${esc(tr('common.open'))}</button>` : ''}</div>`).join('')}</div>`;
+    if (!r.error && r.results.every(x => x.ok)) { cmdIn.value = ''; syncCmd(); cmdIn.focus(); }
+    syncSeats(); refresh();
+  }
+};
+function openCmd() { if (!inHq() || $('#hqView').hidden) pickFilter('hq'); cmdIn.focus(); }

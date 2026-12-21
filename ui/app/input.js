@@ -1,0 +1,428 @@
+// ---------- 단축키 · 테마 ----------
+const typing = el => el && (el.matches('input, textarea, select') || el.isContentEditable);
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); return; }
+  // 글 쓰는 칸에서는 Esc 한 번에 칸에서 나오고, 한 번 더 누르면 대화를 닫는다 (쓰던 글은 남는다)
+  if (e.key === 'Escape' && !e.isComposing && ['input', 'agentIn', 'srvIn', 'cmdIn'].includes(e.target.id)) return e.target.blur();
+  if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+  if (e.key === '/') { e.preventDefault(); if (inHq()) pickFilter('waiting'); screen('list'); $('#dashQ').focus(); }
+  else if (e.key === 'Escape' && (!$('#chat').hidden || !$('#agentView').hidden || !$('#srvView').hidden) && !ctxMenu && !profile) { showDash(); screen('list'); }
+  else if (e.key === 'j' || e.key === 'k') {
+    const rows = [...document.querySelectorAll('#dashList .dr')]; if (!rows.length) return;
+    const i = rows.findIndex(r => r.classList.contains('sel'));
+    const r = rows[Math.max(0, Math.min(rows.length - 1, i < 0 ? 0 : i + (e.key === 'j' ? 1 : -1)))];
+    r.click(); r.scrollIntoView({ block: 'nearest' });
+  }
+});
+function setTheme(t) {
+  try { localStorage.setItem('dugout:theme', t); } catch {}
+  const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  for (const b of document.querySelectorAll('#themeSeg [data-theme]')) b.setAttribute('aria-pressed', String(b.dataset.theme === t));
+}
+const themePref = () => { try { return localStorage.getItem('dugout:theme') || 'system'; } catch { return 'system'; } };
+$('#themeSeg').onclick = e => { const b = e.target.closest('[data-theme]'); if (b) setTheme(b.dataset.theme); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (themePref() === 'system') setTheme('system'); });
+setTheme(themePref());
+
+// ---------- 입력 ----------
+// 크게 쓰기 (대화방과 열린 세션의 입력칸). 길게 쓰는 자리라 Enter는 줄바꿈이고 ⌘/Ctrl+Enter로 보낸다. 보내거나 Esc를 누르면 작아진다
+for (const h of document.querySelectorAll('.bighint')) h.textContent = matchMedia('(pointer:coarse)').matches ? '' : tr('common.modEnterSend', { mod: /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl' });
+function setBig(box, on) {
+  box.classList.toggle('big', on);
+  const b = box.querySelector('[data-big]'), word = on ? tr('common.shrink') : tr('common.expand');
+  b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', word); b.title = word;
+  box.querySelector('textarea').dispatchEvent(new Event('input')); // 글 길이에 맞는 높이로 다시 잰다
+}
+for (const b of document.querySelectorAll('[data-big]')) {
+  const box = b.closest('.composer'), ta = box.querySelector('textarea'), send = box.querySelector('#send, #agentSend');
+  b.onclick = () => { setBig(box, !box.classList.contains('big')); if (!ta.disabled) ta.focus(); };
+  send.addEventListener('click', () => setBig(box, false));
+  box.addEventListener('keydown', e => {
+    if (!box.classList.contains('big') || e.target !== ta || e.isComposing) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return setBig(box, false); }
+    if (e.key !== 'Enter') return;
+    e.stopPropagation(); // 작을 때의 "Enter로 보내기"를 막는다
+    if (e.metaKey || e.ctrlKey) { e.preventDefault(); send.click(); }
+  }, true);
+}
+function syncSend() { $('#send').disabled = input.disabled || !input.value.trim(); }
+function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 200) + 'px'; }
+input.oninput = () => { grow(); syncSend(); };
+// 그림 붙여넣기·끌어다 놓기: 서버에 저장하고 입력칸에 "[<이미지 태그>: 경로]"를 넣는다. 보내면 AI가 그 경로의 그림을 열어 본다
+const insertAt = (ta, t) => { const a = ta.selectionStart ?? ta.value.length, pre = ta.value.slice(0, a), add = (pre && !/\s$/.test(pre) ? ' ' : '') + t + ' ';
+  ta.value = pre + add + ta.value.slice(ta.selectionEnd ?? a); ta.setSelectionRange((pre + add).length, (pre + add).length); ta.dispatchEvent(new Event('input')); };
+async function addImages(ta, files) {
+  for (const f of files) {
+    const mark = `[${tr('chat.uploadingMark')} ${Math.random().toString(36).slice(2, 6)}]`; insertAt(ta, mark);
+    const r = await fetch('/api/upload', { method: 'POST', headers: { 'content-type': f.type }, body: f }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+    const tag = r.path ? `[${tr('chat.imageTag')}: ${r.path}]` : '';
+    ta.value = ta.value.replace(mark + ' ', tag ? `${tag} ` : '').replace(mark, tag); ta.dispatchEvent(new Event('input'));
+    if (r.error) alert(r.error);
+  }
+}
+const imagesOf = l => [...(l ?? [])].filter(f => f.type?.startsWith('image/'));
+for (const ta of [input, $('#agentIn'), cmdIn]) {
+  ta.addEventListener('paste', e => { const l = imagesOf(e.clipboardData?.files); if (l.length) { e.preventDefault(); addImages(ta, l); } });
+  ta.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items ?? [])].some(i => i.type.startsWith('image/'))) e.preventDefault(); });
+  ta.addEventListener('drop', e => { const l = imagesOf(e.dataTransfer?.files); if (l.length) { e.preventDefault(); addImages(ta, l); } });
+}
+input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#send').click(); } };
+$('#send').onclick = async () => {
+  const raw = input.value.trim(), q = QUOTES.room; if (!raw || !current) return;
+  const text = q ? `${quoteText(q, true)}${raw}` : raw;
+  input.value = ''; setQuote(true, ''); grow(); syncSend(); autoscroll = true;
+  const r = await post('message', { text });
+  if (r.error) { input.value = raw; if (q) setQuote(true, q); grow(); syncSend(); $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }
+  else refresh();
+};
+
+
+// 프로필 카드: 메시지의 아바타나 이름을 누르면 열리고, 여기서 모델을 바꾼다
+let profile = null;
+// CLI별 모델 목록 (CLI 호출이 느려서 한 번만 받는다)
+const MODELS = {};
+const modelsOf = cli => MODELS[cli] ??= fetch(`/api/models/${encodeURIComponent(cli)}`).then(r => r.json()).catch(() => []);
+function closeProfile() { profile?.remove(); profile = null; }
+async function showProfile(who, anchor) {
+  closeProfile();
+  const m = curState?.members.find(x => x.id === who);
+  // 기준은 그 메시지의 아바타 (아바타 칸은 메시지 높이만큼 늘어나서 칸 자체를 기준으로 하면 긴 메시지 아래로 밀린다)
+  const r = (anchor.closest('.m')?.querySelector('.gut .av') ?? anchor).getBoundingClientRect();
+  profile = document.createElement('div');
+  profile.className = 'profile';
+  profile.innerHTML = `<div class="top">${av(who, labelOf(who))}<div><b>${esc(labelOf(who))}</b><small>${esc(m ? (curState.mode === 'solo' ? tr('new.modeSolo') : m.base ? tr('chat.memberBase') : tr('chat.memberInvited')) : tr('chat.memberLeft'))}</small></div></div>`
+    + (m ? `<label>${esc(tr('common.model'))}<select disabled><option>${esc(tr('common.loading'))}</option></select></label><div class="note">${esc(tr('chat.modelNote'))}</div>` : '')
+    + (m && curState.mode !== 'solo' ? `<label>${esc(tr('chat.duty'))}<select class="roleSel"><option value="">${esc(tr('chat.dutyCustom'))}</option>${Object.keys(STYLES.duties).map(n => `<option value="${esc(n)}" ${m.role?.name === n ? 'selected' : ''}>${esc(dutyName(n))}</option>`).join('')}</select></label>
+      <textarea class="roleDuty" aria-label="${esc(tr('chat.dutyAria'))}" placeholder="${esc(tr('chat.dutyPlaceholder'))}">${esc(m.role ? dutyShown(m.role) : '')}</textarea><button type="button" class="btn sm roleSave">${esc(tr('chat.dutySave'))}</button>` : '');
+  document.body.append(profile);
+  // 슬랙처럼 아바타 오른쪽에 위를 맞춰 띄우고, 화면 아래로 넘치면 위로 올린다 (카드 높이는 목록을 불러온 뒤 기준)
+  const h = Math.max(210, profile.offsetHeight);
+  profile.style.left = Math.min(r.right + 8, innerWidth - profile.offsetWidth - 8) + 'px';
+  profile.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px';
+  if (!m) return;
+  const rs = profile.querySelector('.roleSel'), rd = profile.querySelector('.roleDuty');
+  if (rs) {
+    rs.onchange = () => { if (rs.value) rd.value = dutyDefault(rs.value) || STYLES.duties[rs.value]; };
+    profile.querySelector('.roleSave').onclick = async () => {
+      const duty = rd.value.trim(), r = await post('role', { who, role: duty ? { name: rs.value, duty, blind: !!m.role?.blind && m.role.name === rs.value } : null });
+      if (r.error) return alert(r.error);
+      closeProfile();
+    };
+  }
+  const card = profile, sel = card.querySelector('select');
+  const list = [...await modelsOf(cliOf(who))];
+  if (card !== profile) return; // 그사이 닫힘
+  if (m.model && !list.some(x => x.id === m.model)) list.unshift({ id: m.model, name: m.model.split('/').pop() });
+  sel.innerHTML = `<option value="">${esc(tr('common.defaultModel'))}</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === m.model ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  sel.disabled = false;
+  sel.onchange = async () => {
+    sel.disabled = true;
+    const r = await post('model', { who, model: sel.value || null });
+    if (r.error) { alert(r.error); sel.disabled = false; return; }
+    closeProfile();
+  };
+}
+for (const id of ['#log', '#inRoom']) $(id).addEventListener('click', e => { const w = e.target.closest('[data-who]'); if (w) showProfile(w.dataset.who, w); });
+document.addEventListener('mousedown', e => { if (profile && !profile.contains(e.target) && !e.target.closest('[data-who]')) closeProfile(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeProfile(); });
+
+// 채널 메뉴: 우클릭, 폰에서는 길게 누르기
+let ctxMenu = null, longPressed = false, pressTimer = null;
+function closeCtx() { ctxMenu?.remove(); ctxMenu = null; }
+// 우클릭(폰은 길게 누르기) 메뉴: 색 태그 일곱 개(같은 색을 다시 누르면 뗀다), 저절로 보관된 것은 [보관 해제], 방은 [채널 삭제]
+const itemOf = id => DASHDATA && [...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].find(x => x.id === id);
+async function tagIt(id, color) {
+  const r = await (await fetch('/api/tag', { method: 'POST', body: JSON.stringify({ id, color }) }).catch(() => new Response('{}'))).json().catch(() => ({}));
+  if (r.error) alert(r.error); refresh();
+}
+// 컨텍스트 링 게이지 & 입력칸 모델 선택 (1:1 방, 열린 세션)
+const ctxLimit = m => /gemini|agy|1m|1000k/i.test(String(m ?? '')) ? 1_000_000 : 200_000;
+function renderCtxRing(el, input, model) {
+  if (!el) return;
+  if (!input) { el.hidden = true; return; }
+  const lim = ctxLimit(model), pct = Math.min(100, Math.round((input / lim) * 100)), r = 7, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
+  el.hidden = false;
+  el.classList.toggle('warn', pct >= 70 && pct < 85);
+  el.classList.toggle('hot', pct >= 85);
+  el.title = tr('tok.ctx', { pct, in: tok(input), lim: tok(lim) });
+  el.setAttribute('aria-label', el.title);
+  el.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="${r}"/><circle class="fg" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>`;
+}
+let roomModelSig = '';
+async function syncRoomModel(state) {
+  const sel = $('#roomModel'), m = state?.mode === 'solo' ? state.members?.[0] : null;
+  if (!m) { sel.hidden = true; roomModelSig = ''; return; }
+  const sig = `${current}:${m.id}:${m.model ?? ''}`;
+  sel.hidden = false;
+  if (sig === roomModelSig || document.activeElement === sel) return;
+  roomModelSig = sig;
+  const list = [...await modelsOf(cliOf(m.id))];
+  if (sig !== roomModelSig) return;
+  if (m.model && !list.some(x => x.id === m.model)) list.unshift({ id: m.model, name: m.model.split('/').pop() });
+  sel.innerHTML = `<option value="">${esc(tr('common.defaultModel'))}</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === m.model ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  sel.disabled = false;
+}
+$('#roomModel').onchange = async e => {
+  const sel = e.target, m = curState?.members?.[0]; if (!m) return;
+  sel.disabled = true;
+  const r = await post('model', { who: m.id, model: sel.value || null });
+  if (r.error) alert(r.error);
+  roomModelSig = ''; sel.disabled = false;
+};
+let agentModelSig = '';
+async function syncAgentModel(id, r) {
+  const sel = $('#agentModel');
+  const can = !$('#agentIn').disabled && !$('#agentView > footer').hidden && r.agent === 'claude';
+  const cur = r.usage?.model ?? '';
+  if (!can && !cur) { sel.hidden = true; agentModelSig = ''; return; }
+  const sig = `${id}:${can}:${cur}`;
+  sel.hidden = false;
+  if (sig === agentModelSig || document.activeElement === sel) return;
+  agentModelSig = sig;
+  if (!can) {
+    sel.innerHTML = `<option value="">${esc(cur.replace(/^claude-/, ''))}</option>`;
+    sel.disabled = true; return;
+  }
+  const list = [...await modelsOf('claude')];
+  if (sig !== agentModelSig) return;
+  const matched = list.find(x => cur.toLowerCase().includes(x.id));
+  sel.innerHTML = (matched ? '' : `<option value="">${esc(cur ? cur.replace(/^claude-/, '') : tr('common.model'))}</option>`) + list.map(x => `<option value="${esc(x.id)}" ${matched?.id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  sel.disabled = false;
+}
+$('#agentModel').onchange = async e => {
+  const sel = e.target, v = sel.value; if (!v || !currentAgent) return;
+  sel.disabled = true;
+  const r = await fetch(`/api/sessions/${encodeURIComponent(currentAgent)}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: `/model ${v}` }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  if (r.error) $('#agentErr').textContent = r.error;
+  sel.disabled = false;
+};
+
+const canCloseAgent = x => x && (x.source === 'tmux' || x.source === 'pty' || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal'));
+function showCtx(ch, x, y) {
+  closeCtx();
+  const id = ch.dataset.id ?? ch.dataset.agent ?? ch.dataset.go, room = !!ch.dataset.id || ch.dataset.k === 'room', it = itemOf(id) ?? {};
+  const closable = !room && canCloseAgent(it);
+  const soloCli = !room ? it.agent : it.mode === 'solo' ? it.members?.[0]?.cli : null;
+  const curVar = soloCli ? varOf(id) : 0;
+  ctxMenu = document.createElement('div');
+  ctxMenu.className = 'ctx';
+  ctxMenu.innerHTML = `<div class="tags" role="group" aria-label="${esc(tr('nav.tags'))}">${TAGS.map(([c]) => [c, tagWord(c)]).map(([c, w]) => `<button type="button" class="tg ${c}" data-tag="${c}" aria-pressed="${it.tag === c}" aria-label="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}" title="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}"></button>`).join('')}</div>`
+    + (soloCli ? `<div class="vars" role="group" aria-label="${esc(tr('ctx.iconColor'))}">${[0, 1, 2, 3].map(v => `<button type="button" data-avvar="${v}" aria-pressed="${curVar === v}" title="${esc(tr('ctx.iconN', { n: v + 1 }))}"><div class="av${v ? ` v${v}` : ''}" style="background:${faceOf(soloCli) ? `url(/avatars/${faceOf(soloCli)}.png) center/cover` : colorOf(soloCli)}">${faceOf(soloCli) ? '' : esc(initial(AGENT_LABEL[soloCli] ?? soloCli))}</div></button>`).join('')}</div>` : '')
+    + `<button type="button" data-act="pin">${esc(PINNED.has(id) ? tr('act.unpin') : tr('act.pin'))}</button>`
+    + (it.archived === 'auto' ? `<button type="button" data-tag="">${esc(tr('act.unarchive'))}</button>` : '')
+    + (room ? `<button type="button" class="danger" data-act="delete">${esc(tr('act.delete'))}</button>`
+      : closable ? `<button type="button" class="danger" data-act="close">${esc(tr('ctx.closeSession'))}</button>`
+      : `<button type="button" class="danger" data-act="hide">${esc(tr('act.hide'))}</button>`);
+  document.body.append(ctxMenu);
+  ctxMenu.style.left = Math.min(x, innerWidth - ctxMenu.offsetWidth - 8) + 'px';
+  ctxMenu.style.top = Math.min(y, innerHeight - ctxMenu.offsetHeight - 8) + 'px';
+  ctxMenu.querySelector('button')?.focus({ preventScroll: true });
+  ctxMenu.onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    closeCtx();
+    if (b.dataset.avvar != null) return setAvVar(id, Number(b.dataset.avvar));
+    if (b.dataset.act === 'pin') return togglePin(id);
+    if (b.dataset.tag != null) return tagIt(id, b.dataset.tag && b.dataset.tag !== it.tag ? b.dataset.tag : null);
+    const title = ch.title || it.title || tr('ctx.thisChat');
+    if (b.dataset.act === 'close') {
+      if (!confirm(tr('ctx.confirmClose', { title }))) return;
+      const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
+      if (r.error) return alert(r.error);
+      if (id === currentAgent) showDash(); else refresh();
+      return;
+    }
+    if (b.dataset.act === 'hide') {
+      const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/hide`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: true }) })).json().catch(() => ({ error: tr('common.netError') }));
+      if (r.error) return alert(r.error);
+      if (id === currentAgent) showDash(); else refresh();
+      return;
+    }
+    if (!confirm(tr('ctx.confirmDelete', { title }))) return;
+    const r = await (await fetch(`/api/rooms/${encodeURIComponent(id)}/delete`, { method:'POST' })).json();
+    if (r.error) return alert(r.error);
+    loadTrash();
+    if (id === current) showDash(); else refresh();
+  };
+}
+// 메뉴 하나를 x, y에 띄운다. items = [[글, 할 일, 'danger'?]]
+function menuAt(x, y, items) {
+  closeCtx();
+  ctxMenu = document.createElement('div'); ctxMenu.className = 'ctx';
+  ctxMenu.innerHTML = items.map(([t, , c], i) => `<button type="button" data-i="${i}" class="${c ?? ''}">${esc(t)}</button>`).join('');
+  document.body.append(ctxMenu);
+  ctxMenu.style.left = Math.min(x, innerWidth - ctxMenu.offsetWidth - 8) + 'px';
+  ctxMenu.style.top = Math.min(y, innerHeight - ctxMenu.offsetHeight - 8) + 'px';
+  ctxMenu.querySelector('button')?.focus({ preventScroll: true });
+  ctxMenu.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; closeCtx(); items[b.dataset.i][1](); };
+}
+// 프로젝트 삭제: duggle에서만 뺀다 (폴더와 대화 파일은 그대로). 되살리기는 프로젝트 옆 +로 같은 폴더를 다시 추가 (lib/projects.mjs addProject)
+async function removeProj(name, on = true) {
+  if (on && !confirm(tr('ctx.confirmRemoveProj', { name }))) return;
+  const r = await fetch('/api/projects/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, on }) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+  if (r.error) return alert(r.error);
+  $('#navSay').textContent = tr(on ? 'nav.projRemoved' : 'nav.projRestored', { name });
+  if (on && PROJECT === name) pickFilter('hq');
+  refresh();
+}
+// 태그 이름 바꾸기: 그 줄이 입력칸으로 바뀐다. Enter = 저장, Esc = 취소, 비우면 색 이름으로
+let renaming = null;
+const renameRow = (c, w) => `<div class="fl"><span class="tg tgd ${c}"></span><input class="rn" data-rn="${c}" value="${esc(w)}" maxlength="20" aria-label="${esc(tr('tag.renameAria', { name: tr(`tag.${c}`) }))}"></div>`;
+function startRename(c) { renaming = c; renderNav(); const i = $(`#tagnav [data-rn="${c}"]`); i?.focus(); i?.select(); }
+async function endRename(save) {
+  const i = $('#tagnav input.rn'), c = renaming; if (!c) return; renaming = null;
+  if (save && i && i.value.trim() !== tagWord(c)) {
+    const r = await fetch('/api/tag-name', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ color: c, name: i.value }) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+    if (r.error) alert(r.error); else DASHDATA.tagNames = { ...DASHDATA.tagNames, [c]: i.value.trim() || undefined };
+  }
+  renderNav(); $(`#tagnav [data-f="tag-${c}"]`)?.focus();
+  refresh();
+}
+$('#tagnav').addEventListener('keydown', e => { if (!e.target.matches('input.rn')) return; if (e.key === 'Enter') { e.preventDefault(); endRename(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endRename(false); } });
+$('#tagnav').addEventListener('focusout', e => { if (e.target.matches('input.rn')) endRename(true); });
+// 왼쪽 프로젝트 줄과 태그 줄의 우클릭(폰은 길게 누르기)
+function sideMenu(el, x, y) {
+  const p = el.closest('#projects [data-p], #projMore [data-p]')?.dataset.p, t = el.closest('#tagnav [data-f^="tag-"]')?.dataset.f.slice(4);
+  if (p) { menuAt(x, y, [[tr('act.removeProj'), () => removeProj(p), 'danger']]); return true; }
+  if (t) { menuAt(x, y, [[tr('act.rename'), () => startRename(t)], ...(DASHDATA?.tagNames?.[t] ? [[tr('tag.resetTo', { name: tr(`tag.${t}`) }), async () => { renaming = t; renderNav(); $('#tagnav input.rn').value = ''; endRename(true); }]] : [])]); return true; }
+  return false;
+}
+$('#side').addEventListener('contextmenu', e => { if (sideMenu(e.target, e.clientX, e.clientY)) e.preventDefault(); });
+{ let timer = null;
+  $('#side').addEventListener('touchstart', e => { const t = e.touches[0], el = e.target; if (!el.closest('#tagnav [data-f], #projects [data-p], #projMore [data-p]')) return; longPressed = false; timer = setTimeout(() => { if (!dragging && sideMenu(el, t.clientX, t.clientY)) longPressed = true; }, 500); }, { passive: true });
+  for (const ev of ['touchend', 'touchmove', 'touchcancel']) $('#side').addEventListener(ev, () => clearTimeout(timer), { passive: true }); }
+// 메시지 복사·인용 답장: 보이는 글 그대로. 폰에서 http로 열면 clipboard가 없어서 옛 방식으로 복사한다
+const QUOTE_SVG = '<svg class="qi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/><path d="M20 11h-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4.5-4 5"/></svg>';
+const QUOTES = { room: '', agent: '' };
+function userBubbleHtml(raw, images = 0) {
+  const lines = String(raw ?? '').split('\n');
+  let i = 0; while (i < lines.length && /^>\s?/.test(lines[i])) i++;
+  const q = i ? lines.slice(0, i).map(l => l.replace(/^>\s?/, '')).join('\n').trim() : '';
+  const rest = lines.slice(i).join('\n').replace(/^\n+/, '');
+  const qHtml = q ? `<div class="mq">${QUOTE_SVG}<span>${esc(q)}</span></div>` : '';
+  return qHtml + withImgs(esc(rest)) + (images ? `${rest ? '\n' : ''}${esc(tr('chat.photoCount', { n: images }))}` : '');
+}
+function quoteText(raw, exact = false) {
+  const lines = String(raw ?? '').trim().split('\n').map(l => l.trimEnd()).filter((l, i, a) => l || (i > 0 && a[i - 1]));
+  let out = exact ? lines.join('\n') : lines.slice(0, 4).join('\n');
+  const cap = exact ? 1000 : 240;
+  if (out.length > cap) out = out.slice(0, cap).trimEnd() + '…';
+  else if (!exact && lines.length > 4) out += '…';
+  return out ? out.split('\n').map(l => `> ${l}`).join('\n') + '\n\n' : '';
+}
+function setQuote(inChat, raw, exact = false) {
+  const key = inChat ? 'room' : 'agent', box = $(inChat ? '#roomQuote' : '#agentQuote');
+  const lines = String(raw ?? '').trim().split('\n').map(l => l.trimEnd()).filter((l, i, a) => l || (i > 0 && a[i - 1]));
+  let text = exact ? lines.join('\n') : lines.slice(0, 4).join('\n');
+  const cap = exact ? 1000 : 240;
+  if (text.length > cap) text = text.slice(0, cap).trimEnd() + '…';
+  else if (!exact && lines.length > 4) text += '…';
+  QUOTES[key] = text;
+  box.hidden = !text;
+  box.innerHTML = text ? `${QUOTE_SVG}<span class="qt" title="${esc(text)}">${esc(text)}</span><button type="button" class="qx" data-qclear="${key}" aria-label="${esc(tr('act.cancelQuote'))}" title="${esc(tr('act.cancelQuote'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : '';
+}
+function insertQuote(raw, inChat, exact = false) {
+  const ta = inChat ? input : $('#agentIn'); if (ta.disabled) return;
+  setQuote(inChat, raw, exact);
+  ta.focus();
+}
+document.addEventListener('click', e => { const x = e.target.closest('[data-qclear]'); if (x) setQuote(x.dataset.qclear === 'room', ''); });
+// 드래그로 선택한 대화 글 바로 위에 "채팅에 추가" 플로팅 버튼 표시
+let selPick = null;
+const selBtn = $('#selQuote');
+const hideSelQuote = () => { selPick = null; selBtn.hidden = true; };
+function updateSelQuote() {
+  const s = window.getSelection();
+  if (!s || s.isCollapsed || !s.rangeCount) return hideSelQuote();
+  const text = s.toString().trim(); if (!text) return hideSelQuote();
+  const node = s.anchorNode?.nodeType === 1 ? s.anchorNode : s.anchorNode?.parentElement;
+  const inLog = !!node?.closest?.('#log .text'), inAgent = !!node?.closest?.('#agentBody .text');
+  if (!inLog && !inAgent) return hideSelQuote();
+  if (inLog && input.disabled) return hideSelQuote();
+  if (inAgent && ($('#agentIn').disabled || $('#agentView > footer').hidden)) return hideSelQuote();
+  const rect = s.getRangeAt(0).getBoundingClientRect();
+  if (!rect.width && !rect.height) return hideSelQuote();
+  selPick = { text, inChat: inLog };
+  selBtn.hidden = false;
+  const w = selBtn.offsetWidth || 112, h = selBtn.offsetHeight || 32;
+  const top = rect.top - h - 8 >= 8 ? rect.top - h - 8 : Math.min(innerHeight - h - 8, rect.bottom + 8);
+  const left = Math.max(8, Math.min(innerWidth - w - 8, rect.left + rect.width / 2 - w / 2));
+  selBtn.style.top = `${Math.round(top)}px`;
+  selBtn.style.left = `${Math.round(left)}px`;
+}
+selBtn.addEventListener('mousedown', e => e.preventDefault());
+selBtn.addEventListener('click', () => {
+  if (!selPick) return;
+  const { text, inChat } = selPick;
+  window.getSelection()?.removeAllRanges();
+  hideSelQuote();
+  insertQuote(text, inChat, true);
+});
+document.addEventListener('mouseup', () => setTimeout(updateSelQuote, 0));
+document.addEventListener('selectionchange', () => { const s = window.getSelection(); if (!s || s.isCollapsed) hideSelQuote(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideSelQuote(); });
+$('#log').addEventListener('scroll', hideSelQuote, { passive: true });
+$('#agentBody').addEventListener('scroll', hideSelQuote, { passive: true });
+document.addEventListener('click', async e => {
+  const q = e.target.closest('[data-quote]');
+  if (q) {
+    const raw = q.closest('.turn, .m')?.querySelector('.text')?.innerText ?? '';
+    insertQuote(raw, !!q.closest('#chat'), false);
+    return;
+  }
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const text = b.closest('.turn, .m')?.querySelector('.text')?.innerText ?? '';
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const ta = Object.assign(document.createElement('textarea'), { value: text }); ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch {} ta.remove();
+  }
+  b.classList.toggle('done', ok); b.setAttribute('aria-label', ok ? tr('act.copied') : tr('common.copyFail')); b.title = ok ? tr('act.copied') : tr('common.copyFail');
+  setTimeout(() => { b.classList.remove('done'); b.setAttribute('aria-label', tr('act.copy')); b.title = tr('act.copy'); }, 1500);
+});
+async function renameSrv(s, clear = false) {
+  if (!s?.key) return;
+  const next = clear ? '' : prompt(tr('srv.renamePrompt', { name: srvName(s) }), s.customLabel ?? s.label ?? '');
+  if (next === null) return;
+  const r = await srvApi(s.project, '/rename', { key: s.key, label: next });
+  if (r.error) return alert(r.error);
+  await Promise.all([refresh(), PROJECT ? loadServers() : Promise.resolve(), isSrv(s) ? loadServer() : Promise.resolve()]);
+}
+const CTX_ROW = '.dr[data-id], .dr[data-agent], .dr[data-sid], .hqt[data-go]';
+for (const box of [$('#dashList'), $('#hqRows')]) {
+  box.addEventListener('contextmenu', e => {
+    const ch = e.target.closest(CTX_ROW); if (!ch) return;
+    if (ch.dataset.sid) {
+      const s = srvList().find(x => x.id === ch.dataset.sid); if (!s?.key) return;
+      e.preventDefault();
+      menuAt(e.clientX, e.clientY, [[tr('act.rename'), () => renameSrv(s)], ...(s.customLabel ? [[tr('ctx.resetName'), () => renameSrv(s, true)]] : [])]);
+      return;
+    }
+    e.preventDefault(); showCtx(ch, e.clientX, e.clientY);
+  });
+  box.addEventListener('touchstart', e => {
+    const ch = e.target.closest(CTX_ROW); if (!ch) return;
+    longPressed = false;
+    const t = e.touches[0];
+    pressTimer = setTimeout(() => { longPressed = true; showCtx(ch, t.clientX, t.clientY); }, 500);
+  }, { passive: true });
+  for (const ev of ['touchend', 'touchmove', 'touchcancel']) box.addEventListener(ev, () => clearTimeout(pressTimer), { passive: true });
+}
+document.addEventListener('mousedown', e => { if (ctxMenu && !ctxMenu.contains(e.target)) closeCtx(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(); });
+const syncEnd = (box, btn) => { if (box && btn) btn.hidden = box.scrollHeight - box.scrollTop - box.clientHeight < 240; };
+$('#log').onscroll = () => { const l = $('#log'); autoscroll = l.scrollHeight - l.scrollTop - l.clientHeight < 60; syncEnd(l, $('#logEnd')); };
+$('#agentBody').addEventListener('scroll', () => syncEnd($('#agentBody'), $('#agentEnd')), { passive: true });
+$('#logEnd').onclick = () => { autoscroll = true; $('#log').scrollTo({ top: $('#log').scrollHeight, behavior: 'smooth' }); };
+$('#agentEnd').onclick = () => $('#agentBody').scrollTo({ top: $('#agentBody').scrollHeight, behavior: 'smooth' });
+$('#roomTok').onclick = () => $('#people').classList.toggle('open');
+$('#peopleBtn').onclick = () => $('#people').classList.toggle('open');
+$('#closePeople').onclick = () => $('#people').classList.remove('open');
+$('#people').onclick = async e => {
+  const j = e.target.closest('[data-join]'), l = e.target.closest('[data-leave]');
+  if (!current || !(j || l)) return;
+  const btn = j || l; btn.disabled = true; btn.textContent = j ? tr('room.inviting') : tr('room.removing');
+  const r = await post(j ? 'join' : 'leave', { who: btn.dataset.join || btn.dataset.leave });
+  if (r.error) { btn.textContent = tr('common.failed'); btn.title = r.error; }
+};
+$('#stop').onclick = () => current && post('stop');

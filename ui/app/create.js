@@ -1,0 +1,193 @@
+// ---------- 새 채널 ----------
+// 가운데 화면에서 바로 시작한다. 참가자 = 자리 목록. 자리마다 CLI와 모델이 따로라 같은 CLI를 여러 번 넣을 수 있다 (Claude 1, Claude 2).
+// 자리 순서 = 말하는 순서 (칩을 끌어서 바꾼다). mode: debate(둘 이상이 토론) | solo(하나와 1:1 작업, 파일 수정)
+let seats = [], mode = 'debate', openMenu = null, chair = 'claude'; // chair = 의장 CLI (토론만, null = 의장 없이 찬반 투표)
+// 토론 종류. style: '' = 역할 없이 바로 시작, 그 밖에는 종류 이름
+// ROLES = 시작 전에 보여 주는 각자 할 일 { style, roles }. 참가자나 종류를 바꾸면 지운다
+let STYLES = { styles: [], duties: {} }, style = '', ROLES = null, planBusy = false;
+const fillRoleNames = () => { $('#roleNames').innerHTML = Object.keys(STYLES.duties).map(n => `<option value="${esc(dutyName(n))}">`).join(''); };
+fetch('/api/styles').then(r => r.json()).then(r => { STYLES = r; fillRoleNames(); if (!$('#newView').hidden) renderSeats(); }).catch(() => {});
+function renderStyles() {
+  const on = mode === 'debate';
+  $('#styles').hidden = !on; $('#styles').style.display = on ? '' : 'none';
+  if (on) $('#styles').innerHTML = [{ name: '', title: tr('new.justDebate'), when: tr('new.justDebateDesc') }, ...STYLES.styles.map(s => ({ ...s, title: styleText(s, 'title'), when: `${styleText(s, 'when') ? `"${styleText(s, 'when')}" ` : ''}${styleText(s, 'what')}` }))]
+    .map(s => `<button type="button" data-style="${esc(s.name)}" aria-pressed="${style === s.name}" class="${style === s.name ? 'on' : ''}" ${planBusy ? 'disabled' : ''}><b>${esc(s.title)}</b><small>${esc(s.when)}</small></button>`).join('');
+  if (!on) { $('#rolePlan').hidden = true; return; }
+  renderRoles();
+}
+function renderRoles() {
+  const box = $('#rolePlan');
+  box.hidden = !ROLES;
+  if (!ROLES) { box.innerHTML = ''; return; }
+  if (box.contains(document.activeElement) && box.dataset.v === String(ROLES.v)) return; // 쓰는 중이면 다시 그리지 않는다
+  box.dataset.v = ROLES.v;
+  fillRoleNames(); // 언어를 바꾼 뒤에도 고른 언어의 이름이 나오게
+  box.innerHTML = `<div class="rh"><b>${esc(styleText(STYLES.styles.find(s => s.name === ROLES.style), 'title') || ROLES.style)}</b>${esc(tr('new.rolesHint'))}</div>${ROLES.fallback ? `<div class="rh bad" role="alert">${esc(ROLES.kept ? tr('new.rolesKept') : ROLES.roles.some(Boolean) ? tr('new.rolesDefault') : tr('new.rolesNone'))}. (${esc(ROLES.fallback)})</div>` : ''}`
+    + seats.map((_, i) => `<div class="rr"><b>${esc(seatName(i))}</b><div><input class="rolein" data-rn="${i}" list="roleNames" maxlength="40" aria-label="${esc(tr('new.roleNameAria', { name: seatName(i) }))}" placeholder="${esc(tr('new.roleName'))}" value="${esc(dutyName(ROLES.roles[i]?.name))}"><textarea class="rolein" data-rd="${i}" rows="2" maxlength="1000" aria-label="${esc(tr('new.roleDutyAria', { name: seatName(i) }))}" placeholder="${esc(tr('new.roleDutyPlaceholder'))}">${esc(ROLES.roles[i] ? dutyShown(ROLES.roles[i]) : '')}</textarea></div></div>`).join('')
+    + `<div class="rr"><b>${esc(tr('common.chair'))}${chair ? ` ${esc(adLabel(chair))}` : ''}</b><p>${esc(chair ? tr('new.chairDesc') : tr('new.chairNone'))}</p></div>`
+    + (cwdValue ? `<div class="rr"><b>${esc(tr('new.files'))}</b><div><textarea class="rolein mono" data-rf rows="${Math.min(8, Math.max(2, (ROLES.files ?? []).length))}" aria-label="${esc(tr('new.filesAria'))}" placeholder="${esc(tr('new.filesPlaceholder'))}">${esc((ROLES.files ?? []).join('\n'))}</textarea><small>${esc(tr('new.filesNote'))}</small>${ROLES.skipped?.length ? `<small class="bad">${esc(tr('new.filesSkipped', { list: ROLES.skipped.slice(0, 5).map(x => `${x.file} (${x.why})`).join(', ') }))}${ROLES.skipped.length > 5 ? ` ${esc(tr('common.andMore', { n: ROLES.skipped.length - 5 }))}` : ''}</small>` : ''}</div></div>` : '')
+    + `<div class="ask"><input id="planAsk" placeholder="${esc(tr('new.askPlaceholder'))}" aria-label="${esc(tr('new.askAria'))}" ${planBusy ? 'disabled' : ''}><button type="button" class="btn ghost sm" id="planFix" ${planBusy ? 'disabled' : ''}>${esc(planBusy ? tr('new.fixing') : tr('act.edit'))}</button></div>`;
+}
+let planSeq = 0;
+// 종류에 따라 정해진 순서 (lib/roles.mjs의 turnRule과 같은 순서)
+const STYLE_KEY = { 토론: 'roles', 레드팀: 'redteam', 코드리뷰: 'review', 아이디어: 'ideas' }; // 서버의 토론 종류 이름 → 언어 팩 키
+const styleText = (s, f) => { const key = `style.${STYLE_KEY[s?.name]}.${f}`, v = tr(key); return v === key ? s?.[f] ?? '' : v; };
+const orderNote = () => { const k = { 레드팀: 'new.orderRedteam', 코드리뷰: 'new.orderReview', 아이디어: 'new.orderIdeas' }[style]; return k ? tr(k) : ''; };
+const dropRoles = () => { ROLES = null; planBusy = false; planSeq++; };
+// 역할을 정하거나(처음) 고친다(ask)
+async function makeRoles(ask = '') {
+  const seq = ++planSeq, prev = ask ? ROLES : null;
+  planBusy = true; $('#newErr').textContent = ''; if (ROLES) ROLES.v = planSeq; renderSeats();
+  const body = { text: $('#newForm').text.value, style, cwd: cwdValue, seats: seats.map((_, i) => ({ label: seatName(i) })), prev, ask };
+  const r = await fetch('/api/debate/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+  if (seq !== planSeq) return; // 그사이 참가자나 종류를 바꿨다
+  planBusy = false;
+  if (r.error) $('#newErr').textContent = r.error; else ROLES = { ...r, kept: !!prev };
+  if (ROLES) ROLES.v = ++planSeq;
+  renderSeats();
+  if (!r.error) $('#rolePlan').scrollIntoView({ block: 'nearest' });
+}
+$('#styles').onclick = e => { const b = e.target.closest('[data-style]'); if (!b) return; if (style !== b.dataset.style) dropRoles(); style = b.dataset.style; renderSeats(); };
+$('#rolePlan').oninput = e => {
+  if ('rf' in e.target.dataset) { ROLES.files = e.target.value.split('\n').map(f => f.trim()).filter(Boolean); return; }
+  const { rn, rd } = e.target.dataset, i = rn ?? rd; if (i === undefined) return;
+  const r = ROLES.roles[i] ??= { name: '', duty: '' };
+  if (rd !== undefined) { r.duty = e.target.value; return; }
+  // 아는 역할 이름을 고르면, 할 일이 비었거나 다른 역할의 기본 문구일 때 그 역할의 기본 할 일을 채운다
+  r.name = dutyCanon(e.target.value);
+  const d = dutyDefault(r.name) || STYLES.duties[r.name];
+  if (d && (!r.duty.trim() || Object.keys(STYLES.duties).some(n => isDutyDefault(n, r.duty)))) { r.duty = d; $(`#rolePlan [data-rd="${i}"]`).value = d; }
+};
+// 방어·변호는 한 명이다. 다른 참가자에게 주면 하던 참가자와 할 일을 맞바꾼다
+$('#rolePlan').onchange = e => {
+  const i = e.target.dataset.rn, side = STYLES.styles.find(s => s.name === ROLES.style)?.defend; if (i === undefined || !side || ROLES.roles[i].name !== side) return;
+  const j = ROLES.roles.findIndex((r, k) => k !== Number(i) && r?.name === side); if (j < 0) return;
+  const other = side === '변호' ? '검사' : '공격', keep = ROLES.roles[j], d = ROLES.roles[i].duty;
+  ROLES.roles[j] = { name: other, duty: d.trim() && !isDutyDefault(side, d) ? d : dutyDefault(other) || STYLES.duties[other], ...(other === '공격' && { blind: true }) };
+  ROLES.roles[i] = keep; e.target.blur(); ROLES.v = ++planSeq; renderRoles();
+};
+$('#rolePlan').onclick = e => { if (e.target.closest('#planFix')) { const v = $('#planAsk').value.trim(); if (v) makeRoles(v); else $('#planAsk').focus(); } };
+$('#rolePlan').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('input')) { e.preventDefault(); if (e.target.id === 'planAsk') $('#planFix').click(); } };
+const ICON_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>';
+const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const MODELS_READY = {};
+const adLabel = cli => ADAPTERS.find(a => a.id === cli)?.label ?? cli;
+const seatName = i => { const same = seats.filter(x => x.cli === seats[i].cli); return adLabel(seats[i].cli) + (same.length > 1 ? ` ${same.indexOf(seats[i]) + 1}` : ''); };
+const modelLabel = x => x.model ? (MODELS_READY[x.cli]?.find(m => m.id === x.model)?.name ?? x.model) : (adapterModel(ADAPTERS.find(a => a.id === x.cli)) ?? tr('common.defaultModel'));
+function showNew(on) { if (on) showPane('newView'); }
+// live = 터미널 세션: duggle이 연 터미널(없으면 tmux)에서 대화형 CLI를 띄운다 (토론·작업 방이 아니라 열린 세션에 들어간다)
+let LIVE = { tmux: false, clis: [] };
+const solo1 = () => mode === 'solo' || mode === 'live';
+function setMode(m) {
+  mode = m;
+  if (m === 'live') { if (!LIVE.clis.some(c => c.id === seats[0]?.cli)) seats = [{ cli: LIVE.clis[0]?.id ?? 'claude', model: null }]; else seats = seats.slice(0, 1); if (!cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? ''); }
+  else if (m === 'solo') { seats = seats.slice(0, 1); if (!cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? ''); }
+  else if (seats.length < 2) seats.push({ cli: seats[0]?.cli === 'codex' ? 'claude' : 'codex', model: null });
+}
+// 자리 메뉴: 모델 고르기 · 빼기
+function seatMenu(i) {
+  if (mode === 'live') return addMenu(); // 터미널 세션은 모델을 CLI 안에서 고른다. 누르면 CLI 바꾸기
+  const x = seats[i], list = MODELS_READY[x.cli];
+  if (!list) modelsOf(x.cli).then(l => { MODELS_READY[x.cli] = l; renderSeats(); });
+  const opt = (id, name) => `<button type="button" class="opt" data-model="${i}" data-m="${esc(id)}"><span class="tx">${esc(name)}</span>${(x.model ?? '') === id ? '<span class="ck">✓</span>' : ''}</button>`;
+  return `<div class="pop menu"><div class="grp">${esc(tr('new.seatModel', { name: seatName(i) }))}</div>${opt('', tr('common.defaultModel'))}${list ? list.map(m => opt(m.id, m.name)).join('') : `<div class="none">${esc(tr('common.loading'))}</div>`}`
+    + (mode === 'debate' ? `<div class="sepl"></div><button type="button" class="opt danger" data-rm="${i}" ${seats.length > 2 ? '' : 'disabled'}>${esc(tr('act.remove'))}</button>` : '') + '</div>';
+}
+// 추가 메뉴: 같은 AI도 계속 넣을 수 있다. 1:1 작업이면 바꾸기
+const addMenu = () => mode === 'live'
+  ? `<div class="pop menu"><div class="grp">${esc(tr('new.pickCli'))}</div>${LIVE.clis.map(c => `<button type="button" class="opt" data-add="${c.id}">${av(c.id, c.label)}<span class="tx">${esc(c.label)}</span></button>`).join('')}</div>`
+  : `<div class="pop menu"><div class="grp">${esc(mode === 'solo' ? tr('new.pickWorker') : tr('new.addMember'))}</div>`
+  + ADAPTERS.map(a => { const n = seats.filter(x => x.cli === a.id).length; return `<button type="button" class="opt" data-add="${a.id}">${av(a.id, a.label)}<span class="tx">${esc(a.label)}<small>${n && mode === 'debate' ? esc(tr('new.addMemberCount', { n, name: a.label, next: n + 1 })) : ''}</small></span></button>`; }).join('') + '</div>';
+const chairMenu = () => `<div class="pop menu"><div class="grp">${esc(tr('new.chairMenuHead'))}</div>`
+  + ADAPTERS.map(a => `<button type="button" class="opt" data-chair="${a.id}">${av(a.id, a.label)}<span class="tx">${esc(a.label)}</span>${chair === a.id ? '<span class="ck">✓</span>' : ''}</button>`).join('')
+  + `<div class="sepl"></div><button type="button" class="opt" data-chair=""><span class="tx">${esc(tr('new.chairOff'))}<small>${esc(tr('new.chairOffDesc'))}</small></span>${chair ? '' : '<span class="ck">✓</span>'}</button></div>`;
+function renderSeats() {
+  const solo = solo1(), live = mode === 'live';
+  const liveCli = LIVE.clis.find(c => c.id === seats[0]?.cli);
+  $('#newHead').textContent = live ? tr('new.headLiveCli', { name: liveCli?.label ?? seats[0]?.cli }) : solo ? tr('new.headSoloTo', { name: seatName(0) }) : tr('new.headDebate');
+  $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" ${solo ? '' : `data-seat="${i}"`} data-menu="seat${i}">${solo ? '' : `<span class="ord">${i + 1}</span>`}${av(x.cli, seatName(i))}<span><b>${esc(live ? (liveCli?.label ?? x.cli) : seatName(i))}</b><small>${esc(live ? tr('new.interactive') : modelLabel(x))}</small></span>${ICON_DOWN}</button>${openMenu === `seat${i}` ? seatMenu(i) : ''}</span>`).join('')
+    + `<span class="schip-wrap"><button type="button" class="schip add-chip ${openMenu === 'add' ? 'on' : ''}" data-menu="add">${esc(solo ? tr('act.change') : tr('new.addSeat'))}</button>${openMenu === 'add' ? addMenu() : ''}</span>`
+    // 의장: 토론하지 않고 진행만 한다. 참가자와 같은 AI여도 세션이 따로다
+    + (mode === 'debate' ? `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="${esc(tr('new.chairTitle'))}">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>${esc(tr('common.chair'))}</b><small>${esc(chair ? ADAPTERS.find(a => a.id === chair)?.label ?? chair : tr('new.noChair'))}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>` : '');
+  $('#modeSeg').innerHTML = [['debate', tr('new.modeDebate')], ['solo', tr('new.modeSolo')], ...(LIVE.tmux && LIVE.clis.length ? [['live', tr('new.modeLive')]] : [])].map(([v, t]) => `<button type="button" data-mode="${v}" class="${mode === v ? 'on' : ''}">${esc(t)}</button>`).join('');
+  $('#whoNote').textContent = live ? (cwdValue ? `${tr('new.noteLive', { cwd: cwdValue })}${$('#newForm').text.value.trim() && !liveCli?.firstArg ? tr('new.noteLiveNoFirst') : ''}` : tr('new.needCwd'))
+    : solo ? (cwdValue ? tr('new.noteSolo', { cwd: cwdValue }) : tr('new.needCwdSolo'))
+    : seats.length < 2 ? tr('new.needTwo') : orderNote() ? tr('new.orderStyle', { order: orderNote() }) : `${tr('new.orderSeats', { order: seats.map((_, i) => seatName(i)).join(' → ') })}${chair ? tr('new.orderChair') : ''}`;
+  const text = $('#newForm').text.value.trim();
+  // 첫 메시지가 있으면 바로 시작, 비어 있으면 빈 채널만 만든다
+  $('#create').innerHTML = live ? esc(tr('new.createLive')) : text ? `${esc(solo ? tr('new.createSolo') : tr('new.createDebate'))} <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg>` : esc(tr('new.createPlain'));
+  $('#create').disabled = solo ? seats.length !== 1 || !cwdValue : seats.length < 2 || planBusy || (!!style && !text);
+  // 종류를 골랐으면 먼저 각자 할 일을 정해 보여 주고, 그다음에 시작한다
+  if (mode === 'debate' && style && !ROLES) $('#create').textContent = planBusy ? tr('new.planningRoles') : tr('new.planRoles');
+  if (mode === 'debate' && planBusy && !ROLES) $('#whoNote').textContent = tr('new.planning');
+  renderStyles();
+  $('#newForm').text.placeholder = live ? tr('new.placeholderLive') : solo ? tr('new.placeholderSolo') : tr('new.placeholderDebate');
+  for (const r of document.querySelectorAll('#adv .debate-only')) r.hidden = solo;
+  $('#advBtn').hidden = live;
+}
+let dragJustEnded = false;
+$('#seatChips').onclick = e => {
+  if (dragJustEnded) return; // 끌기가 끝난 뒤 따라오는 클릭은 무시
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.chair !== undefined) { chair = d.chair || null; openMenu = null; }
+  else if (d.menu) openMenu = openMenu === d.menu ? null : d.menu;
+  else if (d.model !== undefined) { seats[d.model].model = d.m || null; openMenu = null; }
+  else if (d.rm !== undefined) { seats.splice(Number(d.rm), 1); dropRoles(); openMenu = null; }
+  else if (d.add) { if (solo1()) seats = [{ cli: d.add, model: null }]; else { seats.push({ cli: d.add, model: null }); dropRoles(); } openMenu = null; }
+  renderSeats();
+};
+// 칩을 끌어서 말하는 순서를 바꾼다. pointer 이벤트라 마우스와 터치 모두 된다.
+// 6px 넘게 움직여야 끌기로 보고, 그보다 적으면 그냥 누른 것(자리 메뉴 열기)으로 둔다
+let drag = null;
+$('#seatChips').addEventListener('pointerdown', e => {
+  const chip = e.target.closest('.schip[data-seat]');
+  if (!chip || e.button) return;
+  drag = { chip, from: Number(chip.dataset.seat), x0: e.clientX, y0: e.clientY, on: false, to: null };
+});
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+  if (!drag.on) { if (Math.hypot(dx, dy) < 6) return; drag.on = true; openMenu = null; renderSeats(); drag.chip = $(`#seatChips .schip[data-seat="${drag.from}"]`); drag.chip.classList.add('dragging'); }
+  drag.chip.style.transform = `translate(${dx}px, ${dy}px)`;
+  // 포인터에서 가장 가까운 칩 자리에 놓는다
+  const chips = [...document.querySelectorAll('#seatChips .schip[data-seat]')];
+  let best = null, bd = Infinity;
+  for (const c of chips) { const r = c.parentElement.getBoundingClientRect(); const dist = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)); if (dist < bd) { bd = dist; best = c; } }
+  for (const c of chips) c.parentElement.classList.toggle('drop', c === best && c !== drag.chip);
+  drag.to = best ? Number(best.dataset.seat) : null;
+});
+addEventListener('pointerup', () => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.on) return;
+  dragJustEnded = true; setTimeout(() => { dragJustEnded = false; }, 0);
+  if (d.to !== null && d.to !== d.from) { const [m] = seats.splice(d.from, 1); seats.splice(d.to, 0, m); dropRoles(); }
+  renderSeats();
+});
+$('#modeSeg').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { setMode(b.dataset.mode); dropRoles(); openMenu = null; syncCwd(); renderSeats(); } };
+$('#advBtn').onclick = () => { $('#adv').hidden = !$('#adv').hidden; };
+$('#newForm').text.oninput = renderSeats;
+// 메뉴 밖을 누르거나 Esc를 누르면 메뉴를 닫는다
+$('#newView').addEventListener('mousedown', e => { if (openMenu && !e.target.closest('.schip-wrap')) { openMenu = null; renderSeats(); } });
+$('#newView').addEventListener('keydown', e => { if (e.key === 'Escape' && openMenu) { openMenu = null; renderSeats(); } });
+
+function openNew(presetCwd = '', presetMode = 'debate') {
+  if (es) { es.close(); es = null; }
+  current = null; currentAgent = null; markSel(); screen('detail');
+  $('#newForm').reset(); $('#newErr').textContent = ''; $('#adv').hidden = true;
+  mode = presetMode; openMenu = null; chair = 'claude'; style = ''; dropRoles();
+  seats = presetMode === 'debate' ? [{ cli: 'claude', model: null }, { cli: 'codex', model: null }] : [{ cli: 'claude', model: null }];
+  cwdValue = presetCwd; syncCwd(); renderSeats(); loadFolders();
+  showNew(true); $('#newForm').text.focus();
+}
+async function openNewFor(projectName) {
+  let p = DASHDATA?.projectPaths?.[projectName]
+    ?? [...rooms(DASHDATA ?? {}), ...(DASHDATA?.sessions ?? [])].find(x => x.projectName === projectName && x.project)?.project
+    ?? '';
+  if (!p) {
+    try { p = (await fetch(`/api/projects/path?name=${encodeURIComponent(projectName)}`).then(x => x.json())).path ?? ''; } catch {}
+  }
+  openNew(p, 'solo');
+}
+$('#newBtn').onclick = () => openNew();

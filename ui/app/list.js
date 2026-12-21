@@ -1,0 +1,149 @@
+// ---------- 왼쪽 메뉴 · 목록 ----------
+// 서버가 주는 건 손댈 방(답 기다림 · 머지 대기 · 일하는 중), 최근 방 몇 개, 열려 있는 Claude Code뿐이다. 나머지는 검색으로 찾는다
+const ICON = {
+  talk: '<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5a2 2 0 0 0-2 2v10l3.5-3H14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="M19.5 9a1.5 1.5 0 0 1 1.5 1.5V20l-3.5-3H11"/></svg>',
+  chat: '<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>',
+  // 서버 줄 앞: 백엔드는 서버, 화면은 모니터, 둘 다면 둘, 모르면 플러그
+  role: (role, on) => { const back = /백엔드/.test(role ?? ''), scr = /화면/.test(role ?? ''), svg = d => `<svg class="ki ${on ? 'on' : ''}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    return `<span class="rk">${back ? svg('<rect x="3" y="3" width="18" height="7.5" rx="2"/><rect x="3" y="13.5" width="18" height="7.5" rx="2"/><path d="M7 6.75h.01M7 17.25h.01"/>') : ''}${scr ? svg('<rect x="2" y="3.5" width="20" height="13.5" rx="2"/><path d="M8 21h8M12 17v4"/>') : ''}${back || scr ? '' : ICON.plug(on)}</span>`; },
+  plug: on => `<svg class="ki ${on ? 'on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>`,
+  done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  merge: '<svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 3.5 5 10 5"/></svg>',
+  trash: '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4.5h4V7M6 7l1 13h10l1-13"/></svg>',
+  copy: '<svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+  quote: '<svg class="i" viewBox="0 0 24 24"><path d="M9 17l-5-5 5-5"/><path d="M4 12h11a5 5 0 0 1 5 5v2"/></svg>',
+};
+const dur = ts => { const m = Math.round((Date.now() - ts) / 6e4); return m < 1 ? tr('time.now') : m < 60 ? tr('time.min', { n: m }) : m < 1440 ? tr('time.hour', { n: Math.round(m / 60) }) : tr('time.day', { n: Math.round(m / 1440) }); };
+let DASHDATA = null;
+// 지금 보는 목록: 상태(waiting · merge · working · agents · recent) 또는 프로젝트 이름
+let FILTER = 'hq', PROJECT = null, picked = false;
+// 오른쪽에 열린 것: 채널이면 current(방 ID), Orca 채팅이면 currentAgent
+let currentAgent = null;
+// 색 점은 상태(답 기다림·일하는 중), 아이콘은 종류(말풍선 = 세션, 플러그 = 서버)
+// 왼쪽 메뉴 표시: 상태(입력 대기·일하는 중)는 색 점, 나머지는 색 없는 그림 (색은 상태와 태그만 뜻한다)
+const NAV_ICON = {
+  hq: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9 9.5V20"/>',
+  recent: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  kept: '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4"/>',
+  archive: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V9H8"/><path d="M12 8v4.5l3 1.5"/>',
+};
+const markOf = (k, on) => NAV_ICON[k] ? `<svg class="ki" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICON[k]}</svg>` : k === 'agents' ? ICON.chat : k === 'debates' ? ICON.talk : k === 'trash' ? ICON.trash : k === 'servers' ? ICON.plug(on) : `<span class="dot ${k}"></span>`;
+const FILTERS = [['hq', 'nav.hq'], ['waiting', 'nav.waiting'], ['working', 'nav.working'], ['agents', 'nav.agents'], ['debates', 'nav.debates'], ['recent', 'nav.recent'], ['kept', 'nav.kept'], ['archive', 'nav.archive'], ['trash', 'nav.trash'], ['servers', 'nav.servers']];
+const filterName = k => k.startsWith('tag-') ? tr('nav.tagSuffix', { name: TAG_WORD[k.slice(4)] }) : tr(FILTERS.find(f => f[0] === k)[1]);
+const STATUS_WORD = new Proxy({}, { get: (_, k) => tr(`status.${k}`) });
+// 채팅과 토론은 얼굴로 구분한다: 하나와 하는 대화는 얼굴 하나, 토론은 겹친 얼굴 둘(서로 다른 AI부터)과 이름표. 상태는 얼굴 귀퉁이의 점
+const ST_ICON = {
+  reply: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  ask: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8M12 17.5h.01"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  merge: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 3.5 5 10 5"/>',
+  box: '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4"/>',
+  work: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+};
+const pill = ([word, cls, ico]) => word ? `<span class="pill-st ${cls}">${ico ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ST_ICON[ico]}</svg>` : ''}${esc(word)}</span>` : '';
+// 묻는지는 허들이 답 끝의 질문을 읽어 정한 것(t.ask)을 쓴다
+let ASKED = { d: null, s: new Set() };
+const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Set((DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => t.ask).map(t => t.id))) }; return ASKED.s.has(id); };
+// 줄의 상태 → [글, 색, 그림]. 입력 대기는 무엇을 기다리는지(물어봄·허락·머지·입력)로 나눈다
+const stateOf = x => x.archived ? [tr('tag.gray'), 'kept', 'box']
+  : x.source ? (x.status === 'working' ? ['', ''] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.blocked'), 'waiting', 'lock'] : x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : [tr('status.waiting'), 'waiting', 'reply'] : ['', ''])
+  : x.status === 'merge' ? [`${x.copy ? tr('act.take') : tr('act.merge')} · ${x.files}${x.commits ? ` · ${x.commits}` : ''}`, 'merge', 'merge']
+  : x.status === 'working' ? [x.speaking ? tr('status.turn', { name: x.speaking }) : tr('status.working'), 'working', 'work']
+  : x.status === 'waiting' ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : [tr('status.waiting'), 'waiting', 'reply'] : ['', ''];
+const kindName = k => k === '토론' ? tr('new.modeDebate') : STYLE_KEY[k] ? tr(`style.${STYLE_KEY[k]}.title`) : k; // 서버의 토론 종류 이름(한국어 기준 값) → 고른 언어
+const kindTag = k => k ? `<span class="kind">${esc(kindName(k))}</span>` : '';
+const face = (clis, dot, seed = null) => `<span class="fc ${clis.length > 1 ? 'duo' : ''}" aria-hidden="true">${[...new Set(clis), ...clis.slice(1)].slice(0, Math.min(2, clis.length)).map(c => av(c, AGENT_LABEL[c] ?? c, '', clis.length === 1 ? seed : null)).join('')}${dot ? '<span class="dot"></span>' : ''}</span>`;
+// 태그: 맥처럼 색 점. 회색 = 보관 (lib/tags.mjs). 2일 동안 답이 없어 저절로 보관된 것은 속이 빈 회색 점
+const TAGS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'gray'].map(c => [c, c]); // 색 이름은 언어 팩의 tag.<색>
+const TAG_COLOR = Object.fromEntries(TAGS);
+// 태그 이름: 기본은 색 이름, 사용자가 바꾼 이름이 있으면 그것 (lib/tags.mjs). 회색은 늘 보관
+const tagWord = c => (c !== 'gray' && DASHDATA?.tagNames?.[c]) || tr(`tag.${c}`) || TAG_COLOR[c];
+const TAG_WORD = new Proxy({}, { get: (_, c) => tagWord(c) });
+const tagDot = x => x.tag ? `<span class="tg ${x.tag}" role="img" aria-label="${esc(tr('nav.tagSuffix', { name: TAG_WORD[x.tag] }))}" title="${esc(x.tag === 'gray' ? tr('tag.grayTitle') : TAG_WORD[x.tag])}"></span>`
+  : x.archived === 'auto' ? `<span class="tg auto" role="img" aria-label="${esc(tr('nav.kept'))}" title="${esc(tr('tag.autoTitle'))}"></span>` : '';
+const membersWord = r => (r.members ?? []).map(m => m.label).join(' · ');
+
+const inProject = () => !!PROJECT && !searchQ; // 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
+function dashRow(r) {
+  const tm = r.status === 'working' ? `${r.since ? dur(r.since) : tr('status.working')}` : ago(r.reply?.ts ?? r.mtime);
+  const st = pill(stateOf(r));
+  const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
+  const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button><span class="aerr" role="alert"></span></div>` : '';
+  return `<div class="dr ${r.archived ? 'kept' : r.status} ${r.unseen ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), !['done', 'new'].includes(r.status), r.mode === 'solo' ? r.id : null)}
+    <div class="l0">${r.projectName && !inProject() ? `<span class="pjn">${esc(r.projectName)}</span>·` : ''}<span class="meta">${r.mode === 'solo' ? `${esc(tr('new.modeSolo'))} · ` : ''}${esc(membersWord(r))}</span>${st}<span class="tm">${tm}</span></div>
+    <div class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${esc(r.title)}</div>${line2}${acts}</div>`;
+}
+// 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
+const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
+const whereOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orca' : AGENT_LABEL[x.agent] ?? x.agent}${x.canReply ? '' : ` · ${tr('common.readOnly')}`}`
+  : x.source === 'tmux' || x.source === 'pty' ? `${x.source === 'pty' ? 'duggle' : 'tmux'} · ${AGENT_LABEL[x.agent] ?? x.agent}`
+  : x.source === 'orca' ? `${x.kind === 'terminal' ? tr('src.orcaTerm') : tr('src.orcaChat')}${x.branch && !['main', x.projectName].includes(x.branch) ? ` · ${x.branch}` : ''}`
+  : x.term ? `${x.term === 'iterm' ? 'iTerm2' : 'Terminal'} · ${AGENT_LABEL[x.agent] ?? x.agent}` : `${x.where ?? 'Terminal'} · ${tr('common.readOnly')}`;
+function sessionRow(x) {
+  // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
+  const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : tr('status.working')) : [inProject() && !stateOf(x)[0] ? tr('common.idle') : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
+  const need = x.wait && !x.archived;
+  return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${x.unseen ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || need, x.id)}
+    <div class="l0">${x.projectName && !inProject() ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${esc(whereOf(x))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
+    <div class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${esc(x.title ?? tr('common.untitled'))}</div>
+    ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
+}
+const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'duggle' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : x.source === 'remote' || x.source === 'peer' ? x.host : tr('src.terminal')))].join(' · ');
+
+// 입력 대기 = AI가 답을 마치고 내 입력을 기다리는 것: 끝난 방, 쉬는 열린 세션(허락 대기 포함), 머지 대기인 방.
+//   읽었는지와 상관없다. 어디서 답하든(duggle·Orca·터미널) 답하면 일하는 중으로 간다. 보관한 것은 뺀다 (서버가 뺀 목록을 준다)
+// 안 읽음은 목록을 나누지 않고 줄을 굵게만 한다
+const srvList = () => PROJECT ? SRV.list : DASHDATA?.servers ?? [];
+const timeOf = x => x.source ? x.reply?.ts ?? x.since : x.mtime;
+const byTime = l => l.sort((a, b) => (timeOf(b) ?? 0) - (timeOf(a) ?? 0));
+const needOf = d => byTime([...d.merge, ...d.waiting, ...(d.sessions ?? []).filter(x => x.wait && !x.archived && x.status !== 'working')]);
+const keptOf = d => byTime([...(d.archived ?? []), ...(d.sessions ?? []).filter(x => x.archived && x.status !== 'working')]);
+const unseenOf = d => [...needOf(d)].filter(x => x.unseen);
+// 왼쪽 "토론": 지난 토론 전부 (최근 순). 전체 방을 훑어야 해서 열어 볼 때와 처음 한 번만 받는다
+let DEBATES = { total: 0, rooms: [] };
+async function loadDebates() {
+  const r = await fetch(`/api/search?q=&mode=debate&limit=${shown}`).then(r => r.json()).catch(() => null);
+  if (r) { DEBATES = r; renderDash(); }
+}
+// 지난 대화: 저장해 둔 Claude Code 대화. 저장은 기본이 꺼져 있다 (lib/archive.mjs)
+let ARCH = { on: false, total: 0, sessions: [], projects: [] }, archProject = null, currentArch = null;
+async function loadArchive() {
+  const r = await fetch(`/api/archive?limit=${shown}${archProject ? `&project=${encodeURIComponent(archProject)}` : ''}`).then(r => r.json()).catch(() => null);
+  if (!r || r.sessions == null) return;
+  if (archProject && !r.projects.some(p => p.name === archProject)) { archProject = null; return loadArchive(); }
+  ARCH = r; if (FILTER === 'archive' || !r.total) renderDash(); else renderNav();
+}
+const mb = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))}KB` : `${(n / 1e6).toFixed(1)}MB`;
+const archRow = x => `<div class="dr idle ${x.id === currentArch ? 'sel' : ''}" data-arch="${esc(x.id)}" role="link" tabindex="0">${face(['claude'])}
+    <div class="l0">${archProject ? '' : `<span class="pjn">${esc(x.project)}</span>·`}<span class="meta">${esc(tr('arch.msgCount', { n: x.n }))}</span><span class="tm">${x.last_at ? ago(x.last_at) : ''}</span></div>
+    <div class="tt">${esc(x.title ?? tr('common.untitled'))}</div></div>`;
+const archBar = () => `<div class="archbar"><div><span>${esc(ARCH.on ? tr('arch.on') : tr('arch.off'))}${ARCH.total ? ` · ${mb(ARCH.size)}` : ''}</span><button type="button" class="btn ghost sm" data-archset>${esc(ARCH.on || ARCH.total ? tr('arch.settings') : tr('arch.enable'))}</button></div>
+    ${ARCH.error ? `<p class="err-text">${esc(ARCH.error)}</p>` : ''}
+    ${ARCH.projects.length ? `<div class="pjs"><button type="button" data-archp="" aria-pressed="${!archProject}">${esc(tr('common.all'))}</button>${ARCH.projects.map(p => `<button type="button" data-archp="${esc(p.name)}" aria-pressed="${archProject === p.name}">${esc(p.name)} ${p.n}</button>`).join('')}</div>` : ''}
+    ${archProject ? `<div><span>${esc(tr('arch.savedCount', { project: archProject, n: ARCH.total }))}</span><button type="button" class="btn ghost sm danger" data-archdel>${esc(tr('arch.deleteAll'))}</button></div>` : ''}</div>`;
+// 휴지통: 삭제한 방 목록 (~/.duggle/.trash/). 30일 보관 후 자동 삭제
+let TRASH = { items: [] };
+async function loadTrash() {
+  const r = await fetch('/api/trash').then(x => x.json()).catch(() => null);
+  if (!r || !Array.isArray(r.items)) return;
+  TRASH = r;
+  if (FILTER === 'trash') renderDash(); else renderNav();
+}
+const trashRow = x => `<div class="dr idle" data-trash="${esc(x.id)}">${face((x.members ?? []).map(m => m.cli))}
+    <div class="l0">${x.projectName ? `<span class="pjn">${esc(x.projectName)}</span>·` : ''}<span class="meta">${esc(x.mode === 'solo' ? tr('new.modeSolo') : tr('new.modeDebate'))} · ${esc(tr('trash.daysLeft', { n: x.daysLeft }))}</span><span class="tm">${ago(x.deletedAt)}</span></div>
+    <div class="tt">${esc(x.title)}</div>
+    <div class="acts"><button type="button" class="btn sm" data-tr-restore="${esc(x.id)}">${esc(tr('trash.restore'))}</button><button type="button" class="btn ghost sm danger" data-tr-del="${esc(x.id)}">${ICON.trash}${esc(tr('trash.deleteForever'))}</button><span class="aerr" role="alert"></span></div></div>`;
+const trashBar = () => `<div class="archbar"><div><span>${esc(tr('trash.notice'))}</span>${TRASH.items.length ? `<button type="button" class="btn ghost sm danger" data-tr-empty>${esc(tr('trash.emptyBtn'))}</button>` : ''}</div></div>`;
+const listOf = (d, k) => k === 'trash' ? TRASH.items : k === 'archive' ? ARCH.sessions : k === 'debates' ? DEBATES.rooms : k === 'agents' ? (d.sessions ?? []) : k === 'waiting' ? needOf(d) : k === 'kept' ? keptOf(d) : k.startsWith('tag-') ? byTime([...rooms(d), ...(d.sessions ?? [])].filter(x => `tag-${x.tag}` === k)) : k === 'working' ? [...d.working, ...(d.sessions ?? []).filter(x => x.status === 'working')] : d[k] ?? []; // 일하는 중 = 일하는 방 + 일하는 열린 세션
+const badge = n => n ? `<span class="c nb" aria-label="${esc(tr('nav.unseenCount', { n }))}">${n > 99 ? '99+' : n}</span>` : '';
+const rowOf = x => FILTER === 'trash' && x.deletedAt !== undefined ? trashRow(x) : FILTER === 'archive' && x.last_at !== undefined ? archRow(x) : x.ports ? serverRow(x) : x.source ? sessionRow(x) : dashRow(x);
+const rooms = d => [...d.waiting, ...d.merge, ...d.working, ...d.recent, ...(d.archived ?? [])];
+function projectsOf(d) {
+  // [이름, 안 본 답이 있는 대화 수]. 서버만 떠 있는 레포도 나온다
+  const n = {};
+  for (const r of [...rooms(d), ...(d.sessions ?? [])]) if (r.projectName) n[r.projectName] = 0;
+  for (const s of d.servers ?? []) n[s.project] = 0;
+  if (PROJECT) n[PROJECT] = 0;
+  for (const x of unseenOf(d)) if (x.projectName) n[x.projectName]++;
+  return Object.entries(n).sort((a, b) => a[0].localeCompare(b[0]));
+}

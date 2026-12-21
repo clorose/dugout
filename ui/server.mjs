@@ -54,9 +54,11 @@ mkdirSync(ROOT, { recursive: true });
 const safeId = id => /^[\p{L}\p{N}._-]+$/u.test(id) && !id.includes('..');
 const dirOf = id => join(ROOT, id);
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(body)); };
-// 화면 판: index.html이 바뀌면 열린 탭이 알아서 새로고침한다 (바뀐 시각이 다를 때만 다시 읽는다)
-let UI = { at: 0, v: '' };
-const uiVersion = () => { try { const f = join(here, 'index.html'), m = statSync(f).mtimeMs; if (m !== UI.at) UI = { at: m, v: createHash('sha1').update(readFileSync(f)).digest('hex').slice(0, 12) }; } catch {} return UI.v; };
+// 화면 파일: index.html, app.css, app/*.js
+const uiFiles = () => ['index.html', 'app.css', ...readdirSync(join(here, 'app')).filter(f => f.endsWith('.js')).sort().map(f => `app/${f}`)].map(f => join(here, f));
+// 화면 판: 화면 파일이 바뀌면 열린 탭이 알아서 새로고침한다 (바뀐 시각이 다를 때만 다시 읽는다)
+let UI = { at: '', v: '' };
+const uiVersion = () => { try { const fs = uiFiles(), at = fs.map(f => `${f}:${statSync(f).mtimeMs}`).join(); if (at !== UI.at) { const h = createHash('sha1'); for (const f of fs) h.update(readFileSync(f)); UI = { at, v: h.digest('hex').slice(0, 12) }; } } catch {} return UI.v; };
 const readBody = req => new Promise(r => { let b = ''; req.on('data', d => b += d); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
 const publicState = st => st && ({ ...st, members: st.members.map(({ sessionId, ...m }) => m) });
 
@@ -171,6 +173,12 @@ async function handle(req, res) {
     // 다른 페이지가 이 화면을 투명하게 깔아 놓고 누르게 하지 못하게 한다
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY' });
     return res.end(readFileSync(join(here, 'index.html')));
+  }
+  const part = p.match(/^\/(app\.css|app\/[a-z]+\.js)$/);
+  if (req.method === 'GET' && part) {
+    const f = join(here, part[1]);
+    if (!existsSync(f)) return json(res, 404, { error: 'not found' });
+    res.writeHead(200, { 'content-type': `text/${f.endsWith('.css') ? 'css' : 'javascript'}; charset=utf-8`, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(readFileSync(f));
   }
   const face = p.match(/^\/avatars\/([a-z]+)\.png$/);
   if (req.method === 'GET' && face) {

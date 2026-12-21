@@ -1,0 +1,191 @@
+// ---------- 방 화면 ----------
+const speakerOf = e => e?.kind === 'user' ? 'me' : e?.kind === 'ai' ? e.id : null;
+const continues = (a, b) => a && b && speakerOf(a) && speakerOf(a) === speakerOf(b) && b.ts - a.ts < 5 * 6e4;
+
+// 이번 토론(직전 종료 다음부터 i까지)에 쓴 토큰
+function debateUsage(history, i) {
+  let s = i; while (s > 0 && history[s - 1].kind !== 'end') s--;
+  const ai = history.slice(s, i).filter(e => e.usage);
+  return ai.length ? `<div class="tally">${esc(tr('tok.debate', { usage: usageText(sumUsage(ai)) }))}</div>` : '';
+}
+
+// ---------- 결론 정리 ----------
+// 마지막 토론의 결론 아래에 "정리" 카드. 정리하는 동안은 누가 쓰는지, 끝나면 파일 메시지(docCard)가 올라온다
+let docWriter = {}, docAsked = {};
+// lib/room.mjs docTarget과 같은 조건
+function docTarget(history) {
+  const i = history.findLastIndex(e => e.kind === 'end');
+  if (i < 0 || !history[i].proposal || history.slice(i + 1).some(e => e.kind === 'user' || e.kind === 'doc')) return null;
+  return history[i];
+}
+function docOffer({ state, history, running, pendingTask, cwd, noCwd }) {
+  if (!docTarget(history)) return '';
+  const ms = state.members;
+  const t = running && state.task;
+  if (t) {
+    const w = ms.find(m => m.id === t.writer);
+    return `<div class="doing">${av(t.writer, w?.label)}${esc(tr('room.writingDocBy', { name: w?.label ?? '' }))}</div>`;
+  }
+  const w = ms.find(m => m.id === docWriter[current]) ?? ms.find(m => m.id === state.proposal?.by) ?? ms[0];
+  const busy = pendingTask || running || docAsked[current] === history.length;
+  return `<div class="m"><div class="gut">${av(w.id, w.label)}</div><div class="body"><div class="head"><span class="name">${esc(w.label)}</span><span class="time">${esc(tr('room.docTag'))}</span></div>
+    <div class="file"><div class="top"><div class="ico">MD</div><div class="fx"><div class="fn">${esc(tr('room.docTitle'))}</div><div class="fp">${esc(noCwd ? tr('room.docNoCwd') : tr('room.docSaveTo', { path: cwd }))}</div></div></div>
+    <div class="fa"><button type="button" class="btn sm" data-doc="go" ${busy ? 'disabled' : ''}>${pendingTask || docAsked[current] === history.length ? esc(tr('room.docRequested')) : esc(noCwd ? tr('room.docPickFolder') : tr('room.docGo'))}</button>
+    <select class="btn ghost sm" data-doc="writer" title="${esc(tr('room.docWriterTitle'))}" ${busy ? 'disabled' : ''}>${ms.map(m => `<option value="${esc(m.id)}" ${m === w ? 'selected' : ''}>${esc(tr('room.docWriter', { name: m.label }))}</option>`).join('')}</select></div></div></div></div>`;
+}
+function docCard(e) {
+  const n = e.todos?.length ?? 0;
+  return `<div class="file"><div class="top"><div class="ico">MD</div><div class="fx"><div class="fn">${esc(e.name)}</div><div class="fp" title="${esc(e.where)}">${esc(e.where)} · ${esc(tr('room.docBy', { name: e.label }))}${e.reviewer ? ` · ${esc(tr('room.docReviewedBy', { name: e.reviewer.label }))}` : ''}</div></div></div>`
+    + (n ? `<div class="pv"><b>${esc(tr('room.todoCount', { n }))}</b><ul>${e.todos.slice(0, 5).map(t => `<li>${esc(t)}</li>`).join('')}</ul>${n > 5 ? esc(tr('common.andMore', { n: n - 5 })) : ''}</div>` : '')
+    + `<div class="fa"><button type="button" class="btn sm" data-doc="work" data-ts="${e.ts}">${esc(tr('room.docWork'))}</button><button type="button" class="btn ghost sm" data-doc="open" data-ts="${e.ts}">${esc(tr('room.docOpen'))}</button></div></div>`;
+}
+async function askDoc(dest) {
+  const n = lastView.history.length;
+  docAsked[current] = n; applyView(lastView);
+  const r = await post('summary', { writer: docWriter[current], dest });
+  if (r.error) { delete docAsked[current]; applyView(lastView); $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }
+}
+$('#log').addEventListener('change', e => { const s = e.target.closest('[data-doc="writer"]'); if (s) { docWriter[current] = s.value; applyView(lastView); } });
+$('#log').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-doc]'); if (!b || b.disabled) return;
+  const act = b.dataset.doc;
+  if (act === 'go') { if (lastView.noCwd) openPicker(askDoc); else askDoc(); }
+  else if (act === 'open') {
+    const r = await (await fetch(`/api/rooms/${encodeURIComponent(current)}/doc?ts=${b.dataset.ts}`)).json();
+    if (r.error) return $('#log').insertAdjacentHTML('beforeend', sys(r.error));
+    $('#docName').textContent = r.name; $('#docPath').textContent = r.path; $('#docBody').innerHTML = md(r.text);
+    $('#docDlg').showModal(); $('#docBody').scrollTop = 0;
+  } else if (act === 'work') {
+    b.disabled = true; b.textContent = tr('room.creatingRoom');
+    const r = await post('work', { ts: Number(b.dataset.ts) });
+    if (r.error) { b.disabled = false; b.textContent = tr('room.docWork'); return $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }
+    open(r.id);
+  }
+});
+$('#docClose').onclick = () => $('#docDlg').close();
+$('#docDlg').addEventListener('click', e => { if (e.target === $('#docDlg')) $('#docDlg').close(); });
+
+let APP_VER = '';
+function syncAppVersion(ver) {
+  if (!ver || ver === APP_VER) return;
+  APP_VER = ver;
+  const b = $('#verBtn');
+  b.textContent = `v${ver}`;
+  b.hidden = false;
+  let seen = '';
+  try { seen = localStorage.getItem('dugout:seenVersion') || ''; } catch {}
+  b.classList.toggle('new', !!seen && seen !== ver);
+  if (!seen) { try { localStorage.setItem('dugout:seenVersion', ver); } catch {} }
+}
+async function openChangelog() {
+  $('#changelogBody').innerHTML = `<div class="cl-empty">${esc(tr('cl.loading'))}</div>`;
+  $('#changelogDlg').showModal();
+  try {
+    const r = await (await fetch('/api/changelog')).json();
+    const cur = r.version || APP_VER;
+    $('#changelogHead').textContent = cur ? `${tr('app.changelog')} · v${cur}` : tr('app.changelog');
+    if (cur) { try { localStorage.setItem('dugout:seenVersion', cur); } catch {} $('#verBtn').classList.remove('new'); }
+    if (!r.releases?.length) { $('#changelogBody').innerHTML = `<div class="cl-empty">${esc(tr('cl.empty'))}</div>`; return; }
+    const clInline = t => esc(t).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    $('#changelogBody').innerHTML = r.releases.map(rel => {
+      const title = rel.unreleased ? tr('cl.unreleased') : `v${esc(rel.version)}`;
+      const isCur = !rel.unreleased && cur && rel.version === cur;
+      const secs = (rel.sections?.length ? rel.sections : []).map(s =>
+        `<div class="cl-sec">${s.title ? `<h4>${esc(s.title)}</h4>` : ''}<ul>${s.items.map(it => `<li>${clInline(it)}</li>`).join('')}</ul></div>`
+      ).join('') || `<div class="text">${md(rel.body || '')}</div>`;
+      return `<article class="cl-rel"><div class="cl-hd"><b>${title}</b>${isCur ? `<span class="cl-cur">${esc(tr('cl.current'))}</span>` : ''}${rel.date ? `<span class="cl-date">${esc(rel.date)}</span>` : ''}</div>${secs}</article>`;
+    }).join('');
+    $('#changelogBody').scrollTop = 0;
+  } catch {
+    $('#changelogBody').innerHTML = `<div class="cl-empty">${esc(tr('cl.error'))}</div>`;
+  }
+}
+$('#verBtn').onclick = openChangelog;
+$('#changelogClose').onclick = () => $('#changelogDlg').close();
+$('#changelogDlg').addEventListener('click', e => { if (e.target === $('#changelogDlg')) $('#changelogDlg').close(); });
+
+const openPatch = new Set(); // 펼쳐 둔 '바뀐 내용 보기' (새 글이 와서 다시 그려도 그대로 펼친다)
+$('#log').addEventListener('toggle', e => { const k = e.target.dataset?.patch; if (k) openPatch[e.target.open ? 'add' : 'delete'](k); }, true);
+function renderRoom(view) {
+  const { state, history } = view;
+  $('#log').classList.toggle('dm', !view.kind);
+  const html = [];
+  for (let i = 0; i < history.length; i++) {
+    const e = history[i], prev = history[i - 1];
+    if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
+    const cont = continues(prev, e);
+    if (e.kind === 'user') {
+      html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:md(e.text), cont, me:true }));
+    } else if (e.kind === 'ai') {
+      const member = state.members.find(m => m.id === e.id);
+      html.push(msg({ id:e.id, label:e.label, role:e.role, model:e.usage?.model ?? member?.model, ts:e.ts, html:bodyHtml(e.text, e.proposal), vote:e.vote, cont, title:`${tr('room.turnTitle', { turn: e.turn, sec: e.took })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+    } else if (e.kind === 'chair') {
+      // 의장: 경고는 눈에 띄게, 지목·계속은 작은 한 줄로
+      html.push(`<div class="chairln ${e.warn ? 'warn' : ''}" title="${esc(e.took != null ? tr('time.sec', { n: e.took }) : '')}${e.usage ? ` · ${esc(usageText(e.usage))}` : ''}"><b>${esc(tr('common.chair'))}</b> ${esc(e.text)}</div>`);
+    } else if (e.kind === 'doc') {
+      html.push(msg({ id:e.id, label:e.label, model:e.usage?.model, ts:e.ts, html:docCard(e), cont:false, title: e.usage ? usageText(e.usage) : '' }));
+    } else if (e.kind === 'end' && e.proposal) {
+      const ok = e.status === 'consensus';
+      html.push(`${sys(e.text, 'end')}<div class="att ${ok ? 'ok' : 'open'}"><div class="ah">${ok ? `✅ ${e.proposal.name === '의장 결론' ? esc(tr('room.chairConclusion')) : esc(tr('room.conclusion', { name: propName(e.proposal.name) }))}` : `⚠️ ${esc(tr('room.noConsensus', { name: propName(e.proposal.name) }))}`}</div>
+        <div class="text">${md(e.proposal.text)}</div>${e.tally ? `<div class="tally">${esc(e.tally)}</div>` : ''}${debateUsage(history, i)}</div>`);
+    } else if (e.event === 'pick') {
+      const [head, ...rest] = e.text.split('\n');
+      html.push(`<div class="att pick"><div class="ah">${esc(head)}</div>${rest.length ? `<pre class="pickf">${esc(rest.join('\n'))}</pre>` : ''}${e.patch ? `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary><pre>${e.patch.split('\n').map(l => `<span class="${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}">${esc(l) || ' '}</span>`).join('')}</pre></details>` : ''}${e.files.length ? `<div class="tally">${esc(tr('room.takeHint'))}</div>` : ''}</div>`);
+    } else {
+      html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.kind === 'end' ? 'end' : ''));
+    }
+  }
+  if (html.length && state.mode !== 'solo') html.push(docOffer(view));
+  return html.join('') || `<div class="placeholder">${esc(state.mode === 'solo' ? tr('room.startSolo', { name: state.members[0]?.label ?? '' }) : tr('room.startDebate'))}</div>`;
+}
+
+// ---------- 대화상대 패널 ----------
+function renderPeople(state, history = []) {
+  const members = state?.members ?? [];
+  const solo = state.mode === 'solo';
+  $('#inRoom').innerHTML = members.map(m => `<div class="person">${av(m.id, m.label)}<div class="name" data-who="${esc(m.id)}">${esc(m.label)}${roleWord(m.id) ? `<small title="${esc(roleWord(m.id))}">${esc(roleWord(m.id))}</small>` : ''}${m.model ? `<small>${esc(m.model.split('/').pop())}</small>` : ''}</div>
+    ${!solo && members.length > 2 ? `<button class="btn ghost sm" data-leave="${m.id}">${esc(tr('act.kick'))}</button>` : ''}</div>`).join('') || '<div class="person" style="color:var(--muted)">—</div>';
+  $('#inviteHead').hidden = $('#invite').hidden = solo;
+  $('#invite').innerHTML = ADAPTERS.map(a => { const n = members.filter(m => (m.cli ?? m.id) === a.id).length; return `<div class="person">${av(a.id, a.label)}<div class="name">${esc(a.label)}<small>${esc(n ? tr('chat.inRoomCount', { n }) : adapterModel(a) ?? tr('common.defaultModel'))}</small></div>
+      <button class="btn sm" data-join="${a.id}">${esc(tr('act.invite'))}</button></div>`; }).join('');
+  $('#roomInfo').innerHTML = `${esc(tr('cwd.title'))}<br>${state.workspace && !state.workspace.done ? `${esc(state.workspace.src)}<br>${esc(tr('room.copiedFiles', { n: state.workspace.files.length }))}` : esc(state.cwd)}<br><br>${esc(solo ? tr('room.soloInfo') : `${tr('room.maxRounds', { n: state.maxRounds ?? 6 })}${state.lang === 'en' ? tr('room.langEn') : state.lang === 'compact' ? tr('room.langCompact') : ''}`)}`;
+  const used = Object.entries(Object.groupBy(history.filter(e => e.usage), e => e.id));
+  $('#usage').innerHTML = used.length ? `<table>${used.map(([id, es]) => {
+    const u = sumUsage(es), models = [...new Set(es.map(e => e.usage.model).filter(Boolean))].join(', ');
+    return `<tr><td>${esc(es[0].label)}${models ? `<small>${esc(models)}</small>` : ''}</td><td>${tok(u.input)}</td><td>${tok(u.output)}</td></tr>`;
+  }).join('')}<tr class="sum"><td>${esc(tr('common.total'))}</td>${(u => `<td>${tok(u.input)}</td><td>${tok(u.output)}</td>`)(sumUsage(history))}</tr></table>`
+    : `<div class="info" style="margin:4px 16px">${esc(tr('room.noHistory'))}</div>`;
+  $('#peopleBtn').hidden = false;
+  $('#peopleBtn .faces').innerHTML = members.slice(0, 3).map(m => av(m.id, m.label, 'sm')).join('');
+  $('#peopleBtn .cnt').textContent = members.length;
+}
+
+let curState = null, lastView = null;
+function applyView(view) {
+  const { state, history, running } = view;
+  curState = state; lastView = view;
+  const title = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || tr('new.title');
+  const pj = DASHDATA && rooms(DASHDATA).find(r => r.id === current)?.projectName;
+  $('#title').innerHTML = `${pj ? `<span class="pjn">${esc(pj)}</span>` : ''}${kindTag(lastView?.kind)}${esc(title)}`;
+  document.title = `${title} · duggle`;
+  $('#typing').textContent = !running ? ''
+    : state.task && state.speaking ? tr('room.writingDocBy', { name: labelOf(state.speaking) })
+    : state.speaking ? tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
+  $('#stop').hidden = !running;
+  input.disabled = false;
+  input.placeholder = tr('chat.inputTo', { title });
+  syncSend();
+  drawQueue($('#roomQ'), running ? view.queue : []);
+  const log = $('#log');
+  log.innerHTML = renderRoom(view);
+  if (autoscroll) log.scrollTop = log.scrollHeight;
+  syncEnd(log, $('#logEnd'));
+  const u = sumUsage(history);
+  $('#roomTok').hidden = !(u.input || u.output);
+  if (u.input || u.output) { $('#roomTok').textContent = tr('tok.label', { n: tok(u.input + u.output) }); $('#roomTok').title = tr('tok.roomTitleUsage', { usage: usageText(u) }); }
+  const lastU = history.findLast(e => e.usage?.input)?.usage;
+  renderCtxRing($('#roomCtx'), lastU?.input || 0, lastU?.model);
+  syncRoomModel(state);
+  renderRoomActs();
+  renderPeople(state, history);
+}

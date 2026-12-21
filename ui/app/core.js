@@ -1,0 +1,144 @@
+const $ = s => document.querySelector(s);
+const COLORS = { claude:'#d97706', codex:'#059669', glm:'#0284c7', agy:'#7c3aed', opencode:'#475569', cursor:'#db2777', me:'#4a5568' };
+let ADAPTERS = [], current = null, es = null, autoscroll = true;
+const adapterModel = a => a?.latest ? tr('common.latestAuto') : a?.model; // 기본 모델 이름. '최신 모델 자동'은 고른 언어로 쓴다
+const input = $('#input');
+
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+// 다국어(i18n) 런타임 (lib/i18n.mjs + /api/i18n)
+const I18N = { locale: 'ko', pref: 'auto', messages: {}, fallback: {} };
+function tr(key, params) {
+  const m = I18N.messages, fb = I18N.fallback;
+  let s = Object.hasOwn(m, key) ? m[key] : Object.hasOwn(fb, key) ? fb[key] : key;
+  if (params) s = s.replace(/\{([a-zA-Z0-9_]+)\}/g, (all, k) => (Object.hasOwn(params, k) && params[k] != null ? String(params[k]) : all));
+  return s;
+}
+function applyI18n() {
+  document.documentElement.lang = I18N.locale || 'ko';
+  const sel = $('#langSel'); if (sel) sel.value = I18N.pref || 'auto';
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = tr(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-html]')) el.innerHTML = tr(el.dataset.i18nHtml);
+  for (const el of document.querySelectorAll('[data-i18n-placeholder]')) el.placeholder = tr(el.dataset.i18nPlaceholder);
+  for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = tr(el.dataset.i18nTitle);
+  for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', tr(el.dataset.i18nAria));
+  if (typeof lastFiltersHtml !== 'undefined') { lastFiltersHtml = ''; lastTagHtml = ''; lastDashHtml = ''; asideHtml = ''; hqHtml = ''; }
+  if (typeof renderHow === 'function') renderHow();
+  if (typeof lastView !== 'undefined' && lastView && current) applyView(lastView); // 열려 있는 대화도 고른 언어로 다시 그린다 (역할·표결·제안 이름)
+  if (typeof DASHDATA !== 'undefined' && DASHDATA) {
+    renderNav();
+    if (typeof inHq === 'function' && inHq()) renderHq(); else renderDash();
+  } else {
+    const ds = $('#mgrDoneSum'); if (ds) ds.textContent = tr('mgr.doneSummary', { n: 0 });
+  }
+}
+async function loadI18n(langQuery = '') {
+  try {
+    const q = langQuery ? `?lang=${encodeURIComponent(langQuery)}` : '';
+    const r = await fetch(`/api/i18n${q}`).then(x => x.json());
+    if (r && r.messages) { I18N.locale = r.locale; I18N.pref = r.pref; I18N.messages = r.messages; I18N.fallback = r.fallback || r.messages; }
+  } catch {}
+  applyI18n();
+}
+$('#langSel')?.addEventListener('change', async e => {
+  const pref = e.target.value;
+  try { localStorage.setItem('dugout:lang', pref); } catch {}
+  try {
+    const r = await fetch('/api/i18n', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ locale: pref }) }).then(x => x.json());
+    if (r && r.messages) { I18N.locale = r.locale; I18N.pref = r.pref; I18N.messages = r.messages; I18N.fallback = r.fallback || r.messages; }
+  } catch {}
+  applyI18n();
+});
+// 참가자 ID(claude, claude-2…)와 CLI 이름(claude)은 다르다. 색은 CLI 이름으로 고른다
+const memberOf = id => curState?.members.find(m => m.id === id);
+const cliOf = id => memberOf(id)?.cli ?? String(id).replace(/-\d+$/, '');
+const colorOf = id => COLORS[id] ?? COLORS[cliOf(id)] ?? '#64748b';
+const initial = label => [...(label || '?')][0].toUpperCase();
+// 같은 CLI가 여럿이면 이름 끝 번호(Claude 2)를 아바타 귀퉁이에 붙인다
+// 그림은 Discord와 같은 공개용 그림(discord/avatars). 그림이 없는 참가자만 색 네모에 첫 글자
+const FACES = new Set(['agy', 'chair', 'claude', 'codex', 'cursor', 'glm', 'opencode']);
+const faceOf = id => FACES.has(id) ? id : FACES.has(cliOf(id)) ? cliOf(id) : null;
+// 세션·1:1 방별 아이콘 바리에이션(0~3): ID 해시로 자동 배정하고 우클릭에서 바꿀 수 있다
+const AV_VARS = (() => { try { const o = JSON.parse(localStorage.getItem('dugout:avvar') || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();
+const hash4 = s => { let h = 2166136261; for (const c of String(s ?? '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) % 4; };
+const varOf = seed => !seed ? 0 : (Number.isInteger(AV_VARS[seed]) ? AV_VARS[seed] : hash4(seed));
+function setAvVar(seed, v) { AV_VARS[seed] = v; try { localStorage.setItem('dugout:avvar', JSON.stringify(AV_VARS)); } catch {} renderDash(); }
+// 채팅 상단 고정(핀)
+const PINNED = new Set((() => { try { const a = JSON.parse(localStorage.getItem('dugout:pins') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })());
+function togglePin(id) {
+  if (PINNED.has(id)) PINNED.delete(id); else PINNED.add(id);
+  try { localStorage.setItem('dugout:pins', JSON.stringify([...PINNED].slice(-200))); } catch {}
+  renderDash();
+}
+const PIN_SVG = () => `<svg class="pin-ic" viewBox="0 0 24 24" aria-label="${esc(tr('act.pinned'))}" title="${esc(tr('act.pin'))}"><path d="M12 17v5M9 4h6l1 6 3 2v2H5v-2l3-2z"/></svg>`;
+const av = (id, label, cls = '', seed = null) => {
+  const v = seed ? varOf(seed) : 0;
+  return `<div class="av ${cls}${v ? ` v${v}` : ''}" style="background:${faceOf(id) ? `url(/avatars/${faceOf(id)}.png) center/cover` : colorOf(id)}">${faceOf(id) ? '' : esc(initial(label))}${/ \d+$/.test(label ?? '') ? `<sub>${label.match(/\d+$/)[0]}</sub>` : ''}</div>`;
+};
+// 맡은 일: 지금 맡은 것. 메시지 옆에는 그 말을 할 때 맡았던 것(e.role)을 보여 준다
+// 역할 이름은 서버와 기록에 한국어로 남는다 (차례·판정에 쓴다). 보여 줄 때와 입력을 받을 때만 고른 언어로 바꾼다
+const DUTY_KEY = { 설계자: 'architect', 회의론자: 'skeptic', 현실주의자: 'realist', 크리틱: 'critic', 공격: 'attack', 방어: 'defense', 검사: 'prosecutor', 변호: 'advocate', 아이디어: 'ideas' };
+const dutyName = n => DUTY_KEY[n] ? tr(`duty.${DUTY_KEY[n]}.name`) : (n ?? '');
+const dutyCanon = s => Object.keys(DUTY_KEY).find(n => dutyName(n).toLowerCase() === String(s ?? '').trim().toLowerCase()) ?? s;
+const dutyDefault = n => DUTY_KEY[n] ? tr(`duty.${DUTY_KEY[n]}.text`) : '';
+const isDutyDefault = (n, d) => !!DUTY_KEY[n] && (d === STYLES.duties[n] || d === dutyDefault(n));
+const dutyShown = r => isDutyDefault(r.name, r.duty) ? dutyDefault(r.name) : r.duty;
+const roleText = r => [dutyName(r.name), dutyShown(r)].filter(Boolean).join(': ');
+const roleWord = id => { const r = curState?.mode === 'solo' ? null : memberOf(id)?.role; return r ? roleText(r) : ''; };
+const labelOf = id => id === 'chair' ? tr('common.chair') : memberOf(id)?.label ?? ADAPTERS.find(a => a.id === id)?.label ?? id;
+
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+const hm = ts => new Date(ts).toLocaleTimeString(I18N.locale || 'ko-KR', { hour:'numeric', minute:'2-digit' });
+function dayLabel(ts) {
+  const now = Date.now();
+  if (sameDay(ts, now)) return tr('time.today');
+  if (sameDay(ts, now - 864e5)) return tr('time.yesterday');
+  return new Date(ts).toLocaleDateString(I18N.locale || 'ko-KR', { month:'long', day:'numeric', weekday:'long' });
+}
+
+// 붙인 그림 "[이미지/Image/画像/图片: …/uploads/이름]"을 작은 그림으로 보여 준다 (lib/uploads.mjs). 누르면 크게 연다
+const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g, (_, n) => `<a class="upimg" href="/api/upload/${n}" target="_blank" rel="noopener"><img src="/api/upload/${n}" alt="${esc(tr('chat.pastedImage'))}" loading="lazy"></a>`);
+function md(s) {
+  s = esc(s);
+  const pres = [];
+  s = s.replace(/```[\w-]*\n([\s\S]*?)```/g, (_, c) => `\u0000${pres.push(c) - 1}\u0000`);
+  const inline = t => t.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  const out = []; let para = [], list = null, m;
+  const flushP = () => { if (para.length) out.push(`<p>${para.map(inline).join('<br>')}</p>`); para = []; };
+  const flushL = () => { if (list) out.push(`<${list.tag}>${list.items.map(i => `<li${i.v ? ` value="${i.v}"` : ''}>${inline(i.t)}</li>`).join('')}</${list.tag}>`); list = null; };
+  const item = (tag, t, v) => { flushP(); if (list?.tag !== tag) { flushL(); list = { tag, items: [] }; } list.items.push({ t, v }); };
+  for (const line of s.split('\n')) {
+    if (/^\u0000\d+\u0000$/.test(line.trim())) { flushP(); flushL(); out.push(line.trim()); }
+    else if (!line.trim()) { flushP(); flushL(); }
+    else if ((m = line.match(/^#{1,4} (.*)/))) { flushP(); flushL(); out.push(`<h4>${inline(m[1])}</h4>`); }
+    else if ((m = line.match(/^\s*[-*] (.*)/))) item('ul', m[1]);
+    else if ((m = line.match(/^\s*(\d+)\. (.*)/))) item('ol', m[2], m[1]);
+    else { flushL(); para.push(line); }
+  }
+  flushP(); flushL();
+  return withImgs(out.join('')).replace(/\u0000(\d+)\u0000/g, (_, i) => `<pre>${pres[i]}</pre>`);
+}
+// 본문 아래에 제안 문안을 인용 블록으로 붙인다 (제안과 찬반은 발언 끝 JSON 블록에서 따로 저장된다)
+const bodyHtml = (text, proposal) => md(text) + (proposal ? `<div class="prop"><div class="pl">📌 ${esc(propName(proposal.name))}</div>${md(proposal.text)}</div>` : '');
+const propName = n => n === '의장 결론' ? tr('room.chairConclusion') : n === '제안' ? tr('prop.first') : String(n ?? '').replace(/^수정안 (\d+)$/, (_, i) => tr('prop.revision', { n: i })); // 서버가 적어 둔 제안 이름을 고른 언어로 보여 준다
+const voteClass = v => /형식 오류/.test(v) ? 'stale' : /반대/.test(v) ? 'no' : 'yes';
+const voteIcon = v => ({ stale:'⚠️', no:'👎', yes:'👍' })[voteClass(v)];
+// 제안 등록은 인용 블록 제목으로 보이니 칩은 찬반·형식 오류만
+const voteText = v => v === '찬성' ? tr('vote.yes') : v === '반대' ? tr('vote.no') : /^형식 오류/.test(v) ? tr('vote.bad') : v; // 서버가 한국어로 적어 둔 표를 고른 언어로 보여 준다
+const chip = v => v && !/등록/.test(v) ? `<div class="chips"><span class="chip ${voteClass(v)}">${voteIcon(v)} ${esc(voteText(v))}</span></div>` : '';
+
+// 메시지 한 줄. cont = 같은 사람이 5분 안에 이어 말한 것 (이름·아바타 생략)
+// 토큰 수: 1만 이상은 "3.4만", 그 아래는 "8,400"
+const tok = n => n >= 10000 ? new Intl.NumberFormat(I18N.locale || 'ko', { notation: 'compact', maximumFractionDigits: 1 }).format(n) : n.toLocaleString();
+const sumUsage = entries => entries.reduce((a, e) => e.usage ? { input: a.input + e.usage.input, cached: a.cached + e.usage.cached, output: a.output + e.usage.output } : a, { input: 0, cached: 0, output: 0 });
+const usageText = u => tr('tok.usage', { in: tok(u.input), cache: u.cached ? tr('tok.cache', { n: tok(u.cached) }) : '', out: tok(u.output) });
+
+function msg({ id, label, role, model, ts, html, vote, cont, me, title }) {
+  const acts = `<span class="macts"><button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button><button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button></span>`;
+  return cont
+    ? `<div class="m cont ${me ? 'me' : ''}">${acts}<div class="gut">${ts ? hm(ts) : ''}</div><div class="body"><div class="text"${title ? ` title="${title}"` : ''}>${html}</div>${chip(vote)}</div></div>`
+    : `<div class="m ${me ? 'me' : ''}">${acts}<div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${av(id, label)}</div><div class="body">
+        <div class="head"><span class="name"${me ? '' : ` data-who="${esc(id)}"`}>${esc(label)}</span>${role ? `<span class="role" title="${esc(roleText(role))}">${esc(dutyName(role.name) || role.duty)}</span>` : ''}${model ? `<span class="model">${esc(model)}</span>` : ''}${ts ? `<span class="time">${hm(ts)}</span>` : ''}</div>
+        <div class="text"${title ? ` title="${title}"` : ''}>${html}</div>${chip(vote)}</div></div>`;
+}
+
+const sys = (text, cls = '') => `<div class="sys ${cls}"><span>${esc(text)}</span></div>`;

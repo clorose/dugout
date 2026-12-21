@@ -1,0 +1,261 @@
+// ---------- 열린 세션: 대화 전체 + 답장 ----------
+// 목록에는 첫 줄만 오고, 대화는 열 때 받는다
+const AGENT_DRAFTS = {};
+let agentLoad = 0, agentAt = null, agentSubBase = '';
+async function openAgent(id) {
+  if (es) { es.close(); es = null; }
+  current = null; currentSrv = null; currentArch = null; currentAgent = id; markSel(); $('#agentView > footer').hidden = false;
+  showPane('agentView'); screen('detail');
+  const x = DASHDATA?.sessions?.find(s => s.id === id);
+  $('#agentTitle').textContent = x?.title ?? tr('common.untitled');
+  agentSubBase = [x?.projectName, x ? whereOf(x) : null, x?.status === 'working' ? tr('status.working') : x?.since ? ago(x.since) : null].filter(Boolean).join(' · ');
+  $('#agentSub').textContent = agentSubBase;
+  const can = x?.canReply !== false;
+  $('#agentHint').textContent = !can ? tr('agent.readOnlyLong', { host: x?.host ? x.host + ' ' : '' }) : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? tr('agent.hintLive') : tr('agent.hintQueued')) : tr('agent.enterHint');
+  $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
+  $('#agentActs').innerHTML = (can ? `<span class="wwrap"><button type="button" class="btn ghost sm" data-watch>${esc(tr('act.watch'))}</button></span>` : '') + (x?.source === 'tmux' || x?.source === 'pty' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">${esc(tr('agent.openTerm'))}</button>` : '')
+    + (x?.source === 'tmux' || x?.source === 'pty' || (x?.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x?.source === 'orca' && x.kind === 'terminal') ? `<button type="button" class="btn ghost sm danger" data-close>${esc(tr('act.closeSession'))}</button>` : x?.source === 'orca' ? `<small>${esc(tr('agent.orcaClose'))}</small>` : '');
+  $('#agentErr').textContent = ''; setQuote(false, '');
+  const ta = $('#agentIn'); ta.value = AGENT_DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? tr('common.replyPlaceholder') : tr('agent.readOnlyHint'); syncAgent();
+  drawQueue($('#agentQ')); drawWatches();
+  $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
+  await loadAgent(id, false);
+  agentAt = x ? timeOf(x) : null; look();
+  if (can && matchMedia('(min-width:721px)').matches) ta.focus();
+}
+// 열린 세션 하나의 대화. 마지막 쪽을 먼저 그리고, 위로 올리면 앞쪽을 이어 읽는다 (처음 시킨 말까지)
+// HIST = { id, key, items, start }  key = 기록 파일(대화)마다 다르다. start = 더 읽을 위치, 0이면 처음까지 다 읽었다
+let HIST = null, histBusy = false;
+const turnHtml = (t, p, who) => {
+  const day = t.ts && (!p?.ts || !sameDay(t.ts, p.ts)) ? `<div class="tday">${dayLabel(t.ts)}</div>` : '', mine = t.role === 'user';
+  const same = p && !day && p.role === t.role;
+  const canQ = !t.uuid && !$('#agentIn').disabled && !$('#agentView > footer').hidden;
+  const acts = `<span class="macts">${canQ ? `<button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button>` : ''}<button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${t.uuid ? `<button type="button" class="tdel" aria-label="${esc(tr('act.deleteTurn'))}" title="${esc(tr('act.deleteTurn'))}">${ICON.trash}</button>` : ''}</span>`;
+  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}>${acts}${same ? '' : `<div class="lbl">${[mine ? '' : esc(who), t.ts ? hm(t.ts) : '', t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? esc(t.branch) : ''].filter(Boolean).join(' · ')}</div>`}<div class="text"${t.usage ? ` title="${esc(usageText(t.usage))}"` : ''}>${mine ? userBubbleHtml(t.text, t.images) : md(t.text)}</div></div>`;
+};
+// 답장을 보낸 뒤 AI가 답하는 동안 맨 아래에 "답하는 중…"을 띄운다 (보낸 직후는 세션 상태가 늦게 바뀌어서 보낸 시각도 본다)
+const REPLYING = {}; // 세션 id → 보낸 시각
+const replying = (id, r) => { const t = REPLYING[id], last = HIST?.items.at(-1); if (t && (last?.role === 'ai' && last.ts > t || (!r.working && Date.now() - t > 20_000))) delete REPLYING[id]; return r.working || !!REPLYING[id]; };
+// 생각: 말풍선 대신 가운데에 흐리게. 연달아 나온 생각은 한 덩어리로 묶어 접어 두고, 마지막 생각 한 줄만 보인다
+//   펼친 덩어리는 다시 그려도 펼친 채로 둔다 (THINK_OPEN = 덩어리 첫 생각의 기록 위치)
+const THINK_OPEN = new Set();
+const thinkHtml = run => { const k = String(run[0].at), last = run.at(-1).text.split('\n').find(l => l.trim()) ?? '';
+  return `<details class="think" data-k="${esc(k)}" ${THINK_OPEN.has(k) ? 'open' : ''}><summary><span class="tk">${esc(run.length > 1 ? tr('agent.thinkCount', { n: run.length }) : tr('agent.think'))}</span><span class="tl">${esc(last)}</span></summary>${run.map(t => `<p>${esc(t.text)}</p>`).join('')}</details>`; };
+function turnsHtml(items, who) {
+  const out = [];
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].role !== 'think') { out.push(turnHtml(items[i], items.slice(0, i).findLast(x => x.role !== 'think'), who)); continue; } // 생각을 건너뛰고 앞 말과 이어 붙인다
+    const run = [items[i]]; while (items[i + 1]?.role === 'think') run.push(items[++i]);
+    out.push(thinkHtml(run));
+  }
+  return out.join('');
+}
+function drawTurns(who) {
+  const { items, start, limited, err } = HIST;
+  $('#turns').innerHTML = (err ? `<button type="button" class="btn ghost sm" id="histMore">${esc(tr('agent.loadFailed'))}</button>` : start > 0 ? `<div class="tnote">${esc(tr('agent.loadingOlder'))}</div>` : items.length ? `<div class="tnote">${esc(limited ? tr('agent.orcaMore') : tr('agent.startOfChat'))}</div>` : `<div class="tnote">${esc(tr('agent.noChats'))}</div>`)
+    + turnsHtml(items, who);
+}
+// quiet = 열어 둔 채 다시 읽을 때. 읽던 위치를 지키고, 맨 아래를 보고 있었으면 새 답을 따라간다
+async function loadAgent(id, quiet) {
+  const n = ++agentLoad;
+  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}`)).json().catch(() => ({ error: tr('common.netError') }));
+  if (n !== agentLoad || currentAgent !== id) return; // 그사이 다른 것을 열었다
+  const body = $('#agentBody'), who = AGENT_LABEL[r.agent] ?? r.agent ?? '';
+  if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
+  $('#agentSub').textContent = [agentSubBase, r.usage ? `${r.usage.partial ? '~' : ''}${usageText(r.usage)}` : ''].filter(Boolean).join(' · ');
+  renderCtxRing($('#agentCtx'), r.usage?.context || 0, r.usage?.model);
+  syncAgentModel(id, r);
+  drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent); drawWatches(r.watches);
+  const atEnd = !quiet || body.scrollHeight - body.scrollTop - body.clientHeight < 40, keep = body.scrollTop;
+  if (!quiet || !$('#turns')) { HIST = null; body.innerHTML = '<div id="turns"></div><div id="agentScreen"></div>'; }
+  if (r.turns) {
+    const t = r.turns, old = HIST?.id === id && HIST.key === t.key && t.key ? HIST : null, first = t.items[0]?.at;
+    // 그사이 한 쪽보다 많이 늘어 이어지지 않으면 새로 읽은 것부터 다시 그린다
+    const joins = old && first != null && (old.items.at(-1)?.at ?? -1) >= first;
+    const next = { id, who, ...t, ...(joins && { items: [...old.items.filter(x => x.at < first), ...t.items], start: Math.min(old.start, t.start), err: old.err }) };
+    const sign = h => h && [h.key, h.start, h.items.length, h.items.at(-1)?.at, h.items.at(-1)?.text.length].join();
+    const changed = sign(next) !== sign(HIST); HIST = next;
+    if (changed) drawTurns(who);
+  } else HIST = null;
+  const dots = body.querySelector('.replying'), on = replying(id, r);
+  if (on && !dots) $('#turns')?.insertAdjacentHTML('afterend', `<div class="replying" role="status">${esc(tr('agent.replyingBy', { who: who || 'AI' }))}</div>`); else if (!on) dots?.remove();
+  if (r.screen != null) {
+    const scr = body.querySelector('pre.screen'), low = !scr || scr.scrollHeight - scr.scrollTop - scr.clientHeight < 20, top = scr?.scrollTop;
+    $('#agentScreen').innerHTML = `<div class="lbl">${esc(tr('agent.screen'))}${r.turns ? '' : ` · ${esc(who)}`}</div><pre class="screen">${esc(r.screen || tr('common.empty'))}</pre>`;
+    const ns = body.querySelector('pre.screen'); ns.scrollTop = low ? ns.scrollHeight : top;
+  }
+  body.scrollTop = atEnd ? body.scrollHeight : keep;
+  syncEnd(body, $('#agentEnd'));
+  olderTurns();
+}
+// 위쪽 끝에 가까워지면 앞 대화를 이어 붙인다. 보고 있던 줄은 움직이지 않는다
+async function olderTurns(force) {
+  const h = HIST, body = $('#agentBody');
+  if (!h?.key || !(h.start > 0) || histBusy || (h.err && !force) || (body.scrollTop > 600 && !force)) return;
+  histBusy = true;
+  const r = await fetch(h.arch ? `/api/archive/turns?id=${encodeURIComponent(h.id)}&before=${h.start}` : `/api/sessions/${encodeURIComponent(h.id)}/history?key=${encodeURIComponent(h.key)}&before=${h.start}`).then(x => x.json()).catch(() => ({ error: true }));
+  histBusy = false;
+  if (!HIST || HIST.id !== h.id || HIST.key !== h.key || HIST.start !== h.start || (h.arch ? currentArch : currentAgent) !== h.id) return olderTurns();
+  HIST.err = !!r.error;
+  if (!r.error) { HIST.items = [...r.items, ...HIST.items]; HIST.start = r.start; }
+  const gap = body.scrollHeight - body.scrollTop; drawTurns(HIST.who); body.scrollTop = body.scrollHeight - gap;
+  olderTurns();
+}
+// 저장해 둔 대화 하나. 답장 칸 없이 보기와 지우기만
+async function openArch(id) {
+  if (es) { es.close(); es = null; }
+  current = null; currentAgent = null; currentSrv = null; showPane('agentView'); currentArch = id; markSel(); screen('detail'); agentLoad++;
+  const x = ARCH.sessions.find(s => s.id === id), body = $('#agentBody'); HIST = null;
+  $('#agentView > footer').hidden = true; $('#agentErr').textContent = '';
+  $('#agentTitle').textContent = x?.title ?? tr('common.untitled');
+  $('#agentSub').textContent = [x?.project, x?.first_at ? new Date(x.first_at).toLocaleDateString(I18N.locale || 'ko-KR') : null, tr('arch.savedChat')].filter(Boolean).join(' · ');
+  $('#agentActs').innerHTML = `<button type="button" class="btn ghost sm danger" data-archs>${esc(tr('arch.deleteChat'))}</button>`;
+  body.innerHTML = '<div id="turns"><div class="dskel"></div><div class="dskel"></div></div>';
+  const r = await fetch(`/api/archive/turns?id=${encodeURIComponent(id)}`).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  if (currentArch !== id) return;
+  if (r.error) { body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; return; }
+  HIST = { id, arch: true, who: 'Claude', key: r.key, items: r.items, start: r.start }; drawTurns('Claude'); body.scrollTop = body.scrollHeight; syncEnd(body, $('#agentEnd')); olderTurns();
+}
+// 지우기는 되돌릴 수 없어서 한 번 더 눌러야 한다
+async function delArch(b, kind, id, ask) {
+  if (b.disabled) return;
+  if (!b.classList.contains('armed')) { const was = b.innerHTML; b.classList.add('armed'); b.textContent = ask; setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.innerHTML = was; } }, 5000); return; }
+  b.disabled = true; b.textContent = tr('arch.deleting');
+  const r = await fetch('/api/archive/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, id }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  if (r.error) { b.disabled = false; b.textContent = r.error; return; }
+  b.classList.remove('armed');
+  if (kind === 'turn') { if (HIST?.arch) { const body = $('#agentBody'), top = body.scrollTop; HIST.items = HIST.items.filter(t => t.uuid !== id); drawTurns('Claude'); body.scrollTop = top; } }
+  else if (currentArch) showDash();
+  loadArchive();
+}
+$('#agentBody').addEventListener('click', e => { const b = e.target.closest('.tdel'); if (b) delArch(b, 'turn', b.closest('[data-uuid]').dataset.uuid, tr('arch.confirmTurn')); });
+$('#agentActs').addEventListener('click', e => { const b = e.target.closest('[data-archs]'); if (b) delArch(b, 'session', currentArch, tr('arch.confirmSession')); });
+function openArchSet() {
+  const f = $('#archForm'); f.on.checked = ARCH.on; f.kind.value = ARCH.kind ?? 'sqlite'; f.db.value = ''; f.db.placeholder = ARCH.kind === 'postgres' ? tr('arch.dbKeep', { where: ARCH.where }) : tr('arch.dbExample');
+  $('#archErr').textContent = ''; syncArchSet(); $('#archDlg').showModal();
+}
+const syncArchSet = () => { $('#archDb').hidden = $('#archForm').kind.value !== 'postgres'; };
+$('#archForm').onchange = syncArchSet;
+$('#archClose').onclick = () => $('#archDlg').close();
+$('#archDlg').addEventListener('click', e => { if (e.target === $('#archDlg')) $('#archDlg').close(); });
+$('#archForm').onsubmit = async e => {
+  e.preventDefault(); const f = e.target, pg = f.kind.value === 'postgres', url = f.db.value.trim(), b = $('#archGo');
+  if (pg && !url && ARCH.kind !== 'postgres') { $('#archErr').textContent = tr('arch.dbRequired'); return f.db.focus(); }
+  b.disabled = true; b.textContent = tr('arch.checking'); $('#archErr').textContent = '';
+  const r = await fetch('/api/archive', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: f.on.checked, ...(!pg ? { db: '' } : url && { db: url }) }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  b.disabled = false; b.textContent = tr('common.save');
+  if (r.error) { $('#archErr').textContent = r.error; return; }
+  f.db.value = ''; $('#archDlg').close(); await loadArchive(); setTimeout(loadArchive, 3000);
+};
+$('#agentBody').addEventListener('scroll', () => olderTurns(), { passive: true });
+$('#agentBody').addEventListener('click', e => { if (e.target.closest('#histMore')) olderTurns(true); });
+$('#agentBody').addEventListener('toggle', e => { const d = e.target.closest?.('details.think'); if (d) d.open ? THINK_OPEN.add(d.dataset.k) : THINK_OPEN.delete(d.dataset.k); }, true);
+$('#agentKeys').onclick = async e => {
+  const b = e.target.closest('[data-key]'); if (!b || !currentAgent) return;
+  const r = await (await fetch(`/api/sessions/${encodeURIComponent(currentAgent)}/keys`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: b.dataset.key }) })).json().catch(() => ({ error: tr('common.netError') }));
+  $('#agentErr').textContent = r.error ?? '';
+  setTimeout(() => currentAgent && loadAgent(currentAgent, true), 400);
+};
+$('#agentActs').onclick = async e => {
+  const at = e.target.closest('[data-attach]');
+  if (at) { try { await navigator.clipboard.writeText(at.dataset.attach); at.textContent = tr('agent.copiedCmd'); } catch { at.textContent = at.dataset.attach; } setTimeout(() => { if (at.isConnected) at.textContent = tr('agent.openTerm'); }, 2500); return; }
+  const c = e.target.closest('[data-close]'); if (!c || c.disabled) return;
+  // 그 칸의 AI가 끝난다. 한 번 더 눌러야 실행한다
+  const id = currentAgent, busy = DASHDATA?.sessions?.find(s => s.id === id)?.status === 'working';
+  if (!c.classList.contains('armed')) { c.classList.add('armed'); c.textContent = busy ? tr('agent.confirmCloseBusy') : tr('agent.confirmClose'); setTimeout(() => { if (c.isConnected && !c.disabled) { c.classList.remove('armed'); c.textContent = tr('act.closeSession'); } }, 4000); return; }
+  c.disabled = true; c.textContent = tr('agent.closing');
+  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
+  if (currentAgent !== id) return refresh(); // 그사이 다른 대화를 열었으면 그 화면은 그대로 둔다
+  if (r.error) { $('#agentErr').textContent = r.error; c.disabled = false; c.classList.remove('armed'); c.textContent = tr('act.closeSession'); return; }
+  showDash(); screen('list'); refresh();
+};
+// ---------- 기다리는 말: AI가 일하는 동안 보낸 것. 연필은 입력칸으로 꺼내 고치고, ×는 뺀다 ----------
+// 순서는 왼쪽 손잡이를 끌거나 Alt+↑/↓로 정한다. 세션은 언제 보낼지도 고른다 (when이 null이면 고르는 칸이 없다)
+// mine = 고칠 수 있는 것 [{ id, text, err }], term = 터미널에서 직접 친 것 [글] (거기서 ↑로 고친다), sent = 보냈고 AI가 곧 읽을 것
+const WHENS = () => [['gap', tr('queue.gap'), ''], ['end', tr('queue.end'), '']];
+const qIcon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+function drawQueue(box, mine = [], term = [], when = null, sent = []) {
+  if (box.dragging) return;
+  // 열린 세션의 대기열은 말마다 번호가 있다. 같은 번호는 한꺼번에, 다음 번호는 앞 묶음을 다 끝낸 뒤에 (lib/queue.mjs)
+  const top = Math.max(0, ...mine.map(x => x.g ?? 1)), num = x => when ? `<select class="qn" data-qg aria-label="${esc(tr('queue.orderAria'))}" title="${esc(tr('queue.orderTitle'))}">${Array.from({ length: top + 1 }, (_, i) => `<option value="${i + 1}" ${i + 1 === (x.g ?? 1) ? 'selected' : ''}>${esc(tr('queue.groupN', { n: i + 1 }))}</option>`).join('')}</select>` : '';
+  const row = x => `<div class="qi ${when && x.g > 1 && mine[mine.indexOf(x) - 1]?.g !== x.g ? 'gs' : ''}" data-q="${esc(x.id)}">${mine.length > 1 ? `<button type="button" class="qb qg" aria-label="${esc(tr('queue.dragAria'))}" title="${esc(tr('queue.dragTitle'))}">${qIcon('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01')}</button>` : ''}${num(x)}<span class="qt">${x.err ? `<span class="qe">${esc(tr('queue.failed'))}${esc(x.err)}</span>` : ''}${esc(x.text)}</span>${when ? `<button type="button" class="btn ghost sm" data-qop="now">${esc(x.err ? tr('queue.retry') : tr('queue.sendNow'))}</button>` : ''}<button type="button" class="qb" data-qop="edit" aria-label="${esc(tr('act.edit'))}" title="${esc(tr('act.edit'))}">${qIcon('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z')}</button><button type="button" class="qb" data-qop="drop" aria-label="${esc(tr('act.remove'))}" title="${esc(tr('act.remove'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`;
+  const how = when && mine.length ? `<span class="seg" role="group" aria-label="${esc(tr('queue.whenAria'))}">${WHENS().map(([k, t, tip]) => `<button type="button" class="${k === when ? 'on' : ''}" aria-pressed="${k === when}" title="${tip}" data-qwhen="${k}">${t}</button>`).join('')}</span>` : '', n = mine.length + term.length + sent.length;
+  const html = !n ? '' : `<div class="qh"><span>${esc(tr('queue.count', { n }))}</span>${how}</div>${sent.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>${esc(tr('queue.sentSoon'))}</small></div>`).join('')}${term.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>${esc(tr('queue.fromTerm'))}</small></div>`).join('')}${mine.map(row).join('')}`;
+  if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
+}
+for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'), $('#input'), true]]) {
+  const openId = () => room ? current : currentAgent;
+  const act = async body => {
+    const id = openId(), edit = body.op === 'edit'; if (!id) return;
+    for (const b of box.querySelectorAll('button')) b.disabled = true;
+    const r = await fetch(`/api/${room ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/queue`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, op: edit || body.op === 'drop' ? 'take' : body.op }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+    if (id !== openId()) { if (edit && r.text && !room) AGENT_DRAFTS[id] = [r.text, AGENT_DRAFTS[id]].filter(Boolean).join('\n'); return; }
+    box.drawn = null;
+    if (edit && r.text) { ta.value = [r.text, ta.value].filter(x => x.trim()).join('\n'); ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(r.text.length, r.text.length); }
+    if (r.error) { if (room) $('#log').insertAdjacentHTML('beforeend', sys(r.error)); else { $('#agentErr').textContent = r.error; } }
+    if (room) { if (r.queue) lastView.queue = r.queue; drawQueue(box, lastView.queue); } else { if (r.queue) drawQueue(box, r.queue, [], r.when); await loadAgent(id, true); }
+  };
+  const ids = () => [...box.querySelectorAll('[data-q]')].map(x => x.dataset.q);
+  box.addEventListener('change', e => { const s = e.target.closest('[data-qg]'); if (s) act({ op: 'group', item: s.closest('[data-q]').dataset.q, g: Number(s.value) }); });
+  box.addEventListener('click', e => { const b = e.target.closest('[data-qop], [data-qwhen]'); if (!b) return; act(b.dataset.qwhen ? { op: 'when', when: b.dataset.qwhen } : { op: b.dataset.qop, item: b.closest('[data-q]').dataset.q }); });
+  box.addEventListener('keydown', async e => {
+    const q = e.target.closest('[data-q]')?.dataset.q; if (!q || !e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault(); const l = ids(), i = l.indexOf(q), up = e.key === 'ArrowUp'; if (up ? !i : i === l.length - 1) return;
+    await act({ op: 'move', item: q, before: up ? l[i - 1] : l[i + 2] ?? null }); box.querySelector(`[data-q="${CSS.escape(q)}"] .qg`)?.focus();
+  });
+  if (window.Sortable) Sortable.create(box, { draggable: '[data-q]', handle: '.qg', animation: 150, forceFallback: true, fallbackTolerance: 4, onStart: () => { box.dragging = true; },
+    onEnd: e => { box.dragging = false; if (e.oldIndex !== e.newIndex) act({ op: 'move', item: e.item.dataset.q, before: e.item.nextElementSibling?.dataset.q ?? null }); } });
+  // 터미널처럼 빈 칸에서 ↑를 누르면 마지막 것을 꺼낸다
+  ta.addEventListener('keydown', e => { const last = ids().at(-1); if (e.key === 'ArrowUp' && !e.altKey && !ta.value && !e.isComposing && last) { e.preventDefault(); act({ op: 'edit', item: last }); } });
+}
+// ---------- 지켜보기: 이 세션이 다른 세션을 지켜본다. 그 세션이 일을 다 마치면(백그라운드 작업까지) 마지막 답이 이 세션에 들어온다 (lib/watch.mjs) ----------
+function drawWatches(list = []) {
+  const box = $('#agentW'), html = list.map(w => `<span class="wchip" data-w="${esc(w.id)}" title="${esc(w.busy ? tr('watch.busyTitle') : tr('watch.idleTitle'))}">${esc(tr('watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="${esc(tr('watch.stop'))}" title="${esc(tr('watch.stop'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`).join('');
+  if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
+}
+// 세션 이름은 AI가 지어서 알아보기 어렵다. 프로젝트·어디서 켰는지·마지막 말로 고른다
+const watchName = s => [s.projectName, whereOf(s).replace(` · ${tr('common.readOnly')}`, '')].filter(Boolean).join(' · ');
+const watchMenu = () => { const l = (DASHDATA?.sessions ?? []).filter(s => s.id !== currentAgent); return `<div class="pop menu wmenu"><div class="grp">${esc(tr('watch.menuHead'))}</div>${l.length ? l.map(s => `<button type="button" class="opt" data-wsub="${esc(s.id)}">${av(s.agent, AGENT_LABEL[s.agent] ?? s.agent)}<span class="tx"><b>${esc(watchName(s))}</b>${s.status === 'working' ? `<small> · ${esc(tr('status.working'))}</small>` : ''}<small class="wl">${esc(s.reply?.text ?? s.title ?? '')}</small></span></button>`).join('') : `<div class="grp">${esc(tr('watch.none'))}</div>`}</div>`; };
+async function watchAct(body) {
+  const id = currentAgent; if (!id) return;
+  const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/watch`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  if (currentAgent !== id) return;
+  $('#agentErr').textContent = r.error ?? ''; if (r.watches) drawWatches(r.watches);
+}
+$('#agentActs').addEventListener('click', e => {
+  const sub = e.target.closest('[data-wsub]');
+  if (sub) { const s = DASHDATA?.sessions?.find(x => x.id === sub.dataset.wsub); sub.closest('.pop').remove(); return watchAct({ subject: sub.dataset.wsub, title: s ? watchName(s) : null }); }
+  const b = e.target.closest('[data-watch]'); if (!b) return;
+  const open = b.parentElement.querySelector('.pop'); if (open) return open.remove();
+  b.insertAdjacentHTML('afterend', watchMenu());
+});
+document.addEventListener('click', e => { if (!e.target.closest('.wwrap')) document.querySelectorAll('.wwrap .pop').forEach(x => x.remove()); });
+$('#agentW').addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) watchAct({ op: 'remove', watch: x.closest('[data-w]').dataset.w }); });
+const syncAgent = () => { const ta = $('#agentIn'); $('#agentSend').disabled = ta.disabled || !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; };
+$('#agentIn').oninput = () => { AGENT_DRAFTS[currentAgent] = $('#agentIn').value; syncAgent(); };
+$('#agentIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#agentSend').click(); } };
+$('#agentSend').onclick = async () => {
+  const id = currentAgent, ta = $('#agentIn'), b = $('#agentSend'), raw = ta.value.trim(), q = QUOTES.agent; if (!id || !raw) return;
+  const text = q ? `${quoteText(q, true)}${raw}` : raw;
+  ta.disabled = true; b.disabled = true; b.textContent = tr('common.sending'); $('#agentErr').textContent = '';
+  const r = await (await fetch(`/api/sessions/${encodeURIComponent(id)}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })).json().catch(() => ({ error: tr('common.netError') }));
+  b.textContent = tr('common.send'); ta.disabled = false;
+  if (r.error) { $('#agentErr').textContent = r.error; syncAgent(); return; }
+  delete AGENT_DRAFTS[id]; ta.value = ''; setQuote(false, ''); syncAgent(); refresh(); // 답하면 일하는 중으로 간다
+  if (!r.queued) { REPLYING[id] = Date.now(); if (currentAgent === id) loadAgent(id, true); }
+  $('#agentErr').textContent = ''; $('#agentHint').textContent = r.queued ? '' : tr('agent.sent');
+  if (currentAgent === id) drawQueue($('#agentQ'), r.queue, [], r.when);
+  refresh(); setTimeout(() => currentAgent === id && loadAgent(id, true), 1500);
+};
+
+function open(id) {
+  showNew(false); showPane('chat'); screen('detail');
+  current = id; currentAgent = null; autoscroll = true; markSel(); setQuote(true, '');
+  $('#roomActs').innerHTML = ''; renderRoomActs();
+  if (es) es.close();
+  lastView = null;
+  es = new EventSource(`/api/rooms/${encodeURIComponent(id)}/events`);
+  es.onmessage = e => { applyView(JSON.parse(e.data)); look(); };
+}
+
+const post = (path, body) => fetch(`/api/rooms/${encodeURIComponent(current)}/${path}`, { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body ?? {}) }).then(r => r.json());

@@ -1,0 +1,238 @@
+// ---------- 찾기: 입력이 있으면 목록 대신 검색 결과를 30개씩 ----------
+let searchQ = '', searchRows = [], searchTotal = 0, searchTimer = null;
+let REPOS = []; // 마지막으로 받은 레포 이름 (찾기용)
+async function runSearch(more = false) {
+  const q = searchQ;
+  const r = await (await fetch(`/api/search?q=${encodeURIComponent(q)}&offset=${more ? searchRows.length : 0}`)).json();
+  if (q !== searchQ) return; // 그사이 입력이 바뀜
+  searchRows = more ? [...searchRows, ...r.rooms] : r.rooms; searchTotal = r.total;
+  drawSearch(q);
+  // 레포가 아주 많으면 처음 훑는 데 몇 초 걸린다. 채널을 먼저 보여 주고 레포는 받는 대로 붙인다
+  if (more) return;
+  REPOS = await allRepos().catch(() => REPOS);
+  if (q === searchQ) drawSearch(q);
+}
+function drawSearch(q) {
+  // 이름이 맞는 레포를 먼저, 그 아래에 채널
+  const words = q.toLowerCase().split(/\s+/), found = [...new Set([...projectsOf(DASHDATA ?? { waiting: [], merge: [], working: [], recent: [] }).map(([p]) => p), ...REPOS])].filter(p => words.every(w => p.toLowerCase().includes(w))).sort((a, b) => a.localeCompare(b));
+  const head = found.length ? `<section class="dsec"><h3>${esc(tr('nav.projects'))} · ${found.length}</h3>${found.slice(0, 20).map(p => `<button type="button" class="fl" data-gop="${esc(p)}"><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${DASHDATA?.servers?.some(s => s.project === p) ? `<span class="up" role="img" aria-label="${esc(tr('srv.isOn'))}" title="${esc(tr('srv.isOn'))}">${ICON.plug(true)}</span>` : ''}</button>`).join('')}</section>${searchRows.length ? `<h3 class="fh">${esc(tr('list.channels'))}</h3>` : ''}` : '';
+  setHead(tr('list.searchHead', { q }), searchTotal + found.length);
+  renderNav();
+  $('#dashList').innerHTML = (head + searchRows.map(dashRow).join('') || `<div class="dempty"><b>${esc(tr('list.notFoundTitle'))}</b>${esc(tr('list.notFoundDesc'))}</div>`)
+    + (searchRows.length < searchTotal ? `<button type="button" class="btn ghost sm dmore" data-more>${esc(tr('hq.quietMore', { n: searchTotal - searchRows.length }))}</button>` : '');
+}
+$('#dashQ').oninput = e => {
+  searchQ = e.target.value.trim(); clearTimeout(searchTimer);
+  if (!searchQ) return renderDash();
+  searchTimer = setTimeout(() => runSearch(), 200);
+};
+$('#dashQ').onkeydown = e => { if (e.key === 'Escape') { e.target.value = ''; searchQ = ''; renderDash(); e.target.blur(); } };
+
+// 서버가 새 화면을 주면 새로고침한다. 보던 곳은 되살리고, 쓰던 글이 있으면 지우지 않게 알림만 띄운다
+let UI_VER = null;
+function checkUi(v) {
+  if (!v) return; if (!UI_VER) { UI_VER = v; return; } if (v === UI_VER) return;
+  const reload = () => { try { sessionStorage.setItem('dugout:back', JSON.stringify({ f: FILTER, p: PROJECT, room: current, agent: currentAgent })); } catch {} location.reload(); };
+  const typing = [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(t => t.offsetParent && t.value.trim()) || Object.values(AGENT_DRAFTS).some(Boolean) || !!ctxMenu || !!PLAN;
+  if (!typing) return reload();
+  if (!$('#uiNew')) { document.body.insertAdjacentHTML('beforeend', `<div id="uiNew" role="status">${esc(tr('common.uiUpdated'))}<button type="button" class="btn sm">${esc(tr('common.reload'))}</button></div>`); $('#uiNew button').onclick = reload; }
+}
+async function refresh() {
+  DASHDATA = await (await fetch('/api/dashboard')).json();
+  checkUi(DASHDATA.ui);
+  syncAppVersion(DASHDATA.appVersion);
+  renderDash();
+  look();
+  if (PROJECT) await loadServers();
+  if (FILTER === 'debates') await loadDebates();
+  if (FILTER === 'archive') await loadArchive();
+  if (FILTER === 'trash') await loadTrash();
+  if (currentSrv && !$('#srvView').hidden) await loadServer();
+  // 채널 화면 위쪽의 머지 · 버리기 (머지 대기일 때만)
+  if (current) renderRoomActs();
+  // 열어 둔 tmux 세션은 화면을 따라 그린다 (쓰던 답장은 그대로)
+  if (currentAgent && !$('#agentView').hidden) {
+    if (/^(tmux|pty):|^p:[^:]+:(tmux|pty):/.test(currentAgent)) loadAgent(currentAgent, true);
+    else { const x = DASHDATA?.sessions?.find(x => x.id === currentAgent); if (x && (x.status === 'working' || timeOf(x) !== agentAt || !$('#agentQ').hidden)) { agentAt = timeOf(x); loadAgent(currentAgent, true); } } // 일하는 중이거나 새 답이 오면 이어서 보여 준다
+  }
+}
+const refreshList = refresh;
+for (const b of document.querySelectorAll('[data-pane-close]')) b.onclick = () => { showDash(); screen('list'); };
+// 열어 둔 대화를 사용자가 정말 보고 있을 때만(탭이 보이고 창이 앞에 있을 때) 본 것으로 적는다.
+// PC에 띄워만 두고 자리를 비운 동안 온 답은 안 본 것으로 남아서 폰에도 배지가 뜬다
+let looked = '';
+async function look() {
+  if (document.visibilityState !== 'visible' || !document.hasFocus()) return;
+  const id = current ?? currentAgent; if (!id || !DASHDATA) return;
+  const x = DASHDATA.sessions?.find(s => s.id === id), was = unseenOf(DASHDATA).some(s => s.id === id);
+  const at = current ? lastView?.history?.findLast(e => e.kind === 'ai' || e.kind === 'end')?.ts : x?.unseen ? timeOf(x) : null;
+  if (!at || looked === id + at || (current && $('#chat').hidden)) return;
+  looked = id + at;
+  await fetch(`/api/${current ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/seen`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ at }) }).catch(() => { looked = ''; });
+  if (was) refresh();
+}
+addEventListener('focus', look); document.addEventListener('visibilitychange', look);
+
+// 오른쪽을 비운다 (아무것도 안 고름)
+function showDash() {
+  if (es) { es.close(); es = null; }
+  current = null; currentAgent = null;
+  showPane(inHq() ? 'hqView' : 'emptyView');
+  document.title = 'duggle';
+  renderDash();
+}
+function showPane(id) {
+  if (id !== 'srvView') currentSrv = null;
+  if (id !== 'agentView') currentArch = null;
+  for (const s of ['emptyView', 'hqView', 'agentView', 'srvView', 'newView', 'chat']) $('#' + s).hidden = s !== id;
+  if (id !== 'chat') $('#people').classList.remove('open');
+}
+const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentArch && r.dataset.arch === currentArch) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
+
+// 머지 대기 방의 버튼 (목록 줄 · 채널 화면 위쪽). 버리기는 한 번 더 눌러야 실행한다 (되돌릴 수 없어서)
+const takeWord = r => r?.copy ? tr('act.take') : tr('act.merge'); // 파일만 복사해 놓고 한 토론은 머지가 아니라 파일을 옮긴다
+async function rowAct(b) {
+  const box = b.closest('[data-id]'), act = b.dataset.act, err = box.querySelector('.aerr'), word = takeWord(DASHDATA?.merge.find(r => r.id === box.dataset.id));
+  if (act === 'discard' && !b.classList.contains('armed')) { b.classList.add('armed'); b.lastChild.textContent = tr('act.confirmDiscard'); setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.lastChild.textContent = tr('common.discard'); } }, 4000); return; }
+  box.querySelectorAll('[data-act]').forEach(x => x.disabled = true);
+  b.lastChild.textContent = act === 'merge' ? (word === tr('act.merge') ? tr('act.merging') : tr('act.taking')) : tr('act.discarding'); err.textContent = '';
+  const r = await (await fetch(`/api/rooms/${encodeURIComponent(box.dataset.id)}/${act}`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
+  if (r.error) {
+    err.textContent = r.error;
+    box.querySelectorAll('[data-act]').forEach(x => x.disabled = false);
+    box.querySelector('[data-act="merge"]').lastChild.textContent = word;
+    const d = box.querySelector('[data-act="discard"]'); d.lastChild.textContent = tr('common.discard'); d.classList.remove('armed');
+    return;
+  }
+  box.querySelectorAll('[data-act]').forEach(x => x.remove());
+  refresh();
+}
+function renderRoomActs() {
+  const box = $('#roomActs');
+  if (box.querySelector('.armed, button:disabled') || box.querySelector('.aerr:not(:empty)')) return;
+  const m = DASHDATA?.merge.find(r => r.id === current);
+  const canSwitch = curState && !lastView?.running && !curState.worktree?.done && (curState.mode === 'solo' || !lastView?.noCwd);
+  const swBtn = canSwitch ? `<button type="button" class="btn ghost sm" data-switch="${curState.mode === 'solo' ? 'debate' : 'solo'}">${esc(curState.mode === 'solo' ? tr('act.reviewDebate') : tr('act.switchTask'))}</button>` : '';
+  box.dataset.id = current ?? '';
+  box.innerHTML = (m || swBtn ? '<span class="aerr" role="alert"></span>' : '') + swBtn
+    + (m ? `<button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(m)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button>` : '');
+}
+$('#roomActs').onclick = async e => {
+  const sw = e.target.closest('[data-switch]');
+  if (sw && !sw.disabled) {
+    const to = sw.dataset.switch, err = $('#roomActs .aerr');
+    sw.disabled = true; if (err) err.textContent = '';
+    const r = await post('switch', { to });
+    sw.disabled = false;
+    if (r.error) { if (err) err.textContent = r.error; } else refresh();
+    return;
+  }
+  const b = e.target.closest('[data-act]'); if (b && !b.disabled) rowAct(b);
+};
+
+$('#dashBody').onclick = e => {
+  if (longPressed) { longPressed = false; return; }
+  if (e.target.closest('[data-more]')) return runSearch(true);
+  if (e.target.closest('[data-morerows]')) { shown += PAGE; return FILTER === 'debates' ? loadDebates() : FILTER === 'archive' ? loadArchive() : renderDash(); }
+  if (e.target.closest('[data-archset]')) return openArchSet();
+  const ap = e.target.closest('[data-archp]'); if (ap) { archProject = ap.dataset.archp || null; shown = PAGE; return loadArchive(); }
+  const ad = e.target.closest('[data-archdel]'); if (ad) return delArch(ad, 'project', archProject, tr('arch.confirmAll', { n: ARCH.total }));
+  const trR = e.target.closest('[data-tr-restore]'); if (trR) return restoreTrashRow(trR, trR.dataset.trRestore);
+  const trD = e.target.closest('[data-tr-del]'); if (trD) return deleteTrashRow(trD, trD.dataset.trDel);
+  const trE = e.target.closest('[data-tr-empty]'); if (trE) return emptyTrashAll(trE);
+  const go = e.target.closest('[data-gop]'); if (go) return pickFilter(null, go.dataset.gop);
+  const b = e.target.closest('[data-act]');
+  if (b) { if (!b.disabled) rowAct(b); return; }
+  if (e.target.closest('[data-addsrv]')) return togglePick();
+  const sec = e.target.closest('[data-sec]'); if (sec) return toggleSec(sec.dataset.sec);
+  const pk = e.target.closest('[data-pick]'); if (pk) return addPick(pk.dataset.pick);
+  const r = e.target.closest('.dr'), sb = e.target.closest('[data-rowsrv]');
+  if (e.target.closest('[data-rmsrv]')) { const x = srvList().find(x => x.id === r.dataset.sid); if (x) dropSrv(x); return; }
+  if (sb) { const x = srvList().find(x => x.id === r.dataset.sid); if (x && !sb.disabled) rowSrv(sb, x); return; }
+  if (r?.dataset.sid) { const x = srvList().find(x => x.id === r.dataset.sid); if (x) openServer(x); }
+  else if (r?.dataset.arch) openArch(r.dataset.arch);
+  else if (r?.dataset.agent) openAgent(r.dataset.agent);
+  else if (r?.dataset.id) open(r.dataset.id);
+};
+$('#dashBody').onkeydown = e => { const r = e.target.closest('.dr'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } };
+
+$('#srvInfo').onclick = e => { const b = e.target.closest('[data-owner]'); if (b) openAgent(b.dataset.owner); };
+async function restoreTrashRow(b, id) {
+  b.disabled = true; b.textContent = tr('trash.restoring');
+  const r = await fetch(`/api/trash/${encodeURIComponent(id)}/restore`, { method: 'POST' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  b.disabled = false;
+  if (r.error) { b.textContent = tr('trash.restore'); const err = b.closest('.acts')?.querySelector('.aerr'); if (err) err.textContent = r.error; return; }
+  await Promise.all([loadTrash(), refresh()]);
+}
+async function deleteTrashRow(b, id) {
+  if (!b.classList.contains('armed')) {
+    b.classList.add('armed'); b.textContent = tr('common.confirm');
+    setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.innerHTML = `${ICON.trash}${esc(tr('trash.deleteForever'))}`; } }, 4000);
+    return;
+  }
+  b.disabled = true; b.textContent = tr('trash.deleting');
+  const r = await fetch(`/api/trash/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  b.disabled = false; b.classList.remove('armed');
+  if (r.error) { b.innerHTML = `${ICON.trash}${esc(tr('trash.deleteForever'))}`; const err = b.closest('.acts')?.querySelector('.aerr'); if (err) err.textContent = r.error; return; }
+  await loadTrash();
+}
+async function emptyTrashAll(b) {
+  if (!b.classList.contains('armed')) {
+    b.classList.add('armed'); b.textContent = tr('trash.confirmEmpty');
+    setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = tr('trash.emptyBtn'); } }, 4000);
+    return;
+  }
+  b.disabled = true; b.textContent = tr('trash.emptying');
+  const r = await fetch('/api/trash', { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  b.disabled = false; b.classList.remove('armed');
+  if (r.error) { b.textContent = tr('trash.emptyBtn'); return alert(r.error); }
+  await loadTrash();
+}
+
+// 끄면 그 서버를 쓰던 AI의 일도 멈출 수 있다. 한 번 더 눌러야 끈다
+function armStop(b) {
+  if (b.classList.contains('armed')) return true;
+  b.classList.add('armed'); b.textContent = tr('srv.confirmStop');
+  setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = tr('act.stop'); } }, 4000);
+}
+// 목록에서 빼기. [+]에서 다시 넣을 수 있어서 되묻지 않는다
+async function dropSrv(s) {
+  const r = await srvApi(s.project, '/remove', { key: s.key });
+  if (r.error) { openServer(s); $('#srvErr').className = ''; $('#srvErr').textContent = r.error; } else if (isSrv(s)) $('#srvView [data-pane-close]').click();
+  if (PICK?.project === s.project) { const l = await srvApi(s.project, '/scripts'); if (PICK && l.scripts) PICK.list = l.scripts; }
+  await loadServers();
+}
+// 목록 줄의 켜기/끄기. 안 되면 그 서버를 열어 이유와 로그를 보여 준다
+async function rowSrv(b, s) {
+  const act = b.dataset.rowsrv; if (act === 'stop' && !armStop(b)) return;
+  b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? tr('srv.startingDots') : tr('srv.stoppingDots');
+  const r = await srvApi(s.project, `/${act}`, act === 'start' ? { key: s.key } : { id: s.id });
+  b.disabled = false;
+  if (r.error) { openServer(s); $('#srvErr').className = ''; $('#srvErr').textContent = r.error.split('\n')[0]; }
+  await refresh(); if (PROJECT) await loadServers();
+}
+$('#srvActs').onclick = async e => {
+  const b = e.target.closest('[data-srv]'), c = currentSrv; if (!b || b.disabled || !c) return;
+  const act = b.dataset.srv;
+  if (act === 'rename') return renameSrv(srvNow);
+  if (act === 'remove') { const r = await srvApi(c.project, '/remove', { key: srvNow.key }); if (c !== currentSrv) return; if (r.error) { $('#srvErr').className = ''; $('#srvErr').textContent = r.error; return; } $('#srvView [data-pane-close]').click(); return loadServers(); }
+  if (act === 'stop' && !armStop(b)) return;
+  srvBusy = true; b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? tr('srv.startingDots') : tr('srv.stoppingDots'); $('#srvErr').className = ''; $('#srvErr').textContent = '';
+  const r = await srvApi(c.project, `/${act}`, act === 'start' ? { key: srvNow.key } : { id: srvNow.id });
+  srvBusy = false;
+  if (c === currentSrv && r.error) $('#srvErr').textContent = r.error.split('\n')[0];
+  await refresh();
+};
+$('#srvIn').oninput = () => { SRV_DRAFTS[srvDraft()] = $('#srvIn').value; syncSrv(); };
+$('#srvIn').onkeydown = e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); return askSrv(false, true); } if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#srvSend').click(); } };
+$('#srvSend').onclick = async () => {
+  const c = currentSrv, to = $('#srvTo').value, toName = $('#srvTo').selectedOptions[0]?.textContent ?? '', err = $('#srvErr'), key = srvDraft(); let text = $('#srvIn').value.trim(); if (!c || !to || !text) return;
+  if ($('#srvWith').checked && srvNow.text) text += `\n\n${tr('srv.logTail', { name: srvNow.name === '서버' ? '' : `${srvNow.name} `, dir: srvNow.dir })}\n\`\`\`\n${srvNow.text.trimEnd().split('\n').slice(-40).join('\n').slice(-4000)}\n\`\`\``;
+  srvBusy = true; $('#srvSend').textContent = tr('common.sending'); syncSrv(); err.className = ''; err.textContent = '';
+  const r = await fetch(`/api/${to[0] === 's' ? 'sessions' : 'rooms'}/${encodeURIComponent(to.slice(2))}/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  srvBusy = false; $('#srvSend').textContent = tr('common.send');
+  if (!r.error) delete SRV_DRAFTS[key];
+  if (c !== currentSrv) return;
+  if (r.error) err.textContent = r.error; else { $('#srvIn').value = ''; askSrv(false, true); err.className = 'ok'; err.textContent = tr('srv.sentTo', { name: toName }); }
+  syncSrv();
+};

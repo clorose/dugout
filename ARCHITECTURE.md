@@ -18,7 +18,7 @@
 - **대화 레이아웃**: 웹에서 AI 하나와 하는 채팅(1:1 방, 열린 세션, 지난 대화)은 내 말이 오른쪽 말풍선, AI의 답이 왼쪽이다. AI의 답에는 말풍선을 씌우지 않는다(코드와 표가 많아서 폭이 좁아지면 읽기 어렵다). 토론은 여럿이 말하므로 모두 왼쪽에 얼굴과 이름으로 둔다.
 - **목록 구분**: 채팅은 얼굴 하나(같은 AI 여럿은 세션별 4종 색감 바리에이션으로 구분, 우클릭에서 변경 가능), 토론은 겹친 얼굴과 이름표(`kindOf`). 이름표는 토론에만 붙인다.
 - **프로젝트 화면**: 채팅·토론·서버 칸으로 나누고 칸마다 접기/펼치기할 수 있다. 채팅은 상단 고정(핀) → 최근 활동 순으로 정렬한다.
-- **읽음 판정**: 본 것으로 적는 건 탭이 보이고 창이 앞에 있을 때뿐이다(`ui/index.html`의 `look`). 서버가 답을 읽어 주는 것만으로 본 것이 되게 하지 않는다(PC에 띄워만 둔 대화 때문에 폰 배지가 안 뜨기 때문).
+- **읽음 판정**: 본 것으로 적는 건 탭이 보이고 창이 앞에 있을 때뿐이다(`ui/app/`의 `look`). 서버가 답을 읽어 주는 것만으로 본 것이 되게 하지 않는다(PC에 띄워만 둔 대화 때문에 폰 배지가 안 뜨기 때문).
 
 ## 아키텍처 및 모듈 구조
 
@@ -79,7 +79,7 @@
   - Discord `/` 메뉴는 `discord/commands.mjs`가 언어 팩에서 `name_localizations`·`description_localizations`를 만든다. 한국어가 아닌 Discord 언어 전부에 넣고, 언어 팩이 없는 언어(프랑스어 등)는 영어로 보인다. 기본 이름과 선택지 값은 한국어 그대로라 처리 코드는 같다
 - `lib/trash.mjs`: 삭제한 방 휴지통(`<ROOT>/.trash/`, 30일 자동 정리)의 목록 조회·복구·영구 삭제·비우기를 담당한다(`/api/trash`). 테스트는 `test/trash.test.mjs`
 - `lib/open-ui.mjs`: 인자 없이 `duggle` 실행 시 4747을 확인하고 웹 서버가 꺼져 있으면 백그라운드로 띄운 뒤(`<ROOT>/ui.log`, 0600) 기본 브라우저로 연다. `duggle claude|codex|agy|opencode`는 `duggle run`과 같다
-- `ui/server.mjs`, `ui/index.html`: 웹 서버(`duggle-ui`, 기본 포트 4747)와 단일 HTML 앱. 프로젝트 끌기용 `ui/vendor/sortable.min.js` 포함. 세 칸(왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화·열린 세션·서버 로그)과 라이트·다크 테마. 웹 UI 회귀 테스트는 `e2e/*.spec.mjs`(`pnpm test:e2e`)이고, 서버 준비는 `e2e/_server.mjs`가 임시 폴더·가짜 AI CLI·닫힌 `PATH`로 한다
+- `ui/server.mjs`, `ui/index.html`, `ui/app.css`, `ui/app/*.js`: 웹 서버(`duggle-ui`, 기본 포트 4747)와 웹 화면. `index.html`은 뼈대만 두고, 스크립트는 빌드 없이 `index.html`에 적힌 순서대로 불러온다. 모듈이 아니라 전역을 함께 쓰므로, 불러오는 즉시 실행되는 코드는 앞 파일에 있는 것만 부를 수 있다. 파일을 더하면 `index.html`과 `package.json`의 `files`에도 적는다. 프로젝트 끌기용 `ui/vendor/sortable.min.js` 포함. 세 칸(왼쪽 상태·프로젝트 메뉴, 가운데 목록, 오른쪽 채널 대화·열린 세션·서버 로그)과 라이트·다크 테마. 웹 UI 회귀 테스트는 `e2e/*.spec.mjs`(`pnpm test:e2e`)이고, 서버 준비는 `e2e/_server.mjs`가 임시 폴더·가짜 AI CLI·닫힌 `PATH`로 한다
 - `discord/bot.mjs`, `discord/commands.mjs`, `discord/api.mjs`, `discord/format.mjs`: Discord 봇(`duggle-discord`). `/` 메뉴는 `discord/commands.mjs`가 `!명령` 글로 바꿔 공통 길로 처리한다. 시작 전 토론 초안은 `.discord/drafts.json`에 둔다. `!알림 켜기`를 쓴 경우에만 Orca 채팅이 끝나고 10분 동안 이어서 시키거나 열어 보지 않으면 주인에게 DM, 그 DM에 답장하면 그 채팅으로 보낸다. 테스트는 `test/discord.test.mjs`
 
 ## 공통 설계 규칙 및 데이터·환경 변수
