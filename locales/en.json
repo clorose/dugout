@@ -1197,5 +1197,9 @@
   "err.rootsLocked": "Project folders are set by an environment variable, so they cannot be changed here.",
   "err.rootIsHome": "You cannot add your whole home folder. Choose a folder inside it.",
   "err.rootBadName": "Folders with a comma or quote in the name cannot be added.",
-  "bot.noRoots": "Add your project folder in the Working Folder window of the web app, and channels are matched to projects by name."
+  "bot.noRoots": "Add your project folder in the Working Folder window of the web app, and channels are matched to projects by name.",
+  "mgr.signAuto": "[Automatic instruction from the manager ({by})]",
+  "cmd.signPolish": "[The user's message, tidied up by the manager ({by})]",
+  "cmd.signWrite": "[Reply written by the manager ({by}) on the user's behalf]",
+  "brief.mergeDraft": "Merge it"
 }

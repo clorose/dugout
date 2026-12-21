@@ -1197,5 +1197,9 @@
   "err.rootsLocked": "项目目录由环境变量指定，无法在此修改。",
   "err.rootIsHome": "不能添加整个主目录，请选择其中的目录。",
   "err.rootBadName": "名称中含有逗号或引号的目录无法添加。",
-  "bot.noRoots": "在网页的工作目录窗口中添加项目目录后，会按频道名称查找。"
+  "bot.noRoots": "在网页的工作目录窗口中添加项目目录后，会按频道名称查找。",
+  "mgr.signAuto": "[监督({by})的自动指示]",
+  "cmd.signPolish": "[监督({by})整理了用户的话]",
+  "cmd.signWrite": "[监督({by})受用户委托的回复]",
+  "brief.mergeDraft": "合并吧"
 }
