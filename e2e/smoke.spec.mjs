@@ -207,6 +207,25 @@ test('자율 감독: 우측 패널에서 4단계 모드 전환과 설정 저장�
   await expect(page.locator('#mgrDlg')).not.toBeVisible();
   await expect(page.locator('#mgrSeg [data-mode="approve"]')).toHaveAttribute('aria-pressed', 'true');
 
+  // 감독 프롬프트를 고쳐 저장하고, 다시 열어 기본값으로 되돌린다
+  const guide = page.locator('#mgrForm textarea[name="guide"]'), openGuide = async () => { await page.locator('#hqMgr').click(); await page.locator('#mgrGuide summary').click(); };
+  await openGuide();
+  await expect(page.locator('#mgrGuideReset')).toBeDisabled();
+  const original = await guide.inputValue();
+  expect(original).toContain('"escalate"');
+  await guide.fill('애매하면 전부 나에게 올려.');
+  await expect(page.locator('#mgrGuideTag')).toHaveText('수정함');
+  await page.locator('#mgrSave').click();
+  await expect(page.locator('#mgrDlg')).not.toBeVisible();
+  expect(own.rootJson('manager.json').guides.ko.text).toBe('애매하면 전부 나에게 올려.');
+  await openGuide();
+  await expect(guide).toHaveValue('애매하면 전부 나에게 올려.');
+  await page.locator('#mgrGuideReset').click();
+  await expect(guide).toHaveValue(original);
+  await page.locator('#mgrSave').click();
+  await expect(page.locator('#mgrDlg')).not.toBeVisible();
+  expect(own.rootJson('manager.json').guides).toEqual({});
+
   // 다시 꺼짐으로 복구
   await page.locator('#mgrSeg [data-mode="off"]').click();
   await expect(page.locator('#mgrSeg [data-mode="off"]')).toHaveAttribute('aria-pressed', 'true');

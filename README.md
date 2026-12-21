@@ -84,7 +84,7 @@ Enable automated follow-up in the right Huddle panel. **Off by default.**
 | **Semi-Auto** | Sends routine follow-ups automatically; asks approval for decisions & risky actions |
 | **Auto** | Runs autonomously until done, including commits & local merges; always blocks push, delete, deploy, billing, and secrets |
 
-The consecutive auto-turn limit defaults to **3** (configurable **1–20**). Settings are stored in `~/.duggle/manager.json` (`0600`).
+The consecutive auto-turn limit defaults to **3** (configurable **1–20**). Settings are stored in `~/.duggle/manager.json` (`0600`). You can edit how the manager decides under **Manager prompt** in its settings, and reset it to the default.
 
 ### Briefing
 

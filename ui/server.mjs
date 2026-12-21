@@ -24,7 +24,7 @@ import { plan, dispatch } from '../lib/dispatch.mjs';
 import { briefing } from '../lib/briefing.mjs';
 import { headquarters } from '../lib/hq.mjs';
 import { jobs, approve, dismiss } from '../lib/commander.mjs';
-import { loadManager, saveManager, managerState, tickManager } from '../lib/manager.mjs';
+import { loadManager, saveManager, managerState, managerSettings, tickManager } from '../lib/manager.mjs';
 import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
@@ -339,10 +339,10 @@ async function handle(req, res) {
     try { return json(res, 200, b.op === 'send' ? await approve(String(b.id)) : dismiss(String(b.id))); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 자율 감독 설정 조회·저장·수동 1회 점검 (lib/manager.mjs)
-  if (req.method === 'GET' && p === '/api/manager') return json(res, 200, managerState());
+  if (req.method === 'GET' && p === '/api/manager') return json(res, 200, managerSettings());
   if (req.method === 'POST' && p === '/api/manager') {
     const b = await readBody(req);
-    try { saveManager(b); return json(res, 200, managerState()); } catch (e) { return json(res, 400, { error: e.message }); }
+    try { saveManager(b); return json(res, 200, managerSettings()); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if (req.method === 'POST' && p === '/api/manager/tick') {
     try {

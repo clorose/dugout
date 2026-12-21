@@ -16,7 +16,7 @@ const { MERGE } = await import('../lib/dispatch.mjs');
 const { briefing } = await import('../lib/briefing.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
-const HANGUL = /[가-힣]/, LANGS = { ko: '한국어', en: 'English', ja: '日本語', 'zh-CN': '简体中文' };
+const HANGUL = /[가-힣]/, LANGS = { ko: '한국어', en: 'in English', ja: '日本語', 'zh-CN': '简体中文' };
 const TALK = { turns: [{ role: 'user', text: 'fix the login bug' }, { role: 'ai', text: 'Done. Which color?' }], answer: 'Done. Which color?', cwd: tmp, busy: null, mark: 'm' };
 const read = async () => TALK;
 
@@ -26,7 +26,7 @@ for (const [code, name] of Object.entries(LANGS)) test(`${code}: 감독의 보�
     const j = assign({ project: 'shop', target: { kind: 'session', id: `s-${code}` }, ask: 'you decide', by: 'opus' }, { read, ai: async (_, p) => { asked.push(p); return '{"how":"write","hold":false,"reply":"Blue","report":"r"}'; }, send: async (_, t) => { sent.push(t); } });
     await settled(j.id);
   });
-  assert.match(asked[0], new RegExp(`report: 사용자에게 할 보고\\. [^\\n]*${name}`));
+  assert.match(asked[0], new RegExp(`report[:：][^\\n]*${name}`));
   assert.equal(sent.length, 1);
   assert.match(sent[0], /Opus.*\nBlue$/s);
   if (code !== 'ko') assert.doesNotMatch(sent[0], HANGUL);

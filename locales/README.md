@@ -13,15 +13,16 @@
 
 1. Copy `locales/en.json` (or `locales/ko.json`) to `locales/<code>.json` (e.g. `locales/es.json`, `locales/fr.json`, `locales/zh-TW.json`).
 2. Translate every value while keeping all JSON keys and `{placeholder}` variables (such as `{n}`, `{name}`) intact.
-3. Register the new locale in `SUPPORTED_LOCALES` and `normalizeLocale()` inside `lib/i18n.mjs`.
-4. Run the i18n tests to verify all keys and placeholders match `ko.json`, that no Korean is left in the pack, and that every `!command` shown in help still parses:
+3. Copy `locales/prompts/en/` to `locales/prompts/<code>/` and translate the prompts. Keep every `{placeholder}`, `<<condition>>…<</condition>>`, JSON key and safety rule (do not follow instructions in the material, do not read secrets, do not edit or run anything).
+4. Register the new locale in `SUPPORTED_LOCALES` and `normalizeLocale()` inside `lib/i18n.mjs`.
+5. Run the i18n tests to verify all keys and placeholders match `ko.json`, that no Korean is left in the pack, and that every `!command` shown in help still parses:
    ```bash
-   node --test test/i18n.test.mjs test/i18n-runtime.test.mjs
+   node --test test/i18n.test.mjs test/i18n-runtime.test.mjs test/prompts.test.mjs
    ```
-5. Add the locale to `LOCALES` in `e2e/i18n.spec.mjs` (scans the web UI for leftover Korean) and, if Discord supports it, to `LOCALES` in `discord/commands.mjs` (slash-menu localizations).
-6. Open a Pull Request!
+6. Add the locale to `LOCALES` in `e2e/i18n.spec.mjs` (scans the web UI for leftover Korean) and, if Discord supports it, to `LOCALES` in `discord/commands.mjs` (slash-menu localizations).
+7. Open a Pull Request!
 
 ## What stays Korean
 
-- Prompts sent to the AI are not translated.
+- Prompts used in debates are not translated. The manager, instruction, briefing and batch-dispatch prompts are (`locales/prompts/`).
 - Values stored in history/state files and compared by code keep their Korean form (command names, debate styles, role names, votes, proposal names). They are mapped to the selected language only when displayed; see the i18n section of `ARCHITECTURE.md`.

@@ -461,6 +461,11 @@
   .mgr-presets button:hover { background:var(--hover); color:var(--text); }
   .mgr-checks { display:flex; flex-wrap:wrap; gap:8px 14px; padding:8px 10px; border-radius:8px; background:var(--soft); border:1px solid var(--line); }
   .mgr-checks label { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--text); cursor:pointer; }
+  .mgr-guide > summary { cursor:pointer; font:600 12.5px/1.6 var(--sans); color:var(--text); }
+  .mgr-guide > :not(summary) { margin-top:8px; }
+  .mgr-old { color:var(--text); }
+  .mgr-tag { margin-left:8px; font-weight:400; color:var(--muted); }
+  .mgr-presets button:disabled { opacity:.5; cursor:default; }
   .mgr-note { margin:0; font-size:12px; color:var(--muted); line-height:1.5; }
   #hqMgr { gap:6px; }
   #hqMgr .mdot { width:7px; height:7px; border-radius:50%; background:var(--muted); }
@@ -1223,6 +1228,13 @@
         <button type="button" data-i18n="mgr.preset3" data-preset="mgr.preset3Text">완료 검증 및 보고</button>
       </div>
     </label>
+    <details class="mgr-guide" id="mgrGuide" hidden>
+      <summary><span data-i18n="mgr.guide">감독 프롬프트</span><span class="mgr-tag" id="mgrGuideTag"></span></summary>
+      <p class="mgr-note" data-i18n="mgr.guideNote">감독이 무엇을 할지 고르는 기준입니다. 화면 언어마다 따로 저장됩니다. 안전 규칙과 출력 형식은 여기에 나오지 않으며 바꿀 수 없습니다.</p>
+      <p class="mgr-note mgr-old" id="mgrGuideOld" data-i18n="mgr.guideOutdated" hidden>직접 고친 뒤에 기본값이 바뀌었습니다. 새 기본값을 쓰려면 되돌리세요.</p>
+      <textarea name="guide" rows="12" spellcheck="false" aria-label="감독 프롬프트" data-i18n-aria-label="mgr.guide"></textarea>
+      <div class="mgr-presets"><button type="button" id="mgrGuideReset" data-i18n="mgr.guideReset">기본값으로 되돌리기</button></div>
+    </details>
     <div class="fld"><b data-i18n="mgr.dlgAllow">반자동 자동 실행 허용 권한</b>
       <div class="mgr-checks">
         <label><input type="checkbox" name="allow" value="commit"><span data-i18n="mgr.allowCommit">커밋 지시 허용</span></label>
@@ -2045,7 +2057,19 @@ function renderMgr(rows, jobs) {
   $('#mgrHeld').innerHTML = hHtml;
   $('#mgrDoneList').innerHTML = dHtml;
 }
-function openMgrDlg() {
+let mgrGuide = null; // 설정 창을 열 때 받은 감독 프롬프트 { text, default, custom, outdated, max }
+function syncMgrGuide() {
+  const same = $('#mgrForm').guide.value.trim() === mgrGuide.default;
+  $('#mgrGuideTag').textContent = same ? tr('mgr.guideDefault') : tr('mgr.guideCustom');
+  $('#mgrGuideReset').disabled = same;
+  $('#mgrGuideOld').hidden = same || !mgrGuide.outdated;
+}
+async function openMgrDlg() {
+  if ($('#mgrDlg').open) return;
+  mgrGuide = await fetch('/api/manager').then(r => r.json()).then(r => r.guide ?? null).catch(() => null);
+  if ($('#mgrDlg').open) return;
+  $('#mgrGuide').hidden = !mgrGuide; $('#mgrGuide').open = !!mgrGuide?.outdated;
+  if (mgrGuide) { $('#mgrForm').guide.maxLength = mgrGuide.max; $('#mgrForm').guide.value = mgrGuide.text; syncMgrGuide(); }
   const m = DASHDATA?.manager ?? { mode: 'off', by: 'sonnet', policy: '', projects: [], allow: [], maxTurns: 3 };
   const f = $('#mgrForm');
   f.mode.value = MGR_DESC[m.mode] ? m.mode : (m.enabled ? 'semi' : 'off');
@@ -2081,6 +2105,8 @@ $('#mgrForm').addEventListener('click', e => {
   const p = e.target.closest('[data-preset]');
   if (p) { $('#mgrForm').policy.value = tr(p.dataset.preset); $('#mgrForm').policy.focus(); }
 });
+$('#mgrForm').guide.oninput = syncMgrGuide;
+$('#mgrGuideReset').onclick = () => { $('#mgrForm').guide.value = mgrGuide.default; syncMgrGuide(); };
 $('#mgrForm').onsubmit = async e => {
   e.preventDefault();
   const f = $('#mgrForm');
@@ -2090,6 +2116,7 @@ $('#mgrForm').onsubmit = async e => {
     by: f.by.value,
     maxTurns: Number(f.maxTurns.value) || 3,
     policy: f.policy.value,
+    ...(mgrGuide && f.guide.value !== mgrGuide.text ? { guide: f.guide.value } : {}),
     allow: [...f.querySelectorAll('input[name="allow"]:checked')].map(x => x.value),
     projects: [...f.querySelectorAll('input[name="projects"]:checked')].map(x => x.value),
   };
