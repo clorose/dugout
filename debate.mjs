@@ -309,11 +309,12 @@ ${state.lang === 'compact' ? '영어 압축 메모로, 200단어 이내로' : `$
 async function buildPrompt(me, others) {
   if (solo) {
     // 토론 세션을 이어받아 처음 말하는 경우: 토론 규칙 대신 1:1 작업 규칙을 알린다
-    if (me.sessionId && !history.some(e => e.kind === 'ai' && e.id === me.id))
+    if (me.sessionId && me.fork)
       return `[진행 요청] 토론은 끝났습니다. 지금부터는 토론이 아니라 1:1 작업입니다. 찬반이나 JSON 블록은 붙이지 마세요.\n\n${soloBriefing(me)}\n\n${history.map(fmtEntry).join('\n\n')}`;
     if (me.sessionId) {
       // 지난 답을 하는 도중에 바뀐 권한은 그 답보다 앞에 적혀 있어서 따로 알린다
-      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id), from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
+      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return history.map(fmtEntry).join('\n\n'); // 첫 답을 하다가 끊겼다
+      const from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
       return [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n');
     }
     return `${soloBriefing(me)}\n\n지금까지의 대화:\n\n${history.map(fmtEntry).join('\n\n')}`;
@@ -435,21 +436,24 @@ async function speak(me, others, again = null) {
         // 답하는 동안에도 모델·권한 바꾸기와 허락 요청의 답을 받는다
         startProgress(me);
         const tick = setInterval(() => { control(null, ['model', 'perm', 'answer']); syncLive(); }, 500);
-        try { const res = await s.turn(prompt, state.timeout * 1000); delete me.fork; return res; } finally { clearInterval(tick); lastActive = Date.now(); }
+        try { const res = await s.turn(prompt, state.timeout * 1000); if (aborted) throw new Error(tt('end.aborted')); delete me.fork; return res; } // 중단하라는 신호를 받고 빈 답으로 차례를 끝내는 CLI가 있다 (Antigravity)
+        finally { clearInterval(tick); lastActive = Date.now(); }
       }
       // fork = 토론 방에서 넘겨받은 세션. 첫 차례에 갈라서 원래 방의 세션은 그대로 둔다
       const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, write: solo ? me.perm !== 'read' : !!ws() && !me.isolated, ...(solo && me.perm && { perm: me.perm }), fork: me.fork, ...where(me) });
       delete me.fork;
       return res;
     } catch (e) {
+      // 답하기 전에 끊겨도 그 대화는 남아 있다. 다음 말은 거기에 이어서 한다
+      const begun = live?.member === me ? live.s.sessionId : null, keep = () => { if (begun) { me.sessionId = begun; delete me.fork; save(); } };
       if (live?.member === me) await closeLive(); // 다시 부를 때는 새로 띄운다
-      if (aborted || e.timeout) throw e;
+      if (aborted || e.timeout) { keep(); throw e; }
       if (attempt < RETRY_WAIT.length) {
         add({ kind: 'system', event: 'retry', text: tt('sys.retry', { name: me.label, sec: RETRY_WAIT[attempt], msg: e.message.slice(0, 200) }), ...takeSteps() });
         await sleep(RETRY_WAIT[attempt] * 1000);
         continue;
       }
-      if (!me.sessionId) throw e;
+      if (!me.sessionId) { keep(); throw e; }
       add({ kind: 'system', event: 'session-reset', text: tt('sys.sessionReset', { name: me.label }), ...takeSteps() });
       me.sessionId = null; save();
       prompt = await buildPrompt(me, others);

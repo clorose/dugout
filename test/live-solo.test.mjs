@@ -14,7 +14,7 @@ const runners = [];
 test.after(() => { for (const p of runners) p.kill('SIGTERM'); });
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
-// 말에 든 낱말대로 움직인다: 도구:<이름> = 훅을 거쳐 쓰고, 막히지 않으면 허락도 묻는다. #멈춤 = 끊을 때까지 답하지 않는다. #먼저 = 답하기 전에, #스스로 = 답한 뒤 혼자 한 번 더 말한다. #죽음 = 꺼진다. #일 = 말하고 명령을 실행한 뒤 답한다 (그 뒤 #멈춤이면 거기서 멈춘다)
+// 말에 든 낱말대로 움직인다: 도구:<이름> = 훅을 거쳐 쓰고, 막히지 않으면 허락도 묻는다. #멈춤 = 끊을 때까지 답하지 않는다. #먼저 = 답하기 전에, #스스로 = 답한 뒤 혼자 한 번 더 말한다. #죽음 = 꺼진다. #얌전 = 끄라고 하면 빈 답으로 끝낸다 (Antigravity가 그런다). #일 = 말하고 명령을 실행한 뒤 답한다 (그 뒤 #멈춤이면 거기서 멈춘다)
 writeFileSync(join(bin, 'claude'), `#!/usr/bin/env node
 const fs = require('fs'), args = process.argv.slice(2), out = o => console.log(JSON.stringify(o)), wait = {}; let n = 0, stop = null;
 const log = o => fs.appendFileSync(process.env.LOG, JSON.stringify({ pid: process.pid, ...o }) + '\\n'); log({ start: args });
@@ -24,7 +24,7 @@ if (args.includes('GONE')) { console.error('No conversation found'); say(undefin
 async function turn(e) {
   const p = e.message.content[0].text; log({ say: p });
   if (p.includes('#먼저')) say('혼잣말');
-  out({ ...e, isReplay: true });
+  out({ type: 'system', subtype: 'init', session_id: 'S1' }); out({ ...e, isReplay: true });
   if (p.includes('#죽음')) process.exit(3);
   if (p.includes('#일')) {
     const ev = event => out({ type: 'stream_event', event }), done = (type, content, more) => out({ type, message: { model: 'claude-fake-1', content }, ...more });
@@ -35,6 +35,7 @@ async function turn(e) {
     done('user', [{ type: 'tool_result', tool_use_id: 'u1', is_error: true, content: '없는 파일' }]);
     if (!p.includes('#멈춤')) done('assistant', [{ type: 'text', text: '답 ' }]);
   }
+  if (p.includes('#얌전')) { process.on('SIGTERM', () => { say(''); setTimeout(() => process.exit(0), 100); }); return; }
   if (p.includes('#멈춤')) { await new Promise(r => { stop = r; }); return say(undefined, { subtype: 'error_during_execution', is_error: true }); }
   const tool = (p.match(/도구:(\\w+)/) || [])[1]; let how = '';
   if (tool) {
@@ -158,6 +159,23 @@ test('방: 답하는 동안의 말과 일은 progress.json에 보이고, 끝나�
 test('진행 상황: 오래된 것부터 버리고 몇 개를 버렸는지 남긴다', () => {
   const l = stepLog(); for (let i = 0; i < 100; i++) l.put({ id: `u${i}`, tool: 'Read', input: { file_path: `${i}.js` }, done: true }); l.put({ id: 't', text: '끝' });
   const r = l.take('끝'); assert.deepEqual([r.steps.length, r.stepsCut, r.steps[0]], [80, 20, { tool: 'read', what: '20.js' }]); assert.deepEqual(l.take(), {});
+});
+
+test('방: 첫 답을 하다가 중단해도 다음 말은 그 대화에 이어서 한다', async () => {
+  const { dir, start, ais, mine } = room();
+  postToInbox(dir, '#일 #멈춤'); start(); await until(() => existsSync(join(dir, 'progress.json')) && mine().some(c => c.say), '첫 말');
+  await roomCommand(dir, { name: '중단', args: '' }); await until(() => !lockHolder(dir), '중단'); assert.equal(loadState(dir).members[0].sessionId, 'S1');
+  writeFileSync(join(dir, 'history.jsonl'), readFileSync(join(dir, 'history.jsonl'), 'utf8').replace('#일 #멈춤', '앞의 부탁'));
+  postToInbox(dir, '몇까지 했어?'); start(); await until(() => ais().length === 1, '이어서 한 답');
+  const args = mine().filter(c => c.start)[1].start; assert.equal(args[args.indexOf('--resume') + 1], 'S1'); assert.ok(!args.includes('--fork-session'));
+  const said = mine().filter(c => c.say)[1].say; assert.ok(said.includes('앞의 부탁') && said.includes('몇까지 했어?') && !said.includes('토론은 끝났습니다'), said);
+  await releaseIdle(dir);
+});
+
+test('방: 중단하라는 말에 빈 답으로 끝내는 CLI여도 중단으로 남긴다', async () => {
+  const { dir, start, ais } = room(); postToInbox(dir, '#일 #얌전'); start();
+  await until(() => { try { return JSON.parse(readFileSync(join(dir, 'progress.json'), 'utf8')).steps[1]?.done; } catch {} }, '진행 상황'); await new Promise(r => setTimeout(r, 200));
+  await roomCommand(dir, { name: '중단', args: '' }); await until(() => !lockHolder(dir), '중단'); assert.deepEqual([ais(), loadHistory(dir).at(-1).status], [[], 'aborted']);
 });
 
 test('방: 켜 두는 시간이 없으면(터미널에서 바로 부름) 답하고 끝난다', async () => {
