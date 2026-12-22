@@ -2,7 +2,7 @@
 // 기대값의 근거: README "작업 모드 (!작업)", ARCHITECTURE "lib/worktree.mjs". 문서에 없는 것은 [Assumption]
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -124,6 +124,32 @@ test('만들기: 가져온 변경은 AI가 바꾼 것으로 세지 않는다', (
   assert.deepEqual(changes(wt), []);
   assert.equal(diffOf(wt), '');
   assert.equal(commitsOf(wt), 0);
+});
+
+// 폴더 링크·끊어진 링크·다른 저장소가 있으면 방이 만들어지지 않던 버그
+test('만들기: 커밋 안 된 링크(폴더, 파일, 끊어진 것)는 적힌 그대로 가져가고, 저장소 안의 다른 저장소는 두고 간다', () => {
+  const shop = repo(), deps = join(tmp, `deps-${++n}`); mkdirSync(deps);
+  const links = { node_modules: deps, inside: 'lib', file: 'app.js', dead: 'nowhere' };
+  for (const [name, to] of Object.entries(links)) symlinkSync(to, join(shop, name));
+  write(shop, 'nested/n.txt', 'n\n'); git(join(shop, 'nested'), 'init', '-q');
+  const wt = makeWorktree(shop, roomId());
+  for (const [name, to] of Object.entries(links)) assert.equal(readlinkSync(join(wt.path, name)), to);
+  assert.equal(existsSync(join(wt.path, 'nested')), false);
+  assert.deepEqual(Object.keys(wt.carried).sort(), Object.keys(links).sort());
+  assert.deepEqual(changes(wt), []);
+  write(wt.path, 'file', '// AI\n'); assert.equal(read(shop, 'app.js'), APP, '링크로 고쳐도 원래 폴더의 파일은 그대로다');
+});
+
+// 가져간 링크가 원래 폴더에 그대로면 합치고, 다른 곳을 가리키게 바뀌었으면 합치지 않는다
+test('머지: 가져간 폴더 링크가 그대로면 합치고, 원래 폴더에서 바꿨으면 알린다', () => {
+  const shop = repo(), a = join(tmp, `a-${++n}`), b = join(tmp, `b-${n}`); mkdirSync(a); mkdirSync(b); write(a, 'keep.txt', '그대로\n');
+  symlinkSync(a, join(shop, 'deps'));
+  const wt = makeWorktree(shop, roomId()); write(wt.path, 'ai.js', 'AI\n');
+  rmSync(join(shop, 'deps')); symlinkSync(b, join(shop, 'deps'));
+  assert.throws(() => mergeWorktree(wt, 'chore: 링크'), /deps/);
+  rmSync(join(shop, 'deps')); symlinkSync(a, join(shop, 'deps'));
+  assert.deepEqual(mergeWorktree(wt, 'chore: 링크'), { merged: 1, into: 'main' });
+  assert.equal(readlinkSync(join(shop, 'deps')), a); assert.equal(read(a, 'keep.txt'), '그대로\n');
 });
 
 // [L3·Neg] [Assumption] git이 무시하는 파일(빌드 결과)은 "커밋 안 된 변경"이 아니다

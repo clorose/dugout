@@ -43,9 +43,9 @@ export default {
   live(o) { return openClaude({ bin: this.bin, ...o }); },
   canEffort: true, // 노력 수준을 고를 수 있다 (models()의 efforts)
   // 목록을 주는 명령이 없어서 CLI가 받는 별칭을 쓴다. 별칭은 각 계열의 최신 모델로 연결되고,
-  // 이름 옆 버전은 2026-12-21에 실제로 불러 본 결과다 (새 버전이 나오면 여기 숫자만 고친다)
+  // 이름 옆 버전은 2026-12-22에 실제로 불러 본 결과다 (새 버전이 나오면 여기 숫자만 고친다)
   async models() {
-    return [['fable', 'Fable 5.2'], ['opus', 'Opus 5.5'], ['sonnet', 'Sonnet 5.5'], ['haiku', 'Haiku 5.5']].map(([id, name]) => ({ id, name, efforts: ['low', 'medium', 'high', 'xhigh', 'max'] })); // claude --help의 --effort
+    return [['fable', 'Fable 5.2'], ['opus', 'Opus 5.6'], ['sonnet', 'Sonnet 5.6'], ['haiku', 'Haiku 5.5']].map(([id, name]) => ({ id, name, efforts: ['low', 'medium', 'high', 'xhigh', 'max'] })); // claude --help의 --effort
   },
 
   // { prompt, sessionId, cwd, model, timeoutMs, write, fork } -> { text, sessionId, usage }

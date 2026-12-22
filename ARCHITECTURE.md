@@ -30,7 +30,7 @@
 - `lib/room.mjs`, `lib/runner.mjs`: 방 상태(`state.json`, `history.jsonl`, `inbox/` 등)와 토론 프로세스 실행(`room.lock`). 방에 무언가 쓰면 `touchRoom`이 `<ROOT>/.index/`에 표시를 남긴다. 방 대기열(`inbox/`)은 `listInbox`·`takeInbox`·`moveInbox`로 다룬다
 - `lib/roles.mjs`: 토론 종류(`STYLES`)와 맡은 일. 시작 전에 Claude(sonnet, 읽기만)가 주제에 맞춰 각자 할 일을 쓰고(`planRoles`), 사용자가 확인한 것을 `member.role = { name, duty, blind }`에 저장한다. `debate.mjs`가 말할 차례마다 `roleBlock`을 붙이고, 말하는 순서와 끝낼 수 있는 때는 `turnRule`이 정한다(공격 → 방어 → 재확인). Claude에게 역할 예시를 주지 않는다(그것만 따라 쓴다). 의장에게는 `chairRoles`를 준다. `blind`는 첫 발언 전에 다른 blind 참가자의 말을 가린다. 도중에 바꾸는 것은 `control/`의 `role` 요청. 사용자가 쓴 할 일은 풀어 쓰지 않는다. 테스트는 `test/roles.test.mjs`
 - `lib/workspace.mjs`: 고른 파일만 복사해 놓고 하는 토론(`state.workspace`). 쓸 파일은 `planRoles`가 역할과 같이 고르고, 가져갈 파일은 의장이 끝낼 때 JSON `take`로 고른다. 옮기는 것은 AI가 아니라 `takeFiles`가 사용자가 누른 뒤에 한다. 끝나면 `state.cwd`가 원래 폴더로 돌아간다. 테스트는 `test/workspace.test.mjs`
-- `lib/worktree.mjs`: 작업 방의 워크트리(`task/<방 ID>`), 커밋·머지·버리기. `!작업`(및 웹 1:1 작업) 워크트리는 원래 폴더의 커밋 안 된 변경까지 가져가서 시작하고, `!머지`는 남의 stash를 건드리지 않는다
+- `lib/worktree.mjs`: 작업 방의 워크트리(`task/<방 ID>`), 커밋·머지·버리기. `!작업`(및 웹 1:1 작업) 워크트리는 원래 폴더의 커밋 안 된 변경까지 가져가서 시작하고(링크는 적힌 그대로 옮기고, 저장소 안에 든 다른 저장소는 두고 간다), `!머지`는 남의 stash를 건드리지 않는다
 - `lib/sandbox.mjs`: 격리 참가자(🔒) 샌드박스. 홈 전체를 막고 CLI 실행에 필요한 폴더만 여는 화이트리스트 방식(macOS `sandbox-exec`, Linux·WSL `bwrap`). WSL에서는 `/mnt`도 가린다
 - `lib/members.mjs`: Discord 등에서 쓰는 한국어·별칭 참가자 이름 파싱(`클로드`, `코덱스`, `GLM`, `제미나이` 등)
 - `adapters/`: CLI별 어댑터(`claude`, `codex`, `glm`, `agy`, `opencode`, `cursor`)와 공통 실행기(`_spawn.mjs`), 등록부(`index.mjs`). `cursor`는 로그인·실호출 검증 전이라 미사용 상태
