@@ -348,6 +348,17 @@ test('Orca 채팅도 답을 마치고 백그라운드 셸만 돌리면 쉬는 �
   assert.deepEqual(orca.map(a => [a.id, a.status, a.state, a.shell]), [['chat-1', 'idle', 'done', true], ['chat-2', 'working', 'working', undefined]]);
 });
 
+// Claude가 띄운 Claude는 같은 환경 변수를 물려받는다. 그것이 쉰다고 채팅을 쉬는 것으로 보면 보낸 말이 대기열을 건너뛰어 Orca로 바로 간다
+test('채팅의 Claude가 띄운 다른 Claude의 상태는 채팅의 상태로 읽지 않는다', async () => {
+  const env = async () => ['ORCA_AGENT_SESSION_ID=chat-1'], table = new Map([[10, { ppid: 1 }], [11, { ppid: 10 }], [12, { ppid: 11 }], [20, { ppid: 1 }]]);
+  const state = async (...claude) => { for (const list of [claude, [...claude].reverse()]) { const o = [orcaTerm({ id: 'chat-1', kind: 'chat', pane: null })]; await settleOrca(o, list, env, table); claude.got = [...claude.got ?? [], o[0].state]; } assert.equal(claude.got[0], claude.got[1], '목록 순서와 상관없다'); return claude.got[0]; };
+  const main = s => ({ pid: 10, state: s }), child = s => ({ pid: 12, state: s }), orphan = s => ({ pid: 20, state: s });
+  assert.equal(await state(main('busy'), child('idle')), 'working');
+  assert.equal(await state(main('shell'), child('busy')), 'done', '띄운 것이 일해도 채팅은 답을 마쳤다');
+  assert.equal(await state(main('busy'), orphan('idle')), 'working', '부모가 먼저 꺼져 이어진 곳을 모르는 것');
+  assert.equal(await state(main('idle'), orphan('idle')), 'done');
+});
+
 // [L3·Neg][DT] 고치면 안 되는 경우: 조건마다 따로 본다
 for (const [name, orcaOver, cc, pane] of [
   ['Claude도 일하는 중(busy)', {}, { pid: 4242, state: 'busy' }, 'tab1:leaf1'],
