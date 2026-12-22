@@ -397,7 +397,7 @@ test('AI가 일하는 중에는 머지도 버리기도 하지 않는다', async 
   // [L3·Neg] 고치는 중인 워크트리를 합치거나 지우면 안 된다
   const { dir, src, state } = task();
   writeFileSync(join(state.cwd, 'pay.ts'), 'export const fee = 200;\n');
-  await standIn(t, dir);
+  await standIn(t, dir); R.saveState(dir, { ...R.loadState(dir), status: 'running' });
   for (const text of ['!머지', '!버리기']) assert.match((await run(dir, text)).text, /^AI가 아직 일하는 중입니다/, text);
   assert.ok(existsSync(join(state.cwd, 'pay.ts')));
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 100;\n');

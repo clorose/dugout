@@ -1,0 +1,51 @@
+// 시험용 가짜 AI CLI가 "켜 둔 채 쓰기" 통로를 흉내 낸다: claude -p --input-format stream-json, codex app-server, agy acp
+//   근거: 2026-12-22에 실제 CLI와 주고받은 줄 (lib/claude-live.mjs, lib/codex-live.mjs, lib/agy-live.mjs)
+// live(args, turn, note) → 그 통로로 불렸으면 true. turn({ prompt, ask(도구, 입력) → 허락했나 }) → 답 글. note(신호) = 모델·권한 바꾸기 등을 기록할 때
+module.exports = function live(args, turn, note = () => {}) {
+  const kind = args.includes('--input-format') ? 'claude' : args[0] === 'app-server' ? 'codex' : args[0] === 'acp' ? 'agy' : null;
+  if (!kind) return false;
+  const out = o => process.stdout.write(JSON.stringify(o) + '\n'), waits = {}, tag = `${process.pid}-`; let n = 0, turns = Promise.resolve();
+  const asking = make => new Promise(r => { const id = tag + ++n; waits[id] = r; out(make(id)); });
+  const queue = f => { turns = turns.then(f).catch(e => { console.error(String(e?.message ?? e)); process.exit(1); }); };
+  const claude = e => {
+    if (e.type === 'user') return queue(async () => {
+      out({ ...e, isReplay: true });
+      const ask = async (tool_name, input) => (await asking(request_id => ({ type: 'control_request', request_id, request: { subtype: 'can_use_tool', tool_name, input } }))).behavior === 'allow';
+      const result = await turn({ prompt: e.message.content[0].text, ask });
+      out({ type: 'result', subtype: 'success', result, session_id: 'fake-claude-session', usage: { input_tokens: 1200, output_tokens: 80 } });
+    });
+    if (e.type === 'control_response') { waits[e.response.request_id]?.(e.response.response); delete waits[e.response.request_id]; return; }
+    note(e.request); out({ type: 'control_response', response: { subtype: 'success', request_id: e.request_id } });
+  };
+  const thread = 'fake-codex-thread', total = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }; let turnNo = 0;
+  const codex = e => {
+    if (!e.method) { waits[e.id]?.(e.result); delete waits[e.id]; return; }
+    if (e.id == null) return;
+    note({ method: e.method, ...e.params }); const ok = result => out({ id: e.id, result }), tell = (method, p) => out({ method, params: { threadId: thread, ...p } });
+    if (/^thread\/(start|resume)$/.test(e.method)) return ok({ thread: { id: e.params.threadId ?? thread }, sandbox: { type: 'workspaceWrite', writableRoots: [], networkAccess: false } });
+    ok({});
+    if (e.method === 'turn/start') queue(async () => {
+      const threadId = e.params.threadId, turnId = `turn-${++turnNo}`; tell('turn/started', { threadId, turn: { id: turnId } });
+      const ask = async (tool, input) => (await asking(id => ({ id, method: 'item/commandExecution/requestApproval', params: { threadId, turnId, itemId: 'i', command: input.command } }))).decision === 'accept';
+      const text = await turn({ prompt: e.params.input[0].text, ask });
+      const last = { inputTokens: 900, cachedInputTokens: 0, outputTokens: 60 }; total.inputTokens += 900; total.outputTokens += 60;
+      tell('item/completed', { threadId, turnId, item: { type: 'agentMessage', phase: 'final_answer', text } }); tell('thread/tokenUsage/updated', { threadId, turnId, tokenUsage: { total, last } }); tell('turn/completed', { threadId, turn: { id: turnId, status: 'completed' } });
+    });
+  };
+  const agy = e => {
+    if (!e.method) { waits[e.id]?.(e.result); delete waits[e.id]; return; }
+    if (e.id == null) return;
+    note({ method: e.method, ...e.params }); const ok = result => out({ jsonrpc: '2.0', id: e.id, result });
+    if (/^session\/(new|resume)$/.test(e.method)) return ok({ sessionId: e.params.sessionId ?? 'fake-agy-session', configOptions: [{ id: 'model', currentValue: 'gemini-fake' }] });
+    if (e.method !== 'session/prompt') return ok({});
+    queue(async () => {
+      const { sessionId } = e.params, options = [{ optionId: 'y', kind: 'allow_once' }, { optionId: 'n', kind: 'reject_once' }];
+      const ask = async (tool, input) => (await asking(id => ({ jsonrpc: '2.0', id, method: 'session/request_permission', params: { sessionId, toolCall: { kind: 'execute', title: input.command, rawInput: { CommandLine: input.command } }, options } }))).outcome.optionId === 'y';
+      const text = await turn({ prompt: e.params.prompt[0].text, ask });
+      out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } } });
+      ok({ stopReason: 'end_turn', usage: { inputTokens: 700, outputTokens: 40 } });
+    });
+  };
+  require('readline').createInterface({ input: process.stdin }).on('line', l => ({ claude, codex, agy })[kind](JSON.parse(l))).on('close', () => turns.then(() => process.exit(0)));
+  return true;
+};

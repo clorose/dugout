@@ -5,12 +5,19 @@ import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 import { EFFORTS, splitEffort } from '../lib/effort.mjs';
 import { tt } from '../lib/i18n.mjs';
+import { openCodex } from '../lib/codex-live.mjs';
 
 const codexDir = () => process.env.DUGOUT_CODEX_DIR || join(homedir(), '.codex');
 
 // 응답에 모델 이름이 없어서, 지정하지 않았으면 Codex 설정 파일의 기본 모델을 쓴다
-function configModel() {
-  try { return readFileSync(join(codexDir(), 'config.toml'), 'utf8').match(/^model\s*=\s*"([^"]+)"/m)?.[1] ?? null; } catch { return null; }
+function configValue(key) {
+  try { return readFileSync(join(codexDir(), 'config.toml'), 'utf8').match(new RegExp(`^${key}\\s*=\\s*"([^"]+)"`, 'm'))?.[1] ?? null; } catch { return null; }
+}
+const configModel = () => configValue('model');
+const listed = () => { const d = JSON.parse(readFileSync(join(codexDir(), 'models_cache.json'), 'utf8')); return (d.models ?? d).filter(m => m.visibility === 'list'); };
+// 노력 수준을 고르지 않았을 때: 설정 파일의 값, 없으면 그 모델의 기본값
+function defaultEffort(model) {
+  try { return configValue('model_reasoning_effort') ?? listed().find(m => m.slug === model)?.default_reasoning_level ?? null; } catch { return null; }
 }
 
 export default {
@@ -32,13 +39,14 @@ export default {
       return 'unknown';
     },
   },
-  perms: ['read', 'edit', 'auto', 'full'],
+  perms: ['read', 'ask', 'edit', 'auto', 'full'],
+  // 1:1 작업에서 켜 둔 채 쓴다 (lib/codex-live.mjs)
+  live(o) { return openCodex({ bin: this.bin, defaults: model => ({ model: configModel(), effort: defaultEffort(model ?? configModel()) }), ...o }); },
   canEffort: true,
   // Codex가 받아 둔 모델 목록 중 화면에 보이는 것만
   async models() {
     try {
-      const d = JSON.parse(readFileSync(join(codexDir(), 'models_cache.json'), 'utf8'));
-      return (d.models ?? d).filter(m => m.visibility === 'list').map(m => {
+      return listed().map(m => {
         const can = (m.supported_reasoning_levels ?? []).map(x => x.effort);
         return { id: m.slug, name: m.display_name ?? m.slug, ...(can.length && { efforts: EFFORTS.filter(e => can.includes(e)) }) };
       });

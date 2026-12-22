@@ -48,6 +48,7 @@ const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Se
 const stateOf = x => x.archived ? [tr('tag.gray'), 'kept', 'box']
   : x.source ? (x.status === 'working' ? ['', ''] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.blocked'), 'waiting', 'lock'] : x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : [tr('status.waiting'), 'waiting', 'reply'] : ['', ''])
   : x.status === 'merge' ? [`${x.copy ? tr('act.take') : tr('act.merge')} · ${x.files}${x.commits ? ` · ${x.commits}` : ''}`, 'merge', 'merge']
+  : x.asking ? [tr('status.blocked'), 'waiting', 'lock']
   : x.status === 'working' ? [x.speaking ? tr('status.turn', { name: x.speaking }) : tr('status.working'), 'working', 'work']
   : x.status === 'waiting' ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : [tr('status.waiting'), 'waiting', 'reply'] : ['', ''];
 const kindName = k => k === '토론' ? tr('new.modeDebate') : STYLE_KEY[k] ? tr(`style.${STYLE_KEY[k]}.title`) : k; // 서버의 토론 종류 이름(한국어 기준 값) → 고른 언어
@@ -114,7 +115,7 @@ const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x
 const srvList = () => PROJECT ? SRV.list : DASHDATA?.servers ?? [];
 const timeOf = x => x.source ? x.reply?.ts ?? x.since : x.mtime;
 const byTime = l => l.sort((a, b) => (timeOf(b) ?? 0) - (timeOf(a) ?? 0));
-const needOf = d => byTime([...d.merge, ...d.waiting, ...(d.sessions ?? []).filter(x => x.wait && !x.archived && x.status !== 'working')]);
+const needOf = d => byTime([...d.merge, ...d.waiting, ...d.working.filter(r => r.asking), ...(d.sessions ?? []).filter(x => x.wait && !x.archived && x.status !== 'working')]);
 const keptOf = d => byTime([...(d.archived ?? []), ...(d.sessions ?? []).filter(x => x.archived && x.status !== 'working')]);
 const unseenOf = d => [...needOf(d)].filter(x => x.unseen);
 // 왼쪽 "토론": 지난 토론 전부 (최근 순). 전체 방을 훑어야 해서 열어 볼 때와 처음 한 번만 받는다

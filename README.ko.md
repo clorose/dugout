@@ -209,16 +209,19 @@ AI 한 명과 대화하며 작업 폴더의 파일을 직접 고칩니다. 웹�
 duggle "ranking-routes.ts 정렬 고쳐줘" --solo --cwd ~/code/my-app
 ```
 
-입력창 왼쪽 아래의 방패 버튼에서 권한을 고릅니다. 다음 차례부터 적용되고, 다른 AI로 바꾸면 기본값으로 돌아갑니다. 터미널이나 Orca로 연 세션은 지금 권한만 보여 줍니다.
+Claude, Codex, Antigravity는 답한 뒤에도 10분 동안 켜 두고 이어 씁니다. 모델과 노력 수준, 권한은 켜 둔 AI에 신호로 바꾸므로 대화에 글이 남지 않습니다. Codex는 다음 차례부터, Claude와 Antigravity는 답하는 중에도 바뀝니다. OpenCode와 GLM은 차례마다 새로 실행합니다.
+
+입력창 왼쪽 아래의 방패 버튼에서 권한을 고릅니다. 다른 AI로 바꾸면 기본값으로 돌아갑니다. 터미널이나 Orca로 연 세션은 지금 권한만 보여 줍니다.
 
 | 권한 | Claude | Codex | Antigravity | OpenCode, GLM |
 | --- | --- | --- | --- | --- |
 | 읽기만 | 읽기 도구만 | `read-only` | `plan` | plan 에이전트 |
-| 편집 허용(기본) | 파일 수정, 셸 명령은 샌드박스로 작업 폴더·임시 폴더에만 쓰기 | `workspace-write` | 파일만 수정, 명령은 거절됨 | 없음 |
-| 대신 승인 | `--permission-mode auto` | `auto_review` | `--mode auto` | 없음 |
-| 전체 액세스 | `--dangerously-skip-permissions` | `danger-full-access` | `--dangerously-skip-permissions` | build 에이전트(기본) |
+| 승인 요청 | 고치거나 실행하기 전에 물어봄 | `read-only`, 벗어나려면 물어봄 | 고치거나 실행하기 전에 물어봄 | 없음 |
+| 편집 허용(기본) | 파일 수정, 셸 명령은 샌드박스로 작업 폴더·임시 폴더에만 쓰기 | `workspace-write`, 벗어나려면 물어봄 | 파일 수정, 명령은 물어봄 | 없음 |
+| 대신 승인 | `auto` | `auto_review` | `auto` | 없음 |
+| 전체 액세스 | `bypassPermissions` | `danger-full-access` | 묻는 것을 모두 허락 | build 에이전트(기본) |
 
-- AI를 한 차례씩 실행하는 방식이라 도중에 물어볼 수 없습니다. 그래서 "승인 요청"은 없습니다.
+- AI가 허락을 구하면 무엇을 하려는지 채널에 나오고, **허락**이나 **거절**을 누를 때까지 기다립니다. 목록에는 `권한 대기`로 나옵니다. Discord에서는 스레드에 `!허락`이나 `!거절`을 씁니다.
 - OpenCode와 GLM은 작업 폴더 밖에 쓰는 것을 막지 않아서 기본이 전체 액세스입니다. 고치지 못하게 하려면 읽기만을 고릅니다.
 
 git 저장소면 `task/<방 ID>` 브랜치의 워크트리를 따로 만들어 작업하므로 머지 전까지 원본 폴더가 안전합니다. 커밋하지 않은 변경도 함께 가져가며, 머지 시 커밋 후 현재 브랜치에 합치고 워크트리를 정리합니다.
@@ -284,6 +287,7 @@ duggle peers                 # 연결 확인
 | 격리 | `!격리 이름`, `!격리해제 이름` |
 | 작업 폴더 | `!폴더`, `!폴더 my-app`, `!폴더 없음` |
 | 중단 | `!중단` |
+| AI가 물은 일 허락·거절 (작업 스레드) | `!허락`, `!거절` |
 | 작업 시키기 | `!작업 할 일`, `!작업 코덱스 할 일` |
 | 작업 합치기·버리기 | `!머지`, `!버리기` |
 | 토론 수정 파일 반영 | `!가져오기`, `!버리기` |
@@ -291,7 +295,7 @@ duggle peers                 # 연결 확인
 | 완료 알림 DM | `!알림 켜기`, `!알림 끄기` |
 
 - 모든 명령은 `/` 메뉴로도 쓸 수 있습니다(한국어 Discord에서는 `/토론` 등으로, 다른 언어 Discord에서는 `/debate` 등 영어 이름으로 표시되며 일본어·중국어 간체 설명도 지원).
-- 영어 `!` 명령도 받습니다: `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!briefing`, `!notify`, `!stop`, `!merge`, `!take`, `!discard`, `!help`.
+- 영어 `!` 명령도 받습니다: `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!briefing`, `!notify`, `!stop`, `!allow`, `!deny`, `!merge`, `!take`, `!discard`, `!help`.
 - 알림은 기본 꺼짐입니다. `!알림 켜기`를 쓰면 Orca 채팅 완료 후 10분간 미확인 시 마지막 답을 DM으로 보내며, DM 답장으로 바로 응답할 수 있습니다.
 - `!브리핑` DM에는 `1/ 응 그렇게 해 2/ 머지해`처럼 번호를 붙여 답장합니다.
 

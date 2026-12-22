@@ -164,7 +164,8 @@ duggle --room <ID> "缓存失效策略怎么处理？"
 与单个 AI 直接在仓库中协作修改代码（`新建频道 → 1:1 任务` 或 `duggle "..." --solo`）。
 
 - 在 git 仓库中会自动创建独立 `task/<room-id>` worktree（含未提交改动），点击 **合并** 前不会改动主工作区。
-- 用输入框左下角的盾牌按钮选择权限：只读、允许编辑（默认）、自动批准、完全访问。每轮单独运行，中途无法询问，因此没有“先请求批准”。OpenCode 和 GLM 不会阻止写入工作文件夹以外的位置，所以只能选只读和完全访问（默认）。从终端或 Orca 打开的会话只显示当前权限。
+- Claude、Codex 和 Antigravity 回复后会继续运行 10 分钟。更换模型、思考强度或权限时，会以信号发送给正在运行的 AI，不会在对话中留下文字。
+- 用输入框左下角的盾牌按钮选择权限：只读、先请求批准、允许编辑（默认）、自动批准、完全访问。AI 请求许可时，频道会显示它要做什么，并等待你点击**允许**或**拒绝**（在 Discord 中用 `!allow`、`!deny`）。OpenCode 和 GLM 不会阻止写入工作文件夹以外的位置，所以只能选只读和完全访问（默认）。从终端或 Orca 打开的会话只显示当前权限。
 
 ## 历史记录库（可选）
 
@@ -204,7 +205,7 @@ duggle peers                        # 查看已连接设备
 
 运行 `duggle-discord` 启动机器人（源码目录运行 `pnpm discord`）。
 
-- 支持 `!debate`、`!redteam`、`!codereview`、`!ideas`、`!role`、`!start`、`!cancel`、`!participants`、`!invite`、`!kick`、`!order`、`!chair`、`!isolate`、`!unisolate`、`!folder`、`!task`、`!merge`、`!take`、`!discard`、`!stop`、`!briefing`、`!notify`、`!help`。
+- 支持 `!debate`、`!redteam`、`!codereview`、`!ideas`、`!role`、`!start`、`!cancel`、`!participants`、`!invite`、`!kick`、`!order`、`!chair`、`!isolate`、`!unisolate`、`!folder`、`!task`、`!merge`、`!take`、`!discard`、`!stop`、`!allow`、`!deny`、`!briefing`、`!notify`、`!help`。
 - 所有命令均同步提供 `/` 斜杠菜单（简体中文 Discord 客户端会自动显示英文命令名与简体中文说明）。
 - 提醒默认关闭（`!notify on` 会在 Orca 聊天完成 10 分钟未读时私信提醒，回复私信可直接应答）。对 `!briefing` 私信可用 `1/ 可以 2/ 合并吧` 的编号格式回复。
 - 隔离参与者（`🔒`）运行在 `sandbox-exec`（macOS）或 `bwrap`（Linux/WSL）沙箱中，除 CLI 配置目录外屏蔽工作区与主目录访问。

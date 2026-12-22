@@ -70,6 +70,11 @@ export function render(e, owner) {
     const [head, ...rest] = (e.text ?? '').split('\n');
     return split(`📦 **${head}**${rest.length ? `\n\`\`\`diff\n${rest.join('\n')}\n\`\`\`` : ''}${e.patch ? `\n\`\`\`diff\n${e.patch.replace(/```/g, "'''").slice(0, 6000)}${e.patch.length > 6000 ? tt('fmt.restOnWeb') : ''}\n\`\`\`` : ''}\n-# ${e.files?.length ? tt('fmt.pickTake') : ''}${tt('fmt.pickHint')}`).map(content => ({ content }));
   }
+  // 도구를 써도 되는지 묻는다: 주인을 불러 답하게 한다
+  if (e.event === 'ask') {
+    const code = (t, lang = '') => t ? `\n\`\`\`${lang}\n${t.replace(/```/g, "'''")}\n\`\`\`` : '';
+    return split(`<@${owner}> 🔐 **${e.text}**${code(e.what)}${code(e.patch?.length > 1200 ? `${e.patch.slice(0, 1200)}\n${tt('ask.cut', { n: e.patch.length - 1200 })}` : e.patch, 'diff')}\n${tt('fmt.askHint')}`).map((content, i) => ({ content, ping: i === 0 }));
+  }
   // 모드 전환 알림은 눈에 띄게 (리뷰용 diff는 AI에게만 넘기고 스레드에는 올리지 않는다)
   if (e.event === 'mode') return split(`🔀 **${e.text}**`).map(content => ({ content }));
   return small(e.text ?? '').map(content => ({ content }));

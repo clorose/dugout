@@ -4,7 +4,7 @@
 // 열린 세션 쪽(보기 전용, 허락 대기)은 실제 세션이 있어야 해서 여기서는 "없는 세션"만 본다
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -94,11 +94,14 @@ test('아직 AI가 읽지 않은 말이 대기 중이면 일하는 중으로 본
   assert.equal((await readTalk({ kind: 'room', id: 'queued' })).busy, '일하는 중');
 });
 
-test('방에서 AI가 돌고 있으면(room.lock) 일하는 중으로 본다', async () => {
-  // [L3·Neg] README "한 방에서 토론을 돌리는 프로세스는 하나다(room.lock)"
-  const dir = room('locked', BASIC);
+test('방에서 AI가 돌고 있으면(room.lock + running) 일하는 중으로 본다. 켜 둔 채 다음 말을 기다리는 것은 아니다', async () => {
+  // [L3·Neg] README "한 방에서 토론을 돌리는 프로세스는 하나다(room.lock)". 1:1 작업은 답한 뒤에도 잠금을 쥐고 기다린다 (lib/room.mjs isBusy)
+  const dir = room('locked', BASIC), file = join(dir, 'state.json'), status = v => writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), status: v }));
   assert.equal(acquireLock(dir), true);
-  try { assert.equal((await readTalk({ kind: 'room', id: 'locked' })).busy, '일하는 중'); }
+  try {
+    status('running'); assert.equal((await readTalk({ kind: 'room', id: 'locked' })).busy, '일하는 중');
+    status('idle'); assert.equal((await readTalk({ kind: 'room', id: 'locked' })).busy, null);
+  }
   finally { releaseLock(dir); }
   assert.equal((await readTalk({ kind: 'room', id: 'locked' })).busy, null, '끝나면 풀린다');
 });

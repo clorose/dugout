@@ -69,17 +69,17 @@ test('열린 Claude 세션: 고른 것만 명령으로 보내고, 기록에 남�
   await expect(btn).toContainText('Opus');
 });
 
-test('권한: 1:1 방에서 고르면 다음 차례에 그 인자로 부르고, 토론에는 없고, 열린 세션은 보여 주기만 한다', async ({ page }) => {
+test('권한: 1:1 방에서 고르면 켜 둔 AI에 신호로 바꾸고, 토론에는 없고, 열린 세션은 보여 주기만 한다', async ({ page }) => {
   app.rules([{ tool: 'claude', reply: '했습니다.' }]);
   const r = await post(page, '/api/rooms', { mode: 'solo', cwd: app.proj('alpha-web'), title: '권한 시험', seats: [{ cli: 'claude' }] }), { id } = await r.json();
   await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '권한 시험');
   const btn = page.locator('#roomPerm'), menu = page.getByRole('menu', { name: '권한' });
   await expect(btn).toHaveAccessibleName('권한: 편집 허용');
   await btn.click();
-  await expect(menu.getByRole('menuitemradio')).toHaveText([/읽기만/, /편집 허용/, /대신 승인/, /전체 액세스/]);
+  await expect(menu.getByRole('menuitemradio')).toHaveText([/읽기만/, /승인 요청/, /편집 허용/, /대신 승인/, /전체 액세스/]);
   await expect(menu.getByRole('menuitemradio', { name: '편집 허용' })).toBeFocused();
   await refreshNow(page);
-  await page.keyboard.press('ArrowUp'); await expect(menu.getByRole('menuitemradio', { name: '읽기만' })).toBeFocused();
+  await page.keyboard.press('ArrowUp'); await expect(menu.getByRole('menuitemradio', { name: '승인 요청' })).toBeFocused();
   await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0); await expect(btn).toBeFocused();
   expect(app.state(id).members[0].perm).toBeUndefined(); // 옮기기만 해서는 바뀌지 않는다
   await btn.click(); await menu.getByRole('menuitemradio', { name: '전체 액세스' }).click();
@@ -87,13 +87,14 @@ test('권한: 1:1 방에서 고르면 다음 차례에 그 인자로 부르고, 
   await expect.poll(() => app.state(id).members[0].perm).toBe('full');
   await page.locator('#input').fill('고쳐줘'); await page.locator('#send').click();
   await expect(page.locator('#log .m:not(.me)').last()).toContainText('했습니다.');
-  expect(app.aiCalls().at(-1).args).toContain('--dangerously-skip-permissions');
+  const first = app.aiCalls().at(-1); expect(first.args.join(' ')).toContain('--permission-mode bypassPermissions');
   await btn.click(); await menu.getByRole('menuitemradio', { name: '읽기만' }).click();
   await expect.poll(() => app.state(id).members[0].perm).toBe('read');
   await page.locator('#input').fill('봐줘'); await page.locator('#send').click();
   await expect.poll(() => app.aiCalls().at(-1).prompt).toContain('봐줘');
-  const { args } = app.aiCalls().at(-1);
-  expect(args.filter(a => ['--dangerously-skip-permissions', '--permission-mode', 'Edit', 'Bash'].includes(a))).toEqual([]);
+  // 새로 띄우지 않고 같은 프로세스에 신호로 바꿨다. 바뀐 것은 다음 말에 알림으로도 적힌다
+  expect(app.aiCalls().at(-1).pid).toBe(first.pid); expect(app.aiCalls().at(-1).prompt).toContain('전체 액세스 → 읽기만');
+  expect(app.calls('claude').filter(c => c.request?.subtype === 'set_permission_mode').map(c => c.request.mode)).toEqual(['default']);
 
   await page.locator('#dashList .dr[data-agent="tmux:%1"]').click();
   const open1 = page.locator('#agentPerm');
@@ -105,6 +106,24 @@ test('권한: 1:1 방에서 고르면 다음 차례에 그 인자로 부르고, 
   await page.evaluate(x => { open(x); }, d.id);
   await expect(page.locator('#title')).toContainText('권한 없는 토론'); await expect(btn).toBeHidden();
   expect((await post(page, `/api/rooms/${d.id}/perm`, { who: 'claude', perm: 'full' })).status()).toBe(400);
+});
+
+test('승인 요청: AI가 물으면 목록과 방에 보이고, 허락·거절이 그 AI에게 간다', async ({ page }) => {
+  app.rules([{ tool: 'claude', match: '지워', ask: { tool: 'Bash', input: { command: 'rm old.txt' } }, reply: '지웠습니다.' }, { tool: 'claude', match: '고쳐', ask: { tool: 'Edit', input: { file_path: 'a.js', old_string: 'let a', new_string: 'const a' } }, reply: '고쳤습니다.', denied: '안 고쳤습니다.' }]);
+  const { id } = await (await post(page, '/api/rooms', { mode: 'solo', cwd: app.proj('alpha-web'), title: '허락 시험', seats: [{ cli: 'claude' }] })).json();
+  expect((await post(page, `/api/rooms/${id}/answer`, { ask: 'x', allow: true })).status()).toBe(400);
+  await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '허락 시험');
+  const log = page.locator('#log'), card = log.locator('.att.ask.open');
+  await page.locator('#input').fill('지워줘'); await page.locator('#send').click();
+  await expect(card).toContainText('명령 실행'); await expect(card).toContainText('rm old.txt'); await expect(page.locator('#typing')).toContainText('허락을 기다리는 중');
+  await refreshNow(page); await expect(page.locator('#dashList .dr', { hasText: '허락 시험' })).toContainText('권한 대기');
+  await card.getByRole('button', { name: '허락' }).click();
+  await expect(log).toContainText('허락함: 명령 실행'); await expect(log.locator('.m:not(.me)').last()).toContainText('지웠습니다.'); await expect(card).toHaveCount(0);
+  await page.locator('#input').fill('고쳐줘'); await page.locator('#send').click();
+  await expect(card.locator('.del')).toHaveText('-let a'); await expect(card.locator('.add')).toHaveText('+const a');
+  await card.getByRole('button', { name: '거절' }).click();
+  await expect(log.locator('.m:not(.me)').last()).toContainText('안 고쳤습니다.');
+  const [a, b] = app.aiCalls().slice(-2); expect([a.prompt, b.prompt].map(p => /지워줘|고쳐줘/.exec(p)[0])).toEqual(['지워줘', '고쳐줘']); expect(a.pid).toBe(b.pid);
 });
 
 test('토론 참가자 카드와 설정의 내 모델에서도 노력 수준을 고른다', async ({ page }) => {

@@ -48,7 +48,7 @@ function syncRoomPerm(state) {
 }
 $('#roomPerm').onclick = e => {
   const m = curState?.members?.[0], room = current; if (!m) return;
-  openPerm(e.currentTarget, { cli: cliOf(m.id), cur: permSent?.perm ?? permNow(m), list: permsIn(m), note: curState.status === 'running' ? tr('perm.later') : '', apply: async p => {
+  openPerm(e.currentTarget, { cli: cliOf(m.id), cur: permSent?.perm ?? permNow(m), list: permsIn(m), note: curState.status === 'running' && !ADAPTERS.find(a => a.id === cliOf(m.id))?.live ? tr('perm.later') : '', apply: async p => {
     const r = await post('perm', { who: m.id, perm: p }); if (r.error) return r.error;
     if (current === room) { permSent = { room, id: m.id, was: permNow(curState.members[0]), perm: p }; syncRoomPerm(curState); }
     return '';

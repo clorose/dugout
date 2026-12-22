@@ -164,7 +164,8 @@ duggle --room <ID> "What about cache invalidation?"
 Work with a single AI directly on your repository (`New Channel → 1:1 Task` or `duggle "..." --solo`).
 
 - On git repos, each task runs in an isolated `task/<room-id>` worktree (including uncommitted changes). Your main working tree stays untouched until you click **Merge**.
-- Pick permissions with the shield button at the bottom left of the input: read only, allow edits (default), auto-approve, or full access. There is no "ask first", because each turn runs without a prompt. OpenCode and GLM don't block writes outside the working folder, so they offer only read only and full access (default). Sessions opened from a terminal or Orca show their current permissions.
+- Claude, Codex, and Antigravity stay running for 10 minutes after a reply. Changing the model, effort, or permissions is sent to the running AI as a signal, so nothing is added to the conversation.
+- Pick permissions with the shield button at the bottom left of the input: read only, ask first, allow edits (default), auto-approve, or full access. When the AI asks for permission, the channel shows what it wants to do and waits for **Allow** or **Deny** (`!allow` and `!deny` on Discord). OpenCode and GLM don't block writes outside the working folder, so they offer only read only and full access (default). Sessions opened from a terminal or Orca show their current permissions.
 
 ## History DB (Optional)
 
@@ -204,7 +205,7 @@ Run a personal Discord bot on your own machine (**Node 22+** required for built-
 
 Start the bot with `duggle-discord` (`pnpm discord` from source).
 
-- Supports `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!merge`, `!take`, `!discard`, `!stop`, `!briefing`, `!notify`, `!help`.
+- Supports `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!merge`, `!take`, `!discard`, `!stop`, `!allow`, `!deny`, `!briefing`, `!notify`, `!help`.
 - All commands are also available in the `/` slash menu (automatically localized to English command names outside Korean Discord clients, with Japanese and Simplified Chinese descriptions included).
 - Notifications are off by default (`!notify on` sends a DM if an Orca chat reply goes unread for 10 minutes; reply to the DM to answer directly). Reply to `!briefing` DMs with numbered lines such as `1/ sounds good 2/ merge`.
 - Isolated participants (`🔒`) run inside `sandbox-exec` (macOS) or `bwrap` (Linux/WSL) with workspace and home blocked except CLI config directories.

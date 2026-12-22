@@ -3,7 +3,7 @@
 // --style·--files·--role의 정상 흐름은 test/workspace.test.mjs와 test/roles.test.mjs에 있다
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -18,19 +18,25 @@ test.after(() => rmSync(tmp, { recursive: true, force: true }));
 // SILENT면 찬반 없이 의견만 낸다(최대 라운드까지 간다). 프롬프트에 "천천히"가 있으면 오래 걸린다
 const FAKE = `#!/usr/bin/env node
 const fs = require('fs'), path = require('path');
-const p = fs.readFileSync(0, 'utf8'), name = path.basename(process.argv[1]);
+const name = path.basename(process.argv[1]);
+function answer(p) {
 fs.appendFileSync(process.env.LOG, JSON.stringify({ name, pid: process.pid, args: process.argv.slice(2), cwd: process.cwd(), p }) + '\\n');
 const block = o => '\\u0060\\u0060\\u0060json\\n' + JSON.stringify(o) + '\\n\\u0060\\u0060\\u0060';
 const reply = p.includes('[진행 요청]') ? block({ end: true, conclusion: '의장이 낸 결론' })
   : process.env.SILENT ? name + '의 의견'
   : name + '의 의견\\n' + block(p.includes('아직 제안이 없습니다') ? { proposal: '세금은 10%로 둔다', vote: null } : { proposal: null, vote: '찬성' });
-function done() {
+return reply;
+}
+function done(reply) {
   if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 'sess-claude', usage: {} }));
   else for (const o of [{ type: 'thread.started', thread_id: 'thread-codex' }, { type: 'item.completed', item: { type: 'agent_message', text: reply } }, { type: 'turn.completed', usage: {} }]) console.log(JSON.stringify(o));
 }
-if (p.includes('천천히')) setTimeout(done, 30000); else done();
+const slow = p => new Promise(r => setTimeout(r, p.includes('천천히') ? 30000 : 0));
+// 1:1 작업은 켜 둔 채 말을 받는다
+if (!require('./_live-cli.cjs')(process.argv.slice(2), async ({ prompt }) => { const r = answer(prompt); await slow(prompt); return r; })) { const p = fs.readFileSync(0, 'utf8'), r = answer(p); slow(p).then(() => done(r)); }
 `;
 for (const name of ['claude', 'codex']) writeFileSync(join(bin, name), FAKE, { mode: 0o755 });
+copyFileSync(new URL('_live-cli.cjs', import.meta.url), join(bin, '_live-cli.cjs'));
 
 // 인자 없는 duggle은 웹 서버(4747)를 켜고, 아래 첫 단어들은 터미널 세션·짝 짓기로 간다. 테스트에서는 절대 그 길로 보내지 않는다
 const NOT_HERE = ['run', 'attach', 'ls', 'claude', 'codex', 'agy', 'opencode', 'pair', 'join', 'peers', 'unpair'];
@@ -228,7 +234,7 @@ for (const [lang, rules] of [['en', [/영어로/, /proposal 문안은 사용자 
 
 // [L1·EP] README 1:1 작업(--solo): AI 하나와 일반 대화. 찬반·JSON 블록 없이 사용자 메시지마다 답하고 작업 폴더의 파일을 고친다
 // Claude는 파일을 고칠 수 있는 모드로, Codex는 작업 폴더 안 쓰기 샌드박스로 부른다
-for (const [who, withArgs, writable] of [['claude(기본)', [], c => c.args.includes('acceptEdits') && c.args.includes('Edit')], ['codex', ['--with', 'codex'], c => c.args.join(' ').includes('workspace-write')]])
+for (const [who, withArgs, writable] of [['claude(기본)', [], c => c.args.includes('acceptEdits') && c.args.includes('--input-format')], ['codex', ['--with', 'codex'], c => c.args[0] === 'app-server']])
   test(`--solo ${who}: AI 하나가 고칠 수 있는 모드로 한 번 답하고, 찬반 규칙은 받지 않는다`, { timeout: 20000 }, async () => {
     const s = setup(), r = await s.cli('pay.js의 세금을 0.2로 고쳐줘', '--solo', ...withArgs);
     assert.equal(r.code, 0, r.all);

@@ -106,6 +106,15 @@ $('#changelogDlg').addEventListener('click', e => { if (e.target === $('#changel
 
 const openPatch = new Set(); // 펼쳐 둔 '바뀐 내용 보기' (새 글이 와서 다시 그려도 그대로 펼친다)
 $('#log').addEventListener('toggle', e => { const k = e.target.dataset?.patch; if (k) openPatch[e.target.open ? 'add' : 'delete'](k); }, true);
+const patchHtml = p => `<pre>${p.split('\n').map(l => `<span class="${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}">${esc(l) || ' '}</span>`).join('')}</pre>`;
+$('#log').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-ask]'); if (!b || b.disabled) return;
+  const box = b.closest('.att'); box.querySelectorAll('button').forEach(x => { x.disabled = true; });
+  const r = await post('answer', { ask: b.dataset.ask, allow: !!b.dataset.allow }).catch(() => ({ error: tr('common.netError') }));
+  if (!r.error) return;
+  box.querySelectorAll('button').forEach(x => { x.disabled = false; });
+  box.querySelector('.err')?.remove(); box.insertAdjacentHTML('beforeend', `<div class="err" role="alert">${esc(r.error)}</div>`);
+});
 function renderRoom(view) {
   const { state, history } = view;
   $('#log').classList.toggle('dm', !view.kind);
@@ -130,7 +139,11 @@ function renderRoom(view) {
         <div class="text">${md(e.proposal.text)}</div>${e.tally ? `<div class="tally">${esc(e.tally)}</div>` : ''}${debateUsage(history, i)}</div>`);
     } else if (e.event === 'pick') {
       const [head, ...rest] = e.text.split('\n');
-      html.push(`<div class="att pick"><div class="ah">${esc(head)}</div>${rest.length ? `<pre class="pickf">${esc(rest.join('\n'))}</pre>` : ''}${e.patch ? `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary><pre>${e.patch.split('\n').map(l => `<span class="${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}">${esc(l) || ' '}</span>`).join('')}</pre></details>` : ''}${e.files.length ? `<div class="tally">${esc(tr('room.takeHint'))}</div>` : ''}</div>`);
+      html.push(`<div class="att pick"><div class="ah">${esc(head)}</div>${rest.length ? `<pre class="pickf">${esc(rest.join('\n'))}</pre>` : ''}${e.patch ? `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>` : ''}${e.files.length ? `<div class="tally">${esc(tr('room.takeHint'))}</div>` : ''}</div>`);
+    } else if (e.event === 'ask') {
+      // AI가 도구를 써도 되는지 묻는다. 기다리는 동안만 버튼이 있다
+      const open = state.asking?.some(a => a.id === e.ask);
+      html.push(`<div class="att ask${open ? ' open' : ''}"><div class="ah">${esc(open ? e.text : e.tool)}</div>${e.what ? `<pre>${esc(e.what)}</pre>` : ''}${!e.patch ? '' : open ? `<div class="pt">${patchHtml(e.patch)}</div>` : `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>`}${open ? `<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.allow'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.deny'))}</button></div>` : ''}</div>`);
     } else {
       html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.kind === 'end' ? 'end' : ''));
     }
@@ -169,6 +182,7 @@ function applyView(view) {
   $('#title').innerHTML = `${pj ? `<span class="pjn">${esc(pj)}</span>` : ''}${kindTag(lastView?.kind)}${esc(title)}`;
   document.title = `${title} · duggle`;
   $('#typing').textContent = !running ? ''
+    : state.asking?.length ? tr('room.askingYou', { name: labelOf(state.asking[0].who) })
     : state.task && state.speaking ? tr('room.writingDocBy', { name: labelOf(state.speaking) })
     : state.speaking ? tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
   $('#stop').hidden = !running;

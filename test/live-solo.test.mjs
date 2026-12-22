@@ -1,0 +1,138 @@
+// 1:1 작업에서 켜 둔 Claude (lib/claude-live.mjs, debate.mjs). 진짜 CLI 대신 stream-json을 흉내 내는 가짜를 쓴다
+// 흉내의 근거: 2026-12-22에 실제 claude로 주고받은 줄 (말의 되돌림, 제어 신호의 답, can_use_tool, hook_callback, 스스로 한 말)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-live-'))), bin = join(tmp, 'bin'), root = join(tmp, 'rooms');
+for (const d of [bin, root]) mkdirSync(d, { recursive: true });
+process.env.DUGGLE_ROOT = root; process.env.LOG = join(tmp, 'calls.jsonl'); process.env.DUGGLE_LANG = 'ko';
+const runners = [];
+test.after(() => { for (const p of runners) p.kill('SIGTERM'); });
+test.after(() => rmSync(tmp, { recursive: true, force: true }));
+
+// 말에 든 낱말대로 움직인다: 도구:<이름> = 훅을 거쳐 쓰고, 막히지 않으면 허락도 묻는다. #멈춤 = 끊을 때까지 답하지 않는다. #먼저 = 답하기 전에, #스스로 = 답한 뒤 혼자 한 번 더 말한다. #죽음 = 꺼진다
+writeFileSync(join(bin, 'claude'), `#!/usr/bin/env node
+const fs = require('fs'), args = process.argv.slice(2), out = o => console.log(JSON.stringify(o)), wait = {}; let n = 0, stop = null;
+const log = o => fs.appendFileSync(process.env.LOG, JSON.stringify({ pid: process.pid, ...o }) + '\\n'); log({ start: args });
+const ask = request => new Promise(r => { const id = 'c' + (++n); wait[id] = r; out({ type: 'control_request', request_id: id, request }); });
+const say = (result, more = {}) => out({ type: 'result', subtype: 'success', result, session_id: 'S1', usage: { input_tokens: 10, cache_read_input_tokens: 5, output_tokens: 3 }, ...more });
+if (args.includes('GONE')) { console.error('No conversation found'); say(undefined, { subtype: 'error_during_execution', is_error: true, errors: ['No conversation found'] }); process.exit(1); }
+async function turn(e) {
+  const p = e.message.content[0].text; log({ say: p });
+  if (p.includes('#먼저')) say('혼잣말');
+  out({ ...e, isReplay: true });
+  if (p.includes('#죽음')) process.exit(3);
+  if (p.includes('#멈춤')) { await new Promise(r => { stop = r; }); return say(undefined, { subtype: 'error_during_execution', is_error: true }); }
+  const tool = (p.match(/도구:(\\w+)/) || [])[1]; let how = '';
+  if (tool) {
+    const h = await ask({ subtype: 'hook_callback', callback_id: 'perm', input: { tool_name: tool } });
+    if (h.hookSpecificOutput) how = '훅이 막음'; else how = (await ask({ subtype: 'can_use_tool', tool_name: tool, input: { command: 'x' } })).behavior;
+  }
+  out({ type: 'assistant', message: { model: 'claude-fake-1', content: [] } });
+  say('답 ' + how); if (p.includes('#스스로')) setTimeout(() => say('끝났습니다'), 50);
+}
+require('readline').createInterface({ input: process.stdin }).on('line', l => {
+  const e = JSON.parse(l); if (e.type === 'user') return turn(e);
+  if (e.type === 'control_response') return wait[e.response.request_id](e.response.response);
+  log({ control: e.request }); const bad = e.request.model === 'nope';
+  out({ type: 'control_response', response: { subtype: bad ? 'error' : 'success', request_id: e.request_id, error: bad ? '모르는 모델' : undefined } });
+  if (e.request.subtype === 'interrupt' && stop) stop();
+}).on('close', () => process.exit(0));
+`, { mode: 0o755 });
+
+const { openClaude } = await import('../lib/claude-live.mjs');
+const { createRoom, loadState, loadHistory, postToInbox, postControl, answerAsk, isBusy, releaseIdle, lockHolder } = await import('../lib/room.mjs');
+const { roomCommand } = await import('../lib/engine.mjs');
+const open = o => openClaude({ bin: join(bin, 'claude'), cwd: tmp, ...o });
+const calls = () => existsSync(process.env.LOG) ? readFileSync(process.env.LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
+const until = async (ok, what, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = ok(); if (v) return v; await new Promise(r => setTimeout(r, 25)); } throw new Error(`기다리다 지침: ${what}`); };
+
+test('읽기만: 읽기 도구만 통과하고, 고치는 도구와 모르는 도구는 사용자에게 묻지도 않고 막는다', async () => {
+  const asks = [], s = open({ perm: 'read', onAsk: q => asks.push(q) });
+  for (const t of ['Bash', 'Write', 'mcp__db__drop']) assert.equal((await s.turn(`도구:${t}`, 5000)).text, '답 훅이 막음', t);
+  assert.equal((await s.turn('도구:Read', 5000)).text, '답 deny'); assert.deepEqual(asks, []);
+  await s.close(); assert.equal(s.alive, false);
+});
+
+test('승인 요청: 기다리는 동안은 시간을 재지 않고, 전체 액세스로 바꾸면 기다리던 것도 허락한다', async () => {
+  const s = open({ perm: 'ask', onAsk: q => setTimeout(() => s.answer(q.id, true), 700) });
+  assert.equal((await s.turn('도구:Bash', 400)).text, '답 allow'); assert.equal(s.answer('없는 것', true), false); await s.close();
+  const gone = [], w = open({ perm: 'ask', onAsk: () => w.set({ perm: 'full' }), onAskGone: id => gone.push(id) });
+  assert.equal((await w.turn('도구:Bash', 5000)).text, '답 allow'); assert.equal(gone.length, 1); await w.close();
+});
+
+test('스스로 한 말은 시킨 말의 답과 섞이지 않는다', async () => {
+  const self = [], s = open({ onTurn: r => self.push(r.text) });
+  const r = await s.turn('#먼저 #스스로', 5000);
+  assert.deepEqual([r.text, r.sessionId, r.usage.model, r.usage.input], ['답', 'S1', 'claude-fake-1', 15]);
+  await until(() => self.length === 2, '스스로 한 말'); assert.deepEqual(self, ['혼잣말', '끝났습니다']); await s.close();
+});
+
+test('시간이 다 되면 끊고 timeout으로 알린다. 켜 둔 AI는 그대로 이어 쓴다', async () => {
+  const s = open({});
+  await assert.rejects(s.turn('#멈춤', 200), e => e.timeout === true);
+  assert.equal((await s.turn('다시', 5000)).text, '답'); await s.close();
+});
+
+test('바꾸기가 거절되면 오류를 던지고 지금 값은 그대로다. 세션이 없거나 도중에 꺼지면 이유를 알린다', async () => {
+  const s = open({ model: 'opus@high' });
+  await assert.rejects(s.set({ model: 'nope' }), /모르는 모델/); assert.deepEqual([s.now.model, s.now.effort], ['opus', 'high']);
+  await assert.rejects(s.turn('#죽음', 5000)); assert.equal(s.alive, false); await assert.rejects(s.turn('또', 5000));
+  await assert.rejects(open({ sessionId: 'GONE' }).turn('안녕', 5000), /No conversation found/);
+});
+
+// ---------- 방 ----------
+let k = 0;
+function room({ idle = 60_000, perm = null } = {}) {
+  const dir = join(root, `room-${++k}`), st = createRoom(dir, { title: '시험', cwd: tmp, with: 'claude', mode: 'solo', timeout: 20 });
+  if (perm) { st.members[0].perm = perm; writeFileSync(join(dir, 'state.json'), JSON.stringify(st)); }
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, DUGGLE_LIVE_IDLE: String(idle) };
+  const start = () => { const p = spawn(process.execPath, [new URL('../debate.mjs', import.meta.url).pathname, '--room', dir], { env, stdio: 'ignore' }); runners.push(p); return p; };
+  const ais = () => loadHistory(dir).filter(e => e.kind === 'ai').map(e => e.text), idleNow = () => lockHolder(dir) && !isBusy(dir);
+  const from = calls().length, mine = () => calls().slice(from);
+  return { dir, start, ais, idleNow, mine };
+}
+
+test('방: 다음 말까지 켜 두고, 모델·노력 수준·권한은 새로 띄우지 않고 바꾼다. 쉬는 동안은 일하는 중이 아니고, 끝내면 잠금이 풀린다', async () => {
+  const { dir, start, ais, idleNow, mine } = room();
+  postToInbox(dir, '하나'); const p = start();
+  await until(() => ais().length === 1 && idleNow(), '첫 답');
+  postControl(dir, 'model', 'claude', 'opus@low'); postControl(dir, 'perm', 'claude', null, { perm: 'read' });
+  await until(() => mine().some(c => c.control?.subtype === 'set_permission_mode'), '신호');
+  assert.deepEqual(mine().map(c => c.control).filter(c => c && c.subtype !== 'initialize').map(c => c.model ?? c.settings?.effortLevel ?? c.mode ?? c.subtype).slice(0, 3), ['opus', 'low', 'default']);
+  postToInbox(dir, '둘'); await until(() => ais().length === 2 && idleNow(), '둘째 답');
+  assert.equal(mine().filter(c => c.start).length, 1);
+  assert.deepEqual(await roomCommand(dir, { name: '중단', args: '' }), { text: '진행 중인 작업이 없습니다.' });
+  assert.equal(await releaseIdle(dir), true); assert.equal(lockHolder(dir), null); assert.equal(loadState(dir).status, 'idle');
+  await until(() => p.exitCode != null || p.signalCode, '끝'); assert.ok(!loadHistory(dir).some(e => e.kind === 'end'), '쉬다가 끝난 것은 중단이 아니다');
+});
+
+test('방: 받아 주지 않는 모델이면 원래 모델로 돌리고 알린다', async () => {
+  const { dir, start, ais, idleNow } = room();
+  postToInbox(dir, '하나'); start(); await until(() => ais().length === 1 && idleNow(), '첫 답');
+  postControl(dir, 'model', 'claude', 'nope');
+  await until(() => loadHistory(dir).some(e => e.event === 'live-fail'), '알림'); assert.equal(loadState(dir).members[0].model, null);
+  await releaseIdle(dir);
+});
+
+test('방: 허락 요청은 기록과 state에 남고, 답은 그 AI에게만 간다. 끝난 요청에는 답할 수 없다', async () => {
+  const { dir, start, ais, idleNow } = room({ perm: 'ask' });
+  postToInbox(dir, '도구:Bash'); start();
+  const [a] = await until(() => loadState(dir)?.asking?.length && loadState(dir).asking, '요청');
+  assert.deepEqual([a.who, a.tool, a.what, isBusy(dir)], ['claude', '명령 실행', 'x', true]);
+  assert.equal(await releaseIdle(dir), false, '일하는 중이면 끝내지 않는다');
+  assert.throws(() => answerAsk(dir, '다른 요청', true)); assert.deepEqual(await roomCommand(dir, { name: '거절', args: '' }), { ack: true });
+  await until(() => ais().length === 1 && idleNow(), '답'); assert.deepEqual(ais(), ['답 deny']); assert.deepEqual(loadState(dir).asking, []);
+  assert.throws(() => answerAsk(dir, a.id, true)); assert.equal((await roomCommand(dir, { name: '허락', args: '' })).text, '기다리는 허락 요청이 없습니다.');
+  await releaseIdle(dir);
+});
+
+test('방: 켜 두는 시간이 없으면(터미널에서 바로 부름) 답하고 끝난다', async () => {
+  const { dir, start, ais } = room({ idle: 0 });
+  postToInbox(dir, '하나'); const p = start();
+  assert.equal(await new Promise(r => p.on('close', r)), 0); assert.deepEqual([ais(), lockHolder(dir)], [['답'], null]);
+});

@@ -2,6 +2,7 @@
 // 프롬프트는 -p 인자로만 받는다 (stdin 불가). --mode plan = 파일 수정 불가, accept-edits = 수정 허용(1:1 작업 방).
 import { run } from './_spawn.mjs';
 import { tt } from '../lib/i18n.mjs';
+import { openAgy } from '../lib/agy-live.mjs';
 
 export default {
   name: 'agy', label: 'Antigravity', bin: 'agy',
@@ -21,7 +22,9 @@ export default {
       return 'unknown';
     },
   },
-  perms: ['read', 'edit', 'auto', 'full'], // edit는 파일만 고친다. 명령은 물어볼 수 없어서 거절된다 (2026-12-21 실제로 확인)
+  perms: ['read', 'ask', 'edit', 'auto', 'full'], // edit는 파일만 고치고 명령은 묻는다 (turn으로 한 번씩 부를 때는 물어볼 수 없어서 거절된다)
+  // 1:1 작업에서 켜 둔 채 쓴다 (lib/agy-live.mjs)
+  live(o) { return openAgy({ bin: this.bin, ...o }); },
   async models() {
     const { out } = await run(this.bin, ['models'], { timeoutMs: 60000 });
     return out.split('\n').filter(l => l.includes('\t')).map(l => { const [id, name] = l.split('\t'); return { id: id.trim(), name: name.trim() }; });

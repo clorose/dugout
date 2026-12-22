@@ -31,6 +31,8 @@ const LIST = [
   ['취소', 'slash.cancel'],
   ['작업', 'slash.task', [str('slash.opt.duty', 'slash.taskWhat'), who()]],
   ['중단', 'slash.stop'],
+  ['허락', 'slash.allow', [str('slash.opt.number', 'slash.askNumber')]],
+  ['거절', 'slash.deny', [str('slash.opt.number', 'slash.askNumber')]],
   ['머지', 'slash.merge'],
   ['가져오기', 'slash.take'],
   ['버리기', 'slash.discard'],

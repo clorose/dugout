@@ -164,7 +164,8 @@ duggle --room <ID> "キャッシュ失効はどうする？"
 1つのAIと直接リポジトリを編集します（`新規チャンネル → 1:1 作業` または `duggle "..." --solo`）。
 
 - gitリポジトリでは `task/<room-id>` ワークツリーを分離して作成し（未コミット変更も含む）、**マージ**を押すまで元の作業ツリーを安全に保ちます。
-- 入力欄左下の盾ボタンで権限を選びます: 読み取りのみ、編集を許可（既定）、自動承認、フルアクセス。1ターンずつ実行するため途中で確認する方法がなく、「承認を求める」はありません。OpenCode と GLM は作業フォルダー外への書き込みを止めないので、読み取りのみとフルアクセス（既定）だけ選べます。ターミナルや Orca で開いたセッションは現在の権限を表示します。
+- Claude、Codex、Antigravity は返答後も 10 分間起動したままにします。モデル、思考レベル、権限の変更は起動中の AI に信号で伝えるので、会話には何も残りません。
+- 入力欄左下の盾ボタンで権限を選びます: 読み取りのみ、承認を求める、編集を許可（既定）、自動承認、フルアクセス。AI が許可を求めると、何をしようとしているかがチャンネルに表示され、**許可**か**拒否**を押すまで待ちます（Discord では `!allow`、`!deny`）。OpenCode と GLM は作業フォルダー外への書き込みを止めないので、読み取りのみとフルアクセス（既定）だけ選べます。ターミナルや Orca で開いたセッションは現在の権限を表示します。
 
 ## 会話履歴DB（オプション）
 
@@ -204,7 +205,7 @@ duggle peers                           # 接続状況の確認
 
 起動は `duggle-discord`（ソースからは `pnpm discord`）です。
 
-- `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!merge`, `!take`, `!discard`, `!stop`, `!briefing`, `!notify`, `!help` に対応。
+- `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!merge`, `!take`, `!discard`, `!stop`, `!allow`, `!deny`, `!briefing`, `!notify`, `!help` に対応。
 - すべて `/` スラッシュメニューでも利用できます（日本語Discordでは英語コマンド名＋日本語説明で自動表示されます）。
 - 通知は既定でオフです（`!notify on` でOrcaチャット完了後10分間未確認ならDM通知、DM返信でそのまま応答可能）。`!briefing` DM には `1/ それで進めて 2/ マージして` のように番号付きで返信できます。
 - 隔離参加者（`🔒`）は `sandbox-exec`（macOS）または `bwrap`（Linux/WSL）内で実行され、CLI設定ディレクトリ以外のワークスペース・ホームへのアクセスを遮断します。

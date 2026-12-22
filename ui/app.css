@@ -98,10 +98,13 @@
   .att.ok { border-color:var(--green); } .att.open { border-color:var(--amber); }
   .att .ah { font-weight:800; font-size:14px; margin-bottom:4px; }
   .att.pick { border-color:var(--accent); }
+  .att.ask { border-color:var(--line-2); } .att.ask.open { border-color:var(--amber); background:var(--amber-bg); }
+  .att.ask:not(.open) .ah { font-size:13px; font-weight:600; color:var(--tx-2); }
+  .att.ask > pre { max-height:200px; overflow:auto; } .att.ask .aa { display:flex; gap:8px; margin-top:10px; } .att.ask .err { margin-top:8px; color:var(--red); font-size:13px; }
   .att pre { margin:6px 0 0; font:12.5px/1.56 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; }
   .att summary { margin-top:8px; padding:4px 0; font-size:13px; cursor:pointer; }
-  .att details pre { max-height:420px; overflow:auto; } .att details pre span { display:block; }
-  .att details .add { color:var(--green); background:var(--green-bg); } .att details .del { color:var(--red); background:var(--red-bg); }
+  .att details pre, .att.ask .pt pre { max-height:420px; overflow:auto; } .att :is(details, .pt) pre span { display:block; }
+  .att :is(details, .pt) .add { color:var(--green); background:var(--green-bg); } .att :is(details, .pt) .del { color:var(--red); background:var(--red-bg); }
   .att .tally { margin-top:8px; color:var(--muted); font-size:13px; white-space:pre-line; }
 
   .placeholder { margin:60px auto; color:var(--muted); text-align:center; }

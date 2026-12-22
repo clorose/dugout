@@ -1,0 +1,46 @@
+// 켜 둔 Codex(app-server)와 Antigravity(acp): 권한이 그 CLI의 값으로 바뀌는지, 묻는 것을 누가 정하는지 (lib/codex-live.mjs, lib/agy-live.mjs)
+// 기대값의 근거: README "1:1 작업"의 권한 표, 2026-12-22에 실제 CLI로 확인한 것
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openCodex } from '../lib/codex-live.mjs';
+import { openAgy } from '../lib/agy-live.mjs';
+
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-rpc-'))), bin = join(tmp, 'ai'), LOG = join(tmp, 'log');
+test.after(() => rmSync(tmp, { recursive: true, force: true }));
+// "실행"이 든 말이면 명령을 돌려도 되는지 묻고 결과를 답한다
+writeFileSync(bin, `#!/usr/bin/env node
+require(${JSON.stringify(new URL('_live-cli.cjs', import.meta.url).pathname)})(process.argv.slice(2), async ({ prompt, ask }) => prompt.includes('실행') ? (await ask('Bash', { command: 'rm x' }) ? '했음' : '못 함') : '답',
+  n => require('fs').appendFileSync(${JSON.stringify(LOG)}, JSON.stringify(n) + '\\n'));
+`, { mode: 0o755 });
+const notes = () => readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+const start = () => writeFileSync(LOG, '');
+
+test('Codex: 권한과 모델을 차례마다 넘기고, 기본 모델로 돌아가면 설정의 모델을 넘긴다. 이어 연 스레드의 사용량은 이번 차례 것만 센다', async () => {
+  start();
+  const s = openCodex({ bin, cwd: tmp, sessionId: 'T9', perm: 'read', model: 'gpt-x@high', defaults: () => ({ model: 'gpt-base', effort: 'low' }) }), rows = [];
+  const r = await s.turn('안녕', 5000); assert.deepEqual([r.text, r.sessionId, r.usage], ['답', 'T9', { model: 'gpt-x', input: 900, cached: 0, output: 60, effort: 'high' }]);
+  for (const perm of ['ask', 'edit', 'auto', 'full']) { await s.set({ perm, model: null }); assert.equal((await s.turn('안녕', 5000)).usage.input, 900); }
+  for (const n of notes().filter(n => n.method === 'turn/start')) rows.push([n.model, n.effort, n.approvalPolicy, n.approvalsReviewer, n.sandboxPolicy.type]);
+  assert.deepEqual(rows, [['gpt-x', 'high', 'never', 'user', 'readOnly'], ['gpt-base', 'low', 'on-request', 'user', 'readOnly'], ['gpt-base', 'low', 'on-request', 'user', 'workspaceWrite'], ['gpt-base', 'low', 'on-request', 'auto_review', 'workspaceWrite'], ['gpt-base', 'low', 'never', 'user', 'dangerFullAccess']]);
+  assert.deepEqual(notes().filter(n => /^thread/.test(n.method)).map(n => n.method), ['thread/resume'], '스레드는 하나'); await s.close();
+});
+
+test('Antigravity: 모드와 모델을 신호로 바꾸고, 기본 모델로 돌아가면 처음 모델을 넘긴다', async () => {
+  start();
+  const s = openAgy({ bin, cwd: tmp, perm: 'read', model: 'gemini-x' });
+  assert.equal((await s.turn('안녕', 5000)).usage.model, 'gemini-x');
+  for (const perm of ['ask', 'edit', 'auto', 'full']) await s.set({ perm });
+  await s.set({ model: null }); assert.equal((await s.turn('안녕', 5000)).usage.model, 'gemini-fake');
+  assert.deepEqual(notes().filter(n => n.modeId || n.configId).map(n => n.modeId ?? n.value), ['gemini-x', 'plan', 'default', 'accept-edits', 'auto', 'gemini-fake']);
+  assert.equal(notes().filter(n => n.method === 'session/new').length, 1); await s.close();
+});
+
+for (const [name, open] of [['Codex', openCodex], ['Antigravity', openAgy]]) test(`${name}: 읽기만은 묻지 않고 거절, 전체 액세스는 묻지 않고 허락, 나머지는 사용자가 정한다`, async () => {
+  const asks = []; let yes = true; const s = open({ bin, cwd: tmp, perm: 'read', onAsk: q => { asks.push([q.tool, q.input.command]); setTimeout(() => s.answer(q.id, yes), 500); } });
+  assert.equal((await s.turn('실행', 5000)).text, '못 함'); await s.set({ perm: 'full' }); assert.equal((await s.turn('실행', 5000)).text, '했음'); assert.deepEqual(asks, []);
+  await s.set({ perm: 'edit' }); assert.equal((await s.turn('실행', 300)).text, '했음', '기다리는 시간은 세지 않는다'); yes = false; assert.equal((await s.turn('실행', 5000)).text, '못 함');
+  assert.deepEqual(asks, [['Bash', 'rm x'], ['Bash', 'rm x']]); await s.close(); assert.equal(s.alive, false); await assert.rejects(s.turn('또', 1000));
+});

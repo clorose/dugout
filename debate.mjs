@@ -37,6 +37,9 @@ import {
   applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, makeMember, relabel, takeTask, docTarget,
 } from './lib/room.mjs';
 import { tt } from './lib/i18n.mjs';
+import { permOf } from './lib/perm.mjs';
+import { withEffort } from './lib/effort.mjs';
+import { ensureRunner } from './lib/runner.mjs';
 import { initRoots } from './lib/folders.mjs';
 
 initRoots();
@@ -206,8 +209,8 @@ const add = entry => appendHistory(dir, history, entry, { echo });
 const save = () => saveState(dir, state);
 
 let aborted = false;
-process.on('SIGINT', () => { aborted = true; run.current?.kill('SIGTERM'); });
-process.on('SIGTERM', () => { aborted = true; run.current?.kill('SIGTERM'); });
+process.on('SIGINT', () => { aborted = true; run.current?.kill('SIGTERM'); live?.s.kill(); });
+process.on('SIGTERM', () => { aborted = true; run.current?.kill('SIGTERM'); live?.s.kill(); });
 
 // ---------- 제안/투표 (state에 저장돼 방이 이어져도 유지) ----------
 // 토론의 첫 제안은 "제안", 그다음부터는 앞 제안을 고친 것으로 보고 "수정안 N"
@@ -307,7 +310,11 @@ async function buildPrompt(me, others) {
     // 토론 세션을 이어받아 처음 말하는 경우: 토론 규칙 대신 1:1 작업 규칙을 알린다
     if (me.sessionId && !history.some(e => e.kind === 'ai' && e.id === me.id))
       return `[진행 요청] 토론은 끝났습니다. 지금부터는 토론이 아니라 1:1 작업입니다. 찬반이나 JSON 블록은 붙이지 마세요.\n\n${soloBriefing(me)}\n\n${history.map(fmtEntry).join('\n\n')}`;
-    if (me.sessionId) return history.slice(history.findLastIndex(e => e.kind === 'ai' && e.id === me.id) + 1).map(fmtEntry).join('\n\n');
+    if (me.sessionId) {
+      // 지난 답을 하는 도중에 바뀐 권한은 그 답보다 앞에 적혀 있어서 따로 알린다
+      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id), from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
+      return [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n');
+    }
     return `${soloBriefing(me)}\n\n지금까지의 대화:\n\n${history.map(fmtEntry).join('\n\n')}`;
   }
   let prompt;
@@ -342,6 +349,63 @@ const where = me => {
   if (ws()) return isolation(key, ws().src, cliOf(me));
   return isolation(key, state.cwd, cliOf(me));
 };
+// ---------- 켜 둔 AI (1:1 작업) ----------
+// 어댑터가 live를 주면 차례마다 새로 띄우지 않고 켜 둔 채 말을 넣는다. 다음 말을 기다리는 동안에도 LIVE_IDLE까지 켜 두고,
+// 모델·노력 수준·권한은 켜 둔 AI에 신호로 바꾼다 (답하는 중이어도 바로). AI가 허락을 물으면 방 기록에 남기고 사용자의 답을 기다린다
+const LIVE_IDLE = Number(process.env.DUGGLE_LIVE_IDLE) || 0; // 웹·Discord가 띄우면 10분 (lib/runner.mjs). 터미널에서 바로 부르면 답하고 끝난다
+let live = null; // { s: 켜 둔 AI, member, model, perm: 그 AI에 적용된 것, setting: 바꾸는 중인가 }
+let lastActive = Date.now();
+if (state.asking) state.asking = []; // 지난 프로세스가 물어 놓고 끝난 것
+async function liveFor(me) {
+  if (!solo || !me.adapter.live) return null;
+  if (live?.member === me && live.s.alive) return live.s;
+  await closeLive();
+  const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
+  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r) });
+  live = { s, member: me, model: me.model ?? null, perm };
+  return s;
+}
+async function closeLive() { const l = live; live = null; await l?.s.close(); }
+// 참가자의 모델·권한이 켜 둔 AI와 다르면 신호를 보낸다. AI가 받아 주지 않으면 바꾸기 전 값으로 되돌리고 알린다
+async function syncLive() {
+  const l = live; if (!l?.s.alive || l.setting) return;
+  const m = l.member, perm = permOf(m.adapter, m.perm), want = { ...((m.model ?? null) !== l.model && { model: m.model ?? null }), ...(perm !== l.perm && { perm }) };
+  if (!Object.keys(want).length) return;
+  l.setting = true;
+  try { await l.s.set(want); Object.assign(l, want); }
+  catch (e) {
+    if (l !== live || !l.s.alive) return; // 꺼졌으면 다음 차례에 새로 띄우며 적용된다
+    l.model = m.model = withEffort(l.s.now.model, l.s.now.effort) || null; l.perm = m.perm = l.s.now.perm;
+    add({ kind: 'system', event: 'live-fail', text: tt('sys.liveSetFailed', { name: m.label, msg: e.message.slice(0, 200) }) }); save();
+  } finally { l.setting = false; }
+}
+// 시키지 않았는데 스스로 한 말 (뒤에서 돌리던 명령이 끝났을 때 등)
+function spoke(me, { text, usage }) {
+  lastActive = Date.now(); state.turn++;
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text, took: 0, usage }); save();
+}
+// 허락 요청: 방 기록에 남기고 state.asking에 둔다. 사용자가 답하면 control의 answer로 온다
+const TOOL_WORD = { Bash: 'ask.run', Edit: 'ask.edit', Write: 'ask.edit', NotebookEdit: 'ask.edit', WebFetch: 'ask.web', WebSearch: 'ask.web', Permission: 'ask.more' };
+const short = t => [state.cwd, `/private${state.cwd}`].reduce((s, d) => s.replaceAll(`${d}/`, ''), t); // 작업 폴더 안의 경로는 짧게
+const cut = (t, n) => t.length > n ? `${t.slice(0, n)}\n${tt('ask.cut', { n: t.length - n })}` : t; // 보이지 않는 뒷부분이 있으면 알린다 (모르고 허락하지 않게)
+const askWhat = ({ diff, ...i } = {}) => cut(short(String(i.command ?? i.file_path ?? i.notebook_path ?? i.url ?? i.query ?? i.pattern ?? i.path ?? (Object.keys(i).length ? JSON.stringify(i) : ''))), 4000);
+const marked = (t, m) => String(t ?? '').replace(/\n$/, '').split('\n').map(l => m + l).join('\n');
+const askDiff = (i = {}) => cut(i.diff ? i.diff : i.new_string != null ? `${marked(i.old_string, '-')}\n${marked(i.new_string, '+')}` : i.content != null ? marked(i.content, '+') : i.new_source != null ? marked(i.new_source, '+') : '', 20000);
+function asked(me, q) {
+  const what = askWhat(q.input), diff = askDiff(q.input), tool = TOOL_WORD[q.tool] ? tt(TOOL_WORD[q.tool]) : q.tool;
+  (state.asking ??= []).push({ id: q.id, who: me.id, tool, what });
+  add({ kind: 'system', event: 'ask', who: me.id, ask: q.id, tool, what, ...(diff && { patch: diff }), ping: true, text: tt('sys.ask', { name: me.label, tool }) });
+  save();
+}
+function noAsk(id) { if (state.asking?.some(x => x.id === id)) { state.asking = state.asking.filter(x => x.id !== id); save(); } }
+function answered(ev) {
+  const a = state.asking?.find(x => x.id === ev.ask); if (!a) return;
+  noAsk(a.id);
+  if (!live?.s.answer(ev.ask, ev.allow)) return;
+  add({ kind: 'system', event: 'answer', who: ev.member.id, ask: ev.ask, allow: ev.allow, text: tt(ev.allow ? 'sys.askAllowed' : 'sys.askDenied', { tool: a.tool }) });
+  save();
+}
+
 // 실패하면 기다렸다 다시 부르고, 그래도 안 되면 세션을 버리고 새로 시작한다
 // (CLI가 오래된 세션을 정리하면 이어가기가 계속 실패해서 방이 고장 난다). 시간 초과는 이미 오래 기다렸으니 다시 부르지 않는다.
 const RETRY_WAIT = [10, 30]; // 초
@@ -353,11 +417,18 @@ async function speak(me, others, again = null) {
     if (aborted) throw new Error(tt('end.aborted'));
     state.speaking = me.id; save();
     try {
+      const s = await liveFor(me);
+      if (s) {
+        // 답하는 동안에도 모델·권한 바꾸기와 허락 요청의 답을 받는다
+        const tick = setInterval(() => { control(null, ['model', 'perm', 'answer']); syncLive(); }, 500);
+        try { const res = await s.turn(prompt, state.timeout * 1000); delete me.fork; return res; } finally { clearInterval(tick); lastActive = Date.now(); }
+      }
       // fork = 토론 방에서 넘겨받은 세션. 첫 차례에 갈라서 원래 방의 세션은 그대로 둔다
       const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, write: solo ? me.perm !== 'read' : !!ws() && !me.isolated, ...(solo && me.perm && { perm: me.perm }), fork: me.fork, ...where(me) });
       delete me.fork;
       return res;
     } catch (e) {
+      if (live?.member === me) await closeLive(); // 다시 부를 때는 새로 띄운다
       if (aborted || e.timeout) throw e;
       if (attempt < RETRY_WAIT.length) {
         add({ kind: 'system', event: 'retry', text: tt('sys.retry', { name: me.label, sec: RETRY_WAIT[attempt], msg: e.message.slice(0, 200) }) });
@@ -454,9 +525,10 @@ function chairConclude(r) {
 
 // ---------- 루프 ----------
 // 받은 메시지마다 토론 하나: 합의하거나 최대 라운드에 닿을 때까지 이어가고 대기 상태로 돌아간다.
-function control(onLeave) {
+function control(onLeave, only) {
   const before = history.length;
-  for (const ev of applyControl(dir, state, history, { echo })) {
+  for (const ev of applyControl(dir, state, history, { echo, only })) {
+    if (ev.op === 'answer') { answered(ev); continue; }
     if (ev.op !== 'leave') ev.member.adapter = getAdapter(ev.member.cli);
     if (ev.op === 'swap') continue; // 1:1 작업에는 찬반이 없다
     else { delete state.votes[ev.member.id]; onLeave?.(ev.index); }
@@ -468,11 +540,10 @@ function control(onLeave) {
 // 1:1 작업: 쌓인 사용자 메시지에 한 번 답한다. 그사이 온 메시지는 다음 차례에 받는다
 async function soloTurn() {
   const me = members[0];
-  state.turn++;
-  const t0 = Date.now();
+  const turn = ++state.turn, t0 = Date.now();
   const res = await speak(me, []);
   me.sessionId = res.sessionId;
-  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text: res.text?.trim() || tt('sys.emptyReply'), took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn, text: res.text?.trim() || tt('sys.emptyReply'), took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
   state.speaking = null; save();
   if (state.worktree) reportChanges();
 }
@@ -574,13 +645,19 @@ state.pid = process.pid;
 try {
   rounds: while (!aborted) {
     control();
+    if (live && live.member !== members[0]) await closeLive(); // 다른 AI로 바뀌었다
+    if (solo && hasInbox(dir)) { state.status = 'running'; save(); } // 말을 꺼내기 전에 일하는 중으로 (lib/room.mjs isBusy)
+    await syncLive();
     const msgs = drainInbox(dir);
     if (!msgs.length) {
       // 사용자 메시지를 다 처리했으면 쌓인 작업 (결론 정리)
       const task = takeTask(dir);
       if (task?.op === 'doc' && !solo) { await writeDoc(task); continue; }
+      // 켜 둔 AI가 있으면 다음 말을 기다린다
+      if (live?.s.alive && Date.now() - lastActive < LIVE_IDLE) { if (state.status !== 'idle') { state.status = 'idle'; save(); } await sleep(500); continue; }
       break;
     }
+    lastActive = Date.now();
     for (const t of msgs) add({ kind: 'user', text: t });
     if (solo) {
       state.status = 'running'; save();
@@ -685,8 +762,10 @@ try {
   add({ kind: 'end', status: 'error', text: tt('end.error', { msg: e.message }) });
   process.exitCode = 1;
 } finally {
+  await closeLive();
   state.status = 'idle'; state.speaking = null; state.pid = null; save();
   releaseLock(dir);
+  if (LIVE_IDLE && !aborted && hasInbox(dir)) ensureRunner(dir); // 켜 둔 AI를 끄는 사이에 온 말
   if (ws() && wsPicked(ws()).length) {
     const self = `node ${process.argv[1]} --room ${dir.split('/').pop()}`;
     console.log(tt('cli.takeHint', { files: wsPicked(ws()).map(fileMark).join(', '), path: ws().path, base: ws().base, self }));

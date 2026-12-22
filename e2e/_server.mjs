@@ -7,7 +7,7 @@
 //   - 서버를 띄우기 전에 같은 환경에서 `command -v`로 다섯 이름이 모두 가짜로 풀리는지 확인하고, 아니면 띄우지 않는다.
 //   - 끌 때는 우리가 띄운 pid(서버, 더미 프로세스, 방의 토론 프로세스)만 끈다.
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, readdirSync, realpathSync, appendFileSync, chmodSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, readdirSync, realpathSync, appendFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { createServer } from 'node:net';
@@ -66,13 +66,19 @@ const arg = k => { const i = args.indexOf(k); return i < 0 ? null : args[i + 1];
     else { console.log(on ? 'Logged in' : 'Not logged in'); process.exit(on ? 0 : 1); }
     return;
   }
-  const prompt = await stdin(), n = count() + 1;
-  const rule = read('rules.json', []).find(r => (r.tool || tool) === tool && (!r.match || prompt.includes(r.match)) && (!r.nth || r.nth === n)) || {};
-  log({ op: 'turn', n, prompt });
-  if (rule.hold) for (let i = 0; i < 600 && fs.existsSync(path.join(base, 'fake', rule.hold)); i++) await sleep(50);
-  if (rule.fail) { console.error(rule.fail); process.exit(1); }
-  if (rule.write) fs.writeFileSync(path.join(process.cwd(), rule.write.file), rule.write.text); // 작업 폴더의 파일을 고친 것처럼
-  const reply = rule.reply != null ? rule.reply : '가짜 ' + tool + '의 ' + n + '번째 답입니다.';
+  // 규칙에 맞는 답을 낸다. ask = { tool, input }이면 그 도구를 써도 되는지 묻고(켜 둔 AI만), 거절하면 reply 대신 denied로 답한다
+  const turn = async ({ prompt, ask }) => {
+    const n = count() + 1;
+    const rule = read('rules.json', []).find(r => (r.tool || tool) === tool && (!r.match || prompt.includes(r.match)) && (!r.nth || r.nth === n)) || {};
+    log({ op: 'turn', n, prompt, pid: process.pid });
+    const no = rule.ask && ask && !(await ask(rule.ask.tool, rule.ask.input));
+    if (rule.hold) for (let i = 0; i < 600 && fs.existsSync(path.join(base, 'fake', rule.hold)); i++) await sleep(50);
+    if (rule.fail) throw rule.fail;
+    if (rule.write) fs.writeFileSync(path.join(process.cwd(), rule.write.file), rule.write.text); // 작업 폴더의 파일을 고친 것처럼
+    return no ? rule.denied || '거절됨' : rule.reply != null ? rule.reply : '가짜 ' + tool + '의 ' + n + '번째 답입니다.';
+  };
+  if (require('./_live-cli.cjs')(args, turn, request => log({ op: 'control', request, pid: process.pid }))) return;
+  let reply; try { reply = await turn({ prompt: await stdin() }); } catch (e) { console.error(String(e)); process.exit(1); }
   if (tool === 'claude') console.log(JSON.stringify({ result: reply, session_id: 'fake-claude-session', usage: { input_tokens: 1200, output_tokens: 80 } }));
   else if (tool === 'codex') {
     const out = arg('-o'); if (out) fs.writeFileSync(out, reply);
@@ -106,6 +112,7 @@ export async function launch({ projects = [], gitProjects = [], sessions = false
   for (const d of Object.values(dir)) mkdirSync(d, { recursive: true });
   const work = join(dir.home, 'work'); mkdirSync(work);
   writeFileSync(join(dir.bin, 'fake.js'), FAKE_JS);
+  copyFileSync(new URL('../test/_live-cli.cjs', import.meta.url), join(dir.bin, '_live-cli.cjs'));
   for (const t of FAKE_TOOLS) { const f = join(dir.bin, t); writeFileSync(f, `#!/bin/sh\nexec "${process.execPath}" "${join(dir.bin, 'fake.js')}" ${t} "$@"\n`); chmodSync(f, 0o755); }
 
   const env = {

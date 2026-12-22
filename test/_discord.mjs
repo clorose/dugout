@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync, renameSync, readFileSync, existsSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync, renameSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,7 +18,7 @@ export const readJson = f => { try { return JSON.parse(readFileSync(f, 'utf8'));
 export function botEnv({ root, home, bin, d, ...more }) {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^(DUGGLE|DUGOUT|AI_DEBATE)_/.test(k) || k === 'DISCORD_API') delete env[k];
-  return { ...env, HOME: home, PATH: `${bin}:/usr/bin:/bin`, DUGGLE_ROOT: root, DUGOUT_ROOT: root, ...(d && { DISCORD_API: d.url }), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', ...more };
+  return { ...env, HOME: home, PATH: `${bin}:/usr/bin:/bin`, DUGGLE_ROOT: root, DUGOUT_ROOT: root, ...(d && { DISCORD_API: d.url }), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGGLE_LIVE_IDLE: '0', ...more }; // 1:1 작업의 AI를 답한 뒤에 바로 끈다 (남는 프로세스가 없게)
 }
 
 // ---------- 가짜 Discord ----------
@@ -112,7 +112,9 @@ export function fakeDiscord() {
 // CALLS가 있으면 불릴 때마다 한 줄 적는다 (AI를 부르지 않았는지 볼 때)
 export const FAKE_CLI = `#!${process.execPath}
 const { readFileSync, writeFileSync, appendFileSync } = require('fs');
-const p = readFileSync(0, 'utf8'), name = process.argv[1].split('/').pop(), first = p.includes('아직 제안이 없습니다');
+const name = process.argv[1].split('/').pop();
+function answer(p) {
+const first = p.includes('아직 제안이 없습니다');
 let secret; try { readFileSync(process.env.SECRET, 'utf8'); secret = '읽음'; } catch { secret = '막힘'; }
 const note = '\\n비밀 파일 ' + secret + (p.includes('격리돼 있어') ? ' · 격리 안내 받음' : '') + (p.includes('diff\\n') && p.includes('claude-made.txt') ? ' · diff 받음' : '');
 // 작업 모드면 파일을 하나 만든다. 리뷰할 때 diff를 받았으면 알린다
@@ -123,7 +125,11 @@ const chair = p.includes('[진행 요청] 다음 진행') || p.includes('반드�
 const brief = p.includes('돌아온 사용자가 빨리'), plan = p.includes('[역할 정하기]');
 if (process.env.CALLS) try { appendFileSync(process.env.CALLS, JSON.stringify({ name, brief, plan, chair, work }) + '\\n'); } catch {}
 const reply = plan ? JSON.stringify({ roles: [{ name: '방어', duty: '계획을 지킨다' }, { name: '공격', duty: p.includes('비용도') ? '환불과 비용을 본다' : '환불을 본다' }] }) : brief ? JSON.stringify({ items: [{ n: 1, line: '정리된 한 줄', ask: true, draft: '초안이야' }], todos: [{ n: 1, line: '할 일 한 줄' }] }) : chair ? '\\\`\\\`\\\`json\\n' + JSON.stringify({ end: true, conclusion: '결론 문안', worker: null }) + '\\n\\\`\\\`\\\`' : work ? name + ' 작업함' + note : (first ? name + ' 의견 @everyone' : name + ' 동의') + note + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
-setTimeout(() => {
+return reply;
+}
+const slow = p => p.includes('느리게') ? 8000 : 100;
+// 1:1 작업은 켜 둔 채 말을 받는다
+if (!require('./_live-cli.cjs')(process.argv.slice(2), async ({ prompt }) => { const r = answer(prompt); await new Promise(ok => setTimeout(ok, slow(prompt))); return r; })) { const p = readFileSync(0, 'utf8'), reply = answer(p); setTimeout(() => {
   if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's', usage: {} }));
   else {
     const i = process.argv.indexOf('-o'); if (i > 0) writeFileSync(process.argv[i + 1], reply);
@@ -131,7 +137,7 @@ setTimeout(() => {
     console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: reply } }));
     console.log(JSON.stringify({ type: 'turn.completed', usage: {} }));
   }
-}, p.includes('느리게') ? 8000 : 100);
+}, slow(p)); }
 `;
 // 이 테스트들이 부르면 안 되는 CLI: 불리면 표시를 남기고 실패한다
 const FORBIDDEN_CLI = `#!${process.execPath}
@@ -142,6 +148,7 @@ process.exit(1);
 export function fakeClis(bin) {
   mkdirSync(bin, { recursive: true });
   for (const n of ['claude', 'codex']) writeFileSync(join(bin, n), FAKE_CLI, { mode: 0o755 });
+  copyFileSync(new URL('_live-cli.cjs', import.meta.url), join(bin, '_live-cli.cjs'));
   for (const n of ['agy', 'opencode']) writeFileSync(join(bin, n), FORBIDDEN_CLI, { mode: 0o755 });
 }
 
