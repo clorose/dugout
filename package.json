@@ -72,6 +72,7 @@
     "lib/open-ui.mjs",
     "lib/models.mjs",
     "lib/orca.mjs",
+    "lib/orca-chat.mjs",
     "lib/peer-cli.mjs",
     "lib/peer-server.mjs",
     "lib/peers.mjs",
