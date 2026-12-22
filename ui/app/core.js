@@ -111,24 +111,47 @@ function dayLabel(ts) {
 
 // 붙인 그림 "[이미지/Image/画像/图片: …/uploads/이름]"을 작은 그림으로 보여 준다 (lib/uploads.mjs). 누르면 크게 연다
 const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g, (_, n) => `<a class="upimg" href="${apiUrl(`/api/upload/${n}`)}" target="_blank" rel="noopener"><img src="${apiUrl(`/api/upload/${n}`)}" alt="${esc(tr('chat.pastedImage'))}" loading="lazy"></a>`);
+// 답을 화면에 그린다: 표, 링크, 목록(들여쓰기), 인용, 구분선, 제목, 굵게, 코드. 먼저 esc하므로 답에 든 태그는 글자로만 보인다.
+// 링크는 http(s)만 건다. 주소 뒤에 바로 붙은 한글은 주소로 보지 않는다
 function md(s) {
-  s = esc(s);
-  const pres = [];
+  s = esc(String(s ?? '').replace(/[\u0000\u0001]/g, ''));
+  const pres = [], keep = [], hold = h => `\u0001${keep.push(h) - 1}\u0001`;
   s = s.replace(/```[\w-]*\n([\s\S]*?)```/g, (_, c) => `\u0000${pres.push(c) - 1}\u0000`);
-  const inline = t => t.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  const out = []; let para = [], list = null, m;
+  const link = (u, t) => hold(`<a href="${u}" target="_blank" rel="noopener noreferrer">`) + t + hold('</a>');
+  const inline = t => t.replace(/`([^`\n]+)`/g, (_, c) => hold(`<code>${c}</code>`))
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)/g, (_, w, u) => link(u, w.replace(/https?:\/\//g, hold)))
+    .replace(/https?:\/\/(?:&amp;|[\w\-.~:/?#@!$'+,=%])+/g, u => { const end = u.match(/[.,:!?']+$/)?.[0] ?? '', url = u.slice(0, u.length - end.length); return link(url, hold(url)) + end; })
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\u0001(\d+)\u0001/g, (_, i) => keep[i]);
+  const out = []; let para = [], list = null, quote = [], m;
   const flushP = () => { if (para.length) out.push(`<p>${para.map(inline).join('<br>')}</p>`); para = []; };
-  const flushL = () => { if (list) out.push(`<${list.tag}>${list.items.map(i => `<li${i.v ? ` value="${i.v}"` : ''}>${inline(i.t)}</li>`).join('')}</${list.tag}>`); list = null; };
-  const item = (tag, t, v) => { flushP(); if (list?.tag !== tag) { flushL(); list = { tag, items: [] }; } list.items.push({ t, v }); };
-  for (const line of s.split('\n')) {
-    if (/^\u0000\d+\u0000$/.test(line.trim())) { flushP(); flushL(); out.push(line.trim()); }
-    else if (!line.trim()) { flushP(); flushL(); }
-    else if ((m = line.match(/^#{1,4} (.*)/))) { flushP(); flushL(); out.push(`<h4>${inline(m[1])}</h4>`); }
-    else if ((m = line.match(/^\s*[-*] (.*)/))) item('ul', m[1]);
-    else if ((m = line.match(/^\s*(\d+)\. (.*)/))) item('ol', m[2], m[1]);
-    else { flushL(); para.push(line); }
+  const flushL = () => { if (list) out.push(`<${list.tag}>${list.items.map(i => `<li${i.v ? ` value="${i.v}"` : ''}${i.d ? ` class="in${i.d}"` : ''}>${inline(i.t)}</li>`).join('')}</${list.tag}>`); list = null; };
+  const flushQ = () => { if (quote.length) out.push(`<blockquote>${quote.map(inline).join('<br>')}</blockquote>`); quote = []; };
+  const flush = () => { flushP(); flushL(); flushQ(); };
+  const item = (tag, pad, t, v) => { flushP(); flushQ(); if (list?.tag !== tag) { flushL(); list = { tag, items: [] }; } list.items.push({ t, v, d: Math.min(3, Math.floor(pad.replace(/\t/g, '    ').length / 2)) }); };
+  // 표: 머리 줄 바로 아래에 |---|:--:| 줄이 와야 표다. 칸 안의 \|는 글자다
+  const cells = l => l.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
+  const isRule = l => /\|/.test(l ?? '') && cells(l).every(c => /^:?-+:?$/.test(c));
+  const lines = s.split('\n');
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n];
+    if (/^\u0000\d+\u0000$/.test(line.trim())) { flush(); out.push(line.trim()); }
+    else if (!line.trim()) flush();
+    else if (line.includes('|') && isRule(lines[n + 1]) && cells(line).length === cells(lines[n + 1]).length) {
+      flush();
+      const head = cells(line), side = cells(lines[++n]).map(c => c.endsWith(':') ? (c.startsWith(':') ? ' class="c"' : ' class="r"') : ''), rows = [];
+      while (lines[n + 1]?.includes('|')) rows.push(cells(lines[++n]));
+      const row = (l, tag) => `<tr>${head.map((_, i) => `<${tag}${side[i]}>${inline(l[i] ?? '')}</${tag}>`).join('')}</tr>`;
+      out.push(`<div class="tw"><table><thead>${row(head, 'th')}</thead><tbody>${rows.map(l => row(l, 'td')).join('')}</tbody></table></div>`);
+    }
+    else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); out.push('<hr>'); }
+    else if ((m = line.match(/^#{1,6} (.*)/))) { flush(); out.push(`<h4>${inline(m[1])}</h4>`); }
+    else if ((m = line.match(/^\s*&gt; ?(.*)/))) { flushP(); flushL(); quote.push(m[1]); }
+    else if ((m = line.match(/^(\s*)[-*] (.*)/))) item('ul', m[1], m[2]);
+    else if ((m = line.match(/^(\s*)(\d+)\. (.*)/))) item('ol', m[1], m[3], m[2]);
+    else { flushL(); flushQ(); para.push(line); }
   }
-  flushP(); flushL();
+  flush();
   return withImgs(out.join('')).replace(/\u0000(\d+)\u0000/g, (_, i) => `<pre>${pres[i]}</pre>`);
 }
 // 본문 아래에 제안 문안을 인용 블록으로 붙인다 (제안과 찬반은 발언 끝 JSON 블록에서 따로 저장된다)
@@ -146,13 +169,14 @@ const tok = n => n >= 10000 ? new Intl.NumberFormat(I18N.locale || 'ko', { notat
 const sumUsage = entries => entries.reduce((a, e) => e.usage ? { input: a.input + e.usage.input, cached: a.cached + e.usage.cached, output: a.output + e.usage.output } : a, { input: 0, cached: 0, output: 0 });
 const usageText = u => tr('tok.usage', { in: tok(u.input), cache: u.cached ? tr('tok.cache', { n: tok(u.cached) }) : '', out: tok(u.output) });
 
+// 답장·복사 버튼과 토큰 수(title)는 글을 가리지 않게 말 아래 줄에 둔다
 function msg({ id, label, role, model, ts, html, vote, cont, me, title, before = '' }) {
-  const acts = `<span class="macts"><button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button><button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button></span>`;
+  const acts = `<span class="macts"><button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button><button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${title ? `<small>${title}</small>` : ''}</span>`;
   return cont
-    ? `<div class="m cont ${me ? 'me' : ''}">${acts}<div class="gut">${ts ? hm(ts) : ''}</div><div class="body">${before}<div class="text"${title ? ` title="${title}"` : ''}>${html}</div>${chip(vote)}</div></div>`
-    : `<div class="m ${me ? 'me' : ''}">${acts}<div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${av(id, label)}</div><div class="body">
+    ? `<div class="m cont ${me ? 'me' : ''}"><div class="gut">${ts ? hm(ts) : ''}</div><div class="body">${before}<div class="text">${html}</div>${chip(vote)}${acts}</div></div>`
+    : `<div class="m ${me ? 'me' : ''}"><div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${av(id, label)}</div><div class="body">
         <div class="head"><span class="name"${me ? '' : ` data-who="${esc(id)}"`}>${esc(label)}</span>${role ? `<span class="role" title="${esc(roleText(role))}">${esc(dutyName(role.name) || role.duty)}</span>` : ''}${model ? `<span class="model">${esc(model)}</span>` : ''}${ts ? `<span class="time">${hm(ts)}</span>` : ''}</div>
-        ${before}<div class="text"${title ? ` title="${title}"` : ''}>${html}</div>${chip(vote)}</div></div>`;
+        ${before}<div class="text">${html}</div>${chip(vote)}${acts}</div></div>`;
 }
 
 const sys = (text, cls = '') => `<div class="sys ${cls}"><span>${esc(text)}</span></div>`;

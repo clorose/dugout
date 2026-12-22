@@ -57,7 +57,7 @@ test('스크립트·태그가 든 제목과 답은 글자로만 보이고 실행
   await expect(answer).toContainText('<img src=x onerror="window.__xss=3"> 그림 태그');
   await expect(page.locator('#log .m.me')).toContainText('<img src=x onerror="window.__xss=8"> 내 글');
   await expect(page.locator('#title')).toContainText('<img src=x onerror="window.__xss=1">제목');
-  // md가 만드는 것은 굵게·코드·목록뿐이다. 링크는 만들지 않는다
+  // 링크는 http(s) 주소만 만든다. javascript: 주소는 글자로 남는다
   await expect(answer.locator('strong')).toHaveText('굵은 글');
   await expect(answer.locator('code')).toHaveText('코드<b>');
   await expect(answer.locator('pre')).toContainText('<svg onload="window.__xss=6"></svg>');
@@ -66,6 +66,26 @@ test('스크립트·태그가 든 제목과 답은 글자로만 보이고 실행
   await answer.locator('p').last().hover(); // onmouseover가 살아 있었다면 여기서 돈다
   expect(await planted()).toEqual({ xss: null, bad: 0 });
   expect(dialogs).toEqual([]);
+});
+
+test('답의 표·링크·인용·들여쓴 목록이 그려지고, 표 칸과 링크로도 스크립트가 들어가지 않는다', async ({ page }) => {
+  await gotoApp(page, app);
+  const r = await page.evaluate(() => {
+    const box = document.createElement('div'); box.className = 'text'; document.body.append(box);
+    const draw = s => { box.innerHTML = md(s); return box; }, texts = q => [...box.querySelectorAll(q)].map(e => e.textContent), out = {};
+    draw('앞글\n| 어디서 | 되나 | 수 |\n|---|:-:|--:|\n| **채널** | `a \\| b` | 1 |\n| <img src=x onerror="window.__xss=20"> | 됩니다 |\n\n뒷글');
+    out.table = { th: texts('th'), td: texts('td'), p: texts('p'), right: box.querySelectorAll('.r').length, bold: texts('td strong'), code: texts('td code'), img: box.querySelectorAll('img').length };
+    draw('a | b\n그냥 글'); out.notTable = [box.querySelectorAll('table').length, texts('p')];
+    draw('[문서](https://a.test/x_(1)?a=1&b=2) http://localhost:4747로 여세요. **https://b.test/z.** `https://c.test` [나쁨](javascript:window.__xss=21) [깨기](https://d.test/"onmouseover="window.__xss=22)');
+    out.links = [...box.querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href'), a.target]); out.attrs = [...box.querySelectorAll('a')].flatMap(a => a.getAttributeNames()).filter(n => !['href', 'target', 'rel'].includes(n)); out.linkText = box.textContent;
+    draw('> 인용 1\n> 인용 2\n\n---\n\n- 하나\n  - 둘\n    - 셋'); out.etc = { q: texts('blockquote').length, hr: box.querySelectorAll('hr').length, li: [...box.querySelectorAll('li')].map(l => l.className) };
+    box.remove(); out.xss = window.__xss ?? null; return out;
+  });
+  expect(r.table).toEqual({ th: ['어디서', '되나', '수'], td: ['채널', 'a | b', '1', '<img src=x onerror="window.__xss=20">', '됩니다', ''], p: ['앞글', '뒷글'], right: 3, bold: ['채널'], code: ['a | b'], img: 0 });
+  expect(r.notTable).toEqual([0, ['a | b그냥 글']]);
+  expect(r.links.slice(0, 3)).toEqual([['문서', 'https://a.test/x_(1)?a=1&b=2', '_blank'], ['http://localhost:4747', 'http://localhost:4747', '_blank'], ['https://b.test/z', 'https://b.test/z', '_blank']]);
+  expect(r.attrs).toEqual([]); expect(r.linkText).toContain('[나쁨](javascript:window.__xss=21)');
+  expect(r.etc).toEqual({ q: 1, hr: 1, li: ['', 'in1', 'in2'] }); expect(r.xss).toBe(null);
 });
 
 test('5초 갱신: 쓰던 글이 지워지지 않는다 (대화 입력칸에 새 답이 와도, 목록 검색칸, 허들 지시칸)', async ({ page }) => {
@@ -137,9 +157,7 @@ for (const [name, press, done] of [
     await gotoApp(page, app);
     await openProject(page, 'alpha-web');
     const target = press(page);
-    await target.evaluate(el => el.scrollIntoView({ block: 'center' }));
-    const b = await target.boundingBox();
-    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await target.hover(); // 누르기 전에 목록이 한 번 더 그려질 수 있어서, 자리를 재지 않고 줄이 멈출 때까지 기다리는 hover를 쓴다
     await page.mouse.down();
     await refreshNow(page);
     await page.mouse.up();
