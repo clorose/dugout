@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 앱의 Info.plist에 더하는 것. 이 기기의 http://localhost(duggle 서버)를 창에 띄울 수 있게 한다. 다른 http 주소는 여전히 막힌다 -->
+<plist version="1.0"><dict>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict></plist>

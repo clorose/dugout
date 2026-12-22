@@ -1,0 +1,18 @@
+[package]
+name = "duggle"
+version = "0.0.0" # 실제 버전은 ../../package.json에서 읽는다 (tauri.conf.json의 version)
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+serde_json = "1"
+
+[profile.release]
+strip = true
+lto = "thin"

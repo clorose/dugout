@@ -51,6 +51,7 @@
     "lib/codex-sessions.mjs",
     "lib/commander.mjs",
     "lib/dashboard.mjs",
+    "lib/desktop.mjs",
     "lib/dispatch.mjs",
     "lib/agy-live.mjs",
     "lib/claude-live.mjs",
@@ -90,6 +91,7 @@
     "lib/servers.mjs",
     "lib/sessions.mjs",
     "lib/setup.mjs",
+    "lib/shell-env.mjs",
     "lib/tags.mjs",
     "lib/tmux.mjs",
     "lib/transcript.mjs",
@@ -151,6 +153,7 @@
   "scripts": {
     "discord": "node --watch discord/bot.mjs",
     "discord:setup": "node discord/bot.mjs --setup",
+    "app:build": "node desktop/build.mjs",
     "test": "node --test test/*.test.mjs",
     "test:e2e": "playwright test"
   },
@@ -175,6 +178,7 @@
     "node-pty": "1.2.0-beta.19"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1"
+    "@playwright/test": "^1.66.1",
+    "@tauri-apps/cli": "^2.13.1"
   }
 }

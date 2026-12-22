@@ -58,7 +58,7 @@ async function addImages(ta, files) {
     const r = await api('/api/upload', { method: 'POST', headers: { 'content-type': f.type }, body: f }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
     const tag = r.path ? `[${tr('chat.imageTag')}: ${r.path}]` : '';
     ta.value = ta.value.replace(mark + ' ', tag ? `${tag} ` : '').replace(mark, tag); ta.dispatchEvent(new Event('input'));
-    if (r.error) alert(r.error);
+    if (r.error) popup(r.error);
   }
 }
 const imagesOf = l => [...(l ?? [])].filter(f => f.type?.startsWith('image/'));
@@ -106,7 +106,7 @@ function showProfile(who, anchor) {
     rs.onchange = () => { if (rs.value) rd.value = dutyDefault(rs.value) || STYLES.duties[rs.value]; };
     profile.querySelector('.roleSave').onclick = async () => {
       const duty = rd.value.trim(), r = await post('role', { who, role: duty ? { name: rs.value, duty, blind: !!m.role?.blind && m.role.name === rs.value } : null });
-      if (r.error) return alert(r.error);
+      if (r.error) return popup(r.error);
       closeProfile();
     };
   }
@@ -125,7 +125,7 @@ function closeCtx() { ctxMenu?.remove(); ctxMenu = null; }
 const itemOf = id => DASHDATA && [...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].find(x => x.id === id);
 async function tagIt(id, color) {
   const r = await (await api('/api/tag', { method: 'POST', body: JSON.stringify({ id, color }) }).catch(() => new Response('{}'))).json().catch(() => ({}));
-  if (r.error) alert(r.error); refresh();
+  if (r.error) popup(r.error); refresh();
 }
 // 컨텍스트 링 게이지 (1:1 방, 열린 세션). 옆의 모델·노력 수준 버튼은 picker.js
 // 한 번에 담을 수 있는 크기. window = 기록에 적힌 실제 값(Codex). Claude는 4.5까지와 Opus 4.1·Sonnet 4 등이 20만, 그 뒤는 100만 (platform.claude.com 모델 표, 2026-12-21)
@@ -170,21 +170,21 @@ function showCtx(ch, x, y) {
     if (b.dataset.tag != null) return tagIt(id, b.dataset.tag && b.dataset.tag !== it.tag ? b.dataset.tag : null);
     const title = ch.title || it.title || tr('ctx.thisChat');
     if (b.dataset.act === 'close') {
-      if (!confirm(tr('ctx.confirmClose', { title }))) return;
+      if (!(await popup(tr('ctx.confirmClose', { title }), { ok: tr('ctx.closeSession'), danger: true }))) return;
       const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
-      if (r.error) return alert(r.error);
+      if (r.error) return popup(r.error);
       if (id === currentAgent) showDash(); else refresh();
       return;
     }
     if (b.dataset.act === 'hide') {
       const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/hide`, { json: { on: true } })).json().catch(() => ({ error: tr('common.netError') }));
-      if (r.error) return alert(r.error);
+      if (r.error) return popup(r.error);
       if (id === currentAgent) showDash(); else refresh();
       return;
     }
-    if (!confirm(tr('ctx.confirmDelete', { title }))) return;
+    if (!(await popup(tr('ctx.confirmDelete', { title }), { ok: tr('act.delete'), danger: true }))) return;
     const r = await (await api(`/api/rooms/${encodeURIComponent(id)}/delete`, { method:'POST' })).json();
-    if (r.error) return alert(r.error);
+    if (r.error) return popup(r.error);
     loadTrash();
     if (id === current) showDash(); else refresh();
   };
@@ -202,9 +202,9 @@ function menuAt(x, y, items) {
 }
 // 프로젝트 삭제: duggle에서만 뺀다 (폴더와 대화 파일은 그대로). 되살리기는 프로젝트 옆 +로 같은 폴더를 다시 추가 (lib/projects.mjs addProject)
 async function removeProj(name, on = true) {
-  if (on && !confirm(tr('ctx.confirmRemoveProj', { name }))) return;
+  if (on && !(await popup(tr('ctx.confirmRemoveProj', { name }), { ok: tr('act.removeProj'), danger: true }))) return;
   const r = await api('/api/projects/remove', { json: { name, on } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
-  if (r.error) return alert(r.error);
+  if (r.error) return popup(r.error);
   $('#navSay').textContent = tr(on ? 'nav.projRemoved' : 'nav.projRestored', { name });
   if (on && PROJECT === name) pickFilter('hq');
   refresh();
@@ -217,7 +217,7 @@ async function endRename(save) {
   const i = $('#tagnav input.rn'), c = renaming; if (!c) return; renaming = null;
   if (save && i && i.value.trim() !== tagWord(c)) {
     const r = await api('/api/tag-name', { json: { color: c, name: i.value } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
-    if (r.error) alert(r.error); else DASHDATA.tagNames = { ...DASHDATA.tagNames, [c]: i.value.trim() || undefined };
+    if (r.error) popup(r.error); else DASHDATA.tagNames = { ...DASHDATA.tagNames, [c]: i.value.trim() || undefined };
   }
   renderNav(); $(`#tagnav [data-f="tag-${c}"]`)?.focus();
   refresh();
@@ -326,10 +326,10 @@ document.addEventListener('click', async e => {
 });
 async function renameSrv(s, clear = false) {
   if (!s?.key) return;
-  const next = clear ? '' : prompt(tr('srv.renamePrompt', { name: srvName(s) }), s.customLabel ?? s.label ?? '');
+  const next = clear ? '' : await popup(tr('srv.renamePrompt', { name: srvName(s) }), { value: s.customLabel ?? s.label ?? '' });
   if (next === null) return;
   const r = await srvApi(s.project, '/rename', { key: s.key, label: next });
-  if (r.error) return alert(r.error);
+  if (r.error) return popup(r.error);
   await Promise.all([refresh(), PROJECT ? loadServers() : Promise.resolve(), isSrv(s) ? loadServer() : Promise.resolve()]);
 }
 const CTX_ROW = '.dr[data-id], .dr[data-agent], .dr[data-sid], .hqt[data-go]';

@@ -186,7 +186,7 @@ async function emptyTrashAll(b) {
   b.disabled = true; b.textContent = tr('trash.emptying');
   const r = await api('/api/trash', { method: 'DELETE' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   b.disabled = false; b.classList.remove('armed');
-  if (r.error) { b.textContent = tr('trash.emptyBtn'); return alert(r.error); }
+  if (r.error) { b.textContent = tr('trash.emptyBtn'); return popup(r.error); }
   await loadTrash();
 }
 

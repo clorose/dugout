@@ -3,7 +3,7 @@
 작업을 끝내면 그 줄을 지우고, 새로 생긴 일은 여기에 적는다.
 작업 지침은 `AGENTS.md`, 아키텍처·설계는 `ARCHITECTURE.md`.
 
-1.0(데스크톱 앱)까지 빠르게 간다. 0.5를 내면 바로 데스크톱 앱을 시작하고, 나머지 기능은 앱을 낸 뒤에 천천히 넣는다.
+1.0까지 빠르게 간다: 0.6 데스크톱 앱 → 0.7 채팅에 이미지·HTML → 1.0. 나머지 기능은 1.0 뒤에 천천히 넣는다.
 
 ## 0.5 — 1:1 채널을 매일 쓸 수 있게
 
@@ -12,10 +12,19 @@
 - 실제 CLI로 재시도·세션 재시작·압축 모드(`--lang compact`) 확인
 - `test/remote-ssh.test.mjs`가 전체 테스트(`pnpm test`)에서 가끔 5건 실패한다(따로 돌리면 8건 통과). 살아 있는 세션이 0개로 읽히는 원인 찾기
 
-## 1.0 — 데스크톱 앱 · 정식 출시
+## 0.6 — 데스크톱 앱
 
-- 데스크톱 앱 패키징 (Tauri 등 — Node 없는 일반 사용자용): 창·메뉴바 트레이 + 내장 Node 사이드카로 `ui/server.mjs` 실행(기존 웹 UI·Tailscale 폰 접속 유지), GitHub Releases(`.dmg`/`.exe`) 및 macOS Homebrew Cask(`brew install --cask`) 배포
-- 외부 사용자 피드백 반영 후 CLI·데이터 포맷 안정화 및 `1.0.0` 정식 배포
+- 데스크톱 앱(Tauri, `desktop/`): Node 없는 사람도 쓰게 창·메뉴바 아이콘 + 내장 Node로 `ui/server.mjs` 실행(웹 UI·Tailscale 폰 접속 유지). GitHub Releases에 `.dmg`, macOS Homebrew Cask(`brew install --cask`)
+
+## 0.7 — 채팅에 이미지·HTML 띄우기
+
+- 1:1 채널의 AI가 만든 이미지·HTML 화면을 답 안에 띄운다. AI에게 저장할 폴더와 표시하는 법을 알려 주고, 화면은 격리해서(duggle 조작·외부 전송 불가) 보여 준다
+- 열린 Orca 채팅의 `::orca-visual{…}` 줄도 글자 대신 그 화면으로 보여 주기
+
+## 1.0 — 정식 출시
+
+- CLI·데이터 포맷 안정화
+- 윈도우 앱(`.exe`)
 
 ## 1.0 뒤 — 기능 확장
 

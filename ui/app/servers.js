@@ -234,7 +234,7 @@ $('#projects').onclick = async e => {
   const b = e.target.closest('[data-p]'); if (b) pickFilter(null, b.dataset.p); };
 $('#projAddBtn').onclick = () => openPicker(async p => {
   const r = await api('/api/projects/add', { json: { cwd: p } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
-  if (r.error) return alert(r.error);
+  if (r.error) return popup(r.error);
   await refresh(); pickFilter(null, r.name);
 }, tr('nav.addProject'));
 $('#projNew').onclick = () => PROJECT && openNewFor(PROJECT);

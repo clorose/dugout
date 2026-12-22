@@ -1183,6 +1183,8 @@
   "peer.peerLine": "Paired device: {name}  {url}  {ok}",
   "pty.noSessions": "There are no running sessions.",
   "pty.pickOne": "There are {n} sessions. Pick an ID (duggle ls).",
+  "desktop.show": "Open duggle",
+  "desktop.quit": "Quit duggle",
   "ui.startFailed": "Could not start the web server. Log: {log}",
   "ui.started": "Started the web server: {url} (running in the background)",
   "ui.openInBrowser": "Open it in your browser: {url}",

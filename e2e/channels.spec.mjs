@@ -112,24 +112,23 @@ test('보관: 회색 태그를 붙인 대화는 입력 대기와 허들에서 �
 
 test('채널 삭제: 확인을 취소하면 그대로, 확인하면 휴지통으로 가고 복구 전까지 목록에 없다', async ({ page }) => {
   // [L3·Neg][ST] README "채널 삭제 → 휴지통(30일)". 화면의 메뉴 글자는 "삭제"다 (README는 [채널 삭제]라고 적는다, 불일치 2)
-  const asked = [];
-  let answer = false;
-  page.on('dialog', d => { asked.push(d.message()); answer ? d.accept() : d.dismiss(); });
+  const pop = page.locator('dialog.askbox');
   await gotoApp(page, app);
   await openProject(page, 'beta-api');
 
   await row(page, 'room-del').click({ button: 'right' });
   await page.locator('.ctx [data-act="delete"]').click();
-  await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toContain('지울 대화');
-  expect(asked[0]).toContain('휴지통');
+  await expect(pop).toContainText('지울 대화');
+  await expect(pop).toContainText('휴지통');
+  await pop.locator('[data-no]').click();
+  await expect(pop).toHaveCount(0);
   await refreshNow(page);
   await expect(row(page, 'room-del')).toBeVisible();
   expect(existsSync(app.roomDir('room-del'))).toBe(true);
 
-  answer = true;
   await row(page, 'room-del').click({ button: 'right' });
   await page.locator('.ctx [data-act="delete"]').click();
+  await pop.locator('[value=ok]').click();
   await expect(row(page, 'room-del')).toHaveCount(0);
   await expect(row(page, 'room-keep')).toBeVisible(); // 다른 대화는 그대로
   expect(existsSync(app.roomDir('room-del'))).toBe(false);
@@ -166,18 +165,19 @@ test('휴지통: 영구 삭제와 비우기는 한 번 더 눌러야 하고, 확
 
 test('프로젝트 삭제: duggle에서만 빠지고 폴더와 대화는 남는다. +로 같은 폴더를 다시 추가하면 돌아온다', async ({ page }) => {
   // [ST] README "프로젝트 삭제": 보임 → 삭제(메뉴·허들에서 빠짐) → 되살리기. [L3·Neg] 확인을 취소하면 그대로
-  let answer = false;
-  page.on('dialog', d => (answer ? d.accept() : d.dismiss()));
+  const pop = page.locator('dialog.askbox');
   await gotoApp(page, app);
   const nav = page.locator('#projects [data-p="gamma-cli"]');
   await nav.click({ button: 'right' });
   await page.locator('.ctx button', { hasText: '프로젝트 삭제' }).click();
+  await page.keyboard.press('Escape'); // Esc도 취소다
+  await expect(pop).toHaveCount(0);
   await refreshNow(page);
   await expect(nav).toHaveCount(1); // 취소했다
 
-  answer = true;
   await nav.click({ button: 'right' });
   await page.locator('.ctx button', { hasText: '프로젝트 삭제' }).click();
+  await pop.locator('[value=ok]').click();
   await expect(nav).toHaveCount(0);
   await expect(page.locator('#hqRows')).not.toContainText('gamma-cli');
   expect(app.rootJson('project-order.json').removed).toEqual(['gamma-cli']);

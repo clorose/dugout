@@ -5,3 +5,8 @@ pnpm-lock.yaml
 /ui/lab-summary.html
 test-results/
 playwright-report/
+/desktop/.cache/
+/desktop/src-tauri/target/
+/desktop/src-tauri/bin/
+/desktop/src-tauri/app/
+/desktop/src-tauri/gen/

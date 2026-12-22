@@ -1183,6 +1183,8 @@
   "peer.peerLine": "ペアリングした端末: {name}  {url}  {ok}",
   "pty.noSessions": "起動中のセッションはありません。",
   "pty.pickOne": "セッションが {n}個あります。ID を選んでください (duggle ls)。",
+  "desktop.show": "duggle を開く",
+  "desktop.quit": "duggle を終了",
   "ui.startFailed": "ウェブサーバーを起動できませんでした。ログ: {log}",
   "ui.started": "ウェブサーバーを起動しました: {url}（バックグラウンドで動作します）",
   "ui.openInBrowser": "ブラウザで開いてください: {url}",

@@ -437,6 +437,13 @@
   .doing { display:flex; align-items:center; gap:6px; padding:4px 20px 4px 64px; font-size:13px; color:var(--muted); }
   .doing.next { opacity:.5; }
   .doing .av { width:20px; height:20px; min-width:20px; border-radius:5px; font-size:10px; }
+  .askbox { border:0; border-radius:12px; padding:20px; width:min(400px, calc(100vw - 32px)); background:var(--raise); color:var(--text); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); }
+  .askbox::backdrop { background:var(--backdrop); }
+  .askbox p { margin:0; font-size:14.5px; line-height:1.6; white-space:pre-line; overflow-wrap:anywhere; }
+  .askbox input { width:100%; margin-top:12px; padding:8px 10px; border:1px solid var(--line-2); border-radius:6px; background:var(--bg); color:var(--text); font-size:14px; }
+  .askbox .pb { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; } .askbox .btn { min-height:34px; } .askbox .btn.danger { background:#c9352f; color:#fff; }
+  .askbox :is(.btn, input):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  @media (max-width: 760px) { .askbox .btn { min-height:44px; flex:1; } .askbox input { font-size:16px; } }
   #docDlg { border:0; border-radius:14px; padding:0; width:min(760px, calc(100vw - 32px)); height:min(84dvh, 900px); color:var(--text); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); }
   #docDlg[open] { display:flex; flex-direction:column; }
   #docDlg::backdrop { background:var(--backdrop); }

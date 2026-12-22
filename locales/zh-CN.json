@@ -1183,6 +1183,8 @@
   "peer.peerLine": "已配对设备：{name}  {url}  {ok}",
   "pty.noSessions": "没有正在运行的会话。",
   "pty.pickOne": "有 {n} 个会话，请选择一个 ID (duggle ls)。",
+  "desktop.show": "打开 duggle",
+  "desktop.quit": "退出 duggle",
   "ui.startFailed": "无法启动网页服务。日志：{log}",
   "ui.started": "已启动网页服务：{url}（在后台运行）",
   "ui.openInBrowser": "请在浏览器中打开：{url}",
