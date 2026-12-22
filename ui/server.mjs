@@ -31,6 +31,7 @@ import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { say, sayNow, take, move, setGroup, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
 import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches } from '../lib/watch.mjs';
+import { adopt, pastChats } from '../lib/adopt.mjs';
 import { orcaLinkOn, setOrcaLink } from '../lib/orca-chat.mjs';
 import { liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSession, setSessionOptions, hideSession, markSessionSeen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
@@ -331,6 +332,12 @@ async function handle(req, res) {
   if (p === '/api/orca-link') {
     if (req.method === 'GET') return json(res, 200, { on: orcaLinkOn() });
     if (req.method === 'POST') return json(res, 200, setOrcaLink((await readBody(req)).on));
+  }
+  // 하던 대화 가져오기: 이 컴퓨터의 지난 대화 목록(사용자가 창을 열 때만 읽는다)과 1:1 채널로 옮기기 (lib/adopt.mjs)
+  if (req.method === 'GET' && p === '/api/chats') return json(res, 200, pastChats({ q: url.searchParams.get('q') ?? '', page: Number(url.searchParams.get('page')) || 1 }));
+  if (req.method === 'POST' && p === '/api/adopt') {
+    const b = await readBody(req);
+    try { return json(res, 201, await adopt(typeof b.id === 'string' ? { id: b.id } : { key: String(b.key ?? '') })); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 지난 대화: 목록, 켜고 끄기, 대화 한 쪽, 지우기
   if (p === '/api/archive' || p.startsWith('/api/archive/')) {

@@ -61,7 +61,7 @@ const ROUTES = [
   ['GET', '/api/sessions/clis'], ['POST', '/api/sessions'],
   ['GET', `/api/sessions/${S}`], ['GET', `/api/sessions/${S}/history`], ['POST', `/api/sessions/${S}/seen`], ['POST', `/api/sessions/${S}/message`], ['POST', `/api/sessions/${S}/options`], ['POST', `/api/sessions/${S}/watch`],
   ['POST', `/api/sessions/${S}/queue`], ['POST', `/api/sessions/${S}/keys`], ['POST', `/api/sessions/${S}/stop`], ['POST', `/api/sessions/${S}/close`], ['POST', `/api/sessions/${S}/hide`],
-  ['GET', '/api/orca-link'], ['POST', '/api/orca-link'],
+  ['GET', '/api/chats'], ['POST', '/api/adopt'], ['GET', '/api/orca-link'], ['POST', '/api/orca-link'],
   ['GET', '/api/archive'], ['GET', '/api/archive/turns?id=s1'], ['POST', '/api/archive'], ['POST', '/api/archive/delete'],
   ['POST', '/api/plan'], ['POST', '/api/dispatch'], ['POST', '/api/briefing'], ['POST', '/api/commander'],
   ['GET', '/api/manager'], ['POST', '/api/manager'], ['POST', '/api/manager/tick'],

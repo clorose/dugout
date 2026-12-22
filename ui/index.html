@@ -177,6 +177,7 @@
         </div>
         <div class="note-line" id="whoNote"></div>
         <div class="err-text" id="newErr"></div>
+        <button type="button" class="adopt-go" id="adoptBtn" data-i18n="adopt.open">Orca·터미널에서 하던 대화 가져오기</button>
       </form>
     </div>
   </section>
@@ -269,6 +270,15 @@
   <div class="text" id="docBody"></div>
 </dialog>
 
+<dialog id="adoptDlg" aria-labelledby="adHead">
+  <div class="fhead"><b id="adHead" data-i18n="adopt.head">하던 대화 가져오기</b><button type="button" id="adClose" data-i18n="common.close">닫기</button></div>
+  <p class="ad-lead" data-i18n="adopt.lead">고른 대화를 1:1 채널로 옮겨 이어서 합니다. 원래 대화는 그대로 남습니다.</p>
+  <input type="search" id="adQ" placeholder="제목이나 프로젝트" aria-label="대화 찾기" data-i18n-placeholder="adopt.search" data-i18n-aria="adopt.searchAria" autocomplete="off" spellcheck="false">
+  <p class="err-text" id="adErr" role="status"></p>
+  <div id="adList"></div>
+  <div id="adPager" hidden><button type="button" class="btn ghost sm" id="adPrev" data-i18n="adopt.prev">이전</button><span id="adPage"></span><button type="button" class="btn ghost sm" id="adNext" data-i18n="adopt.next">다음</button></div>
+</dialog>
+
 <dialog id="changelogDlg">
   <div class="fhead"><b id="changelogHead" data-i18n="app.changelog">업데이트 노트</b><button type="button" id="changelogClose" data-i18n="common.close">닫기</button></div>
   <div id="changelogBody"></div>
@@ -338,6 +348,7 @@
 <script src="/app/dispatch.js"></script>
 <script src="/app/search.js"></script>
 <script src="/app/session.js"></script>
+<script src="/app/adopt.js"></script>
 <script src="/app/input.js"></script>
 <script src="/app/create.js"></script>
 <script src="/app/folders.js"></script>

@@ -136,6 +136,7 @@ Detach with `Ctrl+]` while the background daemon keeps sessions alive (auto-exit
 | Paired device duggle session | Yes (if replyable on remote) | Tailscale, duggle on both |
 
 - **Watch**: Lets one session automatically receive the final reply of another session when it finishes.
+- **Move to a channel**: Moves a conversation you were having in Orca or a terminal into a 1:1 channel so you can continue it here. Claude and Codex keep their memory of it; other AIs read the earlier conversation first. It keeps working in the same folder, so there is nothing to merge. For closed Claude and Codex conversations, use **Bring over a chat from Orca or a terminal** at the bottom of the new channel screen. The original conversation is left unchanged.
 - **Queue**: Messages sent while an AI is busy stack with group numbers (`1, 1, 2`) and configurable delivery timing (`Between steps`, `When done`, `Send now`).
 
 ## Debates

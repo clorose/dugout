@@ -33,7 +33,7 @@ import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule, plan
 import { isStyle, pickedFiles, roomCommand, parseCommand, cmd } from './lib/engine.mjs';
 import { proposalLabel } from './lib/room.mjs';
 import {
-  ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
+  ROOT, newRoomId, isRoom, markOwn, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
   applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, makeMember, relabel, takeTask, docTarget,
 } from './lib/room.mjs';
 import { tt } from './lib/i18n.mjs';
@@ -207,7 +207,7 @@ for (const m of members) m.adapter = getAdapter(cliOf(m));
 const history = loadHistory(dir);
 const echo = true;
 const add = entry => appendHistory(dir, history, entry, { echo });
-const save = () => saveState(dir, state);
+const save = () => { if (solo) for (const m of members) if (m.sessionId && !m.fork) markOwn(m.sessionId); saveState(dir, state); };
 
 let aborted = false;
 process.on('SIGINT', () => { aborted = true; run.current?.kill('SIGTERM'); live?.s.kill(); });
@@ -306,8 +306,18 @@ ${state.lang === 'compact' ? '영어 압축 메모로, 200단어 이내로' : `$
 
 // ---------- 발언 요청 ----------
 // 처음 말하는 참가자(세션 없음)는 브리핑과 대화(길면 요약)를, 이어 말하는 참가자는 자기 마지막 발언 이후 기록만 받는다
+// 긴 대화를 새 세션에 넘길 때. 다 넣으면 AI가 한 번에 읽을 수 있는 양을 넘을 수 있어서 최근 것부터 담는다
+const SOLO_MAX = 200_000;
+function recent(list) {
+  let n = 0, i = list.length; while (i > 0 && (i === list.length || n + list[i - 1].length <= SOLO_MAX)) n += list[--i].length;
+  return [...(i ? [`[알림] 대화가 길어 앞의 말 ${i}개는 뺐습니다.`] : []), ...list.slice(i)].join('\n\n');
+}
 async function buildPrompt(me, others) {
   if (solo) {
+    // 다른 앱에서 하던 대화를 가져온 채널 (lib/adopt.mjs). 원래 세션은 앞 대화를 이미 안다
+    const moved = history.findLastIndex(e => e.event === 'adopted');
+    if (me.sessionId && me.fork && moved >= 0)
+      return `[진행 요청] 이 대화는 지금부터 duggle의 1:1 채널에서 이어집니다. 앞에서 한 이야기와 하던 일은 그대로 이어 가세요.\n\n${soloBriefing(me)}\n\n${history.slice(moved + 1).map(fmtEntry).join('\n\n')}`;
     // 토론 세션을 이어받아 처음 말하는 경우: 토론 규칙 대신 1:1 작업 규칙을 알린다
     if (me.sessionId && me.fork)
       return `[진행 요청] 토론은 끝났습니다. 지금부터는 토론이 아니라 1:1 작업입니다. 찬반이나 JSON 블록은 붙이지 마세요.\n\n${soloBriefing(me)}\n\n${history.map(fmtEntry).join('\n\n')}`;
@@ -317,7 +327,7 @@ async function buildPrompt(me, others) {
       const from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
       return [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n');
     }
-    return `${soloBriefing(me)}\n\n지금까지의 대화:\n\n${history.map(fmtEntry).join('\n\n')}`;
+    return `${soloBriefing(me)}\n\n지금까지의 대화:\n\n${recent(history.map(fmtEntry))}`;
   }
   let prompt;
   if (!me.sessionId) {

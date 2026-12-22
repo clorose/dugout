@@ -42,6 +42,7 @@ export default {
   perms: ['read', 'ask', 'edit', 'auto', 'full'],
   // 1:1 작업에서 켜 둔 채 쓴다 (lib/codex-live.mjs)
   live(o) { return openCodex({ bin: this.bin, defaults: model => ({ model: configModel(), effort: defaultEffort(model ?? configModel()) }), ...o }); },
+  canFork: true, // 켜 둘 때(live)만 가른다
   canEffort: true,
   // Codex가 받아 둔 모델 목록 중 화면에 보이는 것만
   async models() {

@@ -1,0 +1,71 @@
+// 하던 대화 가져오기 (lib/adopt.mjs). 임시 폴더의 가짜 기록과 가짜 Orca로 확인한다.   node --test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dgl-adopt-'))), ROOT = join(tmp, 'root'), CL = join(tmp, 'claude'), CX = join(tmp, 'codex'), ORCA = join(tmp, 'orca'), SC = join(tmp, 'sc.json');
+process.env.HOME = tmp; process.env.DUGGLE_LANG = 'ko';
+Object.assign(process.env, { DUGGLE_ROOT: ROOT, DUGOUT_CLAUDE_DIR: CL, DUGOUT_CODEX_DIR: CX, DUGOUT_ORCA: ORCA, DUGOUT_TMUX: '/nonexistent' });
+delete process.env.DUGOUT_ORCA_RUNTIME;
+writeFileSync(ORCA, `#!${process.execPath}\nconst sc = JSON.parse(require('fs').readFileSync(${JSON.stringify(SC)})), a = process.argv.slice(2); console.log(JSON.stringify({ ok: true, result: a[1] === 'list' ? { agents: sc.agents } : { entries: sc.entries } }));`, { mode: 0o755 });
+const orca = (agents = [], entries = []) => writeFileSync(SC, JSON.stringify({ agents, entries })); orca();
+test.after(() => rmSync(tmp, { recursive: true, force: true }));
+const { adopt, pastChats, toHistory, PAGE } = await import('../lib/adopt.mjs');
+const { loadState, loadHistory, markOwn } = await import('../lib/room.mjs');
+const { loadTags } = await import('../lib/tags.mjs');
+
+const dir = n => { const d = join(tmp, 'code', n); mkdirSync(d, { recursive: true }); return d; };
+const ts = i => new Date(Date.UTC(2026, 11, 20, 3, 0, i)).toISOString();
+const u = (text, i, o = {}) => ({ type: 'user', timestamp: ts(i), permissionMode: 'bypassPermissions', message: { role: 'user', content: text }, ...o });
+const a = (text, i) => ({ type: 'assistant', timestamp: ts(i), effort: 'high', message: { id: `m${i}`, role: 'assistant', model: 'claude-opus-5-6', content: [{ type: 'text', text }], usage: { input_tokens: 10, output_tokens: 2 } } });
+const claude = (cwd, id, list, entry = 'cli') => { const d = join(CL, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-')); mkdirSync(d, { recursive: true }); const f = join(d, `${id}.jsonl`); writeFileSync(f, list.map(x => JSON.stringify({ cwd, entrypoint: entry, sessionId: id, ...x })).join('\n') + '\n'); return f; };
+const codex = (cwd, id, originator = 'codex-tui', pad = 0) => {
+  const d = join(CX, 'sessions', '2026', '12', '20'); mkdirSync(d, { recursive: true }); const f = join(d, `rollout-2026-12-20T03-00-00-${id}.jsonl`);
+  const say = (role, text, phase) => ({ timestamp: ts(1), type: 'response_item', payload: { type: 'message', role, phase, content: [{ type: role === 'user' ? 'input_text' : 'output_text', text }] } });
+  writeFileSync(f, [{ timestamp: ts(0), type: 'session_meta', payload: { id, cwd, originator, base: 'x'.repeat(pad) } }, say('user', '버그 고쳐'), say('assistant', '고쳤습니다', 'final_answer')].map(x => JSON.stringify(x)).join('\n') + '\n'); return f;
+};
+const room = id => ({ st: loadState(join(ROOT, id)), log: loadHistory(join(ROOT, id)) });
+
+test('옮겨 적기: 도중에 한 말은 마지막 답에 접고, 이미지만 보낸 말도 남기고, 생각은 뺀다', () => {
+  const h = toHistory([{ role: 'ai', text: '앞이 잘린 답', ts: 1 }, { role: 'user', text: '해 줘', ts: 2 }, { role: 'think', text: '음' }, { role: 'ai', text: '봅니다', ts: 3 }, { role: 'ai', text: '했습니다', ts: 4 }, { role: 'user', text: '', images: 2, ts: null }], { id: 'claude', cli: 'claude', label: 'Claude' });
+  assert.deepEqual(h.map(e => [e.kind, e.ts, e.text, e.turn, e.steps]), [['ai', 1, '앞이 잘린 답', 1, undefined], ['user', 2, '해 줘', undefined, undefined], ['ai', 4, '했습니다', 2, [{ text: '봅니다' }]], ['user', 4, '이미지 2장', undefined, undefined]]);
+});
+
+test('지난 Claude 대화: 하던 폴더·모델·노력 수준·권한으로, 원래 세션을 갈라서 잇는다. 원래 기록은 그대로다', async () => {
+  const cwd = dir('shop'), f = claude(cwd, 'aaaa-1', [u('장바구니 만들어', 1), a('만들었습니다', 2), u('고마워', 3, { cwd: join(cwd, 'src') })]), was = readFileSync(f, 'utf8');
+  const r = await adopt({ key: 'claude:aaaa-1' }), { st, log } = room(r.id), m = st.members[0];
+  assert.equal(r.remembers, true); assert.deepEqual([st.mode, st.cwd, st.worktree, st.turn], ['solo', cwd, undefined, 1]);
+  assert.deepEqual([m.cli, m.model, m.perm, m.sessionId, m.fork], ['claude', 'claude-opus-5-6@high', 'full', 'aaaa-1', true]);
+  assert.deepEqual(log.map(e => e.event ?? e.kind), ['user', 'ai', 'user', 'adopted']); assert.equal(readFileSync(f, 'utf8'), was);
+});
+
+test('지난 Codex 대화: 첫 줄이 길어도 세션을 찾아 가른다', async () => {
+  const cwd = dir('api'); codex(cwd, 'cccc-1', 'orca_desktop', 100_000);
+  const r = await adopt({ key: 'codex:rollout-2026-12-20T03-00-00-cccc-1' }), { st } = room(r.id);
+  assert.deepEqual([r.remembers, st.cwd, st.members[0].sessionId, st.members[0].fork], [true, cwd, 'cccc-1', true]);
+});
+
+test('가를 수 없는 AI의 Orca 채팅은 옮겨 적은 대화만 갖고 새 세션으로 시작하고, 원래 채팅은 보관한다', async () => {
+  const cwd = dir('game'), agent = state => ({ orcaSessionId: 'o-1', kind: 'chat', agent: 'antigravity', state, worktreeId: `r::${cwd}`, repo: 'game', hostId: 'local', title: '규칙 정리', lastAssistantMessage: '네', updatedAt: 1 });
+  orca([agent('working')], []); await assert.rejects(adopt({ id: 'o-1' }), /답하는 중/); assert.equal(loadTags().tags['o-1'], undefined);
+  orca([agent('done')], [{ kind: 'message', role: 'user', text: '규칙 알려줘' }, { kind: 'message', role: 'assistant', text: '네' }]);
+  const r = await adopt({ id: 'o-1' }), { st, log } = room(r.id);
+  assert.deepEqual([r.remembers, st.title, st.members[0].cli, st.members[0].sessionId, st.members[0].fork], [false, '규칙 정리', 'agy', null, undefined]);
+  assert.deepEqual(log.slice(0, 2).map(e => e.text), ['규칙 알려줘', '네']); assert.equal(loadTags().tags['o-1'], 'gray');
+});
+
+test('가져올 수 없는 것: 다른 기기, 없는 대화, 경로를 넣은 key, 없어진 폴더. 방이 생기지 않는다', async () => {
+  claude(join(tmp, 'code', '지운폴더'), 'dddd-1', [u('안녕', 1), a('네', 2)]);
+  const n = pastChats().total;
+  for (const x of [{ id: 'p:win:pty:1' }, { id: 'r:win:1' }, { id: '없음' }, { key: 'claude:없음' }, { key: 'claude:../../x' }, { key: '' }, {}, { key: 'claude:dddd-1' }]) await assert.rejects(adopt(x));
+  assert.equal(pastChats().total, n); assert.equal(existsSync(join(ROOT, 'x')), false);
+});
+
+test('목록: 프로그램이 부른 것과 duggle 채널의 것은 빼고, 찾고, 20개씩 나눈다', () => {
+  const cwd = dir('list'); claude(cwd, 'prog-1', [u('자동', 1)], 'sdk-cli'); codex(cwd, 'exec-1', 'codex_exec'); claude(cwd, 'own-1', [u('채널', 1)]); markOwn('own-1');
+  for (let i = 0; i < PAGE + 1; i++) claude(cwd, `many-${i}`, [u(`찾을것 ${i}`, 1)]);
+  const all = pastChats({ q: 'LIST' }); assert.deepEqual([all.total, all.pages, all.items.length], [PAGE + 1, 2, PAGE]);
+  assert.deepEqual([pastChats({ q: '찾을것 7' }).items.map(x => x.key), pastChats({ q: 'list', page: 99 }).items.length], [['claude:many-7'], 1]);
+});
