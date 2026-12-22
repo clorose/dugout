@@ -1339,5 +1339,18 @@
   "slash.opt.number": "编号",
   "slash.askNumber": "有多个请求时是第几个",
   "ask.more": "使用更多权限",
-  "ask.cut": "… 后面还有 {n} 个字符"
+  "ask.cut": "… 后面还有 {n} 个字符",
+  "step.run": "运行",
+  "step.read": "读取",
+  "step.search": "搜索",
+  "step.edit": "修改",
+  "step.web": "网页",
+  "step.agent": "子代理",
+  "step.plan": "准备",
+  "step.failed": "失败",
+  "step.more": "之前的 {n} 步",
+  "step.cut": "前面 {n} 步未保留",
+  "step.did": "共 {n} 步",
+  "step.said": "中途的话",
+  "step.waiting": "正在等待许可"
 }

@@ -31,6 +31,7 @@ export function split(text, max = LIMIT) {
 const quote = text => split(text, LIMIT - 4).map(t => `>>> ${t}`);
 const small = text => split(text.replace(/\s*\n\s*/g, ' · '), LIMIT - 3).map(t => `-# ${t}`);
 
+// 진행 상황(e.steps: 읽은 파일, 실행한 명령)은 올리지 않는다. 웹에서만 본다
 // → [{ content, as?: 참가자, ping?: true }]  as가 없으면 봇 이름으로 보낸다
 export function render(e, owner) {
   if (e.kind === 'ai') {

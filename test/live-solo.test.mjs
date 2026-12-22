@@ -14,7 +14,7 @@ const runners = [];
 test.after(() => { for (const p of runners) p.kill('SIGTERM'); });
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
-// 말에 든 낱말대로 움직인다: 도구:<이름> = 훅을 거쳐 쓰고, 막히지 않으면 허락도 묻는다. #멈춤 = 끊을 때까지 답하지 않는다. #먼저 = 답하기 전에, #스스로 = 답한 뒤 혼자 한 번 더 말한다. #죽음 = 꺼진다
+// 말에 든 낱말대로 움직인다: 도구:<이름> = 훅을 거쳐 쓰고, 막히지 않으면 허락도 묻는다. #멈춤 = 끊을 때까지 답하지 않는다. #먼저 = 답하기 전에, #스스로 = 답한 뒤 혼자 한 번 더 말한다. #죽음 = 꺼진다. #일 = 말하고 명령을 실행한 뒤 답한다 (그 뒤 #멈춤이면 거기서 멈춘다)
 writeFileSync(join(bin, 'claude'), `#!/usr/bin/env node
 const fs = require('fs'), args = process.argv.slice(2), out = o => console.log(JSON.stringify(o)), wait = {}; let n = 0, stop = null;
 const log = o => fs.appendFileSync(process.env.LOG, JSON.stringify({ pid: process.pid, ...o }) + '\\n'); log({ start: args });
@@ -26,6 +26,15 @@ async function turn(e) {
   if (p.includes('#먼저')) say('혼잣말');
   out({ ...e, isReplay: true });
   if (p.includes('#죽음')) process.exit(3);
+  if (p.includes('#일')) {
+    const ev = event => out({ type: 'stream_event', event }), done = (type, content, more) => out({ type, message: { model: 'claude-fake-1', content }, ...more });
+    ev({ type: 'content_block_start', content_block: { type: 'text' } }); for (const text of ['먼저 ', '봅니다']) ev({ type: 'content_block_delta', delta: { type: 'text_delta', text } });
+    done('assistant', [{ type: 'text', text: '먼저 봅니다' }]); done('assistant', [{ type: 'tool_use', id: 'u1', name: 'Bash', input: { command: 'cat /private' + process.cwd() + '/없음' } }]);
+    done('assistant', [{ type: 'tool_use', id: 'sub', name: 'Bash', input: { command: '하위 에이전트' } }], { parent_tool_use_id: 'x' });
+    await new Promise(r => setTimeout(r, 600));
+    done('user', [{ type: 'tool_result', tool_use_id: 'u1', is_error: true, content: '없는 파일' }]);
+    if (!p.includes('#멈춤')) done('assistant', [{ type: 'text', text: '답 ' }]);
+  }
   if (p.includes('#멈춤')) { await new Promise(r => { stop = r; }); return say(undefined, { subtype: 'error_during_execution', is_error: true }); }
   const tool = (p.match(/도구:(\\w+)/) || [])[1]; let how = '';
   if (tool) {
@@ -47,6 +56,8 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => {
 const { openClaude } = await import('../lib/claude-live.mjs');
 const { createRoom, loadState, loadHistory, postToInbox, postControl, answerAsk, isBusy, releaseIdle, lockHolder } = await import('../lib/room.mjs');
 const { roomCommand } = await import('../lib/engine.mjs');
+const { stepLog } = await import('../lib/steps.mjs');
+const { render } = await import('../discord/format.mjs');
 const open = o => openClaude({ bin: join(bin, 'claude'), cwd: tmp, ...o });
 const calls = () => existsSync(process.env.LOG) ? readFileSync(process.env.LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
 const until = async (ok, what, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = ok(); if (v) return v; await new Promise(r => setTimeout(r, 25)); } throw new Error(`기다리다 지침: ${what}`); };
@@ -129,6 +140,24 @@ test('방: 허락 요청은 기록과 state에 남고, 답은 그 AI에게만 �
   await until(() => ais().length === 1 && idleNow(), '답'); assert.deepEqual(ais(), ['답 deny']); assert.deepEqual(loadState(dir).asking, []);
   assert.throws(() => answerAsk(dir, a.id, true)); assert.equal((await roomCommand(dir, { name: '허락', args: '' })).text, '기다리는 허락 요청이 없습니다.');
   await releaseIdle(dir);
+});
+
+test('방: 답하는 동안의 말과 일은 progress.json에 보이고, 끝나거나 중단하면 기록으로 옮긴다. Discord에는 올리지 않는다', async () => {
+  const { dir, start, ais, idleNow } = room(), now = () => { try { return JSON.parse(readFileSync(join(dir, 'progress.json'), 'utf8')); } catch { return null; } };
+  const said = { text: '먼저 봅니다' }, did = { tool: 'run', what: 'cat 없음' }; // 작업 폴더 경로는 짧게, 하위 에이전트의 일은 뺀다
+  postToInbox(dir, '#일'); start();
+  const p = await until(() => now()?.steps.length === 2 && now(), '진행 상황'); assert.deepEqual([p.turn, p.who, p.steps], [1, 'claude', [said, did]]);
+  await until(() => ais().length === 1 && idleNow(), '답');
+  const e = loadHistory(dir).find(x => x.kind === 'ai'); assert.deepEqual(e.steps, [said, { ...did, failed: true }], '답과 같은 마지막 말은 빼고 남긴다'); assert.equal(now(), null);
+  assert.deepEqual(render(e, 'me').map(x => x.content), ['답']);
+  postToInbox(dir, '#일 #멈춤'); await until(() => now()?.steps.length === 2 && now().steps[1].done, '둘째 진행 상황');
+  await roomCommand(dir, { name: '중단', args: '' }); await until(() => !lockHolder(dir), '중단');
+  const end = loadHistory(dir).at(-1); assert.deepEqual([end.status, end.steps?.length, now()], ['aborted', 2, null]); assert.ok(!render(end, 'me').some(x => x.content.includes('cat')));
+});
+
+test('진행 상황: 오래된 것부터 버리고 몇 개를 버렸는지 남긴다', () => {
+  const l = stepLog(); for (let i = 0; i < 100; i++) l.put({ id: `u${i}`, tool: 'Read', input: { file_path: `${i}.js` }, done: true }); l.put({ id: 't', text: '끝' });
+  const r = l.take('끝'); assert.deepEqual([r.steps.length, r.stepsCut, r.steps[0]], [80, 20, { tool: 'read', what: '20.js' }]); assert.deepEqual(l.take(), {});
 });
 
 test('방: 켜 두는 시간이 없으면(터미널에서 바로 부름) 답하고 끝난다', async () => {

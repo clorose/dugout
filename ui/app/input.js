@@ -310,12 +310,12 @@ $('#agentBody').addEventListener('scroll', hideSelQuote, { passive: true });
 document.addEventListener('click', async e => {
   const q = e.target.closest('[data-quote]');
   if (q) {
-    const raw = q.closest('.turn, .m')?.querySelector('.text')?.innerText ?? '';
+    const raw = q.closest('.turn, .m')?.querySelector('.text:not(.steps *)')?.innerText ?? '';
     insertQuote(raw, !!q.closest('#chat'), false);
     return;
   }
   const b = e.target.closest('[data-copy]'); if (!b) return;
-  const text = b.closest('.turn, .m')?.querySelector('.text')?.innerText ?? '';
+  const text = b.closest('.turn, .m')?.querySelector('.text:not(.steps *)')?.innerText ?? '';
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch {
     const ta = Object.assign(document.createElement('textarea'), { value: text }); ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select();

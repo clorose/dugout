@@ -1339,5 +1339,18 @@
   "slash.opt.number": "番号",
   "slash.askNumber": "要求が複数あるときの番号",
   "ask.more": "追加の権限を使う",
-  "ask.cut": "… 続きが{n}文字あります"
+  "ask.cut": "… 続きが{n}文字あります",
+  "step.run": "実行",
+  "step.read": "読む",
+  "step.search": "検索",
+  "step.edit": "編集",
+  "step.web": "ウェブ",
+  "step.agent": "サブエージェント",
+  "step.plan": "準備",
+  "step.failed": "失敗",
+  "step.more": "これまでの作業{n}件",
+  "step.cut": "前の{n}件は残していません",
+  "step.did": "作業{n}件",
+  "step.said": "途中の発言",
+  "step.waiting": "許可を待っています"
 }

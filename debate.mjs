@@ -21,7 +21,7 @@
 //       문서는 작업 폴더의 docs/debate/ 에 저장하고 기록에 kind:'doc' 으로 남긴다.
 // 용어: 턴 = 한 명이 한 번 말하기, 라운드 = 모두가 한 번씩 말하기, 토론 = 메시지 하나를 두고 끝날 때까지.
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { getAdapter, adapters } from './adapters/index.mjs';
@@ -40,6 +40,7 @@ import { tt } from './lib/i18n.mjs';
 import { permOf } from './lib/perm.mjs';
 import { withEffort } from './lib/effort.mjs';
 import { ensureRunner } from './lib/runner.mjs';
+import { stepLog } from './lib/steps.mjs';
 import { initRoots } from './lib/folders.mjs';
 
 initRoots();
@@ -361,7 +362,7 @@ async function liveFor(me) {
   if (live?.member === me && live.s.alive) return live.s;
   await closeLive();
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
-  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r) });
+  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onStep: watched });
   live = { s, member: me, model: me.model ?? null, perm };
   return s;
 }
@@ -379,14 +380,26 @@ async function syncLive() {
     add({ kind: 'system', event: 'live-fail', text: tt('sys.liveSetFailed', { name: m.label, msg: e.message.slice(0, 200) }) }); save();
   } finally { l.setting = false; }
 }
+// 진행 상황 (lib/steps.mjs): 답하는 동안 progress.json에 적고, 끝나면(실패·중단도) 비우며 기록에 넣을 것을 꺼낸다
+const PROGRESS = join(dir, 'progress.json');
+const doing = stepLog(t => short(t));
+let progress = null, progressTimer = null; // progress = { turn, who, at } 지금 답하는 차례
+const saveProgress = () => {
+  progressTimer = null; if (!progress) return;
+  try { writeFileSync(`${PROGRESS}.tmp`, JSON.stringify({ ...progress, steps: doing.list() })); renameSync(`${PROGRESS}.tmp`, PROGRESS); } catch {} // 화면에 보여 줄 것뿐이라 못 적어도 답은 계속 받는다
+};
+function watched(s) { doing.put(s); if (progress) progressTimer ??= setTimeout(saveProgress, 200); }
+function startProgress(me) { doing.clear(); progress = { turn: state.turn, who: me.id, at: Date.now() }; saveProgress(); }
+function takeSteps(reply) { progress = null; clearTimeout(progressTimer); progressTimer = null; rmSync(PROGRESS, { force: true }); return doing.take(reply); }
+rmSync(PROGRESS, { force: true }); // 지난 프로세스가 갑자기 꺼지며 남긴 것
 // 시키지 않았는데 스스로 한 말 (뒤에서 돌리던 명령이 끝났을 때 등)
 function spoke(me, { text, usage }) {
   lastActive = Date.now(); state.turn++;
-  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text, took: 0, usage }); save();
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text, took: 0, usage, ...doing.take(text) }); save();
 }
 // 허락 요청: 방 기록에 남기고 state.asking에 둔다. 사용자가 답하면 control의 answer로 온다
 const TOOL_WORD = { Bash: 'ask.run', Edit: 'ask.edit', Write: 'ask.edit', NotebookEdit: 'ask.edit', WebFetch: 'ask.web', WebSearch: 'ask.web', Permission: 'ask.more' };
-const short = t => [state.cwd, `/private${state.cwd}`].reduce((s, d) => s.replaceAll(`${d}/`, ''), t); // 작업 폴더 안의 경로는 짧게
+const short = t => [`/private${state.cwd}`, state.cwd].reduce((s, d) => s.replaceAll(`${d}/`, ''), t); // 작업 폴더 안의 경로는 짧게
 const cut = (t, n) => t.length > n ? `${t.slice(0, n)}\n${tt('ask.cut', { n: t.length - n })}` : t; // 보이지 않는 뒷부분이 있으면 알린다 (모르고 허락하지 않게)
 const askWhat = ({ diff, ...i } = {}) => cut(short(String(i.command ?? i.file_path ?? i.notebook_path ?? i.url ?? i.query ?? i.pattern ?? i.path ?? (Object.keys(i).length ? JSON.stringify(i) : ''))), 4000);
 const marked = (t, m) => String(t ?? '').replace(/\n$/, '').split('\n').map(l => m + l).join('\n');
@@ -420,6 +433,7 @@ async function speak(me, others, again = null) {
       const s = await liveFor(me);
       if (s) {
         // 답하는 동안에도 모델·권한 바꾸기와 허락 요청의 답을 받는다
+        startProgress(me);
         const tick = setInterval(() => { control(null, ['model', 'perm', 'answer']); syncLive(); }, 500);
         try { const res = await s.turn(prompt, state.timeout * 1000); delete me.fork; return res; } finally { clearInterval(tick); lastActive = Date.now(); }
       }
@@ -431,12 +445,12 @@ async function speak(me, others, again = null) {
       if (live?.member === me) await closeLive(); // 다시 부를 때는 새로 띄운다
       if (aborted || e.timeout) throw e;
       if (attempt < RETRY_WAIT.length) {
-        add({ kind: 'system', event: 'retry', text: tt('sys.retry', { name: me.label, sec: RETRY_WAIT[attempt], msg: e.message.slice(0, 200) }) });
+        add({ kind: 'system', event: 'retry', text: tt('sys.retry', { name: me.label, sec: RETRY_WAIT[attempt], msg: e.message.slice(0, 200) }), ...takeSteps() });
         await sleep(RETRY_WAIT[attempt] * 1000);
         continue;
       }
       if (!me.sessionId) throw e;
-      add({ kind: 'system', event: 'session-reset', text: tt('sys.sessionReset', { name: me.label }) });
+      add({ kind: 'system', event: 'session-reset', text: tt('sys.sessionReset', { name: me.label }), ...takeSteps() });
       me.sessionId = null; save();
       prompt = await buildPrompt(me, others);
     }
@@ -543,7 +557,7 @@ async function soloTurn() {
   const turn = ++state.turn, t0 = Date.now();
   const res = await speak(me, []);
   me.sessionId = res.sessionId;
-  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn, text: res.text?.trim() || tt('sys.emptyReply'), took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null });
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn, text: res.text?.trim() || tt('sys.emptyReply'), took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null, ...takeSteps(res.text) });
   state.speaking = null; save();
   if (state.worktree) reportChanges();
 }
@@ -637,7 +651,7 @@ function endRound(status, extra = '', take = null) {
     : status === 'aborted' ? tt('end.aborted')
     : tt('end.error', { msg: extra });
   const withProposal = state.proposal && (status === 'consensus' || status === 'max-rounds');
-  add({ kind: 'end', status, text, proposal: withProposal ? { id: state.proposal.id, name: state.proposal.name, text: state.proposal.text } : null, tally: withProposal && status !== 'consensus' ? tallyLine(true) : null });
+  add({ kind: 'end', status, text, proposal: withProposal ? { id: state.proposal.id, name: state.proposal.name, text: state.proposal.text } : null, tally: withProposal && status !== 'consensus' ? tallyLine(true) : null, ...(solo && takeSteps()) }); // 중단하거나 실패해도 그때까지 한 일은 남긴다
   if (status === 'consensus' || status === 'max-rounds') offerFiles(take);
 }
 

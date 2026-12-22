@@ -1339,5 +1339,18 @@
   "slash.opt.number": "번호",
   "slash.askNumber": "요청이 여러 개일 때 몇 번째인지",
   "ask.more": "권한 더 쓰기",
-  "ask.cut": "… 뒤에 {n}자가 더 있습니다"
+  "ask.cut": "… 뒤에 {n}자가 더 있습니다",
+  "step.run": "실행",
+  "step.read": "읽기",
+  "step.search": "검색",
+  "step.edit": "수정",
+  "step.web": "웹",
+  "step.agent": "하위 에이전트",
+  "step.plan": "준비",
+  "step.failed": "실패",
+  "step.more": "앞서 한 일 {n}개",
+  "step.cut": "앞의 {n}개는 남기지 않았습니다",
+  "step.did": "한 일 {n}개",
+  "step.said": "중간에 한 말",
+  "step.waiting": "허락을 기다리는 중"
 }

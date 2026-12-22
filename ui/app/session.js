@@ -254,9 +254,10 @@ function open(id) {
   current = id; currentAgent = null; autoscroll = true; markSel(); setQuote(true, '');
   $('#roomActs').innerHTML = ''; renderRoomActs();
   if (es) es.close();
-  lastView = null;
+  lastView = null; PROG = null;
   es = apiEvents(`/api/rooms/${encodeURIComponent(id)}/events`);
   es.onmessage = e => { applyView(JSON.parse(e.data)); look(); };
+  es.addEventListener('progress', e => onProgress(JSON.parse(e.data)));
 }
 
 const post = (path, body) => api(`/api/rooms/${encodeURIComponent(current)}/${path}`, { json: body ?? {} }).then(r => r.json());

@@ -60,8 +60,7 @@ test('일하는 동안 보낸 말은 대기 중으로 쌓였다가 차례대로 
   await openRoomRow(page, '차례대로 보내기');
   await page.locator('#input').fill('첫 번째 부탁');
   await page.locator('#input').press('Enter');
-  // 화면 글자는 지금 구현의 것이다. README:161은 "○○가 답하는 중…"이라고 적는다 (불일치 3)
-  await expect(page.locator('#typing')).toHaveText('Claude 님이 작업 중…');
+  await expect(page.locator('#log .live .now')).toContainText('작업 중'); // 진행 상황 자리에 걸린 시간과 함께 나온다
   await expect(page.locator('#stop')).toBeVisible();
   await expect(page.locator('#input')).toBeEnabled(); // 일하는 중에도 쓸 수 있다
 
@@ -75,6 +74,7 @@ test('일하는 동안 보낸 말은 대기 중으로 쌓였다가 차례대로 
   await expect(page.locator('#log .m:not(.me)').last()).toContainText('두 번째 답입니다.');
   await expect(page.locator('#roomQ')).toBeHidden();
   await expect(page.locator('#typing')).toHaveText('');
+  await expect(page.locator('#log .live')).toHaveCount(0);
   await expect(page.locator('#stop')).toBeHidden();
   expect(app.history(id).filter(e => e.kind === 'user' || e.kind === 'ai').map(e => e.text)).toEqual(['첫 번째 부탁', '첫 번째 답입니다.', '두 번째 부탁', '두 번째 답입니다.']);
   expect(app.aiCalls().length - before).toBe(2);

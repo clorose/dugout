@@ -118,7 +118,7 @@ $('#log').addEventListener('click', async e => {
 function renderRoom(view) {
   const { state, history } = view;
   $('#log').classList.toggle('dm', !view.kind);
-  const html = [];
+  const html = [], asks = []; // asks = 답을 기다리는 허락 요청. 진행 상황보다 아래(맨 끝)에 둔다
   for (let i = 0; i < history.length; i++) {
     const e = history[i], prev = history[i - 1];
     if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
@@ -127,7 +127,7 @@ function renderRoom(view) {
       html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:md(e.text), cont, me:true }));
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
-      html.push(msg({ id:e.id, label:e.label, role:e.role, model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, html:bodyHtml(e.text, e.proposal), vote:e.vote, cont, title:`${tr('room.turnTitle', { turn: e.turn, sec: e.took })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+      html.push(msg({ id:e.id, label:e.label, role:e.role, model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, before:stepsFold(e), html:bodyHtml(e.text, e.proposal), vote:e.vote, cont, title:`${tr('room.turnTitle', { turn: e.turn, sec: e.took })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
     } else if (e.kind === 'chair') {
       // 의장: 경고는 눈에 띄게, 지목·계속은 작은 한 줄로
       html.push(`<div class="chairln ${e.warn ? 'warn' : ''}" title="${esc(e.took != null ? tr('time.sec', { n: e.took }) : '')}${e.usage ? ` · ${esc(usageText(e.usage))}` : ''}"><b>${esc(tr('common.chair'))}</b> ${esc(e.text)}</div>`);
@@ -143,13 +143,14 @@ function renderRoom(view) {
     } else if (e.event === 'ask') {
       // AI가 도구를 써도 되는지 묻는다. 기다리는 동안만 버튼이 있다
       const open = state.asking?.some(a => a.id === e.ask);
-      html.push(`<div class="att ask${open ? ' open' : ''}"><div class="ah">${esc(open ? e.text : e.tool)}</div>${e.what ? `<pre>${esc(e.what)}</pre>` : ''}${!e.patch ? '' : open ? `<div class="pt">${patchHtml(e.patch)}</div>` : `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>`}${open ? `<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.allow'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.deny'))}</button></div>` : ''}</div>`);
+      (open ? asks : html).push(`<div class="att ask${open ? ' open' : ''}"><div class="ah">${esc(open ? e.text : e.tool)}</div>${e.what ? `<pre>${esc(e.what)}</pre>` : ''}${!e.patch ? '' : open ? `<div class="pt">${patchHtml(e.patch)}</div>` : `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>`}${open ? `<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.allow'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.deny'))}</button></div>` : ''}</div>`);
     } else {
+      if (e.steps) html.push(`<div class="left">${stepsFold(e)}</div>`); // 중단하거나 실패하기 전까지 한 일
       html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.kind === 'end' ? 'end' : ''));
     }
   }
   if (html.length && state.mode !== 'solo') html.push(docOffer(view));
-  return html.join('') || `<div class="placeholder">${esc(state.mode === 'solo' ? tr('room.startSolo', { name: state.members[0]?.label ?? '' }) : tr('room.startDebate'))}</div>`;
+  return html.length ? `${html.join('')}<div id="liveSlot" hidden></div>${asks.join('')}` : `<div class="placeholder">${esc(state.mode === 'solo' ? tr('room.startSolo', { name: state.members[0]?.label ?? '' }) : tr('room.startDebate'))}</div>`;
 }
 
 // ---------- 대화상대 패널 ----------
@@ -192,6 +193,8 @@ function applyView(view) {
   drawQueue($('#roomQ'), running ? view.queue : []);
   const log = $('#log');
   log.innerHTML = renderRoom(view);
+  if (PROG?.gone) PROG = null;
+  placeLive();
   if (autoscroll) log.scrollTop = log.scrollHeight;
   syncEnd(log, $('#logEnd'));
   const u = sumUsage(history);

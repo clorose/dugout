@@ -1339,5 +1339,18 @@
   "slash.opt.number": "number",
   "slash.askNumber": "Which request, when there are several",
   "ask.more": "Use more access",
-  "ask.cut": "… {n} more characters"
+  "ask.cut": "… {n} more characters",
+  "step.run": "Run",
+  "step.read": "Read",
+  "step.search": "Search",
+  "step.edit": "Edit",
+  "step.web": "Web",
+  "step.agent": "Subagent",
+  "step.plan": "Prepare",
+  "step.failed": "failed",
+  "step.more": "{n} earlier steps",
+  "step.cut": "{n} earlier steps not kept",
+  "step.did": "Steps: {n}",
+  "step.said": "Interim messages",
+  "step.waiting": "Waiting for permission"
 }

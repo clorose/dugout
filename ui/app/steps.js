@@ -1,0 +1,70 @@
+// ---------- 진행 상황 (1:1 작업) ----------
+// 답하는 동안: 서버가 보내는 progress(lib/steps.mjs)를 대화 맨 아래에 보여 준다. 0.2초마다 올 수 있어서 바뀐 줄만 고친다 (골라 둔 글자나 펼친 칸이 풀리지 않게)
+// 답한 뒤: 기록의 steps를 답 위에 접어 둔다
+const STEP_WORD = ['run', 'read', 'search', 'edit', 'web', 'agent', 'plan'];
+const stepWord = t => STEP_WORD.includes(t) ? tr(`step.${t}`) : t;
+const stepLine = s => `<div class="st${s.failed ? ' bad' : ''}"><span class="k">${esc(stepWord(s.tool))}</span><code>${esc(s.what ?? '')}</code>${s.failed ? `<span class="x">${esc(tr('step.failed'))}</span>` : ''}</div>`;
+const RUN = 6; // 한 일이 이보다 길게 이어지면 앞의 것은 접는다
+// 단계들을 화면에 놓을 덩어리로: [열쇠, html]. fold = 길게 이어진 앞의 일은 접는다
+function stepBlocks(steps, fold = false) {
+  const out = []; let run = [];
+  const flush = () => {
+    const old = fold && run.length > RUN ? run.splice(0, run.length - RUN + 1) : [];
+    if (old.length) out.push([`o${old[0][0]}`, `<details><summary>${esc(tr('step.more', { n: old.length }))}</summary>${old.map(([, s]) => stepLine(s)).join('')}</details>`]);
+    for (const [i, s] of run) out.push([`s${i}`, stepLine(s)]);
+    run = [];
+  };
+  steps.forEach((s, i) => { if (s.tool) return run.push([i, s]); flush(); out.push([`t${i}`, `<div class="text">${md(s.text)}</div>`]); });
+  flush();
+  return out;
+}
+// 답 위에 접어 두는 "작업 과정" (펼친 것은 openPatch가 기억한다)
+function stepsFold(e) {
+  if (!e.steps?.length) return '';
+  const k = `s${e.ts}`, n = e.steps.filter(s => s.tool).length + (e.stepsCut ?? 0);
+  return `<details class="did" data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary>${esc(n ? tr('step.did', { n }) : tr('step.said'))}</summary><div class="steps">${e.stepsCut ? `<div class="st"><span class="k">${esc(tr('step.cut', { n: e.stepsCut }))}</span></div>` : ''}${stepBlocks(e.steps).map(b => b[1]).join('')}</div></details>`;
+}
+
+let PROG = null, liveEl = null, liveKey = '';
+const clockText = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 60 ? tr('time.sec', { n: s }) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const liveOn = v => !!(PROG && v?.running && v.state.mode === 'solo' && !v.history.some(e => e.kind === 'ai' && e.turn === PROG.turn));
+function drawLive() {
+  if (!liveOn(lastView)) { liveEl?.remove(); liveEl = null; return null; }
+  const key = `${current}/${PROG.at}`;
+  if (!liveEl || liveKey !== key) {
+    liveKey = key; liveEl?.remove();
+    liveEl = document.createElement('div'); liveEl.className = 'm live';
+    liveEl.innerHTML = `<div class="gut">${av(PROG.who, labelOf(PROG.who))}</div><div class="body"><div class="head"><span class="name">${esc(labelOf(PROG.who))}</span></div><div class="steps"></div><div class="now"><i></i><span></span></div></div>`;
+  }
+  const box = liveEl.querySelector('.steps'), blocks = stepBlocks(PROG.steps, true);
+  blocks.forEach(([k, html], i) => {
+    const old = box.children[i]; if (old?.dataset.k === k && old._html === html) return;
+    const t = document.createElement('template'); t.innerHTML = html; const el = t.content.firstElementChild;
+    el.dataset.k = k; el._html = html;
+    if (old?.dataset.k === k && old.open) el.open = true;
+    old ? old.replaceWith(el) : box.append(el);
+  });
+  while (box.children.length > blocks.length) box.lastElementChild.remove();
+  tickLive();
+  return liveEl;
+}
+function tickLive() {
+  if (!liveEl) return;
+  const wait = !!lastView?.state.asking?.length;
+  liveEl.classList.toggle('wait', wait);
+  liveEl.querySelector('.now span').textContent = `${wait ? tr('step.waiting') : tr('room.working')} · ${clockText(Date.now() - PROG.at)}`;
+}
+setInterval(tickLive, 1000);
+// 대화를 다시 그리면(applyView) 떨어져 나가므로 제자리(#liveSlot 뒤, 허락 요청 앞)에 다시 놓는다
+function placeLive() {
+  const el = drawLive(), slot = $('#liveSlot'), log = $('#log');
+  if (el && slot && el.previousElementSibling !== slot) slot.after(el);
+  if (el && autoscroll) log.scrollTop = log.scrollHeight;
+  if (el && !lastView.state.asking?.length) $('#typing').textContent = '';
+}
+// null = 답이 끝났다. 답이 기록으로 올 때(applyView) 바꿔 끼운다. 사이에 빈 화면이 깜박이지 않게 바로 지우지 않는다
+function onProgress(p) {
+  if (p) { PROG = p; return placeLive(); }
+  if (!PROG) return;
+  PROG.gone = true; setTimeout(() => { if (PROG?.gone) { PROG = null; placeLive(); } }, 1500);
+}

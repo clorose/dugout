@@ -165,6 +165,7 @@ Work with a single AI directly on your repository (`New Channel → 1:1 Task` or
 
 - On git repos, each task runs in an isolated `task/<room-id>` worktree (including uncommitted changes). Your main working tree stays untouched until you click **Merge**.
 - Claude, Codex, and Antigravity stay running for 10 minutes after a reply. Changing the model, effort, or permissions is sent to the running AI as a signal, so nothing is added to the conversation.
+- While they work, the channel shows what they write, the files they read, and the commands they run. When the reply is done, this folds into **Steps: N** above it. It is shown only on the web, never posted to Discord.
 - Pick permissions with the shield button at the bottom left of the input: read only, ask first, allow edits (default), auto-approve, or full access. When the AI asks for permission, the channel shows what it wants to do and waits for **Allow** or **Deny** (`!allow` and `!deny` on Discord). OpenCode and GLM don't block writes outside the working folder, so they offer only read only and full access (default). Sessions opened from a terminal or Orca show their current permissions.
 
 ## History DB (Optional)

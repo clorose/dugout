@@ -453,8 +453,12 @@ async function handle(req, res) {
       send();
       const listener = () => send();
       for (const f of files) watchFile(f, { interval: 400 }, listener);
+      // 답하는 동안의 진행 상황은 자주 바뀌어서 따로, 그것만 보낸다 (debate.mjs의 progress.json). 답이 끝나면 null
+      const prog = join(dir, 'progress.json');
+      const sendProgress = () => { let d = 'null'; try { d = readFileSync(prog, 'utf8'); } catch {} res.write(`event: progress\ndata: ${d}\n\n`); };
+      sendProgress(); watchFile(prog, { interval: 200 }, sendProgress);
       const ping = setInterval(() => res.write(': ping\n\n'), 15000);
-      req.on('close', () => { for (const f of files) unwatchFile(f, listener); clearInterval(ping); });
+      req.on('close', () => { for (const f of files) unwatchFile(f, listener); unwatchFile(prog, sendProgress); clearInterval(ping); });
       return;
     }
 

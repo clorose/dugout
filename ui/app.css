@@ -94,6 +94,17 @@
   .prop { margin:6px 0 2px; padding:6px 12px; border-left:3px solid var(--accent); background:var(--accent-bg); border-radius:0 6px 6px 0; }
   .prop .pl { font-size:12.5px; font-weight:700; color:var(--accent); margin-bottom:2px; }
 
+  /* 진행 상황: 한 일은 한 줄씩, 말은 본문 글씨로 */
+  .steps .st { display:flex; align-items:baseline; gap:8px; min-width:0; padding:1px 0; font-size:13px; color:var(--tx-2); }
+  .steps .st .k { flex:none; font-size:12px; color:var(--muted); } .steps .st code { min-width:0; padding:0; border:0; background:none; color:inherit; font:12.5px/1.6 var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .steps .st .x { flex:none; font-size:12px; color:var(--red); }
+  .steps .text { margin:6px 0; } .steps .text:first-child { margin-top:0; }
+  .steps summary, .did > summary { width:fit-content; padding:2px 0; font-size:12.5px; color:var(--muted); cursor:pointer; } .steps summary:hover, .did > summary:hover { color:var(--tx-2); }
+  .did { margin:0 0 6px; } .did > .steps { margin:4px 0 10px; padding-left:12px; border-left:2px solid var(--line-2); }
+  .left { margin:6px 20px 0 64px; }
+  .live .now { display:flex; align-items:center; gap:8px; margin-top:6px; font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .live .now i { width:7px; height:7px; border-radius:50%; background:var(--accent); animation:breathe 1.4s ease-in-out infinite; } .live.wait .now i { background:var(--amber); animation:none; }
+  @media (prefers-reduced-motion:reduce) { .live .now i { animation:none; } }
   .att { margin:6px 20px 8px 64px; padding:8px 12px; border-left:4px solid; border-radius:2px; background:var(--soft); }
   .att.ok { border-color:var(--green); } .att.open { border-color:var(--amber); }
   .att .ah { font-weight:800; font-size:14px; margin-bottom:4px; }
@@ -886,7 +897,7 @@
     #listBack, #back, #newBack, #agentBack, #srvBack { display:grid; } .paneX { display:none; }
     #chat > header, #newView > header, #agentView > header, #srvView > header { padding:0 10px 0 6px; }
     .m { padding:6px 12px 4px; }
-    .sys { margin:10px 12px; } .att { margin-left:56px; margin-right:12px; }
+    .sys { margin:10px 12px; } .left { margin-left:56px; margin-right:12px; } .att { margin-left:56px; margin-right:12px; }
     #chat > footer, #agentView > footer, #srvView > footer { padding:0 12px 8px; }
     #agentBody { padding:14px 16px 20px; }
     #people.open { width:100%; }
