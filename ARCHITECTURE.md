@@ -57,7 +57,6 @@
 - `lib/pty.mjs`, `lib/ptyd.mjs`, `lib/pty-cli.mjs`: duggle이 직접 여는 터미널. 데몬(`ptyd`)이 `node-pty`로 AI를 띄우고 `@xterm/headless`로 화면을 들고 있다. 웹 서버와 따로 돌아서 서버가 다시 켜져도 세션이 남는다. 통로는 `<ROOT>/pty.sock`(0600), 한 줄에 JSON 하나. `attach` 연결은 그 뒤로 날것의 바이트를 잇는다. 사용자의 로그인 셸로 `exec`해서 띄우므로 터미널 pid = AI pid이고, Claude는 그 pid로 대화 기록과 잇는다. AI가 끝나면 터미널도 사라져서 끝난 세션에 보낸 글이 셸 명령으로 실행되지 않는다. id는 `pty:<8자리>`. 테스트는 `test/pty.test.mjs`(진짜 `node-pty`로 `sh` 실행)
 - `lib/tmux.mjs`: tmux 칸에서 AI CLI 찾기(GLM은 `opencode --standalone` + `OPENCODE_CONFIG_CONTENT`로 띄우고 세션 이름 `dugout-glm-…`으로 가린다), 화면(`capture-pane`), 보내기(`paste-buffer` + Enter), 선택 창 키, 띄우기(`new-session -d`). 테스트는 `DUGOUT_TMUX`로 가짜 tmux 사용
 - `lib/orca.mjs`: Orca 채팅·터미널 목록과 답장(채팅 `orca agent send`, 터미널 `orca terminal send --enter`), 마지막 답 전문 읽기(`fullAnswer`). `antigravity`/`gemini`는 `agy`로 정규화한다. Orca 제약: `agent list`는 채팅 마지막 답을 200자로 줄이므로 전문은 `fullAnswer`(`agent read`)를 쓴다. 한 번도 말을 안 건 새 채팅은 목록에 안 나오며, 터미널만 `orca terminal close --terminal`로 닫을 수 있다(채팅은 닫기 명령이 없고 `/exit`도 거절). 일 시작 시각을 주지 않아 "몇 분째"를 붙이지 않는다. 테스트는 `test/orca.test.mjs`
-- `lib/orca-chat.mjs`: 열린 Orca 채팅의 모델·노력 수준·권한 읽기와 바꾸기(`chatOptions`, `setChatOptions`). `orca` 명령에 없는 기능이라, Orca 화면이 쓰는 요청(`agentSession.options`·`setOption`·`modelCatalog`)을 앱의 로컬 소켓에 직접 보낸다. 접속 토큰은 `orca-runtime.json`에서 요청할 때마다 읽어 그 소켓에만 보내고, 저장·출력하지 않는다. 소켓 폴더가 내 것이 아니거나 남이 쓸 수 있으면 보내지 않는다. 공개된 기능이 아니라 Orca 업데이트로 막힐 수 있고, 그때 화면은 보여 주기만 한다. 웹은 `POST /api/sessions/<id>/options`. 짝 기기에서는 모델과 노력 수준만 바꾸고 권한은 받지 않는다. 테스트는 `test/orca-chat.test.mjs`(가짜 소켓)
 - `lib/macterm.mjs`: macOS iTerm2·Terminal.app에서 직접 켠 Claude Code 세션에 AppleScript로 답장(프로세스 tty 매칭, bracketed paste + Enter). Terminal.app은 Enter만 되고 ↑↓Esc는 안 된다. 앱이 켜져 있을 때만 묻는다
 - `lib/sessions.mjs`: `~/.claude/sessions`로 Claude Code 세션 상태·마지막 답 읽기(끝부분 512KB). 테스트는 `test/sessions.test.mjs`
 - `lib/setup.mjs`: AI CLI 설치·로그인 상태 점검(`checkSetup`, `formatDoctor`, `doctorCli`). `adapters/*.mjs`의 `bin`과 `setup` 메타데이터(Cursor 제외)를 읽어 각 CLI의 상태 명령을 병렬·5초 제한으로 실행하고 `{ id, label, installed, login, install, installs, loginCmd }`를 반환한다(이메일 등 계정 정보는 판정에만 쓰고 반환·로그·오류에 넣지 않음). 웹 `GET /api/setup`과 `duggle doctor`가 함께 쓴다. 테스트는 `test/setup.test.mjs`
@@ -104,8 +103,7 @@
   - `DUGGLE_PROJECTS` (하위 호환: `DUGOUT_PROJECTS`, `AI_DEBATE_PROJECTS`): 프로젝트를 찾을 폴더 목록(쉼표 구분). 주면 `<ROOT>/.env`보다 먼저고 화면에서 바꿀 수 없다
   - `DUGOUT_CLAUDE_DIR`: Claude 데이터 폴더(기본 `~/.claude`)
   - `DUGOUT_CODEX_DIR`: Codex 데이터 폴더(기본 `~/.codex`)
-  - `DUGOUT_ORCA`: `orca` 실행 파일 경로. 이것만 바꾸면 채팅의 모델·권한 바꾸기는 꺼진다(시험이 진짜 Orca에 붙지 않게)
-  - `DUGOUT_ORCA_RUNTIME`: Orca 접속 정보 파일(`orca-runtime.json`) 경로
+  - `DUGOUT_ORCA`: `orca` 실행 파일 경로
   - `DUGOUT_TMUX`: `tmux` 실행 파일 경로
   - `DUGOUT_LSOF`: `lsof` 실행 파일 경로
   - `DUGOUT_NOTIFY_WAIT`: Discord 채팅 알림 대기 시간(밀리초, 기본 10분)

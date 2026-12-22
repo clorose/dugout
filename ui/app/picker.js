@@ -1,6 +1,6 @@
 // ---------- 모델·노력 수준 고르기 ----------
 // 입력칸 아래의 버튼을 누르면 위로 뜨는 창: 찾기, 왼쪽에 AI, 오른쪽에 모델, 아래에 노력 수준.
-// 1:1 방(다른 AI로도 바꾼다), 열린 세션(Orca 채팅, 터미널의 Claude), 토론 참가자 카드가 같이 쓴다.
+// 1:1 방(다른 AI로도 바꾼다), 열린 Claude 세션(/model, /effort를 보낸다), 토론 참가자 카드가 같이 쓴다.
 // 모델은 "opus@high"처럼 노력 수준을 뒤에 붙여 나른다 (lib/effort.mjs)
 const effortName = e => (MINE.efforts ?? []).includes(e) ? tr(`effort.${e}`) : e;
 function splitModel(s) {
@@ -14,10 +14,9 @@ function modelsIn(cli) {
   if (!LISTS[cli]?.length && !(Date.now() - LISTED_AT[cli] < 60e3)) { LISTED_AT[cli] = Date.now(); modelsOf(cli).then(l => { LISTS[cli] = l; if (l.length) { redrawPicks(); renderSet(true); } if (MP) paintPick(); }); }
   return LISTS[cli] ?? [];
 }
-// Orca 채팅은 Orca가 준 목록(list)을 쓴다
 // 기록에 적힌 이름(claude-opus-5-5)과 목록의 별칭(opus)을 같은 이름으로 보인다
-function modelName(cli, id, list = modelsIn(cli)) {
-  const hit = list.find(x => x.id === id); if (hit) return hit.name;
+function modelName(cli, id) {
+  const hit = modelsIn(cli).find(x => x.id === id); if (hit) return hit.name;
   const c = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2})(?!\d))?/.exec(id ?? '');
   return c ? `${c[1][0].toUpperCase()}${c[1].slice(1)} ${c[2]}${c[3] ? `.${c[3]}` : ''}` : id ? id.split('/').pop() : tr('common.defaultModel');
 }
@@ -25,18 +24,18 @@ const mineName = m => [m.name, m.effort && effortName(m.effort)].filter(Boolean)
 // 방 기록과 참가자 목록에 적는 이름
 const modelText = s => { const { model, effort } = splitModel(s); return [model ? model.split('/').pop() : tr('common.defaultModel'), effort && effortName(effort)].filter(Boolean).join(' · '); };
 // 그 모델에서 고를 수 있는 노력 수준. 기본 모델이거나 목록에 없는 모델이면 그 AI의 모든 모델이 받는 것만
-function effortsOf(cli, model, l = modelsIn(cli)) {
-  const x = l.find(m => m.id === model || (model && modelName(cli, model, l) === m.name));
+function effortsOf(cli, model) {
+  const l = modelsIn(cli), x = l.find(m => m.id === model || (model && modelName(cli, model) === m.name));
   return x ? x.efforts ?? [] : (l[0]?.efforts ?? []).filter(e => l.every(m => m.efforts?.includes(e)));
 }
 
 const BTN = new Map(); // 버튼 → 지금 보일 것. 목록이 늦게 와도 이름을 다시 쓴다
 const redrawPicks = () => { for (const [b, v] of BTN) if (b.isConnected) drawPickBtn(b, v); else BTN.delete(b); };
-// v = { cli, model, effort, list, off(고를 수 없는 까닭) } | null(숨긴다)
+// v = { cli, model, effort, off(고를 수 없는 까닭) } | null(숨긴다)
 function drawPickBtn(btn, v) {
   btn.hidden = !v; if (!v) { BTN.delete(btn); if (MP?.btn === btn) closePick(); return; }
   BTN.set(btn, v);
-  const name = modelName(v.cli, v.model, v.list), html = `${av(v.cli, name, 'sm')}<span class="nm">${esc(name)}</span>${v.effort ? `<span class="ef">${esc(effortName(v.effort))}</span>` : ''}${v.off ? '' : ICON_DOWN}`;
+  const name = modelName(v.cli, v.model), html = `${av(v.cli, name, 'sm')}<span class="nm">${esc(name)}</span>${v.effort ? `<span class="ef">${esc(effortName(v.effort))}</span>` : ''}${v.off ? '' : ICON_DOWN}`;
   if (btn.dataset.h !== html) { btn.innerHTML = html; btn.dataset.h = html; }
   btn.disabled = !!v.off; btn.title = v.off ?? tr('common.pickModel');
   btn.setAttribute('aria-label', [tr('common.pickModel'), name, v.effort && effortName(v.effort)].filter(Boolean).join(', '));
@@ -48,15 +47,15 @@ function closePick(back) {
   const { btn, el } = MP; MP = null; el.remove(); btn.setAttribute('aria-expanded', 'false');
   if (back) btn.focus();
 }
-// clis = 고를 수 있는 AI, list = 모델 목록(없으면 그 AI의 목록), def = '기본 모델'도 고를 수 있다, apply({ cli, model, effort }, before) → 오류 글 | ''
-function openPick(btn, { cur, clis = [cur.cli], list, def = true, apply }) {
+// clis = 고를 수 있는 AI, def = '기본 모델'도 고를 수 있다, apply({ cli, model, effort }, before) → 오류 글 | ''
+function openPick(btn, { cur, clis = [cur.cli], def = true, apply }) {
   if (MP?.btn === btn) return closePick(true);
   closePick();
   const el = document.createElement('div');
   el.className = 'mp'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', tr('common.pickModel'));
   el.innerHTML = `<input type="search" class="mp-q" placeholder="${esc(tr(clis.length > 1 ? 'pick.searchAll' : 'pick.search'))}" aria-label="${esc(tr('pick.search'))}" autocomplete="off" spellcheck="false"><div class="mp-b">${clis.length > 1 ? '<div class="mp-r" role="tablist" aria-orientation="vertical"></div>' : ''}<div class="mp-l"></div></div><div class="mp-f"></div>`;
   document.body.append(el); btn.setAttribute('aria-expanded', 'true');
-  MP = { btn, el, cur: { ...cur }, tab: cur.cli, clis, list, def, apply, busy: false, err: '' };
+  MP = { btn, el, cur: { ...cur }, tab: cur.cli, clis, def, apply, busy: false, err: '' };
   paintPick(); placePick();
   el.querySelector('.mp-l .on')?.scrollIntoView({ block: 'nearest' });
   if (matchMedia('(pointer:fine)').matches) el.querySelector('.mp-q').focus(); // 폰에서는 자판이 창을 가리지 않게
@@ -67,8 +66,7 @@ function placePick() {
   el.style.left = `${Math.max(8, Math.min(r.left, innerWidth - el.offsetWidth - 8))}px`;
   el.style.top = below ? `${r.bottom + 6}px` : ''; el.style.bottom = below ? '' : `${innerHeight - r.top + 6}px`;
 }
-const inPick = cli => MP.list ?? modelsIn(cli);
-const isCur = (cli, id) => { const c = MP.cur, l = inPick(cli); return cli === c.cli && (id === (c.model ?? '') || (!!id && !!c.model && !l.some(x => x.id === c.model) && modelName(cli, id, l) === modelName(cli, c.model, l))); };
+const isCur = (cli, id) => { const c = MP.cur; return cli === c.cli && (id === (c.model ?? '') || (!!id && !!c.model && !modelsIn(cli).some(x => x.id === c.model) && modelName(cli, id) === modelName(cli, c.model))); };
 function paintPick() {
   if (MP.menu) return; // 권한 메뉴 (perm.js)도 이 창을 쓴다
   const { el, cur, tab, clis, def, err } = MP, q = el.querySelector('.mp-q').value.trim().toLowerCase();
@@ -76,8 +74,8 @@ function paintPick() {
   const row = (cli, x) => { const on = isCur(cli, x.id); return `<button type="button" class="mp-m${on ? ' on' : ''}" data-cli="${cli}" data-m="${esc(x.id)}" aria-pressed="${on}">${q && clis.length > 1 ? av(cli, x.name, 'sm') : ''}<span>${esc(x.name)}</span>${on ? '<i aria-hidden="true">✓</i>' : ''}</button>`; };
   // 목록이 길면 등록해 둔 내 모델을 위에 따로 모은다
   const rows = cli => {
-    let l = inPick(cli); const loading = !MP.list && !LISTS[cli];
-    if (cli === cur.cli && cur.model && !l.some(x => isCur(cli, x.id))) l = [{ id: cur.model, name: modelName(cli, cur.model, l) }, ...l];
+    let l = modelsIn(cli); const loading = !LISTS[cli];
+    if (cli === cur.cli && cur.model && !l.some(x => isCur(cli, x.id))) l = [{ id: cur.model, name: modelName(cli, cur.model) }, ...l];
     if (q) return l.filter(x => `${x.name} ${x.id}`.toLowerCase().includes(q)).slice(0, 200).map(x => row(cli, x)).join('');
     const top = (def ? row(cli, { id: '', name: tr('common.defaultModel') }) : '');
     if (loading) return `${top}<p>${esc(tr('common.loading'))}</p>`;
@@ -89,7 +87,7 @@ function paintPick() {
   list.innerHTML = (q ? clis.map(rows).join('') : rows(tab)) || `<p>${esc(tr('pick.noModel'))}</p>`;
   list.scrollTop = top;
   if (keep) list.querySelector(`[data-cli="${keep[0]}"][data-m="${CSS.escape(keep[1])}"]`)?.focus({ preventScroll: true });
-  const steps = effortsOf(cur.cli, cur.model, inPick(cur.cli)), at = steps.indexOf(cur.effort), had = foot.contains(on) ? on.dataset.e : null;
+  const steps = effortsOf(cur.cli, cur.model), at = steps.indexOf(cur.effort), had = foot.contains(on) ? on.dataset.e : null;
   const other = !q && tab !== cur.cli;
   foot.innerHTML = (other ? `<p class="mp-n">${esc(tr('pick.swapNote', { name: aiOf(tab).label }))}</p>` : steps.length ? `<div class="mp-e"><b>${esc(tr('effort.title'))}</b><span class="v">${esc(cur.effort ? effortName(cur.effort) : tr('effort.default'))}</span>${def && cur.effort ? `<button type="button" class="mp-d" data-e="">${esc(tr('effort.reset'))}</button>` : ''}</div>
     <div class="mp-s" role="radiogroup" aria-label="${esc(tr('effort.title'))}">${steps.map((e, i) => `<button type="button" role="radio" data-e="${e}" aria-checked="${i === at}" tabindex="${i === Math.max(0, at) ? 0 : -1}" class="${i <= at ? 'fill' : ''}${i === at ? ' at' : ''}" aria-label="${esc(effortName(e))}" title="${esc(effortName(e))}"></button>`).join('')}</div>` : '')
@@ -100,7 +98,7 @@ function paintPick() {
 async function choose(next) {
   const p = MP, before = p.cur; if (p.busy) { p.next = next; return; } // 바꾸는 중에 또 누르면 마지막에 누른 것만 이어서 바꾼다
   // 옮겨 간 모델이 그 노력 수준을 모르면 기본으로 돌린다
-  if (next.effort && !effortsOf(next.cli, next.model, inPick(next.cli)).includes(next.effort)) next.effort = null;
+  if (next.effort && !effortsOf(next.cli, next.model).includes(next.effort)) next.effort = null;
   if (next.cli === before.cli && (next.model ?? '') === (before.model ?? '') && next.effort === before.effort) return;
   Object.assign(p, { cur: next, tab: next.cli, busy: true, err: '' }); paintPick();
   const err = await p.apply(next, before).catch(() => tr('common.netError'));
@@ -147,39 +145,23 @@ $('#roomModel').onclick = e => {
 };
 
 // ---------- 열린 세션 ----------
-// Orca 채팅은 Orca에 바꿔 달라고 요청한다(lib/orca-chat.mjs). 채팅에 글이 남지 않는다.
-// 터미널에서는 대화 중에 바꾸는 명령(/model, /effort)을 받는 Claude Code만 된다. 다른 AI는 지금 쓰는 것만 보인다
-// 명령으로 바꾼 것은 기록에 남은 뒤에 읽히므로, 그 전까지는 고른 것을 보인다
+// 터미널에서 대화 중에 바꾸는 명령(/model, /effort)은 Claude Code만 받는다. 다른 AI는 지금 쓰는 것만 보인다
+// Orca 채팅은 그 명령이 대화에 글로 남아서 보내지 않고 보여 주기만 한다 (바꾸는 것은 Orca에서)
+// 바꾼 것은 기록에 남은 뒤에 읽히므로, 그 전까지는 고른 것을 보인다
 let sent = null; // { id, was, model, effort }
 const usageSig = u => `${u?.model ?? ''}|${u?.effort ?? ''}`;
-const isOrcaChat = r => r.kind === 'chat' || r.options !== undefined;
 let agentCur = null;
 function syncAgentModel(id, r) {
-  const open = !$('#agentIn').disabled && !$('#agentView > footer').hidden, u = r.usage, o = r.options;
-  if (o) { agentCur = { cli: r.agent, model: o.model, effort: o.effort, list: o.models, orca: true }; return drawPickBtn($('#agentModel'), { ...agentCur, off: open && o.models.length ? null : tr('pick.orcaOff') }); }
-  const can = open && r.agent === 'claude' && !isOrcaChat(r);
+  const chat = r.source === 'orca' && r.kind === 'chat', can = !chat && !$('#agentIn').disabled && !$('#agentView > footer').hidden && r.agent === 'claude', u = r.usage;
   if (!u?.model && !can) { agentCur = null; return drawPickBtn($('#agentModel'), null); }
   if (sent && (sent.id !== id || sent.was !== usageSig(u))) sent = null;
   agentCur = { cli: r.agent, model: sent?.model ?? u?.model ?? null, effort: sent?.effort ?? u?.effort ?? null, sig: usageSig(u) };
-  drawPickBtn($('#agentModel'), { ...agentCur, off: can ? null : tr(isOrcaChat(r) ? 'pick.orcaOff' : 'pick.claudeOnly') });
-}
-// Orca 채팅 바꾸기. 바꾸는 사이에 떠난 조회가 옛 값을 다시 그리지 않게 agentLoad를 올린다 → { error } | 바뀐 뒤의 값
-async function setAgentOptions(id, o) {
-  const r = await api(`/api/sessions/${encodeURIComponent(id)}/options`, { json: o }).then(x => x.json());
-  if (currentAgent === id) agentLoad++;
-  return r;
+  drawPickBtn($('#agentModel'), { ...agentCur, off: can ? null : tr(chat ? 'pick.inOrca' : 'pick.claudeOnly') });
 }
 $('#agentModel').onclick = e => {
   const id = currentAgent; if (!id || !agentCur) return;
-  openPick(e.currentTarget, { cur: agentCur, list: agentCur.list, def: false, apply: async (n, before) => {
+  openPick(e.currentTarget, { cur: agentCur, def: false, apply: async (n, before) => {
     if (currentAgent !== id) return '';
-    if (agentCur.orca) {
-      const r = await setAgentOptions(id, { ...(n.model !== before.model && { model: n.model }), ...(n.effort && n.effort !== before.effort && { effort: n.effort }) });
-      if (r.error) return r.error;
-      Object.assign(n, { model: r.model, effort: r.effort }); // 모델을 바꾸면 Orca가 노력 수준을 맞춰 바꾸기도 한다
-      if (currentAgent === id) { agentCur = { ...agentCur, model: r.model, effort: r.effort }; drawPickBtn($('#agentModel'), agentCur); }
-      return '';
-    }
     for (const [k, cmd] of [['model', '/model'], ['effort', '/effort']]) {
       if (!n[k] || n[k] === before[k]) continue;
       const r = await api(`/api/sessions/${encodeURIComponent(id)}/message`, { json: { text: `${cmd} ${n[k]}` } }).then(x => x.json());

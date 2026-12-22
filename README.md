@@ -36,7 +36,7 @@ duggle               # starts the background server and opens http://localhost:4
 | Tool | What it enables |
 | --- | --- |
 | `tmux` | View and reply to AI sessions running inside tmux panes |
-| Orca | View and reply to Orca chat & terminal sessions, and change a chat's model, effort, and permissions (override paths with `DUGOUT_ORCA` and `DUGOUT_ORCA_RUNTIME`) |
+| Orca | View and reply to Orca chat & terminal sessions (override path with `DUGOUT_ORCA`) |
 | Tailscale | Safely open the web UI from your phone or another computer |
 | Discord bot | Start debates, assign tasks, and receive DM briefings/alerts in Discord |
 | `lsof` | Detect running dev servers per repository |
@@ -98,7 +98,7 @@ Click **Briefing** in Huddle to have the model you set for briefing summarize un
 
 - **Sidebar**: Needs Reply, Working, Open Sessions, Debates, Recent, Archived, History DB, Trash, Running Servers, Tags, Projects, Language (`Auto · ko · en · ja · zh-CN`), and Theme (`System · Light · Dark`).
 - **Projects**: Add folders with `+`, start chats per project via `+ New Chat`, and reorder with drag-and-drop or `Alt+↑/↓`. Removing a project only hides it from duggle without deleting files.
-- **Chat UX**: Pinned chats stay on top; drag-select any text to quote (`Add to chat`); change the model and effort level (Claude, Codex) mid-conversation from the button under the input, or hand a 1:1 channel to another AI, which rereads the conversation first (every AI in Orca chats can be changed; in terminal sessions, only Claude); view the context ring and cumulative token usage; distinguish multiple instances of the same AI via 4 icon border colors; switch between `Review in Debate` and `Switch to Task`.
+- **Chat UX**: Pinned chats stay on top; drag-select any text to quote (`Add to chat`); change the model and effort level (Claude, Codex) mid-conversation from the button under the input, or hand a 1:1 channel to another AI, which rereads the conversation first (in sessions opened from a terminal or Orca, only Claude can be changed); view the context ring and cumulative token usage; distinguish multiple instances of the same AI via 4 icon border colors; switch between `Review in Debate` and `Switch to Task`.
 - **Dev Servers**: Auto-detects running servers per repo, supports start/stop, log inspection, **Ask AI with this log**, and custom server labels (`package.json` `"duggle": { "servers": { "dev": "Admin" } }`).
 - **Tags & Archive**: Right-click (long-press on mobile) for 6 color tags or gray Archive. Unanswered chats older than 2 days auto-archive.
 
@@ -164,7 +164,7 @@ duggle --room <ID> "What about cache invalidation?"
 Work with a single AI directly on your repository (`New Channel → 1:1 Task` or `duggle "..." --solo`).
 
 - On git repos, each task runs in an isolated `task/<room-id>` worktree (including uncommitted changes). Your main working tree stays untouched until you click **Merge**.
-- Pick permissions with the shield button at the bottom left of the input: read only, allow edits (default), auto-approve, or full access. There is no "ask first", because each turn runs without a prompt. OpenCode and GLM don't block writes outside the working folder, so they offer only read only and full access (default). Orca chats can be changed here too, including "ask first" (the approval prompt appears in Orca). Terminal sessions only show their current permissions.
+- Pick permissions with the shield button at the bottom left of the input: read only, allow edits (default), auto-approve, or full access. There is no "ask first", because each turn runs without a prompt. OpenCode and GLM don't block writes outside the working folder, so they offer only read only and full access (default). Sessions opened from a terminal or Orca show their current permissions.
 
 ## History DB (Optional)
 

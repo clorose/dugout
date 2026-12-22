@@ -59,7 +59,7 @@ const ROUTES = [
   ['GET', '/api/repos'], ['GET', '/api/repos/shop-api/servers'], ['GET', '/api/repos/shop-api/servers/output?id=dev'], ['GET', '/api/repos/shop-api/servers/scripts'],
   ['POST', '/api/repos/shop-api/servers/add'], ['POST', '/api/repos/shop-api/servers/remove'], ['POST', '/api/repos/shop-api/servers/rename'], ['POST', '/api/repos/shop-api/servers/start'], ['POST', '/api/repos/shop-api/servers/stop'],
   ['GET', '/api/sessions/clis'], ['POST', '/api/sessions'],
-  ['GET', `/api/sessions/${S}`], ['GET', `/api/sessions/${S}/history`], ['POST', `/api/sessions/${S}/seen`], ['POST', `/api/sessions/${S}/message`], ['POST', `/api/sessions/${S}/options`], ['POST', `/api/sessions/${S}/watch`],
+  ['GET', `/api/sessions/${S}`], ['GET', `/api/sessions/${S}/history`], ['POST', `/api/sessions/${S}/seen`], ['POST', `/api/sessions/${S}/message`], ['POST', `/api/sessions/${S}/watch`],
   ['POST', `/api/sessions/${S}/queue`], ['POST', `/api/sessions/${S}/keys`], ['POST', `/api/sessions/${S}/close`], ['POST', `/api/sessions/${S}/hide`],
   ['GET', '/api/archive'], ['GET', '/api/archive/turns?id=s1'], ['POST', '/api/archive'], ['POST', '/api/archive/delete'],
   ['POST', '/api/plan'], ['POST', '/api/dispatch'], ['POST', '/api/briefing'], ['POST', '/api/commander'],
