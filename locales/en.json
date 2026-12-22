@@ -1358,5 +1358,12 @@
   "step.cut": "{n} earlier steps not kept",
   "step.did": "Steps: {n}",
   "step.said": "Interim messages",
-  "step.waiting": "Waiting for permission"
+  "step.waiting": "Waiting for permission",
+  "set.orcaTitle": "Control Orca chats from duggle",
+  "orca.what": "duggle reads the Orca connection info stored on this computer and asks the running Orca to change models or permissions and to stop replies. It is not sent anywhere else or saved separately.",
+  "orca.ask": "Control Orca chats from duggle?",
+  "orca.offWhere": "You can turn this off anytime in Settings → Orca.",
+  "orca.allow": "Allow",
+  "orca.askPeer": "This Orca chat is on another device. Turn on Settings → Orca in duggle on that device to change or stop it from here.",
+  "err.orcaLinkOff": "Controlling Orca chats is turned off in Settings → Orca."
 }

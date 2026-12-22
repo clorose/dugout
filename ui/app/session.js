@@ -15,7 +15,7 @@ async function openAgent(id) {
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
   $('#agentActs').innerHTML = (can ? `<span class="wwrap"><button type="button" class="btn ghost sm" data-watch>${esc(tr('act.watch'))}</button></span>` : '') + (x?.source === 'tmux' || x?.source === 'pty' ? `<button type="button" class="btn ghost sm" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">${esc(tr('agent.openTerm'))}</button>` : '')
     + (x?.source === 'tmux' || x?.source === 'pty' || (x?.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x?.source === 'orca' && x.kind === 'terminal') ? `<button type="button" class="btn ghost sm danger" data-close>${esc(tr('act.closeSession'))}</button>` : x?.source === 'orca' ? `<small>${esc(tr('agent.orcaClose'))}</small>` : '');
-  $('#agentErr').textContent = ''; setQuote(false, '');
+  $('#agentErr').textContent = ''; setQuote(false, ''); $('#agentStop').hidden = true; $('#agentStop').disabled = false; LINK = '';
   const ta = $('#agentIn'); ta.value = AGENT_DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? tr('common.replyPlaceholder') : tr('agent.readOnlyHint'); syncAgent();
   drawQueue($('#agentQ')); drawWatches();
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
@@ -64,6 +64,7 @@ async function loadAgent(id, quiet) {
   if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
   $('#agentSub').textContent = [agentSubBase, r.usage ? `${r.usage.partial ? '~' : ''}${usageText(r.usage)}` : ''].filter(Boolean).join(' · ');
   renderCtxRing($('#agentCtx'), r.usage?.context || 0, r.usage?.model, r.usage?.window);
+  $('#agentStop').hidden = !(r.working && r.canStop); if (!r.working) $('#agentStop').disabled = false;
   syncAgentModel(id, r);
   syncAgentPerm(r);
   drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent); drawWatches(r.watches);
@@ -156,6 +157,16 @@ $('#agentKeys').onclick = async e => {
   const r = await (await api(`/api/sessions/${encodeURIComponent(currentAgent)}/keys`, { json: { key: b.dataset.key } })).json().catch(() => ({ error: tr('common.netError') }));
   $('#agentErr').textContent = r.error ?? '';
   setTimeout(() => currentAgent && loadAgent(currentAgent, true), 400);
+};
+// 하던 답 멈추기. 대화는 그대로라 이어서 말하면 된다
+$('#agentStop').onclick = async () => {
+  const id = currentAgent, b = $('#agentStop'); if (!id || !await askOrcaLink() || currentAgent !== id) return;
+  b.disabled = true; $('#agentErr').textContent = '';
+  const r = await api(`/api/sessions/${encodeURIComponent(id)}/stop`, { method: 'POST' }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  if (currentAgent !== id) return;
+  if (r.error) { $('#agentErr').textContent = r.error; b.disabled = false; return; }
+  delete REPLYING[id]; refresh();
+  setTimeout(() => { if (currentAgent !== id) return; b.disabled = false; loadAgent(id, true); }, 1200);
 };
 $('#agentActs').onclick = async e => {
   const at = e.target.closest('[data-attach]');

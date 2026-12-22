@@ -36,7 +36,7 @@ const redrawPicks = () => { for (const [b, v] of BTN) if (b.isConnected) drawPic
 function drawPickBtn(btn, v) {
   btn.hidden = !v; if (!v) { BTN.delete(btn); if (MP?.btn === btn) closePick(); return; }
   BTN.set(btn, v);
-  const name = modelName(v.cli, v.model, v.list), html = `${av(v.cli, name, 'sm')}<span class="nm">${esc(name)}</span>${v.effort ? `<span class="ef">${esc(effortName(v.effort))}</span>` : ''}${v.off ? '' : ICON_DOWN}`;
+  const name = v.name ?? modelName(v.cli, v.model, v.list), html = `${av(v.cli, name, 'sm')}<span class="nm">${esc(name)}</span>${v.effort ? `<span class="ef">${esc(effortName(v.effort))}</span>` : ''}${v.off ? '' : ICON_DOWN}`;
   if (btn.dataset.h !== html) { btn.innerHTML = html; btn.dataset.h = html; }
   btn.disabled = !!v.off; btn.title = v.off ?? tr('common.pickModel');
   btn.setAttribute('aria-label', [tr('common.pickModel'), name, v.effort && effortName(v.effort)].filter(Boolean).join(', '));
@@ -154,8 +154,24 @@ let sent = null; // { id, was, model, effort }
 const usageSig = u => `${u?.model ?? ''}|${u?.effort ?? ''}`;
 const isOrcaChat = r => r.kind === 'chat' || r.options !== undefined;
 let agentCur = null;
+// Orca 채팅을 조종하려면 Orca의 접속 정보를 읽어야 한다. 기본은 꺼짐이고, 버튼을 처음 누를 때 무엇을 읽는지 보여 주고 허락받는다 (끄는 곳은 설정 → Orca)
+//   LINK = 열어 둔 채팅이 허락을 기다리는지: '' 아니다 | 'here' 이 기기 | 'peer' 짝 기기(거기서 켜야 한다)
+let LINK = '';
+async function askOrcaLink() {
+  if (!LINK) return true;
+  if (LINK === 'peer') { await popup(tr('orca.askPeer')); return false; }
+  const id = currentAgent;
+  if (!await popup(`${tr('orca.ask')}\n\n${tr('orca.what')}\n${tr('orca.offWhere')}`, { ok: tr('orca.allow') })) return false;
+  const r = await api('/api/orca-link', { json: { on: true } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  if (currentAgent !== id) return false;
+  if (!r.on) { $('#agentErr').textContent = r.error ?? tr('common.netError'); return false; }
+  await loadAgent(id, true);
+  return currentAgent === id;
+}
 function syncAgentModel(id, r) {
+  LINK = r.orcaLink === false ? (r.source === 'peer' ? 'peer' : 'here') : '';
   const open = !$('#agentIn').disabled && !$('#agentView > footer').hidden, u = r.usage, o = r.options;
+  if (LINK && open) { agentCur = { cli: r.agent, model: u?.model ?? null, effort: u?.effort ?? null }; return drawPickBtn($('#agentModel'), { ...agentCur, ...(!u?.model && { name: tr('common.pickModel') }) }); }
   if (o) { agentCur = { cli: r.agent, model: o.model, effort: o.effort, list: o.models, orca: true }; return drawPickBtn($('#agentModel'), { ...agentCur, off: open && o.models.length ? null : tr('pick.orcaOff') }); }
   const can = open && r.agent === 'claude' && !isOrcaChat(r);
   if (!u?.model && !can) { agentCur = null; return drawPickBtn($('#agentModel'), null); }
@@ -169,9 +185,9 @@ async function setAgentOptions(id, o) {
   if (currentAgent === id) agentLoad++;
   return r;
 }
-$('#agentModel').onclick = e => {
-  const id = currentAgent; if (!id || !agentCur) return;
-  openPick(e.currentTarget, { cur: agentCur, list: agentCur.list, def: false, apply: async (n, before) => {
+$('#agentModel').onclick = async e => {
+  const btn = e.currentTarget, id = currentAgent; if (!id || !agentCur || !await askOrcaLink() || currentAgent !== id || btn.disabled || !agentCur) return;
+  openPick(btn, { cur: agentCur, list: agentCur.list, def: false, apply: async (n, before) => {
     if (currentAgent !== id) return '';
     if (agentCur.orca) {
       const r = await setAgentOptions(id, { ...(n.model !== before.model && { model: n.model }), ...(n.effort && n.effort !== before.effort && { effort: n.effort }) });

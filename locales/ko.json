@@ -1358,5 +1358,12 @@
   "step.cut": "앞의 {n}개는 남기지 않았습니다",
   "step.did": "한 일 {n}개",
   "step.said": "중간에 한 말",
-  "step.waiting": "허락을 기다리는 중"
+  "step.waiting": "허락을 기다리는 중",
+  "set.orcaTitle": "Orca 채팅을 duggle에서 조종합니다",
+  "orca.what": "이 컴퓨터에 저장된 Orca의 접속 정보를 읽어, 켜져 있는 Orca에 모델·권한 바꾸기와 중단을 요청합니다. 다른 곳에는 보내지 않고 따로 저장하지도 않습니다.",
+  "orca.ask": "Orca 채팅을 duggle에서 조종할까요?",
+  "orca.offWhere": "설정 → Orca에서 언제든 끌 수 있습니다.",
+  "orca.allow": "허락",
+  "orca.askPeer": "다른 기기의 Orca 채팅입니다. 그 기기의 duggle에서 설정 → Orca를 켜면 여기서도 바꾸고 멈출 수 있습니다.",
+  "err.orcaLinkOff": "설정 → Orca에서 Orca 채팅 조종이 꺼져 있습니다."
 }

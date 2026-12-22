@@ -31,7 +31,8 @@ import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { say, sayNow, take, move, setGroup, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
 import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches } from '../lib/watch.mjs';
-import { liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, setSessionOptions, hideSession, markSessionSeen, CLIS } from '../lib/live.mjs';
+import { orcaLinkOn, setOrcaLink } from '../lib/orca-chat.mjs';
+import { liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSession, setSessionOptions, hideSession, markSessionSeen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
@@ -305,7 +306,7 @@ async function handle(req, res) {
     try { const o = { cli: b.cli, cwd: checkCwd(b.cwd ?? ''), text: b.text }; return json(res, 201, hasPty() ? await startPtySession(o) : await startSession(o)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 세션 하나: 대화 마지막 쪽(GET), 그 앞 대화(history?key=&before=), 답장(message), 선택 창 키(keys, tmux만), 끝내기(close, tmux와 Orca 터미널)
-  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|options|queue|keys|close|hide|seen|history|watch))?$/);
+  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|options|queue|keys|stop|close|hide|seen|history|watch))?$/);
   if (sm) {
     // tmux 칸 id에 %가 있어서, 인코딩 안 하고 보낸 주소(tmux:%0)도 그대로 받는다 (잘못된 인코딩으로 서버가 죽지 않게)
     let id = sm[1]; try { id = decodeURIComponent(id); } catch {}
@@ -321,9 +322,15 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'queue') { const b = await readBody(req); let r = {}; if (b.op === 'now') await sayNow(id, b.item); else if (b.op === 'move') move(id, b.item, b.before); else if (b.op === 'group') setGroup(id, b.item, b.g); else if (b.op === 'when') setWhen(b.when); else if (b.op === 'take') r.text = take(id, b.item); return json(res, 200, { ...r, ...queueView(id) }); }
       if (req.method === 'POST' && act === 'options') { const { model, effort, perm } = await readBody(req); return json(res, 200, await setSessionOptions(id, { model, effort, perm })); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
+      if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopSession(id));
       if (req.method === 'POST' && act === 'close') return json(res, 200, await closeSession(id));
       if (req.method === 'POST' && act === 'hide') { const b = await readBody(req); return json(res, 200, hideSession(id, b?.on !== false)); }
     } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // Orca 채팅을 조종하려고 이 컴퓨터의 Orca 접속 정보를 읽어도 되는지 (기본 꺼짐, lib/orca-chat.mjs)
+  if (p === '/api/orca-link') {
+    if (req.method === 'GET') return json(res, 200, { on: orcaLinkOn() });
+    if (req.method === 'POST') return json(res, 200, setOrcaLink((await readBody(req)).on));
   }
   // 지난 대화: 목록, 켜고 끄기, 대화 한 쪽, 지우기
   if (p === '/api/archive' || p.startsWith('/api/archive/')) {

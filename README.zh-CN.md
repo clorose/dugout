@@ -36,7 +36,7 @@ duggle               # 后台启动服务并打开 http://localhost:4747
 | 工具 | 提供的能力 |
 | --- | --- |
 | `tmux` | 查看并回复 tmux 窗格中运行的 AI 会话 |
-| Orca | 查看并回复 Orca 聊天与终端会话，更改聊天的模型、思考强度和权限（可用 `DUGOUT_ORCA`、`DUGOUT_ORCA_RUNTIME` 指定路径） |
+| Orca | 查看并回复 Orca 聊天与终端会话，更改聊天的模型、思考强度和权限，或停止回复。此功能会读取本机保存的 Orca 连接信息，因此默认关闭，首次使用时会请求允许（可用 `DUGOUT_ORCA`、`DUGOUT_ORCA_RUNTIME` 指定路径） |
 | Tailscale | 在手机或其他电脑上安全打开 Web UI |
 | Discord 机器人 | 在 Discord 发起讨论、派发任务并接收私信简报与提醒 |
 | `lsof` | 按仓库自动检测运行中的开发服务 |

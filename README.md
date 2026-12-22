@@ -36,7 +36,7 @@ duggle               # starts the background server and opens http://localhost:4
 | Tool | What it enables |
 | --- | --- |
 | `tmux` | View and reply to AI sessions running inside tmux panes |
-| Orca | View and reply to Orca chat & terminal sessions, and change a chat's model, effort, and permissions (override paths with `DUGOUT_ORCA` and `DUGOUT_ORCA_RUNTIME`) |
+| Orca | View and reply to Orca chat & terminal sessions, and change a chat's model, effort, and permissions or stop its reply. This reads the Orca connection info stored on your computer, so it is off until you allow it on first use (override paths with `DUGOUT_ORCA` and `DUGOUT_ORCA_RUNTIME`) |
 | Tailscale | Safely open the web UI from your phone or another computer |
 | Discord bot | Start debates, assign tasks, and receive DM briefings/alerts in Discord |
 | `lsof` | Detect running dev servers per repository |

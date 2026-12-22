@@ -1,7 +1,7 @@
 // 열린 Orca 채팅의 모델·노력 수준·권한. 가짜 Orca 소켓으로 확인한다.   node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -9,7 +9,7 @@ import { join } from 'node:path';
 const tmp = mkdtempSync('/tmp/dgl-oc-'); // 소켓 경로는 짧아야 한다
 const dir = join(tmp, 'orca'); mkdirSync(dir, { mode: 0o700 });
 const FILE = join(dir, 'orca-runtime.json'), SOCK = join(dir, 'o.sock'), TOKEN = 'fake-token-for-test';
-process.env.DUGOUT_ORCA_RUNTIME = FILE;
+process.env.DUGOUT_ORCA_RUNTIME = FILE; process.env.DUGGLE_ROOT = join(tmp, 'root');
 const write = (o = {}) => writeFileSync(FILE, JSON.stringify({ authToken: TOKEN, transports: [{ kind: 'websocket', endpoint: 'ws://x' }, { kind: 'unix', endpoint: SOCK }], ...o }), { mode: 0o600 });
 const eff = (...l) => l.map(value => ({ value, label: value }));
 const MODELS = [
@@ -18,7 +18,7 @@ const MODELS = [
   { id: 'opus', resolvedModel: 'claude-opus-5-6', label: 'Opus', efforts: eff('low', 'high') },
 ];
 let got, cur, refuse, known;
-const reset = () => { got = []; cur = { model: 'opus', effort: 'high', permissionMode: 'ask' }; refuse = null; known = true; write(); };
+const reset = () => { got = []; cur = { model: 'opus', effort: 'high', permissionMode: 'ask' }; refuse = null; known = true; write(); setOrcaLink(true); };
 const srv = createServer(s => {
   let buf = ''; s.on('error', () => {});
   s.on('data', d => {
@@ -30,13 +30,14 @@ const srv = createServer(s => {
     if (q.method === 'agentSession.options') return say({ ok: true, result: known ? { models: MODELS, current: cur } : { models: [{ id: cur.model, label: cur.model, efforts: [] }], modelsKnown: false, current: cur } });
     if (q.method === 'agentSession.modelCatalog') return say({ ok: true, result: { origin: 'probe', models: MODELS } });
     if (refuse) return say({ ok: true, result: { ok: false, refusal: { message: refuse } } });
+    if (q.method === 'agentSession.cancel') return say({ ok: true, result: { ok: true, value: { cancelled: q.params.envelope.sessionId === 'busy' } } });
     cur = { ...cur, [q.params.key]: q.params.value }; say({ ok: true, result: { ok: true } });
   });
 });
 test.before(() => new Promise(r => srv.listen(SOCK, r)));
 test.after(() => { srv.close(); rmSync(tmp, { recursive: true, force: true }); });
 test.beforeEach(reset);
-const { chatOptions, setChatOptions } = await import('../lib/orca-chat.mjs');
+const { chatOptions, setChatOptions, stopChat, setOrcaLink, orcaLinkOn } = await import('../lib/orca-chat.mjs');
 const sets = () => got.filter(q => q.method === 'agentSession.setOption').map(q => [q.params.key, q.params.value]);
 
 test('읽기: 별칭은 가리키는 모델 하나로 합치고, 모르는 노력 수준은 빼고, 권한은 duggle 이름으로 준다', async () => {
@@ -88,4 +89,26 @@ test('남이 쓸 수 있는 폴더의 소켓에는 토큰을 보내지 않는다
 test('DUGOUT_ORCA만 바꾼 곳(시험, 임시 서버)에서는 진짜 Orca에 붙지 않는다', async () => {
   delete process.env.DUGOUT_ORCA_RUNTIME; process.env.DUGOUT_ORCA = '/nonexistent';
   try { assert.equal(await chatOptions('c1', 'claude'), null); assert.deepEqual(got, []); } finally { process.env.DUGOUT_ORCA_RUNTIME = FILE; delete process.env.DUGOUT_ORCA; }
+});
+
+test('멈추기: 그 채팅에만 요청하고, 일하는 중이 아니었으면 false다', async () => {
+  assert.deepEqual(await stopChat('busy'), { stopped: true });
+  assert.deepEqual([got.length, got[0].method, Object.keys(got[0].params)], [1, 'agentSession.cancel', ['envelope']]);
+  assert.equal(got[0].params.envelope.payloadFingerprint, createHash('sha256').update('{"fields":{},"method":"agentSession.cancel","sessionId":"busy"}').digest('hex'));
+  assert.deepEqual(await stopChat('c1'), { stopped: false });
+  refuse = '지금은 안 됩니다'; await assert.rejects(stopChat('busy'), /지금은 안 됩니다/);
+  got = []; await assert.rejects(stopChat('../x')); assert.deepEqual(got, []);
+});
+
+test('허락하기 전에는, 설정을 못 읽을 때도, Orca에 아무것도 보내지 않는다', async () => {
+  const link = join(tmp, 'root', 'orca-chat.json');
+  assert.equal(statSync(link).mode & 0o777, 0o600);
+  const off = async () => {
+    assert.equal(orcaLinkOn(), false); assert.equal(await chatOptions('c1', 'claude'), null);
+    await assert.rejects(setChatOptions('c1', 'claude', { effort: 'low' }), /설정 → Orca/); await assert.rejects(stopChat('busy'), /설정 → Orca/);
+    assert.deepEqual(got, []);
+  };
+  rmSync(link); await off();
+  for (const x of ['', '{', '{"on":"yes"}', 'null']) { writeFileSync(link, x); await off(); }
+  for (const x of [false, 'true', 1, undefined]) { setOrcaLink(x); await off(); }
 });

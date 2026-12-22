@@ -146,9 +146,17 @@ function paintPicks(input) {
 }
 const goTab = t => { setTab = t; setArm = null; setErr = ''; renderSet(); $('#setBody').scrollTop = 0; };
 function openSet(tab = setTab) {
-  if (!$('#setDlg').open) { setArm = null; setErr = ''; fillArchSet(); $('#setDlg').showModal(); $('#setBody').focus(); }
+  if (!$('#setDlg').open) { setArm = null; setErr = ''; fillArchSet(); fillOrcaSet(); $('#setDlg').showModal(); $('#setBody').focus(); }
   goTab(tab); loadMine().then(() => renderSet(true)); loadSetup();
 }
+// Orca 접속 정보를 읽어도 되는지. 체크하면 바로 적용한다
+async function fillOrcaSet() { $('#orcaErr').textContent = ''; const r = await api('/api/orca-link').then(x => x.json()).catch(() => null); if (r) $('#orcaLink').checked = r.on; }
+$('#orcaLink').onchange = async e => {
+  const box = e.target, on = box.checked; $('#orcaErr').textContent = '';
+  const r = await api('/api/orca-link', { json: { on } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  box.checked = r.on ?? !on; if (r.error) $('#orcaErr').textContent = r.error;
+  if (currentAgent) loadAgent(currentAgent, true);
+};
 // 첫 실행 안내를 떠나면(시작·건너뛰기·왼쪽 메뉴) 다시 뜨지 않게 지금 목록을 적어 둔다
 function leaveFirst() { $('#firstView').hidden = true; setOpen.clear(); editMine({ op: 'start' }); }
 

@@ -1358,5 +1358,12 @@
   "step.cut": "前面 {n} 步未保留",
   "step.did": "共 {n} 步",
   "step.said": "中途的话",
-  "step.waiting": "正在等待许可"
+  "step.waiting": "正在等待许可",
+  "set.orcaTitle": "从 duggle 控制 Orca 聊天",
+  "orca.what": "duggle 会读取本机保存的 Orca 连接信息，请求正在运行的 Orca 更改模型、权限或停止回复。不会发送到其他地方，也不会另行保存。",
+  "orca.ask": "要从 duggle 控制 Orca 聊天吗？",
+  "orca.offWhere": "可随时在 设置 → Orca 中关闭。",
+  "orca.allow": "允许",
+  "orca.askPeer": "这是另一台设备上的 Orca 聊天。在那台设备的 duggle 中打开 设置 → Orca 后，也可以在这里更改和停止。",
+  "err.orcaLinkOff": "设置 → Orca 中已关闭对 Orca 聊天的控制。"
 }

@@ -63,9 +63,9 @@ function syncAgentPerm(r) {
   const o = r.options, can = !!o?.perm && o.perms.length > 0 && !$('#agentIn').disabled && !$('#agentView > footer').hidden, cur = o?.perm ?? r.usage?.perm;
   agentPerm = cur ? { cli: r.agent, cur, list: can ? o.perms : [cur], orca: can } : null; drawPermBtn($('#agentPerm'), cur);
 }
-$('#agentPerm').onclick = e => {
-  const id = currentAgent; if (!id || !agentPerm) return;
-  openPerm(e.currentTarget, { ...agentPerm, note: tr(agentPerm.orca ? 'perm.askInOrca' : 'perm.elsewhere'), apply: agentPerm.orca && (async p => {
+$('#agentPerm').onclick = async e => {
+  const btn = e.currentTarget, id = currentAgent; if (!id || !agentPerm || !await askOrcaLink() || currentAgent !== id || !agentPerm) return;
+  openPerm(btn, { ...agentPerm, note: tr(agentPerm.orca ? 'perm.askInOrca' : 'perm.elsewhere'), apply: agentPerm.orca && (async p => {
     const r = await setAgentOptions(id, { perm: p }); if (r.error) return r.error;
     if (currentAgent === id) { agentPerm = { ...agentPerm, cur: r.perm ?? p }; drawPermBtn($('#agentPerm'), agentPerm.cur); }
     return '';

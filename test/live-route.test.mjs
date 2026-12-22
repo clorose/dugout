@@ -47,7 +47,7 @@ if (bin === 'ps') {
 const ORCA = join(tmp, 'orca'), TMUX = join(tmp, 'tmux');
 for (const f of [join(BIN, 'ps'), join(BIN, 'osascript'), ORCA, TMUX]) { writeFileSync(f, FAKE); chmodSync(f, 0o755); }
 process.env.DUGOUT_ORCA = ORCA; process.env.DUGOUT_TMUX = TMUX;
-const { collectSessions, liveSessions, sessionDetail, sessionHistory, stepOf, sendToSession, keyToSession, closeSession, hideSession } = await import('../lib/live.mjs');
+const { collectSessions, liveSessions, sessionDetail, sessionHistory, stepOf, sendToSession, keyToSession, closeSession, stopSession, hideSession } = await import('../lib/live.mjs');
 test.after(() => { process.env.PATH = OLD.PATH; process.env.HOME = OLD.HOME; rmSync(tmp, { recursive: true, force: true }); });
 
 const darwin = process.platform === 'darwin', ESC = '\x1b', ME = process.pid; // 살아 있는 pid가 필요한 Claude 세션은 이 테스트 프로세스의 pid를 쓴다
@@ -339,6 +339,24 @@ T('tmux 세션의 선택 창에는 정해 둔 키만 보낸다', async () => {
   assert.deepEqual(await keyToSession('tmux:%2', 'Down'), { ok: true });
   await assert.rejects(keyToSession('tmux:%2', 'C-c'), /보낼 수 없는 키/);
   assert.deepEqual(calls('tmux').map(c => c.args), [['send-keys', '-t', '%2', 'Down']]);
+});
+
+// ---------- stopSession ----------
+// 쉬는 Claude에서 Esc는 되감기 창을 열 수 있어서, 일하는 중일 때만 누른다
+T('일하는 중인 Claude에만 Esc를 누르고, 쉬는 중이면 아무 키도 누르지 않는다', macOnly, async () => {
+  const cwd = dir('blog'), typed = () => calls('osascript').filter(c => c.args.length > 1).map(c => c.args);
+  claudeFile(cwd, 's-stop', [cl('user', '고쳐줘', 1)]);
+  reset({ ...inITerm }); ccSession('s-stop', cwd);
+  assert.deepEqual(await stopSession('cc:s-stop'), { stopped: false }); assert.deepEqual(typed(), []);
+  ccSession('s-stop', cwd, { status: 'busy' });
+  assert.deepEqual(await stopSession('cc:s-stop'), { stopped: true }); assert.deepEqual(typed(), [['-', '/dev/ttys999', ESC, '0']]);
+});
+T('Orca 터미널은 일하는 중인 그 칸에만 Esc를 보낸다', async () => {
+  const term = (id, leaf, state) => chat(id, dir('wizord'), { kind: 'terminal', paneKey: `tabS:${leaf}`, state });
+  reset({ agents: [term('o-stop', 'l1', 'working'), term('o-rest', 'l2', 'done')], terminals: [{ handle: 'term_1', tabId: 'tabS', leafId: 'l1', writable: true }, { handle: 'term_2', tabId: 'tabS', leafId: 'l2', writable: true }] });
+  assert.deepEqual([await stopSession('o-stop'), await stopSession('o-rest')], [{ stopped: true }, { stopped: false }]);
+  assert.deepEqual(calls('orca').filter(c => c.args[1] === 'send').map(c => c.args), [['terminal', 'send', '--terminal', 'term_1', '--text', ESC, '--json']]);
+  await assert.rejects(stopSession('o-gone')); await assert.rejects(stopSession('r:win:abc-123'), /읽기 전용/);
 });
 
 // ---------- closeSession ----------
