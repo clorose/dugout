@@ -130,14 +130,15 @@ function trackBusy(d, first) { for (const x of d.sessions ?? []) if (x.status !=
 const timeOf = x => x.source ? BUSY_AT[x.id] ?? x.reply?.ts ?? x.since : x.mtime;
 const byTime = l => l.sort((a, b) => (timeOf(b) ?? 0) - (timeOf(a) ?? 0));
 const activeOf = d => byTime([...d.merge, ...d.waiting, ...d.working, ...(d.sessions ?? []).filter(x => x.status === 'working' || (x.wait && !x.archived))]);
-// 진행 중은 새 답 → 대기 중 → 일하는 중 순서로 나누고, 위의 단추로 하나만 볼 수 있다. 일하는 중은 지금 손댈 것이 없어서 아래에 둔다
+// 새 답 → 일하는 중 → 대기 중 순서로 나누고, 위의 단추로 하나만 볼 수 있다. 허들과 진행 중이 같은 순서와 같은 수를 쓴다 (ACT_VIEWS, inView)
 //   읽은 답은 정한 시간 동안 새 답에 남는다 (읽자마자 줄이 옮겨 가면 놓친다). 대기 중에서 정한 시간 넘게 답장하지 않은 것은 맨 아래에 따로 접어 둔다. 시간은 설정에서 바꾼다 (기본값은 lib/tags.mjs의 TIMES)
-const TIMES = () => DASHDATA?.times ?? {}, ACT_VIEWS = [['all', 'common.all'], ['new', 'wait.new'], ['waiting', 'wait.rest'], ['working', 'status.working']];
+const TIMES = () => DASHDATA?.times ?? {}, ACT_VIEWS = [['all', 'common.all'], ['new', 'wait.new'], ['working', 'status.working'], ['waiting', 'wait.rest']];
+const inView = (view, k) => view === 'all' || k === view || (k === 'stale' && view === 'waiting'); // 한참 멈춘 대화도 대기 중에 넣어 센다. 빼면 칸의 수를 더해도 전체와 맞지 않는다
 let ACT = 'all';
 const actGroupOf = (x, now = Date.now()) => isNew(x) ? 'new' : x.status === 'working' ? 'working' : now - (x.readAt ?? 0) < TIMES().read * 60_000 ? 'new' : TIMES().stale && now - (timeOf(x) ?? 0) > TIMES().stale * 3600_000 ? 'stale' : 'waiting';
 function activeView(l) {
-  const g = { new: [], waiting: [], working: [], stale: [] };
-  for (const x of l) { const k = actGroupOf(x); if (ACT === 'all' || k === ACT || (k === 'stale' && ACT === 'waiting')) g[k].push(x); }
+  const g = { new: [], working: [], waiting: [], stale: [] };
+  for (const x of l) { const k = actGroupOf(x); if (inView(ACT, k)) g[k].push(x); }
   return keepOpen(g);
 }
 // 오른쪽에 열어 둔 대화는 읽거나 답을 보내거나 답이 와서 칸이나 순서가 바뀔 때가 되어도 있던 자리에 둔다. 대화하는 중에 줄이 사라지거나 튀면 놓친다
@@ -147,7 +148,7 @@ function keepOpen(g) {
   const id = current ?? currentAgent;
   if (KEPT?.id !== id || KEPT.act !== ACT) KEPT = null;
   if (!id) return g;
-  if (!KEPT) { const k = ['new', 'waiting', 'working'].find(k => g[k].some(x => x.id === id)); if (k) KEPT = { id, act: ACT, k, i: g[k].findIndex(x => x.id === id) }; return g; }
+  if (!KEPT) { const k = ['new', 'working', 'waiting'].find(k => g[k].some(x => x.id === id)); if (k) KEPT = { id, act: ACT, k, i: g[k].findIndex(x => x.id === id) }; return g; }
   const x = [...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].find(y => y.id === id);
   if (!x || x.archived || (KEPT.k === 'working' && x.status !== 'working')) { KEPT = null; return g; }
   for (const k in g) g[k] = g[k].filter(y => y.id !== id);

@@ -221,10 +221,10 @@ test('안 본 답: 처음 보는 세션은 본 것으로, 그 뒤에 끝난 답�
   assert.deepEqual(r.list.map(x => x.unseen), [false, false]);
   assert.deepEqual(r.list.map(x => x.readAt), [now - 5000, null], '처음 본 세션의 지난 답은 방금 읽은 것이 아니다');
   assert.ok(r.changed);
-  // b가 끝났다 → 답 기다림. 닫힌 세션(c)은 표에서 빠진다
+  // b가 끝났다 → 답 기다림. 목록에서 빠진 세션(c)의 본 시각은 남는다
   r = markUnseen([{ id: 'a', status: 'idle', reply: { ts: now - 5000 } }, { id: 'b', status: 'idle', since: now + 3000 }], { ...r.seen, c: 1 }, now + 4000);
   assert.deepEqual(r.list.map(x => x.unseen), [false, true]);
-  assert.deepEqual(Object.keys(r.seen).sort(), ['a', 'b']);
+  assert.deepEqual(Object.keys(r.seen).sort(), ['a', 'b', 'c']);
   // 열어 보면 내려간다
   markSessionSeen('b', now + 5000);
   const saved = JSON.parse(readFileSync(seenFile, 'utf8'));
@@ -249,7 +249,19 @@ test('아는 세션뿐이고 닫힌 세션도 없으면 본 시각 표는 바뀌
   const r = markUnseen([{ id: 'a', status: 'idle', since: 100 }, { id: 'b', status: 'working' }], { a: 50, b: 60 }, 9000);
   assert.equal(r.changed, false);
   assert.deepEqual(r.seen, { a: 50, b: 60 });
-  assert.equal(markUnseen([{ id: 'a', status: 'idle', since: 100 }], { a: 50, b: 60 }, 9000).changed, true, '닫힌 세션이 빠지면 바뀐 것이다');
+  assert.equal(markUnseen([{ id: 'a', status: 'idle', since: 100 }], { a: 50, b: 60 }, 9000).changed, false, '빠진 세션도 남겨 두므로 바뀌지 않는다');
+});
+
+// 2026-12-23: Orca를 다시 켜는 동안 세션이 모두 사라졌다 돌아와 안 읽은 답이 전부 "방금 읽음"이 됐다
+test('세션이 모두 사라졌다 돌아와도 안 읽은 답은 안 읽은 채로, 읽은 답은 읽은 시각 그대로 남는다', () => {
+  const list = () => [{ id: 'read', status: 'idle', since: 100, reply: { text: '답' } }, { id: 'new', status: 'idle', since: 900, reply: { text: '답' } }], seen = { read: 500, new: 500 };
+  const off = markUnseen([], seen, 5000), on = markUnseen(list(), off.seen, 9000);
+  assert.deepEqual(on.list.map(x => [x.unseen, x.readAt]), [[false, 500], [true, null]]);
+  // 기록이 없는 세션은 답이 온 때 읽은 것으로 친다. Orca 채팅은 답 시각(reply.ts) 없이 상태가 바뀐 시각(since)만 준다
+  assert.deepEqual(markUnseen(list(), {}, 9000).list.map(x => x.readAt), [100, 900]);
+  // 빠진 세션이 끝없이 쌓이지는 않는다: 오래전에 본 것부터 버린다
+  const many = markUnseen([], Object.fromEntries(Array.from({ length: 501 }, (_, i) => [`s${i}`, i + 1])), 9000);
+  assert.deepEqual([Object.keys(many.seen).length, 's0' in many.seen, many.changed], [500, false, true]);
 });
 
 // [L2·EP·invalid] 본 적 없는 세션, 깨진 파일은 본 시각 0

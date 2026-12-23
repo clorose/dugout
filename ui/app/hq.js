@@ -19,17 +19,17 @@ function placeHq() {
   back?.focus({ preventScroll: true }); syncCmd();
 }
 const itemsById = () => new Map([...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].map(x => [x.id, x]));
-const HQ_VIEWS = { all: () => true, new: k => k === 'new', waiting: k => k === 'waiting' || k === 'stale', working: k => k === 'working' };
 // 프로젝트마다 보일 대화와, 한참 답장하지 않아 접어 둘 대화. 열어 둔 대화는 접거나 거르지 않고 있던 자리에 둔다
 let HQKEPT = null; // { id, i: 그 프로젝트에서 몇 번째 }
 const staleOpen = new Set((() => { try { const a = JSON.parse(localStorage.getItem('dugout:hqstale') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })());
 function toggleHqStale(name) { staleOpen.has(name) ? staleOpen.delete(name) : staleOpen.add(name); try { localStorage.setItem('dugout:hqstale', JSON.stringify([...staleOpen].slice(-200))); } catch {} renderDash(); document.querySelector(`[data-hqstale="${CSS.escape(name)}"]`)?.focus({ preventScroll: true }); }
 function splitTalks(r, by) {
   const id = current ?? currentAgent, kind = t => { const x = by.get(t.id); return x ? actGroupOf(x) : t.status === 'working' ? 'working' : 'waiting'; };
-  let l = [...r.talks]; const i = id ? l.findIndex(t => t.id === id) : -1;
+  const rank = t => { const i = ACT_VIEWS.findIndex(v => v[0] === kind(t)); return i < 0 ? 9 : i; }; // 칸 안에서는 서버가 정한 순서(허락 → 질문 → 머지 → 나머지) 그대로다
+  let l = [...r.talks].sort((a, b) => rank(a) - rank(b)); const i = id ? l.findIndex(t => t.id === id) : -1;
   if (HQKEPT?.id !== id) HQKEPT = null;
   if (i >= 0) { if (HQKEPT) l.splice(HQKEPT.i, 0, ...l.splice(i, 1)); else HQKEPT = { id, i }; }
-  l = l.filter(t => t.id === id || HQ_VIEWS[hqFilter](kind(t)));
+  l = l.filter(t => t.id === id || inView(hqFilter, kind(t)));
   const old = t => t.id !== id && kind(t) === 'stale';
   return { live: l.filter(t => !old(t)), stale: l.filter(old) };
 }
@@ -195,7 +195,7 @@ function renderHq() {
     return (!q || has(r.n) || has(r.name) || r.talks.some(t => has(t.title) || has(t.line))) && (hqFilter === 'all' || r.live.length || r.stale.length);
   });
   const busy = rows.filter(r => r.live.length || r.stale.length), quiet = rows.filter(r => !r.live.length && !r.stale.length);
-  const all = allRows.flatMap(r => r.talks).map(t => by.get(t.id)).filter(Boolean), count = k => k === 'all' ? all.length : all.filter(x => actGroupOf(x) === k).length;
+  const all = allRows.flatMap(r => r.talks).map(t => by.get(t.id)).filter(Boolean), count = k => all.filter(x => inView(k, actGroupOf(x))).length;
   for (const b of $('#hqFilter').children) { const k = b.dataset.hf, n = String(count(k)); b.classList.toggle('on', k === hqFilter); b.setAttribute('aria-pressed', k === hqFilter); if (b.lastChild.textContent !== n) b.lastChild.textContent = n; }
   const nn = hqTodo(), nw = all.filter(x => x.status === 'working').length, nh = jobs.filter(j => j.status === 'held').length;
   $('#hqSum').textContent = briefErr || [nh ? tr('hq.sumHeld', { n: nh }) : '', nn ? tr('hq.sumNeed', { n: nn }) : tr('hq.sumNone'), nw ? tr('hq.sumWorking', { n: nw }) : ''].filter(Boolean).join(' · ');
