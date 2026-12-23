@@ -84,20 +84,14 @@ function setAi(a, first) {
     + '</div></section>';
 }
 const recheckBtn = () => `<button type="button" class="btn ghost sm" data-recheck ${checking ? 'disabled' : ''}>${esc(tr(checking ? 'set.checking' : 'set.recheck'))}</button>`;
-// 등록한 모델만 든 고르기 목록. follow = 맨 위에 '기본 모델'을 둔다 (감독 설정 창도 쓴다)
-function modelOptions(sel, follow = false) {
-  if (!MINE.models.length) return `<option value="">${esc(tr('set.noModel'))}</option>`;
-  const opt = m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(mineName(m))}</option>`;
-  return (follow ? `<option value="">${esc(tr('set.follow', { name: fullName(mineOf(MINE.base)) }))}</option>` : '')
-    + [...new Set(MINE.models.map(m => m.cli))].map(c => `<optgroup label="${esc(aiOf(c).label)}">${MINE.models.filter(m => m.cli === c).map(opt).join('')}</optgroup>`).join('');
-}
 function fnWarn(id) {
   const m = mineOf(id), a = m && aiOf(m.cli), st = a && aiState(a); if (!['no', 'off'].includes(st)) return '';
   return `<p class="fn-warn">${esc(tr(st === 'no' ? 'set.needLoginFor' : 'set.needInstallFor', { name: a.label }))} <button type="button" data-tab="models">${esc(tr('set.showHow'))}</button></p>`;
 }
-const setFns = () => !MINE.models.length ? `<p class="set-lead">${esc(tr('set.fnsNone'))}</p><button type="button" class="btn sm" data-tab="models">${esc(tr('set.goAdd'))}</button>`
-  : `<div class="fn base"><label for="fbase"><b>${esc(tr('set.base'))}</b><span>${esc(tr('set.baseDesc'))}</span></label><select class="set-sel" id="fbase" data-base>${modelOptions(MINE.base)}</select>${fnWarn(MINE.base)}</div>`
-    + MINE.functions.map(f => `<div class="fn"><label for="f-${f}"><b>${esc(fnName(f))}</b><span>${esc(tr(`set.fn.${f}Desc`))}</span></label><select class="set-sel" id="f-${f}" data-fn="${f}">${modelOptions(MINE.fns[f], true)}</select>${fnWarn(MINE.fns[f])}</div>`).join('');
+// fn이 없으면 기본 모델
+const fnRow = (fn, name, desc) => { const id = fn ? MINE.fns[fn] : MINE.base, k = fn ? `f-${fn}` : 'fbase'; return `<div class="fn${fn ? '' : ' base'}"><label for="${k}"><b>${esc(name)}</b><span>${esc(desc)}</span></label><button type="button" class="mp-btn box" id="${k}" data-fnpick="${fn}" aria-haspopup="dialog">${fnFace(id, !!fn)}</button>${fnWarn(id)}</div>`; };
+const setFns = () => fnRow('', tr('set.base'), tr('set.baseDesc')) + MINE.functions.map(f => fnRow(f, fnName(f), tr(`set.fn.${f}Desc`))).join('');
+const pickFn = (btn, fn) => openFnPick(btn, fn ? MINE.fns[fn] : MINE.base, !!fn, async (id, name) => await editMine(fn ? { op: 'fn', fn, id, name } : { op: 'base', id, name }) ? '' : setErr);
 const setModels = () => `<div class="set-top"><p class="set-lead">${esc(tr('set.modelsLead'))}</p>${recheckBtn()}</div>${[...setAis()].sort((a, b) => (aiState(a) === 'off') - (aiState(b) === 'off')).map(a => setAi(a, false)).join('')}`;
 function firstHtml() {
   const err = setErr ? `<p class="err-text" role="alert">${esc(setErr)}</p>` : '';
@@ -119,6 +113,7 @@ function setDraw(box, html, scroller = box) {
   for (const s of box.querySelectorAll('[data-ai]')) { const l = s.querySelector('.pick-l'); if (l) l.scrollTop = lists.get(s.dataset.ai) ?? 0; }
   scroller.scrollTop = top;
   const to = key && box.querySelector(key); if (to) { to.focus({ preventScroll: true }); if (caret != null) to.setSelectionRange(caret, caret); }
+  keepPick();
 }
 const setBoxes = () => [$('#firstView'), $('#setDlg')];
 // late = 사용자가 누른 것이 아니라 늦게 온 답이라 다시 그린다. 누르는 중이면 뗀 뒤에, 모델을 찾는 글을 쓰는 중이면 목록만 바꾼다 (한글이 끊기지 않게)
@@ -146,7 +141,7 @@ function paintPicks(input) {
 }
 const goTab = t => { setTab = t; setArm = null; setErr = ''; renderSet(); drawTimes(); drawNote(); $('#setBody').scrollTop = 0; };
 function openSet(tab = setTab) {
-  if (!$('#setDlg').open) { setArm = null; setErr = ''; fillArchSet(); fillOrcaSet(); $('#setDlg').showModal(); $('#setBody').focus(); }
+  if (!$('#setDlg').open) { setArm = null; setErr = ''; fillArchSet(); fillOrcaSet(); $('#setDlg').show(); $('#setBody').focus(); }
   goTab(tab); loadMine().then(() => renderSet(true)); loadSetup();
 }
 // Orca 접속 정보를 읽어도 되는지. 체크하면 바로 적용한다
@@ -162,6 +157,7 @@ function leaveFirst() { $('#firstView').hidden = true; setOpen.clear(); editMine
 
 for (const box of setBoxes()) {
   box.addEventListener('click', e => {
+    if (e.target.closest('.mp')) return; // 모델 고르기 창은 picker.js가 맡는다
     const b = e.target.closest('button'), d = b?.dataset;
     if (!d) { if (setArm) { setArm = null; renderSet(); } return; }
     if (d.drop) {
@@ -169,7 +165,8 @@ for (const box of setBoxes()) {
       setArm = null; return editMine({ op: 'remove', id: d.drop });
     }
     if (setArm) { setArm = null; renderSet(); }
-    if (d.tab) { goTab(d.tab); $(`#setTab-${d.tab}`).focus(); }
+    if (d.fnpick != null) pickFn(b, d.fnpick);
+    else if (d.tab) { goTab(d.tab); $(`#setTab-${d.tab}`).focus(); }
     else if (d.way) { const [c, w] = d.way.split(':'); setHow[c] = w; renderSet(); }
     else if (d.pick) { if (!setOpen.delete(d.pick)) { setOpen.add(d.pick); needList(d.pick); } setQ[d.pick] = ''; renderSet(); box.querySelector(`[data-sq="${d.pick}"]`)?.focus(); }
     else if (d.addm) { const c = d.addm.slice(0, d.addm.indexOf(':')); editMine({ op: 'add', id: d.addm }).then(ok => { if (ok) { setQ[c] = ''; setOpen.delete(c); renderSet(); } }); }
@@ -181,14 +178,21 @@ for (const box of setBoxes()) {
     const d = e.target.dataset, id = e.target.value;
     if (d.m) editMine(e.target.checked ? { op: 'add', id: d.m, name: d.name } : { op: 'remove', id: mineBare(d.m)?.id ?? d.m });
     else if (d.ef) editMine({ op: 'effort', id: d.ef, effort: id || null });
-    else if ('base' in d) editMine({ op: 'base', id });
-    else if (d.fn) editMine({ op: 'fn', fn: d.fn, id });
   });
   box.addEventListener('input', e => { if (!e.target.dataset.sq) return; setQ[e.target.dataset.sq] = e.target.value; paintPicks(e.target); });
 }
 $('#setBtn').onclick = () => openSet();
 $('#setClose').onclick = () => $('#setDlg').close();
-$('#setDlg').addEventListener('mousedown', e => { if (e.target === $('#setDlg')) $('#setDlg').close(); });
+$('#setScrim').addEventListener('mousedown', e => { e.preventDefault(); if (!MP) $('#setDlg').close(); }); // 모델 고르기 창이 떠 있으면 그것만 닫는다
+// showModal로 띄우면 브라우저가 뒤에 있는 대화를 통째로 다시 계산해서, 대화가 길수록 늦게 열린다. 그래서 show로 띄우고 가림막·Esc·Tab은 여기서 맡는다
+document.addEventListener('keydown', e => {
+  const d = $('#setDlg'); if (!d.open || e.defaultPrevented || e.isComposing || document.querySelector('dialog:modal')) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return MP ? closePick(true) : d.close(); } // 뒤에 열어 둔 대화까지 닫히지 않게 여기서 멈춘다
+  if (e.key !== 'Tab') return;
+  const l = [...d.querySelectorAll('button, input, select, textarea, [tabindex="0"]')].filter(x => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length), on = document.activeElement, first = l[0], last = l.at(-1);
+  if (!d.contains(on) || on === (e.shiftKey ? first : last)) { e.preventDefault(); (e.shiftKey ? last : first)?.focus(); }
+});
+$('#setDlg').addEventListener('close', () => closePick());
 $('.set-tabs').addEventListener('keydown', e => {
   const l = [...document.querySelectorAll('.set-tabs [role=tab]')], n = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!n) return;
   e.preventDefault(); const t = l[(l.findIndex(x => x.dataset.tab === setTab) + n + l.length) % l.length]; goTab(t.dataset.tab); t.focus();

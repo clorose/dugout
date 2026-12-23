@@ -69,6 +69,21 @@ test('기능에 따로 정한 모델이 기본 모델보다 먼저이고, 비우
   assert.deepEqual(modelSettings(root).fns, {});
 });
 
+test('기능별 모델에서 바로 고르면 내 모델에도 등록되고, 아무 기능도 쓰지 않게 되면 빠진다. 직접 등록한 것은 남는다', () => {
+  const root = fresh({ 'manager.json': { mode: 'off' } }), ids = () => modelSettings(root).models.map(m => m.id); // 등록한 적 없이 쓰던 사람
+  editModels({ op: 'fn', fn: 'briefing', id: 'codex:gpt-6-luna', name: 'GPT-6 Luna' }, root);
+  assert.deepEqual(ids(), ['claude:sonnet', 'claude:haiku', 'codex:gpt-6-luna']);
+  assert.equal(modelFor('briefing', root), 'codex:gpt-6-luna'); assert.equal(nameOf('codex:gpt-6-luna', root), 'GPT-6 Luna');
+  editModels({ op: 'fn', fn: 'briefing', id: 'codex:gpt-6-luna@high' }, root); // 노력 수준을 옮겨 다녀도 쌓이지 않는다
+  assert.deepEqual(ids(), ['claude:sonnet', 'claude:haiku', 'codex:gpt-6-luna@high']);
+  editModels({ op: 'base', id: 'agy:gemini-helium-low' }, root); editModels({ op: 'fn', fn: 'briefing', id: null }, root);
+  assert.deepEqual(ids(), ['claude:sonnet', 'claude:haiku', 'agy:gemini-helium-low']);
+  add(root, 'agy:gemini-helium-low'); editModels({ op: 'base', id: 'claude:sonnet' }, root);
+  assert.deepEqual(ids(), ['claude:sonnet', 'claude:haiku', 'agy:gemini-helium-low']);
+  const empty = fresh(); editModels({ op: 'fn', fn: 'split', id: 'glm:glm-5.4' }, empty);
+  assert.deepEqual(uses(empty), Array(4).fill('glm:glm-5.4'), '처음 고른 모델이 기본 모델이 된다');
+});
+
 test('쓰던 모델을 빼면 그 기능은 기본 모델로, 기본 모델을 빼면 남은 첫 모델로 넘어간다', () => {
   const root = fresh(); add(root, 'claude:sonnet', 'claude:haiku', 'codex:gpt-6-luna');
   editModels({ op: 'fn', fn: 'split', id: 'codex:gpt-6-luna' }, root);
@@ -85,7 +100,7 @@ test('모두 빼면 몰래 Claude를 부르지 않고, 모델을 등록하라고
 
 test('등록하지 않은 모델, 모르는 기능, 잘못된 이름은 거절하고 파일을 그대로 둔다', () => {
   const root = fresh(); add(root, 'claude:sonnet'); const before = readFileSync(file(root), 'utf8');
-  const bad = [{ op: 'base', id: 'claude:opus' }, { op: 'remove', id: 'claude:opus' }, { op: 'fn', fn: 'briefing', id: 'claude:opus' }, { op: 'fn', fn: 'constructor', id: 'claude:sonnet' }, { op: 'constructor' }, {}, null,
+  const bad = [{ op: 'base', id: 'claude:--x' }, { op: 'remove', id: 'claude:opus' }, { op: 'fn', fn: 'briefing', id: 'cursor:x' }, { op: 'fn', fn: 'constructor', id: 'claude:opus' }, { op: 'fn', fn: 'constructor', id: 'claude:sonnet' }, { op: 'constructor' }, {}, null,
     ...['claude:--dangerously-skip-permissions', 'claude:-p', 'claude:a b', 'claude:a\nb', 'cursor:x', 'nope:x', 'constructor:x', 'sonnet5', '', null, 7, ['claude:opus'], `claude:${'a'.repeat(200)}`].map(id => ({ op: 'add', id }))];
   for (const b of bad) assert.throws(() => editModels(b, root), Error, JSON.stringify(b));
   assert.equal(readFileSync(file(root), 'utf8'), before);

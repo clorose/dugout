@@ -222,7 +222,7 @@
   </aside>
 </div>
 
-<dialog id="setDlg" aria-labelledby="setH">
+<dialog id="setDlg" aria-modal="true" aria-labelledby="setH">
   <div class="fhead"><b id="setH" data-i18n="set.title">설정</b><button type="button" id="setClose" data-i18n="common.close">닫기</button></div>
   <div class="set-in">
     <div class="set-tabs" role="tablist" aria-label="설정" data-i18n-aria="set.title"><button type="button" role="tab" id="setTab-models" data-tab="models" aria-controls="setPane-models" aria-selected="true" tabindex="0" data-i18n="set.tabModels">내 모델</button><button type="button" role="tab" id="setTab-fns" data-tab="fns" aria-controls="setPane-fns" aria-selected="false" tabindex="-1" data-i18n="set.tabFns">기능별 모델</button><button type="button" role="tab" id="setTab-look" data-tab="look" aria-controls="setPane-look" aria-selected="false" tabindex="-1" data-i18n="set.tabLook">화면</button><button type="button" role="tab" id="setTab-orca" data-tab="orca" aria-controls="setPane-orca" aria-selected="false" tabindex="-1">Orca</button><button type="button" role="tab" id="setTab-arch" data-tab="arch" aria-controls="setPane-arch" aria-selected="false" tabindex="-1" data-i18n="set.tabArch">대화 저장</button></div>
@@ -265,6 +265,7 @@
     </div>
   </div>
 </dialog>
+<div id="setScrim"></div>
 
 <dialog id="cwdDlg">
   <div id="cwdWrap">
@@ -308,7 +309,7 @@
     </label>
     <div class="mgr-row">
       <label class="fld"><b data-i18n="mgr.dlgModel">감독 모델</b>
-        <select name="by"></select>
+        <button type="button" class="mp-btn box" id="mgrBy" aria-haspopup="dialog"></button>
       </label>
       <label class="fld"><b data-i18n="mgr.dlgMaxTurns">연속 자율 한도</b>
         <input type="number" name="maxTurns" min="1" max="20" value="3">

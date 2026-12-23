@@ -46,7 +46,7 @@ test('첫 실행: 건너뛰면 빈 목록으로 남고, 방을 만든 뒤에도 
     await gotoApp(page, app);
     await expect(page.locator('#firstView')).toBeHidden();
     await openSettings(page, 'fns');
-    await expect(page.locator('#setPane-fns')).toContainText('등록한 모델이 없습니다');
+    await expect(page.locator('#setPane-fns')).toContainText('모델 선택');
   } finally { await app.stop(); }
 });
 
@@ -86,10 +86,18 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
 
     // 기능별 모델
     await page.locator('#setTab-fns').click();
-    await fns.locator('#f-briefing').selectOption('codex:gpt-6-luna');
+    await fns.locator('#f-briefing').click(); await page.locator('.mp [role="tab"][data-tab="codex"]').click(); await page.locator('.mp [data-m="gpt-6-luna"]').click();
     await expect.poll(() => saved(app).fns.briefing).toBe('codex:gpt-6-luna');
-    await fns.locator('#f-split').selectOption('');
+    await expect(fns.locator('#f-briefing')).toContainText('gpt-6-luna'); await expect(page.locator('.mp')).toBeVisible(); // 노력 수준을 이어서 고를 수 있게 열려 있다
+    await page.keyboard.press('Escape'); await expect(page.locator('.mp')).toHaveCount(0); await expect(page.locator('#setDlg')).toBeVisible();
+    await fns.locator('#f-split').click(); await page.locator('.mp [data-follow]').click();
     await expect.poll(() => saved(app).fns.split).toBeUndefined();
+    await fns.locator('#f-split').click(); await expect(page.locator('.mp')).toHaveCount(0); // 다시 그린 버튼을 눌러도 닫힌다
+    // 등록하지 않은 모델도 바로 고르고, 다른 것으로 바꾸면 목록에 쌓이지 않는다
+    await fns.locator('#f-roles').click(); await page.locator('.mp-q').fill('model-0042'); await page.locator('.mp [data-cli="opencode"]').click();
+    await expect.poll(() => saved(app).fns.roles).toBe('opencode:provider/model-0042');
+    await page.locator('.mp-q').fill(''); await page.locator('.mp [data-follow]').click(); await expect.poll(() => saved(app).fns.roles).toBeUndefined(); expect(saved(app).models.map(m => m.id)).not.toContain('opencode:provider/model-0042');
+    await page.keyboard.press('Escape');
 
     // 쓰는 모델은 첫 번째 누름에 무엇이 바뀌는지 보여 주고, 다른 곳을 누르면 취소된다
     await page.locator('#setTab-models').click();
@@ -100,7 +108,7 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
     await expect(pane.locator('li.arm')).toHaveCount(0);
     expect(saved(app).models.map(m => m.id)).toContain('codex:gpt-6-luna');
 
-    // 등록한 모델만 지시 바·새 채널·감독 설정에 나온다
+    // 등록한 모델만 지시 바·새 채널에 나온다. 감독 모델은 기능별 모델처럼 모두에서 고른다
     await page.locator('#setClose').click();
     const names = ['Sonnet', 'Haiku', 'gpt-6-luna', 'model-0777'];
     await page.locator('#cmdHow').click();
@@ -108,8 +116,9 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
     await page.locator('#cmdHowMenu [data-how="codex:gpt-6-luna"]').click();
     await expect(page.locator('#cmdHint')).toContainText('대화를 보내는 곳: OpenAI');
     await page.locator('#hqMgr').click();
-    await expect(page.locator('#mgrForm select[name="by"] option')).toHaveText(['기본 모델 (Claude · Sonnet)', ...names]);
-    await page.locator('#mgrForm select[name="by"]').selectOption('codex:gpt-6-luna');
+    await expect(page.locator('#mgrBy')).toContainText('기본 모델 (Claude · Sonnet)'); await page.locator('#mgrBy').click();
+    await page.locator('.mp [role="tab"][data-tab="codex"]').click(); await page.locator('.mp [data-m="gpt-6-luna"]').click(); await page.keyboard.press('Escape');
+    await expect(page.locator('#mgrBy')).toContainText('gpt-6-luna'); expect(saved(app).fns.manager).toBeUndefined(); // 저장해야 바뀐다
     await page.locator('#mgrSave').click();
     await expect(page.locator('#mgrMdl')).toContainText('gpt-6-luna');
     expect(saved(app).fns.manager).toBe('codex:gpt-6-luna');
@@ -125,6 +134,18 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
     await expect(page.locator('#cmdHow')).toContainText('원문 그대로');
     expect(errors).toEqual([]);
     expect(app.aiCalls()).toEqual([]);
+  } finally { await app.stop(); }
+});
+
+test('설정 창: Esc와 바깥 누르기로 닫히고, Tab이 창 밖으로 나가지 않고, 닫으면 있던 자리로 돌아온다', async ({ page }) => {
+  const app = await launch({ projects: ['alpha-web'], seed: seedRoom });
+  try {
+    await gotoApp(page, app); const dlg = page.locator('#setDlg'), inside = () => page.evaluate(() => document.querySelector('#setDlg').contains(document.activeElement));
+    await openSettings(page, 'fns');
+    for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); expect(await inside()).toBe(true); }
+    for (let i = 0; i < 14; i++) { await page.keyboard.press('Shift+Tab'); expect(await inside()).toBe(true); }
+    await page.keyboard.press('Escape'); await expect(dlg).toBeHidden(); await expect(page.locator('#setBtn')).toBeFocused();
+    await openSettings(page, 'fns'); await page.mouse.click(5, 5); await expect(dlg).toBeHidden(); await expect(page.locator('#setScrim')).toBeHidden();
   } finally { await app.stop(); }
 });
 

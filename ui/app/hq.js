@@ -102,6 +102,8 @@ function syncMgrGuide() {
   $('#mgrGuideReset').disabled = same;
   $('#mgrGuideOld').hidden = same || !mgrGuide.outdated;
 }
+let mgrPick = { id: null, name: '' }; // 고른 감독 모델. 저장을 눌러야 바뀐다
+$('#mgrBy').onclick = e => openFnPick(e.currentTarget, mgrPick.id, true, async (id, name) => { mgrPick = { id, name }; $('#mgrBy').innerHTML = fnFace(id, true); return ''; });
 async function openMgrDlg() {
   if (mgrOpening || $('#mgrDlg').open) return;
   mgrOpening = true;
@@ -112,7 +114,7 @@ async function openMgrDlg() {
   const m = now ?? DASHDATA?.manager ?? { mode: 'off', policy: '', projects: [], allow: [], maxTurns: 3 };
   const f = $('#mgrForm');
   f.mode.value = MGR_DESC[m.mode] ? m.mode : (m.enabled ? 'semi' : 'off');
-  f.by.innerHTML = modelOptions(MINE.fns.manager, true); f.by.disabled = !MINE.models.length;
+  mgrPick = { id: MINE.fns.manager ?? null, name: '' }; $('#mgrBy').innerHTML = fnFace(mgrPick.id, true);
   f.maxTurns.value = m.maxTurns ?? 3;
   f.policy.value = m.policy ?? '';
   for (const el of f.querySelectorAll('input[name="allow"]')) el.checked = (m.allow ?? []).includes(el.value);
@@ -159,7 +161,7 @@ $('#mgrForm').onsubmit = async e => {
     projects: [...f.querySelectorAll('input[name="projects"]:checked')].map(x => x.value),
   };
   // 감독 모델은 설정 창의 기능별 모델과 같은 값이다
-  if (MINE.models.length && f.by.value !== (MINE.fns.manager ?? '') && !await editMine({ op: 'fn', fn: 'manager', id: f.by.value })) { $('#mgrSave').disabled = false; $('#mgrErr').textContent = setErr; return; }
+  if (mgrPick.id !== (MINE.fns.manager ?? null) && !await editMine({ op: 'fn', fn: 'manager', ...mgrPick })) { $('#mgrSave').disabled = false; $('#mgrErr').textContent = setErr; return; }
   const r = await api('/api/manager', { json: body }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   $('#mgrSave').disabled = false;
   if (r.error) { $('#mgrErr').textContent = r.error; return; }

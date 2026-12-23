@@ -1060,9 +1060,9 @@
   .set-alert { margin-left:auto; font:500 12px/1 var(--sans); color:var(--amber); }
 
   /* 설정 창: 칸을 바꿔도 크기가 그대로다 */
-  #setDlg { width:min(780px, calc(100vw - 32px)); height:min(86dvh, 660px); max-height:none; padding:0; border:0; border-radius:14px; overflow:hidden; color:var(--text); background:var(--raise); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); }
+  #setDlg { position:fixed; inset:0; z-index:36; margin:auto; width:min(780px, calc(100vw - 32px)); height:min(86dvh, 660px); max-height:none; padding:0; border:0; border-radius:14px; overflow:hidden; color:var(--text); background:var(--raise); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); }
   #setDlg[open] { display:flex; flex-direction:column; }
-  #setDlg::backdrop { background:var(--backdrop); }
+  #setScrim { display:none; position:fixed; inset:0; z-index:35; background:var(--backdrop); } #setDlg[open] + #setScrim { display:block; }
   .set-in { flex:1; min-height:0; display:grid; grid-template-columns:168px minmax(0,1fr); }
   .set-tabs { display:flex; flex-direction:column; gap:1px; padding:12px 10px; border-right:1px solid var(--line); background:var(--side); }
   .set-tabs button { min-height:32px; padding:0 10px; border-radius:6px; color:var(--tx-2); font:500 13px/1.3 var(--sans); text-align:left; white-space:nowrap; }

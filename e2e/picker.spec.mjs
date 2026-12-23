@@ -142,5 +142,5 @@ test('토론 참가자 카드와 설정의 내 모델에서도 노력 수준을 
   await row.locator('select').selectOption('high');
   await expect.poll(() => app.rootJson('models.json').models.map(m => m.id)).toContain('claude:sonnet@high');
   await page.locator('#setTab-fns').click();
-  await expect(page.locator('#fbase option:checked')).toContainText('Sonnet · 높음');
+  await expect(page.locator('#fbase')).toContainText('Sonnet'); await expect(page.locator('#fbase .ef')).toHaveText('높음');
 });
