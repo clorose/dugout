@@ -54,6 +54,16 @@ test('안 본 답: 프로젝트에 빨간 배지가 붙고, 창이 앞에 있을
   await expect(row(page, 'room-unseen')).not.toHaveClass(/unseen/);
 });
 
+test('테두리 색: 한 프로젝트에 같은 AI가 여럿이면 서로 다르고, 하나뿐이면 없고, 새로 고쳐도 그대로다', async ({ page }) => {
+  await gotoApp(page, app);
+  const colors = async (project, ids) => { await openProject(page, project); return Promise.all(ids.map(id => row(page, id).locator('.av').evaluate(e => e.className.match(/v[1-3]/)?.[0] ?? ''))); };
+  const beta = await colors('beta-api', ['room-tag', 'room-del', 'room-keep']);
+  expect(new Set(beta).size).toBe(3);
+  expect(await colors('gamma-cli', ['room-gamma'])).toEqual(['']);
+  await gotoApp(page, app);
+  expect(await colors('beta-api', ['room-tag', 'room-del', 'room-keep'])).toEqual(beta);
+});
+
 test('우클릭 태그: 색 태그를 붙이면 왼쪽 태그 목록에 모이고, 이름을 바꿀 수 있고, 다시 누르면 떨어진다', async ({ page }) => {
   // [ST] README "태그": 붙이기 → 태그 목록 → 이름 바꾸기 → 떼기. [L2·BV] 이름은 20자까지
   await gotoApp(page, app);

@@ -71,11 +71,34 @@ const initial = label => [...(label || '?')][0].toUpperCase();
 // 그림은 Discord와 같은 공식 로고(discord/avatars, 출처는 SOURCES.md). 그림이 없는 참가자만 색 네모에 첫 글자
 const FACES = new Set(['agy', 'chair', 'claude', 'codex', 'cursor', 'glm', 'opencode']);
 const faceOf = id => FACES.has(id) ? id : FACES.has(cliOf(id)) ? cliOf(id) : null;
-// 세션·1:1 방별 아이콘 바리에이션(0~3): ID 해시로 자동 배정하고 우클릭에서 바꿀 수 있다
-const AV_VARS = (() => { try { const o = JSON.parse(localStorage.getItem('dugout:avvar') || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();
-const hash4 = s => { let h = 2166136261; for (const c of String(s ?? '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) % 4; };
-const varOf = seed => !seed ? 0 : (Number.isInteger(AV_VARS[seed]) ? AV_VARS[seed] : hash4(seed));
-function setAvVar(seed, v) { AV_VARS[seed] = v; try { localStorage.setItem('dugout:avvar', JSON.stringify(AV_VARS)); } catch {} renderDash(); }
+// 테두리 색(0 = 없음, 1~3): 한 프로젝트에 같은 AI가 둘 이상일 때만 서로 다르게 둘러 구분한다. 하나뿐이면 두르지 않는다.
+//   한 번 정한 색은 다른 대화가 열리고 닫혀도 바뀌지 않게 적어 둔다. 우클릭에서 고른 색이 먼저다
+const readVars = k => { try { const o = JSON.parse(localStorage.getItem(k) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+const AV_VARS = readVars('dugout:avvar');
+// 같은 묶음끼리 색을 나눈다 → { id: 색 }. kept에는 새로 정한 색을 더한다 (순수 함수)
+function shareVars(items, picked, kept) {
+  const groups = {}, out = {};
+  for (const x of items) (groups[x.key] ??= []).push(x.id);
+  for (const ids of Object.values(groups)) {
+    const n = [0, 0, 0, 0], of = id => picked[id] ?? kept[id];
+    for (const id of ids) if (of(id) != null) n[of(id)]++;
+    for (const id of ids) if (of(id) == null) { const v = n.indexOf(Math.min(...n)); kept[id] = v; n[v]++; }
+    for (const id of ids) out[id] = picked[id] ?? (ids.length > 1 ? kept[id] : 0);
+  }
+  return out;
+}
+let VARS = { d: null, m: {} };
+function varOf(seed) {
+  if (!seed) return 0;
+  if (VARS.d !== DASHDATA && DASHDATA) {
+    const all = [...new Map([...(DASHDATA.sessions ?? []), ...rooms(DASHDATA).filter(r => r.mode === 'solo')].map(x => [x.id, x])).values()].sort((a, b) => !!a.archived - !!b.archived || (a.id < b.id ? -1 : 1));
+    const kept = readVars('dugout:avauto'), was = JSON.stringify(kept);
+    VARS = { d: DASHDATA, m: shareVars(all.map(x => ({ id: x.id, key: `${x.projectName ?? ''}|${x.agent ?? x.members?.[0]?.cli}` })), AV_VARS, kept) };
+    if (JSON.stringify(kept) !== was) try { localStorage.setItem('dugout:avauto', JSON.stringify(Object.fromEntries(Object.entries(kept).slice(-500)))); } catch {}
+  }
+  return VARS.m[seed] ?? AV_VARS[seed] ?? 0;
+}
+function setAvVar(seed, v) { AV_VARS[seed] = v; VARS.d = null; try { localStorage.setItem('dugout:avvar', JSON.stringify(AV_VARS)); } catch {} renderDash(); }
 // 채팅 상단 고정(핀)
 const PINNED = new Set((() => { try { const a = JSON.parse(localStorage.getItem('dugout:pins') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })());
 function togglePin(id) {
