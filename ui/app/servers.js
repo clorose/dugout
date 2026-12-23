@@ -36,6 +36,9 @@ function toggleSec(k) {
   saveFolded(); renderDash();
   $(`#dashList [data-sec="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
 }
+// 왼쪽 태그 칸 접기. 정한 적이 없으면 태그를 단 대화가 있을 때만 펼친다
+const tagsOpen = d => { let v = null; try { v = localStorage.getItem('dugout:tagsopen'); } catch {} return v != null ? v === '1' : [...rooms(d), ...(d.sessions ?? [])].some(x => x.tag && x.tag !== 'gray'); };
+$('#tagTog').onclick = () => { if (!DASHDATA) return; try { localStorage.setItem('dugout:tagsopen', tagsOpen(DASHDATA) ? '0' : '1'); } catch {} renderNav(); };
 const CHV = '<svg class="chv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
 async function togglePick() {
@@ -134,6 +137,7 @@ function renderNav() {
     const tHtml = TAGS.filter(([c]) => c !== 'gray').map(([c]) => [c, tagWord(c)]).map(([c, w]) => { if (renaming === c) return renameRow(c, w); const k = `tag-${c}`, n = listOf(d, k).length;
       return `<button type="button" class="fl ${n ? '' : 'zero'}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}><span class="tg tgd ${c}"></span><span class="tx">${w}</span><span class="c">${n}</span></button>`; }).join('');
     if (tHtml !== lastTagHtml) { $('#tagnav').innerHTML = lastTagHtml = tHtml; }
+    const open = tagsOpen(d); $('#tagnav').hidden = !open; $('#tagTog').setAttribute('aria-expanded', open);
   }
   if (!dragging) { // 끄는 동안 다시 그리면 잡고 있던 줄이 사라진다
     const n = new Map(projectsOf(d)), up = new Set((d.servers ?? []).map(s => s.project)), show = navOrder(d);
@@ -197,7 +201,11 @@ function renderDash() {
     n = FILTER === 'archive' ? ARCH.total : FILTER === 'debates' ? DEBATES.total : l.length;
     setHead(filterName(FILTER), n, FILTER === 'agents' ? sourcesWord(l) : '');
     $('#projNew').hidden = true;
-    html = l.slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: n - l.length }))}</button>` : '' : moreBtn(l));
+    if (FILTER === 'waiting') {
+      const g = waitGroups(l);
+      html = ['new', 'turn', 'stale'].filter(k => g[k].length).map(k => { const f = isFolded(k), rows = g[k];
+        return `<section class="dsec wait-${k}${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="${k}" aria-expanded="${!f}">${CHV}<span>${esc(tr(`wait.${k}`))} · ${rows.length}</span>${k === 'stale' ? `<small>${esc(tr('wait.staleNote', { n: STALE_H }))}</small>` : ''}</button></h3>${f ? '' : `${rows.slice(0, shown).map(rowOf).join('')}${moreBtn(rows)}`}</section>`; }).join('');
+    } else html = l.slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: n - l.length }))}</button>` : '' : moreBtn(l));
   }
   const empty = PROJECT ? SRV.project === PROJECT ? [tr('empty.recentTitle'), tr('empty.recentDesc')] : ['…', ''] : FILTER === 'waiting' ? [tr('empty.waitingTitle'), tr('empty.waitingDesc')]
     : FILTER.startsWith('tag-') ? [tr('empty.keptTitle'), tr('empty.keptDesc')]

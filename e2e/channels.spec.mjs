@@ -64,6 +64,26 @@ test('테두리 색: 한 프로젝트에 같은 AI가 여럿이면 서로 다르
   expect(await colors('beta-api', ['room-tag', 'room-del', 'room-keep'])).toEqual(beta);
 });
 
+test('입력 대기: 새 답 · 내 차례 · 한참 멈춘 대화로 나뉘고, 연 줄은 다른 대화를 열 때까지 제자리에 있다', async ({ page }) => {
+  app.seedRoom('room-new', { title: '방금 온 답', cwd: app.proj('delta-docs'), history: talk('방금 끝냈습니다.', 60_000), seen: ago(600_000) });
+  app.seedRoom('room-old', { title: '어제 읽은 대화', cwd: app.proj('delta-docs'), history: talk('어제 끝냈습니다.', 7 * 3600_000), seen: Date.now() });
+  await gotoApp(page, app);
+  await page.locator('#filters [data-f="waiting"]').click();
+  const at = (sec, id) => page.locator(`.wait-${sec} [data-id="${id}"]`);
+  await expect(at('new', 'room-new')).toContainText('delta-docs');
+  await expect(at('turn', 'room-seen')).toBeVisible();
+  await expect(at('stale', 'room-old')).toBeVisible();
+  await at('new', 'room-new').click();
+  await expect(page.locator('#filters [data-f="waiting"] .nb')).toHaveCount(0); // 읽었다
+  await expect(at('new', 'room-new')).toBeVisible();
+  await at('turn', 'room-seen').click(); await refreshNow(page);
+  await expect(at('turn', 'room-new')).toBeVisible();
+  // 접은 것은 새로 고쳐도 접혀 있다
+  await page.locator('[data-sec="stale"]').click(); await expect(at('stale', 'room-old')).toHaveCount(0);
+  await gotoApp(page, app); await page.locator('#filters [data-f="waiting"]').click();
+  await expect(page.locator('[data-sec="stale"]')).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('우클릭 태그: 색 태그를 붙이면 왼쪽 태그 목록에 모이고, 이름을 바꿀 수 있고, 다시 누르면 떨어진다', async ({ page }) => {
   // [ST] README "태그": 붙이기 → 태그 목록 → 이름 바꾸기 → 떼기. [L2·BV] 이름은 20자까지
   await gotoApp(page, app);

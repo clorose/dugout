@@ -543,7 +543,9 @@
   #side > * { flex-shrink:0; }
   .nav { display:grid; gap:1px; margin-top:14px; }
   .nav-h { margin:20px 8px 4px; font:500 11px/16px var(--sans); color:var(--muted); letter-spacing:.02em; }
-  .nav-h + .nav { margin-top:0; }
+  .nav-h + .nav { margin-top:0; } .nav[hidden] { display:none; }
+  .nav-h.tog { display:flex; align-items:center; gap:5px; width:calc(100% - 8px); margin:16px 4px 0; padding:4px; border-radius:6px; text-align:left; } .nav-h.tog:hover { background:var(--hover); color:var(--text); } .nav-h.tog:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .nav-h.tog .chv { width:12px; height:12px; flex:none; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; transition:transform .14s; } .nav-h.tog[aria-expanded="true"] .chv { transform:rotate(90deg); } @media (pointer:coarse) { .nav-h.tog { min-height:40px; } }
   .fl { display:flex; align-items:center; gap:10px; width:100%; min-width:0; height:30px; padding:0 8px; border-radius:6px; color:var(--tx-2); font:500 13px/1 var(--sans); text-align:left; }
   .fl:hover { background:var(--hover); color:var(--text); }
   .fl[aria-current="true"] { background:var(--soft); color:var(--text); box-shadow:inset 0 0 0 1px var(--line); }
@@ -609,6 +611,13 @@
   .wi { flex:none; width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .wi.app { width:17px; height:17px; margin:0 -1.5px; }
   .dr .tt { flex:1; min-width:0; font:500 14px/1.35 var(--sans); color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .dr.unseen .tt { font-weight:700; }
+  .pjt { margin-right:7px; font-weight:700; }
+  .dsec > h3 .sectog small { margin-left:auto; font-weight:400; font-size:11.5px; }
+  .wait-new > h3 { color:var(--red); } .wait-new .dr .tt { font-weight:600; } .wait-new .pjt { font-weight:800; }
+  :is(.wait-new, .wait-turn) .pill-st.reply { display:none; } /* 칸 이름이 이미 말해 준다. 질문·승인·머지만 붙인다 */
+  /* 한참 멈춘 대화는 한 줄로 줄여 새 답과 내 차례가 먼저 보이게 한다 */
+  .wait-stale .dr:not(.srv) { padding:6px 12px 6px 42px; } .wait-stale .dr :is(.wh, .l2, .pill-st.waiting) { display:none; } .wait-stale .dr .tt { font-size:13px; color:var(--tx-2); }
+  .wait-stale .fc, .wait-stale .fc .av { width:20px; height:20px; min-width:20px; } .wait-stale .fc { left:13px; top:6px; } .wait-stale .fc .av { border-radius:5px; font-size:10px; }
   .dr .l2 { margin-top:2px; font-size:13px; color:var(--tx-2); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
   .dr .l2 b { font-weight:600; color:var(--text); }
   .pill-st { display:inline-flex; align-items:center; height:18px; padding:0 6px; border-radius:5px; font:600 11px/1 var(--sans); white-space:nowrap; }

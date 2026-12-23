@@ -40,7 +40,7 @@ const ST_ICON = {
   box: '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4"/>',
   work: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
 };
-const pill = ([word, cls, ico]) => word ? `<span class="pill-st ${cls}">${ico ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ST_ICON[ico]}</svg>` : ''}${esc(word)}</span>` : '';
+const pill = ([word, cls, ico]) => word ? `<span class="pill-st ${cls} ${ico ?? ''}">${ico ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ST_ICON[ico]}</svg>` : ''}${esc(word)}</span>` : '';
 // 묻는지는 허들이 답 끝의 질문을 읽어 정한 것(t.ask)을 쓴다
 let ASKED = { d: null, s: new Set() };
 const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Set((DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => t.ask).map(t => t.id))) }; return ASKED.s.has(id); };
@@ -74,7 +74,9 @@ const WH = {
   orca: () => `<img class="wi app" src="${apiUrl('/avatars/orca.png')}" alt="Orca">`,
 };
 const whItem = (icon, text, cls = '') => `<span class="w ${cls}">${icon}${text ? `<span>${esc(text)}</span>` : ''}</span>`;
-const whLine = (project, ...items) => `<div class="wh">${project && !inProject() ? whItem(WH.folder, project, 'pjn') : ''}${items.join('')}</div>`;
+const whLine = (project, ...items) => `<div class="wh">${project && !inProject() && !inWait() ? whItem(WH.folder, project, 'pjn') : ''}${items.join('')}</div>`;
+const inWait = () => FILTER === 'waiting' && !PROJECT && !searchQ; // 입력 대기는 프로젝트가 섞여 있어 이름을 제목 앞에 둔다
+const pjOf = x => inWait() && x.projectName ? `<b class="pjt">${esc(x.projectName)}</b>` : '';
 const inProject = () => !!PROJECT && !searchQ; // 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
 function dashRow(r) {
   const tm = r.status === 'working' ? `${r.since ? dur(r.since) : tr('status.working')}` : ago(r.reply?.ts ?? r.mtime);
@@ -82,7 +84,7 @@ function dashRow(r) {
   const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
   const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button><span class="aerr" role="alert"></span></div>` : '';
   return `<div class="dr ${r.archived ? 'kept' : r.status} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? r.id : null)}
-    <div class="l0"><span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
+    <div class="l0"><span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
     ${whLine(r.projectName, whItem(WH.duggle(), `${r.mode === 'solo' ? `${tr('new.modeSolo')} · ` : ''}${membersWord(r)}`))}${line2}${acts}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
@@ -96,7 +98,7 @@ function sessionRow(x) {
   const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : tr('status.working')) : [inProject() && !stateOf(x)[0] ? tr('common.idle') : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
   return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), x.id)}
-    <div class="l0"><span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${esc(x.title ?? tr('common.untitled'))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
+    <div class="l0"><span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
     ${whLine(x.projectName, whereItems(x))}
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
 }
@@ -116,6 +118,19 @@ const srvList = () => PROJECT ? SRV.list : DASHDATA?.servers ?? [];
 const timeOf = x => x.source ? x.reply?.ts ?? x.since : x.mtime;
 const byTime = l => l.sort((a, b) => (timeOf(b) ?? 0) - (timeOf(a) ?? 0));
 const needOf = d => byTime([...d.merge, ...d.waiting, ...d.working.filter(r => r.asking), ...(d.sessions ?? []).filter(x => x.wait && !x.archived && x.status !== 'working')]);
+// 입력 대기를 세 칸으로: 새 답 → 내 차례(읽었고 답장이 남음) → 한참 멈춘 대화. 칸 안은 최근 순
+//   열어 둔 대화는 읽어도 있던 칸에 둔다. 누르자마자 줄이 아래로 옮겨 가면 놓친다. 다른 것을 열면 제 칸으로 간다
+const STALE_H = 6;
+let WAIT_AT = new Map();
+function waitGroups(l, now = Date.now()) {
+  const g = { new: [], turn: [], stale: [] }, at = new Map();
+  for (const x of l) {
+    const k = ((x.id === current || x.id === currentAgent) && WAIT_AT.get(x.id)) || (isNew(x) ? 'new' : now - (timeOf(x) ?? 0) > STALE_H * 3600_000 ? 'stale' : 'turn');
+    at.set(x.id, k); g[k].push(x);
+  }
+  WAIT_AT = at;
+  return g;
+}
 const keptOf = d => byTime([...(d.archived ?? []), ...(d.sessions ?? []).filter(x => x.archived && x.status !== 'working')]);
 // 새로 온 것 = 안 본 답(토론 결론 포함)과 허락 대기. 빨강은 여기에만 쓴다: 줄을 빨갛게 하는 것과 배지가 세는 것이 같아야 배지 1을 보고 온 사람이 그 줄을 찾는다
 const isNew = x => !x.archived && (!!x.unseen || (!!x.source && x.status !== 'working' && ['blocked', 'waiting'].includes(x.state)));
