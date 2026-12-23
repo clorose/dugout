@@ -66,12 +66,12 @@ test('테두리 색: 한 프로젝트에 같은 AI가 여럿이면 모두 서로
   expect(await colors('beta-api', ['room-tag', 'room-del', 'room-keep'])).toEqual(beta);
 });
 
-test('진행 중: 활동 중(새 답 먼저, 그다음 일하는 중)과 대기 중으로 나뉘고, 읽은 답은 5분 뒤에 옮겨 가고, 한참 멈춘 대화는 접혀 있고, 안 읽음으로 되돌릴 수 있다', async ({ page }) => {
+test('진행 중: 활동 중(새 답 먼저, 그다음 일하는 중)과 대기 중으로 나뉘고, 읽은 답은 30분 뒤에 옮겨 가고, 한참 멈춘 대화는 접혀 있고, 안 읽음으로 되돌릴 수 있다', async ({ page }) => {
   app.seedRoom('room-new', { title: '방금 온 답', cwd: app.proj('delta-docs'), history: talk('방금 끝냈습니다.', 60_000), seen: ago(600_000) });
-  app.seedRoom('room-old', { title: '어제 읽은 대화', cwd: app.proj('delta-docs'), history: talk('어제 끝냈습니다.', 7 * 3600_000), seen: ago(6 * 3600_000) });
+  app.seedRoom('room-old', { title: '어제 읽은 대화', cwd: app.proj('delta-docs'), history: talk('어제 끝냈습니다.', 26 * 3600_000), seen: ago(25 * 3600_000) });
   app.seedRoom('room-read', { title: '아까 읽은 답', cwd: app.proj('delta-docs'), history: talk('아까 끝냈습니다.', 30_000), seen: ago(10_000) });
-  app.seedRoom('room-rest', { title: '읽고 둔 답', cwd: app.proj('delta-docs'), history: talk('끝냈습니다.', 20 * 60_000), seen: ago(6 * 60_000) });
-  app.seedRoom('room-oldnew', { title: '어제 온 안 읽은 답', cwd: app.proj('delta-docs'), history: talk('어제 끝냈습니다.', 8 * 3600_000), seen: ago(9 * 3600_000) });
+  app.seedRoom('room-rest', { title: '읽고 둔 답', cwd: app.proj('delta-docs'), history: talk('끝냈습니다.', 40 * 60_000), seen: ago(31 * 60_000) });
+  app.seedRoom('room-oldnew', { title: '어제 온 안 읽은 답', cwd: app.proj('delta-docs'), history: talk('어제 끝냈습니다.', 27 * 3600_000), seen: ago(28 * 3600_000) });
   await gotoApp(page, app);
   const nav = page.locator('#filters [data-f="active"]'), view = k => page.locator(`#actSeg [data-act-view="${k}"]`);
   await nav.click();
@@ -80,7 +80,7 @@ test('진행 중: 활동 중(새 답 먼저, 그다음 일하는 중)과 대기 
   await expect(row(page, 'room-oldnew')).toBeVisible(); // 오래됐어도 안 읽었으면 접지 않는다
   await expect(stale).toHaveAttribute('aria-expanded', 'false');
   await expect(row(page, 'room-old')).toHaveCount(0);
-  // 칸 순서와 들어가는 것: 방금 읽은 것(5분 안)은 활동 중에, 5분이 지난 것은 대기 중에
+  // 칸 순서와 들어가는 것: 방금 읽은 것(30분 안)은 활동 중에, 30분이 지난 것은 대기 중에
   const groupOf = id => page.locator('#dashList').evaluate((l, id) => { let g = null; for (const e of l.children) { if (e.dataset.actGroup) g = e.dataset.actGroup; if (e.dataset.id === id) return g; } }, id);
   const groups = await page.locator('#dashList [data-act-group]').evaluateAll(l => l.map(e => e.dataset.actGroup));
   expect(groups).toEqual(['live', 'waiting']);
@@ -88,7 +88,7 @@ test('진행 중: 활동 중(새 답 먼저, 그다음 일하는 중)과 대기 
   const nums = await page.locator('#actSeg [data-act-view] i').evaluateAll(l => l.map(e => Number(e.textContent))); expect(nums[0]).toBe(nums[1] + nums[2]); // 한참 멈춘 대화까지 더해 전체와 맞는다
   const before = await order();
 
-  // 읽으면 빨간 표시만 사라지고 자리는 그대로다. 다른 대화를 열어도 5분 동안은 옮겨 가지 않는다
+  // 읽으면 빨간 표시만 사라지고 자리는 그대로다. 다른 대화를 열어도 30분 동안은 옮겨 가지 않는다
   await expect(nav.locator('.nb')).toHaveText('2');
   await row(page, 'room-new').click();
   await expect(row(page, 'room-new')).not.toHaveClass(/unseen/);
@@ -110,8 +110,8 @@ test('진행 중: 활동 중(새 답 먼저, 그다음 일하는 중)과 대기 
   await view('waiting').click();
   expect(await inNew()).toEqual(['room-rest']);
 
-  // 읽고 5분이 지나면 열어 두었어도 제 칸으로 간다 (방금 온 답은 대기 중, 오래된 답은 접힌 칸). 대화 화면은 그대로다
-  const age = id => { const t = ago(6 * 60_000) / 1000; utimesSync(join(app.root, id, 'seen'), t, t); };
+  // 읽고 30분이 지나면 열어 두었어도 제 칸으로 간다 (방금 온 답은 대기 중, 오래된 답은 접힌 칸). 대화 화면은 그대로다
+  const age = id => { const t = ago(31 * 60_000) / 1000; utimesSync(join(app.root, id, 'seen'), t, t); };
   await view('all').click();
   await row(page, 'room-new').click();
   await expect(nav.locator('.nb')).toHaveText('1');
