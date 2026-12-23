@@ -140,20 +140,6 @@ const actGroupOf = (x, now = Date.now()) => isNew(x) ? 'new' : x.status === 'wor
 function activeView(l) {
   const g = { new: [], working: [], waiting: [], stale: [] };
   for (const x of l) { const k = actGroupOf(x); if (inView(ACT, k)) g[k].push(x); }
-  return keepOpen(g);
-}
-// 오른쪽에 열어 둔 대화는 읽거나 답을 보내거나 답이 와서 칸이나 순서가 바뀔 때가 되어도 있던 자리에 둔다. 대화하는 중에 줄이 사라지거나 튀면 놓친다
-//   다른 대화를 열거나 닫으면 제자리로 간다. 보관하거나 지운 것은 붙잡지 않는다. 일이 끝난 것도 일하는 중에 붙잡아 두지 않는다
-let KEPT = null; // { id, act: 단추, k: 칸, i: 몇 번째 }
-function keepOpen(g) {
-  const id = current ?? currentAgent;
-  if (KEPT?.id !== id || KEPT.act !== ACT) KEPT = null;
-  if (!id) return g;
-  if (!KEPT) { const k = ['new', 'working', 'waiting'].find(k => g[k].some(x => x.id === id)); if (k) KEPT = { id, act: ACT, k, i: g[k].findIndex(x => x.id === id) }; return g; }
-  const x = [...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].find(y => y.id === id);
-  if (!x || x.archived || (KEPT.k === 'working' && x.status !== 'working')) { KEPT = null; return g; }
-  for (const k in g) g[k] = g[k].filter(y => y.id !== id);
-  g[KEPT.k].splice(KEPT.i, 0, x);
   return g;
 }
 const keptOf = d => byTime([...(d.archived ?? []), ...(d.sessions ?? []).filter(x => x.archived && x.status !== 'working')]);

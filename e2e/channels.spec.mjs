@@ -110,20 +110,17 @@ test('진행 중: 활동 중(새 답 먼저, 그다음 일하는 중)과 대기 
   await view('waiting').click();
   expect(await inNew()).toEqual(['room-rest']);
 
-  // 읽고 5분이 지나도 열어 둔 동안에는 그대로 있고, 다른 대화를 열면 제 칸으로 간다 (방금 온 답은 대기 중, 오래된 답은 접힌 칸)
+  // 읽고 5분이 지나면 열어 두었어도 제 칸으로 간다 (방금 온 답은 대기 중, 오래된 답은 접힌 칸). 대화 화면은 그대로다
   const age = id => { const t = ago(6 * 60_000) / 1000; utimesSync(join(app.root, id, 'seen'), t, t); };
   await view('all').click();
   await row(page, 'room-new').click();
   await expect(nav.locator('.nb')).toHaveText('1');
   age('room-new'); await refreshNow(page);
-  expect(await groupOf('room-new')).toBe('live');
+  expect(await groupOf('room-new')).toBe('waiting');
   await row(page, 'room-oldnew').click();
   await expect(nav.locator('.nb')).toHaveCount(0);
-  expect(await groupOf('room-new')).toBe('waiting');
   age('room-oldnew'); await refreshNow(page);
-  expect(await groupOf('room-oldnew')).toBe('live');
-  await row(page, 'room-rest').click();
-  await expect(row(page, 'room-oldnew')).toHaveCount(0);
+  await expect(row(page, 'room-oldnew')).toHaveCount(0); await expect(page.locator('#log')).toContainText('어제 끝냈습니다.');
 
   // 펼친 것은 새로 고쳐도 펼쳐져 있다
   await stale.click();
@@ -134,6 +131,11 @@ test('진행 중: 활동 중(새 답 먼저, 그다음 일하는 중)과 대기 
   await page.locator('#filters [data-f="hq"]').click(); await page.locator('#hqRows [data-hqstale="delta-docs"]').click();
   const old = page.locator('#hqRows .hqt[data-go="room-old"]'), box = q => old.locator(q).first().evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.right, (r.top + r.bottom) / 2]; });
   await expect(old).toBeVisible(); const [logo, title] = [await box('.fc .av'), await box('.t')]; expect(logo[1]).toBeLessThanOrEqual(title[0]); expect(Math.abs(logo[2] - title[2])).toBeLessThan(3);
+  // 한참 멈춘 대화는 열어 보기만 하면 그 안에 그대로 있고, 말을 걸면 활동 중으로 올라간다
+  const inStale = page.locator('#dashList .dsec.stale .dr[data-id="room-old"]');
+  await old.click(); await expect(inStale).toHaveClass(/sel/); await refreshNow(page); await expect(inStale).toBeVisible();
+  app.appendHistory('room-old', { kind: 'user', text: '이어서 해 줘', ts: Date.now() }); app.appendHistory('room-old', { kind: 'ai', id: 'claude', label: 'Claude', turn: 2, text: '다시 했습니다.', ts: Date.now() + 1 }); await refreshNow(page);
+  await expect(inStale).toHaveCount(0); await expect(page.locator('#dashList .dr[data-id="room-old"]')).toBeVisible();
 });
 
 test('목록을 나누는 시간을 설정에서 바꾸면 바로 적용되고 새로 고쳐도 남는다', async ({ page }) => {

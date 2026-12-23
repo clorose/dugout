@@ -92,7 +92,8 @@ test('허들에서 대화를 열면 허들이 왼쪽 목록이 되어 옆 대화
   await list.locator('.no').nth(1).click(); await expect(page.locator('#cmdIn')).toHaveValue('1/ 린트\n2/ '); await expect(page.locator('#cmdIn')).toBeFocused(); await expect(page.locator('#chat')).toBeVisible();
   await refreshNow(page); await expect(page.locator('#cmdIn')).toBeFocused();
   { const t = Date.now() / 1000 - 360; await expect.poll(() => existsSync(join(app.root, 'room-b', 'seen'))).toBe(true); utimesSync(join(app.root, 'room-b', 'seen'), t, t); await refreshNow(page); } // 읽고 5분이 지나면 대기 중이다
-  await page.locator('#hqFilter [data-hf="live"]').click(); await expect(rowA).toBeVisible(); await expect(rowB).toHaveCount(0); // 걸러도 열어 둔 대화는 남는다
+  await page.locator('#hqFilter [data-hf="live"]').click(); await expect(rowB).toHaveCount(0); await expect(page.locator('#chat')).toBeVisible();
+  await page.locator('#hqFilter [data-hf="waiting"]').click(); await expect(rowB).toBeVisible(); // 단추로 고른 칸만 나오고, 열어 둔 대화라고 끼워 넣지 않는다
   await page.locator('#hqFilter [data-hf="all"]').click();
   await page.locator('#chat [data-pane-close]').click();
   await expect(page.locator('#hqView')).toBeVisible(); await expect(page.locator('#hqView #cmdIn')).toHaveValue('1/ 린트\n2/ '); await expect(page.locator('#list')).toBeHidden();

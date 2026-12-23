@@ -19,18 +19,13 @@ function placeHq() {
   back?.focus({ preventScroll: true }); syncCmd();
 }
 const itemsById = () => new Map([...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].map(x => [x.id, x]));
-// 프로젝트마다 보일 대화와, 한참 답장하지 않아 접어 둘 대화. 열어 둔 대화는 접거나 거르지 않고 있던 자리에 둔다
-let HQKEPT = null; // { id, i: 그 프로젝트에서 몇 번째 }
+// 프로젝트마다 보일 대화와, 한참 답장하지 않아 접어 둘 대화. 열어 보기만 한 것은 자리가 그대로고, 말을 걸거나 새 답이 오면 활동 중으로 올라간다
 const staleOpen = new Set((() => { try { const a = JSON.parse(localStorage.getItem('dugout:hqstale') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })());
 function toggleHqStale(name) { staleOpen.has(name) ? staleOpen.delete(name) : staleOpen.add(name); try { localStorage.setItem('dugout:hqstale', JSON.stringify([...staleOpen].slice(-200))); } catch {} renderDash(); document.querySelector(`[data-hqstale="${CSS.escape(name)}"]`)?.focus({ preventScroll: true }); }
 function splitTalks(r, by) {
-  const id = current ?? currentAgent, kind = t => { const x = by.get(t.id); return x ? actGroupOf(x) : t.status === 'working' ? 'working' : 'waiting'; };
+  const kind = t => { const x = by.get(t.id); return x ? actGroupOf(x) : t.status === 'working' ? 'working' : 'waiting'; };
   const rank = t => ACT_ORDER.indexOf(kind(t)); // 칸 안에서는 서버가 정한 순서(허락 → 질문 → 머지 → 나머지) 그대로다
-  let l = [...r.talks].sort((a, b) => rank(a) - rank(b)); const i = id ? l.findIndex(t => t.id === id) : -1;
-  if (HQKEPT?.id !== id) HQKEPT = null;
-  if (i >= 0) { if (HQKEPT) l.splice(HQKEPT.i, 0, ...l.splice(i, 1)); else HQKEPT = { id, i }; }
-  l = l.filter(t => t.id === id || inView(hqFilter, kind(t)));
-  const old = t => t.id !== id && kind(t) === 'stale';
+  const l = r.talks.filter(t => inView(hqFilter, kind(t))).sort((a, b) => rank(a) - rank(b)), old = t => kind(t) === 'stale';
   return { live: l.filter(t => !old(t)), stale: l.filter(old) };
 }
 // 손댈 것이 있는 프로젝트 수 (왼쪽 메뉴의 허들 수와 위의 요약). 한참 멈춘 대화만 있으면 세지 않는다
@@ -190,10 +185,8 @@ function renderHq() {
   const allRows = hqRows(), jobs = DASHDATA?.jobs ?? [], by = itemsById(), side = hqOpen();
   renderMgr(allRows, jobs);
   const q = hqQuery.trim().toLowerCase(), has = v => String(v ?? '').toLowerCase().includes(q);
-  const rows = allRows.map(r => ({ ...r, ...splitTalks(r, by) })).filter(r => {
-    const mine = r.talks.some(t => t.id === (current ?? currentAgent)); if (mine) return true; // 열어 둔 대화는 걸러도 남는다
-    return (!q || has(r.n) || has(r.name) || r.talks.some(t => has(t.title) || has(t.line))) && (hqFilter === 'all' || r.live.length || r.stale.length);
-  });
+  const rows = allRows.map(r => ({ ...r, ...splitTalks(r, by) })).filter(r =>
+    (!q || has(r.n) || has(r.name) || r.talks.some(t => has(t.title) || has(t.line))) && (hqFilter === 'all' || r.live.length || r.stale.length));
   const busy = rows.filter(r => r.live.length || r.stale.length), quiet = rows.filter(r => !r.live.length && !r.stale.length);
   const all = allRows.flatMap(r => r.talks).map(t => by.get(t.id)).filter(Boolean), count = k => all.filter(x => inView(k, actGroupOf(x))).length;
   for (const b of $('#hqFilter').children) { const k = b.dataset.hf, n = String(count(k)); b.classList.toggle('on', k === hqFilter); b.setAttribute('aria-pressed', k === hqFilter); if (b.lastChild.textContent !== n) b.lastChild.textContent = n; }
