@@ -112,7 +112,7 @@ function renderSeats() {
     + (mode === 'debate' ? `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="${esc(tr('new.chairTitle'))}">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>${esc(tr('common.chair'))}</b><small>${esc(chair ? ADAPTERS.find(a => a.id === chair)?.label ?? chair : tr('new.noChair'))}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>` : '');
   $('#modeSeg').innerHTML = [['debate', tr('new.modeDebate')], ['solo', tr('new.modeSolo')], ...(LIVE.tmux && LIVE.clis.length ? [['live', tr('new.modeLive')]] : [])].map(([v, t]) => `<button type="button" data-mode="${v}" class="${mode === v ? 'on' : ''}">${esc(t)}</button>`).join('');
   $('#whoNote').textContent = live ? (cwdValue ? `${tr('new.noteLive', { cwd: cwdValue })}${$('#newForm').text.value.trim() && !liveCli?.firstArg ? tr('new.noteLiveNoFirst') : ''}` : tr('new.needCwd'))
-    : solo ? (cwdValue ? tr('new.noteSolo', { cwd: cwdValue }) : tr('new.needCwdSolo'))
+    : solo ? (cwdValue ? tr(workHere() ? 'new.noteHere' : 'new.noteSolo', { cwd: cwdValue }) : tr('new.needCwdSolo'))
     : seats.length < 2 ? tr('new.needTwo') : orderNote() ? tr('new.orderStyle', { order: orderNote() }) : `${tr('new.orderSeats', { order: seats.map((_, i) => seatName(i)).join(' → ') })}${chair ? tr('new.orderChair') : ''}`;
   const text = $('#newForm').text.value.trim();
   // 첫 메시지가 있으면 바로 시작, 비어 있으면 빈 채널만 만든다
@@ -174,13 +174,16 @@ $('#newForm').text.oninput = renderSeats;
 $('#newView').addEventListener('mousedown', e => { if (openMenu && !e.target.closest('.schip-wrap')) { openMenu = null; renderSeats(); } });
 $('#newView').addEventListener('keydown', e => { if (e.key === 'Escape' && openMenu) { openMenu = null; renderSeats(); } });
 
-function openNew(presetCwd = '', presetMode = 'debate') {
+// here = 그 폴더(이미 있는 워크트리)에서 바로 일한다. 폴더를 바꾸면 풀린다
+let cwdHere = '';
+const workHere = () => mode === 'solo' && !!cwdHere && cwdValue === cwdHere;
+function openNew(presetCwd = '', presetMode = 'debate', here = false) {
   if (es) { es.close(); es = null; }
   current = null; currentAgent = null; markSel(); screen('detail');
   $('#newForm').reset(); $('#newErr').textContent = ''; $('#adv').hidden = true;
   mode = presetMode; openMenu = null; chair = firstCli(); style = ''; dropRoles();
   seats = (presetMode === 'debate' ? [chair, secondCli(chair)] : [chair]).map(cli => ({ cli, model: null }));
-  cwdValue = presetCwd; syncCwd(); renderSeats(); loadFolders();
+  cwdValue = presetCwd; cwdHere = here ? presetCwd : ''; syncCwd(); renderSeats(); loadFolders();
   showNew(true); $('#newForm').text.focus();
 }
 async function openNewFor(projectName) {

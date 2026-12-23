@@ -215,11 +215,11 @@ $('#newForm').onsubmit = async e => {
     return openAgent(r.id);
   }
   if (mode === 'debate' && style && !ROLES) { if (f.get('text').trim()) makeRoles(); return; }
-  const body = { title: f.get('title'), text: f.get('text'), mode, seats, roles: mode === 'debate' && ROLES ? ROLES.roles : [], files: mode === 'debate' && cwdValue ? ROLES?.files ?? [] : [], chair: mode === 'debate' ? chair : null, cwd: cwdValue, lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
+  const body = { title: f.get('title'), text: f.get('text'), mode, seats, roles: mode === 'debate' && ROLES ? ROLES.roles : [], files: mode === 'debate' && cwdValue ? ROLES?.files ?? [] : [], chair: mode === 'debate' ? chair : null, cwd: cwdValue, here: workHere(), lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
   $('#create').disabled = true;
   const r = await (await api('/api/rooms', { json: body })).json();
   $('#create').disabled = false;
   if (r.error) { $('#newErr').textContent = r.error; return; }
-  e.target.reset();
+  e.target.reset(); IDLE.clear();
   open(r.id);
 };

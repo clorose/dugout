@@ -261,7 +261,7 @@ $('#tagnav').addEventListener('focusout', e => { if (e.target.matches('input.rn'
 // 왼쪽 프로젝트 줄과 태그 줄의 우클릭(폰은 길게 누르기)
 function sideMenu(el, x, y) {
   const p = el.closest('#projects [data-p], #projMore [data-p]')?.dataset.p, t = el.closest('#tagnav [data-f^="tag-"]')?.dataset.f.slice(4);
-  if (p) { menuAt(x, y, [...(idleOff[p] ? [[tr('wt.show'), () => { setIdleOff(p, null); pickFilter(null, p); }]] : []), [tr('act.removeProj'), () => removeProj(p), 'danger']]); return true; }
+  if (p) { menuAt(x, y, [[tr('act.removeProj'), () => removeProj(p), 'danger']]); return true; }
   if (t) { menuAt(x, y, [[tr('act.rename'), () => startRename(t)], ...(DASHDATA?.tagNames?.[t] ? [[tr('tag.resetTo', { name: tr(`tag.${t}`) }), async () => { renaming = t; renderNav(); $('#tagnav input.rn').value = ''; endRename(true); }]] : [])]); return true; }
   return false;
 }

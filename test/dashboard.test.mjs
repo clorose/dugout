@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync, existsSync, readdirSync, readFileSync, symlinkSync, realpathSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-dash-')));
 process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
@@ -435,4 +435,11 @@ test('검색은 최근에 바뀐 방 표시를 늘리지 않는다', () => {
   assert.deepEqual(ids(searchRooms('오래전').rooms), ['archived-long-ago']);
   assert.deepEqual(readdirSync(INDEX), ['shown']);
   assert.deepEqual(ids(indexedRooms()), ['shown']);
+});
+
+test('이미 있는 워크트리에서 바로 하는 대화는 원래 저장소의 프로젝트에 묶이고, 브랜치와 폴더는 워크트리의 것이다', () => {
+  const shop = realpathSync(repo()), wt = join(dirname(shop), 'elsewhere-wt'); git(shop, 'worktree', 'add', '-q', '-b', 'feat/x', wt);
+  room('wt-direct', { title: '이어서', mode: 'solo', with: 'claude', cwd: wt }, [{ kind: 'user', ts: 1, text: '해줘' }]);
+  const r = roomInfo('wt-direct'); assert.deepEqual([r.project, r.projectName, r.branch, r.at], [tilde(shop), basename(shop), 'feat/x', tilde(wt)]);
+  assert.equal(searchRooms(basename(shop)).total, 1);
 });

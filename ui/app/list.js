@@ -68,7 +68,7 @@ const tagDot = x => x.tag ? `<span class="tg ${x.tag}" role="img" aria-label="${
   : x.archived === 'auto' ? `<span class="tg auto" role="img" aria-label="${esc(tr('nav.kept'))}" title="${esc(tr('tag.autoTitle', { n: TIMES().auto }))}"></span>` : '';
 const membersWord = r => (r.members ?? []).map(m => m.label).join(' · ');
 
-// 줄의 둘째 칸: 어디서 하는 대화인지(그 앱의 아이콘). Orca 아이콘은 공식 그림 그대로다 (discord/avatars/SOURCES.md)
+// 줄의 맨 아래 칸(제목 → 마지막 답 → 이것): 어디서 하는 대화인지(그 앱의 아이콘). Orca 아이콘은 공식 그림 그대로다 (discord/avatars/SOURCES.md)
 const WH_SVG = d => `<svg class="wi" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const WH = {
   branch: WH_SVG('<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 4-4 4.5-7 5s-5 1.5-5 3"/>'),
@@ -96,7 +96,7 @@ function dashRow(r) {
   const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button><span class="aerr" role="alert"></span></div>` : '';
   return `<div class="dr ${r.archived ? 'kept' : r.status} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null, r.mode === 'solo')}
     <div class="l0"><span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
-    ${whLine(r, whItem(WH.duggle(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r), bgItem(r))}${line2}${acts}</div>`;
+    ${line2}${whLine(r, whItem(WH.duggle(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r), bgItem(r))}${acts}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
@@ -111,8 +111,8 @@ function sessionRow(x) {
   const need = x.wait && !x.archived;
   return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), rowSeed(x.id), true)}
     <div class="l0"><span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
-    ${whLine(x, whereItems(x), brItem(x), bgItem(x))}
-    ${x.reply?.text ? `<div class="l2">${said(x)}${esc(x.reply.text)}</div>` : ''}</div>`;
+    ${x.reply?.text ? `<div class="l2">${said(x)}${esc(x.reply.text)}</div>` : ''}
+    ${whLine(x, whereItems(x), brItem(x), bgItem(x))}</div>`;
 }
 // 목록 줄에 넣을 것. 앱 아이콘이 있는 곳은 이름 대신 아이콘을 쓴다 (글로만 적는 곳은 whereOf)
 function whereItems(x) {

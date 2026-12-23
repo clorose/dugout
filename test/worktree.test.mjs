@@ -559,11 +559,12 @@ test('idleWorktrees: 채팅이 없는 워크트리만 남은 변경과 함께 �
   const shop = repo(), at = name => join(tmp, 'wts', `${n}-${name}`), add = (name, ...a) => { git(shop, 'worktree', 'add', '-q', ...a, at(name)); return at(name); };
   assert.deepEqual(await idleWorktrees(shop), []); // 원래 폴더는 세지 않는다
   add('clean', '-b', 'a-clean'); const dirty = add('dirty', '-b', 'z-dirty'), ahead = add('ahead', '-b', 'm-ahead'), chat = add('chat', '-b', 'with-chat'), sub = add('sub', '-b', 'with-sub'); add('loose', '--detach'); add('ws/.orca-preparing/1', '--detach'); rmSync(add('gone', '-b', 'gone'), { recursive: true });
-  write(dirty, 'app.js', APP + '//\n'); write(dirty, 'new.js', '1\n'); write(ahead, 'x.js', '1\n'); git(ahead, 'add', '-A'); git(ahead, 'commit', '-q', '-m', '더함');
+  symlinkSync(shop, join(at('clean'), 'node_modules')); // 폴더를 가리키는 링크는 작업한 파일이 아니다
+  write(dirty, 'app.js', APP + '//\n'); git(dirty, 'mv', 'legacy.js', '옛 코드.js'); write(dirty, 'new.js', '1\n'); write(ahead, 'x.js', '1\n'); git(ahead, 'add', '-A'); git(ahead, 'commit', '-q', '-m', '더함');
   const room = roomId(); write(join(ROOT, room), 'state.json', '{}'); write(join(ROOT, room), 'history.jsonl', ''); makeWorktree(shop, room); // 목록에서 빠진 채널의 작업 폴더
   mkdirSync(join(tmp, 'link'), { recursive: true }); const link = join(tmp, 'link', `${n}`); symlinkSync(chat, link); // 링크 경로로 연 채팅도 같은 폴더다
   const was = snapshot(shop), used = [shop, link, join(sub, 'lib')];
-  assert.deepEqual((await idleWorktrees(shop, used)).map(w => [w.branch, w.files, w.commits, w.base]), [['z-dirty', 2, 0, 'main'], ['m-ahead', 0, 1, 'main'], [null, 0, 0, 'main'], ['a-clean', 0, 0, 'main']]);
+  assert.deepEqual((await idleWorktrees(shop, used)).map(w => [w.branch, w.files, w.commits, w.base]), [['z-dirty', 3, 0, 'main'], ['m-ahead', 0, 1, 'main'], [null, 0, 0, 'main'], ['a-clean', 0, 0, 'main']]);
   assert.equal((await idleWorktrees(dirty, used)).length, 4); // 워크트리에서 물어도 같다
   assert.deepEqual(snapshot(shop), was);
 });

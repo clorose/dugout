@@ -20,6 +20,7 @@ import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { makeWorktree, workDir, discardWorktree, idleWorktrees } from '../lib/worktree.mjs';
+import { homeOf } from '../lib/branch.mjs';
 import { modelSettings, editModels } from '../lib/models.mjs';
 import { planRoles, styleList, STYLES, DUTIES, cleanRole, kindOf } from '../lib/roles.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
@@ -467,7 +468,7 @@ async function handle(req, res) {
       if (b.mode === 'solo' && !b.cwd?.trim()) throw new Error(tt('err.soloNeedsCwd'));
       const cwd = b.cwd?.trim() ? checkCwd(b.cwd.trim()) : dirOf(id);
       const files = b.mode !== 'solo' && b.cwd?.trim() && Array.isArray(b.files) && b.files.length ? pickedFiles(cwd, b.files) : [];
-      const wt = b.mode === 'solo' ? makeWorktree(cwd, id) : null;
+      const wt = b.mode === 'solo' && !(b.here === true && homeOf(cwd)) ? makeWorktree(cwd, id) : null; // here = 이미 있는 워크트리에서 바로 일한다
       let st;
       try {
         st = createRoom(dirOf(id), {

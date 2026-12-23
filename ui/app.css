@@ -635,7 +635,7 @@
   /* 한참 멈춘 대화는 한 줄로 줄여 새 답과 내 차례가 먼저 보이게 한다 */
   .dsec.stale .dr:not(.srv) { padding:6px 12px 6px 42px; } .dsec.stale .dr :is(.wh, .l2, .pill-st.waiting) { display:none; } .dsec.stale .dr .tt { font-size:13px; color:var(--tx-2); }
   .dsec.stale .dr .fc, .dsec.stale .dr .fc .av { width:20px; height:20px; min-width:20px; } .dsec.stale .dr .fc { left:13px; top:6px; } .dsec.stale .dr .fc .av { border-radius:5px; font-size:10px; }
-  .dr .l2 { margin-top:2px; font-size:13px; color:var(--tx-2); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+  .dr .l2 { margin-top:3px; line-height:1.5; font-size:13px; color:var(--tx-2); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
   .dr .l2 b { font-weight:600; color:var(--text); }
   .pill-st { display:inline-flex; align-items:center; height:18px; padding:0 6px; border-radius:5px; font:600 11px/1 var(--sans); white-space:nowrap; }
   .pill-st.merge { background:var(--accent-bg); color:var(--accent); }
@@ -673,9 +673,9 @@
   .dr.srv .tm { white-space:nowrap; font-variant-numeric:tabular-nums; }
   .dsec > h3 .add { margin:-4px 0 -4px auto; width:26px; height:26px; border-radius:6px; display:grid; place-items:center; color:var(--tx-2); }
   .dsec.idle > h3 .wi { width:14px; height:14px; } .dsec.idle ul { list-style:none; margin:2px 8px 4px; padding:0; }
-  .dsec.idle li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:1px 12px; padding:7px 0 7px 21px; font-size:12px; line-height:1.5; color:var(--muted); } .dsec.idle li + li { border-top:1px solid var(--line); }
-  .dsec.idle .wb { font-size:13px; font-weight:500; color:var(--text); overflow-wrap:anywhere; } .dsec.idle .wp { grid-column:1 / -1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .dsec.idle .ws { display:flex; flex-direction:column; align-items:flex-end; } .dsec.idle .ws b { font-weight:600; color:var(--amber); }
+  .dsec.idle li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 12px; padding:9px 0 9px 21px; font-size:12px; line-height:1.5; color:var(--muted); } .dsec.idle li + li { border-top:1px solid var(--line); }
+  .dsec.idle li > div { grid-column:1; } .dsec.idle li > .btn { grid-column:2; grid-row:1 / span 3; } .dsec.idle .wb { font-size:13px; font-weight:500; color:var(--text); overflow-wrap:anywhere; } .dsec.idle .wp { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dsec.idle .ws { display:flex; flex-wrap:wrap; gap:0 12px; } .dsec.idle .ws b { font-weight:600; color:var(--amber); }
   .dsec > h3 .add:hover, .dsec > h3 .add[aria-expanded="true"] { background:var(--soft); color:var(--text); }
   .dsec > h3 .add svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
   .dnote { margin:6px 8px; font-size:12.5px; color:var(--muted); }
