@@ -1,6 +1,9 @@
 // ---------- 열린 세션: 대화 전체 + 답장 ----------
 // 목록에는 첫 줄만 오고, 대화는 열 때 받는다
 const AGENT_DRAFTS = {};
+// 말을 보낸 뒤 { id, down: 맨 아래를 따라간다 | 보던 곳에 있는다 } (설정 → 화면). 직접 스크롤하면 풀린다
+//   보낸 직후에는 입력칸 위에 '보냄' 줄이 생겨 대화 칸이 줄어든다. 위치만 재면 맨 아래에 있던 것을 놓친다
+let agentPin = null;
 let agentLoad = 0, agentAt = null, agentSubBase = '';
 async function openAgent(id) {
   if (es) { es.close(); es = null; }
@@ -68,7 +71,8 @@ async function loadAgent(id, quiet) {
   syncAgentModel(id, r);
   syncAgentPerm(r);
   drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent); drawWatches(r.watches);
-  const atEnd = !quiet || body.scrollHeight - body.scrollTop - body.clientHeight < 40, keep = body.scrollTop;
+  if (!quiet) agentPin = null;
+  const atEnd = !quiet || (agentPin?.id === id ? agentPin.down : body.scrollHeight - body.scrollTop - body.clientHeight < 40), keep = body.scrollTop;
   if (!quiet || !$('#turns')) { HIST = null; body.innerHTML = '<div id="turns"></div><div id="agentScreen"></div>'; }
   if (r.turns) {
     const t = r.turns, old = HIST?.id === id && HIST.key === t.key && t.key ? HIST : null, first = t.items[0]?.at;
@@ -253,6 +257,7 @@ $('#agentSend').onclick = async () => {
   const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/message`, { json: { text } })).json().catch(() => ({ error: tr('common.netError') }));
   b.textContent = tr('common.send'); ta.disabled = false;
   if (r.error) { $('#agentErr').textContent = r.error; syncAgent(); return; }
+  if (currentAgent === id) { agentPin = { id, down: sendDown() }; if (agentPin.down) $('#agentBody').scrollTop = $('#agentBody').scrollHeight; }
   delete AGENT_DRAFTS[id]; ta.value = ''; setQuote(false, ''); syncAgent(); refresh(); // 답하면 일하는 중으로 간다
   if (!r.queued) { REPLYING[id] = Date.now(); if (currentAgent === id) loadAgent(id, true); }
   $('#agentErr').textContent = ''; $('#agentHint').textContent = r.queued ? '' : tr('agent.sent');

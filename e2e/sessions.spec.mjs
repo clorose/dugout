@@ -213,3 +213,16 @@ test('키 보내기와 세션 끝내기: 끝내기는 한 번 더 눌러야 실�
   await expect(page.locator('#dashList .dr[data-agent="tmux:%1"]')).toHaveCount(1); // 다른 세션은 그대로
   expect(tmuxOps('%1').includes('kill')).toBe(false);
 });
+
+test('말을 보낸 뒤: 기본은 최신 대화로 내려가고, 설정에서 끄면 보던 곳에 그대로 있다', async ({ page }) => {
+  await openSession(page, S.reply);
+  const body = page.locator('#agentBody'), top = () => body.evaluate(e => Math.round(e.scrollTop)), gap = () => body.evaluate(e => Math.round(e.scrollHeight - e.scrollTop - e.clientHeight));
+  const say = async text => { await body.evaluate(e => { e.scrollTop = 60; }); await page.locator('#agentIn').fill(text); await page.locator('#agentIn').press('Enter'); await expect(page.locator('#agentIn')).toHaveValue(''); app.claudeTurn(S.reply, { role: 'user', text }); app.claudeTurn(S.reply, { role: 'ai', text: `${text} 했습니다` }); await refreshNow(page); await expect(body).toContainText(`${text} 했습니다`); };
+  await say('첫째 일');
+  await expect.poll(gap).toBeLessThan(5);
+  await page.locator('#setBtn').click(); await page.locator('#setTab-look').click();
+  await expect(page.locator('#sendSeg [data-down="1"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#sendSeg [data-down="0"]').click(); await page.keyboard.press('Escape');
+  await say('둘째 일');
+  expect(await top()).toBe(60);
+});

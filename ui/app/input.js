@@ -24,6 +24,11 @@ const themePref = () => { try { return localStorage.getItem('dugout:theme') || '
 $('#themeSeg').onclick = e => { const b = e.target.closest('[data-theme]'); if (b) setTheme(b.dataset.theme); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (themePref() === 'system') setTheme('system'); });
 setTheme(themePref());
+// 말을 보낸 뒤: 맨 아래(최신 대화)로 내릴지, 보던 곳에 둘지. 정하지 않았으면 내린다. 1:1 채널·토론과 열린 세션이 같이 쓴다
+const sendDown = () => { try { return localStorage.getItem('dugout:senddown') !== '0'; } catch { return true; } };
+const drawSendDown = () => { for (const b of document.querySelectorAll('#sendSeg [data-down]')) b.setAttribute('aria-pressed', String((b.dataset.down === '1') === sendDown())); };
+$('#sendSeg').onclick = e => { const b = e.target.closest('[data-down]'); if (!b) return; try { localStorage.setItem('dugout:senddown', b.dataset.down); } catch {} drawSendDown(); };
+drawSendDown();
 
 // ---------- 입력 ----------
 // 크게 쓰기 (대화방과 열린 세션의 입력칸). 길게 쓰는 자리라 Enter는 줄바꿈이고 ⌘/Ctrl+Enter로 보낸다. 보내거나 Esc를 누르면 작아진다
@@ -71,7 +76,8 @@ input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing)
 $('#send').onclick = async () => {
   const raw = input.value.trim(), q = QUOTES.room; if (!raw || !current) return;
   const text = q ? `${quoteText(q, true)}${raw}` : raw;
-  input.value = ''; setQuote(true, ''); grow(); syncSend(); autoscroll = true;
+  input.value = ''; setQuote(true, ''); grow(); syncSend();
+  if (sendDown()) { autoscroll = true; $('#log').scrollTop = $('#log').scrollHeight; } else autoscroll = false;
   const r = await post('message', { text });
   if (r.error) { input.value = raw; if (q) setQuote(true, q); grow(); syncSend(); $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }
   else refresh();
@@ -356,7 +362,12 @@ document.addEventListener('mousedown', e => { if (ctxMenu && !ctxMenu.contains(e
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(); });
 const syncEnd = (box, btn) => { if (box && btn) btn.hidden = box.scrollHeight - box.scrollTop - box.clientHeight < 240; };
 $('#log').onscroll = () => { const l = $('#log'); autoscroll = l.scrollHeight - l.scrollTop - l.clientHeight < 60; syncEnd(l, $('#logEnd')); };
-$('#agentBody').addEventListener('scroll', () => syncEnd($('#agentBody'), $('#agentEnd')), { passive: true });
+let agentTop = 0;
+$('#agentBody').addEventListener('scroll', () => {
+  const l = $('#agentBody'), near = l.scrollHeight - l.scrollTop - l.clientHeight < 40;
+  if (agentPin && (agentPin.down ? !near && l.scrollTop < agentTop : near)) agentPin = null; // 위로 올렸거나, 맨 아래로 내렸다
+  agentTop = l.scrollTop; syncEnd(l, $('#agentEnd'));
+}, { passive: true });
 $('#logEnd').onclick = () => { autoscroll = true; $('#log').scrollTo({ top: $('#log').scrollHeight, behavior: 'smooth' }); };
 $('#agentEnd').onclick = () => $('#agentBody').scrollTo({ top: $('#agentBody').scrollHeight, behavior: 'smooth' });
 $('#roomTok').onclick = () => $('#people').classList.toggle('open');
