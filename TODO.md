@@ -15,7 +15,8 @@
 ## 0.6 — 데스크톱 앱
 
 - 데스크톱 앱(Tauri, `desktop/`): Node 없는 사람도 쓰게 창·메뉴바 아이콘 + 내장 Node로 `ui/server.mjs` 실행(웹 UI·Tailscale 폰 접속 유지). GitHub Releases에 `.dmg`, macOS Homebrew Cask(`brew install --cask`). 애플 서명은 하지 않고, 여는 방법과 이유(연 99달러)를 설치 안내에 적는다
-- 자동 업데이트, Intel 맥용 빌드, 창을 닫았다가 메뉴바·Dock에서 다시 여는 동작 확인
+- 맥 앱은 Apple Silicon만 낸다 (Intel 맥은 `npm i -g duggle`로 브라우저에서 쓴다)
+- 자동 업데이트, 창을 닫았다가 메뉴바·Dock에서 다시 여는 동작 확인
 
 ## 0.7 — 채팅에 이미지·HTML 띄우기
 
@@ -25,7 +26,8 @@
 ## 1.0 — 정식 출시
 
 - CLI·데이터 포맷 안정화
-- 윈도우 앱(`.exe`)
+- 리눅스 앱: 서버는 이미 돈다. `desktop/build.mjs`에 리눅스 묶기, 알림(`notify.rs`는 맥만), 트레이 아이콘
+- 윈도우 앱(`.exe`), 리눅스 앱 다음에. 먼저 WSL 없이 윈도우에서 도는 것이 되어야 한다: `/bin/sh`로 켜는 곳(`ui/server.mjs`의 `onPath`, `lib/servers.mjs`), `ps`·`lsof`로 찾는 곳(`lib/live.mjs`, `lib/servers.mjs`), 터미널(`lib/ptyd.mjs`의 유닉스 소켓과 셸), 멈추기 신호, 격리(`lib/sandbox.mjs`). 그 전까지 윈도우는 WSL로 쓴다
 
 ## 1.0 뒤 — 기능 확장
 
