@@ -46,7 +46,6 @@ $('#setPane-look').addEventListener('change', async e => {
 
 // ---------- 입력 ----------
 // 크게 쓰기 (대화방과 열린 세션의 입력칸). 길게 쓰는 자리라 Enter는 줄바꿈이고 ⌘/Ctrl+Enter로 보낸다. 보내거나 Esc를 누르면 작아진다
-for (const h of document.querySelectorAll('.bighint')) h.textContent = matchMedia('(pointer:coarse)').matches ? '' : tr('common.modEnterSend', { mod: /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl' });
 function setBig(box, on) {
   box.classList.toggle('big', on);
   const b = box.querySelector('[data-big]'), word = on ? tr('common.shrink') : tr('common.expand');
@@ -91,7 +90,7 @@ $('#send').onclick = async () => {
   const raw = input.value.trim(), q = QUOTES.room, id = current; if (!raw || !id) return;
   const text = q ? `${quoteText(q, true)}${raw}` : raw, slot = DRAFTS[slotKey(id)];
   input.value = ''; delete DRAFTS[id]; delete DRAFTS[slotKey(id)]; setQuote(true, ''); grow(); syncSend();
-  if (sendDown()) { autoscroll = true; $('#log').scrollTop = $('#log').scrollHeight; } else autoscroll = false;
+  if (sendDown()) { autoscroll = true; logTop = 0; $('#log').scrollTop = $('#log').scrollHeight; } else autoscroll = false;
   const r = await post('message', { text, slot });
   if (r.error) DRAFTS[slotKey(id)] = slot;
   if (r.error && current !== id) DRAFTS[id] = raw;
@@ -392,7 +391,11 @@ for (const box of [$('#dashList'), $('#hqRows')]) {
 document.addEventListener('mousedown', e => { if (ctxMenu && !ctxMenu.contains(e.target)) closeCtx(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(true); });
 const syncEnd = (box, btn) => { if (box && btn) btn.hidden = box.scrollHeight - box.scrollTop - box.clientHeight < 240; };
-$('#log').onscroll = () => { const l = $('#log'); autoscroll = l.scrollHeight - l.scrollTop - l.clientHeight < 60; syncEnd(l, $('#logEnd')); };
+// 스크롤 신호는 한 박자 늦게 온다. 위로 올린 직후에 새 말이 그려져도 끌려 내려가지 않게, 마지막 신호 때의 자리(top)보다 올라가 있는지 직접 본다
+const rolledUp = (l, top) => l.scrollTop < top - 1 && l.scrollHeight - l.scrollTop - l.clientHeight >= 60;
+let logTop = 0;
+const logLow = () => autoscroll && !rolledUp($('#log'), logTop);
+$('#log').onscroll = () => { const l = $('#log'); logTop = l.scrollTop; autoscroll = l.scrollHeight - l.scrollTop - l.clientHeight < 60; syncEnd(l, $('#logEnd')); };
 let agentTop = 0, agentAtEnd = true;
 $('#agentBody').addEventListener('scroll', () => {
   const l = $('#agentBody'), near = l.scrollHeight - l.scrollTop - l.clientHeight < 40;
@@ -400,7 +403,7 @@ $('#agentBody').addEventListener('scroll', () => {
   agentTop = l.scrollTop; agentAtEnd = near; syncEnd(l, $('#agentEnd'));
 }, { passive: true });
 // 맨 아래를 보고 있으면 그림이 늦게 뜨거나 입력칸이 커져도 맨 아래에 있는다. 위쪽을 읽고 있으면 그 줄이 그대로 있는다
-const agentLow = () => agentPin && agentPin.id === currentAgent ? agentPin.down : agentAtEnd;
+const agentLow = () => !rolledUp($('#agentBody'), agentTop) && (agentPin && agentPin.id === currentAgent ? agentPin.down : agentAtEnd);
 function stickEnd(box, low) {
   const down = () => { if (low()) box.scrollTop = box.scrollHeight; };
   box.addEventListener('load', e => {
@@ -411,8 +414,8 @@ function stickEnd(box, low) {
   }, true); // load는 위로 올라오지 않아서 내려가는 길에 잡는다
   new ResizeObserver(down).observe(box);
 }
-stickEnd($('#log'), () => autoscroll); stickEnd($('#agentBody'), agentLow);
-$('#logEnd').onclick = () => { autoscroll = true; $('#log').scrollTo({ top: $('#log').scrollHeight, behavior: 'smooth' }); };
+stickEnd($('#log'), logLow); stickEnd($('#agentBody'), agentLow);
+$('#logEnd').onclick = () => { autoscroll = true; logTop = 0; $('#log').scrollTo({ top: $('#log').scrollHeight, behavior: 'smooth' }); };
 $('#agentEnd').onclick = () => $('#agentBody').scrollTo({ top: $('#agentBody').scrollHeight, behavior: 'smooth' });
 $('#roomTok').onclick = () => $('#people').classList.toggle('open');
 $('#peopleBtn').onclick = () => $('#people').classList.toggle('open');

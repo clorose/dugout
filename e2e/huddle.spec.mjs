@@ -1,5 +1,7 @@
 // 허들: 프로젝트별 번호와 입력 대기 대화, 번호로 쓰는 지시(나누기 → 확인 → 보내기), 켜진 서버 표시.
 import { test, expect } from '@playwright/test';
+import { existsSync, utimesSync } from 'node:fs';
+import { join } from 'node:path';
 import { launch, gotoApp, refreshNow, ago } from './_server.mjs';
 
 let app, roomA, srvPid;
@@ -89,7 +91,8 @@ test('허들에서 대화를 열면 허들이 왼쪽 목록이 되어 옆 대화
   await expect(rowA).toHaveClass(/sel/); await expect(page.locator('#log')).toContainText('깨진 테스트를 고쳐줘');
   await list.locator('.no').nth(1).click(); await expect(page.locator('#cmdIn')).toHaveValue('1/ 린트\n2/ '); await expect(page.locator('#cmdIn')).toBeFocused(); await expect(page.locator('#chat')).toBeVisible();
   await refreshNow(page); await expect(page.locator('#cmdIn')).toBeFocused();
-  await page.locator('#hqFilter [data-hf="working"]').click(); await expect(rowA).toBeVisible(); await expect(rowB).toHaveCount(0); // 걸러도 열어 둔 대화는 남는다
+  { const t = Date.now() / 1000 - 360; await expect.poll(() => existsSync(join(app.root, 'room-b', 'seen'))).toBe(true); utimesSync(join(app.root, 'room-b', 'seen'), t, t); await refreshNow(page); } // 읽고 5분이 지나면 대기 중이다
+  await page.locator('#hqFilter [data-hf="live"]').click(); await expect(rowA).toBeVisible(); await expect(rowB).toHaveCount(0); // 걸러도 열어 둔 대화는 남는다
   await page.locator('#hqFilter [data-hf="all"]').click();
   await page.locator('#chat [data-pane-close]').click();
   await expect(page.locator('#hqView')).toBeVisible(); await expect(page.locator('#hqView #cmdIn')).toHaveValue('1/ 린트\n2/ '); await expect(page.locator('#list')).toBeHidden();

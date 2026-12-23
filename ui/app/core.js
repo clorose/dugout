@@ -45,6 +45,7 @@ function applyI18n() {
   for (const el of document.querySelectorAll('[data-i18n-placeholder]')) { const t = tr(el.dataset.i18nPlaceholder); if (el.tagName === 'TEXTAREA') hint(el, t); else el.placeholder = t; }
   for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = tr(el.dataset.i18nTitle);
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', tr(el.dataset.i18nAria));
+  for (const h of document.querySelectorAll('.bighint')) h.textContent = matchMedia('(pointer:coarse)').matches ? '' : tr('common.modEnterSend', { mod: /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl' });
   if (typeof lastFiltersHtml !== 'undefined') { lastFiltersHtml = ''; lastTagHtml = ''; lastDashHtml = ''; asideHtml = ''; hqHtml = ''; }
   if (typeof renderHow === 'function') renderHow();
   if (typeof renderSet === 'function') renderSet();

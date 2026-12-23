@@ -207,7 +207,7 @@ function applyTitle({ state, history, kind, named }) {
   drawHead('title', { id: current, room: true, project: row?.projectName, place: row && placeOf(row), kind, title, own: named ? own : null });
   document.title = `${title} · duggle`; hint(input, tr('chat.inputTo', { title }));
 }
-const drawRoomQueue = v => drawQueue($('#roomQ'), v.running ? v.queue : [], [], v.when, v.running ? (v.state.sent ?? []).map(x => x.text) : [], v.push);
+const drawRoomQueue = v => drawQueue($('#roomQ'), v.running || v.held ? v.queue : [], [], v.when, v.running ? (v.state.sent ?? []).map(x => x.text) : [], v.push, v.held);
 // Claude·Codex는 대화 기록에서 읽은 값만 쓴다. 답에 붙은 usage는 그 차례에 부른 것을 다 더한 값이라 훨씬 크다
 function roomRing({ state, history, ring }) {
   const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), last = ring || ['claude', 'codex'].includes(cli) ? null : history.findLast(e => e.usage?.input)?.usage, u = ring ?? last;
@@ -243,10 +243,10 @@ function applyView(view) {
   input.disabled = false;
   syncSend();
   drawRoomQueue(view); drawWatches($('#roomW'), view.watches);
-  const log = $('#log');
+  const log = $('#log'), low = logLow();
   if (PROG?.gone) PROG = null;
   drawLog(view);
-  if (autoscroll) log.scrollTop = log.scrollHeight;
+  if (low) log.scrollTop = log.scrollHeight;
   syncEnd(log, $('#logEnd')); loadEarly();
   const u = sumUsage(history);
   $('#roomTok').hidden = !(u.input || u.output);

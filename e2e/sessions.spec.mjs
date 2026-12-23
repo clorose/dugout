@@ -115,26 +115,24 @@ test('답장: 쉬는 세션에는 그 tmux 칸에 붙여 넣고 Enter를 보낸�
   await expect(page.locator('#agentBody .replying')).toHaveCount(0);
 });
 
-test('일하는 중이 되어도 진행 중 목록에 남고(대기 중 위, 열어 둔 것은 그 자리), 일이 끝나면 열어 두었어도 일하는 중에서 바로 빠진다', async ({ page }) => {
+test('일하는 중은 활동 중 칸에서 새 답 아래에 놓이고, 일이 끝나면 열어 두었어도 일하는 중 표시가 바로 빠진다', async ({ page }) => {
   await gotoApp(page, app);
   await page.locator('#filters [data-f="active"]').click();
-  const at = s => page.locator(`#dashList .dr[data-agent="tmux:${s.pane}"]`), working = page.locator('#actSeg [data-act-view="working"]');
+  const at = s => page.locator(`#dashList .dr[data-agent="tmux:${s.pane}"]`), live = page.locator('#actSeg [data-act-view="live"]');
   const until = (s, st, on) => { app.claudeStatus(s, st); return expect(async () => { await refreshNow(page); await expect(at(s)).toHaveClass(on ? /working/ : /waiting/, { timeout: 300 }); }).toPass(); };
   const n = await page.locator('#listCount').textContent();
   await until(S.reply, 'busy', true);
   await expect(at(S.reply)).toContainText('일하는 중');
-  const groups = await page.locator('#dashList [data-act-group]').evaluateAll(l => l.map(e => e.dataset.actGroup)); expect(groups).toEqual(['new', 'working', 'waiting'].filter(k => groups.includes(k))); expect(groups).toContain('working');
+  const groups = await page.locator('#dashList [data-act-group]').evaluateAll(l => l.map(e => e.dataset.actGroup)); expect(groups).toEqual(['live', 'waiting'].filter(k => groups.includes(k))); expect(groups).toContain('live');
   await at(S.close).click(); await refreshNow(page);
   await expect(at(S.reply)).toBeVisible(); // 다른 대화를 열어도 그대로 있다
   await expect(page.locator('#listCount')).toHaveText(n);
-  const busy = parseInt((await working.textContent()).replace(/\D/g, ''), 10); // 이 파일에는 늘 일하는 중인 세션도 있다
-  await working.click();
-  await expect(at(S.close)).toHaveCount(0);
+  await live.click();
+  const order = await page.locator('#dashList .dr').evaluateAll(l => l.map(e => e.classList.contains('working'))); expect(order).toEqual([...order].sort()); expect(order).toContain(true); // 새 답이 먼저, 일하는 중이 그 아래
   await at(S.reply).click();
-  app.claudeStatus(S.reply, 'idle'); await expect(async () => { await refreshNow(page); await expect(at(S.reply)).toHaveCount(0, { timeout: 300 }); }).toPass();
-  await expect(working).toHaveText(`일하는 중${busy - 1}`); await expect(page.locator('#agentView')).toBeVisible(); // 대화 화면은 그대로다
+  app.claudeStatus(S.reply, 'idle'); await expect(async () => { await refreshNow(page); await expect(page.locator(`#dashList .dr.working[data-agent="tmux:${S.reply.pane}"]`)).toHaveCount(0, { timeout: 300 }); }).toPass();
+  await expect(page.locator('#agentView')).toBeVisible(); // 대화 화면은 그대로다
   await page.locator('#actSeg [data-act-view="all"]').click();
-  expect(await at(S.reply).evaluate(e => { while (e && !e.dataset.actGroup) e = e.previousElementSibling; return e.dataset.actGroup; })).not.toBe('working');
 });
 
 test('열린 세션도 제목을 바꿀 수 있다 (duggle에서 보이는 이름만)', async ({ page }) => {
@@ -144,6 +142,21 @@ test('열린 세션도 제목을 바꿀 수 있다 (duggle에서 보이는 이�
   await expect(head.locator('.ht')).toHaveText('바꾼 이름'); await expect(at).toContainText('바꾼 이름');
   await head.locator('[data-rename]').click(); await head.locator('input').fill(''); await page.locator('#agentIn').click(); // 다른 곳을 눌러도 저장된다
   await expect(head.locator('.ht')).toHaveText(S.close.name); await expect(at).toContainText(S.close.name);
+});
+
+test('말에 시각이 없는 대화(Orca의 Antigravity)도 답이 오면 "답하는 중…"이 사라지고, 확대한 칸의 안내는 번역된 글이다', async ({ page }) => {
+  const bare = [{ at: 0, role: 'user', text: '안녕', ts: null }, { at: 1, role: 'ai', text: '네, 안녕하세요', ts: null }]; let items = bare;
+  await page.route(/\/api\/sessions\/tmux%3A%251$/, async r => { const res = await r.fetch(), d = await res.json(); await r.fulfill({ json: { ...d, working: false, turns: { key: 'agy', start: 0, items } } }); });
+  await page.route(/\/api\/sessions\/tmux%3A%251\/message$/, r => r.fulfill({ json: { ok: true, queued: false, queue: [], when: 'gap' } })); // 다른 시험이 같은 칸에 보낸 말에 기대지 않는다
+  await openSession(page, S.reply);
+  await expect(page.locator('#agentBody .turn')).toHaveCount(2);
+  await page.locator('#agentView [data-big]').click(); await expect(page.locator('#agentView .bighint')).toHaveText(/(⌘|Ctrl).*Enter/); await page.locator('#agentView [data-big]').click();
+  await page.locator('#agentIn').fill('시각 없이 답해 줘'); await page.locator('#agentIn').press('Enter');
+  await expect(page.locator('#agentBody .replying')).toBeVisible();
+  items = [...bare, { at: 2, role: 'user', text: '시각 없이 답해 줘', ts: null }]; await refreshNow(page); await expect(page.locator('#agentBody .turn')).toHaveCount(3); await expect(page.locator('#agentBody .replying')).toBeVisible();
+  items = [...items, { at: 3, role: 'ai', text: '답했습니다', ts: null }]; await refreshNow(page);
+  await expect(page.locator('#agentBody .replying')).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('답장 칸의 안내 문구는 글이 있는 동안 비어 있다: 새로고침해서 쓰던 글이 돌아와도, 한글을 조합하는 중에도', async ({ page }) => {
@@ -257,4 +270,6 @@ test('말을 보낸 뒤: 기본은 최신 대화로 내려가고, 설정에서 �
   await page.locator('#sendSeg [data-down="0"]').click(); await page.keyboard.press('Escape');
   await say('둘째 일');
   expect(await top()).toBe(60);
+  // 올린 직후, 스크롤 신호가 오기 전에 새로 읽어도 아래로 끌려가지 않는다
+  expect(await page.evaluate(async () => { const b = document.querySelector('#agentBody'), frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); b.scrollTop = b.scrollHeight; await frame(); agentPin = { id: currentAgent, down: true }; const low = [agentLow()]; b.scrollTop = 60; low.push(agentLow()); return low; })).toEqual([true, false]);
 });

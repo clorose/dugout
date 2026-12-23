@@ -159,7 +159,7 @@ test('대기 중이 아닌 말을 꺼내거나 옮기려 하면 400이고, 대�
     const res = await act(id, 'queue', body);
     assert.equal(res.status, 400, JSON.stringify(body)); assert.match(res.json.error, /이미 AI에게 보냈습니다/);
   }
-  assert.deepEqual((await act(id, 'queue', {})).json, { queue: [], when: 'gap' });
+  assert.deepEqual((await act(id, 'queue', {})).json, { queue: [], held: false, when: 'gap' });
   assert.equal(existsSync(join(root, id, 'state.json')), true);
 });
 

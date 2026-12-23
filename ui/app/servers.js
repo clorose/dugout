@@ -212,11 +212,11 @@ function renderDash() {
     $('#projNew').hidden = true;
     if (FILTER === 'active') {
       const g = activeView(l), open = !!localStorage.getItem('dugout:staleopen');
-      let left = shown; html = ACT_VIEWS.slice(1).map(([k, key]) => { const rows = g[k].slice(0, left); left -= rows.length; return rows.length ? `${ACT === 'all' ? `<h3 class="acth" data-act-group="${k}">${esc(tr(key))}</h3>` : ''}${rows.map(rowOf).join('')}` : ''; }).join('')
+      let left = shown; html = ACT_VIEWS.slice(1).map(([k, key]) => { const rows = (k === 'live' ? [...g.new, ...g.working] : g[k]).slice(0, left); left -= rows.length; return rows.length ? `${ACT === 'all' ? `<h3 class="acth" data-act-group="${k}">${esc(tr(key))}</h3>` : ''}${rows.map(rowOf).join('')}` : ''; }).join('')
         + moreBtn([...g.new, ...g.working, ...g.waiting]) + (g.stale.length ? `<section class="dsec stale${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-stale aria-expanded="${open}">${CHV}<span>${esc(tr('wait.stale'))} · ${g.stale.length}</span><small>${esc(tr('wait.staleNote', { n: TIMES().stale }))}</small></button></h3>${open ? g.stale.map(rowOf).join('') : ''}</section>` : '');
     } else html = l.slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: n - l.length }))}</button>` : '' : moreBtn(l));
   }
-  const empty = PROJECT ? SRV.project === PROJECT ? [tr('empty.recentTitle'), tr('empty.recentDesc')] : ['…', ''] : FILTER === 'active' ? ACT === 'working' ? [tr('empty.workingTitle'), tr('empty.workingDesc')] : ACT === 'new' ? [tr('empty.newTitle'), tr('empty.waitingDesc')] : ACT === 'waiting' ? [tr('empty.restTitle'), tr('empty.restDesc')] : [tr('empty.activeTitle'), tr('empty.activeDesc')]
+  const empty = PROJECT ? SRV.project === PROJECT ? [tr('empty.recentTitle'), tr('empty.recentDesc')] : ['…', ''] : FILTER === 'active' ? ACT === 'live' ? [tr('empty.liveTitle'), tr('empty.workingDesc')] : ACT === 'waiting' ? [tr('empty.restTitle'), tr('empty.restDesc')] : [tr('empty.activeTitle'), tr('empty.activeDesc')]
     : FILTER.startsWith('tag-') ? [tr('empty.keptTitle'), tr('empty.keptDesc')]
     : FILTER === 'kept' ? [tr('empty.keptTitle'), tr('empty.keptDesc')]
     : FILTER === 'archive' ? [tr('empty.recentTitle'), tr('empty.recentDesc')]

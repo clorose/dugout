@@ -95,7 +95,8 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => {
 const { openClaude } = await import('../lib/claude-live.mjs');
 const { createRoom, loadState, loadHistory, postToInbox, listInbox, groupInbox, nowInbox, postControl, answerAsk, isBusy, releaseIdle, lockHolder } = await import('../lib/room.mjs');
 const { roomCommand } = await import('../lib/engine.mjs');
-const { stepLog } = await import('../lib/steps.mjs');
+const { setWhen } = await import('../lib/queue.mjs');
+const { stepLog, bareCommand } = await import('../lib/steps.mjs');
 const { render } = await import('../discord/format.mjs');
 const open = o => openClaude({ bin: join(bin, 'claude'), cwd: tmp, ...o });
 const calls = () => existsSync(process.env.LOG) ? readFileSync(process.env.LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
@@ -333,4 +334,18 @@ test('생각: 요약을 받아 한 일과 함께 남기고 답에는 섞지 않�
   const log = stepLog(); for (const x of steps) log.put(x); assert.deepEqual(log.take('답'), { steps: [{ think: '먼저 셈한다' }] });
   await assert.rejects(open({ env: { OLD: '1' } }).turn('안녕', 5000), /unknown option/);
   const old = open({ env: { OLD: '1' } }); assert.match((await old.turn('안녕', 5000)).text, /답/); await old.close();
+});
+
+test('한 일: 말과 생각은 길어도 자르지 않고, 명령은 맨 앞의 cd 폴더를 뺀다', () => {
+  const long = '가'.repeat(5000), l = stepLog(); l.put({ id: 'a', text: long }); l.put({ id: 'b', think: long }); l.put({ id: 'c', tool: 'Bash', input: { command: `cd ${'/긴폴더'.repeat(80)} && pnpm test` }, done: true });
+  assert.deepEqual(l.take('답').steps, [{ text: long }, { think: long }, { tool: 'run', what: 'pnpm test' }]);
+  for (const [t, want] of [['cd "/a b/c"; ls', 'ls'], ["cd '/a b' && ls", 'ls'], ['cd /a\\ b && ls', 'ls'], ['cd ~/x\nls -a', 'ls -a'], ['cd /a && cd b && ls', 'cd b && ls'],
+    ['cd /a', 'cd /a'], ['cd /a || ls', 'cd /a || ls'], ['cdk deploy && ls', 'cdk deploy && ls'], ['ls && cd /a && ls', 'ls && cd /a && ls'], ['cd $(git root) && ls', 'cd $(git root) && ls']]) assert.equal(bareCommand(t), want, t);
+});
+test('1:1 작업: 멈추면 기다리던 말로 다시 시작하지 않는다. 새 말을 보내면 함께 간다', async () => {
+  const { dir, start, ais, idleNow, mine } = room(); postToInbox(dir, '#늦게'); start(); await until(() => isBusy(dir) && existsSync(join(dir, 'progress.json')), '시작');
+  setWhen('end'); postToInbox(dir, '기다리던 말'); const r = await roomCommand(dir, { name: '중단', args: '' }); setWhen('gap'); assert.match(r.text, /1개/);
+  await until(() => !lockHolder(dir), '중단'); assert.deepEqual([isBusy(dir), listInbox(dir).map(x => x.text), loadHistory(dir).at(-1).status], [false, ['기다리던 말'], 'aborted']);
+  start(); await until(() => !lockHolder(dir) || idleNow(), '켜져도 쉰다'); await new Promise(r => setTimeout(r, 600)); assert.deepEqual([ais(), listInbox(dir).length], [[], 1]);
+  postToInbox(dir, '새 말'); if (!lockHolder(dir)) start(); await until(() => ais().length === 1, '답'); assert.match(mine().filter(c => c.say).at(-1).say, /기다리던 말[\s\S]*새 말/); assert.deepEqual(listInbox(dir), []); await releaseIdle(dir);
 });

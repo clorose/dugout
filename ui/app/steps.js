@@ -85,7 +85,7 @@ setInterval(tickLive, 1000);
 function placeLive() {
   const el = drawLive(), slot = $('#liveSlot'), log = $('#log');
   if (el && slot && el.previousElementSibling !== slot) slot.after(el);
-  if (el && autoscroll) log.scrollTop = log.scrollHeight;
+  if (el && logLow()) log.scrollTop = log.scrollHeight;
   if (el && !lastView.state.asking?.length) $('#typing').textContent = '';
 }
 // null = 답이 끝났다. 답이 기록으로 올 때(applyView) 바꿔 끼운다. 사이에 빈 화면이 깜박이지 않게 바로 지우지 않는다

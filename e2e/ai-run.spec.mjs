@@ -225,6 +225,23 @@ test('중단: 일하는 AI를 멈추면 답이 기록되지 않고 다시 보낼
   await expect(page.locator('#log .m:not(.me)').last()).toContainText('다시 보낸 부탁의 답입니다.');
 });
 
+test('중단하면 대기 중인 말도 보내지 않고 남기고, 지금 보내기를 누르면 이어서 간다', async ({ page }) => {
+  app.rules([{ tool: 'claude', match: '남겨 둘 말', reply: '남겨 둔 말의 답입니다.' }, { tool: 'claude', match: '오래 걸릴 부탁', hold: 'hold-held', reply: '나오면 안 되는 답' }]);
+  app.hold('hold-held');
+  const id = await newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title: '멈춤 대기열', seats: [{ cli: 'claude' }] });
+  await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '멈춤 대기열');
+  const say = async t => { await page.locator('#input').fill(t); await page.locator('#input').press('Enter'); }, q = page.locator('#roomQ .qi');
+  await say('오래 걸릴 부탁'); await expect.poll(() => app.aiCalls().filter(c => c.prompt.includes('오래 걸릴 부탁')).length).toBe(1);
+  await say('남겨 둘 말'); await expect(q).toHaveCount(1); await expect(page.locator('#roomQ .qhold')).toHaveCount(0);
+  await page.locator('#stop').click(); await expect(page.locator('#stop')).toBeHidden();
+  await expect(page.locator('#roomQ .qhold')).toBeVisible(); await expect(q).toContainText('남겨 둘 말');
+  app.release('hold-held'); await page.waitForTimeout(3000); // 서버는 2초마다 남은 말을 찾아 다시 켠다
+  expect(app.aiCalls().filter(c => c.prompt.includes('남겨 둘 말'))).toEqual([]); await expect(page.locator('#stop')).toBeHidden(); await expect(q).toHaveCount(1);
+  await q.locator('[data-qop="now"]').click();
+  await expect(page.locator('#log .m:not(.me)').last()).toContainText('남겨 둔 말의 답입니다.'); await expect(page.locator('#roomQ')).toBeHidden();
+  expect(app.history(id).filter(e => e.kind === 'ai').length).toBe(1);
+});
+
 test('토론: 모두 찬성하면 합의로 끝나고, 결론 정리를 누르면 작업 폴더에 문서가 생긴다', async ({ page }) => {
   // [ST] README "토론": 제안 → 찬반 → 전원 찬성 = 합의 → 결론 정리(문서 저장). Claude와 Codex 가짜가 번갈아 답한다
   const fence = o => '```json\n' + JSON.stringify(o) + '\n```';

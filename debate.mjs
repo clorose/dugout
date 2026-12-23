@@ -34,7 +34,7 @@ import { isStyle, pickedFiles, roomCommand, parseCommand, cmd } from './lib/engi
 import { proposalLabel } from './lib/room.mjs';
 import {
   ROOT, newRoomId, isRoom, markOwn, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
-  applyControl, drainInbox, nextInbox, listInbox, takeInbox, backInbox, whenOf, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, makeMember, relabel, takeTask, docTarget,
+  applyControl, drainInbox, nextInbox, listInbox, takeInbox, backInbox, whenOf, hasInbox, isHeld, postToInbox, acquireLock, releaseLock, cliOf, makeMember, relabel, takeTask, docTarget,
 } from './lib/room.mjs';
 import { nextOut } from './lib/queue-order.mjs';
 import { tt } from './lib/i18n.mjs';
@@ -407,7 +407,7 @@ function watched(s) { doing.put(s); if (s.done) stepAt = Date.now(); if (progres
 let stepAt = 0, held = false, feeding = false;
 async function feed() {
   const s = live?.s, a = state.asking?.[0]; if (feeding || !s || (!a && !(s.push && s.sessionId))) return;
-  const l = listInbox(dir); if (!l.length) return;
+  const l = isHeld(dir) ? [] : listInbox(dir); if (!l.length) return;
   if (a) return byWords(a, l);
   const now = l.find(x => x.now), out = now ? [now] : nextOut(l);
   if (!now && (held || out.some(x => x.end) || whenOf() !== 'gap' || out[0].text.startsWith('/') || stepAt <= Math.min(...out.map(x => x.at)))) return;

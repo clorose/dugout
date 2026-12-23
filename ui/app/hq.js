@@ -25,7 +25,7 @@ const staleOpen = new Set((() => { try { const a = JSON.parse(localStorage.getIt
 function toggleHqStale(name) { staleOpen.has(name) ? staleOpen.delete(name) : staleOpen.add(name); try { localStorage.setItem('dugout:hqstale', JSON.stringify([...staleOpen].slice(-200))); } catch {} renderDash(); document.querySelector(`[data-hqstale="${CSS.escape(name)}"]`)?.focus({ preventScroll: true }); }
 function splitTalks(r, by) {
   const id = current ?? currentAgent, kind = t => { const x = by.get(t.id); return x ? actGroupOf(x) : t.status === 'working' ? 'working' : 'waiting'; };
-  const rank = t => { const i = ACT_VIEWS.findIndex(v => v[0] === kind(t)); return i < 0 ? 9 : i; }; // 칸 안에서는 서버가 정한 순서(허락 → 질문 → 머지 → 나머지) 그대로다
+  const rank = t => ACT_ORDER.indexOf(kind(t)); // 칸 안에서는 서버가 정한 순서(허락 → 질문 → 머지 → 나머지) 그대로다
   let l = [...r.talks].sort((a, b) => rank(a) - rank(b)); const i = id ? l.findIndex(t => t.id === id) : -1;
   if (HQKEPT?.id !== id) HQKEPT = null;
   if (i >= 0) { if (HQKEPT) l.splice(HQKEPT.i, 0, ...l.splice(i, 1)); else HQKEPT = { id, i }; }
