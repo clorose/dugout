@@ -90,9 +90,9 @@
   .sys { display:flex; align-items:center; gap:12px; margin:10px 20px; font-size:12.5px; color:var(--muted); text-align:center; }
   .sys::before, .sys::after { content:''; flex:1; border-top:1px solid var(--line); }
   .sys span { max-width:75%; }
-  .hookln { margin:8px 20px; font-size:12.5px; color:var(--muted); } .hookln summary { display:flex; align-items:center; gap:12px; cursor:pointer; list-style:none; } .hookln summary::-webkit-details-marker { display:none; }
-  .hookln summary::before, .hookln summary::after { content:''; flex:1; border-top:1px solid var(--line); } .hookln summary span::after { content:' ›'; } .hookln[open] summary span::after { content:' ⌄'; } .hookln summary:hover { color:var(--text); }
-  .hookln p { margin:8px auto 0; max-width:640px; padding:8px 12px; border-radius:8px; background:var(--soft); color:var(--tx-2); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .hookln { display:flex; gap:10px; margin:10px 20px; padding:10px 14px; border:1px solid var(--line-2); border-radius:10px; font-size:13.5px; line-height:1.55; color:var(--amber); } .hookln > div { flex:1; min-width:0; }
+  .hookln svg { flex:none; width:17px; height:17px; margin-top:2px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .hookln b { font-weight:600; }
+  .hookln p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; } .hookln summary { width:max-content; margin-top:4px; cursor:pointer; font-size:12.5px; color:var(--tx-2); } .hookln details p { margin-top:4px; max-height:420px; overflow:auto; }
   .sys.end { font-weight:600; color:var(--tx-2); }
   .sys.reset { color:var(--amber); font-weight:600; }
   .sys.reset::before, .sys.reset::after { border-color:var(--amber-line); }

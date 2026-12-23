@@ -23,7 +23,7 @@ import { briefing, reply, parseReplies, parseTime, dayOf, isDue } from '../lib/b
 import { orcaAgents, fullAnswer, sendToAgent } from '../lib/orca.mjs';
 import { parseCommand, projectCommand, roomCommand, prepareRoom, openRoom, sendToRoom, hasSeats, seatsOf, saveSeats, makeDraft, reviseDraft, draftText, draftRole, isStyle, cmd } from '../lib/engine.mjs';
 import { SLASH, slashText } from './commands.mjs';
-import { tt } from '../lib/i18n.mjs';
+import { SUPPORTED_LOCALES, t, tt } from '../lib/i18n.mjs';
 
 const AVATARS = join(ROOT, '.discord', 'avatars.json'); // 웹훅 ID → 올린 아바타 그림의 해시
 const HOME_DIR = join(ROOT, '.discord'); // config.json(토큰), room.lock(봇은 하나만)
@@ -106,13 +106,13 @@ for (const id of readdirSync(ROOT)) {
 const hooks = new Map(); // 채널 ID → Promise<웹훅 목록>
 async function hookFor(channel, cli) {
   if (!hooks.has(channel)) hooks.set(channel, await rest('GET', `/channels/${channel}/webhooks`));
-  const list = hooks.get(channel), name = cli === 'chair' ? '의장' : adapters[cli]?.label ?? cli; // 웹훅을 찾는 이름이라 언어가 바뀌어도 그대로 둔다. 보이는 이름은 보낼 때 username으로 준다
-  let h = list.find(h => h.application_id === app.id && h.token && h.name === name);
+  const list = hooks.get(channel), names = cli === 'chair' ? [tt('common.chair'), ...SUPPORTED_LOCALES.map(l => t(l.code, 'common.chair'))] : [adapters[cli]?.label ?? cli]; // 언어를 바꾸기 전에 만든 의장 웹훅도 찾아 쓴다. 보이는 이름은 보낼 때 username으로 준다
+  let h = list.find(h => h.application_id === app.id && h.token && names.includes(h.name));
   // ~/.dugout/.discord/avatars/<cli>.png가 있으면 그걸 쓴다 (내가 고른 그림). 없으면 저장소의 공식 로고
   const local = join(HOME_DIR, 'avatars', `${cli}.png`);
   const png = existsSync(local) ? local : new URL(`./avatars/${cli}.png`, import.meta.url);
   const img = existsSync(png) ? readFileSync(png) : null, avatar = img && `data:image/png;base64,${img.toString('base64')}`;
-  if (!h) list.push(h = await rest('POST', `/channels/${channel}/webhooks`, { name, avatar }));
+  if (!h) list.push(h = await rest('POST', `/channels/${channel}/webhooks`, { name: names[0], avatar }));
   // 아바타 그림이 바뀌었으면 이미 있는 웹훅에도 반영한다 (웹훅마다 마지막으로 올린 그림의 해시를 기억한다)
   const sha = img && createHash('sha1').update(img).digest('hex'), seen = readJson(AVATARS) ?? {};
   if (sha && seen[h.id] !== sha) {

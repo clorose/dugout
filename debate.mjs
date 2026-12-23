@@ -38,6 +38,7 @@ import {
 } from './lib/room.mjs';
 import { nextOut } from './lib/queue-order.mjs';
 import { tt } from './lib/i18n.mjs';
+import { prompt } from './lib/prompts.mjs';
 import { permOf } from './lib/perm.mjs';
 import { withEffort } from './lib/effort.mjs';
 import { ensureRunner } from './lib/runner.mjs';
@@ -123,17 +124,8 @@ ${lang === 'compact' ? (state.chair ? COMPACT_RULES.split('\n- 단,')[0] : COMPA
 }
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
-  return `당신은 "${me.label}"입니다. 사용자와 1:1로 대화하며 작업 폴더(${state.cwd})에서 일합니다.
-사용자는 웹 메신저로 대화하고 있어서 당신의 터미널 출력은 볼 수 없습니다. 답장만 보입니다.
-
-규칙:
-${me.perm === 'read' ? '- 지금 권한은 "읽기만"입니다. 파일을 고치거나 명령으로 바꾸지 말고, 읽고 답만 하세요. 고쳐야 할 것이 있으면 무엇을 어떻게 고칠지 말하세요. [알림]으로 권한이 바뀌면 그때부터 고칩니다.' : '- 사용자의 요청대로 파일을 읽고 고치세요. 요청이 모호하거나 되돌리기 어려운 변경이면 먼저 물어보세요.'}
-- 파일을 고쳤으면 답장 끝에 고친 파일 경로와 무엇을 바꿨는지 짧게 정리하세요.
-- 할 수 없는 일(권한이 없는 명령 등)은 했다고 하지 말고 할 수 없다고 말하세요.
-- 사용자 메시지가 쓰인 언어로 답하세요.${state.worktree ? `
-
-이 폴더는 이 작업만을 위한 git 워크트리입니다 (브랜치 ${state.worktree.branch}). 원래 폴더(${state.worktree.repo})는 건드리지 마세요.
-- 커밋하지 마세요. 사용자가 \`!머지\`를 쓰면 바뀐 파일을 한 번에 커밋해 원래 폴더의 브랜치에 합치고, \`!버리기\`를 쓰면 버립니다.` : ''}`;
+  const wt = state.worktree, read = me.perm === 'read';
+  return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt?.branch, repo: wt?.repo });
 }
 
 // 압축 모드: 토론 본문은 사람이 아니라 다른 AI가 읽으므로 문장 대신 메모로 쓰게 해서 출력 토큰을 줄인다
@@ -447,11 +439,11 @@ function selfTurn(me, on) {
   else { if (progress) state.turn--; takeSteps(); state.status = 'idle'; state.speaking = null; }
   lastActive = Date.now(); save();
 }
-// Stop Hook이 답을 돌려보냈다: 거기까지의 답을 답으로 남기고(마지막 말만 답으로 치면 가려진다), 이유는 접어서 붙인다
+// Stop Hook이 답을 돌려보냈다: 거기까지의 답을 답으로 남기고(마지막 말만 답으로 치면 가려진다), Hook이 보낸 글을 붙인다
 function hooked(me, why) {
   const text = doing.list().findLast(x => x.text)?.text.trim();
   if (text) spoke(me, { text });
-  add({ kind: 'system', event: 'hook', text: tt('sys.hook'), why });
+  add({ kind: 'system', event: 'hook', text: 'Stop hook feedback', why });
 }
 // 허락 요청: 방 기록에 남기고 state.asking에 둔다. 사용자가 답하면 control의 answer로 온다
 const TOOL_WORD = { Bash: 'ask.run', Edit: 'ask.edit', Write: 'ask.edit', NotebookEdit: 'ask.edit', WebFetch: 'ask.web', WebSearch: 'ask.web', Permission: 'ask.more' };

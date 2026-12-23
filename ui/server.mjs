@@ -43,7 +43,7 @@ import { hasPty, startPtySession } from '../lib/pty.mjs';
 import { watchPeer } from '../lib/peer-server.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
-import { setTag, setTagName, loadTags } from '../lib/tags.mjs';
+import { setTag, setTagName, setTimes, timesOf, loadTags } from '../lib/tags.mjs';
 import { setTitle, loadTitles } from '../lib/titles.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
@@ -246,7 +246,7 @@ async function handle(req, res) {
     const rooms = withoutRemoved(indexedRooms(), off), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
-    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
+    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, times: timesOf(), jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
   if (req.method === 'POST' && p === '/api/upload') {
@@ -278,6 +278,11 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/projects/remove') {
     const b = await readBody(req);
     try { return json(res, 200, removeProject(b?.name, b?.on !== false)); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // 목록을 나누는 시간. { read?: 분, stale?: 시간, auto?: 일 } (0 = 하지 않음)
+  if (req.method === 'POST' && p === '/api/times') {
+    const b = await readBody(req);
+    try { return json(res, 200, setTimes(b)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 태그 이름 바꾸기. { color, name } (빈 이름 = 색 이름으로 되돌리기)
   if (req.method === 'POST' && p === '/api/tag-name') {

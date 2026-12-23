@@ -64,7 +64,7 @@ const TAG_COLOR = Object.fromEntries(TAGS);
 const tagWord = c => (c !== 'gray' && DASHDATA?.tagNames?.[c]) || tr(`tag.${c}`) || TAG_COLOR[c];
 const TAG_WORD = new Proxy({}, { get: (_, c) => tagWord(c) });
 const tagDot = x => x.tag ? `<span class="tg ${x.tag}" role="img" aria-label="${esc(tr('nav.tagSuffix', { name: TAG_WORD[x.tag] }))}" title="${esc(x.tag === 'gray' ? tr('tag.grayTitle') : TAG_WORD[x.tag])}"></span>`
-  : x.archived === 'auto' ? `<span class="tg auto" role="img" aria-label="${esc(tr('nav.kept'))}" title="${esc(tr('tag.autoTitle'))}"></span>` : '';
+  : x.archived === 'auto' ? `<span class="tg auto" role="img" aria-label="${esc(tr('nav.kept'))}" title="${esc(tr('tag.autoTitle', { n: TIMES().auto }))}"></span>` : '';
 const membersWord = r => (r.members ?? []).map(m => m.label).join(' · ');
 
 // 줄의 둘째 칸: 폴더 그림과 프로젝트 이름, 그다음 어디서 하는 대화인지(그 앱의 아이콘). Orca 아이콘은 공식 그림 그대로다 (discord/avatars/SOURCES.md)
@@ -78,8 +78,8 @@ const WH = {
 };
 const whItem = (icon, text, cls = '') => `<span class="w ${cls}">${icon}${text ? `<span>${esc(text)}</span>` : ''}</span>`;
 const bgItem = x => x.status !== 'working' && (x.shell || x.state === 'shell') ? whItem('<i class="spin"></i>', tr('bg.running'), 'bg') : ''; // 답은 끝났지만 뒤에서 명령이 돈다
-// 브랜치는 기본 브랜치나 프로젝트 이름과 같으면 적지 않는다 (늘 같은 말이라 자리만 차지한다). 폴더 위치는 마우스를 올리면 나온다
-const brOf = x => x.branch && !['main', 'master', x.projectName].includes(x.branch) ? x.branch : '';
+// 브랜치는 그 저장소의 기본 브랜치(lib/branch.mjs)나 프로젝트 이름과 같으면 적지 않는다 (늘 같은 말이라 자리만 차지한다). 폴더 위치는 마우스를 올리면 나온다
+const brOf = x => x.branch && !x.branchMain && x.branch !== x.projectName ? x.branch : '';
 const brItem = x => brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
 const placeOf = x => [x.at ?? x.project, x.branch].filter(Boolean).join(' · ');
 const whLine = (x, ...items) => `<div class="wh"${placeOf(x) ? ` title="${esc(placeOf(x))}"` : ''}>${x.projectName && !inProject() && !inActive() && !inHq() ? whItem(WH.folder, x.projectName, 'pjn') : ''}${items.join('')}</div>`;
@@ -131,10 +131,10 @@ const timeOf = x => x.source ? BUSY_AT[x.id] ?? x.reply?.ts ?? x.since : x.mtime
 const byTime = l => l.sort((a, b) => (timeOf(b) ?? 0) - (timeOf(a) ?? 0));
 const activeOf = d => byTime([...d.merge, ...d.waiting, ...d.working, ...(d.sessions ?? []).filter(x => x.status === 'working' || (x.wait && !x.archived))]);
 // 진행 중은 새 답 → 대기 중 → 일하는 중 순서로 나누고, 위의 단추로 하나만 볼 수 있다. 일하는 중은 지금 손댈 것이 없어서 아래에 둔다
-//   읽은 답은 READ_M분 동안 새 답에 남는다 (읽자마자 줄이 옮겨 가면 놓친다). 대기 중에서 STALE_H시간 넘게 답장하지 않은 것은 맨 아래에 따로 접어 둔다
-const READ_M = 5, STALE_H = 6, ACT_VIEWS = [['all', 'common.all'], ['new', 'wait.new'], ['waiting', 'wait.rest'], ['working', 'status.working']];
+//   읽은 답은 정한 시간 동안 새 답에 남는다 (읽자마자 줄이 옮겨 가면 놓친다). 대기 중에서 정한 시간 넘게 답장하지 않은 것은 맨 아래에 따로 접어 둔다. 시간은 설정에서 바꾼다 (기본값은 lib/tags.mjs의 TIMES)
+const TIMES = () => DASHDATA?.times ?? {}, ACT_VIEWS = [['all', 'common.all'], ['new', 'wait.new'], ['waiting', 'wait.rest'], ['working', 'status.working']];
 let ACT = 'all';
-const actGroupOf = (x, now = Date.now()) => isNew(x) ? 'new' : x.status === 'working' ? 'working' : now - (x.readAt ?? 0) < READ_M * 60_000 ? 'new' : now - (timeOf(x) ?? 0) > STALE_H * 3600_000 ? 'stale' : 'waiting';
+const actGroupOf = (x, now = Date.now()) => isNew(x) ? 'new' : x.status === 'working' ? 'working' : now - (x.readAt ?? 0) < TIMES().read * 60_000 ? 'new' : TIMES().stale && now - (timeOf(x) ?? 0) > TIMES().stale * 3600_000 ? 'stale' : 'waiting';
 function activeView(l) {
   const g = { new: [], waiting: [], working: [], stale: [] };
   for (const x of l) { const k = actGroupOf(x); if (ACT === 'all' || k === ACT || (k === 'stale' && ACT === 'waiting')) g[k].push(x); }

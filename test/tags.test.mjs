@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-tags-'));
 process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root'); mkdirSync(join(tmp, 'root', '.index'), { recursive: true });
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열린 세션을 읽지 않게
-const { setTag, setTagName, loadTags, markArchive, markSessions, sessionWait, AUTO_DAYS, COLORS, ARCHIVE, TAG_NAME_MAX } = await import('../lib/tags.mjs');
+const { setTag, setTagName, loadTags, markArchive, markSessions, sessionWait, setTimes, timesOf, TIMES, COLORS, ARCHIVE, TAG_NAME_MAX } = await import('../lib/tags.mjs');
 const { createRoom, appendHistory, markSeen, ROOT } = await import('../lib/room.mjs');
 const { roomInfo, dashboard } = await import('../lib/dashboard.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -25,7 +25,7 @@ test('색 점은 일곱 개고 회색이 보관이며 2일 뒤에 저절로 보�
   // [L1·EP] README: 색 점 일곱 개(빨강·주황·노랑·초록·파랑·보라 + 회색), 회색은 보관, 입력 대기로 2일
   assert.deepEqual(COLORS, ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'gray']);
   assert.equal(ARCHIVE, 'gray');
-  assert.equal(AUTO_DAYS, 2);
+  assert.deepEqual(TIMES, { read: 5, stale: 6, auto: 2 });
   assert.equal(TAG_NAME_MAX, 20);
 });
 
@@ -42,7 +42,7 @@ for (const [name, ago, want] of [
 
 test('AI가 새로 답하면 저절로 보관된 것이 풀린다', () => {
   // [ST] 보관(auto) → 새 답(마지막 답 시각이 바뀜) → 입력 대기
-  assert.equal(waiting('a', (AUTO_DAYS + 0.1) * DAY), 'auto');
+  assert.equal(waiting('a', (TIMES.auto + 0.1) * DAY), 'auto');
   assert.equal(waiting('a', 60_000), null, '새 답이 오면 시각이 바뀌어 풀린다');
 });
 test('입력 대기가 아니면 오래돼도 저절로 보관하지 않는다', () => {
@@ -152,9 +152,9 @@ test('회색을 다른 색으로 바꿔 보관을 풀어도 그때부터 2일을
 });
 test('태그 파일이 없거나 깨져 있어도 빈 태그로 읽는다', () => {
   // [L2·EP·invalid] [Assumption] 화면이 태그 파일 때문에 멈추지 않는다
-  assert.deepEqual(loadTags(), { tags: {}, kept: {}, names: {} });
+  assert.deepEqual(loadTags(), { tags: {}, kept: {}, names: {}, times: {} });
   writeFileSync(FILE, '{"tags": {"a": "bl');
-  assert.deepEqual(loadTags(), { tags: {}, kept: {}, names: {} });
+  assert.deepEqual(loadTags(), { tags: {}, kept: {}, names: {}, times: {} });
 });
 
 // ---------- 태그 이름 ----------
@@ -286,4 +286,12 @@ test('안 읽은 답은 1년이 지나도 저절로 보관하지 않고, 읽으�
   assert.equal(mark({ unseen: false, readAt: now - 864e5 }), null);
   assert.equal(mark({ unseen: false, readAt: now - 2 * 864e5 - 1 }), 'auto');
   assert.equal(markArchive({ id: 'g', unseen: true }, { wait: true, at: now }, { tags: { g: 'gray' }, kept: {} }, now).archived, 'tag', '직접 보관한 것은 그대로다');
+});
+
+test('목록을 나누는 시간을 바꾸면 자동 보관도 그 날짜를 따르고, 0이면 보관하지 않는다', () => {
+  assert.deepEqual(timesOf(none()), TIMES);
+  assert.equal(waiting('a', 5 * DAY, { ...none(), times: { auto: 7 } }), null); assert.equal(waiting('a', 8 * DAY, { ...none(), times: { auto: 7 } }), 'auto');
+  assert.equal(waiting('a', 900 * DAY, { ...none(), times: { auto: 0 } }), null);
+  assert.deepEqual(setTimes({ auto: 7 }), { read: 5, stale: 6, auto: 7 }); assert.deepEqual(setTimes({ read: 0 }), { read: 0, stale: 6, auto: 7 }); assert.deepEqual(timesOf(), { read: 0, stale: 6, auto: 7 });
+  for (const bad of [null, {}, { x: 1 }, { auto: -1 }, { auto: 1.5 }, { auto: '3' }, { stale: 1e9 }]) assert.throws(() => setTimes(bad));
 });

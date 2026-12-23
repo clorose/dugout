@@ -33,15 +33,15 @@ const PEM = '-----BEGIN OPENSSH ' + 'PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\
 
 // [L1·EP] 키 종류마다 따로 본다: 키는 사라지고 앞뒤 글은 남는다
 test('널리 쓰는 키 모양은 가리고 앞뒤 글은 그대로 둔다', async t => {
-  for (const [name, key] of Object.entries(SECRETS)) await t.test(name, () => assert.equal(redact(`키는 ${key} 야`), '키는 [가림] 야'));
+  for (const [name, key] of Object.entries(SECRETS)) await t.test(name, () => assert.equal(redact(`키는 ${key} 야`), '키는 [•••] 야'));
 });
 
 // [L1·EP] 여러 줄짜리 개인키: 전체를 가린다. 붙여넣다 잘려 끝 줄이 없어도 가린다
 test('개인키 블록은 통째로 가리고, 끝이 잘려 있어도 가린다', () => {
   const whole = redact(`배포 키야\n${PEM}\n이걸로 접속해`);
-  assert.equal(whole, '배포 키야\n[가림]\n이걸로 접속해');
+  assert.equal(whole, '배포 키야\n[•••]\n이걸로 접속해');
   const cut = redact(`배포 키야\n${PEM.split('\n').slice(0, 2).join('\n')}`);
-  assert.ok(!cut.includes('b3BlbnNzaC1rZXktdjEAAAAA') && cut.includes('[가림]'), cut);
+  assert.ok(!cut.includes('b3BlbnNzaC1rZXktdjEAAAAA') && cut.includes('[•••]'), cut);
 });
 
 // [L1·EP] 이름표가 붙은 비밀번호·토큰, 주소 속 비밀번호. 이름표와 주소의 나머지는 남는다
@@ -58,7 +58,7 @@ test('이름표가 붙은 비밀 값과 주소 속 비밀번호만 가린다', a
   ];
   for (const [text, secret, kept] of cases) await t.test(text, () => {
     const out = redact(text);
-    assert.ok(!out.includes(secret), out); assert.ok(out.includes('[가림]'), out); assert.ok(out.includes(kept), out);
+    assert.ok(!out.includes(secret), out); assert.ok(out.includes('[•••]'), out); assert.ok(out.includes(kept), out);
   });
 });
 
@@ -93,7 +93,7 @@ test('키가 든 말과 답을 저장하면 DB 파일에 키가 없다', { skip 
   assert.equal(await syncArchive(), 3);
   const db = raw();
   for (const s of [KEY, PW, 'b3BlbnNzaC1rZXktdjEAAAAA']) assert.ok(!db.includes(s), s);
-  assert.deepEqual((await archivedTurns('deploy')).items.map(t => t.text), ['배포 준비하자', '토큰은 [가림] 이고 DB_PASSWORD=[가림] 야', '알겠습니다. [가림] 로 푸시할게요.\n[가림]']);
+  assert.deepEqual((await archivedTurns('deploy')).items.map(t => t.text), ['배포 준비하자', '토큰은 [•••] 이고 DB_PASSWORD=[•••] 야', '알겠습니다. [•••] 로 푸시할게요.\n[•••]']);
 });
 
 // [L3·Neg] 첫마디는 대화 제목으로도 쓰인다. 제목에도 키가 남으면 안 된다
@@ -102,7 +102,7 @@ test('첫마디에 키가 있으면 대화 제목에서도 가린다', { skip },
   writeFileSync(join(dir, 'first.jsonl'), line('user', `${KEY} 이 토큰으로 릴리스 올려줘`) + line('assistant', '올렸습니다'));
   await syncArchive();
   const s = (await listArchive()).sessions.find(x => x.id === 'first');
-  assert.equal(s.title, '[가림] 이 토큰으로 릴리스 올려줘');
+  assert.equal(s.title, '[•••] 이 토큰으로 릴리스 올려줘');
   assert.ok(!raw().includes(KEY));
 });
 
@@ -112,7 +112,7 @@ test('대화에 붙은 이름(AI가 지은 것, 사용자가 붙인 것)에 든 
     await fresh();
     writeFileSync(join(dir, 'named.jsonl'), line('user', '배포 설정하자') + JSON.stringify(entry) + '\n' + line('assistant', '설정했습니다'));
     await syncArchive();
-    assert.equal((await listArchive()).sessions.find(x => x.id === 'named').title, '배포 토큰 [가림] 설정');
+    assert.equal((await listArchive()).sessions.find(x => x.id === 'named').title, '배포 토큰 [•••] 설정');
     assert.ok(!raw().includes(KEY));
   });
 });

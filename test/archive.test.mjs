@@ -248,8 +248,8 @@ test('닿지 않는 포스트그레 주소로는 켜지지 않고, 오류 글에
 // [L1·EP][L3·Neg]
 test('열쇠처럼 생긴 글자는 가리고, 보통 글은 그대로 둔다. 지운 워크트리도 레포 이름으로 묶는다', () => {
   const fake = ['sk-' + 'a1B2'.repeat(8), 'ghp_' + 'x9'.repeat(18), 'AKIA' + 'Q'.repeat(16)];
-  for (const k of fake) assert.equal(redact(`키는 ${k} 야`), '키는 [가림] 야');
-  assert.equal(redact('DB_PASSWORD=hunter2222 끝'), 'DB_PASSWORD=[가림] 끝'); assert.equal(redact('postgres://me:pass1234@localhost/db'), 'postgres://me:[가림]@localhost/db');
+  for (const k of fake) assert.equal(redact(`키는 ${k} 야`), '키는 [•••] 야');
+  assert.equal(redact('DB_PASSWORD=hunter2222 끝'), 'DB_PASSWORD=[•••] 끝'); assert.equal(redact('postgres://me:pass1234@localhost/db'), 'postgres://me:[•••]@localhost/db');
   for (const s of ['토큰 많이 먹는 거 아니지?', 'token을 아끼자', 'sk-는 접두사야', 'https://github.com/a/b']) assert.equal(redact(s), s);
   assert.equal(projectOf('/Users/x/orca/workspaces/dugout/gone-tree'), 'dugout'); assert.equal(projectOf('/tmp/no/app'), 'app');
 });

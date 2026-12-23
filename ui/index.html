@@ -241,6 +241,10 @@
           </select></div>
         <div class="set-row"><b id="lbTheme" data-i18n="theme.label">테마</b><div class="theme" id="themeSeg" role="group" aria-labelledby="lbTheme"><button type="button" data-theme="system" data-i18n="theme.system">시스템</button><button type="button" data-theme="light" data-i18n="theme.light">라이트</button><button type="button" data-theme="dark" data-i18n="theme.dark">다크</button></div></div>
         <div class="set-row"><b id="lbSend" data-i18n="set.afterSend">말을 보낸 뒤</b><div class="theme two" id="sendSeg" role="group" aria-labelledby="lbSend"><button type="button" data-down="1" data-i18n="set.sendDown">최신 대화로 내리기</button><button type="button" data-down="0" data-i18n="set.sendStay">보던 곳에 있기</button></div></div>
+        <div class="set-row"><b id="lbT-read" data-i18n="set.timeRead">읽은 답을 새 답에 두는 시간</b><select id="timeRead" class="set-sel" data-time="read" aria-labelledby="lbT-read"></select></div>
+        <div class="set-row"><b id="lbT-stale" data-i18n="set.timeStale">한참 멈춘 대화로 접기</b><select id="timeStale" class="set-sel" data-time="stale" aria-labelledby="lbT-stale"></select></div>
+        <div class="set-row"><b id="lbT-auto" data-i18n="set.timeAuto">답 없는 대화 자동 보관</b><select id="timeAuto" class="set-sel" data-time="auto" aria-labelledby="lbT-auto"></select></div>
+        <p class="err-text" id="timeErr" role="alert"></p>
       </div>
       <div id="setPane-orca" role="tabpanel" aria-labelledby="setTab-orca" hidden>
         <label class="ck"><input type="checkbox" id="orcaLink"><span><b data-i18n="set.orcaTitle">Orca 채팅을 duggle에서 조종합니다</b><span data-i18n="orca.what">이 컴퓨터에 저장된 Orca의 접속 정보를 읽어, 켜져 있는 Orca에 모델·권한 바꾸기와 중단을 요청합니다. 다른 곳에는 보내지 않고 따로 저장하지도 않습니다.</span></span></label>

@@ -60,7 +60,7 @@ $('#langSel')?.addEventListener('change', async e => {
     const r = await api('/api/i18n', { json: { locale: pref } }).then(x => x.json());
     if (r && r.messages) { I18N.locale = r.locale; I18N.pref = r.pref; I18N.messages = r.messages; I18N.fallback = r.fallback || r.messages; }
   } catch {}
-  applyI18n();
+  applyI18n(); drawTimes();
 });
 // 참가자 ID(claude, claude-2…)와 CLI 이름(claude)은 다르다. 색은 CLI 이름으로 고른다
 const memberOf = id => curState?.members.find(m => m.id === id);
@@ -206,6 +206,10 @@ function msg({ id, label, role, model, ts, html, vote, cont, me, title, before =
         ${before}<div class="text">${html}</div>${chip(vote)}${acts}</div></div>`;
 }
 
-// Stop Hook이 답을 돌려보낸 자리. 누르면 이유가 나온다 (채널과 열린 세션이 같이 쓴다)
-const hookHtml = (why, k, open) => `<details class="hookln" data-patch="${esc(k)}"${open ? ' open' : ''}><summary><span>${esc(tr('sys.hook'))}</span></summary><p>${esc(why)}</p></details>`;
+// Stop Hook이 답을 돌려보낸 자리. Hook이 보낸 글을 그대로 보여 준다: 어떤 Hook인지 모르므로 뜻을 풀어 쓰지 않는다. 긴 것만 앞부분을 보이고 접는다 (채널과 열린 세션이 같이 쓴다)
+const HOOK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.2"/></svg>';
+function hookHtml(why, k, open) {
+  const t = String(why ?? ''), lines = t.split('\n'), head = lines.slice(0, 8).join('\n').slice(0, 600), rest = t.slice(head.length);
+  return `<div class="hookln">${HOOK_SVG}<div><p><b>Stop hook feedback:</b> ${esc(head)}</p>${rest ? `<details data-patch="${esc(k)}"${open ? ' open' : ''}><summary>${esc(tr('common.showMore'))}</summary><p>${esc(rest.replace(/^\n/, ''))}</p></details>` : ''}</div></div>`;
+}
 const sys = (text, cls = '') => `<div class="sys ${cls}"><span>${esc(text)}</span></div>`;

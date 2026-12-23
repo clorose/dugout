@@ -131,6 +131,15 @@ test('진행 중: 새 답 → 대기 중 → 일하는 중으로 나뉘고, 읽�
   await expect(stale).toHaveAttribute('aria-expanded', 'true');
 });
 
+test('목록을 나누는 시간을 설정에서 바꾸면 바로 적용되고 새로 고쳐도 남는다', async ({ page }) => {
+  app.seedRoom('room-4h', { title: '네 시간 둔 답', cwd: app.proj('delta-docs'), history: talk('끝냈습니다.', 4 * 3600_000), seen: ago(3.5 * 3600_000) });
+  await gotoApp(page, app); await page.locator('#filters [data-f="active"]').click(); await expect(row(page, 'room-4h')).toBeVisible();
+  const pick = async (k, v) => { await page.locator('#setBtn').click(); await page.locator('#setTab-look').click(); await page.locator(`[data-time="${k}"]`).selectOption(v); };
+  await pick('stale', '3'); await page.keyboard.press('Escape'); await expect(row(page, 'room-4h')).toHaveCount(0);
+  await page.reload(); await page.locator('#filters [data-f="active"]').click(); await expect(page.locator('#dashList [data-stale]')).toBeVisible(); await expect(row(page, 'room-4h')).toHaveCount(0);
+  await pick('stale', '6'); await expect(page.locator('#timeErr')).toBeEmpty(); await page.keyboard.press('Escape'); await expect(row(page, 'room-4h')).toBeVisible();
+});
+
 test('우클릭 태그: 색 태그를 붙이면 왼쪽 태그 목록에 모이고, 이름을 바꿀 수 있고, 다시 누르면 떨어진다', async ({ page }) => {
   // [ST] README "태그": 붙이기 → 태그 목록 → 이름 바꾸기 → 떼기. [L2·BV] 이름은 20자까지
   await gotoApp(page, app);
