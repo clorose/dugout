@@ -158,21 +158,20 @@ T('Orca가 일하는 중이라 한 터미널도 그 칸의 Claude가 백그라�
   assert.deepEqual([list[0].status, list[0].state, list[0].shell, list[0].since, list[0].reply], ['idle', 'done', true, 5000, { label: 'Claude', text: '서버를 켰습니다' }]);
 });
 
-// [ST] README: duggle이 처음 본 세션은 본 것으로 치고, 그 뒤에 끝난 답만 안 본 답이다. 본 시각은 sessions-seen.json, 닫힌 세션은 지운다
-T('열린 세션에 안 본 답을 표시하고, 본 시각 파일에는 지금 열린 세션만 남긴다', async () => {
+// [ST] README: duggle이 처음 본 세션은 본 것으로 치고, 그 뒤에 끝난 답만 안 본 답이다. 본 시각은 sessions-seen.json. 닫힌 세션도 남긴다 (Orca를 껐다 켜면 안 읽은 답이 읽은 것이 된다)
+T('열린 세션에 안 본 답을 표시하고, 닫힌 세션의 본 시각도 남긴다', async () => {
   const blog = dir('blog'), seenFile = join(ROOT, 'sessions-seen.json');
   reset({ agents: [chat('o-seen', dir('wizord'))] });
-  ccSession('s-seen', blog);
-  const before = Date.now();
+  ccSession('s-seen', blog, { statusUpdatedAt: 5000 });
   assert.deepEqual((await liveSessions()).map(x => [x.id, x.unseen]).sort(), [['cc:s-seen', false], ['o-seen', false]]);
   const seen = JSON.parse(readFileSync(seenFile, 'utf8'));
   assert.deepEqual(Object.keys(seen).sort(), ['cc:s-seen', 'o-seen']);
-  assert.ok(seen['cc:s-seen'] >= before && seen['cc:s-seen'] <= Date.now());
+  assert.equal(seen['cc:s-seen'], 5000, '처음 본 세션의 지난 답은 그 답이 온 때 읽은 것으로 친다');
   // Orca 채팅은 닫히고, Claude는 그 뒤에 일을 마쳤다
   writeFileSync(SCENARIO, JSON.stringify({}));
   ccSession('s-seen', blog, { statusUpdatedAt: Date.now() + 60_000 });
   assert.deepEqual((await liveSessions()).map(x => [x.id, x.unseen]), [['cc:s-seen', true]]);
-  assert.deepEqual(JSON.parse(readFileSync(seenFile, 'utf8')), { 'cc:s-seen': seen['cc:s-seen'] }, '닫힌 세션은 지우고, 본 시각은 그대로 둔다');
+  assert.deepEqual(JSON.parse(readFileSync(seenFile, 'utf8')), seen, '닫힌 세션의 것도 본 시각을 그대로 둔다');
 });
 
 // ---------- sessionDetail · sessionHistory · stepOf ----------
