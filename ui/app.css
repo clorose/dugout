@@ -637,7 +637,7 @@
   .pill-st.working { background:var(--amber-bg); color:var(--amber); }
   .pill-st.waiting { background:var(--hover); color:var(--tx-2); } .unseen .pill-st.waiting { background:var(--red-bg); color:var(--red); }
   #uiNew { position:fixed; z-index:30; left:50%; bottom:16px; transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:8px 8px 8px 14px; border-radius:10px; background:var(--raise); font-size:13px; box-shadow:0 12px 32px var(--shadow), 0 0 0 1px var(--line-2); }
-  .upimg { display:inline-block; margin:4px 4px 0 0; line-height:0; } .upimg img { max-width:min(240px, 100%); max-height:180px; border-radius:8px; box-shadow:0 0 0 1px var(--line-2); object-fit:cover; }
+  .upimg { display:inline-block; margin:4px 4px 0 0; line-height:0; } .upimg img { height:180px; max-width:min(240px, 100%); max-height:180px; border-radius:8px; box-shadow:0 0 0 1px var(--line-2); object-fit:cover; }
   .pill-st.kept { background:var(--hover); color:var(--muted); }
   .pill-st svg { width:11px; height:11px; margin-right:3px; flex:none; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
   .dr .acts { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:9px; }
@@ -760,7 +760,7 @@
   #agentBody .lbl { font-size:12px; color:var(--muted); margin-bottom:8px; }
   #agentBody .text { max-width:760px; color:var(--text); line-height:1.6; }
   #agentBody .text h4 { margin:16px 0 6px; }
-  #agentBody { overflow-anchor:none; } #agentScreen .lbl { margin-top:22px; } #turns:empty + #agentScreen .lbl { margin-top:0; }
+  #log, #agentBody { overflow-anchor:none; } #agentScreen .lbl { margin-top:22px; } #turns:empty + #agentScreen .lbl { margin-top:0; }
   #turns { max-width:760px; } #turns .turn { margin-top:8px; overflow-wrap:anywhere; } #turns .turn.cont { margin-top:0; } #turns .lbl { margin-bottom:4px; }
   /* 하나와 하는 채팅: 내 말은 오른쪽 말풍선, AI의 답은 왼쪽에 넓게 (코드와 표가 많다) */
   #turns .mine { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:0 4px; } #turns .mine .lbl { order:-1; flex:0 0 100%; text-align:right; }

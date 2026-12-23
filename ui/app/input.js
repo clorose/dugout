@@ -370,12 +370,25 @@ document.addEventListener('mousedown', e => { if (ctxMenu && !ctxMenu.contains(e
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(true); });
 const syncEnd = (box, btn) => { if (box && btn) btn.hidden = box.scrollHeight - box.scrollTop - box.clientHeight < 240; };
 $('#log').onscroll = () => { const l = $('#log'); autoscroll = l.scrollHeight - l.scrollTop - l.clientHeight < 60; syncEnd(l, $('#logEnd')); };
-let agentTop = 0;
+let agentTop = 0, agentAtEnd = true;
 $('#agentBody').addEventListener('scroll', () => {
   const l = $('#agentBody'), near = l.scrollHeight - l.scrollTop - l.clientHeight < 40;
   if (agentPin && (agentPin.down ? !near && l.scrollTop < agentTop : near)) agentPin = null; // 위로 올렸거나, 맨 아래로 내렸다
-  agentTop = l.scrollTop; syncEnd(l, $('#agentEnd'));
+  agentTop = l.scrollTop; agentAtEnd = near; syncEnd(l, $('#agentEnd'));
 }, { passive: true });
+// 맨 아래를 보고 있으면 그림이 늦게 뜨거나 입력칸이 커져도 맨 아래에 있는다. 위쪽을 읽고 있으면 그 줄이 그대로 있는다
+const agentLow = () => agentPin && agentPin.id === currentAgent ? agentPin.down : agentAtEnd;
+function stickEnd(box, low) {
+  const down = () => { if (low()) box.scrollTop = box.scrollHeight; };
+  box.addEventListener('load', e => {
+    const i = e.target; if (!i.dataset?.up || !i.naturalWidth) return;
+    const was = i.offsetHeight, above = i.getBoundingClientRect().top < box.getBoundingClientRect().top;
+    i.style.cssText = IMG_SIZE[i.dataset.up] = imgSize(i.naturalWidth, i.naturalHeight);
+    if (low()) down(); else if (above) box.scrollTop += i.offsetHeight - was;
+  }, true); // load는 위로 올라오지 않아서 내려가는 길에 잡는다
+  new ResizeObserver(down).observe(box);
+}
+stickEnd($('#log'), () => autoscroll); stickEnd($('#agentBody'), agentLow);
 $('#logEnd').onclick = () => { autoscroll = true; $('#log').scrollTo({ top: $('#log').scrollHeight, behavior: 'smooth' }); };
 $('#agentEnd').onclick = () => $('#agentBody').scrollTo({ top: $('#agentBody').scrollHeight, behavior: 'smooth' });
 $('#roomTok').onclick = () => $('#people').classList.toggle('open');

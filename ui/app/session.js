@@ -78,7 +78,7 @@ async function loadAgent(id, quiet) {
   syncAgentPerm(r);
   drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent); drawWatches($('#agentW'), r.watches);
   if (!quiet) agentPin = null;
-  const atEnd = !quiet || (agentPin?.id === id ? agentPin.down : body.scrollHeight - body.scrollTop - body.clientHeight < 40), keep = body.scrollTop;
+  const atEnd = !quiet || agentLow(), keep = body.scrollTop;
   if (!quiet || !$('#turns')) { HIST = null; body.innerHTML = '<div id="turns"></div><div id="agentScreen"></div>'; }
   if (r.turns) {
     const t = r.turns, old = HIST?.id === id && HIST.key === t.key && t.key ? HIST : null, first = t.items[0]?.at;
@@ -96,7 +96,7 @@ async function loadAgent(id, quiet) {
     $('#agentScreen').innerHTML = `<div class="lbl">${esc(tr('agent.screen'))}${r.turns ? '' : ` · ${esc(who)}`}</div><pre class="screen">${esc(r.screen || tr('common.empty'))}</pre>`;
     const ns = body.querySelector('pre.screen'); ns.scrollTop = low ? ns.scrollHeight : top;
   }
-  body.scrollTop = atEnd ? body.scrollHeight : keep;
+  body.scrollTop = atEnd ? body.scrollHeight : keep; agentAtEnd = atEnd;
   syncEnd(body, $('#agentEnd'));
   olderTurns();
 }
@@ -126,7 +126,7 @@ async function openArch(id) {
   const r = await api(`/api/archive/turns?id=${encodeURIComponent(id)}`).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (currentArch !== id) return;
   if (r.error) { body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; return; }
-  HIST = { id, arch: true, who: 'Claude', key: r.key, items: r.items, start: r.start }; drawTurns('Claude'); body.scrollTop = body.scrollHeight; syncEnd(body, $('#agentEnd')); olderTurns();
+  HIST = { id, arch: true, who: 'Claude', key: r.key, items: r.items, start: r.start }; drawTurns('Claude'); body.scrollTop = body.scrollHeight; agentAtEnd = true; syncEnd(body, $('#agentEnd')); olderTurns();
 }
 // 지우기는 되돌릴 수 없어서 한 번 더 눌러야 한다
 async function delArch(b, kind, id, ask) {

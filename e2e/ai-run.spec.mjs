@@ -324,3 +324,19 @@ test('옮겨 온 채널: 맨 위로 올리면 앞 대화가 이어 붙고 보던
   await log.evaluate(e => { e.scrollTop = 0; }); await expect(log.locator('.m.me').first()).toContainText('물음 0번'); await expect(log.locator('.early')).toHaveCount(0); expect(await log.locator('.m.me').count()).toBe(80);
   await page.evaluate(() => applyView(lastView)); expect(await log.locator('.m.me').count()).toBe(80); // 새로 그려도 남는다
 });
+
+test('그림이 늦게 떠도 맨 아래에 있고, 위쪽을 읽고 있으면 그 줄이 그대로 있다', async ({ page }) => {
+  const img = i => `[이미지: /tmp/x/uploads/20261223-0000${String(i).padStart(2, '0')}-abcdef12.png]`, wide = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200"><rect width="800" height="200" fill="teal"/></svg>'; // 240×60으로 줄어 보인다
+  let show; const ready = new Promise(r => { show = r; }); await page.route('**/api/upload/*', async r => { await ready; await r.fulfill({ contentType: 'image/svg+xml', body: wide.replace('height="200"', r.request().url().includes('-000019-') ? 'height="900"' : 'height="200"') }); });
+  app.seedRoom('room-pics', { title: '그림 많은 대화', cwd: app.proj('beta-api'), seen: Date.now(), history: Array.from({ length: 20 }, (_, i) => [{ kind: 'user', ts: ago(9e6 - i * 1000), text: `그림 ${i}번 ${img(i)}` }, { kind: 'ai', id: 'claude', label: 'Claude', turn: i + 1, ts: ago(9e6 - i * 1000 - 500), text: `본 것 ${i}번` }]).flat() });
+  await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '그림 많은 대화');
+  const log = page.locator('#log'), gap = () => log.evaluate(e => Math.round(e.scrollHeight - e.scrollTop - e.clientHeight)), line = log.locator('.m.me', { hasText: '그림 12번' }), y = async () => Math.round((await line.boundingBox()).y);
+  await expect(log).toContainText('본 것 19번'); await expect.poll(gap).toBeLessThan(3);
+  show(); await expect.poll(() => log.locator('img[data-up*="-000019-"]').evaluate(e => e.naturalWidth)).toBe(800); await expect.poll(gap).toBeLessThan(3);
+  // 가운데를 읽는 동안: 위쪽 그림이 그제야 떠도, 다시 그려도 보던 줄은 움직이지 않는다
+  await line.evaluate(e => e.scrollIntoView()); await page.waitForTimeout(400); const at = await y();
+  await page.evaluate(() => { for (const i of document.querySelectorAll('#log img[data-up]')) i.loading = 'eager'; }); await expect.poll(() => log.locator('img[data-up]').evaluateAll(l => l.every(i => i.naturalWidth && i.style.width))).toBe(true); expect(Math.abs(await y() - at)).toBeLessThan(3);
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => applyView(lastView)); expect(Math.abs(await y() - at)).toBeLessThan(3); }
+  // 입력칸이 커져도 맨 아래를 보고 있으면 맨 아래에 있는다
+  await page.locator('#logEnd').click(); await expect.poll(gap).toBeLessThan(3); await page.locator('#input').fill('가\n나\n다\n라\n마\n바'); await expect.poll(gap).toBeLessThan(3);
+});

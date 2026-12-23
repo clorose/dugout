@@ -134,7 +134,10 @@ function dayLabel(ts) {
 }
 
 // 붙인 그림 "[이미지/Image/画像/图片: …/uploads/이름]"을 작은 그림으로 보여 준다 (lib/uploads.mjs). 누르면 크게 연다
-const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g, (_, n) => `<a class="upimg" href="${apiUrl(`/api/upload/${n}`)}" target="_blank" rel="noopener"><img src="${apiUrl(`/api/upload/${n}`)}" alt="${esc(tr('chat.pastedImage'))}" loading="lazy"></a>`);
+//   한 번 뜬 그림의 크기는 기억해서 다시 그릴 때 처음부터 그 자리를 차지하게 한다. 안 그러면 그릴 때마다 대화 길이가 바뀌어 보던 자리가 밀린다 (크기를 적는 곳은 input.js stickEnd)
+const IMG_SIZE = {}; // 파일 이름 → style
+const imgSize = (w, h) => { const k = Math.min(1, 240 / w, 180 / h); return `width:${Math.round(w * k)}px;height:auto;aspect-ratio:${w}/${h}`; };
+const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g, (_, n) => `<a class="upimg" href="${apiUrl(`/api/upload/${n}`)}" target="_blank" rel="noopener"><img src="${apiUrl(`/api/upload/${n}`)}" alt="${esc(tr('chat.pastedImage'))}" loading="lazy"${IMG_SIZE[n] ? ` style="${IMG_SIZE[n]}"` : ''} data-up="${n}"></a>`);
 // 답을 화면에 그린다: 표, 링크, 목록(들여쓰기), 인용, 구분선, 제목, 굵게, 코드. 먼저 esc하므로 답에 든 태그는 글자로만 보인다.
 // 링크는 http(s)만 건다. 주소 뒤에 바로 붙은 한글은 주소로 보지 않는다
 function md(s) {
