@@ -255,7 +255,7 @@ $('#srvActs').onclick = async e => {
   if (c === currentSrv && r.error) $('#srvErr').textContent = r.error.split('\n')[0];
   await refresh();
 };
-$('#srvIn').oninput = () => { SRV_DRAFTS[srvDraft()] = $('#srvIn').value; syncSrv(); };
+$('#srvIn').oninput = () => { DRAFTS[srvDraft()] = $('#srvIn').value; syncSrv(); };
 $('#srvIn').onkeydown = e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); return askSrv(false, true); } if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#srvSend').click(); } };
 $('#srvSend').onclick = async () => {
   const c = currentSrv, to = $('#srvTo').value, toName = $('#srvTo').selectedOptions[0]?.textContent ?? '', err = $('#srvErr'), key = srvDraft(); let text = $('#srvIn').value.trim(); if (!c || !to || !text) return;
@@ -263,7 +263,7 @@ $('#srvSend').onclick = async () => {
   srvBusy = true; $('#srvSend').textContent = tr('common.sending'); syncSrv(); err.className = ''; err.textContent = '';
   const r = await api(`/api/${to[0] === 's' ? 'sessions' : 'rooms'}/${encodeURIComponent(to.slice(2))}/message`, { json: { text } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   srvBusy = false; $('#srvSend').textContent = tr('common.send');
-  if (!r.error) delete SRV_DRAFTS[key];
+  if (!r.error) delete DRAFTS[key];
   if (c !== currentSrv) return;
   if (r.error) err.textContent = r.error; else { $('#srvIn').value = ''; askSrv(false, true); err.className = 'ok'; err.textContent = tr('srv.sentTo', { name: toName }); }
   syncSrv();

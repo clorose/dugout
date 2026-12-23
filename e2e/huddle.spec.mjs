@@ -109,6 +109,17 @@ test('없는 번호로 쓴 지시는 보낼 수 없다', async ({ page }) => {
   expect([sent(roomA), sent('room-b')]).toEqual([a, b]);
 });
 
+test('쓰던 지시는 새로고침해도 남고, 그사이 프로젝트 순서가 바뀌어도 쓸 때의 번호 그대로다', async ({ page }) => {
+  await gotoApp(page, app); const first = () => page.evaluate(() => hqRows().filter(r => r.n).map(r => [r.n, r.name]));
+  const was = await first(); await page.locator('#cmdIn').fill('1/ 테스트 돌려줘');
+  const move = (name, before) => page.evaluate(b => api('/api/projects/move', { json: b }).then(r => r.status), { name, before });
+  expect(await move(was[1][1], was[0][1])).toBe(200);
+  await page.reload(); await expect(page.locator('#cmdIn')).toHaveValue('1/ 테스트 돌려줘'); await expect(page.locator('#cmdGo')).toBeEnabled(); expect(await first()).toEqual(was);
+  await page.locator('#cmdIn').fill(''); expect((await first())[0][1]).toBe(was[1][1]); // 비우면 지금 순서로 돌아간다
+  await page.reload(); await page.waitForFunction(() => DASHDATA); await expect(page.locator('#cmdIn')).toHaveValue('');
+  expect(await move(was[0][1], was[1][1])).toBe(200);
+});
+
 test('켜진 서버: 포트를 연 프로세스가 그 프로젝트의 서버로 보인다 (목록 표시까지)', async ({ page }) => {
   // [L1·EP] README "서버": 어느 프로젝트에서 무엇이 켜져 있는지. 켜기·끄기는 여기서 하지 않는다
   await gotoApp(page, app);

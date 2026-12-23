@@ -63,12 +63,12 @@ async function loadServers() {
 }
 // ---------- 서버 하나: 로그를 보고, 켜고 끄고, 그 로그로 AI에게 일을 시킨다 ----------
 let infoDrawn = null, srvNow = null, srvBusy = false, srvTimer = null;
-const SRV_DRAFTS = {}, srvDraft = () => `${currentSrv?.project}/${currentSrv?.key ?? currentSrv?.id}`;
+const srvDraft = () => `srv:${currentSrv?.project}/${currentSrv?.key ?? currentSrv?.id}`;
 async function openServer(s) {
   if (es) { es.close(); es = null; }
   current = null; currentAgent = null; currentSrv = { project: s.project, key: s.key, id: s.id }; srvNow = s;
   markSel(); showPane('srvView'); screen('detail');
-  $('#srvErr').textContent = ''; $('#srvIn').value = SRV_DRAFTS[srvDraft()] ?? ''; askSrv(!!$('#srvIn').value.trim()); $('#srvTo').innerHTML = ''; $('#srvBody').innerHTML = '<div class="dskel"></div>';
+  $('#srvErr').textContent = ''; $('#srvIn').value = DRAFTS[srvDraft()] ?? ''; askSrv(!!$('#srvIn').value.trim()); $('#srvTo').innerHTML = ''; $('#srvBody').innerHTML = '<div class="dskel"></div>';
   drawServer(); await loadServer();
 }
 async function loadServer() {
