@@ -1,6 +1,7 @@
 // 왼쪽 메뉴와 목록: 안 본 답 배지와 읽음 판정, 태그·보관, 채널 삭제와 휴지통, 프로젝트 삭제와 되살리기.
 import { test, expect } from '@playwright/test';
-import { existsSync } from 'node:fs';
+import { existsSync, utimesSync } from 'node:fs';
+import { join } from 'node:path';
 import { launch, gotoApp, openProject, refreshNow, ago } from './_server.mjs';
 
 let app;
@@ -64,9 +65,11 @@ test('테두리 색: 한 프로젝트에 같은 AI가 여럿이면 서로 다르
   expect(await colors('beta-api', ['room-tag', 'room-del', 'room-keep'])).toEqual(beta);
 });
 
-test('진행 중: 읽어도 줄이 옮겨 가지 않고, 단추로 새 답만 보고, 한참 멈춘 대화는 접혀 있고, 안 읽음으로 되돌릴 수 있다', async ({ page }) => {
+test('진행 중: 새 답 → 대기 중 → 일하는 중으로 나뉘고, 읽은 답은 5분 뒤에 옮겨 가고, 한참 멈춘 대화는 접혀 있고, 안 읽음으로 되돌릴 수 있다', async ({ page }) => {
   app.seedRoom('room-new', { title: '방금 온 답', cwd: app.proj('delta-docs'), history: talk('방금 끝냈습니다.', 60_000), seen: ago(600_000) });
-  app.seedRoom('room-old', { title: '어제 읽은 대화', cwd: app.proj('delta-docs'), history: talk('어제 끝냈습니다.', 7 * 3600_000), seen: Date.now() });
+  app.seedRoom('room-old', { title: '어제 읽은 대화', cwd: app.proj('delta-docs'), history: talk('어제 끝냈습니다.', 7 * 3600_000), seen: ago(6 * 3600_000) });
+  app.seedRoom('room-read', { title: '아까 읽은 답', cwd: app.proj('delta-docs'), history: talk('아까 끝냈습니다.', 30_000), seen: ago(10_000) });
+  app.seedRoom('room-rest', { title: '읽고 둔 답', cwd: app.proj('delta-docs'), history: talk('끝냈습니다.', 20 * 60_000), seen: ago(6 * 60_000) });
   app.seedRoom('room-oldnew', { title: '어제 온 안 읽은 답', cwd: app.proj('delta-docs'), history: talk('어제 끝냈습니다.', 8 * 3600_000), seen: ago(9 * 3600_000) });
   await gotoApp(page, app);
   const nav = page.locator('#filters [data-f="active"]'), view = k => page.locator(`#actSeg [data-act-view="${k}"]`);
@@ -76,9 +79,14 @@ test('진행 중: 읽어도 줄이 옮겨 가지 않고, 단추로 새 답만 �
   await expect(row(page, 'room-oldnew')).toBeVisible(); // 오래됐어도 안 읽었으면 접지 않는다
   await expect(stale).toHaveAttribute('aria-expanded', 'false');
   await expect(row(page, 'room-old')).toHaveCount(0);
+  // 칸 순서와 들어가는 것: 방금 읽은 것(5분 안)은 새 답에, 5분이 지난 것은 대기 중에
+  const groupOf = id => page.locator('#dashList').evaluate((l, id) => { let g = null; for (const e of l.children) { if (e.dataset.actGroup) g = e.dataset.actGroup; if (e.dataset.id === id) return g; } }, id);
+  const groups = await page.locator('#dashList [data-act-group]').evaluateAll(l => l.map(e => e.dataset.actGroup));
+  expect(groups).toEqual(['new', 'waiting', 'working'].filter(k => groups.includes(k)));
+  expect([await groupOf('room-new'), await groupOf('room-oldnew'), await groupOf('room-read'), await groupOf('room-rest')]).toEqual(['new', 'new', 'new', 'waiting']);
   const before = await order();
 
-  // 읽으면 빨간 표시만 사라지고 자리는 그대로다. 다른 대화를 열어도 옮겨 가지 않는다
+  // 읽으면 빨간 표시만 사라지고 자리는 그대로다. 다른 대화를 열어도 5분 동안은 옮겨 가지 않는다
   await expect(nav.locator('.nb')).toHaveText('2');
   await row(page, 'room-new').click();
   await expect(row(page, 'room-new')).not.toHaveClass(/unseen/);
@@ -93,22 +101,26 @@ test('진행 중: 읽어도 줄이 옮겨 가지 않고, 단추로 새 답만 �
   await gotoApp(page, app); await nav.click();
   await expect(row(page, 'room-new')).toHaveClass(/unseen/);
 
-  // 새 답만 보기: 배지와 같은 수. 읽는 동안에는 줄이 남는다
+  // 새 답만 보기: 안 읽은 것 둘과 방금 읽은 것
   await view('new').click();
-  await expect(view('new')).toHaveText('새 답2');
-  expect((await order()).sort()).toEqual(['room-new', 'room-oldnew']);
+  const inNew = async () => (await order()).filter(id => ['room-new', 'room-oldnew', 'room-read', 'room-rest'].includes(id)).sort();
+  expect(await inNew()).toEqual(['room-new', 'room-oldnew', 'room-read']);
+  await view('waiting').click();
+  expect(await inNew()).toEqual(['room-rest']);
+
+  // 읽고 5분이 지나도 열어 둔 동안에는 그대로 있고, 다른 대화를 열면 제 칸으로 간다 (방금 온 답은 대기 중, 오래된 답은 접힌 칸)
+  const age = id => { const t = ago(6 * 60_000) / 1000; utimesSync(join(app.root, id, 'seen'), t, t); };
+  await view('all').click();
   await row(page, 'room-new').click();
   await expect(nav.locator('.nb')).toHaveText('1');
-  await expect(row(page, 'room-new')).toBeVisible();
-  // 오래된 답을 읽는 동안에는 접힌 칸으로 숨지 않고, 다른 대화를 열면 들어간다
-  await view('all').click();
+  age('room-new'); await refreshNow(page);
+  expect(await groupOf('room-new')).toBe('new');
   await row(page, 'room-oldnew').click();
   await expect(nav.locator('.nb')).toHaveCount(0);
-  await expect(row(page, 'room-oldnew')).toBeVisible();
-  await view('new').click();
-  await expect(row(page, 'room-new')).toHaveCount(0);
-  await view('all').click();
-  await row(page, 'room-seen').click();
+  expect(await groupOf('room-new')).toBe('waiting');
+  age('room-oldnew'); await refreshNow(page);
+  expect(await groupOf('room-oldnew')).toBe('new');
+  await row(page, 'room-rest').click();
   await expect(row(page, 'room-oldnew')).toHaveCount(0);
 
   // 펼친 것은 새로 고쳐도 펼쳐져 있다

@@ -115,7 +115,7 @@ test('답장: 쉬는 세션에는 그 tmux 칸에 붙여 넣고 Enter를 보낸�
   await expect(page.locator('#agentBody .replying')).toHaveCount(0);
 });
 
-test('일하는 중이 되어도 진행 중 목록에 남고, 일하는 중만 볼 때는 열어 둔 대화가 끝나도 줄이 남는다', async ({ page }) => {
+test('일하는 중이 되어도 진행 중 목록에 남고(맨 아래 칸, 열어 둔 것은 그 자리), 일하는 중만 볼 때는 열어 둔 대화가 끝나도 줄이 남는다', async ({ page }) => {
   await gotoApp(page, app);
   await page.locator('#filters [data-f="active"]').click();
   const at = s => page.locator(`#dashList .dr[data-agent="tmux:${s.pane}"]`), working = page.locator('#actSeg [data-act-view="working"]');
@@ -123,6 +123,7 @@ test('일하는 중이 되어도 진행 중 목록에 남고, 일하는 중만 �
   const n = await page.locator('#listCount').textContent();
   await until(S.reply, 'busy', true);
   await expect(at(S.reply)).toContainText('일하는 중');
+  expect(await page.locator('#dashList [data-act-group]').last().getAttribute('data-act-group')).toBe('working');
   await at(S.close).click(); await refreshNow(page);
   await expect(at(S.reply)).toBeVisible(); // 다른 대화를 열어도 그대로 있다
   await expect(page.locator('#listCount')).toHaveText(n);

@@ -7,7 +7,7 @@
 //   - 서버를 띄우기 전에 같은 환경에서 `command -v`로 다섯 이름이 모두 가짜로 풀리는지 확인하고, 아니면 띄우지 않는다.
 //   - 끌 때는 우리가 띄운 pid(서버, 더미 프로세스, 방의 토론 프로세스)만 끈다.
 import { spawn, execFileSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, readdirSync, realpathSync, appendFileSync, chmodSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, readdirSync, realpathSync, appendFileSync, chmodSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { createServer } from 'node:net';
@@ -139,7 +139,7 @@ export async function launch({ projects = [], gitProjects = [], sessions = false
       const d = join(dir.root, id); mkdirSync(d, { recursive: true });
       writeFileSync(join(d, 'state.json'), JSON.stringify({ version: 2, mode, title, cwd: cwd ?? d, status, maxRounds: 6, first: members[0].id, members, createdAt: Date.now() - 3600_000, ...state }, null, 2));
       writeFileSync(join(d, 'history.jsonl'), history.map(h => JSON.stringify(h)).join('\n') + (history.length ? '\n' : ''));
-      if (seen != null) writeFileSync(join(d, 'seen'), String(seen));
+      if (seen != null) { writeFileSync(join(d, 'seen'), String(seen)); utimesSync(join(d, 'seen'), seen / 1000, seen / 1000); } // 읽은 시각은 파일이 바뀐 때로 안다
       mkdirSync(join(dir.root, '.index'), { recursive: true }); writeFileSync(join(dir.root, '.index', id), '');
       return d;
     },

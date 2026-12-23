@@ -172,7 +172,7 @@ $('#projects').addEventListener('keydown', e => {
 function renderActSeg(l) {
   const box = $('#actSeg'); box.hidden = !inActive(); if (box.hidden) return;
   if (!box.children.length) box.innerHTML = ACT_VIEWS.map(([k]) => `<button type="button" data-act-view="${k}"><span></span><i></i></button>`).join('');
-  ACT_VIEWS.forEach(([k, key, on], i) => { const b = box.children[i], n = String(l.filter(on).length); b.classList.toggle('on', ACT === k); b.setAttribute('aria-pressed', ACT === k); if (b.firstChild.textContent !== tr(key)) b.firstChild.textContent = tr(key); if (b.lastChild.textContent !== n) b.lastChild.textContent = n; });
+  ACT_VIEWS.forEach(([k, key], i) => { const b = box.children[i], n = String(k === 'all' ? l.length : l.filter(x => actGroupOf(x) === k).length); b.classList.toggle('on', ACT === k); b.setAttribute('aria-pressed', ACT === k); if (b.firstChild.textContent !== tr(key)) b.firstChild.textContent = tr(key); if (b.lastChild.textContent !== n) b.lastChild.textContent = n; });
 }
 $('#actSeg').onclick = e => { const b = e.target.closest('[data-act-view]'); if (!b) return; ACT = b.dataset.actView; shown = PAGE; $('#dashBody').scrollTop = 0; renderDash(); };
 function setHead(title, n, sub = '') { $('#listTitle').textContent = title; $('#listCount').textContent = n; $('#listSub').textContent = sub; }
@@ -211,10 +211,11 @@ function renderDash() {
     $('#projNew').hidden = true;
     if (FILTER === 'active') {
       const g = activeView(l), open = !!localStorage.getItem('dugout:staleopen');
-      html = g.now.slice(0, shown).map(rowOf).join('') + moreBtn(g.now) + (g.stale.length ? `<section class="dsec stale${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-stale aria-expanded="${open}">${CHV}<span>${esc(tr('wait.stale'))} · ${g.stale.length}</span><small>${esc(tr('wait.staleNote', { n: STALE_H }))}</small></button></h3>${open ? g.stale.map(rowOf).join('') : ''}</section>` : '');
+      let left = shown; html = ACT_VIEWS.slice(1).map(([k, key]) => { const rows = g[k].slice(0, left); left -= rows.length; return rows.length ? `${ACT === 'all' ? `<h3 class="acth" data-act-group="${k}">${esc(tr(key))}</h3>` : ''}${rows.map(rowOf).join('')}` : ''; }).join('')
+        + moreBtn([...g.new, ...g.waiting, ...g.working]) + (g.stale.length ? `<section class="dsec stale${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-stale aria-expanded="${open}">${CHV}<span>${esc(tr('wait.stale'))} · ${g.stale.length}</span><small>${esc(tr('wait.staleNote', { n: STALE_H }))}</small></button></h3>${open ? g.stale.map(rowOf).join('') : ''}</section>` : '');
     } else html = l.slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: n - l.length }))}</button>` : '' : moreBtn(l));
   }
-  const empty = PROJECT ? SRV.project === PROJECT ? [tr('empty.recentTitle'), tr('empty.recentDesc')] : ['…', ''] : FILTER === 'active' ? ACT === 'working' ? [tr('empty.workingTitle'), tr('empty.workingDesc')] : ACT === 'new' ? [tr('empty.newTitle'), tr('empty.waitingDesc')] : [tr('empty.activeTitle'), tr('empty.activeDesc')]
+  const empty = PROJECT ? SRV.project === PROJECT ? [tr('empty.recentTitle'), tr('empty.recentDesc')] : ['…', ''] : FILTER === 'active' ? ACT === 'working' ? [tr('empty.workingTitle'), tr('empty.workingDesc')] : ACT === 'new' ? [tr('empty.newTitle'), tr('empty.waitingDesc')] : ACT === 'waiting' ? [tr('empty.restTitle'), tr('empty.restDesc')] : [tr('empty.activeTitle'), tr('empty.activeDesc')]
     : FILTER.startsWith('tag-') ? [tr('empty.keptTitle'), tr('empty.keptDesc')]
     : FILTER === 'kept' ? [tr('empty.keptTitle'), tr('empty.keptDesc')]
     : FILTER === 'archive' ? [tr('empty.recentTitle'), tr('empty.recentDesc')]

@@ -219,6 +219,7 @@ test('안 본 답: 처음 보는 세션은 본 것으로, 그 뒤에 끝난 답�
   // 처음 봄: 이미 끝나 있던 세션도 본 것으로 친다, 일하는 중인 세션도 지금 본 것
   let r = markUnseen([{ id: 'a', status: 'idle', reply: { ts: now - 5000 } }, { id: 'b', status: 'working', since: now - 100 }], {}, now);
   assert.deepEqual(r.list.map(x => x.unseen), [false, false]);
+  assert.deepEqual(r.list.map(x => x.readAt), [now - 5000, null], '처음 본 세션의 지난 답은 방금 읽은 것이 아니다');
   assert.ok(r.changed);
   // b가 끝났다 → 답 기다림. 닫힌 세션(c)은 표에서 빠진다
   r = markUnseen([{ id: 'a', status: 'idle', reply: { ts: now - 5000 } }, { id: 'b', status: 'idle', since: now + 3000 }], { ...r.seen, c: 1 }, now + 4000);
@@ -228,6 +229,7 @@ test('안 본 답: 처음 보는 세션은 본 것으로, 그 뒤에 끝난 답�
   markSessionSeen('b', now + 5000);
   const saved = JSON.parse(readFileSync(seenFile, 'utf8'));
   assert.equal(markUnseen([{ id: 'b', status: 'idle', since: now + 3000 }], saved, now + 6000).list[0].unseen, false);
+  assert.equal(markUnseen([{ id: 'b', status: 'idle', since: now + 3000 }], saved, now + 6000).list[0].readAt, now + 5000, '읽은 시각을 같이 준다');
   // 안 읽음으로 되돌리면 그 답이 다시 안 본 답이 된다. 이미 안 본 답이면 그대로 둔다
   markSessionUnseen('b', now + 3000);
   const back = JSON.parse(readFileSync(seenFile, 'utf8'));

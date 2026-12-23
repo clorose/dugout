@@ -112,7 +112,6 @@ function whereItems(x) {
 const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'duggle' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : x.source === 'remote' || x.source === 'peer' ? x.host : tr('src.terminal')))].join(' · ');
 
 // 진행 중 = AI가 일하는 대화와 내가 답할 대화(끝난 1:1 방, 쉬는 열린 세션, 허락 대기, 머지 대기). 보관한 것은 뺀다 (서버가 뺀 목록을 준다)
-//   읽거나 답을 보내도 다른 칸으로 옮기지 않는다. 새 답은 빨간 점과 굵은 글씨, 일하는 중은 이름표로 줄에만 나타낸다
 const srvList = () => PROJECT ? SRV.list : DASHDATA?.servers ?? [];
 // 말이 마지막으로 오간 때. 일하는 중인 열린 세션은 갱신 시각이 계속 바뀌어서, 일하는 것을 처음 본 때로 붙들어 둔다 (안 그러면 일하는 동안 줄 순서가 뒤바뀐다)
 const BUSY_AT = {};
@@ -120,25 +119,28 @@ function trackBusy(d, first) { for (const x of d.sessions ?? []) if (x.status !=
 const timeOf = x => x.source ? BUSY_AT[x.id] ?? x.reply?.ts ?? x.since : x.mtime;
 const byTime = l => l.sort((a, b) => (timeOf(b) ?? 0) - (timeOf(a) ?? 0));
 const activeOf = d => byTime([...d.merge, ...d.waiting, ...d.working, ...(d.sessions ?? []).filter(x => x.status === 'working' || (x.wait && !x.archived))]);
-// 진행 중 위의 단추: 전체 · 새 답 · 일하는 중. 전체에서는 읽고 나서 한참 답장하지 않은 것만 아래에 따로 접어 둔다
-const STALE_H = 6, ACT_VIEWS = [['all', 'common.all', () => true], ['new', 'wait.new', x => isNew(x)], ['working', 'status.working', x => x.status === 'working']];
+// 진행 중은 새 답 → 대기 중 → 일하는 중 순서로 나누고, 위의 단추로 하나만 볼 수 있다. 일하는 중은 지금 손댈 것이 없어서 아래에 둔다
+//   읽은 답은 READ_M분 동안 새 답에 남는다 (읽자마자 줄이 옮겨 가면 놓친다). 대기 중에서 STALE_H시간 넘게 답장하지 않은 것은 맨 아래에 따로 접어 둔다
+const READ_M = 5, STALE_H = 6, ACT_VIEWS = [['all', 'common.all'], ['new', 'wait.new'], ['waiting', 'wait.rest'], ['working', 'status.working']];
 let ACT = 'all';
-const isStale = (x, now = Date.now()) => x.status !== 'working' && !isNew(x) && now - (timeOf(x) ?? 0) > STALE_H * 3600_000;
+const actGroupOf = (x, now = Date.now()) => isNew(x) ? 'new' : x.status === 'working' ? 'working' : now - (x.readAt ?? 0) < READ_M * 60_000 ? 'new' : now - (timeOf(x) ?? 0) > STALE_H * 3600_000 ? 'stale' : 'waiting';
 function activeView(l) {
-  const g = { now: [], stale: [] }, on = ACT_VIEWS.find(v => v[0] === ACT)[2];
-  for (const x of l) if (on(x)) g[ACT === 'all' && isStale(x) ? 'stale' : 'now'].push(x);
+  const g = { new: [], waiting: [], working: [], stale: [] };
+  for (const x of l) { const k = actGroupOf(x); if (ACT === 'all' || k === ACT || (k === 'stale' && ACT === 'waiting')) g[k].push(x); }
   return keepOpen(g);
 }
-// 오른쪽에 열어 둔 대화는 읽거나 답이 끝나서 이 칸에서 빠질 때가 되어도 있던 자리에 둔다. 대화하는 중에 줄이 사라지면 놓친다
+// 오른쪽에 열어 둔 대화는 읽거나 답을 보내거나 답이 와서 칸이나 순서가 바뀔 때가 되어도 있던 자리에 둔다. 대화하는 중에 줄이 사라지거나 튀면 놓친다
 //   다른 대화를 열거나 닫으면 제자리로 간다. 보관하거나 지운 것은 붙잡지 않는다
-let KEPT = null; // { id, act: 단추, i: 몇 번째 }
+let KEPT = null; // { id, act: 단추, k: 칸, i: 몇 번째 }
 function keepOpen(g) {
-  const id = current ?? currentAgent, i = g.now.findIndex(x => x.id === id);
-  if (!id || i >= 0) { KEPT = id ? { id, act: ACT, i } : null; return g; }
-  if (KEPT?.id !== id || KEPT.act !== ACT) { KEPT = null; return g; }
+  const id = current ?? currentAgent;
+  if (KEPT?.id !== id || KEPT.act !== ACT) KEPT = null;
+  if (!id) return g;
+  if (!KEPT) { const k = ['new', 'waiting', 'working'].find(k => g[k].some(x => x.id === id)); if (k) KEPT = { id, act: ACT, k, i: g[k].findIndex(x => x.id === id) }; return g; }
   const x = [...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].find(y => y.id === id);
   if (!x || x.archived) { KEPT = null; return g; }
-  g.stale = g.stale.filter(y => y.id !== id); g.now.splice(KEPT.i, 0, x);
+  for (const k in g) g[k] = g[k].filter(y => y.id !== id);
+  g[KEPT.k].splice(KEPT.i, 0, x);
   return g;
 }
 const keptOf = d => byTime([...(d.archived ?? []), ...(d.sessions ?? []).filter(x => x.archived && x.status !== 'working')]);

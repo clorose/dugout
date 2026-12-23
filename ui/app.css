@@ -616,6 +616,7 @@
   .dsec > h3 .sectog small { margin-left:auto; font-weight:400; font-size:11.5px; }
   [data-active] #dashList .pill-st.reply { display:none; } /* 답할 차례는 말하지 않아도 된다. 질문·승인·머지·일하는 중만 붙인다 */
   #actSeg { justify-self:start; } #actSeg[hidden] { display:none; } #actSeg i { margin-left:5px; font-style:normal; font-weight:500; color:var(--muted); font-variant-numeric:tabular-nums; } @media (pointer:coarse) { #actSeg button { height:36px; padding:0 13px; } }
+  .acth { margin:6px 8px 4px; font:600 12px/1.4 var(--sans); color:var(--muted); } .dr + .acth { margin:14px -8px 4px; padding:14px 16px 0; border-top:1px solid var(--line-2); }
   /* 한참 멈춘 대화는 한 줄로 줄여 새 답과 내 차례가 먼저 보이게 한다 */
   .dsec.stale .dr:not(.srv) { padding:6px 12px 6px 42px; } .dsec.stale .dr :is(.wh, .l2, .pill-st.waiting) { display:none; } .dsec.stale .dr .tt { font-size:13px; color:var(--tx-2); }
   .dsec.stale .fc, .dsec.stale .fc .av { width:20px; height:20px; min-width:20px; } .dsec.stale .fc { left:13px; top:6px; } .dsec.stale .fc .av { border-radius:5px; font-size:10px; }
