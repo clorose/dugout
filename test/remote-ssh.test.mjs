@@ -17,7 +17,8 @@ writeFileSync(join(bin, 'ssh'), `#!/bin/sh
 echo "$@" >> "${LOG}"
 if [ -f "${FAIL}" ]; then cat > /dev/null; echo "ssh: connect to host: Connection refused" >&2; exit 255; fi
 [ -f "${SLOW}" ] && sleep 0.4
-HOME="${FAR}" exec sh -s
+case "$*" in *nolog.invalid*) HOME="${FAR}-nolog" ;; *) HOME="${FAR}" ;; esac
+export HOME; exec sh -s
 `, { mode: 0o755 });
 process.env.PATH = `${bin}:${process.env.PATH}`;
 const { remoteSessions } = await import('../lib/remote.mjs');
@@ -76,6 +77,13 @@ test('hosts.json에 적은 기기에 비밀번호를 묻지 않는 SSH로 한 �
   assert.equal(statSync(dir).mode & 0o777, 0o700);
   assert.equal(statSync(join(dir, 'sess-live.jsonl')).mode & 0o777, 0o600);
   assert.ok(!JSON.stringify(list).includes('KEY-SECRET-VALUE') && !readFileSync(join(dir, 'sess-live.jsonl'), 'utf8').includes('KEY-SECRET-VALUE'), '키 파일은 읽지 않는다');
+});
+
+test('마지막 세션에 아직 대화 기록이 없어도 그 기기의 세션이 사라지지 않는다', async () => {
+  // [Inv] 스크립트의 마지막 줄이 "기록 없음"으로 끝나면 접속 실패로 보고 모두 버렸다
+  mkdirSync(join(`${FAR}-nolog`, '.claude', 'sessions'), { recursive: true });
+  writeFileSync(join(`${FAR}-nolog`, '.claude', 'sessions', `${process.pid}.json`), line({ pid: process.pid, sessionId: 'sess-new', cwd: '/work/new', kind: 'interactive', status: 'idle' }));
+  assert.deepEqual((await remoteSessions({ hosts: [{ ssh: 'nolog.invalid' }] })).map(s => [s.id, s.reply]), [['r:nolog.invalid:sess-new', null]]);
 });
 
 test('대화 기록은 끝부분 400KB만 가져온다', async () => {
