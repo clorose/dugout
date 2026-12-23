@@ -72,9 +72,10 @@
   .text ul, .text ol { margin:2px 0 6px; padding-left:24px; }
   .text code { background:var(--soft); border:1px solid var(--line-2); color:var(--code-tx); padding:0 3px; border-radius:3px; font-size:12.5px; }
   .text pre { background:var(--soft); border:1px solid var(--line-2); padding:8px 10px; border-radius:4px; overflow:auto; margin:4px 0; font-size:12.5px; }
-  .cb { position:relative; } .cb pre { padding-right:40px; } .cb button { position:absolute; top:1px; right:1px; width:36px; height:32px; display:grid; place-items:center; padding:0; border:0; border-radius:0 3px 0 6px; background:var(--soft); color:var(--muted); cursor:pointer; } .cb button:hover { background:var(--hover); color:var(--text); } .cb button:focus-visible { outline:2px solid var(--accent); } .cb button.done { color:var(--green); } .cb button svg { width:14px; height:14px; }
+  /* 가로로 넘치는 코드와 표는 grid로 감싼다. 그냥 두면 WebKit이 스크롤바가 나중에 생길 때 바깥 높이를 다시 재지 않아 아래 글과 겹친다 */
+  .cb { position:relative; display:grid; grid-template-columns:minmax(0,1fr); margin:4px 0; } .cb pre { margin:0; padding-right:40px; } .cb button { position:absolute; top:1px; right:1px; width:36px; height:32px; display:grid; place-items:center; padding:0; border:0; border-radius:0 3px 0 6px; background:var(--soft); color:var(--muted); cursor:pointer; } .cb button:hover { background:var(--hover); color:var(--text); } .cb button:focus-visible { outline:2px solid var(--accent); } .cb button.done { color:var(--green); } .cb button svg { width:14px; height:14px; }
   .text h4 { margin:6px 0 2px; font-size:15px; }
-  .text .tw { overflow-x:auto; margin:6px 0 8px; } .text table { border-collapse:collapse; font-size:13.5px; line-height:1.5; }
+  .text .tw { display:grid; grid-template-columns:minmax(0,1fr); margin:6px 0 8px; } .text .tw > div { overflow-x:auto; } .text table { border-collapse:collapse; font-size:13.5px; line-height:1.5; }
   .text :is(th, td) { padding:6px 12px; border:1px solid var(--line-2); text-align:left; vertical-align:top; min-width:64px; overflow-wrap:break-word; word-break:keep-all; } .text th { background:var(--soft); font-weight:600; }
   .text :is(th, td).c { text-align:center; } .text :is(th, td).r { text-align:right; font-variant-numeric:tabular-nums; }
   .text blockquote { margin:4px 0 6px; padding:2px 0 2px 12px; border-left:3px solid var(--line-2); color:var(--tx-2); } .text hr { border:0; border-top:1px solid var(--line-2); margin:12px 0; }

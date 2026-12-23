@@ -198,7 +198,7 @@ function md(s, vis) {
       const head = cells(line), side = cells(lines[++n]).map(c => c.endsWith(':') ? (c.startsWith(':') ? ' class="c"' : ' class="r"') : ''), rows = [];
       while (lines[n + 1]?.includes('|')) rows.push(cells(lines[++n]));
       const row = (l, tag) => `<tr>${head.map((_, i) => `<${tag}${side[i]}>${inline(l[i] ?? '')}</${tag}>`).join('')}</tr>`;
-      out.push(`<div class="tw"><table><thead>${row(head, 'th')}</thead><tbody>${rows.map(l => row(l, 'td')).join('')}</tbody></table></div>`);
+      out.push(`<div class="tw"><div><table><thead>${row(head, 'th')}</thead><tbody>${rows.map(l => row(l, 'td')).join('')}</tbody></table></div></div>`);
     }
     else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); out.push('<hr>'); }
     else if ((m = line.match(/^#{1,6} (.*)/))) { flush(); out.push(`<h4>${inline(m[1])}</h4>`); }
