@@ -60,7 +60,7 @@ $('#langSel')?.addEventListener('change', async e => {
     const r = await api('/api/i18n', { json: { locale: pref } }).then(x => x.json());
     if (r && r.messages) { I18N.locale = r.locale; I18N.pref = r.pref; I18N.messages = r.messages; I18N.fallback = r.fallback || r.messages; }
   } catch {}
-  applyI18n(); drawTimes();
+  applyI18n(); drawTimes(); drawNote();
 });
 // 참가자 ID(claude, claude-2…)와 CLI 이름(claude)은 다르다. 색은 CLI 이름으로 고른다
 const memberOf = id => curState?.members.find(m => m.id === id);

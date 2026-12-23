@@ -42,7 +42,7 @@ async function refresh() {
   checkUi(DASHDATA.ui);
   syncAppVersion(DASHDATA.appVersion);
   renderDash();
-  look();
+  look(); noteNew(DASHDATA);
   if (PROJECT) await loadServers();
   if (FILTER === 'debates') await loadDebates();
   if (FILTER === 'archive') await loadArchive();

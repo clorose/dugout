@@ -1128,6 +1128,8 @@
   .fn-warn button { padding:0; color:var(--text); font:600 12.5px/1.4 var(--sans); text-decoration:underline; text-underline-offset:3px; }
 
   .set-row { display:grid; grid-template-columns:minmax(0,1fr) 232px; gap:20px; align-items:center; padding:14px 0; border-bottom:1px solid var(--line); }
+  .set-note { display:block; margin-top:3px; font:400 12.5px/1.5 var(--sans); color:var(--tx-2); } .set-row b { display:block; font:600 14px/1.4 var(--sans); }
+  .set-row .err-text:empty { display:none; }
   .set-row:last-child { border-bottom:0; }
   .set-body #archForm { padding:0; }
 

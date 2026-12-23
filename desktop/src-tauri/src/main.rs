@@ -1,8 +1,13 @@
-// duggle 데스크톱 앱. 창·메뉴바 아이콘·링크 열기만 맡는다.
+// duggle 데스크톱 앱. 창·메뉴바 아이콘·링크 열기·알림만 맡는다.
 // 서버를 켜고 지키는 일은 내장 Node로 돌리는 desktop/host.mjs(lib/desktop.mjs)가 하고, 여기는 그 말(한 줄에 JSON 하나)을 듣는다.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "macos")]
+mod notify;
+
 use std::io::{BufRead, BufReader};
+use std::collections::hash_map::RandomState;
+use std::hash::{BuildHasher, Hasher};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
@@ -12,6 +17,7 @@ use serde_json::Value;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::webview::NewWindowResponse;
+use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 
@@ -117,11 +123,26 @@ fn main() {
         .manage(App::default())
         .setup(|app| {
             let (nav, new) = (app.handle().clone(), app.handle().clone());
+            // 화면이 앱 안에 있는 것을 알고, 알림을 부탁할 때 보여 주는 표. 켤 때마다 새로 만든다
+            let key = format!("{:016x}", RandomState::new().build_hasher().finish());
+            let mark = format!("window.DUGGLE_APP = '{key}'");
+            #[cfg(target_os = "macos")]
+            notify::init(app.handle());
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("duggle")
                 .inner_size(1360.0, 880.0)
                 .min_inner_size(390.0, 480.0)
-                .on_navigation(move |url| { let ok = inside(&nav, url); if !ok { outside(&nav, url); } ok })
+                .initialization_script(mark)
+                .background_throttling(BackgroundThrottlingPolicy::Disabled) // 창을 닫아 둔 동안에도 새 답을 확인해야 알릴 수 있다
+                .on_navigation(move |url| {
+                    if url.scheme() == "duggle" {
+                        #[cfg(target_os = "macos")]
+                        notify::hear(url, &key);
+                        return false;
+                    }
+                    let ok = inside(&nav, url); if !ok { outside(&nav, url); }
+                    ok
+                })
                 .on_new_window(move |url, _| { outside(&new, &url); NewWindowResponse::Deny })
                 .on_page_load(|_, p| if std::env::var_os("DUGGLE_DEBUG").is_some() { eprintln!("page {:?} {}", p.event(), p.url()) })
                 .disable_drag_drop_handler() // 켜 두면 화면의 파일 끌어 놓기와 채팅 순서 바꾸기가 막힌다

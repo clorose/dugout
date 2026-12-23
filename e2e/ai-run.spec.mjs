@@ -112,6 +112,22 @@ test('Hook 앞뒤의 답이 다 보이고, 맨 아래로 버튼은 가운데에�
   await page.locator('#logEnd').click(); await expect(page.locator('#logEnd')).toBeHidden();
 });
 
+test('답 도착 알림: 켠 뒤에 새로 온 답만, 보고 있지 않을 때 한 번 알리고, 누르면 허들에서 그 대화가 열린다', async ({ page }) => {
+  const ai = (text, ts) => ({ kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts, text }), user = { kind: 'user', ts: ago(9e4), text: '물음' };
+  const seed = (...h) => app.seedRoom('room-note', { title: '알림 볼 대화', cwd: app.proj('beta-api'), seen: ago(8.5e4), history: [user, ...h] });
+  seed(ai('먼저 와 있던 답', ago(8e4)));
+  await page.addInitScript(() => { window.away = true; document.hasFocus = () => !window.away; window.notes = []; window.Notification = class { static permission = 'default'; static async requestPermission() { return this.permission = 'granted'; } constructor(title, o) { Object.assign(this, { title, ...o }); window.notes.push(this); } close() { this.closed = true; } }; });
+  await gotoApp(page, app); const notes = () => page.evaluate(() => window.notes.map(n => [n.title, n.body]));
+  await page.locator('#setBtn').click(); await page.locator('#setTab-look').click(); await expect(page.locator('#noteSeg [data-note="0"]')).toHaveAttribute('aria-pressed', 'true'); // 기본은 꺼짐
+  await page.locator('#noteSeg [data-note="1"]').click(); await expect(page.locator('#noteSeg [data-note="1"]')).toHaveAttribute('aria-pressed', 'true'); await page.keyboard.press('Escape');
+  await page.evaluate(() => refresh()); expect(await notes()).toEqual([]);
+  seed(ai('먼저 와 있던 답', ago(8e4)), ai('새로 온 답', ago(1000))); await page.evaluate(() => refresh()); await page.evaluate(() => refresh());
+  expect(await notes()).toEqual([['beta-api / 알림 볼 대화', '새로 온 답']]);
+  await page.locator('#filters [data-f="recent"]').click(); await page.evaluate(() => { window.away = false; window.notes[0].onclick(); });
+  await expect(page.locator('#log')).toContainText('새로 온 답'); await expect(page.locator('#filters [data-f="hq"]')).toHaveAttribute('aria-current', 'true');
+  seed(ai('보고 있을 때 온 답', Date.now())); await page.evaluate(() => refresh()); expect((await notes()).length).toBe(1);
+});
+
 test('생각은 한 일과 함께 접혀 있고 펼친 것은 다시 그려도 펼쳐진 채다. 답이 끝나도 뒤에서 도는 명령은 보인다', async ({ page }) => {
   app.seedRoom('room-think', { title: '생각 보기', cwd: app.proj('beta-api'), seen: Date.now(), history: [{ kind: 'user', ts: ago(9e4), text: '물음' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(8e4), text: '답', steps: [{ think: '첫 줄 생각\n<b>끝 줄</b>' }, { tool: 'run', what: 'ls' }] }] });
   await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '생각 보기');

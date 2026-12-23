@@ -153,6 +153,7 @@
     "ui/app/servers.js",
     "ui/app/session.js",
     "ui/app/settings.js",
+    "ui/app/notify.js",
     "ui/app/title.js",
     "ui/app/picker.js",
     "ui/app/perm.js",
