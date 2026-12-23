@@ -191,7 +191,7 @@ function md(s) {
     else { flushL(); flushQ(); para.push(line); }
   }
   flush();
-  return withImgs(out.join('')).replace(/\u0000(\d+)\u0000/g, (_, i) => `<pre>${pres[i]}</pre>`);
+  return withImgs(out.join('')).replace(/\u0000(\d+)\u0000/g, (_, i) => `<div class="cb"><pre>${pres[i]}</pre><button type="button" data-copycode aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button></div>`);
 }
 // 본문 아래에 제안 문안을 인용 블록으로 붙인다 (제안과 찬반은 발언 끝 JSON 블록에서 따로 저장된다)
 const bodyHtml = (text, proposal) => md(text) + (proposal ? `<div class="prop"><div class="pl">📌 ${esc(propName(proposal.name))}</div>${md(proposal.text)}</div>` : '');

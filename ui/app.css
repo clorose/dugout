@@ -72,6 +72,7 @@
   .text ul, .text ol { margin:2px 0 6px; padding-left:24px; }
   .text code { background:var(--soft); border:1px solid var(--line-2); color:var(--code-tx); padding:0 3px; border-radius:3px; font-size:12.5px; }
   .text pre { background:var(--soft); border:1px solid var(--line-2); padding:8px 10px; border-radius:4px; overflow:auto; margin:4px 0; font-size:12.5px; }
+  .cb { position:relative; } .cb pre { padding-right:40px; } .cb button { position:absolute; top:1px; right:1px; width:36px; height:32px; display:grid; place-items:center; padding:0; border:0; border-radius:0 3px 0 6px; background:var(--soft); color:var(--muted); cursor:pointer; } .cb button:hover { background:var(--hover); color:var(--text); } .cb button:focus-visible { outline:2px solid var(--accent); } .cb button.done { color:var(--green); } .cb button svg { width:14px; height:14px; }
   .text h4 { margin:6px 0 2px; font-size:15px; }
   .text .tw { overflow-x:auto; margin:6px 0 8px; } .text table { border-collapse:collapse; font-size:13.5px; line-height:1.5; }
   .text :is(th, td) { padding:6px 12px; border:1px solid var(--line-2); text-align:left; vertical-align:top; min-width:64px; overflow-wrap:break-word; word-break:keep-all; } .text th { background:var(--soft); font-weight:600; }
@@ -121,7 +122,9 @@
   .att .ah { font-weight:800; font-size:14px; margin-bottom:4px; }
   .att.pick { border-color:var(--accent); }
   .att.ask { border-color:var(--line-2); } .att.ask.open { border-color:var(--amber); background:var(--amber-bg); }
-  .att.form .qq { margin-top:10px; } .att.form .qq > b { display:block; font-weight:600; } .att.form .qq > small { color:var(--muted); font-size:12px; } .att.form:not(.open) .qq { margin:2px 0; font-size:13px; color:var(--tx-2); } .att.form:not(.open) .qq > b { display:inline; margin-right:8px; } .att.form:not(.open) .qq > span { color:var(--text); }
+  .att.form .qq { margin-top:10px; } .att.form .qq > b { display:block; font-weight:600; } .att.form .qq > small { color:var(--muted); font-size:12px; }
+  .att.form:not(.open) .qq { margin:2px 0; font-size:13px; color:var(--tx-2); } .att.form .qq > summary { margin:0; padding:2px 0; } .att.form .qq > summary b { margin-right:8px; font-weight:600; } .att.form .qq > summary span { color:var(--text); }
+  .att.form .qq ul { margin:4px 0 6px; padding:0; list-style:none; } .att.form .qq li { display:flex; gap:6px; padding:3px 0; } .att.form .qq li i { flex:none; width:14px; font-style:normal; font-weight:700; color:var(--accent); } .att.form .qq li span { min-width:0; overflow-wrap:anywhere; } .att.form .qq li b { font-weight:500; } .att.form .qq li small { display:block; font-size:12.5px; color:var(--muted); } .att.form .qq li.on b { font-weight:600; color:var(--text); }
   #log .early { margin:14px 0; text-align:center; font-size:12px; color:var(--muted); }
   .att.form .op { max-width:680px; display:flex; align-items:flex-start; gap:10px; width:100%; margin-top:6px; padding:9px 12px; text-align:left; border:1px solid var(--line-2); border-radius:8px; background:var(--raise); } .att.form .op:hover { border-color:var(--muted); } .att.form .op[aria-checked=true] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
   .att.form .op i { flex:none; width:16px; height:16px; margin-top:2px; border:1.5px solid var(--muted); border-radius:50%; } .att.form .op[role=checkbox] i { border-radius:4px; } .att.form .op[aria-checked=true] i { border-color:var(--accent); background:radial-gradient(var(--accent) 45%, transparent 50%); } .att.form .op[role=checkbox][aria-checked=true] i { background:var(--accent); }

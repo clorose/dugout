@@ -234,7 +234,7 @@ test('판단하는 사이에 그 AI가 다시 일하기 시작했으면 머지�
 
 test('읽어 보니 이미 일하는 중이거나 허락을 기다리는 중이면 감독 AI를 부르지 않고 건드리지 않는다', async t => {
   // [L3·Neg] 허락을 묻는 창에 답장이 들어가면 Enter가 승인이 된다
-  for (const [busy, kind, word = busy] of [['일하는 중', 'room'], ['허락을 기다리는 중', 'session', '권한 승인을 기다리는 중']]) {
+  for (const [busy, kind, word = busy] of [['일하는 중', 'room'], ['허락을 기다리는 중', 'session', '답을 기다리는 중']]) {
     await t.test(busy, async () => {
       const r = await judge({ mode: 'full', allow: ['commit', 'merge'], kind, reads: [talkOf('rm -rf build 를 실행해도 될까요?', { busy })], out: { action: 'reply', reply: '응', report: 'r' } });
       nothingDone(r);

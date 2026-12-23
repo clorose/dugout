@@ -371,7 +371,10 @@ test('선택지로 묻기: 고르는 동안 다시 그려도 고른 것이 남�
   await page.evaluate(() => applyView(lastView)); await expect(op('PostgreSQL')).toHaveAttribute('aria-checked', 'true'); await expect(op('백업')).toHaveAttribute('aria-checked', 'false');
   await go.click(); await expect(form).toHaveCount(0); await expect(page.locator('#log .m:not(.me)').last()).toContainText('그렇게 하겠습니다.');
   expect(answered().at(-1).updatedInput.answers).toEqual({ '어느 DB로 할까요?': 'PostgreSQL', '무엇을 넣을까요?': '검색, 통계' });
-  await expect(page.locator('#log .att.form .qq')).toHaveText(['어느 DB로 할까요?PostgreSQL', '무엇을 넣을까요?검색, 통계']);
+  const done = page.locator('#log .att.form .qq'); await expect(done.locator('summary')).toHaveText(['어느 DB로 할까요?PostgreSQL', '무엇을 넣을까요?검색, 통계']);
+  // 답한 물음을 펼치면 고르지 않은 것까지 나오고, 다시 그려도 펼친 채로 있다
+  await expect(done.nth(0).locator('li').first()).toBeHidden(); await done.nth(0).locator('summary').click(); await done.nth(1).locator('summary').click(); await page.evaluate(() => { document.querySelector('#log').parts = []; document.querySelector('#log').innerHTML = ''; applyView(lastView); });
+  await expect(done.nth(0).locator('li b')).toHaveText(['SQLite', 'PostgreSQL']); await expect(done.nth(0).locator('li').first()).toBeVisible(); await expect(done.nth(0).locator('li').first()).toContainText('<b>파일</b> 하나'); await expect(done.nth(0).locator('li.on')).toHaveText('✓PostgreSQL서버가 필요'); await expect(done.nth(1).locator('li.on b')).toHaveText(['검색', '통계']);
   await say('다시 DB를 정하자'); await expect(form).toBeVisible(); await say('MySQL로 해'); await expect(page.locator('#log .m:not(.me)').last()).toContainText('말씀대로 하겠습니다.'); expect(answered().at(-1).message).toContain('MySQL로 해');
 });
 test('계획 먼저: 계획을 읽고 승인하면 바꾸기 전 권한으로 돌아간다', async ({ page }) => {

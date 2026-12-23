@@ -49,7 +49,7 @@ const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Se
 const waitPill = x => [tr(actGroupOf(x) === 'new' ? 'wait.new' : 'wait.rest'), 'waiting', 'reply'];
 // 줄의 상태 → [글, 색, 그림]. 답할 차례는 무엇을 기다리는지(물어봄·허락·머지·답)로 나눈다
 const stateOf = x => x.archived ? [tr('tag.gray'), 'kept', 'box']
-  : x.source ? (x.status === 'working' ? inActive() || inHq() ? [tr('status.working'), 'working', 'work'] : ['', ''] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.blocked'), 'waiting', 'lock'] : x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''])
+  : x.source ? (x.status === 'working' ? inActive() || inHq() ? [tr('status.working'), 'working', 'work'] : ['', ''] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.askYou'), 'waiting', 'ask'] : /* 허락인지 물음인지는 열린 세션이 알려 주지 않는다 */ x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''])
   : x.status === 'merge' ? [`${x.copy ? tr('act.take') : tr('act.merge')} · ${x.files}${x.commits ? ` · ${x.commits}` : ''}`, 'merge', 'merge']
   : x.asking ? ['choice', 'plan'].includes(x.asking) ? [tr('status.askYou'), 'waiting', 'ask'] : [tr('status.blocked'), 'waiting', 'lock'] // 골라 달라거나 계획을 봐 달라는 것과, 도구를 써도 되는지 묻는 것
   : x.status === 'working' ? [x.speaking && x.mode !== 'solo' ? tr('status.turn', { name: x.speaking }) : tr('status.working'), 'working', 'work']

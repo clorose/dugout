@@ -69,6 +69,9 @@ test('답장하는 곳에 그 AI의 마지막 답 전문이 같이 보인다 (�
   // 5초 갱신 뒤에도 전문과 위치가 그대로다
   await refreshNow(page);
   await expect(last.locator('p').last()).toBeInViewport();
+  // 코드블록의 복사 버튼은 그 안의 글만 복사한다
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']); await last.locator('[data-copycode]').first().click(); await expect(last.locator('[data-copycode]').first()).toHaveClass(/done/);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe((await last.locator('pre').first().textContent()).replace(/\n$/, ''));
 });
 
 test('AI의 생각은 접혀 있고, 펼친 것은 갱신해도 펼쳐진 채다', async ({ page }) => {

@@ -62,7 +62,7 @@ test('스크립트·태그가 든 제목과 답은 글자로만 보이고 실행
   await expect(answer.locator('code')).toHaveText('코드<b>');
   await expect(answer.locator('pre')).toContainText('<svg onload="window.__xss=6"></svg>');
   await expect(answer.locator('li')).toContainText('<iframe');
-  await expect(answer.locator('a, b, svg, iframe, img')).toHaveCount(0);
+  await expect(answer.locator('a, b, svg:not([data-copycode] > svg), iframe, img')).toHaveCount(0);
   await answer.locator('p').last().hover(); // onmouseover가 살아 있었다면 여기서 돈다
   expect(await planted()).toEqual({ xss: null, bad: 0 });
   expect(dialogs).toEqual([]);

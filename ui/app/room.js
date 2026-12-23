@@ -111,7 +111,14 @@ const patchHtml = p => `<pre>${p.split('\n').map(l => `<span class="${l[0] === '
 const PICKS = {};
 const picksOf = e => PICKS[e.ask] ??= e.qs.map(() => []);
 const choiceHtml = (e, open, history) => {
-  if (!open) { const a = history.find(x => x.event === 'answer' && x.ask === e.ask)?.picks; return e.qs.map((q, i) => `<div class="qq"><b>${esc(q.q)}</b>${a?.[i] ? `<span>${esc(a[i][1])}</span>` : ''}</div>`).join(''); }
+  // 답한 뒤에는 물음과 고른 답 한 줄로 접는다. 펼치면 그때의 선택지가 모두 나온다
+  if (!open) {
+    const a = history.find(x => x.event === 'answer' && x.ask === e.ask)?.picks;
+    return e.qs.map((q, i) => {
+      const k = `${e.ts}-q${i}`, said = a?.[i]?.[1] ?? '', on = o => said === o.t || (q.multi && `, ${said}, `.includes(`, ${o.t}, `));
+      return `<details class="qq" data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary><b>${esc(q.q)}</b>${said ? `<span>${esc(said)}</span>` : ''}</summary><ul>${q.opts.map(o => `<li${on(o) ? ' class="on"' : ''}><i aria-hidden="true">${on(o) ? '✓' : ''}</i><span><b>${esc(o.t)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span></li>`).join('')}</ul></details>`;
+    }).join('');
+  }
   const p = picksOf(e);
   return `<div class="ah">${esc(e.text)}</div>${e.qs.map((q, i) => `<div class="qq" role="${q.multi ? 'group' : 'radiogroup'}" aria-label="${esc(q.q)}"><b>${esc(q.q)}</b>${q.multi ? `<small>${esc(tr('ask.multi'))}</small>` : ''}${q.opts.map((o, n) => `<button type="button" class="op" role="${q.multi ? 'checkbox' : 'radio'}" aria-checked="${p[i].includes(n)}" data-op="${i}.${n}"><i aria-hidden="true"></i><span><b>${esc(o.t)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span></button>`).join('')}</div>`).join('')}
     <div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1"${p.every(x => x.length) ? '' : ' disabled'}>${esc(tr('act.answer'))}</button></div><small class="oth">${esc(tr('ask.other'))}</small>`;
