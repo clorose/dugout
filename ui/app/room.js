@@ -121,7 +121,7 @@ const choiceHtml = (e, open, history) => {
   }
   const p = picksOf(e);
   return `<div class="ah">${esc(e.text)}</div>${e.qs.map((q, i) => `<div class="qq" role="${q.multi ? 'group' : 'radiogroup'}" aria-label="${esc(q.q)}"><b>${esc(q.q)}</b>${q.multi ? `<small>${esc(tr('ask.multi'))}</small>` : ''}${q.opts.map((o, n) => `<button type="button" class="op" role="${q.multi ? 'checkbox' : 'radio'}" aria-checked="${p[i].includes(n)}" data-op="${i}.${n}"><i aria-hidden="true"></i><span><b>${esc(o.t)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span></button>`).join('')}</div>`).join('')}
-    <div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1"${p.every(x => x.length) ? '' : ' disabled'}>${esc(tr('act.answer'))}</button></div><small class="oth">${esc(tr('ask.other'))}</small>`;
+    ${e.qs.every(q => q.opts.length) ? `<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1"${p.every(x => x.length) ? '' : ' disabled'}>${esc(tr('act.answer'))}</button></div>` : ''}<small class="oth">${esc(tr('ask.other'))}</small>`;
 };
 const planHtml = (e, open) => open ? `<div class="ah">${esc(e.text)}</div><div class="text plan">${md(e.what)}</div><div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.planGo'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.planNo'))}</button></div><small class="oth">${esc(tr('ask.planOther'))}</small>`
   : `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(e.tool)}</summary><div class="text plan">${md(e.what)}</div></details>`;

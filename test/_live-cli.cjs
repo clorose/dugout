@@ -17,16 +17,17 @@ module.exports = function live(args, turn, note = () => {}) {
     if (e.type === 'control_response') { waits[e.response.request_id]?.(e.response.response); delete waits[e.response.request_id]; return; }
     note(e.request); out({ type: 'control_response', response: { subtype: 'success', request_id: e.request_id } });
   };
-  const thread = 'fake-codex-thread', total = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }; let turnNo = 0;
+  const thread = 'fake-codex-thread', total = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }; let turnNo = 0, steered = null;
   const codex = e => {
     if (!e.method) { waits[e.id]?.(e.result); delete waits[e.id]; return; }
     if (e.id == null) return;
     note({ method: e.method, ...e.params }); const ok = result => out({ id: e.id, result }), tell = (method, p) => out({ method, params: { threadId: thread, ...p } });
     if (/^thread\/(start|resume)$/.test(e.method)) return ok({ thread: { id: e.params.threadId ?? thread }, sandbox: { type: 'workspaceWrite', writableRoots: [], networkAccess: false } });
     ok({});
+    if (e.method === 'turn/steer') steered?.(e.params.input[0].text);
     if (e.method === 'turn/start') queue(async () => {
       const threadId = e.params.threadId, turnId = `turn-${++turnNo}`; tell('turn/started', { threadId, turn: { id: turnId } });
-      const ask = async (tool, input) => input.path ? (tell('item/started', { threadId, turnId, item: { type: 'fileChange', id: 'f', changes: [{ path: input.path, kind: { type: 'add' }, diff: 'x' }] } }), await asking(id => ({ id, method: 'item/fileChange/requestApproval', params: { threadId, turnId, itemId: 'f' } }))).decision === 'accept' : (await asking(id => ({ id, method: 'item/commandExecution/requestApproval', params: { threadId, turnId, itemId: 'i', command: input.command } }))).decision === 'accept';
+      const ask = async (tool, input) => tool === 'AskUserQuestion' ? new Promise(r => { steered = r; tell('item/completed', { threadId, turnId, item: { type: 'agentMessage', id: 'q', text: '묻는 말', questions: input.questions.map(q => ({ title: q.question, options: q.options })) } }); }) : input.path ? (tell('item/started', { threadId, turnId, item: { type: 'fileChange', id: 'f', changes: [{ path: input.path, kind: { type: 'add' }, diff: 'x' }] } }), await asking(id => ({ id, method: 'item/fileChange/requestApproval', params: { threadId, turnId, itemId: 'f' } }))).decision === 'accept' : (await asking(id => ({ id, method: 'item/commandExecution/requestApproval', params: { threadId, turnId, itemId: 'i', command: input.command } }))).decision === 'accept';
       const text = await turn({ prompt: e.params.input[0].text, ask });
       const last = { inputTokens: 900, cachedInputTokens: 0, outputTokens: 60 }; total.inputTokens += 900; total.outputTokens += 60;
       tell('item/completed', { threadId, turnId, item: { type: 'agentMessage', phase: 'final_answer', text } }); tell('thread/tokenUsage/updated', { threadId, turnId, tokenUsage: { total, last } }); tell('turn/completed', { threadId, turn: { id: turnId, status: 'completed' } });
@@ -40,7 +41,7 @@ module.exports = function live(args, turn, note = () => {}) {
     if (e.method !== 'session/prompt') return ok({});
     queue(async () => {
       const { sessionId } = e.params, options = [{ optionId: 'y', kind: 'allow_once' }, { optionId: 'n', kind: 'reject_once' }];
-      const ask = async (tool, input) => (await asking(id => ({ jsonrpc: '2.0', id, method: 'session/request_permission', params: { sessionId, toolCall: input.path ? { kind: 'edit', title: input.path, content: [{ type: 'diff', path: input.path, oldText: null, newText: 'x' }] } : { kind: 'execute', title: input.command, rawInput: { CommandLine: input.command } }, options } }))).outcome.optionId === 'y';
+      const ask = async (tool, input) => tool === 'AskUserQuestion' ? JSON.stringify(await asking(id => ({ jsonrpc: '2.0', id, method: 'elicitation/create', params: { sessionId, mode: 'form', requestedSchema: { type: 'object', properties: Object.fromEntries(input.questions.flatMap((q, i) => { const o = q.options.map((title, n) => ({ const: String(n + 1), title })); return [[`q${i + 1}`, q.multiSelect ? { type: 'array', title: q.question, items: { anyOf: o } } : { type: 'string', title: q.question, oneOf: o }], [`q${i + 1}_other`, { type: 'string', title: 'Other' }]]; })) } } }))) : (await asking(id => ({ jsonrpc: '2.0', id, method: 'session/request_permission', params: { sessionId, toolCall: input.path ? { kind: 'edit', title: input.path, content: [{ type: 'diff', path: input.path, oldText: null, newText: 'x' }] } : { kind: 'execute', title: input.command, rawInput: { CommandLine: input.command } }, options } }))).outcome.optionId === 'y';
       const text = await turn({ prompt: e.params.prompt[0].text, ask });
       out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } } });
       ok({ stopReason: 'end_turn', usage: { inputTokens: 700, outputTokens: 40 } });

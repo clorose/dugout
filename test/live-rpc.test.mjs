@@ -13,7 +13,7 @@ const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-rpc-'))), bin = join
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 // "실행"이 든 말이면 명령을 돌려도 되는지 묻고 결과를 답한다
 writeFileSync(bin, `#!/usr/bin/env node
-require(${JSON.stringify(new URL('_live-cli.cjs', import.meta.url).pathname)})(process.argv.slice(2), async ({ prompt, ask }) => prompt.startsWith('쓰기 ') ? (await ask('Write', { path: prompt.slice(3), file_path: prompt.slice(3) }) ? '했음' : '못 함') : prompt.includes('실행') ? (await ask('Bash', { command: 'rm x' }) ? '했음' : '못 함') : '답',
+require(${JSON.stringify(new URL('_live-cli.cjs', import.meta.url).pathname)})(process.argv.slice(2), async ({ prompt, ask }) => prompt === '물어봐' ? await ask('AskUserQuestion', { questions: [{ question: '점심?', options: ['밥', '빵'] }, { question: '토핑?', multiSelect: true, options: ['치즈', '파', '김'] }] }) : prompt.startsWith('쓰기 ') ? (await ask('Write', { path: prompt.slice(3), file_path: prompt.slice(3) }) ? '했음' : '못 함') : prompt.includes('실행') ? (await ask('Bash', { command: 'rm x' }) ? '했음' : '못 함') : '답',
   n => require('fs').appendFileSync(${JSON.stringify(LOG)}, JSON.stringify(n) + '\\n'));
 `, { mode: 0o755 });
 const notes = () => readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l));
@@ -51,4 +51,16 @@ for (const [name, open] of [['Claude', openClaude], ['Codex', openCodex], ['Anti
   assert.equal((await s.turn(`쓰기 ${join(visuals, 'a.html')}`, 5000)).text, '했음'); assert.deepEqual(asks, []);
   for (const f of [join(tmp, 'b.html'), join(visuals, '..', 'c.html')]) assert.equal((await s.turn(`쓰기 ${f}`, 5000)).text, '못 함'); assert.equal((await s.turn('실행', 5000)).text, '못 함'); assert.equal(asks.length, 3);
   await s.set({ perm: 'read' }); assert.equal((await s.turn(`쓰기 ${join(visuals, 'a.html')}`, 5000)).text, '못 함'); assert.equal(asks.length, 3); await s.close();
+});
+
+for (const [name, open, picked, said, none] of [
+  ['Codex', openCodex, '점심? → 빵\n토핑? → 치즈, 김', '둘 다 싫어', null],
+  ['Antigravity', openAgy, '{"action":"accept","content":{"q1":"2","q2":["1","3"]}}', '{"action":"accept","content":{"q1_other":"둘 다 싫어","q2_other":"둘 다 싫어"}}', '{"action":"decline"}'],
+]) test(`${name}: 선택지로 물으면 어떤 권한이든 사용자에게 오고, 고른 것이나 쓴 말이 그대로 간다. 기다리는 중에 권한을 바꿔도 대신 답하지 않는다`, async () => {
+  let how; const asks = [], s = open({ bin, cwd: tmp, perm: 'read', onAsk: q => { asks.push(q); setTimeout(async () => { await s.set({ perm: 'full' }); assert.equal(s.answer(q.id, ...how), true); }, 50); } });
+  how = [true, { answers: { '점심?': '빵', '토핑?': '치즈, 김' } }]; assert.equal((await s.turn('물어봐', 5000)).text, picked);
+  assert.equal(asks[0].tool, 'AskUserQuestion'); assert.deepEqual(asks[0].input.questions.map(q => [q.question, q.options.map(o => o.label)]), [['점심?', ['밥', '빵']], ['토핑?', ['치즈', '파', '김']]]);
+  await s.set({ perm: 'edit' }); how = [false, { text: '둘 다 싫어' }]; assert.equal((await s.turn('물어봐', 5000)).text, said);
+  if (none) { how = [false]; assert.equal((await s.turn('물어봐', 5000)).text, none); }
+  await s.close();
 });
