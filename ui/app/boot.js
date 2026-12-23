@@ -9,7 +9,7 @@
   await refresh();
   // 새 화면으로 새로고침했으면 보던 곳으로 돌아간다
   try { const b = JSON.parse(sessionStorage.getItem('dugout:back') ?? 'null'); sessionStorage.removeItem('dugout:back');
-    if (b) { if (b.p) pickFilter(null, b.p); else if (b.f && b.f !== 'hq') pickFilter(b.f); if (b.room) open(b.room); else if (b.agent) openAgent(b.agent); } } catch {}
+    if (b) { if (b.p) pickFilter(null, b.p); else if (b.f && b.f !== 'hq') { pickFilter(['waiting', 'working'].includes(b.f) ? 'active' : b.f); if (b.f === 'active' && ACT_VIEWS.some(v => v[0] === b.act)) { ACT = b.act; renderDash(); } } if (b.room) open(b.room); else if (b.agent) openAgent(b.agent); } } catch {}
   loadDebates(); loadArchive(); loadTrash(); // 왼쪽 메뉴의 개수
   setInterval(refresh, 5000);
 })();

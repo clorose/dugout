@@ -5,7 +5,7 @@ document.addEventListener('keydown', e => {
   // 글 쓰는 칸에서는 Esc 한 번에 칸에서 나오고, 한 번 더 누르면 대화를 닫는다 (쓰던 글은 남는다)
   if (e.key === 'Escape' && !e.isComposing && ['input', 'agentIn', 'srvIn', 'cmdIn'].includes(e.target.id)) return e.target.blur();
   if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
-  if (e.key === '/') { e.preventDefault(); if (inHq()) pickFilter('waiting'); screen('list'); $('#dashQ').focus(); }
+  if (e.key === '/') { e.preventDefault(); if (inHq()) pickFilter('active'); screen('list'); $('#dashQ').focus(); }
   else if (e.key === 'Escape' && (!$('#chat').hidden || !$('#agentView').hidden || !$('#srvView').hidden) && !ctxMenu && !profile) { showDash(); screen('list'); }
   else if (e.key === 'j' || e.key === 'k') {
     const rows = [...document.querySelectorAll('#dashList .dr')]; if (!rows.length) return;
@@ -149,6 +149,8 @@ function renderCtxRing(el, input, model, window) {
   el.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="${r}"/><circle class="fg" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>`;
 }
 const canCloseAgent = x => x && (x.source === 'tmux' || x.source === 'pty' || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal'));
+// 읽은 답이 남아 있을 때만 안 읽음으로 되돌릴 수 있다
+const canUnread = x => x.id && !x.archived && !isNew(x) && x.status !== 'working' && !!x.reply && (x.source ? !!timeOf(x) : x.last?.kind !== 'user');
 function showCtx(ch, x, y) {
   closeCtx();
   const id = ch.dataset.id ?? ch.dataset.agent ?? ch.dataset.go, room = !!ch.dataset.id || ch.dataset.k === 'room', it = itemOf(id) ?? {};
@@ -160,6 +162,7 @@ function showCtx(ch, x, y) {
   ctxMenu.innerHTML = `<div class="tags" role="group" aria-label="${esc(tr('nav.tags'))}">${TAGS.map(([c]) => [c, tagWord(c)]).map(([c, w]) => `<button type="button" class="tg ${c}" data-tag="${c}" aria-pressed="${it.tag === c}" aria-label="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}" title="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}"></button>`).join('')}</div>`
     + (soloCli ? `<div class="vars" role="group" aria-label="${esc(tr('ctx.iconColor'))}">${[0, 1, 2, 3].map(v => `<button type="button" data-avvar="${v}" aria-pressed="${curVar === v}" title="${esc(tr('ctx.iconN', { n: v + 1 }))}"><div class="av${v ? ` v${v}` : ''}" style="background:${faceOf(soloCli) ? `url(${apiUrl(`/avatars/${faceOf(soloCli)}.png`)}) center/cover` : colorOf(soloCli)}">${faceOf(soloCli) ? '' : esc(initial(AGENT_LABEL[soloCli] ?? soloCli))}</div></button>`).join('')}</div>` : '')
     + `<button type="button" data-act="pin">${esc(PINNED.has(id) ? tr('act.unpin') : tr('act.pin'))}</button>`
+    + (canUnread(it) ? `<button type="button" data-act="unread">${esc(tr('act.markUnread'))}</button>` : '')
     + (it.archived === 'auto' ? `<button type="button" data-tag="">${esc(tr('act.unarchive'))}</button>` : '')
     + (room ? `<button type="button" class="danger" data-act="delete">${esc(tr('act.delete'))}</button>`
       : closable ? `<button type="button" class="danger" data-act="close">${esc(tr('ctx.closeSession'))}</button>`
@@ -173,6 +176,7 @@ function showCtx(ch, x, y) {
     closeCtx();
     if (b.dataset.avvar != null) return setAvVar(id, Number(b.dataset.avvar));
     if (b.dataset.act === 'pin') return togglePin(id);
+    if (b.dataset.act === 'unread') return markUnread(it);
     if (b.dataset.tag != null) return tagIt(id, b.dataset.tag && b.dataset.tag !== it.tag ? b.dataset.tag : null);
     const title = ch.title || it.title || tr('ctx.thisChat');
     if (b.dataset.act === 'close') {

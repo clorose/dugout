@@ -33,7 +33,7 @@ import { say, sayNow, take, move, setGroup, setWhen, whenOf, passing, queueOf, d
 import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches } from '../lib/watch.mjs';
 import { adopt, pastChats } from '../lib/adopt.mjs';
 import { orcaLinkOn, setOrcaLink } from '../lib/orca-chat.mjs';
-import { liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSession, setSessionOptions, hideSession, markSessionSeen, CLIS } from '../lib/live.mjs';
+import { liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSession, setSessionOptions, hideSession, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
@@ -317,7 +317,7 @@ async function handle(req, res) {
       // 읽어 가는 것만으로는 본 것이 아니다. 사용자가 그 화면을 보고 있을 때 화면이 seen으로 알린다
       if (req.method === 'GET' && !act) { const d = await sessionDetail(id); return d ? json(res, 200, { ...d, ...queueView(id, d) }) : json(res, 404, { error: tt('err.noSession') }); }
       if (req.method === 'GET' && act === 'history') { const h = await sessionHistory(id, url.searchParams.get('key'), Math.max(0, Number(url.searchParams.get('before')) || 0)); return h ? json(res, 200, h) : json(res, 404, { error: tt('err.noHistory') }); }
-      if (req.method === 'POST' && act === 'seen') { markSessionSeen(id); return json(res, 200, { ok: true }); }
+      if (req.method === 'POST' && act === 'seen') { const b = await readBody(req); if (b.unread) markSessionUnseen(id, Number(b.at)); else markSessionSeen(id); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && act === 'message') { const r = await say(id, (await readBody(req)).text); markSessionSeen(id); return json(res, 200, { ...r, ...queueView(id) }); }
       // 기다리는 말: take = 꺼내기(고치기, 빼기), now = 지금 보내기, move = 순서, when = 언제 보낼지
       if (req.method === 'POST' && act === 'watch') { const b = await readBody(req); if (b.op === 'remove') removeWatch(id, b.watch); else addWatch(id, b.subject, { title: b.title, once: b.once !== false }); return json(res, 200, queueView(id)); }
@@ -480,8 +480,9 @@ async function handle(req, res) {
 
     // 사용자가 실제로 본 마지막 답의 시각까지 본 것으로 적는다 (탭을 띄워만 두고 자리를 비웠을 때 온 답은 안 본 것이다)
     if (req.method === 'POST' && action === 'seen') {
-      const at = Math.min(Number((await readBody(req)).at) || 0, Date.now());
-      if (at > seenAt(dir)) markSeen(dir, at);
+      const b = await readBody(req), at = Math.min(Number(b.at) || 0, Date.now());
+      if (b.unread && at) markSeen(dir, Math.min(seenAt(dir), at - 1)); // 나중에 답하려고 안 읽은 것으로 되돌린다
+      else if (at > seenAt(dir)) markSeen(dir, at);
       return json(res, 200, { ok: true });
     }
 

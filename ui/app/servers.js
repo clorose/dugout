@@ -128,7 +128,7 @@ function renderNav() {
   if (pressing) { pendingDash = true; return; }
   // 다시 그려도 키보드로 고른 줄을 놓치지 않게 한다
   const ae = document.activeElement?.closest?.('#side .fl'), back = ae && ['f', 'p'].map(k => ae.dataset[k] != null && `#side [data-${k}="${CSS.escape(ae.dataset[k])}"]`).find(Boolean);
-  const fresh = unseenOf(d), news = { waiting: fresh.filter(x => x.source || x.mode === 'solo' || x.status === 'merge').length, debates: fresh.filter(x => !x.source && x.mode !== 'solo' && x.status !== 'merge').length };
+  const fresh = unseenOf(d), news = { active: activeOf(d).filter(isNew).length, debates: fresh.filter(x => !x.source && x.mode !== 'solo' && x.status !== 'merge').length };
   const fHtml = FILTERS.map(([k, key]) => { const c = k === 'hq' ? (d.hq ?? []).filter(r => r.talks.some(needs)).length : k === 'trash' ? TRASH.items.length : k === 'archive' ? ARCH.projects.reduce((a, p) => a + Number(p.n), 0) : k === 'debates' ? DEBATES.total : listOf(d, k).length;
     return `${k === 'servers' ? '<div class="nav-sep"></div>' : ''}<button type="button" class="fl ${c ? '' : 'zero'} ${news[k] ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}>${markOf(k, c)}<span class="tx">${esc(tr(key))}</span>${badge(news[k])}<span class="c">${c}</span></button>`; }).join('');
   if (fHtml !== lastFiltersHtml) { $('#filters').innerHTML = lastFiltersHtml = fHtml; }
@@ -168,21 +168,29 @@ $('#projects').addEventListener('keydown', e => {
   const l = navOrder(DASHDATA), i = l.indexOf(p);
   if (e.key === 'ArrowUp' ? i > 0 : i < l.length - 1) moveProject(p, e.key === 'ArrowUp' ? l[i - 1] : l[i + 2] ?? null);
 });
+// 진행 중 위의 단추. 수가 바뀔 때만 글자를 고친다 (단추를 새로 만들면 키보드로 고른 자리를 놓친다)
+function renderActSeg(l) {
+  const box = $('#actSeg'); box.hidden = !inActive(); if (box.hidden) return;
+  if (!box.children.length) box.innerHTML = ACT_VIEWS.map(([k]) => `<button type="button" data-act-view="${k}"><span></span><i></i></button>`).join('');
+  ACT_VIEWS.forEach(([k, key, on], i) => { const b = box.children[i], n = String(l.filter(on).length); b.classList.toggle('on', ACT === k); b.setAttribute('aria-pressed', ACT === k); if (b.firstChild.textContent !== tr(key)) b.firstChild.textContent = tr(key); if (b.lastChild.textContent !== n) b.lastChild.textContent = n; });
+}
+$('#actSeg').onclick = e => { const b = e.target.closest('[data-act-view]'); if (!b) return; ACT = b.dataset.actView; shown = PAGE; $('#dashBody').scrollTop = 0; renderDash(); };
 function setHead(title, n, sub = '') { $('#listTitle').textContent = title; $('#listCount').textContent = n; $('#listSub').textContent = sub; }
 const moreBtn = l => l.length > shown ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: l.length - shown }))}</button>` : '';
 function renderDash() {
   const d = DASHDATA; if (!d) return;
   if (pressing) { pendingDash = true; return; }
   renderNav();
-  document.body.toggleAttribute('data-hq', inHq());
+  document.body.toggleAttribute('data-hq', inHq()); document.body.toggleAttribute('data-active', inActive());
   if (inHq()) { if (lastDashHtml) { $('#dashList').innerHTML = lastDashHtml = ''; } return renderHq(); }
+  renderActSeg(inActive() ? activeOf(d) : []);
   if (searchQ) return;
   // 버튼을 누르는 중이거나 오류를 보여 주는 동안은 다시 그리지 않는다 (5초마다 새로 받아도 그 줄이 사라지지 않게)
   if ($('#dashList .armed, #dashList .aerr:not(:empty), #dashList .acts button:disabled, #dashList [data-rowsrv]:disabled')) return;
     let html, n;
   if (PROJECT) {
     // 프로젝트: 채팅(하나와 하는 대화)과 토론, 서버로 나눈다. 상단 고정 → 최근 활동 순(보관됨은 아래로)으로 정렬해 일하는 중에도 튀지 않게
-    const seen = new Set(), l = ['waiting', 'working', 'agents', 'recent', 'kept'].flatMap(k => listOf(d, k)).filter(x => x.projectName === PROJECT && !seen.has(x.id) && seen.add(x.id))
+    const seen = new Set(), l = ['active', 'agents', 'recent', 'kept'].flatMap(k => listOf(d, k)).filter(x => x.projectName === PROJECT && !seen.has(x.id) && seen.add(x.id))
       .sort((a, b) => (PINNED.has(b.id) - PINNED.has(a.id)) || (!!a.archived - !!b.archived) || ((timeOf(b) ?? 0) - (timeOf(a) ?? 0)));
     n = l.length;
     setHead(PROJECT, n);
@@ -201,19 +209,17 @@ function renderDash() {
     n = FILTER === 'archive' ? ARCH.total : FILTER === 'debates' ? DEBATES.total : l.length;
     setHead(filterName(FILTER), n, FILTER === 'agents' ? sourcesWord(l) : '');
     $('#projNew').hidden = true;
-    if (FILTER === 'waiting') {
-      const g = waitGroups(l), due = new Set(l.map(x => x.id)); // 붙잡아 둔 일하는 중 대화는 줄만 두고 세지 않는다
-      html = ['new', 'turn', 'stale'].filter(k => g[k].length).map(k => { const f = isFolded(k), rows = g[k], c = rows.filter(x => due.has(x.id)).length;
-        return `<section class="dsec wait-${k}${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="${k}" aria-expanded="${!f}">${CHV}<span>${esc(tr(`wait.${k}`))}${c ? ` · ${c}` : ''}</span>${k === 'stale' ? `<small>${esc(tr('wait.staleNote', { n: STALE_H }))}</small>` : ''}</button></h3>${f ? '' : `${rows.slice(0, shown).map(rowOf).join('')}${moreBtn(rows)}`}</section>`; }).join('');
-    } else html = (FILTER === 'working' ? holdOpen('working', { all: [...l] }).all : l).slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: n - l.length }))}</button>` : '' : moreBtn(l));
+    if (FILTER === 'active') {
+      const g = activeView(l), open = !!localStorage.getItem('dugout:staleopen');
+      html = g.now.slice(0, shown).map(rowOf).join('') + moreBtn(g.now) + (g.stale.length ? `<section class="dsec stale${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-stale aria-expanded="${open}">${CHV}<span>${esc(tr('wait.stale'))} · ${g.stale.length}</span><small>${esc(tr('wait.staleNote', { n: STALE_H }))}</small></button></h3>${open ? g.stale.map(rowOf).join('') : ''}</section>` : '');
+    } else html = l.slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: n - l.length }))}</button>` : '' : moreBtn(l));
   }
-  const empty = PROJECT ? SRV.project === PROJECT ? [tr('empty.recentTitle'), tr('empty.recentDesc')] : ['…', ''] : FILTER === 'waiting' ? [tr('empty.waitingTitle'), tr('empty.waitingDesc')]
+  const empty = PROJECT ? SRV.project === PROJECT ? [tr('empty.recentTitle'), tr('empty.recentDesc')] : ['…', ''] : FILTER === 'active' ? ACT === 'working' ? [tr('empty.workingTitle'), tr('empty.workingDesc')] : ACT === 'new' ? [tr('empty.newTitle'), tr('empty.waitingDesc')] : [tr('empty.activeTitle'), tr('empty.activeDesc')]
     : FILTER.startsWith('tag-') ? [tr('empty.keptTitle'), tr('empty.keptDesc')]
     : FILTER === 'kept' ? [tr('empty.keptTitle'), tr('empty.keptDesc')]
     : FILTER === 'archive' ? [tr('empty.recentTitle'), tr('empty.recentDesc')]
     : FILTER === 'trash' ? [tr('trash.emptyTitle'), tr('trash.emptyDesc')]
     : FILTER === 'debates' ? [tr('empty.debatesTitle'), tr('empty.debatesDesc')]
-    : FILTER === 'working' ? [tr('empty.workingTitle'), tr('empty.workingDesc')]
     : FILTER === 'agents' ? [tr('empty.agentsTitle'), tr('empty.agentsDesc')] : FILTER === 'servers' ? [tr('empty.serversTitle'), tr('empty.serversDesc')] : [tr('empty.recentTitle'), tr('empty.recentDesc')];
   const list = $('#dashList'), top = $('#dashBody').scrollTop;
   const armed = list.querySelector('[data-archdel].armed'); if (armed && FILTER === 'archive') return; // 지우기를 확인하는 동안에는 다시 그리지 않는다
@@ -226,7 +232,7 @@ function renderDash() {
   }
 }
 function pickFilter(f, p = null) {
-  FILTER = p ? null : f; PROJECT = p; picked = true; shown = PAGE;
+  FILTER = p ? null : f; PROJECT = p; ACT = 'all'; picked = true; shown = PAGE;
   if (searchQ) { searchQ = ''; $('#dashQ').value = ''; }
   $('#dashBody').scrollTop = 0;
   if (inHq()) showDash(); else { if (!$('#hqView').hidden) showPane('emptyView'); renderDash(); }

@@ -29,8 +29,9 @@
 
 <section id="list">
   <header>
-    <div class="lh"><button type="button" class="icon-btn" id="listBack" aria-label="메뉴로" data-i18n-aria="nav.backToMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="listTitle" data-i18n="nav.waiting">입력 대기</h2><span class="n" id="listCount">0</span><span class="sub" id="listSub"></span><button type="button" class="btn ghost sm" id="projNew" data-i18n="list.newChat" hidden>+ 새 채팅</button></div>
+    <div class="lh"><button type="button" class="icon-btn" id="listBack" aria-label="메뉴로" data-i18n-aria="nav.backToMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="listTitle" data-i18n="nav.active">진행 중</h2><span class="n" id="listCount">0</span><span class="sub" id="listSub"></span><button type="button" class="btn ghost sm" id="projNew" data-i18n="list.newChat" hidden>+ 새 채팅</button></div>
     <label class="dsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dashQ" type="search" placeholder="채널 제목, 프로젝트 찾기" data-i18n-placeholder="list.searchPlaceholder" autocomplete="off" spellcheck="false" aria-label="채널과 프로젝트 찾기" data-i18n-aria="list.searchAria"><kbd>/</kbd></label>
+    <div class="hq-seg" id="actSeg" role="group" aria-label="진행 중인 대화 골라 보기" data-i18n-aria="list.actAria" hidden></div>
   </header>
   <div id="dashBody"><div id="dashList"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div></div>
 </section>

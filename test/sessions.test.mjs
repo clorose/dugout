@@ -35,6 +35,7 @@ test('살아 있는 대화형 세션만, 끝부분에서 마지막 지시와 답
   session('live', { sessionId: 's1', cwd, entrypoint: 'orca' });
   session('dead', { pid: process.pid + 1e6, sessionId: 'dead', cwd }); // 끝난 프로세스
   session('headless', { pid: process.ppid, sessionId: 's2', cwd: '/tmp/other', kind: 'print' }); // 헤드리스 호출
+  session('channel', { pid: process.ppid, sessionId: 's3', cwd: '/tmp/other', entrypoint: 'sdk-cli' }); // [Reg] duggle 채널이 켜 둔 claude -p. kind는 interactive로 적힌다
 
   const [s, ...rest] = openSessions();
   assert.equal(rest.length, 0);

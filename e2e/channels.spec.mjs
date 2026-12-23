@@ -37,7 +37,7 @@ test('안 본 답: 프로젝트에 빨간 배지가 붙고, 창이 앞에 있을
   const red = id => row(page, id).locator('.pill-st').evaluate(e => getComputedStyle(e).color === getComputedStyle(document.querySelector('.nb')).backgroundColor);
   await expect.poll(async () => [await red('room-unseen'), await red('room-seen')]).toEqual([true, false]); // 그 순간 다시 그려지면 떼어진 줄을 읽는다
   await expect(row(page, 'room-seen').locator('.fc .dot')).toHaveCount(0);
-  await expect(page.locator('#filters [data-f="waiting"] .nb')).toHaveText('1');
+  await expect(page.locator('#filters [data-f="active"] .nb')).toHaveText('1');
 
   // 1) 창이 뒤에 있는 채로 대화가 열려 있을 때: 답은 화면에 왔지만 본 것으로 적지 않는다
   await page.evaluate(() => { document.hasFocus = () => false; });
@@ -64,24 +64,58 @@ test('테두리 색: 한 프로젝트에 같은 AI가 여럿이면 서로 다르
   expect(await colors('beta-api', ['room-tag', 'room-del', 'room-keep'])).toEqual(beta);
 });
 
-test('입력 대기: 새 답 · 내 차례 · 한참 멈춘 대화로 나뉘고, 연 줄은 다른 대화를 열 때까지 제자리에 있다', async ({ page }) => {
+test('진행 중: 읽어도 줄이 옮겨 가지 않고, 단추로 새 답만 보고, 한참 멈춘 대화는 접혀 있고, 안 읽음으로 되돌릴 수 있다', async ({ page }) => {
   app.seedRoom('room-new', { title: '방금 온 답', cwd: app.proj('delta-docs'), history: talk('방금 끝냈습니다.', 60_000), seen: ago(600_000) });
   app.seedRoom('room-old', { title: '어제 읽은 대화', cwd: app.proj('delta-docs'), history: talk('어제 끝냈습니다.', 7 * 3600_000), seen: Date.now() });
+  app.seedRoom('room-oldnew', { title: '어제 온 안 읽은 답', cwd: app.proj('delta-docs'), history: talk('어제 끝냈습니다.', 8 * 3600_000), seen: ago(9 * 3600_000) });
   await gotoApp(page, app);
-  await page.locator('#filters [data-f="waiting"]').click();
-  const at = (sec, id) => page.locator(`.wait-${sec} [data-id="${id}"]`);
-  await expect(at('new', 'room-new')).toContainText('delta-docs');
-  await expect(at('turn', 'room-seen')).toBeVisible();
-  await expect(at('stale', 'room-old')).toBeVisible();
-  await at('new', 'room-new').click();
-  await expect(page.locator('#filters [data-f="waiting"] .nb')).toHaveCount(0); // 읽었다
-  await expect(at('new', 'room-new')).toBeVisible();
-  await at('turn', 'room-seen').click(); await refreshNow(page);
-  await expect(at('turn', 'room-new')).toBeVisible();
-  // 접은 것은 새로 고쳐도 접혀 있다
-  await page.locator('[data-sec="stale"]').click(); await expect(at('stale', 'room-old')).toHaveCount(0);
-  await gotoApp(page, app); await page.locator('#filters [data-f="waiting"]').click();
-  await expect(page.locator('[data-sec="stale"]')).toHaveAttribute('aria-expanded', 'false');
+  const nav = page.locator('#filters [data-f="active"]'), view = k => page.locator(`#actSeg [data-act-view="${k}"]`);
+  await nav.click();
+  const order = () => page.locator('#dashList > .dr').evaluateAll(l => l.map(e => e.dataset.id)), stale = page.locator('#dashList [data-stale]');
+  await expect(row(page, 'room-new')).toContainText('delta-docs');
+  await expect(row(page, 'room-oldnew')).toBeVisible(); // 오래됐어도 안 읽었으면 접지 않는다
+  await expect(stale).toHaveAttribute('aria-expanded', 'false');
+  await expect(row(page, 'room-old')).toHaveCount(0);
+  const before = await order();
+
+  // 읽으면 빨간 표시만 사라지고 자리는 그대로다. 다른 대화를 열어도 옮겨 가지 않는다
+  await expect(nav.locator('.nb')).toHaveText('2');
+  await row(page, 'room-new').click();
+  await expect(row(page, 'room-new')).not.toHaveClass(/unseen/);
+  expect(await order()).toEqual(before);
+  await row(page, 'room-seen').click(); await refreshNow(page);
+  expect(await order()).toEqual(before);
+
+  // 안 읽음으로 표시하면 다시 빨개지고, 새로 고쳐도 남는다
+  await row(page, 'room-new').click({ button: 'right' });
+  await page.locator('.ctx [data-act="unread"]').click();
+  await expect(row(page, 'room-new')).toHaveClass(/unseen/);
+  await gotoApp(page, app); await nav.click();
+  await expect(row(page, 'room-new')).toHaveClass(/unseen/);
+
+  // 새 답만 보기: 배지와 같은 수. 읽는 동안에는 줄이 남는다
+  await view('new').click();
+  await expect(view('new')).toHaveText('새 답2');
+  expect((await order()).sort()).toEqual(['room-new', 'room-oldnew']);
+  await row(page, 'room-new').click();
+  await expect(nav.locator('.nb')).toHaveText('1');
+  await expect(row(page, 'room-new')).toBeVisible();
+  // 오래된 답을 읽는 동안에는 접힌 칸으로 숨지 않고, 다른 대화를 열면 들어간다
+  await view('all').click();
+  await row(page, 'room-oldnew').click();
+  await expect(nav.locator('.nb')).toHaveCount(0);
+  await expect(row(page, 'room-oldnew')).toBeVisible();
+  await view('new').click();
+  await expect(row(page, 'room-new')).toHaveCount(0);
+  await view('all').click();
+  await row(page, 'room-seen').click();
+  await expect(row(page, 'room-oldnew')).toHaveCount(0);
+
+  // 펼친 것은 새로 고쳐도 펼쳐져 있다
+  await stale.click();
+  await expect(row(page, 'room-old')).toBeVisible();
+  await gotoApp(page, app); await nav.click();
+  await expect(stale).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('우클릭 태그: 색 태그를 붙이면 왼쪽 태그 목록에 모이고, 이름을 바꿀 수 있고, 다시 누르면 떨어진다', async ({ page }) => {
@@ -121,8 +155,8 @@ test('우클릭 태그: 색 태그를 붙이면 왼쪽 태그 목록에 모이�
   expect(app.rootJson('tags.json').tags).toEqual({});
 });
 
-test('보관: 회색 태그를 붙인 대화는 입력 대기와 허들에서 빠지고 보관됨에 모인다', async ({ page }) => {
-  // [ST] README "보관": 입력 대기 → 보관됨 → (보관 해제) → 입력 대기
+test('보관: 회색 태그를 붙인 대화는 진행 중과 허들에서 빠지고 보관됨에 모인다', async ({ page }) => {
+  // [ST] README "보관": 진행 중 → 보관됨 → (보관 해제) → 진행 중
   await gotoApp(page, app);
   await expect(page.locator('#hqRows')).toContainText('감마 대화');
   await openProject(page, 'gamma-cli');
@@ -131,17 +165,17 @@ test('보관: 회색 태그를 붙인 대화는 입력 대기와 허들에서 �
   await page.locator('#filters [data-f="kept"]').click();
   await expect(page.locator('#listTitle')).toHaveText('보관됨');
   await expect(row(page, 'room-gamma')).toBeVisible();
-  await page.locator('#filters [data-f="waiting"]').click();
-  await expect(page.locator('#listTitle')).toHaveText('입력 대기');
+  await page.locator('#filters [data-f="active"]').click();
+  await expect(page.locator('#listTitle')).toHaveText('진행 중');
   await expect(row(page, 'room-gamma')).toHaveCount(0);
   await page.locator('#filters [data-f="hq"]').click();
   await expect(page.locator('#hqRows')).not.toContainText('감마 대화');
 
-  // 보관을 풀면 다시 입력 대기로 돌아온다
+  // 보관을 풀면 다시 진행 중으로 돌아온다
   await page.locator('#filters [data-f="kept"]').click();
   await row(page, 'room-gamma').click({ button: 'right' });
   await page.locator('.ctx [data-tag="gray"]').click();
-  await page.locator('#filters [data-f="waiting"]').click();
+  await page.locator('#filters [data-f="active"]').click();
   await expect(row(page, 'room-gamma')).toBeVisible();
 });
 

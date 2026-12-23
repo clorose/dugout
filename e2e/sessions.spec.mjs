@@ -115,25 +115,24 @@ test('답장: 쉬는 세션에는 그 tmux 칸에 붙여 넣고 Enter를 보낸�
   await expect(page.locator('#agentBody .replying')).toHaveCount(0);
 });
 
-test('열어 둔 대화는 일하는 중이 되어도 입력 대기의 있던 자리에 남고, 다른 대화를 열면 빠진다', async ({ page }) => {
+test('일하는 중이 되어도 진행 중 목록에 남고, 일하는 중만 볼 때는 열어 둔 대화가 끝나도 줄이 남는다', async ({ page }) => {
   await gotoApp(page, app);
-  await page.locator('#filters [data-f="waiting"]').click();
-  const at = s => page.locator(`#dashList .dr[data-agent="tmux:${s.pane}"]`), order = () => page.locator('#dashList .dr').evaluateAll(l => l.map(e => e.dataset.agent));
-  await at(S.reply).click();
-  const before = await order(), n = Number(await page.locator('#listCount').textContent());
-  app.claudeStatus(S.reply, 'busy');
-  await expect(async () => { await refreshNow(page); await expect(at(S.reply)).toHaveClass(/working/, { timeout: 300 }); }).toPass();
+  await page.locator('#filters [data-f="active"]').click();
+  const at = s => page.locator(`#dashList .dr[data-agent="tmux:${s.pane}"]`), working = page.locator('#actSeg [data-act-view="working"]');
+  const until = (s, st, on) => { app.claudeStatus(s, st); return expect(async () => { await refreshNow(page); await expect(at(s)).toHaveClass(on ? /working/ : /waiting/, { timeout: 300 }); }).toPass(); };
+  const n = await page.locator('#listCount').textContent();
+  await until(S.reply, 'busy', true);
   await expect(at(S.reply)).toContainText('일하는 중');
-  expect(await order()).toEqual(before);
-  await expect(page.locator('#listCount')).toHaveText(String(n - 1)); // 줄은 남기고, 답할 차례의 수에서는 뺀다
   await at(S.close).click(); await refreshNow(page);
-  await expect(at(S.reply)).toHaveCount(0);
-  // 일하는 중 목록에서도 답이 끝났다고 사라지지 않는다
-  await page.locator('#filters [data-f="working"]').click();
+  await expect(at(S.reply)).toBeVisible(); // 다른 대화를 열어도 그대로 있다
+  await expect(page.locator('#listCount')).toHaveText(n);
+  const busy = parseInt((await working.textContent()).replace(/\D/g, ''), 10); // 이 파일에는 늘 일하는 중인 세션도 있다
+  await working.click();
+  await expect(at(S.close)).toHaveCount(0);
   await at(S.reply).click();
-  app.claudeStatus(S.reply, 'idle');
-  await expect(async () => { await refreshNow(page); await expect(at(S.reply)).not.toHaveClass(/working/, { timeout: 300 }); }).toPass();
+  await until(S.reply, 'idle', false);
   await expect(at(S.reply)).toBeVisible();
+  await expect(working).toHaveText(`일하는 중${busy - 1}`); // 줄은 남기고 수에서는 뺀다
 });
 
 test('빈 글은 보낼 수 없다', async ({ page }) => {

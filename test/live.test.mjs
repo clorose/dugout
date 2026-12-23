@@ -13,7 +13,7 @@ process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude');
 process.env.DUGOUT_CODEX_DIR = join(tmp, 'codex');
 process.env.DUGOUT_TMUX = join(tmp, '없는-tmux');
 process.env.DUGOUT_ORCA = join(tmp, '없는-orca');
-const { mergeSessions, hostOf, sessionOfMark, doneAt, markUnseen, markSessionSeen, sessionSeenAt, hideSession, hiddenSessions, settleOrca } = await import('../lib/live.mjs');
+const { mergeSessions, hostOf, sessionOfMark, doneAt, markUnseen, markSessionSeen, markSessionUnseen, sessionSeenAt, hideSession, hiddenSessions, settleOrca } = await import('../lib/live.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
 // 프로세스 표: 칸 %1(셸 100 → claude 101), 칸 %2(셸 200 → node 201 → codex), 칸 %3(셸만), Orca 안의 claude 401
@@ -228,6 +228,12 @@ test('안 본 답: 처음 보는 세션은 본 것으로, 그 뒤에 끝난 답�
   markSessionSeen('b', now + 5000);
   const saved = JSON.parse(readFileSync(seenFile, 'utf8'));
   assert.equal(markUnseen([{ id: 'b', status: 'idle', since: now + 3000 }], saved, now + 6000).list[0].unseen, false);
+  // 안 읽음으로 되돌리면 그 답이 다시 안 본 답이 된다. 이미 안 본 답이면 그대로 둔다
+  markSessionUnseen('b', now + 3000);
+  const back = JSON.parse(readFileSync(seenFile, 'utf8'));
+  assert.equal(markUnseen([{ id: 'b', status: 'idle', since: now + 3000 }], back, now + 6000).list[0].unseen, true);
+  markSessionUnseen('b', now + 9000); markSessionUnseen('b', NaN);
+  assert.deepEqual(JSON.parse(readFileSync(seenFile, 'utf8')), back);
 });
 
 // [L2·BV] 끝난 시각이 본 시각보다 "뒤"여야 안 본 답이다

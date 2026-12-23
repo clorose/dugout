@@ -32,13 +32,13 @@ $('#dashQ').onkeydown = e => { if (e.key === 'Escape') { e.target.value = ''; se
 let UI_VER = null;
 function checkUi(v) {
   if (!v) return; if (!UI_VER) { UI_VER = v; return; } if (v === UI_VER) return;
-  const reload = () => { try { sessionStorage.setItem('dugout:back', JSON.stringify({ f: FILTER, p: PROJECT, room: current, agent: currentAgent })); } catch {} location.reload(); };
+  const reload = () => { try { sessionStorage.setItem('dugout:back', JSON.stringify({ f: FILTER, act: ACT, p: PROJECT, room: current, agent: currentAgent })); } catch {} location.reload(); };
   const typing = [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(t => t.offsetParent && t.value.trim()) || Object.values(AGENT_DRAFTS).some(Boolean) || !!ctxMenu || !!PLAN;
   if (!typing) return reload();
   if (!$('#uiNew')) { document.body.insertAdjacentHTML('beforeend', `<div id="uiNew" role="status">${esc(tr('common.uiUpdated'))}<button type="button" class="btn sm">${esc(tr('common.reload'))}</button></div>`); $('#uiNew button').onclick = reload; }
 }
 async function refresh() {
-  DASHDATA = await (await api('/api/dashboard')).json();
+  const first = !DASHDATA; DASHDATA = await (await api('/api/dashboard')).json(); trackBusy(DASHDATA, first);
   checkUi(DASHDATA.ui);
   syncAppVersion(DASHDATA.appVersion);
   renderDash();
@@ -63,7 +63,7 @@ for (const b of document.querySelectorAll('[data-pane-close]')) b.onclick = () =
 let looked = '';
 async function look() {
   if (document.visibilityState !== 'visible' || !document.hasFocus()) return;
-  const id = current ?? currentAgent; if (!id || !DASHDATA) return;
+  const id = current ?? currentAgent; if (!id) looked = ''; if (!id || !DASHDATA) return;
   const x = DASHDATA.sessions?.find(s => s.id === id), was = unseenOf(DASHDATA).some(s => s.id === id);
   const at = current ? lastView?.history?.findLast(e => e.kind === 'ai' || e.kind === 'end')?.ts : x?.unseen ? timeOf(x) : null;
   if (!at || looked === id + at || (current && $('#chat').hidden)) return;
@@ -71,12 +71,19 @@ async function look() {
   await api(`/api/${current ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/seen`, { json: { at } }).catch(() => { looked = ''; });
   if (was) refresh();
 }
+// 나중에 답하려고 안 읽은 것으로 되돌린다. 지금 열어 둔 대화면, 다른 대화를 열었다가 돌아올 때까지 다시 읽은 것으로 적지 않는다
+async function markUnread(x) {
+  const at = x.source ? timeOf(x) : x.reply?.ts, room = !x.source; if (!at) return;
+  looked = x.id === (current ?? currentAgent) ? x.id + at : '';
+  const r = await api(`/api/${room ? 'rooms' : 'sessions'}/${encodeURIComponent(x.id)}/seen`, { json: { at, unread: true } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+  if (r.error) popup(r.error); refresh();
+}
 addEventListener('focus', look); document.addEventListener('visibilitychange', look);
 
 // 오른쪽을 비운다 (아무것도 안 고름)
 function showDash() {
   if (es) { es.close(); es = null; }
-  current = null; currentAgent = null;
+  current = null; currentAgent = null; looked = '';
   showPane(inHq() ? 'hqView' : 'emptyView');
   document.title = 'duggle';
   renderDash();
@@ -134,6 +141,7 @@ $('#roomActs').onclick = async e => {
 $('#dashBody').onclick = e => {
   if (longPressed) { longPressed = false; return; }
   if (e.target.closest('[data-more]')) return runSearch(true);
+  if (e.target.closest('[data-stale]')) { try { localStorage.getItem('dugout:staleopen') ? localStorage.removeItem('dugout:staleopen') : localStorage.setItem('dugout:staleopen', '1'); } catch {} renderDash(); return $('#dashList [data-stale]')?.focus({ preventScroll: true }); }
   if (e.target.closest('[data-morerows]')) { shown += PAGE; return FILTER === 'debates' ? loadDebates() : FILTER === 'archive' ? loadArchive() : renderDash(); }
   if (e.target.closest('[data-archset]')) return openSet('arch');
   const ap = e.target.closest('[data-archp]'); if (ap) { archProject = ap.dataset.archp || null; shown = PAGE; return loadArchive(); }
