@@ -1,4 +1,5 @@
 // 대화 기록 한 건을 Discord 메시지로 바꾼다.
+import { plainVisuals } from '../lib/visuals.mjs';
 import { dutyName } from '../lib/roles.mjs';
 import { proposalLabel, voteLabel } from '../lib/room.mjs';
 import { tt } from '../lib/i18n.mjs';
@@ -36,7 +37,7 @@ const small = text => split(text.replace(/\s*\n\s*/g, ' · '), LIMIT - 3).map(t 
 export function render(e, owner) {
   if (e.kind === 'ai') {
     const as = { cli: e.cli ?? e.id.replace(/-\d+$/, ''), label: e.role?.name ? `${e.label} · ${dutyName(e.role.name)}` : e.label }; // 맡은 일이 있으면 "Claude 2 · 공격"
-    const parts = split(e.text);
+    const parts = split(plainVisuals(e.text, t => tt('fmt.visual', { title: t }))); // 그림과 HTML은 보내지 않는다. 경로 대신 제목만
     if (e.proposal) parts.push(`**📌 ${proposalLabel(e.proposal.name)}**`, ...quote(e.proposal.text));
     else if (e.vote) parts.push(e.vote === '찬성' ? tt('fmt.voteYes') : e.vote === '반대' ? tt('fmt.voteNo') : `-# ${voteLabel(e.vote)}`);
     return parts.map(content => ({ content, as }));

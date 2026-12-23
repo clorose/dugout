@@ -47,6 +47,7 @@ import { projectOrder, moveProject, removeProject, removedProjects, withoutRemov
 import { setTag, setTagName, setTimes, timesOf, loadTags } from '../lib/tags.mjs';
 import { setTitle, loadTitles } from '../lib/titles.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
+import { shownPath, shownHeaders, framed } from '../lib/visuals.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
 import { checkSetup } from '../lib/setup.mjs';
 import { SUPPORTED_LOCALES, clearI18nCache, resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
@@ -184,8 +185,8 @@ async function handle(req, res) {
   const p = url.pathname;
 
   if (req.method === 'GET' && p === '/') {
-    // 다른 페이지가 이 화면을 투명하게 깔아 놓고 누르게 하지 못하게 한다
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY' });
+    // 다른 페이지가 이 화면을 투명하게 깔아 놓고 누르게 하지 못하게 한다. 답에 띄운 HTML(lib/visuals.mjs)이 스스로 인터넷 주소로 옮겨 가는 것도 막는다
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'; frame-src 'self'", 'x-frame-options': 'DENY' });
     return res.end(readFileSync(join(here, 'index.html')));
   }
   const part = p.match(/^\/(app\.css|app\/[a-z]+\.js)$/);
@@ -469,6 +470,14 @@ async function handle(req, res) {
     } catch (e) { return json(res, 400, { error: e.message }); }
     if (text) { postToInbox(dirOf(id), text); ensureRunner(dirOf(id)); }
     return json(res, 201, { id });
+  }
+
+  // 답에 띄운 그림·HTML (lib/visuals.mjs). HTML은 답 안의 틀에서만 연다
+  const sv = p.match(/^\/api\/rooms\/([^/]+)\/shown\/([^/]+)$/);
+  if (sv && req.method === 'GET') {
+    const id = decodeURIComponent(sv[1]), name = decodeURIComponent(sv[2]), f = safeId(id) && shownPath(dirOf(id), name), html = name.endsWith('.html'), dest = req.headers['sec-fetch-dest'];
+    if (!f || (html && dest && dest !== 'iframe')) return json(res, 404, { error: tt('err.noImage') });
+    res.writeHead(200, shownHeaders(name)); return res.end(html ? framed(readFileSync(f, 'utf8'), readFileSync(join(here, 'app.css'), 'utf8')) : readFileSync(f));
   }
 
   const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|watch|before)$/);

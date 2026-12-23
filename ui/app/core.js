@@ -153,11 +153,22 @@ function dayLabel(ts) {
 // 붙인 그림 "[이미지/Image/画像/图片: …/uploads/이름]"을 작은 그림으로 보여 준다 (lib/uploads.mjs). 누르면 크게 연다
 //   한 번 뜬 그림의 크기는 기억해서 다시 그릴 때 처음부터 그 자리를 차지하게 한다. 안 그러면 그릴 때마다 대화 길이가 바뀌어 보던 자리가 밀린다 (크기를 적는 곳은 input.js stickEnd)
 const IMG_SIZE = {}; // 파일 이름 → style
-const imgSize = (w, h) => { const k = Math.min(1, 240 / w, 180 / h); return `width:${Math.round(w * k)}px;height:auto;aspect-ratio:${w}/${h}`; };
+const imgSize = (w, h, big) => { const k = big ? Math.min(1, 640 / w, 480 / h) : Math.min(1, 240 / w, 180 / h); return `width:${Math.round(w * k)}px;height:auto;aspect-ratio:${w}/${h}`; };
 const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g, (_, n) => `<a class="upimg" href="${apiUrl(`/api/upload/${n}`)}" target="_blank" rel="noopener"><img src="${apiUrl(`/api/upload/${n}`)}" alt="${esc(tr('chat.pastedImage'))}" loading="lazy"${IMG_SIZE[n] ? ` style="${IMG_SIZE[n]}"` : ''} data-up="${n}"></a>`);
 // 답을 화면에 그린다: 표, 링크, 목록(들여쓰기), 인용, 구분선, 제목, 굵게, 코드. 먼저 esc하므로 답에 든 태그는 글자로만 보인다.
 // 링크는 http(s)만 건다. 주소 뒤에 바로 붙은 한글은 주소로 보지 않는다
-function md(s) {
+// 답에 띄운 그림과 HTML (lib/visuals.mjs). HTML은 틀 안에 가둬서 보여 주고, 높이는 그 안에서 알려 준 대로 맞춘다
+//   vis = { id: 방, map: { 답에 적힌 경로: shown의 이름 | { no: 못 띄우는 까닭 } } }    알려 준 높이는 기억해서 다시 그려도 보던 자리가 밀리지 않게 한다
+const VIS_H = {}, VIS_MAX = 1200, visUrl = (id, n) => apiUrl(`/api/rooms/${encodeURIComponent(id)}/shown/${n}`);
+const visFrame = (id, n, title) => `<iframe src="${visUrl(id, n)}" title="${title}" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy"${VIS_H[n] ? ` style="height:${VIS_H[n]}px"` : ''}></iframe>`;
+function visHtml(vis, title, path) {
+  const v = vis.map[path], name = title || path.split('/').pop();
+  if (v?.no) return `<div class="visno">${name} · ${esc(tr(`vis.${v.no}`))}</div>`;
+  return v.endsWith('.html') ? `<figure class="vis"><figcaption><span>${name}</span><button type="button" data-visbig="${v}" aria-label="${esc(tr('common.expand'))}" title="${esc(tr('common.expand'))}">${ICON.grow}</button></figcaption>${visFrame(vis.id, v, name)}</figure>`
+    : `<a class="upimg made" href="${visUrl(vis.id, v)}" target="_blank" rel="noopener"><img src="${visUrl(vis.id, v)}" alt="${name}" loading="lazy"${IMG_SIZE[v] ? ` style="${IMG_SIZE[v]}"` : ''} data-up="${v}"></a>`;
+}
+function md(s, vis) {
+  if (vis) vis = { id: vis.id, map: Object.fromEntries(Object.entries(vis.map).map(([k, v]) => [esc(k), v])) };
   s = esc(String(s ?? '').replace(/[\u0000\u0001]/g, ''));
   const pres = [], keep = [], hold = h => `\u0001${keep.push(h) - 1}\u0001`;
   s = s.replace(/```[\w-]*\n([\s\S]*?)```/g, (_, c) => `\u0000${pres.push(c) - 1}\u0000`);
@@ -181,6 +192,7 @@ function md(s) {
     const line = lines[n];
     if (/^\u0000\d+\u0000$/.test(line.trim())) { flush(); out.push(line.trim()); }
     else if (!line.trim()) flush();
+    else if (vis && (m = line.match(/^\s*!\[([^\]\n]*)\]\((?:&lt;)?(.+?)(?:&gt;)?\)\s*$/)) && Object.hasOwn(vis.map, m[2])) { flush(); out.push(visHtml(vis, m[1].trim(), m[2])); }
     else if (line.includes('|') && isRule(lines[n + 1]) && cells(line).length === cells(lines[n + 1]).length) {
       flush();
       const head = cells(line), side = cells(lines[++n]).map(c => c.endsWith(':') ? (c.startsWith(':') ? ' class="c"' : ' class="r"') : ''), rows = [];
@@ -199,7 +211,7 @@ function md(s) {
   return withImgs(out.join('')).replace(/\u0000(\d+)\u0000/g, (_, i) => `<div class="cb"><pre>${pres[i]}</pre><button type="button" data-copycode aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button></div>`);
 }
 // 본문 아래에 제안 문안을 인용 블록으로 붙인다 (제안과 찬반은 발언 끝 JSON 블록에서 따로 저장된다)
-const bodyHtml = (text, proposal) => md(text) + (proposal ? `<div class="prop"><div class="pl">📌 ${esc(propName(proposal.name))}</div>${md(proposal.text)}</div>` : '');
+const bodyHtml = (text, proposal, vis) => md(text, vis) + (proposal ? `<div class="prop"><div class="pl">📌 ${esc(propName(proposal.name))}</div>${md(proposal.text)}</div>` : '');
 const propName = n => n === '의장 결론' ? tr('room.chairConclusion') : n === '제안' ? tr('prop.first') : String(n ?? '').replace(/^수정안 (\d+)$/, (_, i) => tr('prop.revision', { n: i })); // 서버가 적어 둔 제안 이름을 고른 언어로 보여 준다
 const voteClass = v => /형식 오류/.test(v) ? 'stale' : /반대/.test(v) ? 'no' : 'yes';
 const voteIcon = v => ({ stale:'⚠️', no:'👎', yes:'👍' })[voteClass(v)];
@@ -217,7 +229,8 @@ const usageText = u => tr('tok.usage', { in: tok(u.input), cache: u.cached ? tr(
 // 대화처럼 긴 목록을 다시 그릴 때 바뀐 덩어리만 바꾼다. 전부 다시 그리면 대화가 길수록 화면이 멈춘다
 //   parts = 덩어리의 html 목록. 앞뒤로 같은 것은 두고 가운데만 갈아 끼운다    keep = 이 함수가 모르는 채로 둘 요소. 그 밖에 끼어든 것(오류 글 등)은 지운다
 //   펼친 칸은 화면이 이미 그 상태라서 펼침만 다른 것은 같은 것으로 본다
-const sameKey = html => html.replace(/(data-(?:patch|k)="[^"]*") ?(?:open)?/g, '$1');
+//   그림과 HTML의 기억해 둔 크기(IMG_SIZE, VIS_H)만 다른 것도 같다. 다르게 보면 크기를 안 뒤 한 번 더 새로 켜진다
+const sameKey = html => html.replace(/(data-(?:patch|k)="[^"]*") ?(?:open)?/g, '$1').replace(/ style="(?:height:\d+px|width:\d+px;height:auto;aspect-ratio:\d+\/\d+)"/g, '');
 function patchParts(box, parts, keep = null) {
   const old = box.parts ?? [], next = parts.map(html => ({ html, key: sameKey(html) })), n = Math.min(old.length, next.length);
   let a = 0, z = 0;

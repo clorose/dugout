@@ -91,6 +91,9 @@
 - `lib/watch.mjs`: 지켜보기, 화면 이름은 "다른 대화가 끝나면 답 받기"(대화 위쪽 ⋯ 메뉴, 열린 세션은 `ui/app/session.js`의 `agentMenu`, 채널은 `ui/app/search.js`의 `roomMenu`)(`<ROOT>/watches.json`, 서버가 3초마다 `checkWatches`). 대화 B가 대화 A를 지켜보다가(둘 다 열린 세션이거나 채널, 채널은 `watchedRooms`가 세션 모양으로 바꾼다. 받는 쪽은 1:1 채널만) A가 백그라운드 작업까지 다 마치고 쉬게 되거나 닫히면 A의 마지막 답을 B에 넣는다(B가 일하는 중이면 대기열로, 채널이면 받은 함으로 `tellRoom`). 메뉴에는 AI가 지은 세션 이름 대신 프로젝트·켠 곳·마지막 말을 보인다. 붙은 기기 세션도 지원. 테스트는 `test/watch.test.mjs`
 - `lib/archive.mjs`: 지난 대화 저장(기본 꺼짐, `<ROOT>/archive.json`). 켜면 Claude Code 대화(사용자 말과 AI 답만, 도구 결과·SDK 호출 제외)를 SQLite(`<ROOT>/archive.db`) 또는 PostgreSQL에 저장한다. 지우면 내용은 없애고 ID만 `dugout_deleted`에 남겨 재저장하지 않는다. 테스트는 `test/archive.test.mjs`
 - `lib/uploads.mjs`: 웹 입력칸에 붙여넣거나 끌어다 놓은 이미지를 `<ROOT>/uploads/`(0700)에 저장(10MB 이하, png/jpg/gif/webp)하고 AI에게는 경로를 `[이미지: 경로]`로 넘긴다. 테스트는 `test/uploads.test.mjs`
+- `lib/visuals.mjs`: 답 안에 띄우는 그림과 HTML. AI가 답에 `![제목](파일)`을 한 줄로 쓰면 `debate.mjs`의 `add`가 답을 기록하며 그 파일을 `<방>/shown/`에 복사하고(이름은 내용의 해시) 기록의 `vis`에 적는다. 화면은 복사한 것만 보여 줘서 원본을 고치거나 지워도 지난 답이 그대로다. 만드는 법은 `locales/prompts/<언어>/visuals.md`로 알리고(이미 시작한 대화에는 한 번 `[알림]`), AI가 파일을 만드는 `<방>/visuals/`에 쓰는 것은 승인 요청 권한에서도 묻지 않는다(`ownVisuals`, 켜 둔 AI의 `*-live.mjs`)
+  - HTML은 iframe `sandbox="allow-scripts"`와 응답의 CSP로 가둔다: duggle의 API·저장소·바깥 화면에 닿지 못하고 인터넷에 접속하지 못한다. HTML이 스스로 다른 주소로 옮겨 가는 것은 첫 화면의 `frame-src 'self'`가 막는다. 옆에 둔 그림은 복사할 때 글(data:)로 바꿔 넣는다. 느슨하게 고치면 `e2e/visuals.spec.mjs`의 탈출 시험이 실패한다
+  - 높이와 테마는 `framed`가 넣는 스크립트와 `ui/app/input.js`가 postMessage로 주고받는다. 테스트는 `test/visuals.test.mjs`
 
 ### 4. 기기 간 연동 (피어·원격)
 

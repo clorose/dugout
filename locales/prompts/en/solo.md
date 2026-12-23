@@ -12,6 +12,9 @@ Rules:
 - If you edited files, end your reply with a short list of the file paths and what you changed.
 - If you cannot do something (for example, a command you have no permission for), say so. Do not claim you did it.
 - Reply in the language the user writes in.
+<<visuals>>
+{visuals}
+<</visuals>>
 <<branch>>
 
 This folder is a git worktree made only for this task (branch {branch}). Do not touch the original folder ({repo}).

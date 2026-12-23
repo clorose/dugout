@@ -41,6 +41,7 @@ import { nextOut } from './lib/queue-order.mjs';
 import { tt } from './lib/i18n.mjs';
 import { prompt } from './lib/prompts.mjs';
 import { permOf } from './lib/perm.mjs';
+import { keepVisuals, readyVisuals } from './lib/visuals.mjs';
 import { withEffort } from './lib/effort.mjs';
 import { ensureRunner } from './lib/runner.mjs';
 import { stepLog } from './lib/steps.mjs';
@@ -125,9 +126,12 @@ ${lang === 'compact' ? (state.chair ? COMPACT_RULES.split('\n- 단,')[0] : COMPA
 }
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
-  const wt = state.worktree, read = me.perm === 'read';
-  return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo });
+  const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true;
+  return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() });
 }
+const visualGuide = () => prompt('visuals', { dir: readyVisuals(dir) });
+// 이 기능이 생기기 전에 시작했거나 읽기만으로 시작한 대화에는 한 번 따로 알린다
+const tellVisuals = me => { if (me.visuals || me.perm === 'read') return ''; me.visuals = true; return `\n\n[알림] duggle 화면이 답 안에 그림과 HTML을 띄울 수 있습니다.\n${visualGuide()}`; };
 
 // 압축 모드: 토론 본문은 사람이 아니라 다른 AI가 읽으므로 문장 대신 메모로 쓰게 해서 출력 토큰을 줄인다
 const COMPACT_RULES = `- 압축 모드입니다. 토론 본문은 사람이 아니라 다른 AI 참가자만 읽습니다. 영어로, 문장 대신 압축된 메모로 쓰세요.
@@ -200,7 +204,11 @@ const ws = () => solo ? null : openOf(state); // 고른 파일만 복사해 놓�
 for (const m of members) m.adapter = getAdapter(cliOf(m));
 const history = loadHistory(dir);
 const echo = true;
-const add = entry => appendHistory(dir, history, entry, { echo });
+// 답에 적힌 그림·HTML은 그때의 것을 복사해 둔다. 격리한 참가자는 자기가 볼 수 있는 폴더의 것만
+const add = entry => {
+  const m = entry.kind === 'ai' && members.find(x => x.id === entry.id), vis = m && keepVisuals(dir, entry.text, { cwd: state.cwd, only: m.isolated ? (solo ? [state.cwd] : []) : null });
+  return appendHistory(dir, history, vis ? { ...entry, vis } : entry, { echo });
+};
 const save = () => { if (solo) for (const m of members) if (m.sessionId && !m.fork) markOwn(m.sessionId); saveState(dir, state); };
 
 let aborted = false;
@@ -323,9 +331,9 @@ async function buildPrompt(me, others) {
     if (me.sessionId && slashOf(me)) return slashOf(me);
     if (me.sessionId) {
       // 지난 답을 하는 도중에 바뀐 권한은 그 답보다 앞에 적혀 있어서 따로 알린다
-      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return history.map(fmtEntry).join('\n\n'); // 첫 답을 하다가 끊겼다
+      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return history.map(fmtEntry).join('\n\n') + tellVisuals(me); // 첫 답을 하다가 끊겼다
       const from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
-      return [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n');
+      return [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n') + tellVisuals(me);
     }
     return `${soloBriefing(me)}\n\n지금까지의 대화:\n\n${recent(history.map(fmtEntry))}`;
   }
@@ -356,10 +364,10 @@ const where = me => {
   const key = `${dir.split('/').pop()}-${me.id}`;
   const wt = state.worktree;
   // 토론으로 돌아와 리뷰할 때도 격리된 참가자는 파일을 못 읽는다 (바뀐 내용은 리뷰 요청에 담겨 온다)
-  if (wt && solo) return isolation(key, wt.repo, cliOf(me), { work: state.cwd, open: [wt.path, gitDirOf(wt)] });
+  if (wt && solo) return isolation(key, wt.repo, cliOf(me), { work: state.cwd, open: [wt.path, gitDirOf(wt), readyVisuals(dir)] });
   if (wt) return isolation(key, wt.repo, cliOf(me));
   if (ws()) return isolation(key, ws().src, cliOf(me));
-  return isolation(key, state.cwd, cliOf(me));
+  return isolation(key, state.cwd, cliOf(me), solo ? { open: [readyVisuals(dir)] } : {});
 };
 // ---------- 켜 둔 AI (1:1 작업) ----------
 // 어댑터가 live를 주면 차례마다 새로 띄우지 않고 켜 둔 채 말을 넣는다. 다음 말을 기다리는 동안에도 LIVE_IDLE까지 켜 두고,
@@ -376,7 +384,7 @@ async function liveFor(me) {
   if (live?.member === me && live.s.alive) return live.s;
   await closeLive();
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
-  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onStep: watched });
+  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onStep: watched });
   live = { s, member: me, model: me.model ?? null, perm };
   return s;
 }

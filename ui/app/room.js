@@ -154,7 +154,7 @@ function renderRoom(view) {
       html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:md(e.text), cont, me:true }));
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
-      html.push(msg({ id:e.id, label:e.label, role:e.role, model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, before:stepsFold(e), html:bodyHtml(e.text, e.proposal), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn, sec: e.took })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+      html.push(msg({ id:e.id, label:e.label, role:e.role, model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, before:stepsFold(e), html:bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis }), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn, sec: e.took })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
     } else if (e.kind === 'chair') {
       // 의장: 경고는 눈에 띄게, 지목·계속은 작은 한 줄로
       html.push(`<div class="chairln ${e.warn ? 'warn' : ''}" title="${esc(e.took != null ? tr('time.sec', { n: e.took }) : '')}${e.usage ? ` · ${esc(usageText(e.usage))}` : ''}"><b>${esc(tr('common.chair'))}</b> ${esc(e.text)}</div>`);

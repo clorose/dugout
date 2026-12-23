@@ -1,6 +1,7 @@
 // ---------- 왼쪽 메뉴 · 목록 ----------
 // 서버가 주는 건 손댈 방(답 기다림 · 머지 대기 · 일하는 중), 최근 방 몇 개, 열려 있는 Claude Code뿐이다. 나머지는 검색으로 찾는다
 const ICON = {
+  grow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>',
   talk: '<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5a2 2 0 0 0-2 2v10l3.5-3H14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="M19.5 9a1.5 1.5 0 0 1 1.5 1.5V20l-3.5-3H11"/></svg>',
   chat: '<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>',
   // 서버 줄 앞: 백엔드는 서버, 화면은 모니터, 둘 다면 둘, 모르면 플러그

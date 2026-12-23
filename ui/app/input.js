@@ -420,11 +420,26 @@ function stickEnd(box, low, down) {
   box.addEventListener('load', e => {
     const i = e.target; if (!i.dataset?.up || !i.naturalWidth) return;
     const was = i.offsetHeight, above = i.getBoundingClientRect().top < box.getBoundingClientRect().top;
-    i.style.cssText = IMG_SIZE[i.dataset.up] = imgSize(i.naturalWidth, i.naturalHeight);
+    i.style.cssText = IMG_SIZE[i.dataset.up] = imgSize(i.naturalWidth, i.naturalHeight, !!i.closest('.made'));
     if (low()) down(); else if (above) box.scrollTop += i.offsetHeight - was;
   }, true); // load는 위로 올라오지 않아서 내려가는 길에 잡는다
   new ResizeObserver(down).observe(box);
 }
+// 답에 띄운 HTML이 알려 준 높이로 맞추고, 지금 테마를 알려 준다. 우리가 띄운 틀이 보낸 것만 듣는다
+const visTheme = w => w?.postMessage({ duggleTheme: document.documentElement.dataset.theme }, '*');
+addEventListener('message', e => {
+  const f = [...document.querySelectorAll('.vis iframe, #visDlg iframe')].find(x => x.contentWindow === e.source); if (!f) return;
+  if (e.data?.duggleReady) return visTheme(e.source);
+  const h = Number(e.data?.duggleHeight); if (!(h > 0) || f.closest('#visDlg')) return;
+  const box = $('#log'), was = f.offsetHeight, low = logLow(), above = f.getBoundingClientRect().top < box.getBoundingClientRect().top, px = Math.min(Math.ceil(h), VIS_MAX);
+  if (px === was) return; f.style.height = `${VIS_H[f.src.split('/').pop()] = px}px`;
+  if (low) followLog(); else if (above) box.scrollTop += px - was;
+});
+new MutationObserver(() => { for (const f of document.querySelectorAll('.vis iframe, #visDlg iframe')) visTheme(f.contentWindow); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+$('#log').addEventListener('click', e => { const b = e.target.closest('[data-visbig]'); if (!b) return; const name = b.previousElementSibling.textContent; $('#visName').textContent = name; $('#visBody').innerHTML = visFrame(current, b.dataset.visbig, esc(name)).replace(/ style="[^"]*"/, ''); $('#visDlg').showModal(); });
+$('#visClose').onclick = () => $('#visDlg').close();
+$('#visDlg').addEventListener('click', e => { if (e.target === $('#visDlg')) $('#visDlg').close(); });
+$('#visDlg').addEventListener('close', () => { $('#visBody').innerHTML = ''; });
 stickEnd($('#log'), logLow, followLog); stickEnd($('#agentBody'), agentLow, followAgent);
 $('#logEnd').onclick = () => { autoscroll = true; logTop = 0; $('#log').scrollTo({ top: $('#log').scrollHeight, behavior: 'smooth' }); };
 $('#agentEnd').onclick = () => { agentPin = null; agentAtEnd = true; agentTop = 0; $('#agentBody').scrollTo({ top: $('#agentBody').scrollHeight, behavior: 'smooth' }); };

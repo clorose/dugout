@@ -72,7 +72,7 @@ const ROUTES = [
   ['POST', '/api/rooms'],
   ['GET', `/api/rooms/${R}/events`], ['POST', `/api/rooms/${R}/seen`], ['POST', `/api/rooms/${R}/message`], ['POST', `/api/rooms/${R}/queue`], ['POST', `/api/rooms/${R}/stop`],
   ['POST', `/api/rooms/${R}/join`], ['POST', `/api/rooms/${R}/leave`], ['POST', `/api/rooms/${R}/delete`], ['POST', `/api/rooms/${R}/model`], ['POST', `/api/rooms/${R}/perm`], ['POST', `/api/rooms/${R}/answer`], ['POST', `/api/rooms/${R}/role`],
-  ['POST', `/api/rooms/${R}/summary`], ['GET', `/api/rooms/${R}/context`], ['GET', `/api/rooms/${R}/doc?ts=1`], ['POST', `/api/rooms/${R}/work`], ['POST', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/discard`], ['POST', `/api/rooms/${R}/switch`], ['POST', `/api/rooms/${R}/title`], ['POST', `/api/rooms/${R}/watch`], ['GET', `/api/rooms/${R}/before`],
+  ['POST', `/api/rooms/${R}/summary`], ['GET', `/api/rooms/${R}/context`], ['GET', `/api/rooms/${R}/shown/0123456789abcdef.html`], ['GET', `/api/rooms/${R}/doc?ts=1`], ['POST', `/api/rooms/${R}/work`], ['POST', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/discard`], ['POST', `/api/rooms/${R}/switch`], ['POST', `/api/rooms/${R}/title`], ['POST', `/api/rooms/${R}/watch`], ['GET', `/api/rooms/${R}/before`],
 ];
 const pathOf = p => encodeURI(p).split('?')[0], plain = p => p.split('?')[0];
 
@@ -94,7 +94,7 @@ test('ui/server.mjs의 라우트가 하나도 빠짐없이 이 표에 있다', (
   for (const pre of prefixes) assert.ok(paths.some(p => p.startsWith(pre) && p.length > pre.length), `표에 없는 라우트: ${pre}…`);
   // 3. 정규식으로 견주는 경로 (p.match(/…/)). 괄호 안에 나열한 동작 하나하나가 표에 있어야 한다
   const patterns = all(/\bp\.match\(\/(\^.+?\$)\/\)/g);
-  assert.equal(patterns.length, 7, `정규식 라우트 수가 달라졌다: ${patterns.length}`);
+  assert.equal(patterns.length, 8, `정규식 라우트 수가 달라졌다: ${patterns.length}`);
   for (const source of patterns) {
     const re = new RegExp(source), hits = paths.filter(p => re.test(p));
     assert.ok(hits.length, `표에 없는 라우트: ${source}`);

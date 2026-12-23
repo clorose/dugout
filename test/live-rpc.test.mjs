@@ -2,17 +2,18 @@
 // 기대값의 근거: README "1:1 작업"의 권한 표, 2026-12-22에 실제 CLI로 확인한 것
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openCodex } from '../lib/codex-live.mjs';
 import { openAgy } from '../lib/agy-live.mjs';
+import { openClaude } from '../lib/claude-live.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-rpc-'))), bin = join(tmp, 'ai'), LOG = join(tmp, 'log');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 // "실행"이 든 말이면 명령을 돌려도 되는지 묻고 결과를 답한다
 writeFileSync(bin, `#!/usr/bin/env node
-require(${JSON.stringify(new URL('_live-cli.cjs', import.meta.url).pathname)})(process.argv.slice(2), async ({ prompt, ask }) => prompt.includes('실행') ? (await ask('Bash', { command: 'rm x' }) ? '했음' : '못 함') : '답',
+require(${JSON.stringify(new URL('_live-cli.cjs', import.meta.url).pathname)})(process.argv.slice(2), async ({ prompt, ask }) => prompt.startsWith('쓰기 ') ? (await ask('Write', { path: prompt.slice(3), file_path: prompt.slice(3) }) ? '했음' : '못 함') : prompt.includes('실행') ? (await ask('Bash', { command: 'rm x' }) ? '했음' : '못 함') : '답',
   n => require('fs').appendFileSync(${JSON.stringify(LOG)}, JSON.stringify(n) + '\\n'));
 `, { mode: 0o755 });
 const notes = () => readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l));
@@ -43,4 +44,11 @@ for (const [name, open] of [['Codex', openCodex], ['Antigravity', openAgy]]) tes
   assert.equal((await s.turn('실행', 5000)).text, '못 함'); await s.set({ perm: 'full' }); assert.equal((await s.turn('실행', 5000)).text, '했음'); assert.deepEqual(asks, []);
   await s.set({ perm: 'edit' }); assert.equal((await s.turn('실행', 300)).text, '했음', '기다리는 시간은 세지 않는다'); yes = false; assert.equal((await s.turn('실행', 5000)).text, '못 함');
   assert.deepEqual(asks, [['Bash', 'rm x'], ['Bash', 'rm x']]); await s.close(); assert.equal(s.alive, false); await assert.rejects(s.turn('또', 1000));
+});
+
+for (const [name, open] of [['Claude', openClaude], ['Codex', openCodex], ['Antigravity', openAgy]]) test(`${name}: 승인 요청에서 답에 띄울 폴더(visuals)에 쓰는 것만 묻지 않는다. 읽기만이면 거기도 쓰지 못한다`, async () => {
+  const visuals = join(tmp, `vis-${name}`); mkdirSync(visuals); const asks = [], s = open({ bin, cwd: tmp, perm: 'ask', visuals, onAsk: q => { asks.push(q.tool); s.answer(q.id, false); } });
+  assert.equal((await s.turn(`쓰기 ${join(visuals, 'a.html')}`, 5000)).text, '했음'); assert.deepEqual(asks, []);
+  for (const f of [join(tmp, 'b.html'), join(visuals, '..', 'c.html')]) assert.equal((await s.turn(`쓰기 ${f}`, 5000)).text, '못 함'); assert.equal((await s.turn('실행', 5000)).text, '못 함'); assert.equal(asks.length, 3);
+  await s.set({ perm: 'read' }); assert.equal((await s.turn(`쓰기 ${join(visuals, 'a.html')}`, 5000)).text, '못 함'); assert.equal(asks.length, 3); await s.close();
 });
