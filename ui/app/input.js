@@ -1,9 +1,18 @@
 // ---------- 단축키 · 테마 ----------
 const typing = el => el && (el.matches('input, textarea, select') || el.isContentEditable);
+// 보고 있는 대화의 AI가 일하는 중이면 Esc가 중단이다. 떠 있는 창·메뉴나 고른 글이 있으면 그것을 닫는 데 쓴다
+//   멈춘 바로 뒤에 한 번 더 눌러도 대화가 닫히지 않게 잠깐은 그대로 삼킨다
+let escAt = 0;
+function escStop(e) {
+  if (document.querySelector('dialog[open]') || [...document.querySelectorAll('.pop')].some(x => x.offsetParent) || ctxMenu || profile || MP || selPick || (typing(e.target) && !['input', 'agentIn'].includes(e.target.id))) return false;
+  if (Date.now() - escAt < 1500) return true;
+  const b = [$('#stop'), $('#agentStop')].find(b => b.offsetParent && !b.disabled); if (!b || e.repeat) return !!b;
+  escAt = Date.now(); b.click(); return true;
+}
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); return; }
-  // 글 쓰는 칸에서는 Esc 한 번에 칸에서 나오고, 한 번 더 누르면 대화를 닫는다 (쓰던 글은 남는다)
-  if (e.key === 'Escape' && !e.isComposing && ['input', 'agentIn', 'srvIn', 'cmdIn'].includes(e.target.id)) return e.target.blur();
+  if ((e.metaKey || e.ctrlKey) && e.key === ',' && !e.altKey) { e.preventDefault(); if (!document.querySelector('dialog[open]')) openSet(); return; }
+  if (e.key === 'Escape' && !e.isComposing && escStop(e)) { e.preventDefault(); return; }
   if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.key === '/') { e.preventDefault(); if (inHq()) return $('#hqQ').focus(); screen('list'); $('#dashQ').focus(); }
   else if (e.key === 'Escape' && (!$('#chat').hidden || !$('#agentView').hidden || !$('#srvView').hidden) && !ctxMenu && !profile) { showDash(); screen('list'); }

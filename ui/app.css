@@ -147,14 +147,16 @@
   #send { width:32px; height:28px; border-radius:4px; display:grid; place-items:center; background:var(--accent); color:#fff; }
   #send:disabled { background:transparent; color:var(--muted); opacity:1; }
   #send svg { width:16px; height:16px; }
-  .stop-btn { flex:none; width:32px; height:28px; border-radius:6px; display:grid; place-items:center; border:1px solid var(--red-line); color:var(--red); } .stop-btn[hidden] { display:none; } #stop { margin:0 4px 0 8px; } .stop-btn:hover { background:var(--red-bg); } .stop-btn:disabled { opacity:.45; } .stop-btn svg { width:16px; height:16px; fill:currentColor; }
+  .stop-btn { flex:none; width:32px; height:28px; border-radius:6px; display:grid; place-items:center; color:var(--red); } .stop-btn[hidden] { display:none; } .stop-btn:hover { background:var(--red-bg); } .stop-btn:disabled { opacity:.45; } .stop-btn svg { width:16px; height:16px; fill:currentColor; }
   /* 크게 쓰기: 입력칸을 화면 절반 넘게 키운다. 위에 마지막 답은 남겨 둔다. 높이는 글에 맞춰 style로 들어가서 여기서 이긴다 */
   .composer.big textarea { height:58dvh !important; max-height:none !important; }
-  .bigbtn { flex:none; width:30px; height:28px; margin-right:auto; border-radius:6px; display:grid; place-items:center; color:var(--muted); }
+  /* 대화 입력칸의 아랫줄: 왼쪽(크게 보기·권한), 가운데(모델·컨텍스트), 오른쪽(중단·보내기). 중단이 생기고 없어져도 가운데는 움직이지 않는다 */
+  .bar.tri { display:grid; grid-template-columns:1fr minmax(0,auto) 1fr; gap:12px; } .bar.tri > div { display:flex; align-items:center; gap:10px; min-width:0; } .bar.tri > :last-child { justify-content:flex-end; }
+  .bigbtn { flex:none; width:30px; height:28px; border-radius:6px; display:grid; place-items:center; color:var(--muted); }
   .bigbtn:hover { background:var(--soft); color:var(--text); } .bigbtn:focus-visible { outline:2px solid var(--accent); }
   .bigbtn svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .bigbtn .c, .big .bigbtn .o { display:none; } .big .bigbtn .c { display:inline; }
-  .bighint { display:none; align-self:center; margin-right:8px; font-size:12px; color:var(--muted); } .big .bighint { display:inline; } .big .hint { display:none; }
+  .bighint { display:none; white-space:nowrap; font-size:12px; color:var(--muted); } .big .bighint { display:inline; } .big .hint { display:none; }
   @media (pointer:coarse) { .bigbtn { width:40px; height:40px; } .composer.big textarea { height:46dvh !important; } }
   .replying { margin:8px 0 4px; font-size:13px; color:var(--muted); animation:breathe 1.4s ease-in-out infinite; } @keyframes breathe { 50% { opacity:.45; } } @media (prefers-reduced-motion:reduce) { .replying { animation:none; } }
   #typing { height:20px; font-size:12px; color:var(--muted); padding:2px 2px 0; }
@@ -805,15 +807,14 @@
   .queue .qb { flex:none; width:28px; height:28px; display:grid; place-items:center; border-radius:6px; color:var(--muted); } .queue .qb:hover { background:var(--hover); color:var(--text); } .queue .qb svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .queue .btn { flex:none; } @media (pointer:coarse) { .queue .qb { width:40px; height:40px; } }
   #agentView .composer textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 4px; min-height:56px; max-height:220px; background:transparent; }
-  #agentView .bar { align-items:center; gap:10px; }
-  #agentView .bar .hint { margin-right:auto; padding-left:6px; font-size:12px; color:var(--muted); }
+  #agentView .bar .hint { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; color:var(--muted); }
   #agentActs { display:flex; align-items:center; gap:6px; } #agentMore[aria-expanded="true"] { background:var(--hover); color:var(--text); }
   .chairln { margin:6px 0 6px 52px; font-size:12.5px; color:var(--muted); }
   .chairln b { font-weight:600; color:var(--tx-2); margin-right:4px; }
   .chairln.warn { color:var(--text); background:color-mix(in srgb, var(--amber) 12%, transparent); border-left:3px solid var(--amber); padding:6px 10px; border-radius:0 6px 6px 0; }
   .chair-chip { border-style:dashed; }
   #agentBody pre.screen { margin:0; max-height:420px; overflow:auto; padding:10px 12px; border-radius:8px; background:var(--soft); border:1px solid var(--line-2); font:12px/1.45 var(--mono); color:var(--text); white-space:pre; }
-  @media (max-width:720px) { #agentActs [data-attach] { display:none; } #agentView .keys + .btn { margin-left:0; } #agentView .bar:has(.keys:not([hidden])) .hint, #agentView .bar:has(.mp-btn:not([hidden]):not(:disabled)) .hint { display:none; } #agentView .bar:has(.mp-btn:not([hidden]):not(:disabled)) > .btn { margin-left:auto; } }
+  @media (max-width:720px) { #agentActs [data-attach] { display:none; } .bar.tri { gap:8px; } .bar.tri > div { gap:6px; } #agentView .bar:has(.keys:not([hidden])) .hint, #agentView .bar:has(.mp-btn:not([hidden]):not(:disabled)) .hint { display:none; } }
   #agentView .keys { display:flex; gap:4px; }
   #agentView .keys .btn { min-width:30px; padding:0 7px; font-family:var(--mono); }
   #agentErr { font-size:12.5px; color:var(--red); padding:4px 2px 0; min-height:0; }
@@ -916,8 +917,7 @@
   :lang(ko) .mp-n { word-break:keep-all; }
   .mp-e { display:flex; align-items:center; gap:8px; min-height:22px; font-size:13px; } .mp-e b { font-weight:600; } .mp-e .v { color:var(--tx-2); }
   .mp-d { margin:-2px -6px -2px auto; padding:3px 6px; border-radius:6px; font-size:12px; color:var(--muted); } .mp-d:hover { background:var(--hover); color:var(--text); }
-  .perm-btn { flex:none; width:30px; height:28px; margin-right:auto; border-radius:6px; display:grid; place-items:center; color:var(--muted); }
-  .bigbtn:has(+ .perm-btn:not([hidden])) { margin-right:0; }
+  .perm-btn { flex:none; width:30px; height:28px; border-radius:6px; display:grid; place-items:center; color:var(--muted); }
   .perm-btn:hover, .perm-btn[aria-expanded="true"] { background:var(--hover); color:var(--text); } .perm-btn:focus-visible { outline:2px solid var(--accent); outline-offset:-1px; }
   .perm-btn.full, .perm-btn.full:hover, .mp-p.full svg, .mp-p.full b { color:var(--amber); }
   .perm-btn svg, .mp-p svg { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
