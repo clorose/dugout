@@ -28,12 +28,12 @@ $('#dashQ').oninput = e => {
 };
 $('#dashQ').onkeydown = e => { if (e.key === 'Escape') { e.target.value = ''; searchQ = ''; renderDash(); e.target.blur(); } };
 
-// 서버가 새 화면을 주면 새로고침한다. 보던 곳은 되살리고, 쓰던 글이 있으면 지우지 않게 알림만 띄운다
+// 서버가 새 화면을 주면 새로고침한다. 보던 곳은 되살리고, 지금 쓰는 중이면 끊지 않게 알림만 띄운다 (대화에 쓰던 글은 새로고침해도 남는다)
 let UI_VER = null;
 function checkUi(v) {
   if (!v) return; if (!UI_VER) { UI_VER = v; return; } if (v === UI_VER) return;
   const reload = () => { try { sessionStorage.setItem('dugout:back', JSON.stringify({ f: FILTER, act: ACT, p: PROJECT, room: current, agent: currentAgent })); } catch {} location.reload(); };
-  const typing = [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(t => t.offsetParent && t.value.trim()) || Object.values(DRAFTS).some(Boolean) || !!ctxMenu || !!PLAN;
+  const typing = [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(t => t.offsetParent && t.value.trim()) || !!ctxMenu || !!PLAN;
   if (!typing) return reload();
   if (!$('#uiNew')) { document.body.insertAdjacentHTML('beforeend', `<div id="uiNew" role="status">${esc(tr('common.uiUpdated'))}<button type="button" class="btn sm">${esc(tr('common.reload'))}</button></div>`); $('#uiNew button').onclick = reload; }
 }

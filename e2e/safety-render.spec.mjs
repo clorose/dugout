@@ -195,6 +195,9 @@ test('화면이 새로 바뀌면: 쓰던 글이 없으면 새로고침해 보던
   await expect(page.locator('#title')).toContainText('목록 채널 05');
   await expect(page.locator('#uiNew')).toHaveCount(0);
 
+  await expect(page.locator('#input')).toHaveValue('아직 보내지 않은 글'); // 쓰던 글도 돌아온다
+  await page.locator('#input').fill('');
+
   // 3) 쓰던 글이 없을 때: 묻지 않고 바로 새로고침, 보던 대화로 돌아온다
   await page.evaluate(() => { window.__alive = true; });
   ver = 'e2e-새-화면-2';
