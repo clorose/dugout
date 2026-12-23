@@ -625,7 +625,7 @@
   .pjt { margin-right:7px; font-weight:700; }
   .dsec > h3 .sectog small { margin-left:auto; font-weight:400; font-size:11.5px; }
   [data-active] #dashList .pill-st.reply { display:none; } /* 답할 차례는 말하지 않아도 된다. 질문·승인·머지·일하는 중만 붙인다 */
-  #actSeg { justify-self:start; } #actSeg[hidden] { display:none; } #actSeg i { margin-left:5px; font-style:normal; font-weight:500; color:var(--muted); font-variant-numeric:tabular-nums; } @media (pointer:coarse) { #actSeg button { height:36px; padding:0 13px; } }
+  #actSeg { justify-self:start; } #actSeg[hidden] { display:none; } .hq-seg i { margin-left:5px; font-style:normal; font-weight:500; color:var(--muted); font-variant-numeric:tabular-nums; } @media (pointer:coarse) { #actSeg button { height:36px; padding:0 13px; } }
   .acth { margin:6px 8px 4px; font:600 12px/1.4 var(--sans); color:var(--muted); } .dr + .acth { margin:14px -8px 4px; padding:14px 16px 0; border-top:1px solid var(--line-2); }
   /* 한참 멈춘 대화는 한 줄로 줄여 새 답과 내 차례가 먼저 보이게 한다 */
   .dsec.stale .dr:not(.srv) { padding:6px 12px 6px 42px; } .dsec.stale .dr :is(.wh, .l2, .pill-st.waiting) { display:none; } .dsec.stale .dr .tt { font-size:13px; color:var(--tx-2); }
@@ -963,7 +963,15 @@
   }
 
   /* 허들: 첫 화면. 목록 칸 없이 넓게 쓴다 */
-  body[data-hq] #list { display:none; }
+  body[data-hq]:not([data-hqopen]) #list { display:none; }
+  /* 허들에서 대화를 열면 허들이 목록 칸으로 줄어든다 (ui/app/hq.js placeHq) */
+  .cmd-h { display:none; } body[data-hqopen] .cmd-h { display:block; margin-bottom:6px; font:600 12px/1.4 var(--sans); color:var(--muted); }
+  body[data-hqopen] .dsearch { display:none; } #hqHeld { margin-left:auto; } #hqHeld[hidden] { display:none; } #list .hq-tools { margin:0; } #list #hqQ { flex-basis:100%; }
+  #list .cmd { flex:none; max-height:60%; overflow-y:auto; padding:10px 14px 14px; border-top:1px solid var(--line); } #list .cmd > * { max-width:none; } #list .cmd textarea { min-height:52px; } #list .cmd .hint { display:none; } #list .cmd .howpick { margin-left:auto; }
+  .hq .dsec.stale { margin:4px 0 0; } .hq .dsec.stale .sectog { padding-left:0; }
+  .hqg { padding-bottom:6px; } .hqg + .hqg { border-top:1px solid var(--line); } .hqh { display:flex; align-items:center; gap:10px; padding:10px 12px 4px; }
+  .hqh .no { flex:none; min-width:28px; height:26px; padding:0 6px; border-radius:7px; background:var(--soft); font:700 13.5px/1 var(--sans); font-variant-numeric:tabular-nums; color:var(--text); } .hqh .no:hover { background:var(--accent-bg); color:var(--accent); }
+  #dashList .hqd { width:calc(100% - 68px); margin:0 0 6px 56px; } #dashList .hqq { padding:14px 12px 4px; border-top:1px solid var(--line); }
   #hqView { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; }
   #hqView > header { flex:none; display:flex; align-items:center; gap:10px; height:56px; padding:0 24px; border-bottom:1px solid var(--line); }
   #hqView h2 { margin:0; font:700 16px/1.2 var(--sans); white-space:nowrap; } #hqSum { margin-right:auto; min-width:0; font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -1008,8 +1016,8 @@
   .hq { display:grid; grid-template-columns:44px minmax(0,1fr); gap:0 8px; padding:14px 0; border-bottom:1px solid var(--line); }
   .hq .no { align-self:start; width:40px; height:32px; border-radius:8px; background:var(--soft); font:700 16px/1 var(--sans); font-variant-numeric:tabular-nums; color:var(--text); }
   .hq .no:hover, .hqq button:hover { background:var(--accent-bg); color:var(--accent); }
-  .hq .hd { display:flex; align-items:center; gap:10px; min-height:32px; min-width:0; } .hq .hd button { min-width:0; font:700 15px/1.3 var(--sans); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0; } .hq .hd button:hover { color:var(--accent); }
-  .hq .sv { display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--green); font-variant-numeric:tabular-nums; white-space:nowrap; } .hq .sv .ki { width:13px; height:13px; }
+  :is(.hq, .hqh) .hd { display:flex; align-items:center; gap:10px; min-height:32px; min-width:0; } :is(.hq, .hqh) .hd button { min-width:0; font:700 15px/1.3 var(--sans); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0; } :is(.hq, .hqh) .hd button:hover { color:var(--accent); }
+  :is(.hq, .hqh) .sv { display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--green); font-variant-numeric:tabular-nums; white-space:nowrap; } :is(.hq, .hqh) .sv .ki { width:13px; height:13px; }
   .hqt { display:block; width:calc(100% + 16px); margin:2px -8px 0; padding:7px 8px 8px; border-radius:8px; text-align:left; } .hqt:hover { background:var(--hover); }
   .hqt .a { display:flex; align-items:center; gap:8px; min-width:0; font-size:12.5px; color:var(--muted); } .hqt .a .t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hqt .a .tm { margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .hqt .b { margin-top:4px; font-size:14px; line-height:1.5; color:var(--text); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; } .hqt.working .b { color:var(--tx-2); }
@@ -1035,7 +1043,6 @@
   .job p { margin:4px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; } .job .jr { margin-top:8px; padding-top:8px; border-top:1px solid var(--line); color:var(--tx-2); } .job .ja { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; } .job .ja:empty { display:none; }
   @media (max-width:720px) { .job .ja .btn { height:40px; padding:0 14px; } }
 
-  @media (min-width:721px) { body[data-hq] #agentBack, body[data-hq] #back { display:grid; } }
   @media (max-width:720px) {
     #hqBack { display:grid; } #hqView > header { padding:0 12px 0 8px; gap:6px; } #hqBody { padding:4px 14px 20px; } #hqView .cmd { padding:10px 10px 12px; }
     .hq { grid-template-columns:40px minmax(0,1fr); } .hq .no { width:38px; height:40px; } .hq .hd { min-height:40px; } .hqq button { min-height:40px; } .hqd { min-height:40px; } #hqView .cmd textarea { font-size:16px; }

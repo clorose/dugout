@@ -8,6 +8,33 @@ for (const id of ['#back', '#agentBack']) $(id).onclick = () => { showDash(); sc
 
 // ---------- 허들: 프로젝트마다 번호 한 줄, 입력칸 하나 ----------
 const inHq = () => FILTER === 'hq' && !PROJECT;
+// 허들에서 대화를 열면 허들이 왼쪽 목록 칸으로 줄어든다: 번호로 묶은 대화, 단추와 검색, 여러 곳에 지시하는 입력칸이 그대로 있어서 읽으면서 옆 대화로 넘어가고 지시를 모은다
+//   단추와 입력칸은 하나뿐인 것을 옮긴다 (쓰던 글과 고른 것이 그대로 있다). 폰은 목록과 대화를 오가므로 안 보인다
+const hqOpen = () => inHq() && !!(current ?? currentAgent);
+function placeHq() {
+  const on = hqOpen(), form = $('#cmdForm'), was = document.body.hasAttribute('data-hqopen'); if (on === was) return;
+  const on2 = document.activeElement, back = form.contains(on2) || $('#hqTools').contains(on2) ? on2 : null;
+  document.body.toggleAttribute('data-hqopen', on);
+  if (on) { $('#list > header').append($('#hqTools')); $('#list').append(form); } else { $('#hqRows').before($('#hqTools')); $('#hqView').append(form); $('#hqHeld').hidden = true; }
+  back?.focus({ preventScroll: true }); syncCmd();
+}
+const itemsById = () => new Map([...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].map(x => [x.id, x]));
+const HQ_VIEWS = { all: () => true, new: k => k === 'new', waiting: k => k === 'waiting' || k === 'stale', working: k => k === 'working' };
+// 프로젝트마다 보일 대화와, 한참 답장하지 않아 접어 둘 대화. 열어 둔 대화는 접거나 거르지 않고 있던 자리에 둔다
+let HQKEPT = null; // { id, i: 그 프로젝트에서 몇 번째 }
+const staleOpen = new Set((() => { try { const a = JSON.parse(localStorage.getItem('dugout:hqstale') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })());
+function toggleHqStale(name) { staleOpen.has(name) ? staleOpen.delete(name) : staleOpen.add(name); try { localStorage.setItem('dugout:hqstale', JSON.stringify([...staleOpen].slice(-200))); } catch {} renderDash(); document.querySelector(`[data-hqstale="${CSS.escape(name)}"]`)?.focus({ preventScroll: true }); }
+function splitTalks(r, by) {
+  const id = current ?? currentAgent, kind = t => { const x = by.get(t.id); return x ? actGroupOf(x) : t.status === 'working' ? 'working' : 'waiting'; };
+  let l = [...r.talks]; const i = id ? l.findIndex(t => t.id === id) : -1;
+  if (HQKEPT?.id !== id) HQKEPT = null;
+  if (i >= 0) { if (HQKEPT) l.splice(HQKEPT.i, 0, ...l.splice(i, 1)); else HQKEPT = { id, i }; }
+  l = l.filter(t => t.id === id || HQ_VIEWS[hqFilter](kind(t)));
+  const old = t => t.id !== id && kind(t) === 'stale';
+  return { live: l.filter(t => !old(t)), stale: l.filter(old) };
+}
+// 손댈 것이 있는 프로젝트 수 (왼쪽 메뉴의 허들 수와 위의 요약). 한참 멈춘 대화만 있으면 세지 않는다
+const hqTodo = () => { const by = itemsById(); return (DASHDATA?.hq ?? []).filter(r => r.talks.some(t => by.has(t.id) && ['new', 'waiting'].includes(actGroupOf(by.get(t.id))))).length; };
 const needs = t => t.ask || ['waiting', 'merge', 'blocked'].includes(t.status);
 // 지시를 쓰는 동안에는 번호를 바꾸지 않는다 (그사이 프로젝트 순서가 바뀌거나 새 프로젝트가 생겨도). 새로 생긴 것은 맨 뒤 번호를 받는다
 let SEATS = null;
@@ -18,7 +45,7 @@ const hqRows = () => {
   return rows.map(r => r.n ? { ...r, n: SEATS.get(r.name) } : r).sort((a, b) => (a.n ?? 1e9) - (b.n ?? 1e9));
 };
 const syncSeats = () => { const busy = !!cmdIn.value.trim() || !!PLAN; if (busy && !SEATS) SEATS = new Map((DASHDATA?.hq ?? []).filter(r => r.n).map(r => [r.name, r.n])); else if (!busy && SEATS) { SEATS = null; renderHq(); } };
-const talkWord = t => t.status === 'blocked' ? t.form ? [tr('status.askYou'), 'waiting', 'ask'] : [tr('status.blocked'), 'waiting', 'lock'] : t.ask ? [tr('status.ask'), 'waiting', 'ask'] : t.status === 'merge' ? [tr('status.mergeFiles', { n: t.files }), 'merge', 'merge'] : t.status === 'waiting' ? [tr('status.waiting'), 'waiting', 'reply'] : t.status === 'working' ? [tr('status.working'), 'working', 'work'] : ['', ''];
+const talkWord = (t, x) => t.status === 'blocked' ? t.form ? [tr('status.askYou'), 'waiting', 'ask'] : [tr('status.blocked'), 'waiting', 'lock'] : t.ask ? [tr('status.ask'), 'waiting', 'ask'] : t.status === 'merge' ? [tr('status.mergeFiles', { n: t.files }), 'merge', 'merge'] : t.status === 'waiting' ? waitPill(x) : t.status === 'working' ? [tr('status.working'), 'working', 'work'] : ['', ''];
 // 감독이 맡은 일: 보는 중 → 보냄(보고) | 보류(사용자가 정함) | 못 함
 // 입력칸 아래에서 고른 것: '' = 원문 그대로(AI 안 씀), 등록한 모델의 id = 그 AI가 판단해서. 처음은 그대로
 // 0.4까지는 'sonnet'처럼 저장했다
@@ -147,52 +174,76 @@ $('#mgrForm').onsubmit = async e => {
 };
 $('#hqFilter').onclick = e => {
   const b = e.target.closest('[data-hf]'); if (!b) return;
-  hqFilter = b.dataset.hf;
-  for (const x of document.querySelectorAll('#hqFilter button')) x.classList.toggle('on', x === b);
-  hqHtml = ''; renderHq();
+  hqFilter = b.dataset.hf; $('#dashBody').scrollTop = 0; renderDash();
 };
-$('#hqQ').oninput = e => { hqQuery = e.target.value; hqHtml = ''; renderHq(); };
+$('#hqQ').oninput = e => { hqQuery = e.target.value; renderDash(); };
+$('#hqHeld').onclick = () => { showDash(); $('#mgrHeld').scrollIntoView({ block: 'nearest' }); };
 $('#hqAside').onclick = e => {
   const d = e.target.closest('button')?.dataset; if (!d) return;
   if (d.job) return jobAct(d.job, d.op, e.target.closest('button'));
   if (d.n) { cmdIn.value = `${cmdIn.value.trimEnd()}${cmdIn.value.trim() ? '\n' : ''}${d.n}/ ${d.draft ?? ''}`; syncCmd(); cmdIn.focus(); cmdIn.setSelectionRange(cmdIn.value.length, cmdIn.value.length); }
 };
 let briefing = false, briefErr = '', quietAll = false, hqHtml = '';
+const draftBtn = (t, r, jobs) => t.draft && r.target?.id === t.id && r.n && needs(t) && !jobs.some(j => j.target.id === t.id) ? `<button type="button" class="hqd" data-n="${r.n}" data-draft="${esc(t.draft)}" title="${esc(tr('hq.draftTitle'))}">${esc(tr('hq.draftPrefix'))}${esc(t.draft)}</button>` : '';
 function renderHq() {
-  const allRows = hqRows(), jobs = DASHDATA?.jobs ?? [];
+  placeHq();
+  const allRows = hqRows(), jobs = DASHDATA?.jobs ?? [], by = itemsById(), side = hqOpen();
   renderMgr(allRows, jobs);
-  const q = hqQuery.trim().toLowerCase();
-  const rows = allRows.filter(r => {
-    if (q && !(String(r.n ?? '').includes(q) || (r.name ?? '').toLowerCase().includes(q) || r.talks.some(t => (t.title ?? '').toLowerCase().includes(q) || (t.line ?? '').toLowerCase().includes(q)))) return false;
-    if (hqFilter === 'need') return r.talks.some(needs);
-    if (hqFilter === 'working') return r.talks.some(t => t.status === 'working');
-    return true;
+  const q = hqQuery.trim().toLowerCase(), has = v => String(v ?? '').toLowerCase().includes(q);
+  const rows = allRows.map(r => ({ ...r, ...splitTalks(r, by) })).filter(r => {
+    const mine = r.talks.some(t => t.id === (current ?? currentAgent)); if (mine) return true; // 열어 둔 대화는 걸러도 남는다
+    return (!q || has(r.n) || has(r.name) || r.talks.some(t => has(t.title) || has(t.line))) && (hqFilter === 'all' || r.live.length || r.stale.length);
   });
-  const live = rows.filter(r => r.talks.length), quiet = rows.filter(r => !r.talks.length);
-  const nn = allRows.filter(r => r.talks.some(needs)).length, nw = allRows.reduce((a, r) => a + r.talks.filter(t => t.status === 'working').length, 0);
-  const nh = jobs.filter(j => j.status === 'held').length;
+  const busy = rows.filter(r => r.live.length || r.stale.length), quiet = rows.filter(r => !r.live.length && !r.stale.length);
+  const all = allRows.flatMap(r => r.talks).map(t => by.get(t.id)).filter(Boolean), count = k => k === 'all' ? all.length : all.filter(x => actGroupOf(x) === k).length;
+  for (const b of $('#hqFilter').children) { const k = b.dataset.hf, n = String(count(k)); b.classList.toggle('on', k === hqFilter); b.setAttribute('aria-pressed', k === hqFilter); if (b.lastChild.textContent !== n) b.lastChild.textContent = n; }
+  const nn = hqTodo(), nw = all.filter(x => x.status === 'working').length, nh = jobs.filter(j => j.status === 'held').length;
   $('#hqSum').textContent = briefErr || [nh ? tr('hq.sumHeld', { n: nh }) : '', nn ? tr('hq.sumNeed', { n: nn }) : tr('hq.sumNone'), nw ? tr('hq.sumWorking', { n: nw }) : ''].filter(Boolean).join(' · ');
   $('#hqBrief').disabled = briefing || !allRows.some(r => r.talks.some(needs)); $('#hqBrief').textContent = briefing ? tr('hq.briefing') : tr('hq.brief');
-  const talk = (t, r) => { const mine = r.target?.id === t.id;
-    return `<button type="button" class="hqt ${t.status} ${t.unseen || t.status === 'blocked' ? 'unseen' : ''}" data-k="${t.kind}" data-go="${esc(t.id)}"><span class="a">${face(t.agents, false, t.id)}<span class="t">${tagDot(t)}${esc(t.title)}</span>${pill(talkWord(t))}${t.kind === 'session' && !t.canReply ? `<span>${esc(tr('hq.readOnlyNote'))}</span>` : ''}<span class="tm">${t.status === 'working' || !t.at ? '' : ago(t.at)}</span></span>${t.status === 'blocked' ? `<span class="b">${esc(tr('hq.blockedHint'))}</span>` : t.line ? `<span class="b">${esc(t.line)}</span>` : ''}</button>
-      ${t.draft && mine && r.n && needs(t) && !jobs.some(j => j.target.id === t.id) ? `<button type="button" class="hqd" data-n="${r.n}" data-draft="${esc(t.draft)}" title="${esc(tr('hq.draftTitle'))}">${esc(tr('hq.draftPrefix'))}${esc(t.draft)}</button>` : ''}`; };
+  const talk = (t, r) => { const x = by.get(t.id);
+    return `<button type="button" class="hqt ${t.status} ${t.unseen || t.status === 'blocked' ? 'unseen' : ''}" data-k="${t.kind}" data-go="${esc(t.id)}"><span class="a">${face(t.agents, false, t.id, true)}<span class="t">${tagDot(t)}${esc(t.title)}</span>${pill(talkWord(t, x ?? t))}${t.kind === 'session' && !t.canReply ? `<span>${esc(tr('hq.readOnlyNote'))}</span>` : ''}<span class="tm">${t.status === 'working' || !t.at ? '' : ago(t.at)}</span></span>${t.status === 'blocked' ? `<span class="b">${esc(tr('hq.blockedHint'))}</span>` : t.line ? `<span class="b">${esc(t.line)}</span>` : ''}</button>
+      ${draftBtn(t, r, jobs)}`; };
+  // 목록 칸에서는 진행 중과 같은 줄을 쓴다. 미리보기는 허들처럼 묻는 말이나 브리핑이 정리한 말이 먼저다
+  const lined = (x, t) => x.reply && t.line && t.status !== 'working' && t.status !== 'blocked' ? { ...x, reply: { ...x.reply, text: t.line } } : x;
+  const row = side ? (t, r) => (by.has(t.id) ? rowOf(lined(by.get(t.id), t)) : '') + draftBtn(t, r, jobs) : talk;
+  const old = r => { const open = staleOpen.has(r.name ?? ''); return r.stale.length ? `<div class="dsec stale${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-hqstale="${esc(r.name ?? '')}" aria-expanded="${open}" title="${esc(tr('wait.staleNote', { n: STALE_H }))}">${CHV}<span>${esc(tr('wait.stale'))} · ${r.stale.length}</span></button></h3>${open ? r.stale.map(t => row(t, r)).join('') : ''}</div>` : ''; };
   const plug = r => r.servers.length ? `<span class="sv" title="${esc(tr('srv.isOn'))}">${ICON.plug(true)}${r.servers.join(', ')}</span>` : '';
-  const html = (live.map(r => `<div class="hq">${r.n ? `<button type="button" class="no" data-n="${r.n}" aria-label="${esc(tr('hq.writeToAria', { n: r.n, name: r.name }))}" title="${esc(tr('hq.writeToTitle'))}">${r.n}</button>` : '<span></span>'}<div><div class="hd">${r.name ? `<button type="button" data-hp="${esc(r.name)}" title="${esc(tr('hq.openProject'))}">${esc(r.name)}</button>${plug(r)}` : `<b>${esc(tr('hq.noProject'))}</b>`}</div>${r.talks.map(t => talk(t, r)).join('')}</div></div>`).join('')
-      || `<div class="none"><b>${esc(tr('hq.emptyTitle'))}</b>${esc(tr('hq.emptyDesc'))}</div>`)
+  const no = r => r.n ? `<button type="button" class="no" data-n="${r.n}" aria-label="${esc(tr('hq.writeToAria', { n: r.n, name: r.name }))}" title="${esc(tr('hq.writeToTitle'))}">${r.n}</button>` : '<span></span>';
+  const head = r => `<div class="hd">${r.name ? `<button type="button" data-hp="${esc(r.name)}" title="${esc(tr('hq.openProject'))}">${esc(r.name)}</button>${plug(r)}` : `<b>${esc(tr('hq.noProject'))}</b>`}</div>`;
+  const group = side ? r => `<section class="hqg"><div class="hqh">${no(r)}${head(r)}</div>${r.live.map(t => row(t, r)).join('')}${old(r)}</section>`
+    : r => `<div class="hq">${no(r)}<div>${head(r)}${r.live.map(t => row(t, r)).join('')}${old(r)}</div></div>`;
+  const html = (busy.map(group).join('') || `<div class="none"><b>${esc(tr('hq.emptyTitle'))}</b>${esc(tr('hq.emptyDesc'))}</div>`)
     + (quiet.length ? `<div class="hqq"><p>${esc(tr('hq.quietHead', { n: quiet.length }))}</p><div>${quiet.slice(0, quietAll ? 1e9 : 24).map(r => `<button type="button" data-n="${r.n}"><b>${r.n}</b>${esc(r.name)}${r.servers.length ? ICON.plug(true) : ''}</button>`).join('')}${quiet.length > 24 && !quietAll ? `<button type="button" data-quiet>${esc(tr('hq.quietMore', { n: quiet.length - 24 }))}</button>` : ''}</div></div>` : '');
+  if (side) return drawHqSide(html, nn, nh);
+  if (lastDashHtml) $('#dashList').innerHTML = lastDashHtml = '';
   if (html === hqHtml) return; // 그대로면 다시 그리지 않는다 (누르던 줄과 키보드 자리를 지킨다)
   const box = $('#hqRows'), ae = box.contains(document.activeElement) ? document.activeElement.dataset : null;
   box.innerHTML = hqHtml = html;
   if (ae) box.querySelector(ae.go ? `[data-go="${CSS.escape(ae.go)}"]` : ae.n ? `[data-n="${ae.n}"]` : ae.hp ? `[data-hp="${CSS.escape(ae.hp)}"]` : 'x')?.focus({ preventScroll: true });
+}
+function drawHqSide(html, nn, nh) {
+  setHead(tr('hq.title'), nn); $('#projNew').hidden = true; $('#actSeg').hidden = true;
+  $('#hqHeld').hidden = !nh; $('#hqHeld').textContent = tr('hq.sumHeld', { n: nh });
+  const list = $('#dashList'), first = !lastDashHtml, top = $('#dashBody').scrollTop;
+  if (html === lastDashHtml || list.querySelector('.armed, .aerr:not(:empty), .acts button:disabled')) return;
+  list.innerHTML = lastDashHtml = html; $('#dashBody').scrollTop = top;
+  if (first) list.querySelector('.dr.sel')?.scrollIntoView({ block: 'center' });
+}
+// 번호를 누르면 지시 입력칸에 그 번호를 넣는다 (허들과 목록 칸이 같이 쓴다) → 처리했는지
+function hqPress(d) {
+  if (d.hp) pickFilter(null, d.hp);
+  else if ('quiet' in d) { quietAll = true; renderHq(); }
+  else if ('hqstale' in d) toggleHqStale(d.hqstale);
+  else if (d.n) { cmdIn.value = `${cmdIn.value.trimEnd()}${cmdIn.value.trim() ? '\n' : ''}${d.n}/ ${d.draft ?? ''}`; syncCmd(); cmdIn.focus(); cmdIn.setSelectionRange(cmdIn.value.length, cmdIn.value.length); }
+  else return false;
+  return true;
 }
 $('#hqRows').onclick = e => {
   if (longPressed) { longPressed = false; return; } // 길게 눌러 태그 메뉴를 연 손가락이 떼질 때 줄이 열리지 않게
   const d = e.target.closest('button')?.dataset; if (!d) return;
   if (d.job) return jobAct(d.job, d.op, e.target.closest('button'));
   if (d.go) return d.k === 'room' ? open(d.go) : openAgent(d.go);
-  if (d.hp) return pickFilter(null, d.hp);
-  if ('quiet' in d) { quietAll = true; return renderHq(); }
-  if (d.n) { cmdIn.value = `${cmdIn.value.trimEnd()}${cmdIn.value.trim() ? '\n' : ''}${d.n}/ ${d.draft ?? ''}`; syncCmd(); cmdIn.focus(); cmdIn.setSelectionRange(cmdIn.value.length, cmdIn.value.length); }
+  hqPress(d);
 };
 // 안 본 답을 AI가 한 줄로 정리한다. 누를 때만 부르고, 답이 바뀐 대화만 새로 읽는다
 async function runBrief() {

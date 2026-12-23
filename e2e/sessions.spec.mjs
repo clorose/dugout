@@ -115,7 +115,7 @@ test('답장: 쉬는 세션에는 그 tmux 칸에 붙여 넣고 Enter를 보낸�
   await expect(page.locator('#agentBody .replying')).toHaveCount(0);
 });
 
-test('일하는 중이 되어도 진행 중 목록에 남고(맨 아래 칸, 열어 둔 것은 그 자리), 일하는 중만 볼 때는 열어 둔 대화가 끝나도 줄이 남는다', async ({ page }) => {
+test('일하는 중이 되어도 진행 중 목록에 남고(맨 아래 칸, 열어 둔 것은 그 자리), 일이 끝나면 열어 두었어도 일하는 중에서 바로 빠진다', async ({ page }) => {
   await gotoApp(page, app);
   await page.locator('#filters [data-f="active"]').click();
   const at = s => page.locator(`#dashList .dr[data-agent="tmux:${s.pane}"]`), working = page.locator('#actSeg [data-act-view="working"]');
@@ -131,9 +131,10 @@ test('일하는 중이 되어도 진행 중 목록에 남고(맨 아래 칸, 열
   await working.click();
   await expect(at(S.close)).toHaveCount(0);
   await at(S.reply).click();
-  await until(S.reply, 'idle', false);
-  await expect(at(S.reply)).toBeVisible();
-  await expect(working).toHaveText(`일하는 중${busy - 1}`); // 줄은 남기고 수에서는 뺀다
+  app.claudeStatus(S.reply, 'idle'); await expect(async () => { await refreshNow(page); await expect(at(S.reply)).toHaveCount(0, { timeout: 300 }); }).toPass();
+  await expect(working).toHaveText(`일하는 중${busy - 1}`); await expect(page.locator('#agentView')).toBeVisible(); // 대화 화면은 그대로다
+  await page.locator('#actSeg [data-act-view="all"]').click();
+  expect(await at(S.reply).evaluate(e => { while (e && !e.dataset.actGroup) e = e.previousElementSibling; return e.dataset.actGroup; })).not.toBe('working');
 });
 
 test('열린 세션도 제목을 바꿀 수 있다 (duggle에서 보이는 이름만)', async ({ page }) => {

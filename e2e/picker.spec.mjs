@@ -76,7 +76,7 @@ test('권한: 1:1 방에서 고르면 켜 둔 AI에 신호로 바꾸고, 토론�
   const btn = page.locator('#roomPerm'), menu = page.getByRole('menu', { name: '권한' });
   await expect(btn).toHaveAccessibleName('권한: 편집 허용');
   await btn.click();
-  await expect(menu.getByRole('menuitemradio')).toHaveText([/읽기만/, /승인 요청/, /편집 허용/, /대신 승인/, /전체 액세스/]);
+  await expect(menu.getByRole('menuitemradio')).toHaveText([/읽기만/, /계획 먼저/, /승인 요청/, /편집 허용/, /대신 승인/, /전체 액세스/]);
   await expect(menu.getByRole('menuitemradio', { name: '편집 허용' })).toBeFocused();
   await refreshNow(page);
   await page.keyboard.press('ArrowUp'); await expect(menu.getByRole('menuitemradio', { name: '승인 요청' })).toBeFocused();

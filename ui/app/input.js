@@ -5,10 +5,10 @@ document.addEventListener('keydown', e => {
   // 글 쓰는 칸에서는 Esc 한 번에 칸에서 나오고, 한 번 더 누르면 대화를 닫는다 (쓰던 글은 남는다)
   if (e.key === 'Escape' && !e.isComposing && ['input', 'agentIn', 'srvIn', 'cmdIn'].includes(e.target.id)) return e.target.blur();
   if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
-  if (e.key === '/') { e.preventDefault(); if (inHq()) pickFilter('active'); screen('list'); $('#dashQ').focus(); }
+  if (e.key === '/') { e.preventDefault(); if (inHq()) return $('#hqQ').focus(); screen('list'); $('#dashQ').focus(); }
   else if (e.key === 'Escape' && (!$('#chat').hidden || !$('#agentView').hidden || !$('#srvView').hidden) && !ctxMenu && !profile) { showDash(); screen('list'); }
   else if (e.key === 'j' || e.key === 'k') {
-    const rows = [...document.querySelectorAll('#dashList .dr')]; if (!rows.length) return;
+    const rows = [...document.querySelectorAll(inHq() && !hqOpen() ? '#hqRows .hqt' : '#dashList .dr')]; if (!rows.length) return;
     const i = rows.findIndex(r => r.classList.contains('sel'));
     const r = rows[Math.max(0, Math.min(rows.length - 1, i < 0 ? 0 : i + (e.key === 'j' ? 1 : -1)))];
     r.click(); r.scrollIntoView({ block: 'nearest' });

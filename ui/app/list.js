@@ -44,16 +44,19 @@ const pill = ([word, cls, ico]) => word ? `<span class="pill-st ${cls} ${ico ?? 
 // 묻는지는 허들이 답 끝의 질문을 읽어 정한 것(t.ask)을 쓴다
 let ASKED = { d: null, s: new Set() };
 const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Set((DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => t.ask).map(t => t.id))) }; return ASKED.s.has(id); };
-// 줄의 상태 → [글, 색, 그림]. 입력 대기는 무엇을 기다리는지(물어봄·허락·머지·입력)로 나눈다
+// 답할 차례인 대화는 새 답이거나 대기 중이다. 허들, 진행 중, 프로젝트가 같은 말을 쓴다 (나누는 기준은 actGroupOf)
+const waitPill = x => [tr(actGroupOf(x) === 'new' ? 'wait.new' : 'wait.rest'), 'waiting', 'reply'];
+// 줄의 상태 → [글, 색, 그림]. 답할 차례는 무엇을 기다리는지(물어봄·허락·머지·답)로 나눈다
 const stateOf = x => x.archived ? [tr('tag.gray'), 'kept', 'box']
-  : x.source ? (x.status === 'working' ? inActive() ? [tr('status.working'), 'working', 'work'] : ['', ''] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.blocked'), 'waiting', 'lock'] : x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : [tr('status.waiting'), 'waiting', 'reply'] : ['', ''])
+  : x.source ? (x.status === 'working' ? inActive() || inHq() ? [tr('status.working'), 'working', 'work'] : ['', ''] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.blocked'), 'waiting', 'lock'] : x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''])
   : x.status === 'merge' ? [`${x.copy ? tr('act.take') : tr('act.merge')} · ${x.files}${x.commits ? ` · ${x.commits}` : ''}`, 'merge', 'merge']
   : x.asking ? ['choice', 'plan'].includes(x.asking) ? [tr('status.askYou'), 'waiting', 'ask'] : [tr('status.blocked'), 'waiting', 'lock'] // 골라 달라거나 계획을 봐 달라는 것과, 도구를 써도 되는지 묻는 것
   : x.status === 'working' ? [x.speaking && x.mode !== 'solo' ? tr('status.turn', { name: x.speaking }) : tr('status.working'), 'working', 'work']
-  : x.status === 'waiting' ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : [tr('status.waiting'), 'waiting', 'reply'] : ['', ''];
+  : x.status === 'waiting' ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''];
 const kindName = k => k === '토론' ? tr('new.modeDebate') : STYLE_KEY[k] ? tr(`style.${STYLE_KEY[k]}.title`) : k; // 서버의 토론 종류 이름(한국어 기준 값) → 고른 언어
 const kindTag = k => k ? `<span class="kind">${esc(kindName(k))}</span>` : '';
-const face = (clis, dot, seed = null) => `<span class="fc ${clis.length > 1 ? 'duo' : ''}" aria-hidden="true">${[...new Set(clis), ...clis.slice(1)].slice(0, Math.min(2, clis.length)).map(c => av(c, AGENT_LABEL[c] ?? c, '', clis.length === 1 ? seed : null)).join('')}${dot ? '<span class="dot"></span>' : ''}</span>`;
+// named: 옆에 이름을 글로 적지 않는 곳. 화면 낭독기가 로고 대신 읽는다
+const face = (clis, dot, seed = null, named = false) => `<span class="fc ${clis.length > 1 ? 'duo' : ''}" ${named ? `role="img" aria-label="${esc(clis.map(c => AGENT_LABEL[c] ?? c).join(', '))}"` : 'aria-hidden="true"'}>${[...new Set(clis), ...clis.slice(1)].slice(0, Math.min(2, clis.length)).map(c => av(c, AGENT_LABEL[c] ?? c, '', clis.length === 1 ? seed : null)).join('')}${dot ? '<span class="dot"></span>' : ''}</span>`;
 // 태그: 맥처럼 색 점. 회색 = 보관 (lib/tags.mjs). 2일 동안 답이 없어 저절로 보관된 것은 속이 빈 회색 점
 const TAGS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'gray'].map(c => [c, c]); // 색 이름은 언어 팩의 tag.<색>
 const TAG_COLOR = Object.fromEntries(TAGS);
@@ -79,19 +82,21 @@ const bgItem = x => x.status !== 'working' && (x.shell || x.state === 'shell') ?
 const brOf = x => x.branch && !['main', 'master', x.projectName].includes(x.branch) ? x.branch : '';
 const brItem = x => brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
 const placeOf = x => [x.at ?? x.project, x.branch].filter(Boolean).join(' · ');
-const whLine = (x, ...items) => `<div class="wh"${placeOf(x) ? ` title="${esc(placeOf(x))}"` : ''}>${x.projectName && !inProject() && !inActive() ? whItem(WH.folder, x.projectName, 'pjn') : ''}${items.join('')}</div>`;
+const whLine = (x, ...items) => `<div class="wh"${placeOf(x) ? ` title="${esc(placeOf(x))}"` : ''}>${x.projectName && !inProject() && !inActive() && !inHq() ? whItem(WH.folder, x.projectName, 'pjn') : ''}${items.join('')}</div>`;
 const inActive = () => FILTER === 'active' && !PROJECT && !searchQ; // 진행 중은 프로젝트가 섞여 있어 이름을 제목 앞에 둔다
 const pjOf = x => inActive() && x.projectName ? `<b class="pjt">${esc(x.projectName)}</b>` : '';
 const inProject = () => !!PROJECT && !searchQ; // 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
-const rowSeed = id => inProject() || AV_VARS[id] != null ? id : null; // 테두리 색을 둘 줄인가 (core.js)
+const rowSeed = id => inProject() || inHq() || AV_VARS[id] != null ? id : null; // 테두리 색을 둘 줄인가 (core.js)
+// 미리보기 앞의 말. AI가 하나면 로고가 있으니 이름은 빼고, 내가 시킨 말(지시)이나 하려는 일(허락)일 때만 적는다. 토론은 누가 말했는지 알아야 한다
+const said = x => { const l = x.reply?.label; return l && (x.source ? l !== AGENT_LABEL[x.agent] : x.mode !== 'solo' || !(x.members ?? []).some(m => m.label === l)) ? `<b>${esc(l)}</b> ` : ''; };
 function dashRow(r) {
   const tm = r.status === 'working' ? `${r.since ? dur(r.since) : tr('status.working')}` : ago(r.reply?.ts ?? r.mtime);
   const st = pill(stateOf(r));
-  const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
+  const line2 = r.reply?.text ? `<div class="l2">${said(r)}${esc(r.reply.text)}</div>` : '';
   const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button><span class="aerr" role="alert"></span></div>` : '';
-  return `<div class="dr ${r.archived ? 'kept' : r.status} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null)}
+  return `<div class="dr ${r.archived ? 'kept' : r.status} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null, r.mode === 'solo')}
     <div class="l0"><span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
-    ${whLine(r, whItem(WH.duggle(), `${r.mode === 'solo' ? `${tr('new.modeSolo')} · ` : ''}${membersWord(r)}`), brItem(r), bgItem(r))}${line2}${acts}</div>`;
+    ${whLine(r, whItem(WH.duggle(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r), bgItem(r))}${line2}${acts}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
@@ -104,10 +109,10 @@ function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
   const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : inActive() ? '' : tr('status.working')) : [inProject() && !stateOf(x)[0] ? tr('common.idle') : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
-  return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), rowSeed(x.id))}
+  return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), rowSeed(x.id), true)}
     <div class="l0"><span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
     ${whLine(x, whereItems(x), brItem(x), bgItem(x))}
-    ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
+    ${x.reply?.text ? `<div class="l2">${said(x)}${esc(x.reply.text)}</div>` : ''}</div>`;
 }
 // 목록 줄에 넣을 것. 앱 아이콘이 있는 곳은 이름 대신 아이콘을 쓴다 (글로만 적는 곳은 whereOf)
 function whereItems(x) {
@@ -136,7 +141,7 @@ function activeView(l) {
   return keepOpen(g);
 }
 // 오른쪽에 열어 둔 대화는 읽거나 답을 보내거나 답이 와서 칸이나 순서가 바뀔 때가 되어도 있던 자리에 둔다. 대화하는 중에 줄이 사라지거나 튀면 놓친다
-//   다른 대화를 열거나 닫으면 제자리로 간다. 보관하거나 지운 것은 붙잡지 않는다
+//   다른 대화를 열거나 닫으면 제자리로 간다. 보관하거나 지운 것은 붙잡지 않는다. 일이 끝난 것도 일하는 중에 붙잡아 두지 않는다
 let KEPT = null; // { id, act: 단추, k: 칸, i: 몇 번째 }
 function keepOpen(g) {
   const id = current ?? currentAgent;
@@ -144,7 +149,7 @@ function keepOpen(g) {
   if (!id) return g;
   if (!KEPT) { const k = ['new', 'waiting', 'working'].find(k => g[k].some(x => x.id === id)); if (k) KEPT = { id, act: ACT, k, i: g[k].findIndex(x => x.id === id) }; return g; }
   const x = [...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].find(y => y.id === id);
-  if (!x || x.archived) { KEPT = null; return g; }
+  if (!x || x.archived || (KEPT.k === 'working' && x.status !== 'working')) { KEPT = null; return g; }
   for (const k in g) g[k] = g[k].filter(y => y.id !== id);
   g[KEPT.k].splice(KEPT.i, 0, x);
   return g;

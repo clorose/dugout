@@ -29,7 +29,7 @@
 
 <section id="list">
   <header>
-    <div class="lh"><button type="button" class="icon-btn" id="listBack" aria-label="메뉴로" data-i18n-aria="nav.backToMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="listTitle" data-i18n="nav.active">진행 중</h2><span class="n" id="listCount">0</span><span class="sub" id="listSub"></span><button type="button" class="btn ghost sm" id="projNew" data-i18n="list.newChat" hidden>+ 새 채팅</button></div>
+    <div class="lh"><button type="button" class="icon-btn" id="listBack" aria-label="메뉴로" data-i18n-aria="nav.backToMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="listTitle" data-i18n="nav.active">진행 중</h2><span class="n" id="listCount">0</span><span class="sub" id="listSub"></span><button type="button" class="btn ghost sm" id="projNew" data-i18n="list.newChat" hidden>+ 새 채팅</button><button type="button" class="btn sm" id="hqHeld" hidden></button></div>
     <label class="dsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dashQ" type="search" placeholder="채널 제목, 프로젝트 찾기" data-i18n-placeholder="list.searchPlaceholder" autocomplete="off" spellcheck="false" aria-label="채널과 프로젝트 찾기" data-i18n-aria="list.searchAria"><kbd>/</kbd></label>
     <div class="hq-seg" id="actSeg" role="group" aria-label="진행 중인 대화 골라 보기" data-i18n-aria="list.actAria" hidden></div>
   </header>
@@ -52,11 +52,12 @@
     </header>
     <div id="hqBody">
       <div id="hqMain">
-        <div class="hq-tools">
+        <div class="hq-tools" id="hqTools">
           <div class="hq-seg" id="hqFilter" role="group" aria-label="프로젝트 필터" data-i18n-aria="hq.filterAria">
-            <button type="button" data-hf="all" class="on" data-i18n="hq.filterAll">전체</button>
-            <button type="button" data-hf="need" data-i18n="hq.filterNeed">확인 필요</button>
-            <button type="button" data-hf="working" data-i18n="hq.filterWorking">일하는 중</button>
+            <button type="button" data-hf="all" class="on" aria-pressed="true"><span data-i18n="common.all">전체</span><i></i></button>
+            <button type="button" data-hf="new" aria-pressed="false"><span data-i18n="wait.new">새 답</span><i></i></button>
+            <button type="button" data-hf="waiting" aria-pressed="false"><span data-i18n="wait.rest">대기 중</span><i></i></button>
+            <button type="button" data-hf="working" aria-pressed="false"><span data-i18n="status.working">일하는 중</span><i></i></button>
           </div>
           <input id="hqQ" type="search" placeholder="번호, 프로젝트, 대화 검색" data-i18n-placeholder="hq.searchPlaceholder" autocomplete="off" spellcheck="false">
         </div>
@@ -92,6 +93,7 @@
       </aside>
     </div>
     <form id="cmdForm" class="cmd">
+      <b class="cmd-h" data-i18n="hq.cmdTitle">여러 곳에 지시</b>
       <div id="cmdPlan" aria-live="polite"></div>
       <div class="composer"><textarea id="cmdIn" rows="2" placeholder="예: 1/ 커밋해 3/ 테스트 돌려 · 번호는 위 목록 번호, 번호 없는 지시는 맨 위에" data-i18n-placeholder="hq.cmdPlaceholder" aria-label="번호로 여러 프로젝트에 한 번에 지시" data-i18n-aria="hq.cmdAria" aria-describedby="cmdHelp"></textarea>
       <div id="cmdHelp" hidden>

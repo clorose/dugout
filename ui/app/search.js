@@ -163,6 +163,7 @@ $('#roomActs').onclick = async e => {
 $('#dashBody').onclick = e => {
   if (longPressed) { longPressed = false; return; }
   if (e.target.closest('[data-more]')) return runSearch(true);
+  const hb = e.target.closest('button'); if (hb && inHq() && hqPress(hb.dataset)) return;
   if (e.target.closest('[data-stale]')) { try { localStorage.getItem('dugout:staleopen') ? localStorage.removeItem('dugout:staleopen') : localStorage.setItem('dugout:staleopen', '1'); } catch {} renderDash(); return $('#dashList [data-stale]')?.focus({ preventScroll: true }); }
   if (e.target.closest('[data-morerows]')) { shown += PAGE; return FILTER === 'debates' ? loadDebates() : FILTER === 'archive' ? loadArchive() : renderDash(); }
   if (e.target.closest('[data-archset]')) return openSet('arch');

@@ -76,6 +76,25 @@ test('번호 지시: AI 없이 번호대로 나뉘고, 취소하면 아무 데�
   expect(sent('room-b')).toEqual(['배포 준비해줘']); // 다른 프로젝트에는 가지 않았다
 });
 
+test('허들에서 대화를 열면 허들이 왼쪽 목록이 되어 옆 대화로 넘어가고, 읽으면서 번호로 지시를 모은다', async ({ page }) => {
+  await gotoApp(page, app);
+  await page.locator('#cmdIn').fill('1/ 린트');
+  await page.locator('#hqRows .hqt[data-go="room-b"]').click();
+  const list = page.locator('#dashList'), rowB = list.locator('.dr[data-id="room-b"]'), rowA = list.locator(`.dr[data-id="${roomA}"]`);
+  await expect(page.locator('#chat')).toBeVisible(); await expect(list.locator('.hqh .no')).toHaveText(['1', '2']); // 번호와 프로젝트로 묶인 채다
+  await expect(rowB).toHaveClass(/sel/); await expect(rowB).toContainText('운영에 올릴까요?'); await expect(rowB.locator('.l2 b')).toHaveCount(0); // 로고가 있으니 이름을 또 적지 않는다
+  await expect(rowB.locator('.fc')).toHaveAttribute('aria-label', 'Claude');
+  await expect(page.locator('#cmdIn')).toBeVisible(); await expect(page.locator('#cmdIn')).toHaveValue('1/ 린트'); // 쓰던 지시가 남는다
+  await page.locator('#log').click(); await page.keyboard.press('k');
+  await expect(rowA).toHaveClass(/sel/); await expect(page.locator('#log')).toContainText('깨진 테스트를 고쳐줘');
+  await list.locator('.no').nth(1).click(); await expect(page.locator('#cmdIn')).toHaveValue('1/ 린트\n2/ '); await expect(page.locator('#cmdIn')).toBeFocused(); await expect(page.locator('#chat')).toBeVisible();
+  await refreshNow(page); await expect(page.locator('#cmdIn')).toBeFocused();
+  await page.locator('#hqFilter [data-hf="working"]').click(); await expect(rowA).toBeVisible(); await expect(rowB).toHaveCount(0); // 걸러도 열어 둔 대화는 남는다
+  await page.locator('#hqFilter [data-hf="all"]').click();
+  await page.locator('#chat [data-pane-close]').click();
+  await expect(page.locator('#hqView')).toBeVisible(); await expect(page.locator('#hqView #cmdIn')).toHaveValue('1/ 린트\n2/ '); await expect(page.locator('#list')).toBeHidden();
+});
+
 test('없는 번호로 쓴 지시는 보낼 수 없다', async ({ page }) => {
   // [L3·Neg][L2·BV] 화면에 없는 번호
   await gotoApp(page, app);

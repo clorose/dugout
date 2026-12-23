@@ -129,7 +129,7 @@ function renderNav() {
   // 다시 그려도 키보드로 고른 줄을 놓치지 않게 한다
   const ae = document.activeElement?.closest?.('#side .fl'), back = ae && ['f', 'p'].map(k => ae.dataset[k] != null && `#side [data-${k}="${CSS.escape(ae.dataset[k])}"]`).find(Boolean);
   const fresh = unseenOf(d), news = { active: activeOf(d).filter(isNew).length, debates: fresh.filter(x => !x.source && x.mode !== 'solo' && x.status !== 'merge').length };
-  const fHtml = FILTERS.map(([k, key]) => { const c = k === 'hq' ? (d.hq ?? []).filter(r => r.talks.some(needs)).length : k === 'trash' ? TRASH.items.length : k === 'archive' ? ARCH.projects.reduce((a, p) => a + Number(p.n), 0) : k === 'debates' ? DEBATES.total : listOf(d, k).length;
+  const fHtml = FILTERS.map(([k, key]) => { const c = k === 'hq' ? hqTodo() : k === 'trash' ? TRASH.items.length : k === 'archive' ? ARCH.projects.reduce((a, p) => a + Number(p.n), 0) : k === 'debates' ? DEBATES.total : listOf(d, k).length;
     return `${k === 'servers' ? '<div class="nav-sep"></div>' : ''}<button type="button" class="fl ${c ? '' : 'zero'} ${news[k] ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}>${markOf(k, c)}<span class="tx">${esc(tr(key))}</span>${badge(news[k])}<span class="c">${c}</span></button>`; }).join('');
   if (fHtml !== lastFiltersHtml) { $('#filters').innerHTML = lastFiltersHtml = fHtml; }
   // 태그 칸: 맥 Finder처럼 색을 누르면 그 색을 단 대화만 모은다. 회색(보관)은 위의 "보관됨"이다
@@ -182,7 +182,8 @@ function renderDash() {
   if (pressing) { pendingDash = true; return; }
   renderNav();
   document.body.toggleAttribute('data-hq', inHq()); document.body.toggleAttribute('data-active', inActive());
-  if (inHq()) { if (lastDashHtml) { $('#dashList').innerHTML = lastDashHtml = ''; } return renderHq(); }
+  if (inHq()) return renderHq();
+  placeHq();
   renderActSeg(inActive() ? activeOf(d) : []);
   if (searchQ) return;
   // 버튼을 누르는 중이거나 오류를 보여 주는 동안은 다시 그리지 않는다 (5초마다 새로 받아도 그 줄이 사라지지 않게)

@@ -129,4 +129,4 @@ $('#cmdPlan').onclick = async e => {
     syncSeats(); refresh();
   }
 };
-function openCmd() { if (!inHq() || $('#hqView').hidden) pickFilter('hq'); cmdIn.focus(); }
+function openCmd() { if (!inHq() || !cmdIn.offsetParent) pickFilter('hq'); cmdIn.focus(); }
