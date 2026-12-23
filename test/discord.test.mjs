@@ -164,7 +164,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.equal(d.threads.at(-1).name, '🛠️ 파일 만들어');
   assert.match(inThread(tk)[0].content, /^-# \*\*Codex\*\*가 맡았습니다 · 작업 폴더 ~\/20_Dev\/Wizord의 새 브랜치 `task\//);
   assert.match(spoke(tk, 'Codex'), /codex 작업함/);
-  assert.match(done.content, /바뀐 파일 1개[\s\S]*\+ codex-made\.txt/);
+  assert.match(done.content, /합칠 파일 1개[\s\S]*\+ codex-made\.txt/);
   assert.deepEqual(done.allowed_mentions.users, ['1']);
   assert.ok(!existsSync(join(WIZORD, 'codex-made.txt')));
   d.user(tk, '!참가자'); await said(tk, '이 작업은 **Codex**가 맡고 있습니다');
@@ -191,7 +191,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user(th5, '!작업'); await said(th5, '🔀 **작업 모드로 바꿨습니다. Claude 🔒가 맡습니다');
   await said(th5, '커밋 안 된 변경 1개도 가져감');
   const r5 = await changed(th5);
-  assert.match(r5.content, /바뀐 파일 1개[\s\S]*\+ claude-made\.txt/);
+  assert.match(r5.content, /합칠 파일 1개[\s\S]*\+ claude-made\.txt/);
   d.user(th5, '!참가자'); await said(th5, '이 작업은 **Claude 🔒**가 맡고 있습니다');
   d.user(th5, '!토론'); await said(th5, '🔀 **토론 모드로 바꿨습니다. Claude, Codex가 Claude의 작업을 리뷰합니다 · 바뀐 파일 1개');
   await until(() => ends(th5).length === 2, '리뷰 결론');

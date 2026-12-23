@@ -64,10 +64,11 @@ test('1:1 작업: AI가 파일을 고치면 머지 대기가 되고, 머지하�
   const id = await makeSolo(page);
   await say(page, '변경 기록 파일을 만들어줘');
   await expect(page.locator('#log .m:not(.me)').last()).toContainText('CHANGES.md를 만들었습니다.');
-  await expect(page.locator('#log')).toContainText('CHANGES.md'); // 바뀐 파일을 알려 준다
+  await expect.poll(() => app.history(id).some(e => e.event === 'changes')).toBe(true); // Discord에 알리려고 기록에는 남긴다
   await refreshNow(page);
   const merge = page.locator('#roomActs [data-act="merge"]');
   await expect(merge).toBeVisible();
+  await expect(page.locator('#log')).not.toContainText('답변 완료'); // 웹 채팅에는 안 나온다
   expect(existsSync(`${app.proj('repo-one')}/CHANGES.md`)).toBe(false); // 아직 원래 폴더에는 없다
   expect(existsSync(`${app.root}/.worktrees/${id}/CHANGES.md`)).toBe(true);
 

@@ -65,7 +65,7 @@ export function render(e, owner) {
   // 작업 모드에서 차례가 끝남: 주인을 불러 바뀐 파일을 보여 준다
   if (e.event === 'changes') {
     const [head, ...files] = (e.text ?? '').split('\n');
-    return split(`<@${owner}> 📝 **${head}**${files.length ? `\n\`\`\`diff\n${files.join('\n')}\n\`\`\`` : ''}\n${tt('fmt.changesHint')}`)
+    return split(`<@${owner}> 📝 **${head}**${files.length ? `\n\`\`\`diff\n${files.join('\n')}\n\`\`\`\n${tt('fmt.changesHint')}` : ''}`)
       .map((content, i) => ({ content, ping: i === 0 }));
   }
   // 토론에서 바뀐 파일: 바로 앞의 결론에서 이미 주인을 불렀다

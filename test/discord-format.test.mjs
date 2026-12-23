@@ -180,11 +180,10 @@ test('작업 차례 끝: 주인을 부르고 바뀐 파일 목록과 다음에 �
   assert.match(p.content, /!머지/); assert.match(p.content, /!버리기/);
 });
 
-test('작업 차례 끝: 바뀐 파일이 없으면 빈 코드 블록을 만들지 않는다', () => {
+test('작업 차례 끝: 합칠 파일이 없으면 끝났다고만 알린다', () => {
   // [L2·BV]
-  const [p] = render({ kind: 'system', event: 'changes', text: '바뀐 파일 없음' }, OWNER);
-  assert.ok(p.content.startsWith('<@1> 📝 **바뀐 파일 없음**\n-# '));
-  assert.ok(!p.content.includes('```'));
+  const [p] = render({ kind: 'system', event: 'changes', text: '답변 완료' }, OWNER);
+  assert.equal(p.content, '<@1> 📝 **답변 완료**');
 });
 
 test('토론에서 고른 파일: 주인을 다시 부르지 않고, 가져갈 파일이 있을 때만 !가져오기를 알려 준다', () => {

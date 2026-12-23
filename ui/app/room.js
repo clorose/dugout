@@ -173,6 +173,7 @@ function renderRoom(view) {
       if (e.form) { (open ? asks : html).push(`<div class="att ask form${open ? ' open' : ''}" data-form="${esc(e.ask)}">${e.form === 'plan' ? planHtml(e, open) : choiceHtml(e, open, history)}</div>`); continue; }
       (open ? asks : html).push(`<div class="att ask${open ? ' open' : ''}"><div class="ah">${esc(open ? e.text : e.tool)}</div>${e.what ? `<pre>${esc(e.what)}</pre>` : ''}${!e.patch ? '' : open ? `<div class="pt">${patchHtml(e.patch)}</div>` : `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>`}${open ? `<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.allow'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.deny'))}</button></div>` : ''}</div>`);
     } else if (e.event === 'answer' && e.picks) { // 고른 답은 물음 옆에 있다
+    } else if (e.event === 'changes') { // Discord에서 부르는 알림. 웹에서는 답이 온 것과 목록의 머지 표시로 안다
     } else if (e.event === 'did') { // 일하는 중에 새 말을 읽기 전까지 한 일과 말
       html.push(msg({ id:e.id, label:e.label, ts:e.ts, before:stepsFold(e), cont }));
     } else if (e.event === 'hook') {
