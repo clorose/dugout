@@ -46,7 +46,7 @@ function renderPlan() {
     <input data-i="${i}" value="${esc(it.text)}" ${it.merge && !it.error ? 'disabled' : ''} aria-label="${esc(tr('plan.textAria', { name: it.name ?? '' }))}"><button type="button" class="rm" data-rm="${i}" aria-label="${esc(tr('act.remove'))}">${X}</button>${guess(it)}${to(it, i)}${alias(it, i)}</div>`).join('')}
     <div class="pf"><span class="msg">${[[PLAN.filter(it => !it.path).length, n => esc(tr('plan.needProj', { n }))], [PLAN.filter(it => it.path && (it.error || noTalk(it))).length, n => esc(tr('plan.skipCount', { n }))]].filter(x => x[0]).map(([n, f]) => f(n)).join(' · ')}</span><button type="button" class="btn ghost sm" data-cancel>${esc(tr('common.cancel'))}</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${esc(tr('act.sendCount', { n: ok.length }))}</button></div></div>`;
 }
-const syncCmd = () => { $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; syncSeats(); keepCmd(); };
+const syncCmd = () => { hint(cmdIn); $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; syncSeats(); keepCmd(); };
 // 쓰던 지시는 새로고침해도 남긴다. 쓸 때 보던 번호도 같이 적는다: 그사이 프로젝트 순서가 바뀌어도 1/은 쓸 때의 1번이다
 let cmdBack = false; // 되살리기 전에는 적지 않는다 (빈 칸으로 덮어쓰지 않게)
 function keepCmd() { if (!cmdBack) return; const text = cmdIn.value; if (text.trim()) DRAFTS['hq:cmd'] = { text, seats: [...(SEATS ?? [])] }; else if (DRAFTS['hq:cmd']) delete DRAFTS['hq:cmd']; }

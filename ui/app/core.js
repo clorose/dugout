@@ -26,12 +26,23 @@ function tr(key, params) {
   if (params) s = s.replace(/\{([a-zA-Z0-9_]+)\}/g, (all, k) => (Object.hasOwn(params, k) && params[k] != null ? String(params[k]) : all));
   return s;
 }
+// 입력칸의 안내 문구. 글이 있는 동안은 비워 둔다 (WebKit에서 친 글과 겹쳐 보일 수 있다). 값을 코드로 바꾸면 hint(칸)을 부른다
+//   한글을 조합하는 중에는 칸이 잠깐 빈 것으로 나온다. 그때는 되살리지 않고 조합이 끝난 뒤에 맞춘다
+let composing = false;
+function hint(ta, text) {
+  if (text != null) { ta.dataset.hint = text; if (!ta.dataset.i18nAria) ta.setAttribute('aria-label', text); }
+  if (ta.dataset.hint == null || (composing && !ta.value)) return;
+  const want = ta.value ? '' : ta.dataset.hint; if (ta.placeholder !== want) ta.placeholder = want;
+}
+document.addEventListener('compositionstart', () => { composing = true; }, true);
+document.addEventListener('compositionend', e => { composing = false; if (e.target.dataset?.hint != null) hint(e.target); }, true);
+document.addEventListener('input', e => { if (e.target.dataset?.hint != null) hint(e.target); }, true);
 function applyI18n() {
   document.documentElement.lang = I18N.locale || 'ko';
   const sel = $('#langSel'); if (sel) sel.value = I18N.pref || 'auto';
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = tr(el.dataset.i18n);
   for (const el of document.querySelectorAll('[data-i18n-html]')) el.innerHTML = tr(el.dataset.i18nHtml);
-  for (const el of document.querySelectorAll('[data-i18n-placeholder]')) el.placeholder = tr(el.dataset.i18nPlaceholder);
+  for (const el of document.querySelectorAll('[data-i18n-placeholder]')) { const t = tr(el.dataset.i18nPlaceholder); if (el.tagName === 'TEXTAREA') hint(el, t); else el.placeholder = t; }
   for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = tr(el.dataset.i18nTitle);
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', tr(el.dataset.i18nAria));
   if (typeof lastFiltersHtml !== 'undefined') { lastFiltersHtml = ''; lastTagHtml = ''; lastDashHtml = ''; asideHtml = ''; hqHtml = ''; }

@@ -66,7 +66,7 @@ for (const b of document.querySelectorAll('[data-big]')) {
   }, true);
 }
 function syncSend() { $('#send').disabled = input.disabled || !input.value.trim(); }
-function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 200) + 'px'; }
+function grow() { hint(input); input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 200) + 'px'; }
 input.oninput = () => { if (current) { DRAFTS[current] = input.value; if (!input.value.trim()) delete DRAFTS[slotKey(current)]; } grow(); syncSend(); };
 // 그림 붙여넣기·끌어다 놓기: 서버에 저장하고 입력칸에 "[<이미지 태그>: 경로]"를 넣는다. 보내면 AI가 그 경로의 그림을 열어 본다
 const insertAt = (ta, t) => { const a = ta.selectionStart ?? ta.value.length, pre = ta.value.slice(0, a), add = (pre && !/\s$/.test(pre) ? ' ' : '') + t + ' ';

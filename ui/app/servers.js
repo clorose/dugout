@@ -107,7 +107,7 @@ function drawServer() {
 }
 // 로그는 대부분 보기만 한다. 입력칸은 누를 때만 열고, 쓰다 만 글이 있으면 열어 둔다
 function askSrv(on, focus = false) {
-  $('#srvForm').hidden = !on; $('#srvAsk').hidden = on; $('#srvAsk').setAttribute('aria-expanded', on);
+  hint($('#srvIn')); $('#srvForm').hidden = !on; $('#srvAsk').hidden = on; $('#srvAsk').setAttribute('aria-expanded', on);
   if (focus) $(on ? '#srvIn' : '#srvAsk').focus();
 }
 $('#srvAsk').onclick = () => { $('#srvErr').textContent = ''; askSrv(true, true); };

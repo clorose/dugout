@@ -205,7 +205,7 @@ function applyTitle({ state, history, kind, named }) {
   const own = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || tr('new.title'), title = named ?? own;
   const row = DASHDATA && rooms(DASHDATA).find(r => r.id === current);
   drawHead('title', { id: current, room: true, project: row?.projectName, place: row && placeOf(row), kind, title, own: named ? own : null });
-  document.title = `${title} · duggle`; input.placeholder = tr('chat.inputTo', { title });
+  document.title = `${title} · duggle`; hint(input, tr('chat.inputTo', { title }));
 }
 const drawRoomQueue = v => drawQueue($('#roomQ'), v.running ? v.queue : [], [], v.when, v.running ? (v.state.sent ?? []).map(x => x.text) : [], v.push);
 // Claude·Codex는 대화 기록에서 읽은 값만 쓴다. 답에 붙은 usage는 그 차례에 부른 것을 다 더한 값이라 훨씬 크다

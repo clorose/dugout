@@ -146,6 +146,22 @@ test('열린 세션도 제목을 바꿀 수 있다 (duggle에서 보이는 이�
   await expect(head.locator('.ht')).toHaveText(S.close.name); await expect(at).toContainText(S.close.name);
 });
 
+test('답장 칸의 안내 문구는 글이 있는 동안 비어 있다: 새로고침해서 쓰던 글이 돌아와도, 한글을 조합하는 중에도', async ({ page }) => {
+  // [Inv] WebKit에서 친 글과 안내 문구가 겹쳐 보였다
+  await openSession(page, S.reply);
+  const ta = page.locator('#agentIn'), hint = '답장 · Enter로 보내기';
+  await expect(ta).toHaveAttribute('placeholder', hint);
+  await ta.fill('그리고 옆에'); await expect(ta).toHaveAttribute('placeholder', '');
+  await page.reload(); await openSession(page, S.reply);
+  await expect(ta).toHaveValue('그리고 옆에'); await expect(ta).toHaveAttribute('placeholder', '');
+  await expect(page.getByRole('textbox', { name: hint })).toBeVisible(); // 문구를 비워도 칸 이름은 남는다
+  // 조합 중에 잠깐 빈 칸이 되는 것 (WebKit은 글자를 확정할 때 지웠다가 다시 넣는다)
+  const mid = await ta.evaluate(e => { const go = (t, v) => { e.value = v; e.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true, inputType: t })); return e.placeholder; };
+    e.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })); const r = [go('insertCompositionText', '그'), go('deleteCompositionText', ''), go('insertFromComposition', '그')]; e.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })); return [...r, e.placeholder]; });
+  expect(mid).toEqual(['', '', '', '']);
+  await ta.fill(''); await expect(ta).toHaveAttribute('placeholder', hint);
+});
+
 test('빈 글은 보낼 수 없다', async ({ page }) => {
   // [L2·BV] 빈칸·공백만
   await openSession(page, S.close);

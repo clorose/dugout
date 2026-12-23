@@ -26,7 +26,7 @@ async function openAgent(id) {
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
   $('#agentActs').innerHTML = agentMenu(x) ? dotsBtn('agentMore') : '';
   $('#agentErr').textContent = ''; setQuote(false, ''); $('#agentStop').hidden = true; $('#agentStop').disabled = false; LINK = '';
-  const ta = $('#agentIn'); ta.value = DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? tr('common.replyPlaceholder') : tr('agent.readOnlyHint'); syncAgent();
+  const ta = $('#agentIn'); ta.value = DRAFTS[id] ?? ''; ta.disabled = !can; hint(ta, can ? tr('common.replyPlaceholder') : tr('agent.readOnlyHint')); syncAgent();
   drawQueue($('#agentQ')); drawWatches($('#agentW'));
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
   await loadAgent(id, false);
@@ -273,7 +273,7 @@ $('#agentActs').addEventListener('click', e => {
 document.addEventListener('click', e => { if (!e.composedPath().some(n => n.classList?.contains('wwrap'))) closeAgentMenu(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.wwrap .pop')) { e.preventDefault(); e.stopPropagation(); closeAgentMenu(true); } }, true);
 $('#agentW').addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) watchAct({ op: 'remove', watch: x.closest('[data-w]').dataset.w }); });
-const syncAgent = () => { const ta = $('#agentIn'); $('#agentSend').disabled = ta.disabled || !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; };
+const syncAgent = () => { const ta = $('#agentIn'); hint(ta); $('#agentSend').disabled = ta.disabled || !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; };
 $('#agentIn').oninput = () => { DRAFTS[currentAgent] = $('#agentIn').value; if (!$('#agentIn').value.trim()) delete DRAFTS[slotKey(currentAgent)]; syncAgent(); };
 $('#agentIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#agentSend').click(); } };
 $('#agentSend').onclick = async () => {
