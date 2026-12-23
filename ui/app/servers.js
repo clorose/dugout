@@ -125,8 +125,9 @@ function renderNav() {
   if (pressing) { pendingDash = true; return; }
   // 다시 그려도 키보드로 고른 줄을 놓치지 않게 한다
   const ae = document.activeElement?.closest?.('#side .fl'), back = ae && ['f', 'p'].map(k => ae.dataset[k] != null && `#side [data-${k}="${CSS.escape(ae.dataset[k])}"]`).find(Boolean);
+  const fresh = unseenOf(d), news = { waiting: fresh.filter(x => x.source || x.mode === 'solo' || x.status === 'merge').length, debates: fresh.filter(x => !x.source && x.mode !== 'solo' && x.status !== 'merge').length };
   const fHtml = FILTERS.map(([k, key]) => { const c = k === 'hq' ? (d.hq ?? []).filter(r => r.talks.some(needs)).length : k === 'trash' ? TRASH.items.length : k === 'archive' ? ARCH.projects.reduce((a, p) => a + Number(p.n), 0) : k === 'debates' ? DEBATES.total : listOf(d, k).length;
-    return `${k === 'servers' ? '<div class="nav-sep"></div>' : ''}<button type="button" class="fl ${c ? '' : 'zero'} ${k === 'waiting' && c ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}>${markOf(k, c)}<span class="tx">${esc(tr(key))}</span><span class="c">${c}</span></button>`; }).join('');
+    return `${k === 'servers' ? '<div class="nav-sep"></div>' : ''}<button type="button" class="fl ${c ? '' : 'zero'} ${news[k] ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}>${markOf(k, c)}<span class="tx">${esc(tr(key))}</span>${badge(news[k])}<span class="c">${c}</span></button>`; }).join('');
   if (fHtml !== lastFiltersHtml) { $('#filters').innerHTML = lastFiltersHtml = fHtml; }
   // 태그 칸: 맥 Finder처럼 색을 누르면 그 색을 단 대화만 모은다. 회색(보관)은 위의 "보관됨"이다
   if (!(renaming && $('#tagnav input.rn'))) {

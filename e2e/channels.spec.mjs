@@ -33,6 +33,11 @@ test('안 본 답: 프로젝트에 빨간 배지가 붙고, 창이 앞에 있을
   await openProject(page, 'alpha-web');
   await expect(row(page, 'room-unseen')).toHaveClass(/unseen/);
   await expect(row(page, 'room-seen')).not.toHaveClass(/unseen/);
+  // 배지가 센 줄만 빨갛다. 본 대화까지 빨가면 배지 1이 어느 것인지 알 수 없다
+  const red = id => row(page, id).locator('.pill-st').evaluate(e => getComputedStyle(e).color === getComputedStyle(document.querySelector('.nb')).backgroundColor);
+  expect([await red('room-unseen'), await red('room-seen')]).toEqual([true, false]);
+  await expect(row(page, 'room-seen').locator('.fc .dot')).toHaveCount(0);
+  await expect(page.locator('#filters [data-f="waiting"] .nb')).toHaveText('1');
 
   // 1) 창이 뒤에 있는 채로 대화가 열려 있을 때: 답은 화면에 왔지만 본 것으로 적지 않는다
   await page.evaluate(() => { document.hasFocus = () => false; });

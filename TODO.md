@@ -14,7 +14,8 @@
 
 ## 0.6 — 데스크톱 앱
 
-- 데스크톱 앱(Tauri, `desktop/`): Node 없는 사람도 쓰게 창·메뉴바 아이콘 + 내장 Node로 `ui/server.mjs` 실행(웹 UI·Tailscale 폰 접속 유지). GitHub Releases에 `.dmg`, macOS Homebrew Cask(`brew install --cask`)
+- 데스크톱 앱(Tauri, `desktop/`): Node 없는 사람도 쓰게 창·메뉴바 아이콘 + 내장 Node로 `ui/server.mjs` 실행(웹 UI·Tailscale 폰 접속 유지). GitHub Releases에 `.dmg`, macOS Homebrew Cask(`brew install --cask`). 애플 서명은 하지 않고, 여는 방법과 이유(연 99달러)를 설치 안내에 적는다
+- 답 도착 알림(누르면 그 대화가 열린다), 자동 업데이트, Intel 맥용 빌드, 창을 닫았다가 메뉴바·Dock에서 다시 여는 동작 확인
 
 ## 0.7 — 채팅에 이미지·HTML 띄우기
 

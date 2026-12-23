@@ -81,7 +81,7 @@ function dashRow(r) {
   const st = pill(stateOf(r));
   const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
   const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button><span class="aerr" role="alert"></span></div>` : '';
-  return `<div class="dr ${r.archived ? 'kept' : r.status} ${r.unseen ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), !['done', 'new'].includes(r.status), r.mode === 'solo' ? r.id : null)}
+  return `<div class="dr ${r.archived ? 'kept' : r.status} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? r.id : null)}
     <div class="l0"><span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
     ${whLine(r.projectName, whItem(WH.duggle(), `${r.mode === 'solo' ? `${tr('new.modeSolo')} · ` : ''}${membersWord(r)}`))}${line2}${acts}</div>`;
 }
@@ -95,7 +95,7 @@ function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
   const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : tr('status.working')) : [inProject() && !stateOf(x)[0] ? tr('common.idle') : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
-  return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${x.unseen ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || need, x.id)}
+  return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), x.id)}
     <div class="l0"><span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${esc(x.title ?? tr('common.untitled'))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
     ${whLine(x.projectName, whereItems(x))}
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
@@ -117,7 +117,9 @@ const timeOf = x => x.source ? x.reply?.ts ?? x.since : x.mtime;
 const byTime = l => l.sort((a, b) => (timeOf(b) ?? 0) - (timeOf(a) ?? 0));
 const needOf = d => byTime([...d.merge, ...d.waiting, ...d.working.filter(r => r.asking), ...(d.sessions ?? []).filter(x => x.wait && !x.archived && x.status !== 'working')]);
 const keptOf = d => byTime([...(d.archived ?? []), ...(d.sessions ?? []).filter(x => x.archived && x.status !== 'working')]);
-const unseenOf = d => [...needOf(d)].filter(x => x.unseen);
+// 새로 온 것 = 안 본 답(토론 결론 포함)과 허락 대기. 빨강은 여기에만 쓴다: 줄을 빨갛게 하는 것과 배지가 세는 것이 같아야 배지 1을 보고 온 사람이 그 줄을 찾는다
+const isNew = x => !x.archived && (!!x.unseen || (!!x.source && x.status !== 'working' && ['blocked', 'waiting'].includes(x.state)));
+const unseenOf = d => [...new Map([...rooms(d), ...(d.sessions ?? [])].filter(isNew).map(x => [x.id, x])).values()];
 // 왼쪽 "토론": 지난 토론 전부 (최근 순). 전체 방을 훑어야 해서 열어 볼 때와 처음 한 번만 받는다
 let DEBATES = { total: 0, rooms: [] };
 async function loadDebates() {
