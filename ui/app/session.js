@@ -67,7 +67,7 @@ async function loadAgent(id, quiet) {
   const body = $('#agentBody'), who = AGENT_LABEL[r.agent] ?? r.agent ?? '';
   if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
   $('#agentSub').textContent = [agentSubBase, r.usage ? `${r.usage.partial ? '~' : ''}${usageText(r.usage)}` : ''].filter(Boolean).join(' · ');
-  renderCtxRing($('#agentCtx'), r.usage?.context || 0, r.usage?.model, r.usage?.window);
+  renderCtxRing($('#agentCtx'), r.usage?.context || 0, r.usage?.model, r.usage?.window, r.usage?.cap, r.agent === 'claude' && r.source !== 'peer' && r.source !== 'remote');
   $('#agentStop').hidden = !(r.working && r.canStop); if (!r.working) $('#agentStop').disabled = false;
   syncAgentModel(id, r);
   syncAgentPerm(r);
@@ -289,6 +289,7 @@ function open(id) {
   es = apiEvents(`/api/rooms/${encodeURIComponent(id)}/events`);
   es.onmessage = e => { applyView(JSON.parse(e.data)); look(); };
   es.addEventListener('progress', e => onProgress(JSON.parse(e.data)));
+  es.addEventListener('ring', e => { if (current === id && lastView) { lastView.ring = JSON.parse(e.data); roomRing(lastView); } });
 }
 
 const post = (path, body) => api(`/api/rooms/${encodeURIComponent(current)}/${path}`, { json: body ?? {} }).then(r => r.json());

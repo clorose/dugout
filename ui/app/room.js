@@ -183,6 +183,11 @@ function applyTitle({ state, history, kind, named }) {
   document.title = `${title} · duggle`; input.placeholder = tr('chat.inputTo', { title });
 }
 const drawRoomQueue = v => drawQueue($('#roomQ'), v.running ? v.queue : [], [], v.when, [], v.push);
+// Claude·Codex는 대화 기록에서 읽은 값만 쓴다. 답에 붙은 usage는 그 차례에 부른 것을 다 더한 값이라 훨씬 크다
+function roomRing({ state, history, ring }) {
+  const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), last = ring || ['claude', 'codex'].includes(cli) ? null : history.findLast(e => e.usage?.input)?.usage, u = ring ?? last;
+  renderCtxRing($('#roomCtx'), u?.input || 0, u?.model, u?.window, u?.cap, cli === 'claude');
+}
 function applyView(view) {
   const { state, history, running } = view;
   curState = state; lastView = view;
@@ -205,7 +210,7 @@ function applyView(view) {
   $('#roomTok').hidden = !(u.input || u.output);
   if (u.input || u.output) { $('#roomTok').textContent = tr('tok.label', { n: tok(u.input + u.output) }); $('#roomTok').title = tr('tok.roomTitleUsage', { usage: usageText(u) }); }
   const lastE = history.findLast(e => e.usage?.input), lastU = lastE?.usage;
-  renderCtxRing($('#roomCtx'), lastU?.input || 0, lastU?.model);
+  roomRing(view);
   syncRoomModel(state, lastU && { cli: lastE.cli ?? lastE.id, model: lastU.model });
   syncRoomPerm(state);
   renderRoomActs();

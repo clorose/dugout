@@ -104,10 +104,22 @@ test('Hook 앞뒤의 답이 다 보이고, 맨 아래로 버튼은 가운데에�
   await expect(page.locator('#log .m:not(.me)').first()).toContainText('진짜 답입니다.'); await expect(page.locator('#log .m:not(.me)').last()).toContainText('이상 없습니다.');
   const hook = page.locator('#log .hookln'); await expect(hook.locator('p')).toBeHidden(); await hook.locator('summary').click(); await expect(hook.locator('p')).toHaveText('다시 <b>보기</b>');
   await page.evaluate(() => { document.querySelector('#log').scrollTop = 0; setQuote(true, '인용한 말'); }); await page.locator('#input').fill('가\n나\n다\n라');
+  await expect(page.locator('#logEnd')).toBeVisible(); // 스크롤을 알아챈 뒤에 나온다
   const end = await page.locator('#logEnd').boundingBox(), foot = await page.locator('#chat > footer').boundingBox(), log = await page.locator('#log').boundingBox();
   expect(end.y + end.height).toBeLessThanOrEqual(foot.y); expect(Math.abs(end.x + end.width / 2 - log.x - log.width / 2)).toBeLessThan(2);
   await page.locator('#roomQuote .qx').click(); await expect(page.locator('#roomQuote')).toBeHidden();
   await page.locator('#logEnd').click(); await expect(page.locator('#logEnd')).toBeHidden();
+});
+
+test('컨텍스트 링: 답에 붙은 사용량(더한 값)으로 채우지 않고, 누르면 항목별로 나온다', async ({ page }) => {
+  app.seedRoom('room-ctx', { title: '컨텍스트 보기', cwd: app.proj('beta-api'), seen: Date.now(), history: [{ kind: 'user', ts: ago(9e4), text: '물음' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(8e4), text: '답', usage: { model: 'claude-opus-5-6', input: 4_055_194, cached: 0, output: 10 } }] });
+  await page.route('**/api/rooms/*/context', r => r.fulfill({ json: { total: 120_500, max: 400_000, parts: [{ id: 'free_space', name: 'F', n: 246_400 }, { id: 'messages', name: 'M', n: 83_600 }, { id: 'brand_new', name: '<i>New</i>', n: 400 }], later: [{ id: 'system_tools_deferred', name: 'S', n: 21_000 }] } }));
+  await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '컨텍스트 보기');
+  const ring = page.locator('#roomCtx'), box = page.locator('.cu'); await expect(page.locator('#log')).toContainText('답'); await expect(ring).toBeHidden();
+  await page.evaluate(() => { lastView.ring = { input: 120_500, model: 'claude-opus-5-6', cap: 400_000 }; roomRing(lastView); });
+  await expect(ring).toHaveAttribute('aria-label', /30%/); await ring.click();
+  await expect(box).toContainText('120.5k/400k (30%)'); await expect(box.locator('.cu-r')).toHaveText(['남은 공간61.6%', '메시지20.9%', '<i>New</i>0.1%', '시스템 도구(필요 시 로드)21k']);
+  await page.keyboard.press('Escape'); await expect(box).toHaveCount(0); await expect(ring).toBeFocused(); await expect(page.locator('#chat')).toBeVisible();
 });
 
 test('쓰던 글은 채널마다 따로 남는다: 다른 채널을 열면 그 채널의 것으로 바뀌고, 돌아오면 그대로 있다', async ({ page }) => {

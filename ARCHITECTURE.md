@@ -61,6 +61,7 @@
 - `lib/folders.mjs`: 사용자가 등록한 프로젝트 폴더(`<ROOT>/.env`의 `DUGGLE_PROJECTS`, `addRoot`·`removeRoot`)와 그 안의 프로젝트 찾기(바로 아래 + 3단계까지의 git 저장소). 등록하지 않은 곳은 훑지 않는다. 등록 줄이 없는 채로 켜지면 `initRoots`가 한 번 만든다(전부터 쓰던 사람은 홈의 `NN_` 번호 폴더를 옮겨 적는다), 이름 정렬(숫자→영어→한글), 즐겨찾기·숨김
 - `lib/queue-order.mjs`: 대기 중인 말의 순서와 번호(순수 함수). 열린 세션의 대기열(`lib/queue.mjs`, `queue.json`)과 채널의 대기열(`lib/room.mjs`의 `inbox/`, 순서는 `inbox/order.json`)이 같은 규칙을 쓴다. 채널에서 일하는 중에 온 말은 `debate.mjs`의 `feed`가 켜 둔 AI에 넣는다(`push`가 있는 어댑터: Claude·Codex). 나머지 AI는 일이 끝나면 보낸다
 - `lib/titles.mjs`: 사용자가 바꾼 대화 제목(`<ROOT>/titles.json`). 방과 열린 세션에 같은 방식으로 입히고(`named`), 원래 제목은 `ownTitle`로 준다. 방의 `state.json`과 Orca·터미널의 제목은 건드리지 않는다. 화면은 `ui/app/title.js`(폴더 / 제목 ✎)를 모든 대화가 같이 쓴다. 테스트는 `test/titles.test.mjs`
+- `lib/context.mjs`: 컨텍스트 링(대화 기록의 마지막 호출이 읽은 양)과 그 안에 든 것. 든 것은 Claude를 저장하지 않는 갈래로 잠깐 띄워 `get_context_usage`로 묻는다(말은 보내지 않는다). 화면은 `ui/app/context.js`. 테스트는 `test/context.test.mjs`
 - `lib/tags.mjs`: 대화(방·열린 세션)의 색 점 태그와 보관(`<ROOT>/tags.json`). 회색이 보관이며, 답을 읽고 2일 넘게 답장하지 않으면 자동 보관(안 읽은 답은 하지 않는다). 테스트는 `test/tags.test.mjs`
 
 ### 3. 열린 세션·터미널·대기열·지켜보기

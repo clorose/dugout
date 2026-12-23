@@ -32,8 +32,9 @@ import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { say, sayNow, take, move, setGroup, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
 import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches } from '../lib/watch.mjs';
 import { adopt, pastChats } from '../lib/adopt.mjs';
+import { roomRing, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
 import { orcaLinkOn, setOrcaLink } from '../lib/orca-chat.mjs';
-import { liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSession, setSessionOptions, hideSession, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
+import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSession, setSessionOptions, hideSession, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
@@ -309,14 +310,15 @@ async function handle(req, res) {
     try { const o = { cli: b.cli, cwd: checkCwd(b.cwd ?? ''), text: b.text }; return json(res, 201, hasPty() ? await startPtySession(o) : await startSession(o)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 세션 하나: 대화 마지막 쪽(GET), 그 앞 대화(history?key=&before=), 답장(message), 선택 창 키(keys, tmux만), 끝내기(close, tmux와 Orca 터미널)
-  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|options|queue|keys|stop|close|hide|seen|history|watch|title))?$/);
+  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|options|queue|keys|stop|close|hide|seen|history|watch|title|context))?$/);
   if (sm) {
     // tmux 칸 id에 %가 있어서, 인코딩 안 하고 보낸 주소(tmux:%0)도 그대로 받는다 (잘못된 인코딩으로 서버가 죽지 않게)
     let id = sm[1]; try { id = decodeURIComponent(id); } catch {}
     const act = sm[2];
     try {
       // 읽어 가는 것만으로는 본 것이 아니다. 사용자가 그 화면을 보고 있을 때 화면이 seen으로 알린다
-      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); return d ? json(res, 200, { ...d, ...queueView(id, d) }) : json(res, 404, { error: tt('err.noSession') }); }
+      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); if (d?.usage && d.agent === 'claude' && d.source !== 'peer') d.usage = { ...d.usage, cap: claudeCap() }; return d ? json(res, 200, { ...d, ...queueView(id, d) }) : json(res, 404, { error: tt('err.noSession') }); }
+      if (req.method === 'GET' && act === 'context') { if (!sessionFile(id)) await sessionDetail(id); return json(res, 200, await insideOf(id.startsWith('r:') ? null : sessionFile(id)) ?? {}); } // 다른 컴퓨터의 대화(r:)는 여기서 이어 켤 수 없다
       if (req.method === 'GET' && act === 'history') { const h = await sessionHistory(id, url.searchParams.get('key'), Math.max(0, Number(url.searchParams.get('before')) || 0)); return h ? json(res, 200, h) : json(res, 404, { error: tt('err.noHistory') }); }
       if (req.method === 'POST' && act === 'seen') { const b = await readBody(req); if (b.unread) markSessionUnseen(id, Number(b.at)); else markSessionSeen(id); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && act === 'message') { const r = await say(id, (await readBody(req)).text); markSessionSeen(id); return json(res, 200, { ...r, ...queueView(id) }); }
@@ -456,7 +458,7 @@ async function handle(req, res) {
     return json(res, 201, { id });
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
@@ -464,16 +466,17 @@ async function handle(req, res) {
     if (action === 'events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
       const files = [join(dir, 'history.jsonl'), join(dir, 'state.json'), join(dir, 'inbox')];
+      let ring = 'null';
       const send = () => {
-        const st = loadState(dir);
-        res.write(`data: ${JSON.stringify({ state: publicState(st), named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), queue: listInbox(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        const st = loadState(dir), r = roomRing(st); ring = JSON.stringify(r);
+        res.write(`data: ${JSON.stringify({ ring: r, state: publicState(st), named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), queue: listInbox(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();
       for (const f of files) watchFile(f, { interval: 400 }, listener);
       // 답하는 동안의 진행 상황은 자주 바뀌어서 따로, 그것만 보낸다 (debate.mjs의 progress.json). 답이 끝나면 null
       const prog = join(dir, 'progress.json');
-      const sendProgress = () => { let d = 'null'; try { d = readFileSync(prog, 'utf8'); } catch {} res.write(`event: progress\ndata: ${d}\n\n`); };
+      const sendProgress = () => { let d = 'null'; try { d = readFileSync(prog, 'utf8'); } catch {} res.write(`event: progress\ndata: ${d}\n\n`); const r = JSON.stringify(roomRing(loadState(dir))); if (r !== ring) res.write(`event: ring\ndata: ${ring = r}\n\n`); };
       sendProgress(); watchFile(prog, { interval: 200 }, sendProgress);
       const ping = setInterval(() => res.write(': ping\n\n'), 15000);
       req.on('close', () => { for (const f of files) unwatchFile(f, listener); unwatchFile(prog, sendProgress); clearInterval(ping); });
@@ -488,6 +491,7 @@ async function handle(req, res) {
       return json(res, 200, { ok: true });
     }
 
+    if (req.method === 'GET' && action === 'context') { const st = loadState(dir), m = st?.mode === 'solo' ? st.members?.[0] : null; return json(res, 200, (m && await insideOf(fileOf(cliOf(m), m.sessionId, st.cwd))) ?? {}); }
     if (req.method === 'POST' && action === 'title') { try { return json(res, 200, { title: setTitle(id, (await readBody(req)).title) }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && action === 'message') {
       const b = await readBody(req);

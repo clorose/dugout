@@ -898,8 +898,10 @@
   .mp-s .at::after { width:16px; height:16px; margin:-8px; background:var(--raise); box-shadow:0 0 0 2px var(--accent), 0 1px 4px var(--shadow); }
   .mp-s button:hover:not(.at)::after { width:8px; height:8px; margin:-4px; }
   @media (pointer:coarse) { .perm-btn { width:40px; height:40px; } .mp-btn { height:36px; } .mp-m { min-height:44px; } .mp-q { height:40px; font-size:16px; } .mp-r button { width:44px; height:44px; } .mp-s button { height:44px; } .mp-d { padding:9px 10px; } }
-  .ctx-ring { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; flex:none; color:var(--muted); cursor:default; }
+  .ctx-ring { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; flex:none; color:var(--muted); cursor:pointer; padding:0; border:0; border-radius:6px; background:none; } .ctx-ring:hover, .ctx-ring[aria-expanded=true] { background:var(--soft); }
   .ctx-ring svg { width:18px; height:18px; transform:rotate(-90deg); }
+  .cu { padding:14px 16px; width:min(300px, calc(100vw - 16px)); overflow:auto; outline:none; } .cu-h, .cu-r { display:flex; justify-content:space-between; gap:12px; } .cu-h { font-size:14px; } .cu span:last-child { color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .cu-bar { height:6px; margin:10px 0; border-radius:3px; background:var(--line-2); overflow:hidden; } .cu-bar i { display:block; height:100%; border-radius:3px; background:var(--text); } .cu-r { padding:2.5px 0; } .cu hr { border:0; border-top:1px solid var(--line); margin:10px 0; } .cu p { margin:6px 0; font-size:12.5px; color:var(--muted); } .cu-l { color:var(--muted); }
   .ctx-ring .bg { fill:none; stroke:var(--line-2); stroke-width:2.6; }
   .ctx-ring .fg { fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; transition:stroke-dashoffset .2s; }
   .ctx-ring.warn { color:var(--amber); }

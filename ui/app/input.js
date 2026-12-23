@@ -138,11 +138,12 @@ async function tagIt(id, color) {
 // 한 번에 담을 수 있는 크기. window = 기록에 적힌 실제 값(Codex). Claude는 4.5까지와 Opus 4.1·Sonnet 4 등이 20만, 그 뒤는 100만 (platform.claude.com 모델 표, 2026-12-21)
 const CTX_200K = /claude-3|(opus|sonnet|haiku)-4-([0-5](-|$)|\d{8})/;
 const ctxLimit = (m, window, input = 0) => window || (/gemini|agy|1m|1000k/i.test(m ?? '') || (/claude|opus|sonnet|haiku|fable/i.test(m ?? '') && !CTX_200K.test(m)) || input > 200_000 ? 1_000_000 : 200_000);
-function renderCtxRing(el, input, model, window) {
+// cap = 사용자가 정한 압축 크기 (Claude의 autoCompactWindow). claude = 안에 든 것까지 물어볼 수 있다
+function renderCtxRing(el, input, model, window, cap, claude) {
   if (!el) return;
-  if (!input) { el.hidden = true; return; }
-  const lim = ctxLimit(model, window, input), pct = Math.min(100, Math.round((input / lim) * 100)), r = 7, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
-  el.hidden = false;
+  if (!input) { el.hidden = true; RING.delete(el); if (MP?.btn === el) closePick(); return; }
+  const lim = Math.min(ctxLimit(model, window, input), cap || Infinity), pct = Math.min(100, Math.round((input / lim) * 100)), r = 7, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
+  el.hidden = false; RING.set(el, { input, lim, claude });
   el.classList.toggle('warn', pct >= 70 && pct < 85);
   el.classList.toggle('hot', pct >= 85);
   el.title = tr('tok.ctx', { pct, in: tok(input), lim: tok(lim) });
