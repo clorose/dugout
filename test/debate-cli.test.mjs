@@ -47,7 +47,7 @@ function setup(more = {}) {
   for (const d of [root, work]) mkdirSync(d, { recursive: true });
   writeFileSync(join(work, 'pay.js'), 'const tax = 0.1;\n');
   const env = { ...process.env, HOME: home, TMPDIR: scratch, PATH: `${bin}:${process.env.PATH}`, DUGGLE_ROOT: root, DUGOUT_ROOT: root, LOG: log, ...more };
-  for (const k of ['AI_DEBATE_ROOT', ...(more.SILENT ? [] : ['SILENT'])]) delete env[k];
+  for (const k of ['AI_DEBATE_ROOT', 'DUGGLE_LIVE_IDLE', ...(more.SILENT ? [] : ['SILENT'])]) delete env[k];
   const start = args => {
     if (!args.length || NOT_HERE.includes(args[0])) throw new Error(`테스트에서 실행하면 안 되는 명령: duggle ${args.join(' ')}`);
     return spawn(process.execPath, [DEBATE, ...args], { cwd: work, env, stdio: ['ignore', 'pipe', 'pipe'] });
