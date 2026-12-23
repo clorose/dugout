@@ -10,7 +10,7 @@ function moveMarks(from, to) {
 async function adoptChat(body) {
   const r = await api('/api/adopt', { json: body }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) return r.error;
-  if (body.id) moveMarks(body.id, r.id);
+  const was = body.id ?? body.room; if (was) moveMarks(was, r.id);
   await refresh(); open(r.id); return '';
 }
 $('#agentActs').addEventListener('click', async e => {

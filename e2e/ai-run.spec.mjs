@@ -1,6 +1,7 @@
 // AI를 실제로 부르는 흐름. 서버의 PATH에는 가짜 claude·codex만 있고(e2e/_server.mjs), 불린 기록을 파일로 확인한다.
 import { test, expect } from '@playwright/test';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { launch, gotoApp, openProject, openRoomRow, FAKE_TOOLS, ago } from './_server.mjs';
 
 let app, mgr, mgrStarted;
@@ -124,7 +125,7 @@ test('생각은 한 일과 함께 접혀 있고 펼친 것은 다시 그려도 �
 
 test('컨텍스트 링: 답에 붙은 사용량(더한 값)으로 채우지 않고, 누르면 항목별로 나온다', async ({ page }) => {
   app.seedRoom('room-ctx', { title: '컨텍스트 보기', cwd: app.proj('beta-api'), seen: Date.now(), history: [{ kind: 'user', ts: ago(9e4), text: '물음' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(8e4), text: '답', usage: { model: 'claude-opus-5-6', input: 4_055_194, cached: 0, output: 10 } }] });
-  await page.route('**/api/rooms/*/context', r => r.fulfill({ json: { total: 120_500, max: 400_000, parts: [{ id: 'free_space', name: 'F', n: 246_400 }, { id: 'messages', name: 'M', n: 83_600 }, { id: 'brand_new', name: '<i>New</i>', n: 400 }], later: [{ id: 'system_tools_deferred', name: 'S', n: 21_000 }] } }));
+  await page.route('**/api/rooms/*/context?*', r => r.fulfill({ json: { total: 120_500, max: 400_000, parts: [{ id: 'free_space', name: 'F', n: 246_400 }, { id: 'messages', name: 'M', n: 83_600 }, { id: 'brand_new', name: '<i>New</i>', n: 400 }], later: [{ id: 'system_tools_deferred', name: 'S', n: 21_000 }] } }));
   await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '컨텍스트 보기');
   const ring = page.locator('#roomCtx'), box = page.locator('.cu'); await expect(page.locator('#log')).toContainText('답'); await expect(ring).toBeHidden();
   await page.evaluate(() => { lastView.ring = { input: 120_500, model: 'claude-opus-5-6', cap: 400_000 }; roomRing(lastView); });
@@ -264,4 +265,24 @@ test('채널 ⋯ 메뉴: 우클릭과 같은 것이 있고, 다른 대화가 끝
   // 토론은 받는 쪽이 될 수 없다
   const d = await newRoom(page, { mode: 'debate', cwd: app.proj('alpha-web'), title: '토론 방', seats: [{ cli: 'claude' }, { cli: 'codex' }] });
   expect((await post(page, `/api/rooms/${d}/watch`, { subject: work })).status()).toBe(400);
+});
+
+test('Rot 지수: 링을 누르면 까닭이 함께 나오고, 새 대화로 넘기면 새 AI가 앞 대화를 읽고 이어 간다', async ({ page }) => {
+  const app = await launch({ projects: ['beta-api'], sessions: true }); try {
+  const cwd = app.proj('beta-api'), sid = 'rot-1'; // 압축 여섯 번, 40만 중 28만
+  app.seedRoom('room-rot', { title: '아주 긴 대화', cwd, seen: Date.now(), history: [{ kind: 'user', ts: ago(9e4), text: '포트는 4321로 하자' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(8e4), text: '네, 4321입니다.' }], state: { members: [{ id: 'claude', cli: 'claude', label: 'Claude', sessionId: sid }] } });
+  const real = realpathSync(cwd), d = join(app.claudeDir, 'projects', real.replace(/[^a-zA-Z0-9]/g, '-')); mkdirSync(d, { recursive: true });
+  writeFileSync(join(d, `${sid}.jsonl`), [...Array(6)].map((_, i) => ({ type: 'system', subtype: 'compact_boundary', uuid: `c${i}`, cwd: real })).concat({ type: 'assistant', cwd: real, timestamp: new Date().toISOString(), message: { id: 'm', role: 'assistant', model: 'claude-opus-5-6', content: [{ type: 'text', text: '네' }], usage: { input_tokens: 700_000, output_tokens: 1 } } }).map(x => JSON.stringify(x)).join('\n') + '\n');
+  await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '아주 긴 대화');
+  await page.locator('#roomCtx').click();
+  const rot = page.locator('.cu .cu-rot'); await expect(rot).toHaveClass(/warn/, { timeout: 20000 });
+  await expect(rot.locator('.cu-h')).toHaveText('Rot 지수주의 · 55'); await expect(rot.locator('li')).toHaveText(['압축을 6번 했습니다', '컨텍스트가 70% 찼습니다']);
+  app.rules([{ tool: 'claude', match: '포트가 몇 번이었지', reply: '4321번입니다.' }]);
+  await rot.locator('[data-fresh]').click();
+  await expect(page.locator('.cu')).toHaveCount(0); await expect(page.locator('#log')).toContainText('원래 대화는 보관함으로 옮겼습니다.'); await expect(page.locator('#log')).toContainText('네, 4321입니다.');
+  await expect(page.locator('#dashList .dr[data-id="room-rot"]:not(.kept)')).toHaveCount(0);
+  await page.locator('#input').fill('포트가 몇 번이었지'); await page.locator('#send').click();
+  await expect(page.locator('#log .m:not(.me)').last()).toContainText('4321번입니다.');
+  const c = app.aiCalls().findLast(x => x.prompt?.includes('포트가 몇 번이었지')); expect(c.prompt).toContain('포트는 4321로 하자'); expect(c.args?.includes(sid) ?? false).toBe(false);
+  } finally { expect((await app.stop()).left).toEqual([]); }
 });

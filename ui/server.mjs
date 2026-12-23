@@ -32,7 +32,8 @@ import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { say, sayNow, take, move, setGroup, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
 import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom } from '../lib/watch.mjs';
 import { adopt, pastChats } from '../lib/adopt.mjs';
-import { roomRing, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
+import { rotOf } from '../lib/rot.mjs';
+import { roomRing, ringOf, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
 import { orcaLinkOn, setOrcaLink } from '../lib/orca-chat.mjs';
 import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSession, setSessionOptions, hideSession, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
@@ -77,6 +78,12 @@ setInterval(() => {
 
 // 세션의 대기열. sent = 보냈지만 AI가 아직 안 읽은 말 (waiting에도 나오면 한 번만)
 const queueView = (id, d) => { const sent = d ? passing(id, d.turns?.items, d.working) : []; return { queue: queueOf(id), when: whenOf(), watches: watchesOf(id), ...(d && { sent, waiting: (d.waiting ?? []).filter(w => !sent.includes(w)) }) }; };
+// 컨텍스트 창: 안에 든 것과 Rot 지수. max = 화면이 아는 한 번에 담을 수 있는 크기
+async function contextOf(file, url) {
+  if (!file) return {};
+  const max = Number(url.searchParams.get('max')), n = ringOf(file)?.input ?? 0, [inside, rot] = await Promise.all([insideOf(file), rotOf(file, max > 0 ? n / max * 100 : 0)]);
+  return { ...inside, rot };
+}
 // 때가 된 세션에 기다리던 말을 보낸다 (lib/queue.mjs)
 setInterval(() => deliver().catch(() => {}), 2000);
 // 지켜보기: 지켜보던 대화가 일을 마치면 지켜보는 대화에 알린다. 열린 세션과 채널 모두 (lib/watch.mjs)
@@ -318,7 +325,7 @@ async function handle(req, res) {
     try {
       // 읽어 가는 것만으로는 본 것이 아니다. 사용자가 그 화면을 보고 있을 때 화면이 seen으로 알린다
       if (req.method === 'GET' && !act) { const d = await sessionDetail(id); if (d?.usage && d.agent === 'claude' && d.source !== 'peer') d.usage = { ...d.usage, cap: claudeCap() }; return d ? json(res, 200, { ...d, ...queueView(id, d) }) : json(res, 404, { error: tt('err.noSession') }); }
-      if (req.method === 'GET' && act === 'context') { if (!sessionFile(id)) await sessionDetail(id); return json(res, 200, await insideOf(id.startsWith('r:') ? null : sessionFile(id)) ?? {}); } // 다른 컴퓨터의 대화(r:)는 여기서 이어 켤 수 없다
+      if (req.method === 'GET' && act === 'context') { if (!sessionFile(id)) await sessionDetail(id); return json(res, 200, await contextOf(id.startsWith('r:') ? null : sessionFile(id), url)); } // 다른 컴퓨터의 대화(r:)는 여기서 이어 켤 수 없다
       if (req.method === 'GET' && act === 'history') { const h = await sessionHistory(id, url.searchParams.get('key'), Math.max(0, Number(url.searchParams.get('before')) || 0)); return h ? json(res, 200, h) : json(res, 404, { error: tt('err.noHistory') }); }
       if (req.method === 'POST' && act === 'seen') { const b = await readBody(req); if (b.unread) markSessionUnseen(id, Number(b.at)); else markSessionSeen(id); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && act === 'message') { const r = await say(id, (await readBody(req)).text); markSessionSeen(id); return json(res, 200, { ...r, ...queueView(id) }); }
@@ -342,7 +349,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/api/chats') return json(res, 200, pastChats({ q: url.searchParams.get('q') ?? '', page: Number(url.searchParams.get('page')) || 1 }));
   if (req.method === 'POST' && p === '/api/adopt') {
     const b = await readBody(req);
-    try { return json(res, 201, await adopt(typeof b.id === 'string' ? { id: b.id } : { key: String(b.key ?? '') })); } catch (e) { return json(res, 400, { error: e.message }); }
+    try { return json(res, 201, await adopt(typeof b.room === 'string' ? { room: b.room } : typeof b.id === 'string' ? { id: b.id, fresh: b.fresh === true } : { key: String(b.key ?? '') })); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 지난 대화: 목록, 켜고 끄기, 대화 한 쪽, 지우기
   if (p === '/api/archive' || p.startsWith('/api/archive/')) {
@@ -491,7 +498,7 @@ async function handle(req, res) {
       return json(res, 200, { ok: true });
     }
 
-    if (req.method === 'GET' && action === 'context') { const st = loadState(dir), m = st?.mode === 'solo' ? st.members?.[0] : null; return json(res, 200, (m && await insideOf(fileOf(cliOf(m), m.sessionId, st.cwd))) ?? {}); }
+    if (req.method === 'GET' && action === 'context') { const st = loadState(dir), m = st?.mode === 'solo' ? st.members?.[0] : null; return json(res, 200, await contextOf(m && fileOf(cliOf(m), m.sessionId, st.cwd), url)); }
     if (req.method === 'POST' && action === 'title') { try { return json(res, 200, { title: setTitle(id, (await readBody(req)).title) }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && action === 'message') {
       const b = await readBody(req);

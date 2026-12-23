@@ -131,10 +131,10 @@ function renderRoomActs() {
 // 채널 ⋯ 메뉴: 목록의 우클릭 메뉴와 같은 것(색 태그·고정·안 읽음·삭제)에, 1:1이면 다른 대화의 답 받기를 더한다
 let moreWas = false; // 누르는 순간 열려 있었나 (바깥을 누르면 닫히므로 다시 열리지 않게)
 $('#roomActs').addEventListener('mousedown', e => { moreWas = !!(e.target.closest('#roomMore') && (ctxMenu?.from || $('#roomActs .pop'))); });
-function roomMenu(b) {
+function roomMenu(b) { // 막 열어서 대화를 아직 못 읽었을 수 있어 목록의 것을 먼저 본다
   const id = current, was = moreWas; moreWas = false; closeAgentMenu(); if (was) return;
   const r = b.getBoundingClientRect();
-  showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, curState?.mode === 'solo' && { label: tr('act.watch'), sub: tr('watch.sub'), run: () => { const m = $('#roomMore'); m.insertAdjacentHTML('afterend', watchMenu(id)); m.setAttribute('aria-expanded', 'true'); $('#roomActs .pop button')?.focus({ preventScroll: true }); } });
+  showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, (itemOf(id) ?? curState)?.mode === 'solo' && { label: tr('act.watch'), sub: tr('watch.sub'), run: () => { const m = $('#roomMore'); m.insertAdjacentHTML('afterend', watchMenu(id)); m.setAttribute('aria-expanded', 'true'); $('#roomActs .pop button')?.focus({ preventScroll: true }); } });
   ctxMenu.style.left = Math.max(8, r.right - ctxMenu.offsetWidth) + 'px';
   ctxMenu.from = b; b.setAttribute('aria-expanded', 'true');
 }

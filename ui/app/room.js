@@ -186,7 +186,7 @@ const drawRoomQueue = v => drawQueue($('#roomQ'), v.running ? v.queue : [], [], 
 // Claude·Codex는 대화 기록에서 읽은 값만 쓴다. 답에 붙은 usage는 그 차례에 부른 것을 다 더한 값이라 훨씬 크다
 function roomRing({ state, history, ring }) {
   const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), last = ring || ['claude', 'codex'].includes(cli) ? null : history.findLast(e => e.usage?.input)?.usage, u = ring ?? last;
-  renderCtxRing($('#roomCtx'), u?.input || 0, u?.model, u?.window, u?.cap, cli === 'claude');
+  renderCtxRing($('#roomCtx'), u?.input || 0, u?.model, u?.window, u?.cap, cli);
 }
 function applyView(view) {
   const { state, history, running } = view;

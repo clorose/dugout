@@ -13,8 +13,8 @@ writeFileSync(ORCA, `#!${process.execPath}\nconst sc = JSON.parse(require('fs').
 const orca = (agents = [], entries = []) => writeFileSync(SC, JSON.stringify({ agents, entries })); orca();
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const { adopt, pastChats, toHistory, PAGE } = await import('../lib/adopt.mjs');
-const { loadState, loadHistory, markOwn } = await import('../lib/room.mjs');
-const { loadTags } = await import('../lib/tags.mjs');
+const { loadState, loadHistory, saveState, createRoom, appendHistory, postToInbox, markOwn } = await import('../lib/room.mjs');
+const { loadTags, setTag } = await import('../lib/tags.mjs');
 
 const dir = n => { const d = join(tmp, 'code', n); mkdirSync(d, { recursive: true }); return d; };
 const ts = i => new Date(Date.UTC(2026, 11, 20, 3, 0, i)).toISOString();
@@ -74,4 +74,26 @@ test('목록: 프로그램이 부른 것과 duggle 채널의 것은 빼고, 찾�
   for (let i = 0; i < PAGE + 1; i++) claude(cwd, `many-${i}`, [u(`찾을것 ${i}`, 1)]);
   const all = pastChats({ q: 'LIST' }); assert.deepEqual([all.total, all.pages, all.items.length], [PAGE + 1, 2, PAGE]);
   assert.deepEqual([pastChats({ q: '찾을것 7' }).items.map(x => x.key), pastChats({ q: 'list', page: 99 }).items.length], [['claude:many-7'], 1]);
+});
+
+test('새 대화로 넘기기: 채널은 최근 말만 옮겨 새 세션으로 시작하고, 태그를 옮기고, 원래 채널은 그대로 보관한다', async () => {
+  const cwd = dir('shop'), old = join(ROOT, 'old-room'), st = createRoom(old, { title: '긴 대화', mode: 'solo', with: 'claude:opus', cwd }), log = [];
+  Object.assign(st.members[0], { sessionId: 's-old', perm: 'acceptEdits' }); st.turn = 405; saveState(old, st); setTag('old-room', 'red');
+  for (let i = 1; i <= 205; i++) { appendHistory(old, log, { ts: i, kind: 'user', text: `물음 ${i}` }); appendHistory(old, log, { ts: i, kind: 'ai', id: 'claude', label: 'Claude', turn: i, text: `답 ${i}`, usage: { input: 9 } }); }
+  const was = readFileSync(join(old, 'history.jsonl'), 'utf8'), r = await adopt({ room: 'old-room' }), n = room(r.id), me = n.st.members[0];
+  assert.deepEqual([r.remembers, n.st.title, n.st.cwd, me.model, me.perm, me.sessionId, n.st.turn], [false, '긴 대화', cwd, 'opus', 'acceptEdits', null, 205]);
+  assert.deepEqual(n.st.from, { chat: 'old-room', fresh: true, file: join(old, 'history.jsonl') });
+  assert.deepEqual([n.log.length, n.log[0].text, n.log.some(e => e.usage), n.log.at(-1).event], [401, '물음 6', false, 'adopted']);
+  assert.deepEqual([loadTags().tags['old-room'], loadTags().tags[r.id]], ['gray', 'red']); assert.equal(readFileSync(join(old, 'history.jsonl'), 'utf8'), was); assert.equal(loadState(old).members[0].sessionId, 's-old');
+});
+test('넘길 수 없는 것: 토론, 없는 채널, 폴더 밖, 답을 기다리는 말이 있을 때, 머지하지 않은 작업', async () => {
+  const cwd = dir('shop'), mk = (id, o) => { const d = join(ROOT, id), st = createRoom(d, { title: id, mode: 'solo', with: 'claude', cwd, ...o }); return [d, st]; };
+  mk('r-debate', { mode: 'debate', with: 'claude,codex' }); for (const id of ['r-debate', 'none', '../code', '..', '']) await assert.rejects(adopt({ room: id }), /기록 파일이 없/, id);
+  const [q] = mk('r-queue'); postToInbox(q, '기다리는 말'); await assert.rejects(adopt({ room: 'r-queue' }), /답하는 중/);
+  const [w, st] = mk('r-tree'); saveState(w, { ...st, worktree: { repo: cwd, path: cwd } }); await assert.rejects(adopt({ room: 'r-tree' }), /머지하지 않은/);
+  assert.equal(loadTags().tags['r-queue'], undefined);
+});
+test('열린 세션도 새 대화로 넘기면 원래 세션을 가르지 않는다', async () => {
+  const cwd = dir('game'); orca([{ orcaSessionId: 'o-2', kind: 'chat', agent: 'claude', state: 'done', worktreeId: `r::${cwd}`, repo: 'game', hostId: 'local', title: '밸런스', lastAssistantMessage: '네', updatedAt: 1, providerSessionId: null }], [{ kind: 'message', role: 'user', text: '밸런스 봐줘' }, { kind: 'message', role: 'assistant', text: '네' }]);
+  const { st } = room((await adopt({ id: 'o-2', fresh: true })).id); assert.deepEqual([st.members[0].sessionId, st.from.fresh], [null, true]);
 });

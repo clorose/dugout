@@ -308,10 +308,11 @@ ${state.lang === 'compact' ? '영어 압축 메모로, 200단어 이내로' : `$
 // ---------- 발언 요청 ----------
 // 처음 말하는 참가자(세션 없음)는 브리핑과 대화(길면 요약)를, 이어 말하는 참가자는 자기 마지막 발언 이후 기록만 받는다
 // 긴 대화를 새 세션에 넘길 때. 다 넣으면 AI가 한 번에 읽을 수 있는 양을 넘을 수 있어서 최근 것부터 담는다
-const SOLO_MAX = 200_000;
+const SOLO_MAX = 200_000, FRESH_MAX = 60_000; // 길어져서 새로 넘긴 대화(lib/adopt.mjs fresh)는 가볍게 시작하도록 적게 담고, 나머지는 찾아 읽을 곳을 알려 준다
 function recent(list) {
-  let n = 0, i = list.length; while (i > 0 && (i === list.length || n + list[i - 1].length <= SOLO_MAX)) n += list[--i].length;
-  return [...(i ? [`[알림] 대화가 길어 앞의 말 ${i}개는 뺐습니다.`] : []), ...list.slice(i)].join('\n\n');
+  const max = state.from?.fresh ? FRESH_MAX : SOLO_MAX, at = state.from?.fresh && state.from.file ? ` 앞의 일을 확인해야 하면 ${state.from.file} 에서 필요한 곳만 찾아 읽으세요.` : '';
+  let n = 0, i = list.length; while (i > 0 && (i === list.length || n + list[i - 1].length <= max)) n += list[--i].length;
+  return [...(i ? [`[알림] 대화가 길어 앞의 말 ${i}개는 뺐습니다.${at}`] : []), ...list.slice(i)].join('\n\n');
 }
 // /compact 같은 명령은 앞에 아무것도 붙이지 않아야 CLI가 명령으로 읽는다. /Users/… 같은 경로는 명령이 아니다. 대기열이 명령을 하나씩 따로 보낸다 (nextOut)
 const slashOf = me => { const e = history.at(-1); return solo && me.adapter.slash && !me.fork && e?.kind === 'user' && /^\/[a-z][\w:-]*(\s|$)/i.test(e.text) ? e.text : null; };

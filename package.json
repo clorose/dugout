@@ -50,6 +50,7 @@
     "lib/changelog.mjs",
     "lib/codex-sessions.mjs",
     "lib/context.mjs",
+    "lib/rot.mjs",
     "lib/commander.mjs",
     "lib/dashboard.mjs",
     "lib/desktop.mjs",
