@@ -672,6 +672,10 @@
   .dr.srv .meta { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .dr.srv .tm { white-space:nowrap; font-variant-numeric:tabular-nums; }
   .dsec > h3 .add { margin:-4px 0 -4px auto; width:26px; height:26px; border-radius:6px; display:grid; place-items:center; color:var(--tx-2); }
+  .dsec.idle > h3 .wi { width:14px; height:14px; } .dsec.idle ul { list-style:none; margin:2px 8px 4px; padding:0; }
+  .dsec.idle li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:1px 12px; padding:7px 0 7px 21px; font-size:12px; line-height:1.5; color:var(--muted); } .dsec.idle li + li { border-top:1px solid var(--line); }
+  .dsec.idle .wb { font-size:13px; font-weight:500; color:var(--text); overflow-wrap:anywhere; } .dsec.idle .wp { grid-column:1 / -1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dsec.idle .ws { display:flex; flex-direction:column; align-items:flex-end; } .dsec.idle .ws b { font-weight:600; color:var(--amber); }
   .dsec > h3 .add:hover, .dsec > h3 .add[aria-expanded="true"] { background:var(--soft); color:var(--text); }
   .dsec > h3 .add svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
   .dnote { margin:6px 8px; font-size:12.5px; color:var(--muted); }

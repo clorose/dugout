@@ -17,7 +17,7 @@ Object.assign(process.env, {
 });
 for (const k of ['AI_DEBATE_ROOT', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete process.env[k];
 for (const d of [process.env.HOME, ROOT]) mkdirSync(d, { recursive: true });
-const { repoOf, makeWorktree, workDir, gitDirOf, changes, diffOf, commitsOf, mergeWorktree, discardWorktree } = await import('../lib/worktree.mjs');
+const { repoOf, makeWorktree, workDir, gitDirOf, changes, diffOf, commitsOf, mergeWorktree, discardWorktree, idleWorktrees } = await import('../lib/worktree.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
 // 앞 공백이 상태 표시인 출력(status --porcelain)이 있어서 끝 줄바꿈만 뗀다
@@ -552,4 +552,21 @@ test('move: AI가 직접 커밋해 합쳤으면 남은 것으로 세지 않고, 
   git(shop, 'merge', '-q', '--ff-only', wt.branch); assert.deepEqual([changes(wt), commitsOf(wt)], [[], 0]);
   write(wt.path, 'app.js', '망침\n'); write(wt.path, 'junk.js', 'x\n'); write(wt.path, 'build/keep', '무시하는 파일\n'); assert.equal(changes(wt).length, 2);
   const next = discardWorktree(wt); assert.deepEqual([changes(next), read(wt.path, 'app.js'), existsSync(join(wt.path, 'junk.js')), existsSync(join(wt.path, 'build/keep'))], [[], APP, false, true]); assert.equal(head(shop), head(wt.path));
+});
+
+// ---------- 열린 채팅이 없는 워크트리 ----------
+test('idleWorktrees: 채팅이 없는 워크트리만 남은 변경과 함께 내고, 변경이 있는 것이 먼저다. 저장소는 그대로다', async () => {
+  const shop = repo(), at = name => join(tmp, 'wts', `${n}-${name}`), add = (name, ...a) => { git(shop, 'worktree', 'add', '-q', ...a, at(name)); return at(name); };
+  assert.deepEqual(await idleWorktrees(shop), []); // 원래 폴더는 세지 않는다
+  add('clean', '-b', 'a-clean'); const dirty = add('dirty', '-b', 'z-dirty'), ahead = add('ahead', '-b', 'm-ahead'), chat = add('chat', '-b', 'with-chat'), sub = add('sub', '-b', 'with-sub'); add('loose', '--detach'); add('ws/.orca-preparing/1', '--detach'); rmSync(add('gone', '-b', 'gone'), { recursive: true });
+  write(dirty, 'app.js', APP + '//\n'); write(dirty, 'new.js', '1\n'); write(ahead, 'x.js', '1\n'); git(ahead, 'add', '-A'); git(ahead, 'commit', '-q', '-m', '더함');
+  const room = roomId(); write(join(ROOT, room), 'state.json', '{}'); write(join(ROOT, room), 'history.jsonl', ''); makeWorktree(shop, room); // 목록에서 빠진 채널의 작업 폴더
+  mkdirSync(join(tmp, 'link'), { recursive: true }); const link = join(tmp, 'link', `${n}`); symlinkSync(chat, link); // 링크 경로로 연 채팅도 같은 폴더다
+  const was = snapshot(shop), used = [shop, link, join(sub, 'lib')];
+  assert.deepEqual((await idleWorktrees(shop, used)).map(w => [w.branch, w.files, w.commits, w.base]), [['z-dirty', 2, 0, 'main'], ['m-ahead', 0, 1, 'main'], [null, 0, 0, 'main'], ['a-clean', 0, 0, 'main']]);
+  assert.equal((await idleWorktrees(dirty, used)).length, 4); // 워크트리에서 물어도 같다
+  assert.deepEqual(snapshot(shop), was);
+});
+test('idleWorktrees: git 저장소가 아니거나 없는 폴더면 빈 목록', async () => {
+  const d = join(tmp, 'plain-idle'); mkdirSync(d); assert.deepEqual([await idleWorktrees(d), await idleWorktrees(join(tmp, 'nope'))], [[], []]);
 });

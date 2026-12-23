@@ -55,7 +55,7 @@ const ROUTES = [
   ['GET', '/api/dashboard'],
   ['POST', '/api/upload'], ['GET', '/api/upload/20261215-090507-0a1b2c3d.png'],
   ['POST', '/api/tag'], ['POST', '/api/tag-name'], ['POST', '/api/times'], ['POST', '/api/order'],
-  ['POST', '/api/projects/add'], ['GET', '/api/projects/path?name=shop-api'], ['POST', '/api/projects/remove'], ['POST', '/api/projects/move'],
+  ['POST', '/api/projects/add'], ['GET', '/api/projects/path?name=shop-api'], ['GET', '/api/projects/worktrees?name=shop-api'], ['POST', '/api/projects/remove'], ['POST', '/api/projects/move'],
   ['GET', '/api/repos'], ['GET', '/api/repos/shop-api/servers'], ['GET', '/api/repos/shop-api/servers/output?id=dev'], ['GET', '/api/repos/shop-api/servers/scripts'],
   ['POST', '/api/repos/shop-api/servers/add'], ['POST', '/api/repos/shop-api/servers/remove'], ['POST', '/api/repos/shop-api/servers/rename'], ['POST', '/api/repos/shop-api/servers/start'], ['POST', '/api/repos/shop-api/servers/stop'],
   ['GET', '/api/sessions/clis'], ['POST', '/api/sessions'],

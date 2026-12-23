@@ -61,6 +61,25 @@ async function loadServers() {
   SRV = { project: p, list: r.servers }; renderDash();
   clearTimeout(srvPoll); if (SRV.list.some(s => s.starting)) srvPoll = setTimeout(loadServers, 1000); // 켜는 중이면 켜질 때까지 자주 본다
 }
+// ---------- 열린 채팅이 없는 워크트리 (lib/worktree.mjs의 idleWorktrees) ----------
+// 프로젝트 화면 맨 위의 한 줄. 누르면 펼치고, ✕로 닫으면 새 워크트리가 생기거나 닫아 둔 것에 변경이 생길 때까지 안 뜬다 (프로젝트 우클릭으로 다시 본다)
+const IDLE = new Map(), IDLE_EVERY = 30_000; // 프로젝트 → { list, at }
+let idleOff = {}; try { idleOff = JSON.parse(localStorage.getItem('dugout:wtoff')) ?? {}; } catch {}
+const idleDirty = w => !!(w.files || w.commits);
+const idleList = () => { const l = IDLE.get(PROJECT)?.list ?? [], off = new Set(idleOff[PROJECT]); return l.some(w => !off.has(w.path) || (idleDirty(w) && !off.has(`${w.path}*`))) ? l : []; };
+function setIdleOff(p, keys) { if (keys) idleOff[p] = keys; else delete idleOff[p]; try { localStorage.setItem('dugout:wtoff', JSON.stringify(idleOff)); } catch {} renderDash(); }
+async function loadIdle() {
+  const p = PROJECT, had = IDLE.get(p); if (!p || (had && Date.now() - had.at < IDLE_EVERY)) return;
+  IDLE.set(p, { list: had?.list ?? [], at: Date.now() });
+  const r = await api(`/api/projects/worktrees?name=${encodeURIComponent(p)}`).then(r => r.json()).catch(() => null); if (!r?.worktrees) return;
+  IDLE.get(p).list = r.worktrees; if (p === PROJECT) renderDash();
+}
+function idleHtml() {
+  const l = idleList(), open = isFolded('wtopen'); if (!l.length) return ''; // 이 칸만 기본이 접힘이라, 펼친 것을 적어 둔다
+  const state = w => [w.files && `<b>${esc(tr('wt.files', { n: w.files }))}</b>`, w.commits && `<span>${esc(tr('wt.commits', { n: w.commits, base: w.base }))}</span>`].filter(Boolean).join('') || `<span>${esc(tr('wt.clean'))}</span>`;
+  return `<section class="dsec idle${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-sec="wtopen" aria-expanded="${open}">${CHV}${WH.branch}<span>${esc(tr('wt.idle', { n: l.length }))}</span></button><button type="button" class="add" data-wtoff aria-label="${esc(tr('common.close'))}" title="${esc(tr('common.close'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h3>${open ? `<ul>${l.map(w => `<li><div class="wb">${esc(w.branch ?? tr('wt.detached', { at: w.head }))}</div><div class="ws">${state(w)}</div><div class="wp" title="${esc(w.path)}">${esc(w.path)}</div></li>`).join('')}</ul>` : ''}</section>`;
+}
+$('#dashList').addEventListener('click', e => { if (e.target.closest('[data-wtoff]')) setIdleOff(PROJECT, idleList().flatMap(w => idleDirty(w) ? [w.path, `${w.path}*`] : [w.path])); });
 // ---------- 서버 하나: 로그를 보고, 켜고 끄고, 그 로그로 AI에게 일을 시킨다 ----------
 let infoDrawn = null, srvNow = null, srvBusy = false, srvTimer = null;
 const srvDraft = () => `srv:${currentSrv?.project}/${currentSrv?.key ?? currentSrv?.id}`;
@@ -229,7 +248,7 @@ function renderDash() {
     n = l.length;
     setHead(PROJECT, n);
     $('#projNew').hidden = false;
-    html = [['chat', tr('proj.chats'), ICON.chat, l.filter(x => !x.kind || x.source)], ['debate', tr('proj.debates'), ICON.talk, l.filter(x => x.kind && !x.source)]].filter(x => x[3].length)
+    html = idleHtml() + [['chat', tr('proj.chats'), ICON.chat, l.filter(x => !x.kind || x.source)], ['debate', tr('proj.debates'), ICON.talk, l.filter(x => x.kind && !x.source)]].filter(x => x[3].length)
       .map(([k, name, icon, rows], i) => {
         const f = isFolded(k);
         return `<section class="dsec talks${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="${k}" aria-expanded="${!f}">${CHV}${icon}<span>${esc(name)} · ${rows.length}</span></button>${moved && !i ? `<button type="button" class="btn ghost sm" data-byrecent>${esc(tr('proj.byRecent'))}</button>` : ''}</h3>${f ? '' : `${rows.slice(0, shown).map(rowOf).join('')}${moreBtn(rows)}`}</section>`;
@@ -272,7 +291,7 @@ function pickFilter(f, p = null) {
   $('#dashBody').scrollTop = 0;
   if (inHq()) showDash(); else { if (!$('#hqView').hidden) showPane('emptyView'); renderDash(); }
   screen('list');
-  if (p) loadServers();
+  if (p) { loadServers(); loadIdle(); }
   if (FILTER === 'debates') loadDebates();
   if (FILTER === 'archive') loadArchive();
   if (FILTER === 'trash') loadTrash();

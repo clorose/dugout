@@ -19,7 +19,7 @@ import {
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
-import { makeWorktree, workDir, discardWorktree } from '../lib/worktree.mjs';
+import { makeWorktree, workDir, discardWorktree, idleWorktrees } from '../lib/worktree.mjs';
 import { modelSettings, editModels } from '../lib/models.mjs';
 import { planRoles, styleList, STYLES, DUTIES, cleanRole, kindOf } from '../lib/roles.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
@@ -280,6 +280,12 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/api/projects/path') {
     const name = url.searchParams.get('name') ?? '';
     return json(res, 200, { path: name ? await resolveProjectPath(name) : null });
+  }
+  // 이 프로젝트에서 열린 채팅이 없는 워크트리 (보기만). 프로젝트 화면이 열 때와 30초마다 부른다
+  if (req.method === 'GET' && p === '/api/projects/worktrees') {
+    const name = url.searchParams.get('name') ?? '', chats = [...indexedRooms(), ...await liveSessions()];
+    const at = name && (await resolveProjectPath(name) ?? chats.find(x => x.projectName === name && x.project)?.project);
+    return json(res, 200, { worktrees: at ? (await idleWorktrees(untilde(at), chats.map(x => x.at ?? x.project).filter(Boolean).map(untilde))).map(w => ({ ...w, path: tilde(w.path) })) : [] });
   }
   // 프로젝트 삭제·되살리기 (duggle에서만 뺀다. 폴더는 그대로). { name, on: true | false }
   if (req.method === 'POST' && p === '/api/projects/remove') {
