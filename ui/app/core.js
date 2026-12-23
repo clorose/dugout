@@ -224,6 +224,25 @@ function patchParts(box, parts, keep = null) {
   box.insertBefore(add, tail.find(p => p.nodes.length)?.nodes[0] ?? null);
   box.parts = [...head, ...fresh, ...tail];
 }
+// 목록처럼 자주 바뀌는 칸을 다시 그릴 때 달라진 곳만 고친다. 통째로 바꾸면 줄마다 로고와 도는 표시가 새로 시작해 깜빡인다
+//   같은 줄인지는 data-*의 id로 알아본다. 없으면 같은 태그·클래스끼리 차례로 맞춘다
+const rowKey = n => { if (n.nodeType !== 1) return n.nodeType; const d = n.dataset ?? {}; return `${n.nodeName} ${d.id ?? d.agent ?? d.sid ?? d.arch ?? d.trash ?? d.go ?? d.f ?? d.p ?? d.n ?? n.getAttribute('class')?.split(' ')[0] ?? ''}`; };
+function syncHtml(box, html) { const t = document.createElement('template'); t.innerHTML = html; syncKids(box, t.content); }
+function syncKids(box, from) {
+  const free = new Map(), pairs = []; for (const n of box.childNodes) { const k = rowKey(n); free.has(k) ? free.get(k).push(n) : free.set(k, [n]); }
+  for (const n of [...from.childNodes]) pairs.push([free.get(rowKey(n))?.shift(), n]);
+  for (const l of free.values()) for (const n of l) n.remove();
+  let at = box.firstChild;
+  for (const [old, n] of pairs) {
+    if (!old) { box.insertBefore(n, at); continue; }
+    if (old === at) at = at.nextSibling; else box.insertBefore(old, at);
+    if (old.isEqualNode(n)) continue;
+    if (n.nodeType !== 1) { old.data = n.data; continue; }
+    for (const a of [...old.attributes]) if (!n.hasAttribute(a.name)) old.removeAttribute(a.name);
+    for (const a of n.attributes) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+    syncKids(old, n);
+  }
+}
 // 마지막 말의 버튼은 늘 보인다
 function markLast(box) { const l = [...box.children].findLast(x => x.matches('.turn, .m:not(.live)')); for (const x of box.querySelectorAll(':scope > .last')) if (x !== l) x.classList.remove('last'); l?.classList.add('last'); }
 // html이 없으면 before만 (답이 아니라 거기까지 한 일)

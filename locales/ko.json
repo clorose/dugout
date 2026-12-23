@@ -1457,6 +1457,7 @@
   "adopt.moreKept": "여기에는 최근 말 {n}개만 옮겨 적었고, 그 앞의 대화도 이어집니다.",
   "adopt.moreRead": "최근 말 {n}개만 옮겨 왔습니다.",
   "adopt.origin": "원래 채팅은 그대로 있고 duggle에서는 보관함으로 옮겼습니다.",
+  "adopt.folder": "작업은 계속 {path} 폴더에서 합니다. 이 폴더를 지우면 커밋하지 않은 작업도 사라집니다.",
   "adopt.originRoom": "원래 대화는 보관함으로 옮겼습니다.",
   "err.handoffTree": "아직 머지하지 않은 작업이 있습니다. 머지하거나 버린 뒤에 넘겨 주세요.",
   "err.adoptElsewhere": "다른 기기의 대화는 가져올 수 없습니다. 그 기기의 duggle에서 가져와 주세요.",
@@ -1465,7 +1466,7 @@
   "err.adoptNoAi": "{name} 대화는 가져올 수 없습니다.",
   "adopt.open": "Orca·터미널에서 하던 대화 가져오기",
   "adopt.head": "하던 대화 가져오기",
-  "adopt.lead": "고른 대화를 duggle에서 이어서 합니다. 원래 대화는 그대로 남습니다.",
+  "adopt.lead": "고른 대화를 duggle에서 이어서 합니다. 원래 대화는 그대로 남고, 작업 폴더도 옮기지 않고 그대로 씁니다.",
   "adopt.search": "제목이나 프로젝트",
   "adopt.searchAria": "대화 찾기",
   "adopt.prev": "이전",
@@ -1474,6 +1475,6 @@
   "adopt.noMatch": "맞는 대화가 없습니다.",
   "adopt.none": "이 컴퓨터에 가져올 Claude·Codex 대화가 없습니다.",
   "adopt.btn": "duggle에서 이어 하기",
-  "adopt.btnTitle": "새 1:1 대화로 옮겨 이어 갑니다. 원래 대화는 그대로 남습니다.",
+  "adopt.btnTitle": "새 1:1 대화로 옮겨 이어 갑니다. 작업 폴더는 옮기지 않고 그대로 씁니다.",
   "adopt.moving": "가져오는 중…"
 }

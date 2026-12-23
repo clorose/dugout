@@ -163,7 +163,7 @@ function renderCtxRing(el, input, model, window, cap, cli) {
   el.classList.toggle('hot', pct >= 85);
   el.title = tr('tok.ctx', { pct, in: tok(input), lim: tok(lim) });
   el.setAttribute('aria-label', el.title);
-  el.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="${r}"/><circle class="fg" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>`;
+  syncHtml(el, `<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="${r}"/><circle class="fg" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>`);
 }
 const canCloseAgent = x => x && (x.source === 'tmux' || x.source === 'pty' || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal'));
 // 읽은 답이 남아 있을 때만 안 읽음으로 되돌릴 수 있다

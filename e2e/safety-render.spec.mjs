@@ -165,6 +165,23 @@ for (const [name, press, done] of [
   });
 }
 
+test('5초 갱신: 한 줄만 바뀌면 그 줄만 고치고 나머지 줄은 그대로 둔다 (목록이 깜빡이지 않게)', async ({ page }) => {
+  await gotoApp(page, app); await page.evaluate(() => { pickFilter('active'); });
+  const rows = page.locator('#dashList .dr'); await expect(rows.first()).toBeVisible();
+  // [Inv] 어떻게 바뀌든 통째로 다시 그린 것과 결과가 같고, 있던 줄은 새로 만들지 않는다
+  const r = await page.evaluate(() => {
+    const list = document.querySelector('#dashList'), html = lastDashHtml, out = []; const same = (a, h) => { const d = a.cloneNode(false); d.innerHTML = h; return a.isEqualNode(d); }; const t = document.createElement('template'); t.innerHTML = html;
+    const try_ = (name, f) => { const c = t.content.cloneNode(true), l = [...c.querySelectorAll('.dr')]; f(l, c); const d = document.createElement('div'); d.append(c); const want = d.innerHTML;
+      syncHtml(list, html); const was = new Set(list.querySelectorAll('.dr')); syncHtml(list, want); out.push([name, same(list, want), [...list.querySelectorAll('.dr')].filter(x => !was.has(x)).length]); };
+    try_('그대로', () => {}); try_('글자 하나', l => { l[1].querySelector('*:last-child').append('새 글'); }); try_('클래스', l => { l[0].classList.add('unseen'); l[0].removeAttribute('title'); });
+    try_('맨 아래가 맨 위로', l => l[0].before(l.at(-1))); try_('뒤집기', l => { for (const x of l) x.parentNode.prepend(x); }); try_('하나 빼기', l => l[0].remove()); try_('다 빼기', (l, c) => c.replaceChildren());
+    try_('새 줄', l => { const n = l[0].cloneNode(true); n.dataset.id = n.dataset.agent = 'new'; l[0].before(n); });
+    syncHtml(list, html); return { n: list.querySelectorAll('.dr').length, out };
+  });
+  expect(r.n).toBeGreaterThan(2);
+  expect(r.out).toEqual([['그대로', true, 0], ['글자 하나', true, 0], ['클래스', true, 0], ['맨 아래가 맨 위로', true, 0], ['뒤집기', true, 0], ['하나 빼기', true, 0], ['다 빼기', true, 0], ['새 줄', true, 1]]);
+});
+
 test('화면이 새로 바뀌면: 쓰던 글이 없으면 새로고침해 보던 대화로 돌아오고, 쓰던 글이 있으면 알림만 띄운다', async ({ page }) => {
   // [ST] ui/index.html checkUi (CHANGELOG "화면이 바뀌면 새로고침"): 서버의 화면 버전이 달라졌을 때의 두 갈래
   let ver = null;

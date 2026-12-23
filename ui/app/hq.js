@@ -218,7 +218,7 @@ function renderHq() {
   if (lastDashHtml) $('#dashList').innerHTML = lastDashHtml = '';
   if (html === hqHtml) return; // 그대로면 다시 그리지 않는다 (누르던 줄과 키보드 자리를 지킨다)
   const box = $('#hqRows'), ae = box.contains(document.activeElement) ? document.activeElement.dataset : null;
-  box.innerHTML = hqHtml = html;
+  syncHtml(box, hqHtml = html);
   if (ae) box.querySelector(ae.go ? `[data-go="${CSS.escape(ae.go)}"]` : ae.n ? `[data-n="${ae.n}"]` : ae.hp ? `[data-hp="${CSS.escape(ae.hp)}"]` : 'x')?.focus({ preventScroll: true });
 }
 function drawHqSide(html, nn, nh) {
@@ -226,7 +226,7 @@ function drawHqSide(html, nn, nh) {
   $('#hqHeld').hidden = !nh; $('#hqHeld').textContent = tr('hq.sumHeld', { n: nh });
   const list = $('#dashList'), first = !lastDashHtml, top = $('#dashBody').scrollTop;
   if (html === lastDashHtml || list.querySelector('.armed, .aerr:not(:empty), .acts button:disabled')) return;
-  list.innerHTML = lastDashHtml = html; $('#dashBody').scrollTop = top;
+  syncHtml(list, lastDashHtml = html); $('#dashBody').scrollTop = top;
   if (first) list.querySelector('.dr.sel')?.scrollIntoView({ block: 'center' });
 }
 // 번호를 누르면 지시 입력칸에 그 번호를 넣는다 (허들과 목록 칸이 같이 쓴다) → 처리했는지

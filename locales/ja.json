@@ -1457,6 +1457,7 @@
   "adopt.moreKept": "ここには最近の{n}件だけを写しましたが、それより前の会話も引き継がれます。",
   "adopt.moreRead": "最近の{n}件だけを取り込みました。",
   "adopt.origin": "元のチャットはそのまま残り、duggle ではアーカイブに移しました。",
+  "adopt.folder": "作業は引き続き {path} フォルダーで行います。このフォルダーを削除すると、コミットしていない作業も消えます。",
   "adopt.originRoom": "元の会話はアーカイブに移しました。",
   "err.handoffTree": "まだマージしていない作業があります。マージするか破棄してから引き継いでください。",
   "err.adoptElsewhere": "別のデバイスの会話は取り込めません。そのデバイスの duggle で取り込んでください。",
@@ -1465,7 +1466,7 @@
   "err.adoptNoAi": "{name} の会話は取り込めません。",
   "adopt.open": "Orca・ターミナルの会話を取り込む",
   "adopt.head": "以前の会話を取り込む",
-  "adopt.lead": "選んだ会話をduggleで続けます。元の会話はそのまま残ります。",
+  "adopt.lead": "選んだ会話をduggleで続けます。元の会話はそのまま残り、作業フォルダーも移さずそのまま使います。",
   "adopt.search": "タイトルまたはプロジェクト",
   "adopt.searchAria": "会話を探す",
   "adopt.prev": "前へ",
@@ -1474,6 +1475,6 @@
   "adopt.noMatch": "一致する会話がありません。",
   "adopt.none": "このコンピューターに取り込める Claude・Codex の会話がありません。",
   "adopt.btn": "duggleで続ける",
-  "adopt.btnTitle": "新しい1:1の会話に移して続けます。元の会話はそのまま残ります。",
+  "adopt.btnTitle": "新しい1:1の会話に移して続けます。作業フォルダーは移さず、そのまま使います。",
   "adopt.moving": "取り込み中…"
 }

@@ -1457,6 +1457,7 @@
   "adopt.moreKept": "Only the latest {n} messages are copied here, but the earlier part carries over too.",
   "adopt.moreRead": "Only the latest {n} messages were brought over.",
   "adopt.origin": "The original chat is untouched and was moved to Archived in duggle.",
+  "adopt.folder": "Work continues in {path}. Deleting this folder also deletes any uncommitted work.",
   "adopt.originRoom": "The original chat was moved to the archive.",
   "err.handoffTree": "This chat has work that isn't merged yet. Merge or discard it first.",
   "err.adoptElsewhere": "Chats on another device cannot be brought over. Do it from duggle on that device.",
@@ -1465,7 +1466,7 @@
   "err.adoptNoAi": "{name} chats cannot be brought over.",
   "adopt.open": "Bring over a chat from Orca or a terminal",
   "adopt.head": "Bring over a chat",
-  "adopt.lead": "Continue the chat you pick in duggle. The original stays as it is.",
+  "adopt.lead": "Continue the chat you pick in duggle. The original stays as it is, and the working folder is not moved.",
   "adopt.search": "Title or project",
   "adopt.searchAria": "Find a chat",
   "adopt.prev": "Previous",
@@ -1474,6 +1475,6 @@
   "adopt.noMatch": "No matching chats.",
   "adopt.none": "No Claude or Codex chats to bring over on this computer.",
   "adopt.btn": "Continue in duggle",
-  "adopt.btnTitle": "Moves it to a new 1:1 chat. The original stays as it is.",
+  "adopt.btnTitle": "Continues in a new 1:1 chat. The working folder is not moved; it keeps being used.",
   "adopt.moving": "Bringing it over…"
 }

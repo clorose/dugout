@@ -131,19 +131,19 @@ function renderNav() {
   const fresh = unseenOf(d), news = { active: activeOf(d).filter(isNew).length, debates: fresh.filter(x => !x.source && x.mode !== 'solo' && x.status !== 'merge').length };
   const fHtml = FILTERS.map(([k, key]) => { const c = k === 'hq' ? hqTodo() : k === 'trash' ? TRASH.items.length : k === 'archive' ? ARCH.projects.reduce((a, p) => a + Number(p.n), 0) : k === 'debates' ? DEBATES.total : listOf(d, k).length;
     return `${k === 'servers' ? '<div class="nav-sep"></div>' : ''}<button type="button" class="fl ${c ? '' : 'zero'} ${news[k] ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}>${markOf(k, c)}<span class="tx">${esc(tr(key))}</span>${badge(news[k])}<span class="c">${c}</span></button>`; }).join('');
-  if (fHtml !== lastFiltersHtml) { $('#filters').innerHTML = lastFiltersHtml = fHtml; }
+  if (fHtml !== lastFiltersHtml) { syncHtml($('#filters'), lastFiltersHtml = fHtml); }
   // 태그 칸: 맥 Finder처럼 색을 누르면 그 색을 단 대화만 모은다. 회색(보관)은 위의 "보관됨"이다
   if (!(renaming && $('#tagnav input.rn'))) {
     const tHtml = TAGS.filter(([c]) => c !== 'gray').map(([c]) => [c, tagWord(c)]).map(([c, w]) => { if (renaming === c) return renameRow(c, w); const k = `tag-${c}`, n = listOf(d, k).length;
       return `<button type="button" class="fl ${n ? '' : 'zero'}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}><span class="tg tgd ${c}"></span><span class="tx">${w}</span><span class="c">${n}</span></button>`; }).join('');
-    if (tHtml !== lastTagHtml) { $('#tagnav').innerHTML = lastTagHtml = tHtml; }
+    if (tHtml !== lastTagHtml) { syncHtml($('#tagnav'), lastTagHtml = tHtml); }
     const open = tagsOpen(d); $('#tagnav').hidden = !open; $('#tagTog').setAttribute('aria-expanded', open);
   }
   if (!dragging) { // 끄는 동안 다시 그리면 잡고 있던 줄이 사라진다
     const n = new Map(projectsOf(d)), up = new Set((d.servers ?? []).map(s => s.project)), show = navOrder(d);
     const row = p => `<button type="button" class="fl ${n.has(p) ? '' : 'zero'}" data-p="${esc(p)}" ${PROJECT === p && !searchQ ? 'aria-current="true"' : ''}><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${up.has(p) ? `<span class="up" role="img" aria-label="${esc(tr('srv.isOn'))}" title="${esc(tr('srv.isOn'))}">${ICON.plug(true)}</span>` : ''}${badge(n.get(p))}<span class="pnew" role="button" tabindex="0" data-newp="${esc(p)}" aria-label="${esc(tr('list.newChatIn', { name: p }))}" title="${esc(tr('list.newChatIn', { name: p }))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>`;
     const html = show.map(row).join('');
-    if (html !== lastProjHtml) { $('#projects').innerHTML = lastProjHtml = html; }
+    if (html !== lastProjHtml) { syncHtml($('#projects'), lastProjHtml = html); }
   }
   if (back && !ae.isConnected) $(back)?.focus({ preventScroll: true });
 }
@@ -229,7 +229,7 @@ function renderDash() {
   if (FILTER === 'trash' && !PROJECT && !searchQ) html = trashBar() + (html || `<div class="dempty"><div class="ico">${ICON.trash}</div><b>${empty[0]}</b>${empty[1]}</div>`);
   const out = html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>${empty[0]}</b>${empty[1]}</div>`;
   if (out !== lastDashHtml) {
-    list.innerHTML = lastDashHtml = out;
+    syncHtml(list, lastDashHtml = out);
     $('#dashBody').scrollTop = top;
   }
 }
