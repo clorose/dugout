@@ -46,6 +46,7 @@
     "discord/format.mjs",
     "lib/aliases.mjs",
     "lib/archive.mjs",
+    "lib/branch.mjs",
     "lib/briefing.mjs",
     "lib/changelog.mjs",
     "lib/codex-sessions.mjs",

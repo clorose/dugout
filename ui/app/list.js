@@ -75,7 +75,11 @@ const WH = {
 };
 const whItem = (icon, text, cls = '') => `<span class="w ${cls}">${icon}${text ? `<span>${esc(text)}</span>` : ''}</span>`;
 const bgItem = x => x.status !== 'working' && (x.shell || x.state === 'shell') ? whItem('<i class="spin"></i>', tr('bg.running'), 'bg') : ''; // 답은 끝났지만 뒤에서 명령이 돈다
-const whLine = (project, ...items) => `<div class="wh">${project && !inProject() && !inActive() ? whItem(WH.folder, project, 'pjn') : ''}${items.join('')}</div>`;
+// 브랜치는 기본 브랜치나 프로젝트 이름과 같으면 적지 않는다 (늘 같은 말이라 자리만 차지한다). 폴더 위치는 마우스를 올리면 나온다
+const brOf = x => x.branch && !['main', 'master', x.projectName].includes(x.branch) ? x.branch : '';
+const brItem = x => brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
+const placeOf = x => [x.at ?? x.project, x.branch].filter(Boolean).join(' · ');
+const whLine = (x, ...items) => `<div class="wh"${placeOf(x) ? ` title="${esc(placeOf(x))}"` : ''}>${x.projectName && !inProject() && !inActive() ? whItem(WH.folder, x.projectName, 'pjn') : ''}${items.join('')}</div>`;
 const inActive = () => FILTER === 'active' && !PROJECT && !searchQ; // 진행 중은 프로젝트가 섞여 있어 이름을 제목 앞에 둔다
 const pjOf = x => inActive() && x.projectName ? `<b class="pjt">${esc(x.projectName)}</b>` : '';
 const inProject = () => !!PROJECT && !searchQ; // 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
@@ -87,13 +91,14 @@ function dashRow(r) {
   const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button><span class="aerr" role="alert"></span></div>` : '';
   return `<div class="dr ${r.archived ? 'kept' : r.status} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null)}
     <div class="l0"><span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
-    ${whLine(r.projectName, whItem(WH.duggle(), `${r.mode === 'solo' ? `${tr('new.modeSolo')} · ` : ''}${membersWord(r)}`), bgItem(r))}${line2}${acts}</div>`;
+    ${whLine(r, whItem(WH.duggle(), `${r.mode === 'solo' ? `${tr('new.modeSolo')} · ` : ''}${membersWord(r)}`), brItem(r), bgItem(r))}${line2}${acts}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
-const whereOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orca' : AGENT_LABEL[x.agent] ?? x.agent}${x.canReply ? '' : ` · ${tr('common.readOnly')}`}`
+const whereOf = x => [appOf(x), brOf(x)].filter(Boolean).join(' · ');
+const appOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orca' : AGENT_LABEL[x.agent] ?? x.agent}${x.canReply ? '' : ` · ${tr('common.readOnly')}`}`
   : x.source === 'tmux' || x.source === 'pty' ? `${x.source === 'pty' ? 'duggle' : 'tmux'} · ${AGENT_LABEL[x.agent] ?? x.agent}`
-  : x.source === 'orca' ? `${x.kind === 'terminal' ? tr('src.orcaTerm') : tr('src.orcaChat')}${x.branch && !['main', x.projectName].includes(x.branch) ? ` · ${x.branch}` : ''}`
+  : x.source === 'orca' ? `${x.kind === 'terminal' ? tr('src.orcaTerm') : tr('src.orcaChat')}`
   : x.term ? `${x.term === 'iterm' ? 'iTerm2' : 'Terminal'} · ${AGENT_LABEL[x.agent] ?? x.agent}` : `${x.where ?? 'Terminal'} · ${tr('common.readOnly')}`;
 function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
@@ -101,15 +106,14 @@ function sessionRow(x) {
   const need = x.wait && !x.archived;
   return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), rowSeed(x.id))}
     <div class="l0"><span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
-    ${whLine(x.projectName, whereItems(x), bgItem(x))}
+    ${whLine(x, whereItems(x), brItem(x), bgItem(x))}
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
 }
 // 목록 줄에 넣을 것. 앱 아이콘이 있는 곳은 이름 대신 아이콘을 쓴다 (글로만 적는 곳은 whereOf)
 function whereItems(x) {
   const app = x.source === 'peer' ? x.via : x.source, ro = x.canReply ? '' : ` · ${tr('common.readOnly')}`, far = ['peer', 'remote'].includes(x.source) ? x.host : '';
   const kind = app === 'orca' ? tr(x.kind === 'terminal' ? 'src.terminal' : 'src.chat') : app === 'pty' ? tr('src.terminal') : app === 'tmux' ? 'tmux' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : far ? '' : x.where ?? 'Terminal';
-  const branch = x.branch && !['main', x.projectName].includes(x.branch) ? whItem(WH.branch, x.branch, 'br') : '';
-  return whItem(app === 'orca' ? WH.orca() : app === 'pty' ? WH.duggle() : WH.term, [far, kind].filter(Boolean).join(' · ') + ro) + branch;
+  return whItem(app === 'orca' ? WH.orca() : app === 'pty' ? WH.duggle() : WH.term, [far, kind].filter(Boolean).join(' · ') + ro);
 }
 const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'duggle' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : x.source === 'remote' || x.source === 'peer' ? x.host : tr('src.terminal')))].join(' · ');
 
@@ -166,7 +170,7 @@ async function loadArchive() {
 const mb = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))}KB` : `${(n / 1e6).toFixed(1)}MB`;
 const archRow = x => `<div class="dr idle ${x.id === currentArch ? 'sel' : ''}" data-arch="${esc(x.id)}" role="link" tabindex="0">${face(['claude'])}
     <div class="l0"><span class="tt">${esc(x.title ?? tr('common.untitled'))}</span><span class="tm">${x.last_at ? ago(x.last_at) : ''}</span></div>
-    ${whLine(archProject ? '' : x.project, whItem('', tr('arch.msgCount', { n: x.n })))}</div>`;
+    ${whLine({ projectName: archProject ? '' : x.project }, whItem('', tr('arch.msgCount', { n: x.n })))}</div>`;
 const archBar = () => `<div class="archbar"><div><span>${esc(ARCH.on ? tr('arch.on') : tr('arch.off'))}${ARCH.total ? ` · ${mb(ARCH.size)}` : ''}</span><button type="button" class="btn ghost sm" data-archset>${esc(ARCH.on || ARCH.total ? tr('arch.settings') : tr('arch.enable'))}</button></div>
     ${ARCH.error ? `<p class="err-text">${esc(ARCH.error)}</p>` : ''}
     ${ARCH.projects.length ? `<div class="pjs"><button type="button" data-archp="" aria-pressed="${!archProject}">${esc(tr('common.all'))}</button>${ARCH.projects.map(p => `<button type="button" data-archp="${esc(p.name)}" aria-pressed="${archProject === p.name}">${esc(p.name)} ${p.n}</button>`).join('')}</div>` : ''}
@@ -181,7 +185,7 @@ async function loadTrash() {
 }
 const trashRow = x => `<div class="dr idle" data-trash="${esc(x.id)}">${face((x.members ?? []).map(m => m.cli))}
     <div class="l0"><span class="tt">${esc(x.title)}</span><span class="tm">${ago(x.deletedAt)}</span></div>
-    ${whLine(x.projectName, whItem(WH.duggle(), `${x.mode === 'solo' ? tr('new.modeSolo') : tr('new.modeDebate')} · ${tr('trash.daysLeft', { n: x.daysLeft })}`))}
+    ${whLine({ projectName: x.projectName }, whItem(WH.duggle(), `${x.mode === 'solo' ? tr('new.modeSolo') : tr('new.modeDebate')} · ${tr('trash.daysLeft', { n: x.daysLeft })}`))}
     <div class="acts"><button type="button" class="btn sm" data-tr-restore="${esc(x.id)}">${esc(tr('trash.restore'))}</button><button type="button" class="btn ghost sm danger" data-tr-del="${esc(x.id)}">${ICON.trash}${esc(tr('trash.deleteForever'))}</button><span class="aerr" role="alert"></span></div></div>`;
 const trashBar = () => `<div class="archbar"><div><span>${esc(tr('trash.notice'))}</span>${TRASH.items.length ? `<button type="button" class="btn ghost sm danger" data-tr-empty>${esc(tr('trash.emptyBtn'))}</button>` : ''}</div></div>`;
 const listOf = (d, k) => k === 'trash' ? TRASH.items : k === 'archive' ? ARCH.sessions : k === 'debates' ? DEBATES.rooms : k === 'agents' ? (d.sessions ?? []) : k === 'active' ? activeOf(d) : k === 'kept' ? keptOf(d) : k.startsWith('tag-') ? byTime([...rooms(d), ...(d.sessions ?? [])].filter(x => `tag-${x.tag}` === k)) : d[k] ?? [];

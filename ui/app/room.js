@@ -200,7 +200,8 @@ function renderPeople(state, history = []) {
 let curState = null, lastView = null;
 function applyTitle({ state, history, kind, named }) {
   const own = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || tr('new.title'), title = named ?? own;
-  drawHead('title', { id: current, room: true, project: DASHDATA && rooms(DASHDATA).find(r => r.id === current)?.projectName, kind, title, own: named ? own : null });
+  const row = DASHDATA && rooms(DASHDATA).find(r => r.id === current);
+  drawHead('title', { id: current, room: true, project: row?.projectName, place: row && placeOf(row), kind, title, own: named ? own : null });
   document.title = `${title} · duggle`; input.placeholder = tr('chat.inputTo', { title });
 }
 const drawRoomQueue = v => drawQueue($('#roomQ'), v.running ? v.queue : [], [], v.when, [], v.push);

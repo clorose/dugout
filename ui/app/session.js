@@ -10,7 +10,7 @@ const DRAFTS = (() => {
 //   보낸 직후에는 입력칸 위에 '보냄' 줄이 생겨 대화 칸이 줄어든다. 위치만 재면 맨 아래에 있던 것을 놓친다
 let agentPin = null;
 let agentLoad = 0, agentAt = null, agentSubBase = '';
-const agentHead = (x, id) => drawHead('agentTitle', { id, project: x?.projectName, title: x?.title ?? tr('common.untitled'), own: x?.ownTitle ?? null, fixed: !x });
+const agentHead = (x, id) => drawHead('agentTitle', { id, project: x?.projectName, place: x && placeOf(x), title: x?.title ?? tr('common.untitled'), own: x?.ownTitle ?? null, fixed: !x });
 async function openAgent(id) {
   if (es) { es.close(); es = null; }
   current = null; currentSrv = null; currentArch = null; currentAgent = id; markSel(); $('#agentView > footer').hidden = false;
