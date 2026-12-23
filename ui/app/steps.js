@@ -83,9 +83,9 @@ function drawBg() {
 setInterval(tickLive, 1000);
 // 대화를 다시 그리면(applyView) 떨어져 나가므로 제자리(#liveSlot 뒤, 허락 요청 앞)에 다시 놓는다
 function placeLive() {
-  const el = drawLive(), slot = $('#liveSlot'), log = $('#log');
+  const el = drawLive(), slot = $('#liveSlot');
   if (el && slot && el.previousElementSibling !== slot) slot.after(el);
-  if (el && logLow()) log.scrollTop = log.scrollHeight;
+  followLog();
   if (el && !lastView.state.asking?.length) $('#typing').textContent = '';
 }
 // null = 답이 끝났다. 답이 기록으로 올 때(applyView) 바꿔 끼운다. 사이에 빈 화면이 깜박이지 않게 바로 지우지 않는다

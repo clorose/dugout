@@ -100,7 +100,7 @@ async function loadAgent(id, quiet) {
     $('#agentScreen').innerHTML = `<div class="lbl">${esc(tr('agent.screen'))}${r.turns ? '' : ` · ${esc(who)}`}</div><pre class="screen">${esc(r.screen || tr('common.empty'))}</pre>`;
     const ns = body.querySelector('pre.screen'); ns.scrollTop = low ? ns.scrollHeight : top;
   }
-  body.scrollTop = atEnd ? body.scrollHeight : keep; agentAtEnd = atEnd;
+  body.scrollTop = atEnd ? body.scrollHeight : keep; agentAtEnd = atEnd; if (atEnd) agentTop = body.scrollTop; // 위쪽을 읽는 중이면 적지 않는다. 적으면 사용자가 올린 것을 못 알아챈다
   syncEnd(body, $('#agentEnd'));
   olderTurns();
 }

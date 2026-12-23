@@ -246,7 +246,7 @@ function applyView(view) {
   const log = $('#log'), low = logLow();
   if (PROG?.gone) PROG = null;
   drawLog(view);
-  if (low) log.scrollTop = log.scrollHeight;
+  if (low) { log.scrollTop = log.scrollHeight; logTop = log.scrollTop; }
   syncEnd(log, $('#logEnd')); loadEarly();
   const u = sumUsage(history);
   $('#roomTok').hidden = !(u.input || u.output);

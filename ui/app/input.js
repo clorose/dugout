@@ -393,19 +393,23 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(tru
 const syncEnd = (box, btn) => { if (box && btn) btn.hidden = box.scrollHeight - box.scrollTop - box.clientHeight < 240; };
 // 스크롤 신호는 한 박자 늦게 온다. 위로 올린 직후에 새 말이 그려져도 끌려 내려가지 않게, 마지막 신호 때의 자리(top)보다 올라가 있는지 직접 본다
 const rolledUp = (l, top) => l.scrollTop < top - 1 && l.scrollHeight - l.scrollTop - l.clientHeight >= 60;
+// 맨 아래를 따라가는 것은 위로 올렸을 때만 그만둔다. 멀리 있다는 것만으로 그만두면, 맨 아래로 내려가는 도중에 그림이 뜨거나 답이 길어질 때 거기서 멈춘다
 let logTop = 0;
 const logLow = () => autoscroll && !rolledUp($('#log'), logTop);
-$('#log').onscroll = () => { const l = $('#log'); logTop = l.scrollTop; autoscroll = l.scrollHeight - l.scrollTop - l.clientHeight < 60; syncEnd(l, $('#logEnd')); };
+// 내린 자리를 바로 적는다. 진행 상황이 짧아지면 자리도 같이 올라가는데, 적지 않으면 곧이어 길어질 때 사용자가 올린 것으로 안다
+const followLog = () => { const l = $('#log'); if (logLow()) { l.scrollTop = l.scrollHeight; logTop = l.scrollTop; } };
+$('#log').onscroll = () => { const l = $('#log'); if (rolledUp(l, logTop)) autoscroll = false; else if (l.scrollHeight - l.scrollTop - l.clientHeight < 60) autoscroll = true; logTop = l.scrollTop; syncEnd(l, $('#logEnd')); };
 let agentTop = 0, agentAtEnd = true;
 $('#agentBody').addEventListener('scroll', () => {
   const l = $('#agentBody'), near = l.scrollHeight - l.scrollTop - l.clientHeight < 40;
   if (agentPin && (agentPin.down ? !near && l.scrollTop < agentTop : near)) agentPin = null; // 위로 올렸거나, 맨 아래로 내렸다
-  agentTop = l.scrollTop; agentAtEnd = near; syncEnd(l, $('#agentEnd'));
+  if (near) agentAtEnd = true; else if (l.scrollTop < agentTop - 1) agentAtEnd = false;
+  agentTop = l.scrollTop; syncEnd(l, $('#agentEnd'));
 }, { passive: true });
 // 맨 아래를 보고 있으면 그림이 늦게 뜨거나 입력칸이 커져도 맨 아래에 있는다. 위쪽을 읽고 있으면 그 줄이 그대로 있는다
 const agentLow = () => !rolledUp($('#agentBody'), agentTop) && (agentPin && agentPin.id === currentAgent ? agentPin.down : agentAtEnd);
-function stickEnd(box, low) {
-  const down = () => { if (low()) box.scrollTop = box.scrollHeight; };
+const followAgent = () => { const l = $('#agentBody'); if (agentLow()) { l.scrollTop = l.scrollHeight; agentTop = l.scrollTop; } };
+function stickEnd(box, low, down) {
   box.addEventListener('load', e => {
     const i = e.target; if (!i.dataset?.up || !i.naturalWidth) return;
     const was = i.offsetHeight, above = i.getBoundingClientRect().top < box.getBoundingClientRect().top;
@@ -414,9 +418,9 @@ function stickEnd(box, low) {
   }, true); // load는 위로 올라오지 않아서 내려가는 길에 잡는다
   new ResizeObserver(down).observe(box);
 }
-stickEnd($('#log'), logLow); stickEnd($('#agentBody'), agentLow);
+stickEnd($('#log'), logLow, followLog); stickEnd($('#agentBody'), agentLow, followAgent);
 $('#logEnd').onclick = () => { autoscroll = true; logTop = 0; $('#log').scrollTo({ top: $('#log').scrollHeight, behavior: 'smooth' }); };
-$('#agentEnd').onclick = () => $('#agentBody').scrollTo({ top: $('#agentBody').scrollHeight, behavior: 'smooth' });
+$('#agentEnd').onclick = () => { agentPin = null; agentAtEnd = true; agentTop = 0; $('#agentBody').scrollTo({ top: $('#agentBody').scrollHeight, behavior: 'smooth' }); };
 $('#roomTok').onclick = () => $('#people').classList.toggle('open');
 $('#peopleBtn').onclick = () => $('#people').classList.toggle('open');
 $('#closePeople').onclick = () => $('#people').classList.remove('open');

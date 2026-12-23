@@ -411,3 +411,18 @@ test('그림이 늦게 떠도 맨 아래에 있고, 위쪽을 읽고 있으면 �
   // 입력칸이 커져도 맨 아래를 보고 있으면 맨 아래에 있는다
   await page.locator('#logEnd').click(); await expect.poll(gap).toBeLessThan(3); await page.locator('#input').fill('가\n나\n다\n라\n마\n바'); await expect.poll(gap).toBeLessThan(3);
 });
+
+test('맨 아래로 버튼은 내려가는 길에 그림이 떠도 한 번에 끝까지 가고, 진행 상황이 줄었다 바로 늘어도 따라간다', async ({ page }) => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="700"><rect width="800" height="700" fill="teal"/></svg>';
+  await page.route('**/api/upload/*', r => r.fulfill({ contentType: 'image/svg+xml', body: svg }));
+  app.seedRoom('room-long', { title: '긴 대화', cwd: app.proj('beta-api'), seen: Date.now(), history: Array.from({ length: 150 }, (_, i) => [{ kind: 'user', ts: ago(9e6 - i * 1000), text: `물음 ${i}번 [이미지: /tmp/x/uploads/20261223-00${String(i).padStart(4, '0')}-abcdef12.png]` }, { kind: 'ai', id: 'claude', label: 'Claude', turn: i + 1, ts: ago(9e6 - i * 1000 - 500), text: `답 ${i}번\n\n둘째 줄\n\n셋째 줄` }]).flat() });
+  await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '긴 대화');
+  const log = page.locator('#log'), gap = () => log.evaluate(e => Math.round(e.scrollHeight - e.scrollTop - e.clientHeight));
+  await expect(log).toContainText('답 149번'); await expect.poll(gap).toBeLessThan(3);
+  for (const at of [0, 0.4]) { await log.evaluate((e, at) => { e.scrollTop = e.scrollHeight * at; }, at); await page.waitForTimeout(200); await page.locator('#logEnd').click(); await page.waitForTimeout(2000); expect(await gap()).toBeLessThan(3); }
+  const prog = l => page.evaluate(async l => { lastView = { ...lastView, running: true }; for (const n of l) onProgress({ who: 'claude', turn: 999, at: 1, steps: Array.from({ length: n }, (_, i) => ({ text: `한 말 ${i}` })) }); }, l);
+  await prog([20]); await page.waitForTimeout(200); expect(await gap()).toBeLessThan(3);
+  await prog([2, 12]); await page.waitForTimeout(200); await prog([30]); await page.waitForTimeout(200); expect(await gap()).toBeLessThan(3);
+  // 직접 올렸으면 따라가지 않는다
+  await log.hover(); await page.mouse.wheel(0, -900); await page.waitForTimeout(300); const up = await gap(); expect(up).toBeGreaterThan(300); await prog([40]); await page.waitForTimeout(200); expect(await gap()).toBeGreaterThan(up);
+});
