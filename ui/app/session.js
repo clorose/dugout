@@ -41,7 +41,7 @@ const turnHtml = (t, p, who) => {
   const same = p && !day && p.role === t.role;
   const canQ = !t.uuid && !$('#agentIn').disabled && !$('#agentView > footer').hidden;
   const acts = `<span class="macts">${canQ ? `<button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button>` : ''}<button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${t.uuid ? `<button type="button" class="tdel" aria-label="${esc(tr('act.deleteTurn'))}" title="${esc(tr('act.deleteTurn'))}">${ICON.trash}</button>` : ''}${t.usage ? `<small>${esc(usageText(t.usage))}</small>` : ''}</span>`;
-  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}>${same ? '' : `<div class="lbl">${[mine ? '' : esc(who), t.ts ? hm(t.ts) : '', t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? esc(t.branch) : ''].filter(Boolean).join(' · ')}</div>`}<div class="text">${mine ? userBubbleHtml(t.text, t.images) : md(t.text)}</div>${acts}</div>`;
+  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}>${same ? '' : `<div class="lbl">${[mine ? '' : esc(who), t.ts ? hm(t.ts) : '', t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? esc(t.branch) : ''].filter(Boolean).join(' · ')}</div>`}<div class="text">${mine ? userBubbleHtml(t.text, t.images) : md(t.text, HIST?.orca ? { orca: HIST.orca } : undefined)}</div>${acts}</div>`;
 };
 // 답장을 보낸 뒤 AI가 답하는 동안 맨 아래에 "답하는 중…"을 띄운다 (보낸 직후는 세션 상태가 늦게 바뀌어서 보낸 시각도 본다)
 //   Orca의 Antigravity 대화처럼 말에 시각이 없으면, 보낼 때의 마지막 말과 다른 답이 왔는지로 안다
@@ -68,6 +68,8 @@ function drawTurns(who) {
   patchParts($('#turns'), [err ? `<button type="button" class="btn ghost sm" id="histMore">${esc(tr('agent.loadFailed'))}</button>` : start > 0 ? `<div class="tnote">${esc(tr('agent.loadingOlder'))}</div>` : items.length ? `<div class="tnote">${esc(limited ? tr('agent.orcaMore') : tr('agent.startOfChat'))}</div>` : `<div class="tnote">${esc(tr('agent.noChats'))}</div>`, ...turnsHtml(items, who)]);
   markLast($('#turns'));
 }
+// Orca 채팅의 AI가 묻고 기다리는 것. Orca가 답을 자기 앱에서만 받아서 보기만 한다. 여기서는 중단하고 말로 답할 수 있다
+const orcaAskHtml = a => `<div class="att ask form open"><div class="ah">${esc(a.kind === 'question' ? tr('status.askYou') : a.text || tr('status.blocked'))}</div>${a.what ? `<pre>${esc(a.what)}</pre>` : ''}${a.qs.map(q => `<div class="qq"><b>${esc(q.q)}</b>${q.multi ? `<small>${esc(tr('ask.multi'))}</small>` : ''}<ul>${q.opts.map(o => `<li><i aria-hidden="true">·</i><span><b>${esc(o.t)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span></li>`).join('')}</ul></div>`).join('')}<small class="oth">${esc(tr(a.kind === 'question' ? 'ask.inOrca' : 'ask.permInOrca'))}</small></div>`;
 // quiet = 열어 둔 채 다시 읽을 때. 읽던 위치를 지키고, 맨 아래를 보고 있었으면 새 답을 따라간다
 async function loadAgent(id, quiet) {
   const n = ++agentLoad;
@@ -77,24 +79,25 @@ async function loadAgent(id, quiet) {
   if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
   $('#agentSub').textContent = [agentSubBase, r.usage ? `${r.usage.partial ? '~' : ''}${usageText(r.usage)}` : ''].filter(Boolean).join(' · ');
   renderCtxRing($('#agentCtx'), r.usage?.context || 0, r.usage?.model, r.usage?.window, r.usage?.cap, r.source !== 'peer' && r.source !== 'remote' ? r.agent : null);
-  $('#agentStop').hidden = !(r.working && r.canStop); if (!r.working) $('#agentStop').disabled = false;
+  $('#agentStop').hidden = !((r.working || r.asks) && r.canStop); if (!r.working) $('#agentStop').disabled = false;
   syncAgentModel(id, r);
   syncAgentPerm(r);
   drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent, true, r.held); drawWatches($('#agentW'), r.watches);
   if (!quiet) { agentPin = null; agentTop = 0; }
   const atEnd = !quiet || agentLow(), keep = body.scrollTop;
-  if (!quiet || !$('#turns')) { HIST = null; body.innerHTML = '<div id="turns"></div><div id="agentScreen"></div>'; }
+  if (!quiet || !$('#turns')) { HIST = null; body.innerHTML = '<div id="turns"></div><div id="agentAsk"></div><div id="agentScreen"></div>'; }
   if (r.turns) {
     const t = r.turns, old = HIST?.id === id && HIST.key === t.key && t.key ? HIST : null, first = t.items[0]?.at;
     // 그사이 한 쪽보다 많이 늘어 이어지지 않으면 새로 읽은 것부터 다시 그린다
     const joins = old && first != null && (old.items.at(-1)?.at ?? -1) >= first;
-    const next = { id, who, ...t, ...(joins && { items: [...old.items.filter(x => x.at < first), ...t.items], start: Math.min(old.start, t.start), err: old.err }) };
-    const sign = h => h && [h.key, h.start, h.items.length, h.items.at(-1)?.at, h.items.at(-1)?.text.length].join();
+    const next = { id, who, orca: r.source === 'orca' && r.options ? id : null, ...t, ...(joins && { items: [...old.items.filter(x => x.at < first), ...t.items], start: Math.min(old.start, t.start), err: old.err }) };
+    const sign = h => h && [h.orca, h.key, h.start, h.items.length, h.items.at(-1)?.at, h.items.at(-1)?.text.length].join();
     const changed = sign(next) !== sign(HIST); HIST = next;
     if (changed) drawTurns(who);
   } else HIST = null;
   const dots = body.querySelector('.replying'), on = replying(id, r);
   if (on && !dots) $('#turns')?.insertAdjacentHTML('afterend', `<div class="replying" role="status">${esc(tr('agent.replyingBy', { who: who || 'AI' }))}</div>`); else if (!on) dots?.remove();
+  const ask = (r.asks ?? []).map(orcaAskHtml).join(''), abox = body.querySelector('#agentAsk'); if (abox && abox._h !== ask) abox.innerHTML = abox._h = ask;
   if (r.screen != null) {
     const scr = body.querySelector('pre.screen'), low = !scr || scr.scrollHeight - scr.scrollTop - scr.clientHeight < 20, top = scr?.scrollTop;
     $('#agentScreen').innerHTML = `<div class="lbl">${esc(tr('agent.screen'))}${r.turns ? '' : ` · ${esc(who)}`}</div><pre class="screen">${esc(r.screen || tr('common.empty'))}</pre>`;

@@ -33,7 +33,7 @@ else { console.log(JSON.stringify({ ok: false, error: { message: 'nope' } })); p
 `);
 chmodSync(FAKE, 0o755);
 process.env.DUGOUT_ORCA = FAKE;
-const { orcaAgents, agentDetail, sendToAgent, closeAgent, orcaRepos, fullAnswer, firstLine } = await import('../lib/orca.mjs');
+const { orcaAgents, agentDetail, sendToAgent, closeAgent, orcaRepos, fullAnswer } = await import('../lib/orca.mjs'), { firstLine } = await import('../lib/preview.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const calls = () => existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
 // 테스트마다 기록을 비우고 시나리오를 새로 깐다 (앞 테스트가 남긴 것에 기대지 않게)
@@ -299,4 +299,12 @@ test('터미널이 이미 사라졌으면 다른 터미널을 닫지 않는다',
   reset({ terminals: [{ handle: 'term_B', tabId: 'tab2', leafId: 'leaf2', writable: true }] });
   await assert.rejects(closeAgent('t1'), /그 터미널을 찾지 못했습니다/);
   assert.equal(calls().filter(a => a[1] === 'close').length, 0);
+});
+
+test('목록 한 줄: 붙인 그림의 경로 대신 "그림"과 뒤에 쓴 말을, Orca가 띄운 HTML은 제목을 보인다', () => {
+  const img = '[이미지: /Users/a b/.dugout/uploads/20261224-020947-e39164a4.webp]';
+  assert.equal(firstLine(`${img} \n\n이건 뭐야?`), '그림 · 이건 뭐야?');
+  assert.equal(firstLine(`${img} ${img}`), '그림 2장');
+  assert.equal(firstLine('::orca-visual{file="a.html" title="지역별 지연"}\n설명'), '지역별 지연');
+  assert.equal(firstLine('[이미지: 설명만] 그대로'), '[이미지: 설명만] 그대로');
 });

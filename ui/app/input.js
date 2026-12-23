@@ -440,12 +440,12 @@ addEventListener('message', e => {
   const f = [...document.querySelectorAll('.vis iframe, #visDlg iframe')].find(x => x.contentWindow === e.source); if (!f) return;
   if (e.data?.duggleReady) return visTheme(e.source);
   const h = Number(e.data?.duggleHeight); if (!(h > 0) || f.closest('#visDlg')) return;
-  const box = $('#log'), was = f.offsetHeight, low = logLow(), above = f.getBoundingClientRect().top < box.getBoundingClientRect().top, px = Math.min(Math.ceil(h), VIS_MAX);
+  const inLog = !!f.closest('#log'), box = inLog ? $('#log') : $('#agentBody'), was = f.offsetHeight, low = inLog ? logLow() : agentLow(), above = f.getBoundingClientRect().top < box.getBoundingClientRect().top, px = Math.min(Math.ceil(h), VIS_MAX);
   if (px === was) return; f.style.height = `${VIS_H[f.src.split('/').pop()] = px}px`;
-  if (low) followLog(); else if (above) box.scrollTop += px - was;
+  if (low) inLog ? followLog() : followAgent(); else if (above) box.scrollTop += px - was;
 });
 new MutationObserver(() => { for (const f of document.querySelectorAll('.vis iframe, #visDlg iframe')) visTheme(f.contentWindow); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-$('#log').addEventListener('click', e => { const b = e.target.closest('[data-visbig]'); if (!b) return; const name = b.previousElementSibling.textContent; $('#visName').textContent = name; $('#visBody').innerHTML = visFrame(current, b.dataset.visbig, esc(name)).replace(/ style="[^"]*"/, ''); $('#visDlg').showModal(); });
+for (const box of ['#log', '#agentBody']) $(box).addEventListener('click', e => { const b = e.target.closest('[data-visbig]'); if (!b) return; const name = b.previousElementSibling.textContent; $('#visName').textContent = name; $('#visBody').innerHTML = (box === '#log' ? visFrame(current, b.dataset.visbig, esc(name)) : visFrame(currentAgent, b.dataset.visbig, esc(name), orcaVisUrl)).replace(/ style="[^"]*"/, ''); $('#visDlg').showModal(); });
 $('#visClose').onclick = () => $('#visDlg').close();
 $('#visDlg').addEventListener('click', e => { if (e.target === $('#visDlg')) $('#visDlg').close(); });
 $('#visDlg').addEventListener('close', () => { $('#visBody').innerHTML = ''; });

@@ -82,6 +82,7 @@
     "lib/peers.mjs",
     "lib/projects.mjs",
     "lib/prompts.mjs",
+    "lib/preview.mjs",
     "lib/pty-cli.mjs",
     "lib/pty.mjs",
     "lib/ptyd.mjs",

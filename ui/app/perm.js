@@ -57,17 +57,10 @@ $('#roomPerm').onclick = e => {
 };
 
 // ---------- 열린 세션 ----------
-// Orca 채팅은 Orca에 바꿔 달라고 요청한다. 터미널은 대화 중에 권한을 바꾸는 명령이 없어서 기록에서 읽은 것만 보인다
-let agentPerm = null; // { cli, cur, list, orca }
+// 열린 세션의 권한은 보여 주기만 한다. Orca는 자기 앱에서만 바꾸게 하고(lib/orca-chat.mjs), 터미널에는 대화 중에 바꾸는 명령이 없다
+let agentPerm = null; // { cli, cur, list }
 function syncAgentPerm(r) {
-  const o = r.options, can = !!o?.perm && o.perms.length > 0 && !$('#agentIn').disabled && !$('#agentView > footer').hidden, cur = o?.perm ?? r.usage?.perm;
-  agentPerm = cur ? { cli: r.agent, cur, list: can ? o.perms : [cur], orca: can } : null; drawPermBtn($('#agentPerm'), cur);
+  const cur = r.options?.perm ?? r.usage?.perm;
+  agentPerm = cur ? { cli: r.agent, cur, list: [cur] } : null; drawPermBtn($('#agentPerm'), cur);
 }
-$('#agentPerm').onclick = async e => {
-  const btn = e.currentTarget, id = currentAgent; if (!id || !agentPerm || !await askOrcaLink() || currentAgent !== id || !agentPerm) return;
-  openPerm(btn, { ...agentPerm, note: tr(agentPerm.orca ? 'perm.askInOrca' : 'perm.elsewhere'), apply: agentPerm.orca && (async p => {
-    const r = await setAgentOptions(id, { perm: p }); if (r.error) return r.error;
-    if (currentAgent === id) { agentPerm = { ...agentPerm, cur: r.perm ?? p }; drawPermBtn($('#agentPerm'), agentPerm.cur); }
-    return '';
-  }) });
-};
+$('#agentPerm').onclick = e => { if (currentAgent && agentPerm) openPerm(e.currentTarget, { ...agentPerm, note: tr('perm.elsewhere') }); };

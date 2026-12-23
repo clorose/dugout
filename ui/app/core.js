@@ -158,16 +158,19 @@ const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/
 // 답을 화면에 그린다: 표, 링크, 목록(들여쓰기), 인용, 구분선, 제목, 굵게, 코드. 먼저 esc하므로 답에 든 태그는 글자로만 보인다.
 // 링크는 http(s)만 건다. 주소 뒤에 바로 붙은 한글은 주소로 보지 않는다
 // 답에 띄운 그림과 HTML (lib/visuals.mjs). HTML은 틀 안에 가둬서 보여 주고, 높이는 그 안에서 알려 준 대로 맞춘다
+//   Orca 채팅은 vis = { orca: 세션 }. 답에 적힌 `::orca-visual{file=… title=…}` 줄을 Orca에서 읽어 와 보인다 (lib/orca-chat.mjs의 chatVisual)
 //   vis = { id: 방, map: { 답에 적힌 경로: shown의 이름 | { no: 못 띄우는 까닭 } } }    알려 준 높이는 기억해서 다시 그려도 보던 자리가 밀리지 않게 한다
-const VIS_H = {}, VIS_MAX = 1200, visUrl = (id, n) => apiUrl(`/api/rooms/${encodeURIComponent(id)}/shown/${n}`);
-const visFrame = (id, n, title) => `<iframe src="${visUrl(id, n)}" title="${title}" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy"${VIS_H[n] ? ` style="height:${VIS_H[n]}px"` : ''}></iframe>`;
+const VIS_H = {}, VIS_MAX = 1200, visUrl = (id, n) => apiUrl(`/api/rooms/${encodeURIComponent(id)}/shown/${n}`), orcaVisUrl = (id, n) => apiUrl(`/api/sessions/${encodeURIComponent(id)}/visual/${n}`);
+const visFrame = (id, n, title, url = visUrl) => `<iframe src="${url(id, n)}" title="${title}" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy"${VIS_H[n] ? ` style="height:${VIS_H[n]}px"` : ''}></iframe>`;
+const visFig = (id, n, name, url) => `<figure class="vis"><figcaption><span>${name}</span><button type="button" data-visbig="${n}" aria-label="${esc(tr('common.expand'))}" title="${esc(tr('common.expand'))}">${ICON.grow}</button></figcaption>${visFrame(id, n, name, url)}</figure>`;
 function visHtml(vis, title, path) {
   const v = vis.map[path], name = title || path.split('/').pop();
   if (v?.no) return `<div class="visno">${name} · ${esc(tr(`vis.${v.no}`))}</div>`;
-  return v.endsWith('.html') ? `<figure class="vis"><figcaption><span>${name}</span><button type="button" data-visbig="${v}" aria-label="${esc(tr('common.expand'))}" title="${esc(tr('common.expand'))}">${ICON.grow}</button></figcaption>${visFrame(vis.id, v, name)}</figure>`
+  return v.endsWith('.html') ? visFig(vis.id, v, name)
     : `<a class="upimg made" href="${visUrl(vis.id, v)}" target="_blank" rel="noopener"><img src="${visUrl(vis.id, v)}" alt="${name}" loading="lazy"${IMG_SIZE[v] ? ` style="${IMG_SIZE[v]}"` : ''} data-up="${v}"></a>`;
 }
 function md(s, vis) {
+  const orca = vis?.orca; if (orca) vis = null;
   if (vis) vis = { id: vis.id, map: Object.fromEntries(Object.entries(vis.map).map(([k, v]) => [esc(k), v])) };
   s = esc(String(s ?? '').replace(/[\u0000\u0001]/g, ''));
   const pres = [], keep = [], hold = h => `\u0001${keep.push(h) - 1}\u0001`;
@@ -193,6 +196,7 @@ function md(s, vis) {
     if (/^\u0000\d+\u0000$/.test(line.trim())) { flush(); out.push(line.trim()); }
     else if (!line.trim()) flush();
     else if (vis && (m = line.match(/^\s*!\[([^\]\n]*)\]\((?:&lt;)?(.+?)(?:&gt;)?\)\s*$/)) && Object.hasOwn(vis.map, m[2])) { flush(); out.push(visHtml(vis, m[1].trim(), m[2])); }
+    else if ((m = line.match(/^\s*::orca-visual\{(.*\bfile=&quot;([\w-][\w.-]*\.html)&quot;.*)\}\s*$/))) { flush(); const name = m[1].match(/title=&quot;(.*?)&quot;/)?.[1] || m[2]; out.push(orca ? visFig(orca, m[2], name, orcaVisUrl) : `<div class="visno">${name} · ${esc(tr('vis.orca'))}</div>`); }
     else if (line.includes('|') && isRule(lines[n + 1]) && cells(line).length === cells(lines[n + 1]).length) {
       flush();
       const head = cells(line), side = cells(lines[++n]).map(c => c.endsWith(':') ? (c.startsWith(':') ? ' class="c"' : ' class="r"') : ''), rows = [];

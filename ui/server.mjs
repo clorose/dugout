@@ -36,7 +36,7 @@ import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches, watchedRoom
 import { adopt, pastChats, earlier } from '../lib/adopt.mjs';
 import { rotOf } from '../lib/rot.mjs';
 import { roomRing, ringOf, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
-import { orcaLinkOn, setOrcaLink } from '../lib/orca-chat.mjs';
+import { orcaLinkOn, setOrcaLink, chatVisual } from '../lib/orca-chat.mjs';
 import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, setSessionOptions, hideSession, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
@@ -48,7 +48,7 @@ import { projectOrder, moveProject, removeProject, removedProjects, withoutRemov
 import { setTag, setTagName, setTimes, timesOf, loadTags, setOrder } from '../lib/tags.mjs';
 import { setTitle, loadTitles } from '../lib/titles.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
-import { shownPath, shownHeaders, framed } from '../lib/visuals.mjs';
+import { shownPath, shownHeaders, framed, withLocalImages } from '../lib/visuals.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
 import { checkSetup } from '../lib/setup.mjs';
 import { SUPPORTED_LOCALES, clearI18nCache, resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
@@ -351,7 +351,7 @@ async function handle(req, res) {
       // 기다리는 말: take = 꺼내기(고치기, 빼기), now = 지금 보내기, move = 순서, when = 언제 보낼지
       if (req.method === 'POST' && act === 'watch') { const b = await readBody(req); if (b.op === 'remove') removeWatch(id, b.watch); else addWatch(id, b.subject, { title: b.title, once: b.once !== false }); return json(res, 200, queueView(id)); }
       if (req.method === 'POST' && act === 'queue') { const b = await readBody(req); let r = {}; if (b.op === 'now') await sayNow(id, b.item); else if (b.op === 'move') move(id, b.item, b.before); else if (b.op === 'group') setGroup(id, b.item, b.g); else if (b.op === 'when') setWhen(b.when); else if (b.op === 'take') r = { slot: slot(id, b.item), text: take(id, b.item) }; return json(res, 200, { ...r, ...queueView(id) }); }
-      if (req.method === 'POST' && act === 'options') { const { model, effort, perm } = await readBody(req); return json(res, 200, await setSessionOptions(id, { model, effort, perm })); }
+      if (req.method === 'POST' && act === 'options') { const { model, effort } = await readBody(req); return json(res, 200, await setSessionOptions(id, { model, effort })); }
       if (req.method === 'POST' && act === 'title') { const b = await readBody(req), s = (await collectSessions()).find(x => x.id === id); if (!s) return json(res, 404, { error: tt('err.noSession') }); return json(res, 200, { title: setTitle(id, b.title, s) }); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
       if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopHeld(id));
@@ -482,6 +482,14 @@ async function handle(req, res) {
     } catch (e) { return json(res, 400, { error: e.message }); }
     if (text) { postToInbox(dirOf(id), text); ensureRunner(dirOf(id)); }
     return json(res, 201, { id });
+  }
+
+  // Orca 채팅의 답에 띄운 HTML. 우리 채널의 것과 똑같이 가둔다
+  const ov = p.match(/^\/api\/sessions\/([\w-]+)\/visual\/([\w.-]+)$/);
+  if (ov && req.method === 'GET') {
+    const dest = req.headers['sec-fetch-dest'], v = dest && dest !== 'iframe' ? null : await chatVisual(ov[1], ov[2]);
+    if (!v) return json(res, 404, { error: tt('err.noImage') });
+    res.writeHead(200, shownHeaders('x.html')); return res.end(framed(withLocalImages(v.html, v.dir), readFileSync(join(here, 'app.css'), 'utf8')));
   }
 
   // 답에 띄운 그림·HTML (lib/visuals.mjs). HTML은 답 안의 틀에서만 연다
