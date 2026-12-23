@@ -631,7 +631,7 @@
   .acth { margin:6px 8px 4px; font:600 12px/1.4 var(--sans); color:var(--muted); } .dr + .acth { margin:14px -8px 4px; padding:14px 16px 0; border-top:1px solid var(--line-2); }
   /* 한참 멈춘 대화는 한 줄로 줄여 새 답과 내 차례가 먼저 보이게 한다 */
   .dsec.stale .dr:not(.srv) { padding:6px 12px 6px 42px; } .dsec.stale .dr :is(.wh, .l2, .pill-st.waiting) { display:none; } .dsec.stale .dr .tt { font-size:13px; color:var(--tx-2); }
-  .dsec.stale .fc, .dsec.stale .fc .av { width:20px; height:20px; min-width:20px; } .dsec.stale .fc { left:13px; top:6px; } .dsec.stale .fc .av { border-radius:5px; font-size:10px; }
+  .dsec.stale .dr .fc, .dsec.stale .dr .fc .av { width:20px; height:20px; min-width:20px; } .dsec.stale .dr .fc { left:13px; top:6px; } .dsec.stale .dr .fc .av { border-radius:5px; font-size:10px; }
   .dr .l2 { margin-top:2px; font-size:13px; color:var(--tx-2); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
   .dr .l2 b { font-weight:600; color:var(--text); }
   .pill-st { display:inline-flex; align-items:center; height:18px; padding:0 6px; border-radius:5px; font:600 11px/1 var(--sans); white-space:nowrap; }

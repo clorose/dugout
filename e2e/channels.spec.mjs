@@ -130,6 +130,10 @@ test('진행 중: 활동 중(새 답 먼저, 그다음 일하는 중)과 대기 
   await expect(row(page, 'room-old')).toBeVisible();
   await gotoApp(page, app); await nav.click();
   await expect(stale).toHaveAttribute('aria-expanded', 'true');
+  // 허들에서 펼쳐도 로고가 제목을 덮지 않는다
+  await page.locator('#filters [data-f="hq"]').click(); await page.locator('#hqRows [data-hqstale="delta-docs"]').click();
+  const old = page.locator('#hqRows .hqt[data-go="room-old"]'), box = q => old.locator(q).first().evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.right, (r.top + r.bottom) / 2]; });
+  await expect(old).toBeVisible(); const [logo, title] = [await box('.fc .av'), await box('.t')]; expect(logo[1]).toBeLessThanOrEqual(title[0]); expect(Math.abs(logo[2] - title[2])).toBeLessThan(3);
 });
 
 test('목록을 나누는 시간을 설정에서 바꾸면 바로 적용되고 새로 고쳐도 남는다', async ({ page }) => {
