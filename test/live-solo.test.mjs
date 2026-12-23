@@ -47,6 +47,15 @@ async function turn(e) {
     await new Promise(r => setTimeout(r, 400));
     out({ type: 'assistant', message: { model: 'claude-fake-1', content: [{ type: 'text', text: '이상 없습니다.' }] } }); return say('이상 없습니다.');
   }
+  if (p.includes('#뒤에서')) { // 뒤에서 명령을 돌려 놓고 답한 뒤, 끝나면 스스로 깨어 말한다 (2026-12-23에 실제 claude로 확인한 줄)
+    const tasks = l => out({ type: 'system', subtype: 'background_tasks_changed', tasks: l }); tasks([{ task_id: 'b1', task_type: 'local_bash' }]); say('돌려 뒀습니다');
+    setTimeout(async () => {
+      tasks([]); out({ type: 'system', subtype: 'init', session_id: 'S1' }); busy = [];
+      out({ type: 'assistant', message: { model: 'claude-fake-1', content: [{ type: 'tool_use', id: 'w1', name: 'Bash', input: { command: 'cat 결과' } }] } });
+      await new Promise(r => { stop = r; setTimeout(r, 1800); }); out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'w1', content: '' }] } });
+      const got = busy; busy = null; for (const m of got) out({ ...m, isReplay: true }); say('끝났습니다' + got.map(m => ' ' + m.message.content[0].text).join(''));
+    }, 2500); return;
+  }
   if (p.includes('#얌전')) { process.on('SIGTERM', () => { say(''); setTimeout(() => process.exit(0), 100); }); return; }
   if (p.includes('#멈춤')) { await new Promise(r => { stop = r; }); return say(undefined, { subtype: 'error_during_execution', is_error: true }); }
   const tool = (p.match(/도구:(\\w+)/) || [])[1]; let how = '';
@@ -227,4 +236,16 @@ test('1:1 작업: Stop Hook이 답을 돌려보내도 앞의 답이 답으로 �
   await until(() => seen().length === 3 && idleNow(), '두 답');
   assert.deepEqual(seen().map(e => e.why ?? e.text), ['진짜 답', '다시 봐', '이상 없습니다.']);
   assert.ok(seen().every(e => !e.steps), '답이 "한 일"에 접히지 않는다'); assert.notEqual(seen()[0].turn, seen()[2].turn);
+});
+
+test('1:1 작업: 뒤에서 도는 명령이 있으면 켜 두는 시간이 지나도 끄지 않고, 스스로 깨어 일하는 동안 일하는 중으로 보이며 말도 끼워 넣는다', async () => {
+  const { dir, start, idleNow } = room({ idle: 1000 }); postToInbox(dir, '#뒤에서'); start();
+  const said = () => loadHistory(dir).filter(e => e.kind === 'ai').map(e => [e.turn, e.text]);
+  await until(() => said().length === 1 && idleNow() && loadState(dir).tasks === 1, '뒤에서 도는 것'); assert.ok(!isBusy(dir));
+  await until(() => isBusy(dir) && existsSync(join(dir, 'progress.json')), '스스로 깸'); assert.equal(JSON.parse(readFileSync(join(dir, 'progress.json'), 'utf8')).turn, 2);
+  await until(() => JSON.parse(readFileSync(join(dir, 'progress.json'), 'utf8')).steps.length, '한 일');
+  postToInbox(dir, '하나 더'); nowInbox(dir, listInbox(dir)[0].id);
+  await until(() => said().length === 2 && !isBusy(dir), '스스로 한 답');
+  assert.equal(said()[1][0], 2); assert.match(said()[1][1], /끝났습니다.*하나 더/s); assert.equal(loadState(dir).turn, 2); assert.equal(loadState(dir).tasks, 0);
+  await until(() => !lockHolder(dir), '켜 두는 시간이 지나면 꺼진다');
 });

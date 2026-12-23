@@ -367,7 +367,7 @@ const where = me => {
 };
 // ---------- 켜 둔 AI (1:1 작업) ----------
 // 어댑터가 live를 주면 차례마다 새로 띄우지 않고 켜 둔 채 말을 넣는다. 다음 말을 기다리는 동안에도 LIVE_IDLE까지 켜 두고,
-// 모델·노력 수준·권한은 켜 둔 AI에 신호로 바꾼다 (답하는 중이어도 바로). AI가 허락을 물으면 방 기록에 남기고 사용자의 답을 기다린다
+// 뒤에서 도는 것(명령, 하위 에이전트)이 있으면 끝날 때까지 켜 둔다. 모델·노력 수준·권한은 켜 둔 AI에 신호로 바꾼다 (답하는 중이어도 바로). AI가 허락을 물으면 방 기록에 남기고 사용자의 답을 기다린다
 const LIVE_IDLE = Number(process.env.DUGGLE_LIVE_IDLE) || 0; // 웹·Discord가 띄우면 10분 (lib/runner.mjs). 터미널에서 바로 부르면 답하고 끝난다
 // 토론은 한 차례가 길어지면 끊는다. 1:1 작업은 몇 시간짜리 일도 시키므로 끊지 않는다 (멈추는 것은 사용자가). 직접 다른 시간을 준 방은 그대로 따른다
 const LIMIT = (solo && state.timeout === 600 ? 86_400 : state.timeout) * 1000;
@@ -379,7 +379,7 @@ async function liveFor(me) {
   if (live?.member === me && live.s.alive) return live.s;
   await closeLive();
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
-  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onStep: watched });
+  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onStep: watched });
   live = { s, member: me, model: me.model ?? null, perm };
   return s;
 }
@@ -430,6 +430,13 @@ function spoke(me, { text, usage = null }) {
   add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text, took: 0, usage, ...doing.take(text) });
   if (progress) { progress.turn = ++state.turn; saveProgress(); } // 차례가 아직 안 끝났다. 남은 답은 다음 번호로 이어진다
   save();
+}
+// AI가 스스로 깨어 일하는 동안도 시킨 일처럼 보인다: 일하는 중 표시, 진행 상황, 멈추기, 말 끼워 넣기
+function selfTurn(me, on) {
+  if (aborted || (on && progress)) return;
+  if (on) { state.turn++; startProgress(me); state.status = 'running'; state.speaking = me.id; }
+  else { if (progress) state.turn--; takeSteps(); state.status = 'idle'; state.speaking = null; }
+  state.tasks = live?.s.tasks ?? 0; lastActive = Date.now(); save();
 }
 // Stop Hook이 답을 돌려보냈다: 거기까지의 답을 답으로 남기고(마지막 말만 답으로 치면 가려진다), 이유는 접어서 붙인다
 function hooked(me, why) {
@@ -705,6 +712,7 @@ try {
     if (live && live.member !== members[0]) await closeLive(); // 다른 AI로 바뀌었다
     if (solo && hasInbox(dir)) { state.status = 'running'; save(); } // 말을 꺼내기 전에 일하는 중으로 (lib/room.mjs isBusy)
     await syncLive();
+    if (live?.s.self) { await feed(); await sleep(500); continue; } // 스스로 일하는 중. 온 말은 대기열의 규칙대로 넣는다
     const msgs = solo ? nextInbox(dir) : drainInbox(dir);
     held = hasInbox(dir);
     if (!msgs.length) {
@@ -712,7 +720,7 @@ try {
       const task = takeTask(dir);
       if (task?.op === 'doc' && !solo) { await writeDoc(task); continue; }
       // 켜 둔 AI가 있으면 다음 말을 기다린다
-      if (live?.s.alive && Date.now() - lastActive < LIVE_IDLE) { if (state.status !== 'idle') { state.status = 'idle'; save(); } await sleep(500); continue; }
+      if (live?.s.alive && (live.s.tasks || Date.now() - lastActive < LIVE_IDLE)) { const tasks = live.s.tasks || 0; if (tasks) lastActive = Date.now(); if (state.status !== 'idle' || (state.tasks ?? 0) !== tasks) { state.status = 'idle'; state.tasks = tasks; save(); } await sleep(500); continue; }
       break;
     }
     lastActive = Date.now();
@@ -821,7 +829,8 @@ try {
   process.exitCode = 1;
 } finally {
   await closeLive();
-  state.status = 'idle'; state.speaking = null; state.pid = null; save();
+  if (aborted && progress) endRound('aborted'); // 스스로 일하던 중에 멈췄다
+  state.status = 'idle'; state.speaking = null; state.pid = null; state.tasks = 0; save();
   releaseLock(dir);
   if (LIVE_IDLE && !aborted && hasInbox(dir)) ensureRunner(dir); // 켜 둔 AI를 끄는 사이에 온 말
   if (ws() && wsPicked(ws()).length) {
