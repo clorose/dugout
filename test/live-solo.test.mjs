@@ -69,7 +69,11 @@ async function turn(e) {
   const tool = (p.match(/도구:(\\w+)/) || [])[1]; let how = '';
   if (tool) {
     const h = await ask({ subtype: 'hook_callback', callback_id: 'perm', input: { tool_name: tool } });
-    if (h.hookSpecificOutput) how = '훅이 막음'; else how = (await ask({ subtype: 'can_use_tool', tool_name: tool, input: { command: 'x' } })).behavior;
+    if (h.hookSpecificOutput) how = '훅이 막음'; else {
+      const Q = { questions: [{ question: '계절은?', header: '계절', options: [{ label: '봄', description: '따뜻함' }, { label: '여름', description: '' }] }, { question: '과일은?', multiSelect: true, options: [{ label: '사과' }, { label: '배' }] }] };
+      const r = await ask({ subtype: 'can_use_tool', tool_name: tool, input: tool === 'AskUserQuestion' ? Q : tool === 'ExitPlanMode' ? { plan: '## 할 일' } : { command: 'x' } }); how = r.behavior;
+      if (['AskUserQuestion', 'ExitPlanMode'].includes(tool)) how += ' ' + JSON.stringify(r.updatedInput?.answers ?? r.updatedPermissions ?? r.message);
+    }
   }
   out({ type: 'assistant', message: { model: 'claude-fake-1', content: [] } });
   say('답 ' + how); if (p.includes('#스스로')) setTimeout(() => say('끝났습니다'), 50);
@@ -170,6 +174,38 @@ test('방: 허락 요청은 기록과 state에 남고, 답은 그 AI에게만 �
   await until(() => ais().length === 1 && idleNow(), '답'); assert.deepEqual(ais(), ['답 deny']); assert.deepEqual(loadState(dir).asking, []);
   assert.throws(() => answerAsk(dir, a.id, true)); assert.equal((await roomCommand(dir, { name: '허락', args: '' })).text, '기다리는 허락 요청이 없습니다.');
   await releaseIdle(dir);
+});
+
+test('방: 선택지로 물으면 어떤 권한이든 사용자에게 오고, 고른 것이 그대로 간다. 다 고르지 않으면 보내지 않는다', async () => {
+  for (const perm of ['full', 'read']) {
+    const { dir, start, ais, idleNow } = room({ perm }); postToInbox(dir, '도구:AskUserQuestion'); start();
+    const [a] = await until(() => loadState(dir)?.asking?.length && loadState(dir).asking, '물음'); assert.deepEqual([a.kind, a.qs], ['choice', ['계절은?', '과일은?']]);
+    const e = loadHistory(dir).find(x => x.event === 'ask'); assert.deepEqual([e.form, e.qs[0].opts, e.qs[1].multi], ['choice', [{ t: '봄', d: '따뜻함' }, { t: '여름', d: '' }], true]);
+    assert.match(render(e, 'me').map(x => x.content).join(''), /1\. 봄 - 따뜻함/); assert.match((await roomCommand(dir, { name: '허락', args: '' })).text, /고른 답을/);
+    assert.throws(() => answerAsk(dir, a.id, true, { '계절은?': '봄' }), /질문마다/); assert.throws(() => answerAsk(dir, a.id, false, { '계절은?': '봄', '과일은?': '배' }));
+    answerAsk(dir, a.id, true, { '계절은?': '봄', '과일은?': '사과, 배', '없는 질문': 'x' }); await until(() => ais().length === 1 && idleNow(), '답');
+    assert.deepEqual(ais(), ['답 allow {"계절은?":"봄","과일은?":"사과, 배"}']); assert.deepEqual(loadHistory(dir).find(x => x.event === 'answer').picks, [['계절은?', '봄'], ['과일은?', '사과, 배']]);
+    await releaseIdle(dir);
+  }
+});
+test('방: 선택지 대신 말로 답하면 그 말이 답이 되고, 대기열에 남지 않는다', async () => {
+  const { dir, start, ais, idleNow } = room({ perm: 'full' }); postToInbox(dir, '도구:AskUserQuestion'); start(); await until(() => loadState(dir)?.asking?.length, '물음');
+  postToInbox(dir, '둘 다 싫어'); await until(() => ais().length === 1 && idleNow(), '답'); assert.match(ais()[0], /^답 deny .*둘 다 싫어/); assert.deepEqual([listInbox(dir), loadState(dir).asking], [[], []]);
+  assert.deepEqual(loadHistory(dir).filter(e => e.kind === 'user').map(e => e.text), ['도구:AskUserQuestion', '둘 다 싫어']); await releaseIdle(dir);
+});
+test('방: 도구를 써도 되는지 묻는 동안 온 말은 답으로 치지 않는다', async () => {
+  const { dir, start, ais, idleNow } = room({ perm: 'ask' }); postToInbox(dir, '도구:Bash'); start(); await until(() => loadState(dir)?.asking?.length, '요청');
+  postToInbox(dir, '다음 일'); await new Promise(r => setTimeout(r, 1300)); assert.deepEqual([loadState(dir).asking.length, listInbox(dir).length], [1, 1]);
+  await roomCommand(dir, { name: '허락', args: '' }); await until(() => ais().length === 2 && idleNow(), '답'); assert.equal(ais()[0], '답 allow'); await releaseIdle(dir);
+});
+test('방: 계획 먼저로 바꾸면 계획을 보여 주고, 승인하면 바꾸기 전 권한으로 시작한다. 읽기만에서는 계획을 내밀지 못한다', async () => {
+  const { dir, start, ais, idleNow } = room({ perm: 'full' }); postControl(dir, 'perm', 'claude', null, { perm: 'plan' }); postToInbox(dir, '도구:ExitPlanMode'); start();
+  const [a] = await until(() => loadState(dir)?.asking?.length && loadState(dir).asking, '계획'); assert.deepEqual([a.kind, a.what, loadState(dir).members[0].perm], ['plan', '## 할 일', 'plan']);
+  await roomCommand(dir, { name: '허락', args: '' }); await until(() => ais().length === 1 && idleNow(), '답');
+  assert.deepEqual(ais(), ['답 allow [{"type":"setMode","mode":"bypassPermissions","destination":"session"}]']); assert.deepEqual([loadState(dir).members[0].perm, loadState(dir).members[0].permWas], ['full', undefined]);
+  postToInbox(dir, '도구:ExitPlanMode 또'); await until(() => loadState(dir)?.asking?.length, '둘째 계획'); await roomCommand(dir, { name: '거절', args: '' }); await until(() => ais().length === 2 && idleNow(), '둘째 답');
+  assert.match(ais()[1], /^답 deny .*승인하지 않았습니다/); assert.equal(loadState(dir).members[0].perm, 'full'); await releaseIdle(dir);
+  const r = room({ perm: 'read' }); postToInbox(r.dir, '도구:ExitPlanMode'); r.start(); await until(() => r.ais().length === 1 && r.idleNow(), '답'); assert.deepEqual(r.ais(), ['답 훅이 막음']); await releaseIdle(r.dir);
 });
 
 test('방: 답하는 동안의 말과 일은 progress.json에 보이고, 끝나거나 중단하면 기록으로 옮긴다. Discord에는 올리지 않는다', async () => {

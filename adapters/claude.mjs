@@ -38,7 +38,7 @@ export default {
   },
   // 세션을 갈라서 이어 갈 수 있다 (토론 세션을 1:1 작업 방으로 넘길 때 원래 방의 세션은 그대로 둔다)
   canFork: true,
-  perms: ['read', 'ask', 'edit', 'auto', 'full'], // 1:1 작업에서 고를 수 있는 권한 (lib/perm.mjs). 승인 요청은 켜 둘 때(live)만 된다
+  perms: ['read', 'plan', 'ask', 'edit', 'auto', 'full'], // 1:1 작업에서 고를 수 있는 권한 (lib/perm.mjs). 승인 요청은 켜 둘 때(live)만 된다
   // 1:1 작업에서 켜 둔 채 쓴다 (lib/claude-live.mjs). { cwd, sessionId, fork, model, perm, sandbox, onAsk }
   slash: true, // /compact 같은 명령을 글 그대로 보내면 실행한다
   push: true, // 일하는 중에 말을 넣을 수 있다 (지금 보내기, 작업 중간에)

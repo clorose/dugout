@@ -31,7 +31,7 @@ import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { say, sayNow, take, move, setGroup, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
 import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom } from '../lib/watch.mjs';
-import { adopt, pastChats } from '../lib/adopt.mjs';
+import { adopt, pastChats, earlier } from '../lib/adopt.mjs';
 import { rotOf } from '../lib/rot.mjs';
 import { roomRing, ringOf, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
 import { orcaLinkOn, setOrcaLink } from '../lib/orca-chat.mjs';
@@ -465,7 +465,7 @@ async function handle(req, res) {
     return json(res, 201, { id });
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|watch)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|watch|before)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
@@ -507,6 +507,8 @@ async function handle(req, res) {
       ensureRunner(dirOf(id));
       return json(res, 200, { ok: true });
     }
+    // 다른 곳에서 옮겨 온 채널의 앞 대화 (lib/adopt.mjs)
+    if (req.method === 'GET' && action === 'before') { const at = url.searchParams.get('at'); return json(res, 200, await earlier(id, at == null ? null : Number(at)).catch(() => null) ?? { items: [], start: 0 }); }
     // 1:1 채널만 다른 대화의 답을 받는다 (토론에 넣으면 토론이 새로 시작된다)
     if (req.method === 'POST' && action === 'watch') { try { const b = await readBody(req); if (b.op === 'remove') removeWatch(id, b.watch); else if (loadState(dir)?.mode !== 'solo') return json(res, 400, { error: tt('err.badRequest') }); else addWatch(id, b.subject, { title: b.title, once: b.once !== false }); return json(res, 200, { watches: watchesOf(id) }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && action === 'queue') { try { const b = await readBody(req); let r = {}; if (b.op === 'move') moveInbox(dir, b.item, b.before); else if (b.op === 'take') r.text = takeInbox(dir, b.item); else if (b.op === 'group') groupInbox(dir, b.item, b.g); else if (b.op === 'now') nowInbox(dir, b.item); else if (b.op === 'when') setWhen(b.when); return json(res, 200, { ...r, queue: listInbox(dir), when: whenOf() }); } catch (e) { return json(res, 400, { error: e.message }); } }
@@ -547,7 +549,7 @@ async function handle(req, res) {
     // AI가 도구를 써도 되는지 물은 것에 답한다
     if (req.method === 'POST' && action === 'answer') {
       const b = await readBody(req);
-      try { answerAsk(dir, b.ask, b.allow); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); }
+      try { answerAsk(dir, b.ask, b.allow, b.answers); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); }
     }
     if (req.method === 'POST' && action === 'role') {
       const b = await readBody(req), st = loadState(dir);

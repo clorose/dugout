@@ -119,6 +119,11 @@
   .att .ah { font-weight:800; font-size:14px; margin-bottom:4px; }
   .att.pick { border-color:var(--accent); }
   .att.ask { border-color:var(--line-2); } .att.ask.open { border-color:var(--amber); background:var(--amber-bg); }
+  .att.form .qq { margin-top:10px; } .att.form .qq > b { display:block; font-weight:600; } .att.form .qq > small { color:var(--muted); font-size:12px; } .att.form:not(.open) .qq { margin:2px 0; font-size:13px; color:var(--tx-2); } .att.form:not(.open) .qq > b { display:inline; margin-right:8px; } .att.form:not(.open) .qq > span { color:var(--text); }
+  #log .early { margin:14px 0; text-align:center; font-size:12px; color:var(--muted); }
+  .att.form .op { max-width:680px; display:flex; align-items:flex-start; gap:10px; width:100%; margin-top:6px; padding:9px 12px; text-align:left; border:1px solid var(--line-2); border-radius:8px; background:var(--raise); } .att.form .op:hover { border-color:var(--muted); } .att.form .op[aria-checked=true] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+  .att.form .op i { flex:none; width:16px; height:16px; margin-top:2px; border:1.5px solid var(--muted); border-radius:50%; } .att.form .op[role=checkbox] i { border-radius:4px; } .att.form .op[aria-checked=true] i { border-color:var(--accent); background:radial-gradient(var(--accent) 45%, transparent 50%); } .att.form .op[role=checkbox][aria-checked=true] i { background:var(--accent); }
+  .att.form .op span { min-width:0; overflow-wrap:anywhere; } .att.form .op b { font-weight:600; font-size:14px; } .att.form .op small { display:block; margin-top:1px; color:var(--muted); font-size:12.5px; } .att.form .oth { display:block; margin-top:8px; color:var(--muted); font-size:12.5px; } .att.form .plan { max-height:50vh; overflow:auto; }
   .att.ask:not(.open) .ah { font-size:13px; font-weight:600; color:var(--tx-2); }
   .att.ask > pre { max-height:200px; overflow:auto; } .att.ask .aa { display:flex; gap:8px; margin-top:10px; } .att.ask .err { margin-top:8px; color:var(--red); font-size:13px; }
   .att pre { margin:6px 0 0; font:12.5px/1.56 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; }

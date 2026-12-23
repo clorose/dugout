@@ -411,8 +411,9 @@ function watched(s) { doing.put(s); if (s.done) stepAt = Date.now(); if (progres
 //   held = 앞 묶음을 보내고 뒤 묶음이 남았다. 앞 묶음을 다 끝낼 때까지 뒤 묶음은 넣지 않는다
 let stepAt = 0, held = false, feeding = false;
 async function feed() {
-  const s = live?.s; if (feeding || !s?.push || !s.sessionId || state.asking?.length) return;
+  const s = live?.s, a = state.asking?.[0]; if (feeding || !s || (!a && !(s.push && s.sessionId))) return;
   const l = listInbox(dir); if (!l.length) return;
+  if (a) return byWords(a, l);
   const now = l.find(x => x.now), out = now ? [now] : nextOut(l);
   if (!now && (held || whenOf() !== 'gap' || out[0].text.startsWith('/') || stepAt <= Math.min(...out.map(x => x.at)))) return;
   feeding = true;
@@ -420,6 +421,13 @@ async function feed() {
   try { if (got.length) { await s.push(got.map(fmtInbox).join('\n\n')); for (const x of got) add({ kind: 'user', text: x.text.trim() }); if (!now) held = hasInbox(dir); } }
   catch { backInbox(dir, got); } // 그사이 차례가 끝났다. 다음 차례에 보낸다
   finally { feeding = false; }
+}
+// 선택지나 계획을 내밀고 기다리는 동안 온 말은 그 답이다. 도구를 써도 되는지 묻는 것은 말로 답하지 않는다
+function byWords(a, l) {
+  if (!a.kind || l[0].text.trim().startsWith('/')) return;
+  const got = nextOut(l).filter(x => { try { takeInbox(dir, x.id); return true; } catch { return false; } }); if (!got.length) return;
+  noAsk(a.id); for (const x of got) add({ kind: 'user', text: x.text.trim() });
+  live?.s.answer(a.id, false, { text: got.map(x => x.text.trim()).join('\n\n') }); save();
 }
 const fmtInbox = x => fmtEntry({ kind: 'user', text: x.text.trim() });
 function startProgress(me) { doing.clear(); progress = { turn: state.turn, who: me.id, at: Date.now() }; saveProgress(); }
@@ -452,7 +460,16 @@ const cut = (t, n) => t.length > n ? `${t.slice(0, n)}\n${tt('ask.cut', { n: t.l
 const askWhat = ({ diff, ...i } = {}) => cut(short(String(i.command ?? i.file_path ?? i.notebook_path ?? i.url ?? i.query ?? i.pattern ?? i.path ?? (Object.keys(i).length ? JSON.stringify(i) : ''))), 4000);
 const marked = (t, m) => String(t ?? '').replace(/\n$/, '').split('\n').map(l => m + l).join('\n');
 const askDiff = (i = {}) => cut(i.diff ? i.diff : i.new_string != null ? `${marked(i.old_string, '-')}\n${marked(i.new_string, '+')}` : i.content != null ? marked(i.content, '+') : i.new_source != null ? marked(i.new_source, '+') : '', 20000);
+// 선택지로 묻는 것 → [{ q, multi, opts: [{ t, d }] }]
+const choices = i => (Array.isArray(i?.questions) ? i.questions : []).map(q => ({ q: String(q.question ?? ''), multi: !!q.multiSelect, opts: (q.options ?? []).map(o => ({ t: String(o.label ?? ''), d: String(o.description ?? '') })) }));
 function asked(me, q) {
+  const kind = { AskUserQuestion: 'choice', ExitPlanMode: 'plan' }[q.tool];
+  if (kind) {
+    const qs = kind === 'choice' ? choices(q.input) : null, tool = tt(`ask.${kind}`), what = qs ? qs.map(x => [x.q, ...x.opts.map((o, i) => `${i + 1}. ${o.t}${o.d ? ` - ${o.d}` : ''}`)].join('\n')).join('\n\n') : cut(String(q.input?.plan ?? ''), 20000);
+    (state.asking ??= []).push({ id: q.id, who: me.id, tool, what, kind, ...(qs && { qs: qs.map(x => x.q) }) });
+    add({ kind: 'system', event: 'ask', who: me.id, ask: q.id, tool, what, form: kind, ...(qs && { qs }), ping: true, text: tt(`sys.${kind}`, { name: me.label }) });
+    return save();
+  }
   const what = askWhat(q.input), diff = askDiff(q.input), tool = TOOL_WORD[q.tool] ? tt(TOOL_WORD[q.tool]) : q.tool;
   (state.asking ??= []).push({ id: q.id, who: me.id, tool, what });
   add({ kind: 'system', event: 'ask', who: me.id, ask: q.id, tool, what, ...(diff && { patch: diff }), ping: true, text: tt('sys.ask', { name: me.label, tool }) });
@@ -461,9 +478,14 @@ function asked(me, q) {
 function noAsk(id) { if (state.asking?.some(x => x.id === id)) { state.asking = state.asking.filter(x => x.id !== id); save(); } }
 function answered(ev) {
   const a = state.asking?.find(x => x.id === ev.ask); if (!a) return;
+  const me = ev.member, picks = a.kind === 'choice' && ev.allow ? a.qs.map(q => [q, String(ev.answers?.[q] ?? '').trim()]) : null;
+  if (picks && (!picks.length || picks.some(p => !p[1]))) return; // 고르지 않은 질문이 있다
+  const from = me.perm, to = a.kind === 'plan' && ev.allow && from === 'plan' ? permOf(me.adapter, me.permWas) : null; // 계획을 승인하면 바꾸기 전 권한으로 시작한다
   noAsk(a.id);
-  if (!live?.s.answer(ev.ask, ev.allow)) return;
-  add({ kind: 'system', event: 'answer', who: ev.member.id, ask: ev.ask, allow: ev.allow, text: tt(ev.allow ? 'sys.askAllowed' : 'sys.askDenied', { tool: a.tool }) });
+  if (!live?.s.answer(ev.ask, ev.allow, { ...(picks && { answers: Object.fromEntries(picks) }), ...(to && { perm: to }) })) return;
+  if (to) { me.perm = live.perm = to; delete me.permWas; }
+  add({ kind: 'system', event: 'answer', who: me.id, ask: ev.ask, allow: ev.allow, ...(picks && { picks }), text: picks ? tt('sys.picked', { list: picks.map(p => p.join(' → ')).join(' / ') }) : tt(a.kind === 'plan' ? ev.allow ? 'sys.planOk' : 'sys.planNo' : ev.allow ? 'sys.askAllowed' : 'sys.askDenied', { tool: a.tool }) });
+  if (to) add({ kind: 'system', event: 'perm', who: me.id, text: tt('sys.permChanged', { name: me.label, from: tt(`perm.${from}`), to: tt(`perm.${to}`) }) });
   save();
 }
 
@@ -487,7 +509,7 @@ async function speak(me, others, again = null) {
         finally { clearInterval(tick); lastActive = Date.now(); }
       }
       // fork = 토론 방에서 넘겨받은 세션. 첫 차례에 갈라서 원래 방의 세션은 그대로 둔다
-      const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: LIMIT, write: solo ? me.perm !== 'read' : !!ws() && !me.isolated, ...(solo && me.perm && { perm: me.perm }), fork: me.fork, ...where(me) });
+      const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: LIMIT, write: solo ? !['read', 'plan'].includes(me.perm) : !!ws() && !me.isolated, ...(solo && me.perm && { perm: me.perm }), fork: me.fork, ...where(me) });
       delete me.fork;
       return res;
     } catch (e) {

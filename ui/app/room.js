@@ -107,10 +107,29 @@ $('#changelogDlg').addEventListener('click', e => { if (e.target === $('#changel
 const openPatch = new Set(); // 펼쳐 둔 '바뀐 내용 보기' (새 글이 와서 다시 그려도 그대로 펼친다)
 for (const box of ['#log', '#agentBody']) $(box).addEventListener('toggle', e => { const k = e.target.dataset?.patch; if (k) openPatch[e.target.open ? 'add' : 'delete'](k); }, true);
 const patchHtml = p => `<pre>${p.split('\n').map(l => `<span class="${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}">${esc(l) || ' '}</span>`).join('')}</pre>`;
+// 선택지로 물은 것 (Claude의 AskUserQuestion). 고르는 중에 다시 그려도 고른 것이 남게 따로 둔다: 물음 id → 질문마다 고른 번호들
+const PICKS = {};
+const picksOf = e => PICKS[e.ask] ??= e.qs.map(() => []);
+const choiceHtml = (e, open, history) => {
+  if (!open) { const a = history.find(x => x.event === 'answer' && x.ask === e.ask)?.picks; return e.qs.map((q, i) => `<div class="qq"><b>${esc(q.q)}</b>${a?.[i] ? `<span>${esc(a[i][1])}</span>` : ''}</div>`).join(''); }
+  const p = picksOf(e);
+  return `<div class="ah">${esc(e.text)}</div>${e.qs.map((q, i) => `<div class="qq" role="${q.multi ? 'group' : 'radiogroup'}" aria-label="${esc(q.q)}"><b>${esc(q.q)}</b>${q.multi ? `<small>${esc(tr('ask.multi'))}</small>` : ''}${q.opts.map((o, n) => `<button type="button" class="op" role="${q.multi ? 'checkbox' : 'radio'}" aria-checked="${p[i].includes(n)}" data-op="${i}.${n}"><i aria-hidden="true"></i><span><b>${esc(o.t)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span></button>`).join('')}</div>`).join('')}
+    <div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1"${p.every(x => x.length) ? '' : ' disabled'}>${esc(tr('act.answer'))}</button></div><small class="oth">${esc(tr('ask.other'))}</small>`;
+};
+const planHtml = (e, open) => open ? `<div class="ah">${esc(e.text)}</div><div class="text plan">${md(e.what)}</div><div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.planGo'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.planNo'))}</button></div><small class="oth">${esc(tr('ask.planOther'))}</small>`
+  : `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(e.tool)}</summary><div class="text plan">${md(e.what)}</div></details>`;
+$('#log').addEventListener('click', e => {
+  const b = e.target.closest('[data-op]'); if (!b || b.disabled) return;
+  const box = b.closest('.att'), ev = lastView.history.find(x => x.event === 'ask' && x.ask === box.dataset.form), [i, n] = b.dataset.op.split('.').map(Number), p = picksOf(ev);
+  p[i] = !ev.qs[i].multi ? [n] : p[i].includes(n) ? p[i].filter(x => x !== n) : [...p[i], n].sort((x, y) => x - y);
+  for (const o of box.querySelectorAll(`[data-op^="${i}."]`)) o.setAttribute('aria-checked', p[i].includes(Number(o.dataset.op.split('.')[1])));
+  box.querySelector('[data-ask]').disabled = !p.every(x => x.length);
+});
 $('#log').addEventListener('click', async e => {
   const b = e.target.closest('button[data-ask]'); if (!b || b.disabled) return;
+  const ev = lastView.history.find(x => x.event === 'ask' && x.ask === b.dataset.ask), answers = ev?.form === 'choice' ? Object.fromEntries(ev.qs.map((q, i) => [q.q, picksOf(ev)[i].map(n => q.opts[n].t).join(', ')])) : undefined;
   const box = b.closest('.att'); box.querySelectorAll('button').forEach(x => { x.disabled = true; });
-  const r = await post('answer', { ask: b.dataset.ask, allow: !!b.dataset.allow }).catch(() => ({ error: tr('common.netError') }));
+  const r = await post('answer', { ask: b.dataset.ask, allow: !!b.dataset.allow, answers }).catch(() => ({ error: tr('common.netError') }));
   if (!r.error) return;
   box.querySelectorAll('button').forEach(x => { x.disabled = false; });
   box.querySelector('.err')?.remove(); box.insertAdjacentHTML('beforeend', `<div class="err" role="alert">${esc(r.error)}</div>`);
@@ -143,7 +162,9 @@ function renderRoom(view) {
     } else if (e.event === 'ask') {
       // AI가 도구를 써도 되는지 묻는다. 기다리는 동안만 버튼이 있다
       const open = state.asking?.some(a => a.id === e.ask);
+      if (e.form) { (open ? asks : html).push(`<div class="att ask form${open ? ' open' : ''}" data-form="${esc(e.ask)}">${e.form === 'plan' ? planHtml(e, open) : choiceHtml(e, open, history)}</div>`); continue; }
       (open ? asks : html).push(`<div class="att ask${open ? ' open' : ''}"><div class="ah">${esc(open ? e.text : e.tool)}</div>${e.what ? `<pre>${esc(e.what)}</pre>` : ''}${!e.patch ? '' : open ? `<div class="pt">${patchHtml(e.patch)}</div>` : `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>`}${open ? `<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.allow'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.deny'))}</button></div>` : ''}</div>`);
+    } else if (e.event === 'answer' && e.picks) { // 고른 답은 물음 옆에 있다
     } else if (e.event === 'hook') {
       html.push(hookHtml(e.why, `h${e.ts}`, openPatch.has(`h${e.ts}`)));
     } else {
@@ -188,12 +209,27 @@ function roomRing({ state, history, ring }) {
   const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), last = ring || ['claude', 'codex'].includes(cli) ? null : history.findLast(e => e.usage?.input)?.usage, u = ring ?? last;
   renderCtxRing($('#roomCtx'), u?.input || 0, u?.model, u?.window, u?.cap, cli);
 }
+// 다른 곳에서 옮겨 온 채널의 앞 대화: 맨 위로 올리면 원래 기록에서 이어 읽는다 (lib/adopt.mjs earlier). 채널 id → { items, start(0이면 끝), busy, err }
+const EARLY = {};
+const withEarly = v => { const e = v.state?.from && EARLY[current]; return e?.items.length ? { ...v, history: [...e.items, ...v.history] } : v; };
+const earlyHtml = v => { const e = EARLY[current]; return !v.state?.from || e?.start === 0 ? '' : `<div class="tnote early">${e?.err ? `<button type="button" class="btn ghost sm" data-early>${esc(tr('agent.loadFailed'))}</button>` : esc(tr('agent.loadingOlder'))}</div>`; };
+async function loadEarly(force) {
+  const id = current, log = $('#log'), e = EARLY[id] ??= { items: [], start: null }; if (!lastView?.state?.from || e.start === 0 || e.busy || (e.err && !force) || (log.scrollTop > 600 && !force)) return;
+  e.busy = true; const r = await api(`/api/rooms/${encodeURIComponent(id)}/before${e.start == null ? '' : `?at=${e.start}`}`).then(x => x.json()).catch(() => null);
+  e.busy = false; e.err = !r?.items; if (r?.items) { e.items = [...r.items, ...e.items]; e.start = r.start; }
+  if (current !== id || !lastView) return;
+  const gap = log.scrollHeight - log.scrollTop; drawLog(lastView); log.scrollTop = log.scrollHeight - gap; // 보던 줄은 그대로 있는다
+  if (!e.err && log.scrollTop < 200) loadEarly();
+}
+$('#log').addEventListener('scroll', () => loadEarly(), { passive: true });
+$('#log').addEventListener('click', e => { if (e.target.closest('[data-early]')) loadEarly(true); });
+function drawLog(view) { $('#log').innerHTML = earlyHtml(view) + renderRoom(withEarly(view)); placeLive(); }
 function applyView(view) {
   const { state, history, running } = view;
   curState = state; lastView = view;
   applyTitle(view);
   $('#typing').textContent = !running ? ''
-    : state.asking?.length ? tr('room.askingYou', { name: labelOf(state.asking[0].who) })
+    : state.asking?.length ? tr(state.asking[0].kind ? 'room.waitingYou' : 'room.askingYou', { name: labelOf(state.asking[0].who) })
     : state.task && state.speaking ? tr('room.writingDocBy', { name: labelOf(state.speaking) })
     : state.speaking ? tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
   $('#stop').hidden = !running;
@@ -201,11 +237,10 @@ function applyView(view) {
   syncSend();
   drawRoomQueue(view); drawWatches($('#roomW'), view.watches);
   const log = $('#log');
-  log.innerHTML = renderRoom(view);
   if (PROG?.gone) PROG = null;
-  placeLive();
+  drawLog(view);
   if (autoscroll) log.scrollTop = log.scrollHeight;
-  syncEnd(log, $('#logEnd'));
+  syncEnd(log, $('#logEnd')); loadEarly();
   const u = sumUsage(history);
   $('#roomTok').hidden = !(u.input || u.output);
   if (u.input || u.output) { $('#roomTok').textContent = tr('tok.label', { n: tok(u.input + u.output) }); $('#roomTok').title = tr('tok.roomTitleUsage', { usage: usageText(u) }); }

@@ -73,6 +73,7 @@ export function render(e, owner) {
   }
   // 도구를 써도 되는지 묻는다: 주인을 불러 답하게 한다
   if (e.event === 'ask') {
+    if (e.form) return split(`<@${owner}> ${e.form === 'plan' ? '📋' : '❓'} **${e.text}**\n${e.what}\n${tt(e.form === 'plan' ? 'fmt.planHint' : 'fmt.pickAskHint')}`).map((content, i) => ({ content, ping: i === 0 }));
     const code = (t, lang = '') => t ? `\n\`\`\`${lang}\n${t.replace(/```/g, "'''")}\n\`\`\`` : '';
     return split(`<@${owner}> 🔐 **${e.text}**${code(e.what)}${code(e.patch?.length > 1200 ? `${e.patch.slice(0, 1200)}\n${tt('ask.cut', { n: e.patch.length - 1200 })}` : e.patch, 'diff')}\n${tt('fmt.askHint')}`).map((content, i) => ({ content, ping: i === 0 }));
   }

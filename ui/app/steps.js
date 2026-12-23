@@ -1,7 +1,7 @@
 // ---------- 진행 상황 (1:1 작업) ----------
 // 답하는 동안: 서버가 보내는 progress(lib/steps.mjs)를 대화 맨 아래에 보여 준다. 0.2초마다 올 수 있어서 바뀐 줄만 고친다 (골라 둔 글자나 펼친 칸이 풀리지 않게)
 // 답한 뒤: 기록의 steps를 답 위에 접어 둔다
-const STEP_WORD = ['run', 'read', 'search', 'edit', 'web', 'agent', 'plan'];
+const STEP_WORD = ['run', 'read', 'search', 'edit', 'web', 'agent', 'plan', 'ask'];
 const stepWord = t => STEP_WORD.includes(t) ? tr(`step.${t}`) : t;
 const stepLine = s => `<div class="st${s.failed ? ' bad' : ''}"><span class="k">${esc(stepWord(s.tool))}</span><code>${esc(s.what ?? '')}</code>${s.failed ? `<span class="x">${esc(tr('step.failed'))}</span>` : ''}</div>`;
 const RUN = 6; // 한 일이 이보다 길게 이어지면 앞의 것은 접는다
@@ -56,7 +56,7 @@ function tickLive() {
   if (!liveEl) return;
   const wait = !!lastView?.state.asking?.length;
   liveEl.classList.toggle('wait', wait);
-  liveEl.querySelector('.now span').textContent = `${wait ? tr('step.waiting') : tr('room.working')} · ${clockText(Date.now() - PROG.at)}`;
+  liveEl.querySelector('.now span').textContent = `${wait ? tr(lastView.state.asking[0].kind ? 'step.waitingYou' : 'step.waiting') : tr('room.working')} · ${clockText(Date.now() - PROG.at)}`;
 }
 // 뒤에서 도는 명령: AI가 답을 마친 뒤에도 도는 것. 1:1 채널은 무엇을 얼마나 돌리는지, 열린 세션은 도는지만 안다 (Claude)
 const bgHtml = l => l.map(t => `<div class="bgt"><i></i><span class="k">${esc(tr('bg.running'))}</span>${t.what ? `<span class="bw" title="${esc(t.what)}">${esc(t.what)}</span>` : ''}${t.at ? `<small>${esc(clockText(Date.now() - t.at))}</small>` : ''}</div>`).join('');

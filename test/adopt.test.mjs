@@ -12,7 +12,7 @@ delete process.env.DUGOUT_ORCA_RUNTIME;
 writeFileSync(ORCA, `#!${process.execPath}\nconst sc = JSON.parse(require('fs').readFileSync(${JSON.stringify(SC)})), a = process.argv.slice(2); console.log(JSON.stringify({ ok: true, result: a[1] === 'list' ? { agents: sc.agents } : { entries: sc.entries } }));`, { mode: 0o755 });
 const orca = (agents = [], entries = []) => writeFileSync(SC, JSON.stringify({ agents, entries })); orca();
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
-const { adopt, pastChats, toHistory, PAGE } = await import('../lib/adopt.mjs');
+const { adopt, earlier, pastChats, toHistory, PAGE } = await import('../lib/adopt.mjs');
 const { loadState, loadHistory, saveState, createRoom, appendHistory, postToInbox, markOwn } = await import('../lib/room.mjs');
 const { loadTags, setTag } = await import('../lib/tags.mjs');
 
@@ -82,7 +82,8 @@ test('새 대화로 넘기기: 채널은 최근 말만 옮겨 새 세션으로 �
   for (let i = 1; i <= 205; i++) { appendHistory(old, log, { ts: i, kind: 'user', text: `물음 ${i}` }); appendHistory(old, log, { ts: i, kind: 'ai', id: 'claude', label: 'Claude', turn: i, text: `답 ${i}`, usage: { input: 9 } }); }
   const was = readFileSync(join(old, 'history.jsonl'), 'utf8'), r = await adopt({ room: 'old-room' }), n = room(r.id), me = n.st.members[0];
   assert.deepEqual([r.remembers, n.st.title, n.st.cwd, me.model, me.perm, me.sessionId, n.st.turn], [false, '긴 대화', cwd, 'opus', 'acceptEdits', null, 205]);
-  assert.deepEqual(n.st.from, { chat: 'old-room', fresh: true, file: join(old, 'history.jsonl') });
+  assert.deepEqual(n.st.from, { chat: 'old-room', fresh: true, file: join(old, 'history.jsonl'), start: 10 });
+  const e = await earlier(r.id); assert.deepEqual([e.items.length, e.items[0].text, e.items.at(-1).text, e.start, e.items.some(x => x.usage)], [10, '물음 1', '답 5', 0, false]);
   assert.deepEqual([n.log.length, n.log[0].text, n.log.some(e => e.usage), n.log.at(-1).event], [401, '물음 6', false, 'adopted']);
   assert.deepEqual([loadTags().tags['old-room'], loadTags().tags[r.id]], ['gray', 'red']); assert.equal(readFileSync(join(old, 'history.jsonl'), 'utf8'), was); assert.equal(loadState(old).members[0].sessionId, 's-old');
 });
@@ -96,4 +97,13 @@ test('넘길 수 없는 것: 토론, 없는 채널, 폴더 밖, 답을 기다리
 test('열린 세션도 새 대화로 넘기면 원래 세션을 가르지 않는다', async () => {
   const cwd = dir('game'); orca([{ orcaSessionId: 'o-2', kind: 'chat', agent: 'claude', state: 'done', worktreeId: `r::${cwd}`, repo: 'game', hostId: 'local', title: '밸런스', lastAssistantMessage: '네', updatedAt: 1, providerSessionId: null }], [{ kind: 'message', role: 'user', text: '밸런스 봐줘' }, { kind: 'message', role: 'assistant', text: '네' }]);
   const { st } = room((await adopt({ id: 'o-2', fresh: true })).id); assert.deepEqual([st.members[0].sessionId, st.from.fresh], [null, true]);
+});
+
+test('옮겨 적은 400개보다 앞의 대화는 원래 기록에서 100개씩 이어 읽는다. 자리를 안 적어 둔 예전 채널도 찾아 읽고, 겹치거나 빠지지 않는다', async () => {
+  const cwd = dir('long'), list = []; for (let i = 0; i < 330; i++) list.push(u(`물음 ${i}`, i * 2), a(`답 ${i}`, i * 2 + 1)); const f = claude(cwd, 'long-1', list);
+  const { id } = await adopt({ key: 'claude:long-1' }), { st, log } = room(id), d = join(ROOT, id); assert.equal(log[0].text, '물음 130'); assert.ok(st.from.start > 0);
+  const all = async () => { const got = []; let r = await earlier(id), n = 1; for (got.unshift(...r.items); r.start > 0; n++) { r = await earlier(id, r.start); got.unshift(...r.items); } return [got.map(e => e.text), n]; };
+  const want = Array.from({ length: 130 }, (_, i) => [`물음 ${i}`, `답 ${i}`]).flat(); assert.deepEqual(await all(), [want, 3]);
+  saveState(d, { ...loadState(d), from: { chat: 'claude:long-1' } }); assert.deepEqual(await all(), [want, 3]);
+  rmSync(f); assert.equal(await earlier(id), null); assert.equal(await earlier('r-queue'), null);
 });

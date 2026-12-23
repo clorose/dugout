@@ -10,7 +10,7 @@ module.exports = function live(args, turn, note = () => {}) {
   const claude = e => {
     if (e.type === 'user') return queue(async () => {
       out({ ...e, isReplay: true });
-      const ask = async (tool_name, input) => (await asking(request_id => ({ type: 'control_request', request_id, request: { subtype: 'can_use_tool', tool_name, input } }))).behavior === 'allow';
+      const ask = async (tool_name, input) => { const r = await asking(request_id => ({ type: 'control_request', request_id, request: { subtype: 'can_use_tool', tool_name, input } })); note({ answered: r }); return r.behavior === 'allow'; };
       const result = await turn({ prompt: e.message.content[0].text, ask });
       out({ type: 'result', subtype: 'success', result, session_id: 'fake-claude-session', usage: { input_tokens: 1200, output_tokens: 80 } });
     });

@@ -286,3 +286,41 @@ test('Rot 지수: 링을 누르면 까닭이 함께 나오고, 새 대화로 넘
   const c = app.aiCalls().findLast(x => x.prompt?.includes('포트가 몇 번이었지')); expect(c.prompt).toContain('포트는 4321로 하자'); expect(c.args?.includes(sid) ?? false).toBe(false);
   } finally { expect((await app.stop()).left).toEqual([]); }
 });
+
+test('선택지로 묻기: 고르는 동안 다시 그려도 고른 것이 남고, 고른 답과 말로 쓴 답이 AI에게 간다', async ({ page }) => {
+  const ask = { tool: 'AskUserQuestion', input: { questions: [{ question: '어느 DB로 할까요?', header: 'DB', options: [{ label: 'SQLite', description: '<b>파일</b> 하나' }, { label: 'PostgreSQL', description: '서버가 필요' }] }, { question: '무엇을 넣을까요?', multiSelect: true, options: [{ label: '검색' }, { label: '백업' }, { label: '통계' }] }] } };
+  app.rules([{ tool: 'claude', match: 'DB를 정하자', ask, reply: '그렇게 하겠습니다.', denied: '말씀대로 하겠습니다.' }]);
+  const id = await newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title: 'DB 고르기', seats: [{ cli: 'claude' }] }), answered = () => app.calls('claude').filter(c => c.request?.answered).map(c => c.request.answered);
+  await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, 'DB 고르기');
+  const say = async t => { await page.locator('#input').fill(t); await page.locator('#send').click(); }, form = page.locator('#log .att.form.open'), op = t => form.locator('.op', { hasText: t }), go = form.locator('[data-ask]');
+  await say('DB를 정하자'); await expect(form).toContainText('어느 DB로 할까요?'); await expect(op('SQLite')).toContainText('<b>파일</b> 하나'); await expect(go).toBeDisabled();
+  await expect(page.locator(`#dashList .dr[data-id="${id}"] .pill-st`)).toHaveText('답 기다림', { timeout: 8000 });
+  await op('SQLite').click(); await op('PostgreSQL').click(); await expect(op('SQLite')).toHaveAttribute('aria-checked', 'false'); await expect(go).toBeDisabled();
+  await op('통계').click(); await op('검색').click(); await op('백업').click(); await op('백업').click();
+  await page.evaluate(() => applyView(lastView)); await expect(op('PostgreSQL')).toHaveAttribute('aria-checked', 'true'); await expect(op('백업')).toHaveAttribute('aria-checked', 'false');
+  await go.click(); await expect(form).toHaveCount(0); await expect(page.locator('#log .m:not(.me)').last()).toContainText('그렇게 하겠습니다.');
+  expect(answered().at(-1).updatedInput.answers).toEqual({ '어느 DB로 할까요?': 'PostgreSQL', '무엇을 넣을까요?': '검색, 통계' });
+  await expect(page.locator('#log .att.form .qq')).toHaveText(['어느 DB로 할까요?PostgreSQL', '무엇을 넣을까요?검색, 통계']);
+  await say('다시 DB를 정하자'); await expect(form).toBeVisible(); await say('MySQL로 해'); await expect(page.locator('#log .m:not(.me)').last()).toContainText('말씀대로 하겠습니다.'); expect(answered().at(-1).message).toContain('MySQL로 해');
+});
+test('계획 먼저: 계획을 읽고 승인하면 바꾸기 전 권한으로 돌아간다', async ({ page }) => {
+  app.rules([{ tool: 'claude', match: '로그인 고쳐줘', ask: { tool: 'ExitPlanMode', input: { plan: '## 할 일\n1. 토큰 확인\n2. 테스트' } }, reply: '시작했습니다.' }]);
+  await newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title: '계획 시험', seats: [{ cli: 'claude' }] });
+  await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '계획 시험');
+  const perm = page.locator('#roomPerm'); await perm.click(); await page.locator('.mp [data-perm="plan"]').click(); await expect(perm).toHaveAttribute('aria-label', '권한: 계획 먼저');
+  await page.locator('#input').fill('로그인 고쳐줘'); await page.locator('#send').click();
+  const form = page.locator('#log .att.form.open'); await expect(form.locator('.plan li')).toHaveText(['토큰 확인', '테스트']);
+  await form.locator('[data-allow]').click(); await expect(page.locator('#log .m:not(.me)').last()).toContainText('시작했습니다.'); await expect(perm).toHaveAttribute('aria-label', '권한: 편집 허용');
+});
+
+test('옮겨 온 채널: 맨 위로 올리면 앞 대화가 이어 붙고 보던 줄은 움직이지 않는다', async ({ page }) => {
+  const cwd = app.proj('beta-api'), talk = (a, b) => Array.from({ length: b - a }, (_, i) => [{ kind: 'user', ts: ago(9e6 - (a + i) * 1000), text: `물음 ${a + i}번` }, { kind: 'ai', id: 'claude', label: 'Claude', turn: a + i + 1, ts: ago(9e6 - (a + i) * 1000 - 500), text: `답 ${a + i}번` }]).flat();
+  const old = app.seedRoom('room-before', { title: '옮기기 전', cwd, seen: Date.now(), history: talk(0, 80) });
+  app.seedRoom('room-after', { title: '옮겨 온 대화', cwd, seen: Date.now(), history: talk(70, 80), state: { from: { chat: 'room-before', file: join(old, 'history.jsonl'), start: 140 } } });
+  await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '옮겨 온 대화');
+  const log = page.locator('#log'); await expect(log).toContainText('답 79번'); await expect(log).not.toContainText('답 0번'); await expect.poll(() => log.evaluate(e => e.scrollHeight - e.scrollTop - e.clientHeight)).toBeLessThan(5);
+  const line = log.locator('.m.me', { hasText: /물음 70번$/ });
+  await log.evaluate(e => { e.scrollTop = 300; }); await expect(log).toContainText('물음 20번'); await page.waitForTimeout(200); const y = (await line.boundingBox()).y; expect(y).toBeGreaterThan(-600); expect(y).toBeLessThan(900);
+  await log.evaluate(e => { e.scrollTop = 0; }); await expect(log.locator('.m.me').first()).toContainText('물음 0번'); await expect(log.locator('.early')).toHaveCount(0); expect(await log.locator('.m.me').count()).toBe(80);
+  await page.evaluate(() => applyView(lastView)); expect(await log.locator('.m.me').count()).toBe(80); // 새로 그려도 남는다
+});
