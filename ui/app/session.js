@@ -1,6 +1,11 @@
 // ---------- 열린 세션: 대화 전체 + 답장 ----------
 // 목록에는 첫 줄만 오고, 대화는 열 때 받는다
-const DRAFTS = {}; // 대화(열린 세션·채널)마다 쓰던 글. 다른 대화를 열면 그 대화의 것으로 바뀐다
+// 대화(열린 세션·채널)마다 쓰던 글. 다른 대화를 열면 그 대화의 것으로 바뀐다. 새로고침하거나 창을 닫아도 남게 이 기기의 브라우저에 적어 둔다
+const DRAFTS = (() => {
+  const KEY = 'dugout:drafts'; let o = {}; try { o = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(o).filter(([, v]) => v).slice(-50)))); } catch {} return true; };
+  return new Proxy(o, { set: (t, k, v) => { t[k] = v; return save(); }, deleteProperty: (t, k) => { delete t[k]; return save(); } });
+})();
 // 말을 보낸 뒤 { id, down: 맨 아래를 따라간다 | 보던 곳에 있는다 } (설정 → 화면). 직접 스크롤하면 풀린다
 //   보낸 직후에는 입력칸 위에 '보냄' 줄이 생겨 대화 칸이 줄어든다. 위치만 재면 맨 아래에 있던 것을 놓친다
 let agentPin = null;

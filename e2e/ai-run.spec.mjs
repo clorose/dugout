@@ -129,6 +129,9 @@ test('쓰던 글은 채널마다 따로 남는다: 다른 채널을 열면 그 �
   await openRoomRow(page, '쓰던 채널'); await input.fill('여기에만 보낼 말');
   await openRoomRow(page, '옆 채널'); await expect(input).toHaveValue(''); await expect(page.locator('#send')).toBeDisabled();
   await openRoomRow(page, '쓰던 채널'); await expect(input).toHaveValue('여기에만 보낼 말'); await expect(page.locator('#send')).toBeEnabled();
+  await page.reload(); await openProject(page, 'beta-api'); await openRoomRow(page, '옆 채널'); await expect(input).toHaveValue('');
+  await openRoomRow(page, '쓰던 채널'); await expect(input).toHaveValue('여기에만 보낼 말'); // 새로고침해도 남는다
+  await input.fill(''); await page.reload(); await openProject(page, 'beta-api'); await openRoomRow(page, '쓰던 채널'); await expect(page.locator('#log')).toBeVisible(); await expect(input).toHaveValue('');
 });
 
 test('중단: 일하는 AI를 멈추면 답이 기록되지 않고 다시 보낼 수 있다', async ({ page }) => {
