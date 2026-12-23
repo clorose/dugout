@@ -125,7 +125,7 @@ ${lang === 'compact' ? (state.chair ? COMPACT_RULES.split('\n- 단,')[0] : COMPA
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
   const wt = state.worktree, read = me.perm === 'read';
-  return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt?.branch, repo: wt?.repo });
+  return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo });
 }
 
 // 압축 모드: 토론 본문은 사람이 아니라 다른 AI가 읽으므로 문장 대신 메모로 쓰게 해서 출력 토큰을 줄인다

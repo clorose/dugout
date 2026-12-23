@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dgl-adopt-'))), ROOT = join(tmp, 'root'), CL = join(tmp, 'claude'), CX = join(tmp, 'codex'), ORCA = join(tmp, 'orca'), SC = join(tmp, 'sc.json');
 process.env.HOME = tmp; process.env.DUGGLE_LANG = 'ko';
@@ -91,7 +92,7 @@ test('넘길 수 없는 것: 토론, 없는 채널, 폴더 밖, 답을 기다리
   const cwd = dir('shop'), mk = (id, o) => { const d = join(ROOT, id), st = createRoom(d, { title: id, mode: 'solo', with: 'claude', cwd, ...o }); return [d, st]; };
   mk('r-debate', { mode: 'debate', with: 'claude,codex' }); for (const id of ['r-debate', 'none', '../code', '..', '']) await assert.rejects(adopt({ room: id }), /기록 파일이 없/, id);
   const [q] = mk('r-queue'); postToInbox(q, '기다리는 말'); await assert.rejects(adopt({ room: 'r-queue' }), /답하는 중/);
-  const [w, st] = mk('r-tree'); saveState(w, { ...st, worktree: { repo: cwd, path: cwd } }); await assert.rejects(adopt({ room: 'r-tree' }), /머지하지 않은/);
+  
   assert.equal(loadTags().tags['r-queue'], undefined);
 });
 test('열린 세션도 새 대화로 넘기면 원래 세션을 가르지 않는다', async () => {
@@ -106,4 +107,18 @@ test('옮겨 적은 400개보다 앞의 대화는 원래 기록에서 100개씩 
   const want = Array.from({ length: 130 }, (_, i) => [`물음 ${i}`, `답 ${i}`]).flat(); assert.deepEqual(await all(), [want, 3]);
   saveState(d, { ...loadState(d), from: { chat: 'claude:long-1' } }); assert.deepEqual(await all(), [want, 3]);
   rmSync(f); assert.equal(await earlier(id), null); assert.equal(await earlier('r-queue'), null);
+});
+
+test('git 저장소에서 하던 대화: duggle 워크트리로 옮기고, 머지해도 채널이 이어지고, 새 대화로 넘기면 워크트리도 따라간다', async () => {
+  Object.assign(process.env, { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' });
+  const cwd = dir('gitshop'), git = (...x) => execFileSync('git', ['-C', cwd, ...x], { encoding: 'utf8' }).trim(); git('init', '-q', '-b', 'main'); writeFileSync(join(cwd, 'a.txt'), '1\n'); git('add', '-A'); git('commit', '-qm', 'i'); writeFileSync(join(cwd, 'b.txt'), '하던 것\n');
+  claude(cwd, 'tree-1', [u('고쳐', 1), a('고쳤습니다', 2)]);
+  const { id } = await adopt({ key: 'claude:tree-1' }), { st, log } = room(id), wt = st.worktree, { roomCommand } = await import('../lib/engine.mjs'), { roomInfo } = await import('../lib/dashboard.mjs');
+  assert.deepEqual([st.cwd, wt.path, wt.from, wt.repo, st.members[0].sessionId, st.members[0].fork], [join(ROOT, '.worktrees', id), st.cwd, cwd, cwd, 'tree-1', true]);
+  assert.equal(readFileSync(join(st.cwd, 'b.txt'), 'utf8'), '하던 것\n'); assert.match(log.at(-1).text, /\.worktrees\/.*변경 1개도/);
+  assert.deepEqual([roomInfo(id).projectName, roomInfo(id).status], ['gitshop', 'waiting']);
+  const r = await roomCommand(join(ROOT, id), { name: '머지', args: '' }); assert.deepEqual([r.done, r.closed], [true, undefined]); assert.equal(git('show', '--name-only', '--format=', 'HEAD'), 'b.txt');
+  assert.deepEqual([roomInfo(id).closed, roomInfo(id).status, existsSync(st.cwd)], [false, 'waiting', true]);
+  writeFileSync(join(st.cwd, 'c.txt'), 'x'); const n = (await adopt({ room: id })).id, now = room(n).st;
+  assert.deepEqual([now.cwd, now.worktree.path, roomInfo(n).files, roomInfo(id).closed], [st.cwd, st.cwd, 1, true]);
 });

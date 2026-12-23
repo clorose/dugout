@@ -32,5 +32,5 @@ async function openCtx(btn, path, move) {
     if (!b.isConnected) return; b.disabled = false; b.textContent = tr('rot.move'); el.querySelector('.cu-rot .err-text').textContent = err; placePick();
   });
 }
-$('#roomCtx').onclick = e => openCtx(e.currentTarget, `/api/rooms/${encodeURIComponent(current)}/context`, curState?.worktree && !curState.worktree.done ? null : { room: current });
+$('#roomCtx').onclick = e => openCtx(e.currentTarget, `/api/rooms/${encodeURIComponent(current)}/context`, { room: current });
 $('#agentCtx').onclick = e => openCtx(e.currentTarget, `/api/sessions/${encodeURIComponent(currentAgent)}/context`, canAdopt(DASHDATA?.sessions?.find(x => x.id === currentAgent)) ? { id: currentAgent, fresh: true } : null);
