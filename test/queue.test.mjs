@@ -10,7 +10,8 @@ import { join } from 'node:path';
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-q-')); process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const { say, sayNow, take, queueOf, deliver, move, setWhen, setGroup, regroup, passing } = await import('../lib/queue.mjs');
-const { postToInbox, listInbox, takeInbox, moveInbox, drainInbox, nextInbox, groupInbox, nowInbox } = await import('../lib/room.mjs');
+const { slotOf, placed } = await import('../lib/queue-order.mjs');
+const { postToInbox, listInbox, slotInbox, takeInbox, moveInbox, drainInbox, nextInbox, groupInbox, nowInbox } = await import('../lib/room.mjs');
 // 세션 하나와 보낸 기록을 흉내 낸다. 테스트마다 다른 세션 id를 써서 서로의 대기열·보낸 기억에 기대지 않는다
 const fake = (id, o = {}) => { const s = { id, source: 'orca', kind: 'chat', canReply: true, status: 'working', state: 'working', ...o }, sent = []; return { s, sent, d: { sessions: async () => [s], send: async (i, t, x) => { sent.push(x?.now ? `!${t}` : t); }, step: async () => s.step ?? null }, set: state => { s.state = state; s.status = state === 'working' ? 'working' : 'idle'; } }; };
 const view = id => queueOf(id).map(x => `${x.g}${x.text}`);
@@ -312,4 +313,17 @@ test('채널 대기열: 번호가 같은 말만 한꺼번에 꺼내고, 다음 �
   assert.deepEqual(nextInbox(dir), ['가', '다']); assert.deepEqual(nextInbox(dir), ['/compact']); assert.deepEqual(nextInbox(dir), ['라']);
   nowInbox(dir, ids()['나']); postToInbox(dir, '마'); assert.deepEqual(nextInbox(dir), ['나'], '지금 보내기를 누른 것이 먼저다');
   assert.deepEqual(listInbox(dir).map(x => [x.text, x.g]), [['마', 1]]); assert.throws(() => groupInbox(dir, '없는 것', 2), /이미/);
+});
+
+// [EP/BV] 사용자 요구 2026-12-23: 꺼내서 고친 말은 원래 번호와 자리로 돌아간다
+test('고치려고 꺼낸 말: 원래 번호와 자리로 돌아가고, 그사이 떠난 말이 있어도 앞뒤가 바뀌지 않는다', () => {
+  const l = [['가', 1], ['나', 1], ['다', 2], ['라', 3]].map(([id, g]) => ({ id, g })), see = r => r.map(x => `${x.id}${x.g}${x.end ? '!' : ''}`).join(' ');
+  const back = (id, gone = []) => see(placed(l.filter(x => x.id !== id && !gone.includes(x.id)), { id }, slotOf(l, id)));
+  assert.equal(back('가'), '가1 나1 다2 라3'); assert.equal(back('나'), '가1 나1 다2 라3'); assert.equal(back('다'), '가1 나1 다2 라3'); assert.equal(back('라'), '가1 나1 다2 라3');
+  assert.equal(back('다', ['가', '나']), '다1! 라2', '앞 묶음이 떠났으면 그 일이 끝난 뒤에'); assert.equal(back('라', ['가', '나', '다']), '라1!'); assert.equal(back('나', ['가']), '나1 다2 라3');
+  assert.equal(see(placed(l, { id: '마' })), '가1 나1 마1 다2 라3', '새 말은 1번'); assert.equal(see(placed(l, { id: '마' }, { mates: 'x', next: 3 })), '가1 나1 마1 다2 라3');
+  const dir = join(tmp, 'root', 'room4'); mkdirSync(dir, { recursive: true }); for (const t of ['가', '나', '다']) postToInbox(dir, t);
+  const id = t => listInbox(dir).find(x => x.text === t).id; groupInbox(dir, id('나'), 2); groupInbox(dir, id('다'), 3);
+  const slot = slotInbox(dir, id('나')); assert.equal(takeInbox(dir, id('나')), '나'); postToInbox(dir, '나 고침', JSON.parse(JSON.stringify(slot)));
+  assert.deepEqual(listInbox(dir).map(x => [x.text, x.g]), [['가', 1], ['나 고침', 2], ['다', 3]]);
 });

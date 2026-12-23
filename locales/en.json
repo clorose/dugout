@@ -1442,7 +1442,6 @@
   "step.more": "{n} earlier steps",
   "step.cut": "{n} earlier steps not kept",
   "step.did": "Steps: {n}",
-  "step.said": "Interim messages",
   "step.waiting": "Waiting for permission",
   "set.orcaTitle": "Control Orca chats from duggle",
   "orca.what": "duggle reads the Orca connection info stored on this computer and asks the running Orca to change models or permissions and to stop replies. It is not sent anywhere else or saved separately.",

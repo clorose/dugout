@@ -6,6 +6,8 @@ const DRAFTS = (() => {
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(o).filter(([, v]) => v).slice(-50)))); } catch {} return true; };
   return new Proxy(o, { set: (t, k, v) => { t[k] = v; return save(); }, deleteProperty: (t, k) => { delete t[k]; return save(); } });
 })();
+// 대기열에서 꺼내 고치는 말의 원래 번호와 자리 (서버의 lib/queue-order.mjs slotOf). 다시 보낼 때 같이 넘긴다. 다 지우면 잊는다
+const slotKey = id => `slot:${id}`;
 // 말을 보낸 뒤 { id, down: 맨 아래를 따라간다 | 보던 곳에 있는다 } (설정 → 화면). 직접 스크롤하면 풀린다
 //   보낸 직후에는 입력칸 위에 '보냄' 줄이 생겨 대화 칸이 줄어든다. 위치만 재면 맨 아래에 있던 것을 놓친다
 let agentPin = null;
@@ -210,7 +212,8 @@ const qIcon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/>
 function drawQueue(box, mine = [], term = [], when = null, sent = [], push = true) {
   if (box.dragging) return;
   // 말마다 번호가 있다. 같은 번호는 한꺼번에, 다음 번호는 앞 묶음을 다 끝낸 뒤에 (lib/queue-order.mjs)
-  const top = Math.max(0, ...mine.map(x => x.g ?? 1)), num = x => when ? `<select class="qn" data-qg aria-label="${esc(tr('queue.orderAria'))}" title="${esc(tr('queue.orderTitle'))}">${Array.from({ length: top + 1 }, (_, i) => `<option value="${i + 1}" ${i + 1 === (x.g ?? 1) ? 'selected' : ''}>${esc(tr('queue.groupN', { n: i + 1 }))}</option>`).join('')}</select>` : '';
+  // 맨 뒤의 새 번호는 같은 번호를 쓰는 말이 더 있을 때만 보여 준다. 혼자 쓰는 번호면 비는 번호가 당겨져서 골라도 그대로다
+  const gs = mine.map(x => x.g ?? 1), top = Math.max(0, ...gs), most = x => gs.filter(g => g === (x.g ?? 1)).length > 1 ? top + 1 : top, num = x => when ? `<select class="qn" data-qg aria-label="${esc(tr('queue.orderAria'))}" title="${esc(tr('queue.orderTitle'))}">${Array.from({ length: most(x) }, (_, i) => `<option value="${i + 1}" ${i + 1 === (x.g ?? 1) ? 'selected' : ''}>${esc(tr('queue.groupN', { n: i + 1 }))}</option>`).join('')}</select>` : '';
   const row = x => `<div class="qi ${when && x.g > 1 && mine[mine.indexOf(x) - 1]?.g !== x.g ? 'gs' : ''}" data-q="${esc(x.id)}">${mine.length > 1 ? `<button type="button" class="qb qg" aria-label="${esc(tr('queue.dragAria'))}" title="${esc(tr('queue.dragTitle'))}">${qIcon('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01')}</button>` : ''}${num(x)}<span class="qt">${x.err ? `<span class="qe">${esc(tr('queue.failed'))}${esc(x.err)}</span>` : ''}${esc(x.text)}</span>${when && push ? `<button type="button" class="btn ghost sm" data-qop="now">${esc(x.err ? tr('queue.retry') : tr('queue.sendNow'))}</button>` : ''}<button type="button" class="qb" data-qop="edit" aria-label="${esc(tr('act.edit'))}" title="${esc(tr('act.edit'))}">${qIcon('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z')}</button><button type="button" class="qb" data-qop="drop" aria-label="${esc(tr('act.remove'))}" title="${esc(tr('act.remove'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`;
   const how = when && push && mine.length ? `<span class="seg" role="group" aria-label="${esc(tr('queue.whenAria'))}">${WHENS().map(([k, t, tip]) => `<button type="button" class="${k === when ? 'on' : ''}" aria-pressed="${k === when}" title="${tip}" data-qwhen="${k}">${t}</button>`).join('')}</span>` : '', n = mine.length + term.length + sent.length;
   const html = !n ? '' : `<div class="qh"><span>${esc(tr('queue.count', { n }))}</span>${how}</div>${sent.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>${esc(tr('queue.sentSoon'))}</small></div>`).join('')}${term.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>${esc(tr('queue.fromTerm'))}</small></div>`).join('')}${mine.map(row).join('')}`;
@@ -222,9 +225,9 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
     const id = openId(), edit = body.op === 'edit'; if (!id) return;
     for (const b of box.querySelectorAll('button')) b.disabled = true;
     const r = await api(`/api/${room ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/queue`, { json: { ...body, op: edit || body.op === 'drop' ? 'take' : body.op } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
-    if (id !== openId()) { if (edit && r.text) DRAFTS[id] = [r.text, DRAFTS[id]].filter(Boolean).join('\n'); return; }
+    if (id !== openId()) { if (edit && r.text) { DRAFTS[id] = [r.text, DRAFTS[id]].filter(Boolean).join('\n'); DRAFTS[slotKey(id)] = r.slot; } return; }
     box.drawn = null;
-    if (edit && r.text) { ta.value = [r.text, ta.value].filter(x => x.trim()).join('\n'); ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(r.text.length, r.text.length); }
+    if (edit && r.text) { ta.value = [r.text, ta.value].filter(x => x.trim()).join('\n'); ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(r.text.length, r.text.length); DRAFTS[slotKey(id)] = r.slot; }
     if (r.error) { if (room) $('#log').insertAdjacentHTML('beforeend', sys(r.error)); else { $('#agentErr').textContent = r.error; } }
     if (room) { if (r.queue) Object.assign(lastView, { queue: r.queue, when: lastView.when && r.when }); drawRoomQueue(lastView); } else { if (r.queue) drawQueue(box, r.queue, [], r.when); await loadAgent(id, true); }
   };
@@ -271,17 +274,17 @@ document.addEventListener('click', e => { if (!e.composedPath().some(n => n.clas
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.wwrap .pop')) { e.preventDefault(); e.stopPropagation(); closeAgentMenu(true); } }, true);
 $('#agentW').addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) watchAct({ op: 'remove', watch: x.closest('[data-w]').dataset.w }); });
 const syncAgent = () => { const ta = $('#agentIn'); $('#agentSend').disabled = ta.disabled || !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; };
-$('#agentIn').oninput = () => { DRAFTS[currentAgent] = $('#agentIn').value; syncAgent(); };
+$('#agentIn').oninput = () => { DRAFTS[currentAgent] = $('#agentIn').value; if (!$('#agentIn').value.trim()) delete DRAFTS[slotKey(currentAgent)]; syncAgent(); };
 $('#agentIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#agentSend').click(); } };
 $('#agentSend').onclick = async () => {
   const id = currentAgent, ta = $('#agentIn'), b = $('#agentSend'), raw = ta.value.trim(), q = QUOTES.agent; if (!id || !raw) return;
   const text = q ? `${quoteText(q, true)}${raw}` : raw;
   ta.disabled = true; b.disabled = true; b.textContent = tr('common.sending'); $('#agentErr').textContent = '';
-  const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/message`, { json: { text } })).json().catch(() => ({ error: tr('common.netError') }));
+  const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/message`, { json: { text, slot: DRAFTS[slotKey(id)] } })).json().catch(() => ({ error: tr('common.netError') }));
   b.textContent = tr('common.send'); ta.disabled = false;
   if (r.error) { $('#agentErr').textContent = r.error; syncAgent(); return; }
   if (currentAgent === id) { agentPin = { id, down: sendDown() }; if (agentPin.down) $('#agentBody').scrollTop = $('#agentBody').scrollHeight; }
-  delete DRAFTS[id]; ta.value = ''; setQuote(false, ''); syncAgent(); refresh(); // 답하면 일하는 중으로 간다
+  delete DRAFTS[id]; delete DRAFTS[slotKey(id)]; ta.value = ''; setQuote(false, ''); syncAgent(); refresh(); // 답하면 일하는 중으로 간다
   if (!r.queued) { REPLYING[id] = Date.now(); if (currentAgent === id) loadAgent(id, true); }
   $('#agentErr').textContent = ''; $('#agentHint').textContent = r.queued ? '' : tr('agent.sent');
   if (currentAgent === id) drawQueue($('#agentQ'), r.queue, [], r.when);

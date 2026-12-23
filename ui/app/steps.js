@@ -1,6 +1,6 @@
 // ---------- 진행 상황 (1:1 작업) ----------
 // 답하는 동안: 서버가 보내는 progress(lib/steps.mjs)를 대화 맨 아래에 보여 준다. 0.2초마다 올 수 있어서 바뀐 줄만 고친다 (골라 둔 글자나 펼친 칸이 풀리지 않게)
-// 답한 뒤: 기록의 steps를 답 위에 접어 둔다
+// 답한 뒤: 기록의 steps를 답 위에 둔다
 const STEP_WORD = ['run', 'read', 'search', 'edit', 'web', 'agent', 'plan', 'ask'];
 const stepWord = t => STEP_WORD.includes(t) ? tr(`step.${t}`) : t;
 const stepLine = s => `<div class="st${s.failed ? ' bad' : ''}"><span class="k">${esc(stepWord(s.tool))}</span><code>${esc(s.what ?? '')}</code>${s.failed ? `<span class="x">${esc(tr('step.failed'))}</span>` : ''}</div>`;
@@ -20,12 +20,19 @@ function stepBlocks(steps, fold = false, key = '') {
   flush();
   return out;
 }
-// 답 위에 접어 두는 "작업 과정" (펼친 것은 openPatch가 기억한다)
+// 답 위의 작업 과정: 한 일과 생각은 접고, 사이에 한 말은 그대로 보인다 (펼친 것은 openPatch가 기억한다)
 function stepsFold(e) {
-  if (!e.steps?.length) return '';
-  const k = `s${e.ts}`, n = e.steps.filter(s => s.tool).length + (e.stepsCut ?? 0), h = e.steps.filter(s => s.think != null).length;
-  const word = [n && tr('step.did', { n }), h && tr('agent.thinkCount', { n: h })].filter(Boolean).join(' · ') || tr('step.said');
-  return `<details class="did" data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary>${esc(word)}</summary><div class="steps">${e.stepsCut ? `<div class="st"><span class="k">${esc(tr('step.cut', { n: e.stepsCut }))}</span></div>` : ''}${stepBlocks(e.steps, false, k).map(b => b[1]).join('')}</div></details>`;
+  const out = []; let run = [], cut = e.stepsCut ?? 0;
+  const flush = i => {
+    if (!run.length && !cut) return;
+    const k = `s${e.ts}${out.length ? `-${i}` : ''}`, n = run.filter(s => s.tool).length + cut, h = run.filter(s => s.think != null).length;
+    const word = [n && tr('step.did', { n }), h && tr('agent.thinkCount', { n: h })].filter(Boolean).join(' · ');
+    out.push(`<details class="did" data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary>${esc(word)}</summary><div class="steps">${cut ? `<div class="st"><span class="k">${esc(tr('step.cut', { n: cut }))}</span></div>` : ''}${stepBlocks(run, false, k).map(b => b[1]).join('')}</div></details>`);
+    run = []; cut = 0;
+  };
+  (e.steps ?? []).forEach((s, i) => { if (s.text == null) return run.push(s); flush(i); out.push(`<div class="steps said"><div class="text">${md(s.text)}</div></div>`); });
+  flush('end');
+  return out.join('');
 }
 
 let PROG = null, liveEl = null, liveKey = '';

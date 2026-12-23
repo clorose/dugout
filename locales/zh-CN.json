@@ -1442,7 +1442,6 @@
   "step.more": "之前的 {n} 步",
   "step.cut": "前面 {n} 步未保留",
   "step.did": "共 {n} 步",
-  "step.said": "中途的话",
   "step.waiting": "正在等待许可",
   "set.orcaTitle": "从 duggle 控制 Orca 聊天",
   "orca.what": "duggle 会读取本机保存的 Orca 连接信息，请求正在运行的 Orca 更改模型、权限或停止回复。不会发送到其他地方，也不会另行保存。",

@@ -94,8 +94,24 @@ test('채널 대기열: 열린 세션처럼 번호를 바꾸고 언제 보낼지
   await page.locator('#roomQ [data-qwhen="end"]').click(); await expect(page.locator('#roomQ [data-qwhen="end"]')).toHaveAttribute('aria-pressed', 'true');
   await q('나중').locator('[data-qg]').selectOption('2');
   await expect(page.locator('#roomQ .qi').last()).toContainText('나중 일'); await expect(q('나중').locator('[data-qg]')).toHaveValue('2');
+  // 혼자 쓰는 번호에는 골라도 그대로인 새 번호가 없다. 꺼내서 고쳐도 번호와 자리가 그대로다
+  await expect(q('나중').locator('[data-qg] option')).toHaveText(['1번', '2번']);
+  await say('셋째 일'); await q('셋째').locator('[data-qg]').selectOption('3'); await expect(page.locator('#roomQ .qi').last()).toContainText('셋째 일');
+  await q('나중').locator('[data-qop="edit"]').click(); await expect(page.locator('#input')).toHaveValue('나중 일'); await say('나중 일');
+  await expect(page.locator('#roomQ .qi .qt')).toHaveText(['먼저 할 일', '나중 일', '셋째 일']); await expect(q('나중').locator('[data-qg]')).toHaveValue('2');
+  await q('셋째').locator('[data-qop="drop"]').click(); await expect(page.locator('#roomQ .qi')).toHaveCount(2);
   app.release('hold-group');
   await expect.poll(() => app.history(id).filter(e => ['user', 'ai'].includes(e.kind)).map(e => e.text)).toEqual(['큰일', '큰일 답', '먼저 할 일', '먼저 답', '나중 일', '나중 답']);
+});
+
+test('일하는 중에 한 말은 접지 않고 순서대로 보이고, 새 말을 읽기 전까지 한 일은 그 말 위에 남는다', async ({ page }) => {
+  const steps = [{ think: '살펴보자' }, { tool: 'run', what: 'ls' }, { text: '중간에 한 말' }, { tool: 'read', what: 'a.js' }];
+  app.seedRoom('room-did', { title: '끼어든 대화', cwd: app.proj('beta-api'), seen: Date.now(), history: [{ kind: 'user', ts: ago(9e4), text: '첫 부탁' }, { kind: 'system', event: 'did', id: 'claude', label: 'Claude', ts: ago(8e4), text: '', steps }, { kind: 'user', ts: ago(8e4), text: '끼어든 말' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(7e4), text: '마지막 답', steps: [{ text: '알겠습니다' }] }] });
+  await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '끼어든 대화');
+  const m = page.locator('#log .m'); await expect(m).toHaveCount(4);
+  await expect(m.nth(1).locator('.said')).toBeVisible(); await expect(m.nth(1).locator('.did > summary')).toHaveText(['한 일 1개 · 생각 1개', '한 일 1개']); await expect(m.nth(1).locator('.macts')).toHaveCount(0);
+  await expect(m.nth(2)).toContainText('끼어든 말'); await expect(m.nth(3).locator('.said')).toHaveText('알겠습니다');
+  await m.nth(3).hover(); await m.nth(3).locator('[data-quote]').click(); await expect(page.locator('#roomQuote')).toContainText('마지막 답'); await expect(page.locator('#roomQuote')).not.toContainText('알겠습니다');
 });
 
 test('Hook 앞뒤의 답이 다 보이고, 맨 아래로 버튼은 가운데에서 입력칸과 인용을 덮지 않는다', async ({ page }) => {

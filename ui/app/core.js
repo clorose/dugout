@@ -197,13 +197,14 @@ const sumUsage = entries => entries.reduce((a, e) => e.usage ? { input: a.input 
 const usageText = u => tr('tok.usage', { in: tok(u.input), cache: u.cached ? tr('tok.cache', { n: tok(u.cached) }) : '', out: tok(u.output) });
 
 // 답장·복사 버튼과 토큰 수(title)는 글을 가리지 않게 말 아래 줄에 둔다
-function msg({ id, label, role, model, ts, html, vote, cont, me, title, before = '' }) {
-  const acts = `<span class="macts"><button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button><button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${title ? `<small>${title}</small>` : ''}</span>`;
+// html이 없으면 before만 (답이 아니라 거기까지 한 일)
+function msg({ id, label, role, model, ts, html = null, vote, cont, me, title, before = '' }) {
+  const acts = `<span class="macts"><button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button><button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${title ? `<small>${title}</small>` : ''}</span>`, main = html == null ? before : `${before}<div class="text">${html}</div>${chip(vote)}${acts}`;
   return cont
-    ? `<div class="m cont ${me ? 'me' : ''}"><div class="gut">${ts ? hm(ts) : ''}</div><div class="body">${before}<div class="text">${html}</div>${chip(vote)}${acts}</div></div>`
+    ? `<div class="m cont ${me ? 'me' : ''}"><div class="gut">${ts ? hm(ts) : ''}</div><div class="body">${main}</div></div>`
     : `<div class="m ${me ? 'me' : ''}"><div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${av(id, label)}</div><div class="body">
         <div class="head"><span class="name"${me ? '' : ` data-who="${esc(id)}"`}>${esc(label)}</span>${role ? `<span class="role" title="${esc(roleText(role))}">${esc(dutyName(role.name) || role.duty)}</span>` : ''}${model ? `<span class="model">${esc(model)}</span>` : ''}${ts ? `<span class="time">${hm(ts)}</span>` : ''}</div>
-        ${before}<div class="text">${html}</div>${chip(vote)}${acts}</div></div>`;
+        ${main}</div></div>`;
 }
 
 // Stop Hook이 답을 돌려보낸 자리. Hook이 보낸 글을 그대로 보여 준다: 어떤 Hook인지 모르므로 뜻을 풀어 쓰지 않는다. 긴 것만 앞부분을 보이고 접는다 (채널과 열린 세션이 같이 쓴다)

@@ -1,5 +1,5 @@
 // ---------- 방 화면 ----------
-const speakerOf = e => e?.kind === 'user' ? 'me' : e?.kind === 'ai' ? e.id : null;
+const speakerOf = e => e?.kind === 'user' ? 'me' : e?.kind === 'ai' || e?.event === 'did' ? e.id : null;
 const continues = (a, b) => a && b && speakerOf(a) && speakerOf(a) === speakerOf(b) && b.ts - a.ts < 5 * 6e4;
 
 // 이번 토론(직전 종료 다음부터 i까지)에 쓴 토큰
@@ -165,6 +165,8 @@ function renderRoom(view) {
       if (e.form) { (open ? asks : html).push(`<div class="att ask form${open ? ' open' : ''}" data-form="${esc(e.ask)}">${e.form === 'plan' ? planHtml(e, open) : choiceHtml(e, open, history)}</div>`); continue; }
       (open ? asks : html).push(`<div class="att ask${open ? ' open' : ''}"><div class="ah">${esc(open ? e.text : e.tool)}</div>${e.what ? `<pre>${esc(e.what)}</pre>` : ''}${!e.patch ? '' : open ? `<div class="pt">${patchHtml(e.patch)}</div>` : `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>`}${open ? `<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.allow'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.deny'))}</button></div>` : ''}</div>`);
     } else if (e.event === 'answer' && e.picks) { // 고른 답은 물음 옆에 있다
+    } else if (e.event === 'did') { // 일하는 중에 새 말을 읽기 전까지 한 일과 말
+      html.push(msg({ id:e.id, label:e.label, ts:e.ts, before:stepsFold(e), cont }));
     } else if (e.event === 'hook') {
       html.push(hookHtml(e.why, `h${e.ts}`, openPatch.has(`h${e.ts}`)));
     } else {
@@ -204,7 +206,7 @@ function applyTitle({ state, history, kind, named }) {
   drawHead('title', { id: current, room: true, project: row?.projectName, place: row && placeOf(row), kind, title, own: named ? own : null });
   document.title = `${title} · duggle`; input.placeholder = tr('chat.inputTo', { title });
 }
-const drawRoomQueue = v => drawQueue($('#roomQ'), v.running ? v.queue : [], [], v.when, [], v.push);
+const drawRoomQueue = v => drawQueue($('#roomQ'), v.running ? v.queue : [], [], v.when, v.running ? (v.state.sent ?? []).map(x => x.text) : [], v.push);
 // Claude·Codex는 대화 기록에서 읽은 값만 쓴다. 답에 붙은 usage는 그 차례에 부른 것을 다 더한 값이라 훨씬 크다
 function roomRing({ state, history, ring }) {
   const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), last = ring || ['claude', 'codex'].includes(cli) ? null : history.findLast(e => e.usage?.input)?.usage, u = ring ?? last;

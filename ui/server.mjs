@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, applyControlIfIdle, markSeen, seenAt, INDEX,
-  postToInbox, listInbox, takeInbox, moveInbox, groupInbox, nowInbox, postControl, answerAsk, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
+  postToInbox, listInbox, takeInbox, slotInbox, moveInbox, groupInbox, nowInbox, postControl, answerAsk, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
@@ -29,7 +29,7 @@ import { loadManager, saveManager, managerState, managerSettings, tickManager } 
 import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
-import { say, sayNow, take, move, setGroup, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
+import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
 import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom } from '../lib/watch.mjs';
 import { adopt, pastChats, earlier } from '../lib/adopt.mjs';
 import { rotOf } from '../lib/rot.mjs';
@@ -333,10 +333,10 @@ async function handle(req, res) {
       if (req.method === 'GET' && act === 'context') { if (!sessionFile(id)) await sessionDetail(id); return json(res, 200, await contextOf(id.startsWith('r:') ? null : sessionFile(id), url)); } // 다른 컴퓨터의 대화(r:)는 여기서 이어 켤 수 없다
       if (req.method === 'GET' && act === 'history') { const h = await sessionHistory(id, url.searchParams.get('key'), Math.max(0, Number(url.searchParams.get('before')) || 0)); return h ? json(res, 200, h) : json(res, 404, { error: tt('err.noHistory') }); }
       if (req.method === 'POST' && act === 'seen') { const b = await readBody(req); if (b.unread) markSessionUnseen(id, Number(b.at)); else markSessionSeen(id); return json(res, 200, { ok: true }); }
-      if (req.method === 'POST' && act === 'message') { const r = await say(id, (await readBody(req)).text); markSessionSeen(id); return json(res, 200, { ...r, ...queueView(id) }); }
+      if (req.method === 'POST' && act === 'message') { const b = await readBody(req), r = await say(id, b.text, { slot: b.slot ?? null }); markSessionSeen(id); return json(res, 200, { ...r, ...queueView(id) }); }
       // 기다리는 말: take = 꺼내기(고치기, 빼기), now = 지금 보내기, move = 순서, when = 언제 보낼지
       if (req.method === 'POST' && act === 'watch') { const b = await readBody(req); if (b.op === 'remove') removeWatch(id, b.watch); else addWatch(id, b.subject, { title: b.title, once: b.once !== false }); return json(res, 200, queueView(id)); }
-      if (req.method === 'POST' && act === 'queue') { const b = await readBody(req); let r = {}; if (b.op === 'now') await sayNow(id, b.item); else if (b.op === 'move') move(id, b.item, b.before); else if (b.op === 'group') setGroup(id, b.item, b.g); else if (b.op === 'when') setWhen(b.when); else if (b.op === 'take') r.text = take(id, b.item); return json(res, 200, { ...r, ...queueView(id) }); }
+      if (req.method === 'POST' && act === 'queue') { const b = await readBody(req); let r = {}; if (b.op === 'now') await sayNow(id, b.item); else if (b.op === 'move') move(id, b.item, b.before); else if (b.op === 'group') setGroup(id, b.item, b.g); else if (b.op === 'when') setWhen(b.when); else if (b.op === 'take') r = { slot: slot(id, b.item), text: take(id, b.item) }; return json(res, 200, { ...r, ...queueView(id) }); }
       if (req.method === 'POST' && act === 'options') { const { model, effort, perm } = await readBody(req); return json(res, 200, await setSessionOptions(id, { model, effort, perm })); }
       if (req.method === 'POST' && act === 'title') { const b = await readBody(req), s = (await collectSessions()).find(x => x.id === id); if (!s) return json(res, 404, { error: tt('err.noSession') }); return json(res, 200, { title: setTitle(id, b.title, s) }); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
@@ -508,7 +508,7 @@ async function handle(req, res) {
     if (req.method === 'POST' && action === 'message') {
       const b = await readBody(req);
       if (!b.text?.trim()) return json(res, 400, { error: tt('err.emptyMessage') });
-      postToInbox(dir, b.text.trim());
+      postToInbox(dir, b.text.trim(), b.slot ?? null);
       ensureRunner(dirOf(id));
       return json(res, 200, { ok: true });
     }
@@ -516,7 +516,7 @@ async function handle(req, res) {
     if (req.method === 'GET' && action === 'before') { const at = url.searchParams.get('at'); return json(res, 200, await earlier(id, at == null ? null : Number(at)).catch(() => null) ?? { items: [], start: 0 }); }
     // 1:1 채널만 다른 대화의 답을 받는다 (토론에 넣으면 토론이 새로 시작된다)
     if (req.method === 'POST' && action === 'watch') { try { const b = await readBody(req); if (b.op === 'remove') removeWatch(id, b.watch); else if (loadState(dir)?.mode !== 'solo') return json(res, 400, { error: tt('err.badRequest') }); else addWatch(id, b.subject, { title: b.title, once: b.once !== false }); return json(res, 200, { watches: watchesOf(id) }); } catch (e) { return json(res, 400, { error: e.message }); } }
-    if (req.method === 'POST' && action === 'queue') { try { const b = await readBody(req); let r = {}; if (b.op === 'move') moveInbox(dir, b.item, b.before); else if (b.op === 'take') r.text = takeInbox(dir, b.item); else if (b.op === 'group') groupInbox(dir, b.item, b.g); else if (b.op === 'now') nowInbox(dir, b.item); else if (b.op === 'when') setWhen(b.when); return json(res, 200, { ...r, queue: listInbox(dir), when: whenOf() }); } catch (e) { return json(res, 400, { error: e.message }); } }
+    if (req.method === 'POST' && action === 'queue') { try { const b = await readBody(req); let r = {}; if (b.op === 'move') moveInbox(dir, b.item, b.before); else if (b.op === 'take') r = { slot: slotInbox(dir, b.item), text: takeInbox(dir, b.item) }; else if (b.op === 'group') groupInbox(dir, b.item, b.g); else if (b.op === 'now') nowInbox(dir, b.item); else if (b.op === 'when') setWhen(b.when); return json(res, 200, { ...r, queue: listInbox(dir), when: whenOf() }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && (action === 'join' || action === 'leave')) {
       const b = await readBody(req);
       // join의 who는 CLI 이름 (같은 CLI를 또 넣을 수 있다), leave의 who는 참가자 ID

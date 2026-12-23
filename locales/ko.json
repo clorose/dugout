@@ -1442,7 +1442,6 @@
   "step.more": "앞서 한 일 {n}개",
   "step.cut": "앞의 {n}개는 남기지 않았습니다",
   "step.did": "한 일 {n}개",
-  "step.said": "중간에 한 말",
   "step.waiting": "허락을 기다리는 중",
   "set.orcaTitle": "Orca 채팅을 duggle에서 조종합니다",
   "orca.what": "이 컴퓨터에 저장된 Orca의 접속 정보를 읽어, 켜져 있는 Orca에 모델·권한 바꾸기와 중단을 요청합니다. 다른 곳에는 보내지 않고 따로 저장하지도 않습니다.",

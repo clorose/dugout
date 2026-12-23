@@ -306,10 +306,12 @@ function recent(list) {
   let n = 0, i = list.length; while (i > 0 && (i === list.length || n + list[i - 1].length <= max)) n += list[--i].length;
   return [...(i ? [`[알림] 대화가 길어 앞의 말 ${i}개는 뺐습니다.${at}`] : []), ...list.slice(i)].join('\n\n');
 }
+const talk = () => history.filter(e => e.event !== 'did'); // did = 자기가 한 일이라 다시 알릴 것이 없다
 // /compact 같은 명령은 앞에 아무것도 붙이지 않아야 CLI가 명령으로 읽는다. /Users/… 같은 경로는 명령이 아니다. 대기열이 명령을 하나씩 따로 보낸다 (nextOut)
 const slashOf = me => { const e = history.at(-1); return solo && me.adapter.slash && !me.fork && e?.kind === 'user' && /^\/[a-z][\w:-]*(\s|$)/i.test(e.text) ? e.text : null; };
 async function buildPrompt(me, others) {
   if (solo) {
+    const history = talk();
     // 다른 앱에서 하던 대화를 가져온 채널 (lib/adopt.mjs). 원래 세션은 앞 대화를 이미 안다
     const moved = history.findLastIndex(e => e.event === 'adopted');
     if (me.sessionId && me.fork && moved >= 0)
@@ -367,6 +369,7 @@ const LIMIT = (solo && state.timeout === 600 ? 86_400 : state.timeout) * 1000;
 let live = null; // { s: 켜 둔 AI, member, model, perm: 그 AI에 적용된 것, setting: 바꾸는 중인가 }
 let lastActive = Date.now();
 if (state.asking) state.asking = []; // 지난 프로세스가 물어 놓고 끝난 것
+if (state.sent?.length) { backInbox(dir, state.sent); state.sent = []; } // 지난 프로세스가 넣었는데 읽기 전에 꺼진 것
 async function liveFor(me) {
   if (!solo || !me.adapter.live) return null;
   if (live?.member === me && live.s.alive) return live.s;
@@ -376,7 +379,7 @@ async function liveFor(me) {
   live = { s, member: me, model: me.model ?? null, perm };
   return s;
 }
-async function closeLive() { const l = live; live = null; await l?.s.close(); }
+async function closeLive() { const l = live; await settleSent(); live = null; await l?.s.close(); }
 // 참가자의 모델·권한이 켜 둔 AI와 다르면 신호를 보낸다. AI가 받아 주지 않으면 바꾸기 전 값으로 되돌리고 알린다
 async function syncLive() {
   const l = live; if (!l?.s.alive || l.setting) return;
@@ -407,13 +410,29 @@ async function feed() {
   const l = listInbox(dir); if (!l.length) return;
   if (a) return byWords(a, l);
   const now = l.find(x => x.now), out = now ? [now] : nextOut(l);
-  if (!now && (held || whenOf() !== 'gap' || out[0].text.startsWith('/') || stepAt <= Math.min(...out.map(x => x.at)))) return;
+  if (!now && (held || out.some(x => x.end) || whenOf() !== 'gap' || out[0].text.startsWith('/') || stepAt <= Math.min(...out.map(x => x.at)))) return;
   feeding = true;
   const got = out.filter(x => { try { takeInbox(dir, x.id); return true; } catch { return false; } });
-  try { if (got.length) { await s.push(got.map(fmtInbox).join('\n\n')); for (const x of got) add({ kind: 'user', text: x.text.trim() }); if (!now) held = hasInbox(dir); } }
-  catch { backInbox(dir, got); } // 그사이 차례가 끝났다. 다음 차례에 보낸다
+  try {
+    if (!got.length) return;
+    state.sent = [...state.sent ?? [], ...got.map(({ id, text }) => ({ id, text }))]; save();
+    await s.push(got.map(fmtInbox).join('\n\n'), () => wasRead(got)); if (!now) held = hasInbox(dir);
+  } catch { unsend(got); } // 그사이 차례가 끝났다. 다음 차례에 보낸다
   finally { feeding = false; }
 }
+// 넣은 말(state.sent)은 AI가 읽은 때에 기록한다. 넣자마자 적으면 읽기 전에 나온 답이 그 말의 답처럼 아래에 놓인다. 읽기 전까지는 화면이 대기열에 '보냄'으로 보여 준다
+//   읽기 전까지 한 일과 말은 did로 그 위에 남긴다. 다른 AI와 Discord에는 넘기지 않는다
+const notSent = l => { const ids = new Set(l.map(x => x.id)), had = (state.sent ?? []).filter(x => ids.has(x.id)); if (had.length) state.sent = state.sent.filter(x => !ids.has(x.id)); return had; };
+function wasRead(l) {
+  const got = notSent(l), me = live?.member; if (!got.length) return;
+  const did = doing.split(); if (did.steps && me) add({ kind: 'system', event: 'did', id: me.id, label: me.label, text: '', ...did });
+  for (const x of got) add({ kind: 'user', text: x.text.trim() });
+  if (progress) saveProgress(); save();
+}
+// 읽지 않은 말은 대기열로 되돌린다
+function unsend(l = state.sent ?? []) { const got = notSent(l); if (got.length) { backInbox(dir, got); save(); } }
+// 차례가 끝났는데 아직 안 읽었다. 사용자가 멈췄으면 다시 시작하지 않게 대화에만 남긴다
+async function settleSent() { while (feeding) await new Promise(r => setTimeout(r, 50)); if (aborted) wasRead(state.sent ?? []); else unsend(); }
 // 선택지나 계획을 내밀고 기다리는 동안 온 말은 그 답이다. 도구를 써도 되는지 묻는 것은 말로 답하지 않는다
 function byWords(a, l) {
   if (!a.kind || l[0].text.trim().startsWith('/')) return;
@@ -498,7 +517,7 @@ async function speak(me, others, again = null) {
         startProgress(me);
         const tick = setInterval(() => { control(null, ['model', 'perm', 'answer']); syncLive(); feed(); }, 500);
         try { const res = await s.turn(prompt, LIMIT); if (aborted) throw new Error(tt('end.aborted')); delete me.fork; return res; } // 중단하라는 신호를 받고 빈 답으로 차례를 끝내는 CLI가 있다 (Antigravity)
-        finally { clearInterval(tick); lastActive = Date.now(); }
+        finally { clearInterval(tick); await settleSent(); lastActive = Date.now(); }
       }
       // fork = 토론 방에서 넘겨받은 세션. 첫 차례에 갈라서 원래 방의 세션은 그대로 둔다
       const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: LIMIT, write: solo ? !['read', 'plan'].includes(me.perm) : !!ws() && !me.isolated, ...(solo && me.perm && { perm: me.perm }), fork: me.fork, ...where(me) });

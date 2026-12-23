@@ -42,6 +42,11 @@ async function turn(e) {
     if (tool2) return say('답 ' + got.map(m => m.message.content[0].text).join('+'));
     if (!p.includes('#멈춤')) done('assistant', [{ type: 'text', text: '답 ' }]);
   }
+  if (p.includes('#늦게')) { // 답을 쓰는 중에 온 말은 그 답을 마친 뒤에 읽고 이어서 답한다 (2026-12-23에 실제 claude로 확인)
+    busy = []; out({ type: 'assistant', message: { model: 'claude-fake-1', content: [{ type: 'text', text: '첫 답' }] } }); await new Promise(r => setTimeout(r, 1200)); say('첫 답');
+    const got = busy; busy = null; if (!got.length) return; if (p.includes('#꺼짐')) process.exit(3);
+    for (const m of got) out({ ...m, isReplay: true }); return say('둘째 답');
+  }
   if (p.includes('#생각')) { // --thinking-display summarized를 준 실제 claude의 줄 (2026-12-23)
     const ev = event => out({ type: 'stream_event', event }), think = '먼저 셈한다';
     ev({ type: 'content_block_start', content_block: { type: 'thinking', thinking: '' } }); for (const t of ['', '먼저 ', '셈한다']) ev({ type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: t } });
@@ -264,6 +269,34 @@ test('1:1 작업: 일하는 중에 보낸 말을 작업 중간에 넣고, 2번 �
   postToInbox(dir, '#일 #두번'); await until(() => said().length === 6, '여섯째 말'); postToInbox(dir, '지금'); nowInbox(dir, listInbox(dir)[0].id);
   await until(() => ais().length === 5, '다섯째 답'); assert.match(ais()[4], /지금/);
   rmSync(join(root, 'queue.json'));
+});
+
+// [ST] 사용자 요구 2026-12-23: 새 말을 읽기 전에 한 답과 일은 그 말의 위에 있어야 한다
+const talkOf = dir => loadHistory(dir).filter(e => ['user', 'ai'].includes(e.kind) || e.event === 'did').map(e => e.event ? e.steps.map(s => s.text ?? s.what) : e.text);
+test('1:1 작업: 일하는 중에 온 말은 AI가 읽은 때에 대화에 오른다. 그 전에 한 답은 위에 남고, 읽기 전까지는 보냄으로 있다', async () => {
+  const { dir, start, ais, idleNow } = room(); postToInbox(dir, '#늦게'); start(); await until(() => isBusy(dir) && existsSync(join(dir, 'progress.json')), '시작');
+  postToInbox(dir, '끼어든 말'); nowInbox(dir, listInbox(dir)[0].id); await until(() => loadState(dir).sent?.length, '보냄');
+  assert.deepEqual([loadState(dir).sent.map(x => x.text), talkOf(dir), listInbox(dir)], [['끼어든 말'], ['#늦게'], []]);
+  await until(() => ais().length === 2 && idleNow(), '두 답'); assert.deepEqual(talkOf(dir), ['#늦게', '첫 답', '끼어든 말', '둘째 답']); assert.deepEqual(loadState(dir).sent, []);
+});
+test('1:1 작업: 도구를 마치고 읽은 말의 위에는 그때까지 한 말과 일이 남고, Discord와 AI에게는 넘기지 않는다', async () => {
+  const { dir, start, ais, idleNow, mine } = room(); postToInbox(dir, '#일 #두번'); start(); await until(() => mine().some(c => c.say), '첫 말');
+  postToInbox(dir, '끼어든 말'); await until(() => ais().length === 1 && idleNow(), '답');
+  assert.deepEqual(talkOf(dir), ['#일 #두번', ['먼저 봅니다', 'cat 없음', 'ls'], '끼어든 말', '답 [사용자]\n끼어든 말']); assert.ok(!loadHistory(dir).at(-1).steps, '위에 남긴 일을 답에 또 붙이지 않는다');
+  assert.deepEqual(render(loadHistory(dir).find(e => e.event === 'did'), 'me'), []);
+  postToInbox(dir, '다음'); await until(() => ais().length === 2 && idleNow(), '다음 답'); assert.equal(mine().filter(c => c.say).at(-1).say, '[사용자]\n다음');
+});
+test('1:1 작업: 읽기 전에 AI가 꺼지면 넣은 말을 잃지 않고 다시 보내고, 사용자가 멈췄으면 대화에만 남긴다', async () => {
+  const { dir, start, ais, mine } = room(); postToInbox(dir, '#늦게 #꺼짐'); start(); await until(() => mine().some(c => c.say), '첫 말');
+  postToInbox(dir, '잃으면 안 되는 말'); nowInbox(dir, listInbox(dir)[0].id); await until(() => loadState(dir).sent?.length, '보냄');
+  await until(() => !loadState(dir).sent.length && listInbox(dir).length === 1, '되돌림'); await roomCommand(dir, { name: '중단', args: '' }); await until(() => !lockHolder(dir), '중단'); assert.equal(listInbox(dir)[0].text, '잃으면 안 되는 말');
+  const b = room(); postToInbox(b.dir, '#늦게'); b.start(); await until(() => b.mine().some(c => c.say), '첫 말'); postToInbox(b.dir, '멈추기 전 말'); nowInbox(b.dir, listInbox(b.dir)[0].id); await until(() => loadState(b.dir).sent?.length, '보냄');
+  await roomCommand(b.dir, { name: '중단', args: '' }); await until(() => !lockHolder(b.dir), '중단'); assert.deepEqual([talkOf(b.dir).at(-1), listInbox(b.dir), loadState(b.dir).sent], ['멈추기 전 말', [], []]);
+});
+test('1:1 작업: 고치려고 꺼낸 2번은 1번이 먼저 떠났어도 그 일이 끝난 뒤에 보낸다', async () => {
+  const { dir, start, ais, idleNow, mine } = room(); postToInbox(dir, '#일 #두번'); start(); await until(() => mine().some(c => c.say), '첫 말');
+  const slot = { ahead: ['떠난 말'], mates: [], behind: [], next: null }; postToInbox(dir, '고친 말', slot); await until(() => ais().length === 2 && idleNow(), '두 답');
+  assert.doesNotMatch(ais()[0], /고친 말/); assert.equal(talkOf(dir).at(-2), '고친 말');
 });
 
 test('1:1 작업: /명령은 앞에 아무것도 붙이지 않고 하나씩 보내고, 경로로 시작하는 말은 보통 말로 보낸다', async () => {

@@ -60,6 +60,7 @@ export function render(e, owner) {
     if (e.tally) parts.push(...small(e.tally).map(content => ({ content })));
     return parts;
   }
+  if (e.event === 'did') return []; // 일하는 중에 새 말을 읽기 전까지 한 일. 진행 상황이라 올리지 않는다
   // 작업 모드에서 차례가 끝남: 주인을 불러 바뀐 파일을 보여 준다
   if (e.event === 'changes') {
     const [head, ...files] = (e.text ?? '').split('\n');
