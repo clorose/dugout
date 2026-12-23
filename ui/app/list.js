@@ -74,18 +74,20 @@ const WH = {
   orca: () => `<img class="wi app" src="${apiUrl('/avatars/orca.png')}" alt="Orca">`,
 };
 const whItem = (icon, text, cls = '') => `<span class="w ${cls}">${icon}${text ? `<span>${esc(text)}</span>` : ''}</span>`;
+const bgItem = x => x.status !== 'working' && (x.shell || x.state === 'shell') ? whItem('<i class="spin"></i>', tr('bg.running'), 'bg') : ''; // 답은 끝났지만 뒤에서 명령이 돈다
 const whLine = (project, ...items) => `<div class="wh">${project && !inProject() && !inActive() ? whItem(WH.folder, project, 'pjn') : ''}${items.join('')}</div>`;
 const inActive = () => FILTER === 'active' && !PROJECT && !searchQ; // 진행 중은 프로젝트가 섞여 있어 이름을 제목 앞에 둔다
 const pjOf = x => inActive() && x.projectName ? `<b class="pjt">${esc(x.projectName)}</b>` : '';
 const inProject = () => !!PROJECT && !searchQ; // 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
+const rowSeed = id => inProject() || AV_VARS[id] != null ? id : null; // 테두리 색을 둘 줄인가 (core.js)
 function dashRow(r) {
   const tm = r.status === 'working' ? `${r.since ? dur(r.since) : tr('status.working')}` : ago(r.reply?.ts ?? r.mtime);
   const st = pill(stateOf(r));
   const line2 = r.reply?.text ? `<div class="l2">${r.reply.label ? `<b>${esc(r.reply.label)}</b> ` : ''}${esc(r.reply.text)}</div>` : '';
   const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button><span class="aerr" role="alert"></span></div>` : '';
-  return `<div class="dr ${r.archived ? 'kept' : r.status} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? r.id : null)}
+  return `<div class="dr ${r.archived ? 'kept' : r.status} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null)}
     <div class="l0"><span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
-    ${whLine(r.projectName, whItem(WH.duggle(), `${r.mode === 'solo' ? `${tr('new.modeSolo')} · ` : ''}${membersWord(r)}`))}${line2}${acts}</div>`;
+    ${whLine(r.projectName, whItem(WH.duggle(), `${r.mode === 'solo' ? `${tr('new.modeSolo')} · ` : ''}${membersWord(r)}`), bgItem(r))}${line2}${acts}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
@@ -97,9 +99,9 @@ function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
   const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : inActive() ? '' : tr('status.working')) : [inProject() && !stateOf(x)[0] ? tr('common.idle') : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
-  return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), x.id)}
+  return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), rowSeed(x.id))}
     <div class="l0"><span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
-    ${whLine(x.projectName, whereItems(x))}
+    ${whLine(x.projectName, whereItems(x), bgItem(x))}
     ${x.reply?.text ? `<div class="l2"><b>${esc(x.reply.label)}</b> ${esc(x.reply.text)}</div>` : ''}</div>`;
 }
 // 목록 줄에 넣을 것. 앱 아이콘이 있는 곳은 이름 대신 아이콘을 쓴다 (글로만 적는 곳은 whereOf)

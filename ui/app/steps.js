@@ -6,7 +6,9 @@ const stepWord = t => STEP_WORD.includes(t) ? tr(`step.${t}`) : t;
 const stepLine = s => `<div class="st${s.failed ? ' bad' : ''}"><span class="k">${esc(stepWord(s.tool))}</span><code>${esc(s.what ?? '')}</code>${s.failed ? `<span class="x">${esc(tr('step.failed'))}</span>` : ''}</div>`;
 const RUN = 6; // 한 일이 이보다 길게 이어지면 앞의 것은 접는다
 // 단계들을 화면에 놓을 덩어리로: [열쇠, html]. fold = 길게 이어진 앞의 일은 접는다
-function stepBlocks(steps, fold = false) {
+//   key = 기록에 있는 것. 펼친 생각을 다시 그려도 펼쳐 둔다 (openPatch)
+const thought = (text, k) => `<details class="tho"${k ? ` data-patch="${k}"${openPatch.has(k) ? ' open' : ''}` : ''}><summary><b>${esc(tr('agent.think'))}</b><span>${esc(text.trim().split('\n').findLast(l => l.trim()) ?? '')}</span></summary><p>${esc(text.trim())}</p></details>`;
+function stepBlocks(steps, fold = false, key = '') {
   const out = []; let run = [];
   const flush = () => {
     const old = fold && run.length > RUN ? run.splice(0, run.length - RUN + 1) : [];
@@ -14,15 +16,16 @@ function stepBlocks(steps, fold = false) {
     for (const [i, s] of run) out.push([`s${i}`, stepLine(s)]);
     run = [];
   };
-  steps.forEach((s, i) => { if (s.tool) return run.push([i, s]); flush(); out.push([`t${i}`, `<div class="text">${md(s.text)}</div>`]); });
+  steps.forEach((s, i) => { if (s.tool) return run.push([i, s]); flush(); if (s.think != null) return out.push([`h${i}`, thought(s.think, key && `${key}-${i}`)]); out.push([`t${i}`, `<div class="text">${md(s.text)}</div>`]); });
   flush();
   return out;
 }
 // 답 위에 접어 두는 "작업 과정" (펼친 것은 openPatch가 기억한다)
 function stepsFold(e) {
   if (!e.steps?.length) return '';
-  const k = `s${e.ts}`, n = e.steps.filter(s => s.tool).length + (e.stepsCut ?? 0);
-  return `<details class="did" data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary>${esc(n ? tr('step.did', { n }) : tr('step.said'))}</summary><div class="steps">${e.stepsCut ? `<div class="st"><span class="k">${esc(tr('step.cut', { n: e.stepsCut }))}</span></div>` : ''}${stepBlocks(e.steps).map(b => b[1]).join('')}</div></details>`;
+  const k = `s${e.ts}`, n = e.steps.filter(s => s.tool).length + (e.stepsCut ?? 0), h = e.steps.filter(s => s.think != null).length;
+  const word = [n && tr('step.did', { n }), h && tr('agent.thinkCount', { n: h })].filter(Boolean).join(' · ') || tr('step.said');
+  return `<details class="did" data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary>${esc(word)}</summary><div class="steps">${e.stepsCut ? `<div class="st"><span class="k">${esc(tr('step.cut', { n: e.stepsCut }))}</span></div>` : ''}${stepBlocks(e.steps, false, k).map(b => b[1]).join('')}</div></details>`;
 }
 
 let PROG = null, liveEl = null, liveKey = '';
@@ -49,10 +52,19 @@ function drawLive() {
   return liveEl;
 }
 function tickLive() {
+  drawBg();
   if (!liveEl) return;
   const wait = !!lastView?.state.asking?.length;
   liveEl.classList.toggle('wait', wait);
   liveEl.querySelector('.now span').textContent = `${wait ? tr('step.waiting') : tr('room.working')} · ${clockText(Date.now() - PROG.at)}`;
+}
+// 뒤에서 도는 명령: AI가 답을 마친 뒤에도 도는 것. 1:1 채널은 무엇을 얼마나 돌리는지, 열린 세션은 도는지만 안다 (Claude)
+const bgHtml = l => l.map(t => `<div class="bgt"><i></i><span class="k">${esc(tr('bg.running'))}</span>${t.what ? `<span class="bw" title="${esc(t.what)}">${esc(t.what)}</span>` : ''}${t.at ? `<small>${esc(clockText(Date.now() - t.at))}</small>` : ''}</div>`).join('');
+function drawBg() {
+  const s = lastView?.state, x = currentAgent && DASHDATA?.sessions?.find(x => x.id === currentAgent);
+  for (const [box, l] of [[$('#roomBg'), current && s && lastView.alive !== false && Array.isArray(s.tasks) ? s.tasks : []], [$('#agentBg'), x && x.status !== 'working' && (x.shell || x.state === 'shell') ? [{ what: '' }] : []]]) {
+    const html = bgHtml(l); if (box.drawn === html) continue; box.drawn = html; box.innerHTML = html; box.hidden = !html;
+  }
 }
 setInterval(tickLive, 1000);
 // 대화를 다시 그리면(applyView) 떨어져 나가므로 제자리(#liveSlot 뒤, 허락 요청 앞)에 다시 놓는다

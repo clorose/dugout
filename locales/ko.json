@@ -1378,6 +1378,7 @@
   "slash.askNumber": "요청이 여러 개일 때 몇 번째인지",
   "ask.more": "권한 더 쓰기",
   "ask.cut": "… 뒤에 {n}자가 더 있습니다",
+  "bg.running": "뒤에서 명령 실행 중",
   "step.run": "실행",
   "step.read": "읽기",
   "step.search": "검색",

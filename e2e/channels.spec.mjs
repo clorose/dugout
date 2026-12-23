@@ -55,12 +55,13 @@ test('안 본 답: 프로젝트에 빨간 배지가 붙고, 창이 앞에 있을
   await expect(row(page, 'room-unseen')).not.toHaveClass(/unseen/);
 });
 
-test('테두리 색: 한 프로젝트에 같은 AI가 여럿이면 서로 다르고, 하나뿐이면 없고, 새로 고쳐도 그대로다', async ({ page }) => {
+test('테두리 색: 한 프로젝트에 같은 AI가 여럿이면 모두 서로 다르게 두르고, 하나뿐이면 없고, 프로젝트가 섞인 진행 중에는 없다. 새로 고쳐도 그대로다', async ({ page }) => {
   await gotoApp(page, app);
   const colors = async (project, ids) => { await openProject(page, project); return Promise.all(ids.map(id => row(page, id).locator('.av').evaluate(e => e.className.match(/v[1-3]/)?.[0] ?? ''))); };
   const beta = await colors('beta-api', ['room-tag', 'room-del', 'room-keep']);
-  expect(new Set(beta).size).toBe(3);
+  expect([...beta].sort()).toEqual(['v1', 'v2', 'v3']);
   expect(await colors('gamma-cli', ['room-gamma'])).toEqual(['']);
+  await page.locator('[data-f="active"]').first().click(); await expect(row(page, 'room-keep')).toBeVisible(); await expect(page.locator('#dash .dr .av:is(.v1, .v2, .v3)')).toHaveCount(0);
   await gotoApp(page, app);
   expect(await colors('beta-api', ['room-tag', 'room-del', 'room-keep'])).toEqual(beta);
 });

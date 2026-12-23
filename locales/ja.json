@@ -1378,6 +1378,7 @@
   "slash.askNumber": "要求が複数あるときの番号",
   "ask.more": "追加の権限を使う",
   "ask.cut": "… 続きが{n}文字あります",
+  "bg.running": "バックグラウンドで実行中",
   "step.run": "実行",
   "step.read": "読む",
   "step.search": "検索",

@@ -379,7 +379,7 @@ async function liveFor(me) {
   if (live?.member === me && live.s.alive) return live.s;
   await closeLive();
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
-  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onStep: watched });
+  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onStep: watched });
   live = { s, member: me, model: me.model ?? null, perm };
   return s;
 }
@@ -436,11 +436,11 @@ function selfTurn(me, on) {
   if (aborted || (on && progress)) return;
   if (on) { state.turn++; startProgress(me); state.status = 'running'; state.speaking = me.id; }
   else { if (progress) state.turn--; takeSteps(); state.status = 'idle'; state.speaking = null; }
-  state.tasks = live?.s.tasks ?? 0; lastActive = Date.now(); save();
+  lastActive = Date.now(); save();
 }
 // Stop Hook이 답을 돌려보냈다: 거기까지의 답을 답으로 남기고(마지막 말만 답으로 치면 가려진다), 이유는 접어서 붙인다
 function hooked(me, why) {
-  const text = doing.list().at(-1)?.text?.trim();
+  const text = doing.list().findLast(x => x.text)?.text.trim();
   if (text) spoke(me, { text });
   add({ kind: 'system', event: 'hook', text: tt('sys.hook'), why });
 }
@@ -705,7 +705,7 @@ function endRound(status, extra = '', take = null) {
   if (status === 'consensus' || status === 'max-rounds') offerFiles(take);
 }
 
-state.pid = process.pid; state.feed = true; // feed = 번호와 지금 보내기를 아는 프로세스. duggle을 올리기 전에 켜진 것은 몰라서 화면이 그 버튼을 감춘다
+state.pid = process.pid; state.tasks = []; state.feed = true; // feed = 번호와 지금 보내기를 아는 프로세스. duggle을 올리기 전에 켜진 것은 몰라서 화면이 그 버튼을 감춘다
 try {
   rounds: while (!aborted) {
     control();
@@ -720,7 +720,7 @@ try {
       const task = takeTask(dir);
       if (task?.op === 'doc' && !solo) { await writeDoc(task); continue; }
       // 켜 둔 AI가 있으면 다음 말을 기다린다
-      if (live?.s.alive && (live.s.tasks || Date.now() - lastActive < LIVE_IDLE)) { const tasks = live.s.tasks || 0; if (tasks) lastActive = Date.now(); if (state.status !== 'idle' || (state.tasks ?? 0) !== tasks) { state.status = 'idle'; state.tasks = tasks; save(); } await sleep(500); continue; }
+      if (live?.s.alive && (live.s.tasks?.length || Date.now() - lastActive < LIVE_IDLE)) { if (live.s.tasks?.length) lastActive = Date.now(); if (state.status !== 'idle') { state.status = 'idle'; save(); } await sleep(500); continue; }
       break;
     }
     lastActive = Date.now();
@@ -830,7 +830,7 @@ try {
 } finally {
   await closeLive();
   if (aborted && progress) endRound('aborted'); // 스스로 일하던 중에 멈췄다
-  state.status = 'idle'; state.speaking = null; state.pid = null; state.tasks = 0; save();
+  state.status = 'idle'; state.speaking = null; state.pid = null; state.tasks = []; save();
   releaseLock(dir);
   if (LIVE_IDLE && !aborted && hasInbox(dir)) ensureRunner(dir); // 켜 둔 AI를 끄는 사이에 온 말
   if (ws() && wsPicked(ws()).length) {

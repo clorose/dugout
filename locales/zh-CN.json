@@ -1378,6 +1378,7 @@
   "slash.askNumber": "有多个请求时是第几个",
   "ask.more": "使用更多权限",
   "ask.cut": "… 后面还有 {n} 个字符",
+  "bg.running": "后台运行中",
   "step.run": "运行",
   "step.read": "读取",
   "step.search": "搜索",

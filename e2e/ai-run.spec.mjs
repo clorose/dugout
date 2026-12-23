@@ -111,6 +111,17 @@ test('Hook 앞뒤의 답이 다 보이고, 맨 아래로 버튼은 가운데에�
   await page.locator('#logEnd').click(); await expect(page.locator('#logEnd')).toBeHidden();
 });
 
+test('생각은 한 일과 함께 접혀 있고 펼친 것은 다시 그려도 펼쳐진 채다. 답이 끝나도 뒤에서 도는 명령은 보인다', async ({ page }) => {
+  app.seedRoom('room-think', { title: '생각 보기', cwd: app.proj('beta-api'), seen: Date.now(), history: [{ kind: 'user', ts: ago(9e4), text: '물음' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(8e4), text: '답', steps: [{ think: '첫 줄 생각\n<b>끝 줄</b>' }, { tool: 'run', what: 'ls' }] }] });
+  await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '생각 보기');
+  const did = page.locator('#log .did'), tho = did.locator('.tho'), bg = page.locator('#roomBg');
+  await expect(did.locator('> summary')).toHaveText('한 일 1개 · 생각 1개'); await expect(tho).toBeHidden(); await expect(bg).toBeHidden();
+  await did.locator('> summary').click(); await expect(tho.locator('summary')).toContainText('<b>끝 줄</b>'); await expect(tho.locator('p')).toBeHidden(); await tho.locator('summary').click(); await expect(tho.locator('p')).toContainText('첫 줄 생각');
+  await page.evaluate(() => { const v = structuredClone(lastView); v.alive = true; v.state.tasks = [{ what: '<i>빌드</i>', at: Date.now() - 65_000 }]; applyView(v); drawBg(); });
+  await expect(tho.locator('p')).toBeVisible(); await expect(bg).toContainText('뒤에서 명령 실행 중'); await expect(bg).toContainText('<i>빌드</i>'); await expect(bg).toContainText('1:0');
+  await page.evaluate(() => { applyView({ ...lastView, alive: false }); drawBg(); }); await expect(bg).toBeHidden(); // AI가 꺼졌으면 돌던 것도 없다
+});
+
 test('컨텍스트 링: 답에 붙은 사용량(더한 값)으로 채우지 않고, 누르면 항목별로 나온다', async ({ page }) => {
   app.seedRoom('room-ctx', { title: '컨텍스트 보기', cwd: app.proj('beta-api'), seen: Date.now(), history: [{ kind: 'user', ts: ago(9e4), text: '물음' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(8e4), text: '답', usage: { model: 'claude-opus-5-6', input: 4_055_194, cached: 0, output: 10 } }] });
   await page.route('**/api/rooms/*/context', r => r.fulfill({ json: { total: 120_500, max: 400_000, parts: [{ id: 'free_space', name: 'F', n: 246_400 }, { id: 'messages', name: 'M', n: 83_600 }, { id: 'brand_new', name: '<i>New</i>', n: 400 }], later: [{ id: 'system_tools_deferred', name: 'S', n: 21_000 }] } }));

@@ -469,7 +469,7 @@ async function handle(req, res) {
       let ring = 'null';
       const send = () => {
         const st = loadState(dir), r = roomRing(st); ring = JSON.stringify(r);
-        res.write(`data: ${JSON.stringify({ ring: r, state: publicState(st), named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), queue: listInbox(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        res.write(`data: ${JSON.stringify({ ring: r, state: publicState(st), named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();

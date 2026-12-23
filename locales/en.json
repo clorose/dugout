@@ -1378,6 +1378,7 @@
   "slash.askNumber": "Which request, when there are several",
   "ask.more": "Use more access",
   "ask.cut": "… {n} more characters",
+  "bg.running": "Running in background",
   "step.run": "Run",
   "step.read": "Read",
   "step.search": "Search",

@@ -72,6 +72,7 @@ const initial = label => [...(label || '?')][0].toUpperCase();
 const FACES = new Set(['agy', 'chair', 'claude', 'codex', 'cursor', 'glm', 'opencode']);
 const faceOf = id => FACES.has(id) ? id : FACES.has(cliOf(id)) ? cliOf(id) : null;
 // 테두리 색(0 = 없음, 1~3): 한 프로젝트에 같은 AI가 둘 이상일 때만 서로 다르게 둘러 구분한다. 하나뿐이면 두르지 않는다.
+//   프로젝트가 섞인 목록(진행 중, 열린 세션 등)에서는 직접 고른 색만 두른다. 거기서는 색이 무엇을 구분하는지 알 수 없다 (list.js rowSeed)
 //   한 번 정한 색은 다른 대화가 열리고 닫혀도 바뀌지 않게 적어 둔다. 우클릭에서 고른 색이 먼저다
 const readVars = k => { try { const o = JSON.parse(localStorage.getItem(k) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
 const AV_VARS = readVars('dugout:avvar');
@@ -80,7 +81,7 @@ function shareVars(items, picked, kept) {
   const groups = {}, out = {};
   for (const x of items) (groups[x.key] ??= []).push(x.id);
   for (const ids of Object.values(groups)) {
-    const n = [0, 0, 0, 0], of = id => picked[id] ?? kept[id];
+    const n = [Infinity, 0, 0, 0], of = id => picked[id] ?? (kept[id] || null); // 둘 이상이면 모두 두른다. 두르지 않는 것(0)은 사용자가 고를 때만
     for (const id of ids) if (of(id) != null) n[of(id)]++;
     for (const id of ids) if (of(id) == null) { const v = n.indexOf(Math.min(...n)); kept[id] = v; n[v]++; }
     for (const id of ids) out[id] = picked[id] ?? (ids.length > 1 ? kept[id] : 0);
