@@ -137,7 +137,12 @@ const roleWord = id => { const r = curState?.mode === 'solo' ? null : memberOf(i
 const labelOf = id => id === 'chair' ? tr('common.chair') : memberOf(id)?.label ?? ADAPTERS.find(a => a.id === id)?.label ?? id;
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
-const hm = ts => new Date(ts).toLocaleTimeString(I18N.locale || 'ko-KR', { hour:'numeric', minute:'2-digit' });
+// 시각 표시. 설정 → 화면에서 12·24시간제를 고르고, 고르지 않았으면 언어에서 흔히 쓰는 대로 쓴다
+const clockOf = () => (typeof DASHDATA !== 'undefined' && DASHDATA?.times?.clock) || (/^h1/.test(new Intl.DateTimeFormat(I18N.locale || 'ko-KR', { hour: 'numeric' }).resolvedOptions().hourCycle) ? 12 : 24);
+const clockOpt = () => ({ hour: 'numeric', minute: '2-digit', hourCycle: clockOf() === 24 ? 'h23' : 'h12' });
+const hm = ts => new Date(ts).toLocaleTimeString(I18N.locale || 'ko-KR', clockOpt());
+// 이어지는 말 왼쪽의 좁은 자리에는 오전·오후를 빼고 쓴다. 넣으면 옆 글과 겹친다
+const hmShort = ts => new Intl.DateTimeFormat(I18N.locale || 'ko-KR', clockOpt()).formatToParts(new Date(ts)).filter(p => p.type !== 'dayPeriod').map(p => p.value).join('').trim();
 function dayLabel(ts) {
   const now = Date.now();
   if (sameDay(ts, now)) return tr('time.today');
@@ -250,7 +255,7 @@ function markLast(box) { const l = [...box.children].findLast(x => x.matches('.t
 function msg({ id, label, role, model, ts, html = null, vote, cont, me, title, before = '' }) {
   const acts = `<span class="macts"><button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button><button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${title ? `<small>${title}</small>` : ''}</span>`, main = html == null ? before : `${before}<div class="text">${html}</div>${chip(vote)}${acts}`;
   return cont
-    ? `<div class="m cont ${me ? 'me' : ''}"><div class="gut">${ts ? hm(ts) : ''}</div><div class="body">${main}</div></div>`
+    ? `<div class="m cont ${me ? 'me' : ''}"><div class="gut"${ts ? ` title="${esc(hm(ts))}"` : ''}>${ts ? hmShort(ts) : ''}</div><div class="body">${main}</div></div>`
     : `<div class="m ${me ? 'me' : ''}"><div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${av(id, label)}</div><div class="body">
         <div class="head"><span class="name"${me ? '' : ` data-who="${esc(id)}"`}>${esc(label)}</span>${role ? `<span class="role" title="${esc(roleText(role))}">${esc(dutyName(role.name) || role.duty)}</span>` : ''}${model ? `<span class="model">${esc(model)}</span>` : ''}${ts ? `<span class="time">${hm(ts)}</span>` : ''}</div>
         ${main}</div></div>`;

@@ -149,6 +149,20 @@ test('설정 창: Esc와 바깥 누르기로 닫히고, Tab이 창 밖으로 나
   } finally { await app.stop(); }
 });
 
+test('시간 표시: 24시간제로 바꾸면 열어 둔 대화의 시각이 바로 바뀌고, 이어지는 말의 시각은 본문과 겹치지 않는다', async ({ page }) => {
+  const at = new Date(); at.setDate(at.getDate() - 1); at.setHours(23, 56, 0, 0); const ts = at.getTime();
+  const app = await launch({ projects: ['alpha-web'], seed: a => a.seedRoom('room-late', { title: '밤 대화', cwd: a.proj('alpha-web'), seen: Date.now(), history: [{ kind: 'user', ts, text: '고쳐줘' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ts + 1000, text: '첫 답' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 2, ts: ts + 2000, text: '이어지는 답' }] }) });
+  try {
+    await gotoApp(page, app); await page.evaluate(() => open('room-late')); const time = page.locator('#log .m:not(.me) .time').first(), gut = page.locator('#log .m.cont:not(.me) .gut').last();
+    const fits = () => gut.evaluate(g => { const r = document.createRange(); r.selectNodeContents(g); return r.getBoundingClientRect().right <= g.nextElementSibling.getBoundingClientRect().left && g.scrollWidth <= g.clientWidth; });
+    await expect(time).toHaveText('오후 11:56'); await expect(gut).toHaveText('11:56'); expect(await fits()).toBe(true);
+    await openSettings(page, 'look'); await expect(page.locator('#clockSeg [data-clock="12"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#clockSeg [data-clock="24"]').click(); await expect(page.locator('#clockSeg [data-clock="24"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(time).toHaveText('23:56'); await expect(gut).toHaveText('23:56'); expect(await fits()).toBe(true);
+    await gotoApp(page, app); await page.evaluate(() => open('room-late')); await expect(time).toHaveText('23:56'); // 새로고침해도 남는다
+  } finally { await app.stop(); }
+});
+
 test('로그인이 풀린 AI: 메뉴에 알리고, 그 모델을 쓰는 기능에서 로그인 방법으로 이어진다', async ({ page }) => {
   const app = await launch({ seed: a => { seedRoom({ ...a, proj: () => a.work }); a.fakeState('login.json', { claude: false }); } });
   try {

@@ -94,7 +94,7 @@ function drawServer() {
   $('#srvSub').textContent = s.starting ? tr('srv.starting') : !s.on ? tr('srv.off') : `${tr('srv.on')}${s.since ? ` · ${dur(s.since)}` : ''}`;
   const who = !s.on ? '' : s.owner ? esc(tr('srv.ownerChat', { name: '\u0001' })).replace('\u0001', () => `<button type="button" data-owner="${esc(s.owner.id)}">${esc(s.owner.title ?? 'Claude')}</button>`) : esc(byWho(s));
   const info = [[tr('srv.infoName'), srvRaw(s) !== srvName(s) ? esc(srvRaw(s)) : '', 'srvmono'], [tr('srv.infoAddr'), !s.on ? '' : s.ports.length ? ports : esc(tr('srv.noPort'))], [tr('srv.infoCmd'), esc(s.cmd ?? ''), 'srvmono'], [tr('srv.infoDir'), esc(s.dir ?? ''), 'srvmono'], [tr('srv.infoWt'), esc(s.worktree ?? '')], [tr('srv.infoBy'), who],
-    [tr('srv.infoAt'), s.on && s.since ? esc(new Date(s.since).toLocaleString(I18N.locale || 'ko', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : '']]
+    [tr('srv.infoAt'), s.on && s.since ? esc(new Date(s.since).toLocaleString(I18N.locale || 'ko', { month: 'short', day: 'numeric', ...clockOpt() })) : '']]
     .filter(x => x[1]).map(([k, v, c]) => `<dt>${k}</dt><dd class="${c ?? ''}">${v}</dd>`).join('');
   if (info !== infoDrawn) { $('#srvInfo').innerHTML = infoDrawn = info; } // 같으면 그대로 둔다 (글자를 고르는 중에 풀리지 않게)
   const up = s.on || s.starting, acts = $('#srvActs');

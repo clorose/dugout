@@ -32,17 +32,23 @@ drawSendDown();
 // 목록을 나누는 시간. 서버(tags.json)에 두어 앱과 브라우저가 같은 값을 쓴다. 목록에 없는 값이 저장돼 있으면 그것도 보여 준다
 const TIME_PICKS = { read: ['minute', [0, 5, 15, 30, 60]], stale: ['hour', [0, 3, 6, 12, 24, 72]], auto: ['day', [0, 1, 2, 7, 14, 30]] };
 function drawTimes() {
+  for (const b of document.querySelectorAll('#clockSeg [data-clock]')) b.setAttribute('aria-pressed', String(Number(b.dataset.clock) === clockOf()));
   for (const s of document.querySelectorAll('[data-time]')) {
     const [unit, picks] = TIME_PICKS[s.dataset.time], v = TIMES()[s.dataset.time]; s.disabled = v == null; if (v == null) continue;
     s.innerHTML = [...new Set([...picks, v])].sort((a, b) => a - b).map(n => `<option value="${n}">${esc(n ? tr(`set.${unit}s`, { n }) : tr('set.never'))}</option>`).join(''); s.value = String(v);
   }
 }
-$('#setPane-look').addEventListener('change', async e => {
-  const s = e.target.closest('[data-time]'); if (!s) return; $('#timeErr').textContent = '';
-  const r = await api('/api/times', { json: { [s.dataset.time]: Number(s.value) } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+async function saveTime(k, v) {
+  $('#timeErr').textContent = '';
+  const r = await api('/api/times', { json: { [k]: v } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) $('#timeErr').textContent = r.error; else { DASHDATA.times = r; refresh().catch(() => {}); }
   drawTimes();
-});
+}
+$('#setPane-look').addEventListener('change', e => { const s = e.target.closest('[data-time]'); if (s) saveTime(s.dataset.time, Number(s.value)); });
+$('#clockSeg').onclick = async e => {
+  const b = e.target.closest('[data-clock]'); if (!b) return; await saveTime('clock', Number(b.dataset.clock));
+  if (current && lastView) applyView(lastView); if (HIST && $('#turns')) { const l = $('#agentBody'), top = l.scrollTop; drawTurns(HIST.who); l.scrollTop = top; } // 열어 둔 대화의 시각도 바로 바꾼다
+};
 
 // ---------- 입력 ----------
 // 크게 쓰기 (대화방과 열린 세션의 입력칸). 길게 쓰는 자리라 Enter는 줄바꿈이고 ⌘/Ctrl+Enter로 보낸다. 보내거나 Esc를 누르면 작아진다
