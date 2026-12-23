@@ -202,10 +202,10 @@ function renderDash() {
     setHead(filterName(FILTER), n, FILTER === 'agents' ? sourcesWord(l) : '');
     $('#projNew').hidden = true;
     if (FILTER === 'waiting') {
-      const g = waitGroups(l);
-      html = ['new', 'turn', 'stale'].filter(k => g[k].length).map(k => { const f = isFolded(k), rows = g[k];
-        return `<section class="dsec wait-${k}${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="${k}" aria-expanded="${!f}">${CHV}<span>${esc(tr(`wait.${k}`))} · ${rows.length}</span>${k === 'stale' ? `<small>${esc(tr('wait.staleNote', { n: STALE_H }))}</small>` : ''}</button></h3>${f ? '' : `${rows.slice(0, shown).map(rowOf).join('')}${moreBtn(rows)}`}</section>`; }).join('');
-    } else html = l.slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: n - l.length }))}</button>` : '' : moreBtn(l));
+      const g = waitGroups(l), due = new Set(l.map(x => x.id)); // 붙잡아 둔 일하는 중 대화는 줄만 두고 세지 않는다
+      html = ['new', 'turn', 'stale'].filter(k => g[k].length).map(k => { const f = isFolded(k), rows = g[k], c = rows.filter(x => due.has(x.id)).length;
+        return `<section class="dsec wait-${k}${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="${k}" aria-expanded="${!f}">${CHV}<span>${esc(tr(`wait.${k}`))}${c ? ` · ${c}` : ''}</span>${k === 'stale' ? `<small>${esc(tr('wait.staleNote', { n: STALE_H }))}</small>` : ''}</button></h3>${f ? '' : `${rows.slice(0, shown).map(rowOf).join('')}${moreBtn(rows)}`}</section>`; }).join('');
+    } else html = (FILTER === 'working' ? holdOpen('working', { all: [...l] }).all : l).slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: n - l.length }))}</button>` : '' : moreBtn(l));
   }
   const empty = PROJECT ? SRV.project === PROJECT ? [tr('empty.recentTitle'), tr('empty.recentDesc')] : ['…', ''] : FILTER === 'waiting' ? [tr('empty.waitingTitle'), tr('empty.waitingDesc')]
     : FILTER.startsWith('tag-') ? [tr('empty.keptTitle'), tr('empty.keptDesc')]

@@ -46,7 +46,7 @@ let ASKED = { d: null, s: new Set() };
 const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Set((DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => t.ask).map(t => t.id))) }; return ASKED.s.has(id); };
 // 줄의 상태 → [글, 색, 그림]. 입력 대기는 무엇을 기다리는지(물어봄·허락·머지·입력)로 나눈다
 const stateOf = x => x.archived ? [tr('tag.gray'), 'kept', 'box']
-  : x.source ? (x.status === 'working' ? ['', ''] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.blocked'), 'waiting', 'lock'] : x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : [tr('status.waiting'), 'waiting', 'reply'] : ['', ''])
+  : x.source ? (x.status === 'working' ? inWait() ? [tr('status.working'), 'working', 'work'] : ['', ''] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.blocked'), 'waiting', 'lock'] : x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : [tr('status.waiting'), 'waiting', 'reply'] : ['', ''])
   : x.status === 'merge' ? [`${x.copy ? tr('act.take') : tr('act.merge')} · ${x.files}${x.commits ? ` · ${x.commits}` : ''}`, 'merge', 'merge']
   : x.asking ? [tr('status.blocked'), 'waiting', 'lock']
   : x.status === 'working' ? [x.speaking ? tr('status.turn', { name: x.speaking }) : tr('status.working'), 'working', 'work']
@@ -95,7 +95,7 @@ const whereOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'O
   : x.term ? `${x.term === 'iterm' ? 'iTerm2' : 'Terminal'} · ${AGENT_LABEL[x.agent] ?? x.agent}` : `${x.where ?? 'Terminal'} · ${tr('common.readOnly')}`;
 function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
-  const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : tr('status.working')) : [inProject() && !stateOf(x)[0] ? tr('common.idle') : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
+  const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : inWait() ? '' : tr('status.working')) : [inProject() && !stateOf(x)[0] ? tr('common.idle') : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
   return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), x.id)}
     <div class="l0"><span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
@@ -119,16 +119,26 @@ const timeOf = x => x.source ? x.reply?.ts ?? x.since : x.mtime;
 const byTime = l => l.sort((a, b) => (timeOf(b) ?? 0) - (timeOf(a) ?? 0));
 const needOf = d => byTime([...d.merge, ...d.waiting, ...d.working.filter(r => r.asking), ...(d.sessions ?? []).filter(x => x.wait && !x.archived && x.status !== 'working')]);
 // 입력 대기를 세 칸으로: 새 답 → 내 차례(읽었고 답장이 남음) → 한참 멈춘 대화. 칸 안은 최근 순
-//   열어 둔 대화는 읽어도 있던 칸에 둔다. 누르자마자 줄이 아래로 옮겨 가면 놓친다. 다른 것을 열면 제 칸으로 간다
 const STALE_H = 6;
-let WAIT_AT = new Map();
 function waitGroups(l, now = Date.now()) {
-  const g = { new: [], turn: [], stale: [] }, at = new Map();
-  for (const x of l) {
-    const k = ((x.id === current || x.id === currentAgent) && WAIT_AT.get(x.id)) || (isNew(x) ? 'new' : now - (timeOf(x) ?? 0) > STALE_H * 3600_000 ? 'stale' : 'turn');
-    at.set(x.id, k); g[k].push(x);
+  const g = { new: [], turn: [], stale: [] };
+  for (const x of l) g[isNew(x) ? 'new' : now - (timeOf(x) ?? 0) > STALE_H * 3600_000 ? 'stale' : 'turn'].push(x);
+  return holdOpen('waiting', g);
+}
+// 오른쪽에 열어 둔 대화는 읽거나, 답을 보내 일하는 중이 되거나, 답이 끝나도 목록의 있던 자리에 둔다. 대화하는 중에 줄이 사라지거나 옮겨 가면 놓친다
+//   다른 대화를 열거나 닫으면 제자리로 간다. 보관하거나 지운 것은 붙잡지 않는다. g = { 칸: [줄] }
+const HOLD = {}; // 목록 이름 → { id, k: 칸, i: 그 칸의 몇 번째 }
+function holdOpen(f, g) {
+  const id = current ?? currentAgent, h = HOLD[f]?.id === id ? HOLD[f] : null;
+  if (!id) { delete HOLD[f]; return g; }
+  if (h) {
+    const x = [...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].find(y => y.id === id);
+    for (const k in g) g[k] = g[k].filter(y => y.id !== id);
+    if (x && !x.archived) g[h.k].splice(h.i, 0, x); else delete HOLD[f];
+    return g;
   }
-  WAIT_AT = at;
+  delete HOLD[f];
+  for (const k in g) { const i = g[k].findIndex(y => y.id === id); if (i >= 0) HOLD[f] = { id, k, i }; }
   return g;
 }
 const keptOf = d => byTime([...(d.archived ?? []), ...(d.sessions ?? []).filter(x => x.archived && x.status !== 'working')]);
