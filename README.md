@@ -9,17 +9,33 @@ A unified workspace to monitor, reply to, and direct coding AI agents (Claude Co
 - **Huddle**: See every project's pending replies, merge-ready worktrees, active sessions, and running dev servers at a glance.
 - **Batch Dispatch & Autonomous Manager**: Send instructions to multiple projects at once from the fixed bottom bar, and optionally delegate routine follow-ups via 4 manager modes (`Off · Approve · Semi-Auto · Auto`).
 - **Multi-AI Debates & 1:1 Tasks**: Run structured debates with a Chair and roles, or isolate 1:1 coding tasks in git worktrees before merging safely.
-- **Access Anywhere**: Local Web UI (`localhost:4747`), Tailscale remote access, cross-device pairing, and a personal Discord bot.
+- **Access Anywhere**: macOS Desktop App (Apple Silicon), Local Web UI (`localhost:4747`), Tailscale remote access, cross-device pairing, and a personal Discord bot.
 
 <img src="docs/screenshots/en/huddle.png" alt="Huddle screen" width="100%">
 
 ## Quick Start
 
-Requires **Node 20+** on macOS or Linux (including WSL) — **Node 22+** for the Discord bot, **Node 24+** for built-in SQLite History DB. Install and sign in to the AI CLIs you plan to use (`claude` and `codex` are the default debate participants).
+Choose either the **macOS Desktop App** or the **Web UI (CLI)** — both provide the same interface and features. Install and sign in to the AI CLIs you plan to use (`claude` and `codex` are the default debate participants).
+
+### macOS Desktop App (Apple Silicon, macOS 13.5+)
+
+No Node.js installation is needed (Node is bundled inside the app).
+
+1. Download the `.dmg` from [GitHub Releases](https://github.com/clorose/dugout/releases/latest), drag `duggle` into **Applications**, and open it.
+2. **First launch (unsigned app)**: Because the app is not Apple-notarized, macOS blocks it the first time. Open it once (it gets blocked) → go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** → click **Open** in the dialog ([Apple guide](https://support.apple.com/en-us/102445)). After allowing it once, it opens normally.
+   - *Why it is unsigned*: Apple Developer signing costs $99/year, and duggle is a free open-source tool. The full source code is on GitHub; if you prefer not to bypass Gatekeeper, use the Web UI via npm below.
+3. Closing the window keeps duggle running in the menu bar, and quitting the app lets running AI tasks finish. If duggle is already running, opening the app attaches to that screen.
+
+- **Limitations**: Apple Silicon (macOS 13.5+) only. Intel Macs, Linux, and Windows (WSL) should use the Web UI below (Linux and Windows desktop apps are planned for 1.0). Auto-update is not available yet.
+
+### Web UI / CLI (macOS · Linux · WSL)
+
+Requires **Node 20+** on macOS or Linux (including WSL) — **Node 22+** for the Discord bot, **Node 24+** for built-in SQLite History DB.
 
 ```bash
 npm i -g duggle      # installs duggle, duggle-ui, duggle-discord
 duggle               # starts the background server and opens http://localhost:4747
+duggle doctor        # checks which AI CLIs are installed and signed in
 ```
 
 - **First run**: The first screen shows which AI CLIs are installed and logged in, with the commands to run if any are missing. Pick at least one model to use for briefings, splitting instructions, debate roles, and the Manager. Change it anytime from **Settings** at the bottom of the sidebar.
@@ -56,7 +72,8 @@ git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && 
 
 The landing screen. Unlike standard 3-column list views (sidebar · list · conversation), Huddle uses a **2-column layout + full-width fixed command bar** focused on project status and action:
 
-- **Left — Project Status**: Numbered projects showing questions, waiting replies, merge-ready worktrees, active runs, and dev server ports, with instant filter/search.
+- **Left — Project Status**: Numbered projects showing questions, active/waiting replies, merge-ready worktrees, active runs, and dev server ports. Filter by **All · Current · Waiting** or search instantly; conversations with no reply for over 6 hours fold under each project.
+- **Side-by-side browsing**: Clicking a row keeps Huddle docked on the left while opening the conversation on the right (on mobile, it switches between Huddle and the chat). Project numbers and the bottom command bar stay visible so you can read replies while composing `1/ … 2/ …` instructions and move to the next chat with `J` / `K`.
 - **Right — Autonomous Manager**: One-click mode switch (`Off · Approve · Semi-Auto · Auto`), pending approval drafts, and collapsible activity logs.
 - **Bottom — Fixed Command Bar**: Always anchored at the bottom so you can dispatch instructions to any project immediately.
 
@@ -96,11 +113,18 @@ Click **Briefing** in Huddle to have the model you set for briefing summarize un
 
 <img src="docs/screenshots/en/project.png" alt="Project screen" width="100%">
 
-- **Sidebar**: Needs Reply, Working, Open Sessions, Debates, Recent, Archived, History DB, Trash, Running Servers, Tags, Projects, Language (`Auto · ko · en · ja · zh-CN`), and Theme (`System · Light · Dark`).
+- **Sidebar**: Huddle, **Active** (split into **Current** — unread replies above working chats — and **Waiting**, with chats unanswered for over 6 hours folded into **Gone quiet** at the bottom), Open Sessions, Debates, Recent, Archived, History DB, Trash, Running Servers, Tags (collapsible), Projects, and **Settings** at the bottom (**My Models**, **Model per Feature**, **Display** for Language · Theme · **Notify me of new replies** · **After sending** · timing thresholds, **Orca**, and **Chat History**).
+- **Status cues**: A red dot and bold title mark unread replies, **Needs Permission**, and **Needs answer** (read chats turn gray); orange marks working; navy marks merge-ready. Right-click **Mark as unread** to restore the red dot. Lists also show each chat's git branch (omitting the repo's default branch) and full folder path on hover.
 - **Projects**: Add folders with `+`, start chats per project via `+ New Chat`, and reorder with drag-and-drop or `Alt+↑/↓`. Removing a project only hides it from duggle without deleting files.
-- **Chat UX**: Pinned chats stay on top; drag-select any text to quote (`Add to chat`); change the model and effort level (Claude, Codex) mid-conversation from the button under the input, or hand a 1:1 channel to another AI, which rereads the conversation first (every AI in Orca chats can be changed; in terminal sessions, only Claude); view the context ring and cumulative token usage; distinguish multiple instances of the same AI via 4 icon border colors; switch between `Review in Debate` and `Switch to Task`.
+- **Chat UX**:
+  - Pinned chats stay on top; rename any chat from `folder / title ✎` in the header (1:1, debates, Orca, and terminal chats); use the header `⋯` menu for color tags, pin, mark unread, delete, and **Get the answer when another chat finishes**.
+  - Drag-select any text to quote (`Add to chat`); reply, copy (with **Copied** feedback), and token counts appear below each message; markdown tables, links, blockquotes, horizontal rules, and nested lists render cleanly.
+  - Change the model and effort level (Claude, Codex) mid-conversation from the button under the input, or hand a 1:1 channel to another AI, which rereads the conversation first (every AI in Orca chats can be changed; in terminal sessions, only Claude).
+  - Click the context ring to inspect per-category usage (Claude; used/remaining for other AIs), the **Rot index** (0–95 heuristic score & reasons for Claude and Codex), and **Continue in a new chat** to hand recent messages (up to 60k chars) to a fresh AI while archiving the old chat.
+  - Multiple instances of the same AI in one project get distinct **Icon border colors** (4 colors; customizable via right-click); switch between `Review in Debate` and `Switch to Task`.
+  - **Notifications & scroll**: Turn on **Settings → Display → Notify me of new replies** (off by default, per device) to get OS/browser alerts when duggle isn't focused — clicking opens that chat in Huddle (works even when the Mac app window is closed; browsers require `localhost` or HTTPS with an open tab). Choose **After sending** (`Jump to latest` or `Stay in place`) per browser.
 - **Dev Servers**: Auto-detects running servers per repo, supports start/stop, log inspection, **Ask AI with this log**, and custom server labels (`package.json` `"duggle": { "servers": { "dev": "Admin" } }`).
-- **Tags & Archive**: Right-click (long-press on mobile) for 6 color tags or gray Archive. Unanswered chats older than 2 days auto-archive.
+- **Tags & Archive**: Right-click (long-press on mobile) for 6 color tags or gray Archive. Read chats with no reply for over 2 days auto-archive (configurable in **Settings → Display**; unread replies never auto-archive).
 
 <details>
 <summary>Shortcuts, image paste, trash & release notes</summary>
@@ -135,9 +159,10 @@ Detach with `Ctrl+]` while the background daemon keeps sessions alive (auto-exit
 | SSH remote Claude Code | Read-only | `~/.duggle/hosts.json` |
 | Paired device duggle session | Yes (if replyable on remote) | Tailscale, duggle on both |
 
-- **Watch**: Lets one session automatically receive the final reply of another session when it finishes.
-- **Move to a channel**: Moves a conversation you were having in Orca or a terminal into a 1:1 channel so you can continue it here. Claude and Codex keep their memory of it; other AIs read the earlier conversation first. It keeps working in the same folder, so there is nothing to merge. For closed Claude and Codex conversations, use **Bring over a chat from Orca or a terminal** at the bottom of the new channel screen. The original conversation is left unchanged.
-- **Queue**: Messages sent while an AI is busy stack with group numbers (`1, 1, 2`) and configurable delivery timing (`Between steps`, `When done`, `Send now`).
+- **Get the answer when another chat finishes**: Available from the header `⋯` menu in both open sessions and 1:1 channels so one chat automatically receives another chat's final reply when it finishes.
+- **Continue in duggle**: From an open Orca or terminal session, click **`⋯ → Continue in duggle`** to move the conversation into a 1:1 channel along with its messages (latest 400 loaded first; scroll to the top to load 100 earlier messages at a time), model, effort, permissions, color tag, pin, icon border color, and active answer-on-finish links. Claude and Codex keep their memory; other AIs read the carried-over messages first. Work continues in the original folder (nothing to merge; deleting that folder removes uncommitted work). For closed Claude and Codex conversations, use **Bring over a chat from Orca or a terminal** at the bottom of the new channel screen. The original conversation is left unchanged (archived in duggle's list). Busy chats and chats on other devices cannot be brought over, and later replies in the original chat do not sync over.
+- **Stop a reply**: While an AI is replying, click the **Stop** button next to Send to interrupt just the current reply while keeping the conversation open (not supported for Claude launched in Terminal.app or SSH sessions; Orca chats require enabling **Settings → Orca**).
+- **Queue**: Messages sent while an AI is busy stack with group numbers (`1, 1, 2`) and configurable delivery timing (`Between steps`, `When done`, `Send now`). Stopping a reply also pauses queued items until you click **Send now** or send a new message. 1:1 channels share the same queue (`Between steps` is supported on Claude and Codex).
 
 ## Debates
 
@@ -165,9 +190,10 @@ duggle --room <ID> "What about cache invalidation?"
 Work with a single AI directly on your repository (`New Channel → 1:1 Task` or `duggle "..." --solo`).
 
 - On git repos, each task runs in an isolated `task/<room-id>` worktree (including uncommitted changes). Your main working tree stays untouched until you click **Merge**.
-- Claude, Codex, and Antigravity stay running for 10 minutes after a reply. Changing the model, effort, or permissions is sent to the running AI as a signal, so nothing is added to the conversation.
-- While they work, the channel shows what they write, the files they read, and the commands they run. When the reply is done, this folds into **Steps: N** above it. It is shown only on the web, never posted to Discord.
-- Pick permissions with the shield button at the bottom left of the input: read only, ask first, allow edits (default), auto-approve, or full access. When the AI asks for permission, the channel shows what it wants to do and waits for **Allow** or **Deny** (`!allow` and `!deny` on Discord). OpenCode and GLM don't block writes outside the working folder, so they offer only read only and full access (default). Orca chats can be changed here too (with "ask first", the prompt appears in Orca). Terminal sessions only show their current permissions.
+- Claude, Codex, and Antigravity stay running for 10 minutes after a reply (with no 10-minute cap on running tasks). Changing the model, effort, or permissions is sent to the running AI as a signal, so nothing is added to the conversation.
+- While they work, the channel shows what they write, their thinking summaries (Claude and some Codex models), the files they read, and the commands they run. When the reply is done, this folds into **Steps: N** above it. It is shown only on the web, never posted to Discord.
+- **Claude-specific 1:1 features**: **Plan first** permission (reads and proposes a plan without editing files; click **Go ahead** to switch back to your previous permission and run it), interactive multiple-choice questions (**Needs answer** in the list; numbered replies in Discord), slash commands such as `/compact`, and a **Background commands: N** pill above the composer (keeping the AI alive while background commands run).
+- Pick permissions with the shield button at the bottom left of the input: **Read only**, **Plan first** (Claude), **Ask first**, **Allow edits** (default), **Auto-approve**, or **Full access**. When the AI asks for permission, the channel shows what it wants to do and waits for **Allow** or **Deny** (`!allow` and `!deny` on Discord). OpenCode and GLM don't block writes outside the working folder, so they offer only **Read only** and **Full access** (default). Orca chats can be changed here too (with **Ask first**, the prompt appears in Orca). Terminal sessions only show their current permissions.
 
 ## History DB (Optional)
 
