@@ -175,20 +175,21 @@ function renderPeople(state, history = []) {
 }
 
 let curState = null, lastView = null;
+function applyTitle({ state, history, kind, named }) {
+  const own = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || tr('new.title'), title = named ?? own;
+  drawHead('title', { id: current, room: true, project: DASHDATA && rooms(DASHDATA).find(r => r.id === current)?.projectName, kind, title, own: named ? own : null });
+  document.title = `${title} · duggle`; input.placeholder = tr('chat.inputTo', { title });
+}
 function applyView(view) {
   const { state, history, running } = view;
   curState = state; lastView = view;
-  const title = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || tr('new.title');
-  const pj = DASHDATA && rooms(DASHDATA).find(r => r.id === current)?.projectName;
-  $('#title').innerHTML = `${pj ? `<span class="pjn">${esc(pj)}</span>` : ''}${kindTag(lastView?.kind)}${esc(title)}`;
-  document.title = `${title} · duggle`;
+  applyTitle(view);
   $('#typing').textContent = !running ? ''
     : state.asking?.length ? tr('room.askingYou', { name: labelOf(state.asking[0].who) })
     : state.task && state.speaking ? tr('room.writingDocBy', { name: labelOf(state.speaking) })
     : state.speaking ? tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
   $('#stop').hidden = !running;
   input.disabled = false;
-  input.placeholder = tr('chat.inputTo', { title });
   syncSend();
   drawQueue($('#roomQ'), running ? view.queue : []);
   const log = $('#log');

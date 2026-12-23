@@ -702,6 +702,7 @@
   "err.groupMin": "编号必须大于等于 1。",
   "err.nothingToSay": "没有可发送的内容。",
   "err.tagNoRename": "该标签无法重命名",
+  "err.badTitle": "名称无效",
   "err.unknownTag": "未知的标签",
   "err.badRoomId": "无效的房间 ID。",
   "err.roomNotFound": "未找到该房间。",

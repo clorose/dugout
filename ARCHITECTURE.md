@@ -59,6 +59,7 @@
 - `lib/aliases.mjs`: 프로젝트 별칭(`<ROOT>/aliases.json`). AI 메모리가 아니라 duggle이 저장해 나누는 AI가 바뀌어도 같은 별칭을 쓴다
 - `lib/projects.mjs`: 왼쪽 프로젝트 순서·추가·경로·삭제(`project-order.json`). `addProject`로 사용자가 고른 폴더만 직접 추가하고 경로(`paths`)를 기억한다. 화면은 전체 순서가 아니라 "이것을 저것 앞으로"만 보낸다(PC와 폰이 서로의 순서를 덮어쓰지 않게). 테스트는 `test/projects.test.mjs`
 - `lib/folders.mjs`: 사용자가 등록한 프로젝트 폴더(`<ROOT>/.env`의 `DUGGLE_PROJECTS`, `addRoot`·`removeRoot`)와 그 안의 프로젝트 찾기(바로 아래 + 3단계까지의 git 저장소). 등록하지 않은 곳은 훑지 않는다. 등록 줄이 없는 채로 켜지면 `initRoots`가 한 번 만든다(전부터 쓰던 사람은 홈의 `NN_` 번호 폴더를 옮겨 적는다), 이름 정렬(숫자→영어→한글), 즐겨찾기·숨김
+- `lib/titles.mjs`: 사용자가 바꾼 대화 제목(`<ROOT>/titles.json`). 방과 열린 세션에 같은 방식으로 입히고(`named`), 원래 제목은 `ownTitle`로 준다. 방의 `state.json`과 Orca·터미널의 제목은 건드리지 않는다. 화면은 `ui/app/title.js`(폴더 / 제목 ✎)를 모든 대화가 같이 쓴다. 테스트는 `test/titles.test.mjs`
 - `lib/tags.mjs`: 대화(방·열린 세션)의 색 점 태그와 보관(`<ROOT>/tags.json`). 회색이 보관이며 입력 대기 2일 초과 시 자동 보관. 테스트는 `test/tags.test.mjs`
 
 ### 3. 열린 세션·터미널·대기열·지켜보기

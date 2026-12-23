@@ -5,13 +5,14 @@ const AGENT_DRAFTS = {};
 //   보낸 직후에는 입력칸 위에 '보냄' 줄이 생겨 대화 칸이 줄어든다. 위치만 재면 맨 아래에 있던 것을 놓친다
 let agentPin = null;
 let agentLoad = 0, agentAt = null, agentSubBase = '';
+const agentHead = (x, id) => drawHead('agentTitle', { id, project: x?.projectName, title: x?.title ?? tr('common.untitled'), own: x?.ownTitle ?? null, fixed: !x });
 async function openAgent(id) {
   if (es) { es.close(); es = null; }
   current = null; currentSrv = null; currentArch = null; currentAgent = id; markSel(); $('#agentView > footer').hidden = false;
   showPane('agentView'); screen('detail');
   const x = DASHDATA?.sessions?.find(s => s.id === id);
-  $('#agentTitle').textContent = x?.title ?? tr('common.untitled');
-  agentSubBase = [x?.projectName, x ? whereOf(x) : null, x?.status === 'working' ? tr('status.working') : x?.since ? ago(x.since) : null].filter(Boolean).join(' · ');
+  agentHead(x, id);
+  agentSubBase = [x ? whereOf(x) : null, x?.status === 'working' ? tr('status.working') : x?.since ? ago(x.since) : null].filter(Boolean).join(' · ');
   $('#agentSub').textContent = agentSubBase;
   const can = x?.canReply !== false;
   $('#agentHint').textContent = !can ? tr('agent.readOnlyLong', { host: x?.host ? x.host + ' ' : '' }) : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? tr('agent.hintLive') : tr('agent.hintQueued')) : tr('agent.enterHint');
@@ -112,8 +113,8 @@ async function openArch(id) {
   current = null; currentAgent = null; currentSrv = null; showPane('agentView'); currentArch = id; markSel(); screen('detail'); agentLoad++;
   const x = ARCH.sessions.find(s => s.id === id), body = $('#agentBody'); HIST = null;
   $('#agentView > footer').hidden = true; $('#agentErr').textContent = '';
-  $('#agentTitle').textContent = x?.title ?? tr('common.untitled');
-  $('#agentSub').textContent = [x?.project, x?.first_at ? new Date(x.first_at).toLocaleDateString(I18N.locale || 'ko-KR') : null, tr('arch.savedChat')].filter(Boolean).join(' · ');
+  drawHead('agentTitle', { id, project: x?.project, title: x?.title ?? tr('common.untitled'), fixed: true });
+  $('#agentSub').textContent = [x?.first_at ? new Date(x.first_at).toLocaleDateString(I18N.locale || 'ko-KR') : null, tr('arch.savedChat')].filter(Boolean).join(' · ');
   $('#agentActs').innerHTML = `<button type="button" class="btn ghost sm danger" data-archs>${esc(tr('arch.deleteChat'))}</button>`;
   body.innerHTML = '<div id="turns"><div class="dskel"></div><div class="dskel"></div></div>';
   const r = await api(`/api/archive/turns?id=${encodeURIComponent(id)}`).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));

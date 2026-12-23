@@ -111,7 +111,7 @@
   <section id="agentView" hidden>
     <header>
       <button class="icon-btn" id="agentBack" aria-label="목록으로" data-i18n-aria="nav.backToList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <div class="ah"><b id="agentTitle"></b><small id="agentSub"></small></div>
+      <div class="ah"><div class="hl" id="agentTitle"></div><small id="agentSub"></small></div>
       <div id="agentActs"></div>
       <button type="button" class="icon-btn paneX" data-pane-close aria-label="화면 닫기" title="화면 닫기 (Esc)" data-i18n-aria="common.closePane" data-i18n-title="common.closePaneEsc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
@@ -188,7 +188,7 @@
       <button class="icon-btn" id="back" aria-label="목록으로" data-i18n-aria="nav.backToList">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
       </button>
-      <div id="title"></div>
+      <div class="ah"><div class="hl" id="title"></div></div>
       <button type="button" id="roomTok" class="tok-pill" title="대화 총 토큰 · 눌러서 참가자별 보기" data-i18n-title="tok.roomTitle" hidden></button>
       <div id="roomActs"></div>
       <button id="peopleBtn" title="대화상대" data-i18n-title="chat.people" hidden><span class="faces"></span><span class="cnt"></span></button>
@@ -339,6 +339,7 @@
 <script src="/vendor/sortable.min.js"></script>
 <script src="/app/api.js"></script>
 <script src="/app/core.js"></script>
+<script src="/app/title.js"></script>
 <script src="/app/room.js"></script>
 <script src="/app/steps.js"></script>
 <script src="/app/list.js"></script>

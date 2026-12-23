@@ -702,6 +702,7 @@
   "err.groupMin": "The number must be 1 or greater.",
   "err.nothingToSay": "There is no text to send.",
   "err.tagNoRename": "This tag cannot be renamed",
+  "err.badTitle": "That name is not valid",
   "err.unknownTag": "Unknown tag",
   "err.badRoomId": "Invalid room ID.",
   "err.roomNotFound": "The room was not found.",

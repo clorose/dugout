@@ -275,3 +275,23 @@ test('프로젝트 삭제: duggle에서만 빠지고 폴더와 대화는 남는�
   await expect(row(page, 'room-gamma')).toBeVisible();
   expect(app.rootJson('project-order.json').removed).toEqual([]);
 });
+
+test('제목 바꾸기: 폴더 / 제목 옆의 ✎로 고치고, 5초 갱신에도 쓰던 글이 남고, Esc는 취소, 비우면 원래 제목', async ({ page }) => {
+  app.seedRoom('room-name', { title: '처음 한 말', cwd: app.proj('delta-docs'), history: talk('네.', 60_000), seen: Date.now() });
+  await gotoApp(page, app); await openProject(page, 'delta-docs');
+  await row(page, 'room-name').click();
+  const head = page.locator('#title'), name = head.locator('.ht'), pen = head.locator('[data-rename]'), box = head.locator('input');
+  await expect(head.locator('.pjn')).toHaveText('delta-docs'); await expect(name).toHaveText('처음 한 말');
+  await pen.click(); await expect(box).toHaveValue('처음 한 말');
+  await box.fill('쓰는 중'); await refreshNow(page); await page.evaluate(() => applyView(lastView));
+  await expect(box).toHaveValue('쓰는 중');
+  await box.press('Escape');
+  await expect(name).toHaveText('처음 한 말'); await expect(page.locator('#chat')).toBeVisible();
+  await pen.click(); await box.fill('지휘 <b>방</b>'); await box.press('Enter');
+  await expect(name).toHaveText('지휘 <b>방</b>'); await expect(row(page, 'room-name')).toContainText('지휘 <b>방</b>');
+  await gotoApp(page, app); await openProject(page, 'delta-docs'); await row(page, 'room-name').click();
+  await expect(name).toHaveText('지휘 <b>방</b>');
+  await pen.click(); await box.fill(''); await expect(box).toHaveAttribute('placeholder', '처음 한 말'); await box.press('Enter');
+  await expect(name).toHaveText('처음 한 말'); await expect(row(page, 'room-name')).toContainText('처음 한 말');
+  expect(app.rootJson('titles.json')).toEqual({});
+});

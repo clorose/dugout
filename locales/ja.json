@@ -702,6 +702,7 @@
   "err.groupMin": "番号は1以上にしてください。",
   "err.nothingToSay": "送る文がありません。",
   "err.tagNoRename": "名前を変更できないタグ",
+  "err.badTitle": "名前が正しくありません",
   "err.unknownTag": "不明なタグ",
   "err.badRoomId": "不正なルームIDです。",
   "err.roomNotFound": "ルームが見つかりません。",

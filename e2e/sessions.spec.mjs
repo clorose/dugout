@@ -18,7 +18,7 @@ const openSession = async (page, s) => {
   await page.locator('#projects [data-p="alpha-web"]').click({ position: { x: 22, y: 16 } }); // 줄 가운데에는 '새 채팅(+)' 버튼이 올 수 있어서 앞쪽을 누른다
   await page.locator(`#dashList .dr[data-agent="${s.pane ? `tmux:${s.pane}` : `cc:${s.id}`}"]`).click();
   await expect(page.locator('#agentView')).toBeVisible();
-  await expect(page.locator('#agentTitle')).toHaveText(s.name);
+  await expect(page.locator('#agentTitle .ht')).toHaveText(s.name);
 };
 
 test.beforeAll(async () => {
@@ -134,6 +134,15 @@ test('일하는 중이 되어도 진행 중 목록에 남고(맨 아래 칸, 열
   await until(S.reply, 'idle', false);
   await expect(at(S.reply)).toBeVisible();
   await expect(working).toHaveText(`일하는 중${busy - 1}`); // 줄은 남기고 수에서는 뺀다
+});
+
+test('열린 세션도 제목을 바꿀 수 있다 (duggle에서 보이는 이름만)', async ({ page }) => {
+  await openSession(page, S.close);
+  const head = page.locator('#agentTitle'), at = page.locator(`#dashList .dr[data-agent="tmux:${S.close.pane}"]`);
+  await head.locator('[data-rename]').click(); await head.locator('input').fill('바꾼 이름'); await head.locator('input').press('Enter');
+  await expect(head.locator('.ht')).toHaveText('바꾼 이름'); await expect(at).toContainText('바꾼 이름');
+  await head.locator('[data-rename]').click(); await head.locator('input').fill(''); await page.locator('#agentIn').click(); // 다른 곳을 눌러도 저장된다
+  await expect(head.locator('.ht')).toHaveText(S.close.name); await expect(at).toContainText(S.close.name);
 });
 
 test('빈 글은 보낼 수 없다', async ({ page }) => {
