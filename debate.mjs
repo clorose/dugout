@@ -379,7 +379,7 @@ async function liveFor(me) {
   if (live?.member === me && live.s.alive) return live.s;
   await closeLive();
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
-  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onStep: watched });
+  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onStep: watched });
   live = { s, member: me, model: me.model ?? null, perm };
   return s;
 }
@@ -425,9 +425,17 @@ function startProgress(me) { doing.clear(); progress = { turn: state.turn, who: 
 function takeSteps(reply) { progress = null; clearTimeout(progressTimer); progressTimer = null; rmSync(PROGRESS, { force: true }); return doing.take(reply); }
 rmSync(PROGRESS, { force: true }); // 지난 프로세스가 갑자기 꺼지며 남긴 것
 // 시키지 않았는데 스스로 한 말 (뒤에서 돌리던 명령이 끝났을 때 등)
-function spoke(me, { text, usage }) {
-  lastActive = Date.now(); state.turn++;
-  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text, took: 0, usage, ...doing.take(text) }); save();
+function spoke(me, { text, usage = null }) {
+  lastActive = Date.now(); if (!progress) state.turn++;
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text, took: 0, usage, ...doing.take(text) });
+  if (progress) { progress.turn = ++state.turn; saveProgress(); } // 차례가 아직 안 끝났다. 남은 답은 다음 번호로 이어진다
+  save();
+}
+// Stop Hook이 답을 돌려보냈다: 거기까지의 답을 답으로 남기고(마지막 말만 답으로 치면 가려진다), 이유는 접어서 붙인다
+function hooked(me, why) {
+  const text = doing.list().at(-1)?.text?.trim();
+  if (text) spoke(me, { text });
+  add({ kind: 'system', event: 'hook', text: tt('sys.hook'), why });
 }
 // 허락 요청: 방 기록에 남기고 state.asking에 둔다. 사용자가 답하면 control의 answer로 온다
 const TOOL_WORD = { Bash: 'ask.run', Edit: 'ask.edit', Write: 'ask.edit', NotebookEdit: 'ask.edit', WebFetch: 'ask.web', WebSearch: 'ask.web', Permission: 'ask.more' };
@@ -589,10 +597,10 @@ function control(onLeave, only) {
 // 1:1 작업: 쌓인 사용자 메시지에 한 번 답한다. 그사이 온 메시지는 다음 차례에 받는다
 async function soloTurn() {
   const me = members[0];
-  const turn = ++state.turn, t0 = Date.now(), cmd = me.sessionId ? slashOf(me) : null;
+  state.turn++; const t0 = Date.now(), cmd = me.sessionId ? slashOf(me) : null;
   const res = await speak(me, []);
   me.sessionId = res.sessionId;
-  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn, text: res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')), took: Math.round((Date.now() - t0) / 1000), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text: res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')), took: Math.round((Date.now() - t0) / 1000), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
   state.speaking = null; save();
   if (state.worktree) reportChanges();
 }

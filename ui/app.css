@@ -90,6 +90,9 @@
   .sys { display:flex; align-items:center; gap:12px; margin:10px 20px; font-size:12.5px; color:var(--muted); text-align:center; }
   .sys::before, .sys::after { content:''; flex:1; border-top:1px solid var(--line); }
   .sys span { max-width:75%; }
+  .hookln { margin:8px 20px; font-size:12.5px; color:var(--muted); } .hookln summary { display:flex; align-items:center; gap:12px; cursor:pointer; list-style:none; } .hookln summary::-webkit-details-marker { display:none; }
+  .hookln summary::before, .hookln summary::after { content:''; flex:1; border-top:1px solid var(--line); } .hookln summary span::after { content:' ›'; } .hookln[open] summary span::after { content:' ⌄'; } .hookln summary:hover { color:var(--text); }
+  .hookln p { margin:8px auto 0; max-width:640px; padding:8px 12px; border-radius:8px; background:var(--soft); color:var(--tx-2); white-space:pre-wrap; overflow-wrap:anywhere; }
   .sys.end { font-weight:600; color:var(--tx-2); }
   .sys.reset { color:var(--amber); font-weight:600; }
   .sys.reset::before, .sys.reset::after { border-color:var(--amber-line); }
@@ -838,11 +841,12 @@
   .tok-pill { flex:none; padding:2px 8px; border-radius:999px; font:500 11.5px/1.5 var(--sans); color:var(--muted); background:var(--soft); white-space:nowrap; font-variant-numeric:tabular-nums; }
   .tok-pill:hover { color:var(--text); background:var(--hover); }
   #chat, #agentView { position:relative; }
-  .to-end { position:absolute; right:22px; bottom:112px; z-index:4; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:var(--raise); color:var(--tx-2); border:1px solid var(--line-2); box-shadow:0 4px 14px var(--shadow); cursor:pointer; }
+  /* 맨 아래로: 대화 칸 가운데, 입력칸·대기 중 상자 바로 위. 아래 칸이 커지면 같이 올라가서 그 안의 버튼을 덮지 않는다 */
+  .endbar { position:relative; height:0; z-index:4; }
+  .to-end { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:var(--raise); color:var(--tx-2); border:1px solid var(--line-2); box-shadow:0 4px 14px var(--shadow); cursor:pointer; }
   .to-end:hover { color:var(--text); background:var(--soft); }
   .to-end svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
   .to-end[hidden] { display:none; }
-  #agentView:has(> footer[hidden]) .to-end { bottom:20px; }
   /* 프로젝트 + 추가, 프로젝트별 새 채팅 +, 입력칸 모델 선택 & 컨텍스트 링 */
   #projHead { display:flex; align-items:center; justify-content:space-between; padding-right:4px; }
   .proj-add { width:24px; height:24px; border-radius:6px; display:grid; place-items:center; color:var(--muted); cursor:pointer; }

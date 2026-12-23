@@ -279,3 +279,11 @@ test('토론은 AI가 마지막에 말했어도 입력 대기가 아니다', () 
   assert.equal(r.status, 'done'); assert.equal(r.wait, false);
   assert.deepEqual(dashboard([r], []).waiting, []);
 });
+
+test('안 읽은 답은 1년이 지나도 저절로 보관하지 않고, 읽으면 그때부터 2일을 센다', () => {
+  const now = Date.now(), year = 365 * 864e5, t = { tags: {}, kept: {} }, mark = x => markArchive({ id: 'u', ...x }, { wait: true, at: now - year }, t, now).archived;
+  assert.equal(mark({ unseen: true }), null);
+  assert.equal(mark({ unseen: false, readAt: now - 864e5 }), null);
+  assert.equal(mark({ unseen: false, readAt: now - 2 * 864e5 - 1 }), 'auto');
+  assert.equal(markArchive({ id: 'g', unseen: true }, { wait: true, at: now }, { tags: { g: 'gray' }, kept: {} }, now).archived, 'tag', '직접 보관한 것은 그대로다');
+});

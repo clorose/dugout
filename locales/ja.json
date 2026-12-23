@@ -1170,6 +1170,7 @@
   "sys.chairFail": "議長が応答できなかったため、今回は順番どおりに進めます。（{msg}）",
   "pick.left": "残していくファイル: {list}",
   "sys.emptyReply": "（応答が空です）",
+  "sys.hook": "Hook が返信を差し戻しました",
   "sys.ranCommand": "`{cmd}` を実行しました。",
   "doc.empty": "空の文書",
   "doc.defaultTitle": "結論",

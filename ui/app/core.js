@@ -202,4 +202,6 @@ function msg({ id, label, role, model, ts, html, vote, cont, me, title, before =
         ${before}<div class="text">${html}</div>${chip(vote)}${acts}</div></div>`;
 }
 
+// Stop Hook이 답을 돌려보낸 자리. 누르면 이유가 나온다 (채널과 열린 세션이 같이 쓴다)
+const hookHtml = (why, k, open) => `<details class="hookln" data-patch="${esc(k)}"${open ? ' open' : ''}><summary><span>${esc(tr('sys.hook'))}</span></summary><p>${esc(why)}</p></details>`;
 const sys = (text, cls = '') => `<div class="sys ${cls}"><span>${esc(text)}</span></div>`;

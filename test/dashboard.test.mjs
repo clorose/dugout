@@ -273,20 +273,25 @@ for (const count of [12, 13]) test(`손댈 것 아닌 방이 ${count}개면 최�
   for (let i = 1; i <= count; i++) room(`done-${String(i).padStart(2, '0')}`, { title: `끝난 토론 ${i}` }, [{ ...answer, ts: t - i * 60_000 - 1 }, { ...ask, ts: t - i * 60_000 }]);
   assert.deepEqual(ids(dashboard().recent), Array.from({ length: Math.min(count, 12) }, (_, i) => `done-${String(i + 1).padStart(2, '0')}`));
 });
-test('입력 대기로 2일을 넘기면 저절로 보관으로 가고, AI가 새로 답하면 입력 대기로 돌아온다', t => {
-  // [L2·BV] [ST] README: 입력 대기로 2일 넘게 두면 저절로 보관된다. 이건 AI가 새로 답하면 풀린다
-  const t0 = Date.now();
+test('답을 읽고 2일을 넘기면 저절로 보관으로 가고, AI가 새로 답하면 입력 대기로 돌아온다. 안 읽은 답은 1년이 지나도 그대로다', t => {
+  // [L2·BV] [ST] 읽고 2일 넘게 두면 저절로 보관된다. AI가 새로 답하면 풀린다
+  const t0 = Math.floor(Date.now() / 1000) * 1000;
   t.mock.timers.enable({ apis: ['Date'], now: t0 });
   const dir = join(ROOT, 'stale');
   createRoom(dir, { cwd: dir, title: '묵은 답', ...solo });
   const h = []; appendHistory(dir, h, { ...ask, ts: t0 - 1 }); appendHistory(dir, h, answer);
   const at = ms => { t.mock.timers.setTime(t0 + ms); const d = dashboard(); return [ids(d.waiting), ids(d.archived), d.archived[0]?.archived ?? null]; };
+  const read = ms => { markSeen(dir, t0 + ms); utimesSync(join(dir, 'seen'), (t0 + ms) / 1000, (t0 + ms) / 1000); }; // 읽은 때는 파일 시각이다
+  assert.deepEqual(at(365 * DAY), [['stale'], [], null], '안 읽은 답');
+  read(0);
   assert.deepEqual(at(2 * DAY), [['stale'], [], null], '정확히 2일');
   assert.deepEqual(at(2 * DAY + 1), [[], ['stale'], 'auto'], '2일 + 1ms');
   appendHistory(dir, h, { ...answer, text: '다시 확인했어' }); // 2일 + 1ms 시각에 새 답
   assert.deepEqual(at(2 * DAY + 1), [['stale'], [], null], '새 답이 오면 풀린다');
-  assert.deepEqual(at(4 * DAY + 1), [['stale'], [], null], '새 답부터 정확히 2일');
-  assert.deepEqual(at(4 * DAY + 2), [[], ['stale'], 'auto']);
+  assert.deepEqual(at(9 * DAY), [['stale'], [], null], '새 답을 안 읽었으면 그대로');
+  read(3 * DAY);
+  assert.deepEqual(at(5 * DAY), [['stale'], [], null], '읽은 때부터 정확히 2일');
+  assert.deepEqual(at(5 * DAY + 1), [[], ['stale'], 'auto']);
 });
 test('보관한 방은 손댈 것과 최근 어디에도 나오지 않고 보관한 방에만 나온다', () => {
   // [L3·Neg] README: 회색은 보관이다. 입력 대기·허들에서 빠지고 "보관됨"으로 간다

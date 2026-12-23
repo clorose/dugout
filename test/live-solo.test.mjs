@@ -41,6 +41,12 @@ async function turn(e) {
     if (tool2) return say('답 ' + got.map(m => m.message.content[0].text).join('+'));
     if (!p.includes('#멈춤')) done('assistant', [{ type: 'text', text: '답 ' }]);
   }
+  if (p.includes('#훅')) { // 2026-12-23에 실제 claude로 확인한 줄
+    out({ type: 'assistant', message: { model: 'claude-fake-1', content: [{ type: 'text', text: '진짜 답' }] } });
+    out({ type: 'user', isSynthetic: true, hook_feedback: { event: 'Stop', text_at: 20 }, message: { role: 'user', content: [{ type: 'text', text: 'Stop hook feedback:\\n다시 봐' }] } });
+    await new Promise(r => setTimeout(r, 400));
+    out({ type: 'assistant', message: { model: 'claude-fake-1', content: [{ type: 'text', text: '이상 없습니다.' }] } }); return say('이상 없습니다.');
+  }
   if (p.includes('#얌전')) { process.on('SIGTERM', () => { say(''); setTimeout(() => process.exit(0), 100); }); return; }
   if (p.includes('#멈춤')) { await new Promise(r => { stop = r; }); return say(undefined, { subtype: 'error_during_execution', is_error: true }); }
   const tool = (p.match(/도구:(\\w+)/) || [])[1]; let how = '';
@@ -213,4 +219,12 @@ test('1:1 작업: /명령은 앞에 아무것도 붙이지 않고 하나씩 보�
   postToInbox(dir, '/compact 짧게'); postToInbox(dir, '둘'); postToInbox(dir, '/Users/가/나 봐줘');
   await until(() => ais().length >= 3 && idleNow(), '나머지 답');
   assert.equal(said()[1], '/compact 짧게'); assert.equal(said()[2], '[사용자]\n둘'); assert.equal(said()[3], '[사용자]\n/Users/가/나 봐줘');
+});
+
+test('1:1 작업: Stop Hook이 답을 돌려보내도 앞의 답이 답으로 남고, Hook과 그다음 답이 차례로 나온다', async () => {
+  const { dir, start, idleNow } = room(); postToInbox(dir, '#훅'); start();
+  const seen = () => loadHistory(dir).filter(e => e.kind === 'ai' || e.event === 'hook');
+  await until(() => seen().length === 3 && idleNow(), '두 답');
+  assert.deepEqual(seen().map(e => e.why ?? e.text), ['진짜 답', '다시 봐', '이상 없습니다.']);
+  assert.ok(seen().every(e => !e.steps), '답이 "한 일"에 접히지 않는다'); assert.notEqual(seen()[0].turn, seen()[2].turn);
 });

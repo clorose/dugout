@@ -1170,6 +1170,7 @@
   "sys.chairFail": "主席未能响应，本次按顺序进行。（{msg}）",
   "pick.left": "留下不采用的文件：{list}",
   "sys.emptyReply": "（响应为空）",
+  "sys.hook": "Hook 退回了这条回复",
   "sys.ranCommand": "已执行 `{cmd}`。",
   "doc.empty": "空文档",
   "doc.defaultTitle": "结论",

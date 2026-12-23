@@ -105,7 +105,7 @@ $('#changelogClose').onclick = () => $('#changelogDlg').close();
 $('#changelogDlg').addEventListener('click', e => { if (e.target === $('#changelogDlg')) $('#changelogDlg').close(); });
 
 const openPatch = new Set(); // 펼쳐 둔 '바뀐 내용 보기' (새 글이 와서 다시 그려도 그대로 펼친다)
-$('#log').addEventListener('toggle', e => { const k = e.target.dataset?.patch; if (k) openPatch[e.target.open ? 'add' : 'delete'](k); }, true);
+for (const box of ['#log', '#agentBody']) $(box).addEventListener('toggle', e => { const k = e.target.dataset?.patch; if (k) openPatch[e.target.open ? 'add' : 'delete'](k); }, true);
 const patchHtml = p => `<pre>${p.split('\n').map(l => `<span class="${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}">${esc(l) || ' '}</span>`).join('')}</pre>`;
 $('#log').addEventListener('click', async e => {
   const b = e.target.closest('button[data-ask]'); if (!b || b.disabled) return;
@@ -144,6 +144,8 @@ function renderRoom(view) {
       // AI가 도구를 써도 되는지 묻는다. 기다리는 동안만 버튼이 있다
       const open = state.asking?.some(a => a.id === e.ask);
       (open ? asks : html).push(`<div class="att ask${open ? ' open' : ''}"><div class="ah">${esc(open ? e.text : e.tool)}</div>${e.what ? `<pre>${esc(e.what)}</pre>` : ''}${!e.patch ? '' : open ? `<div class="pt">${patchHtml(e.patch)}</div>` : `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>`}${open ? `<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.allow'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.deny'))}</button></div>` : ''}</div>`);
+    } else if (e.event === 'hook') {
+      html.push(hookHtml(e.why, `h${e.ts}`, openPatch.has(`h${e.ts}`)));
     } else {
       if (e.steps) html.push(`<div class="left">${stepsFold(e)}</div>`); // 중단하거나 실패하기 전까지 한 일
       html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.kind === 'end' ? 'end' : ''));

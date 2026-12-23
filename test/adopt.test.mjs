@@ -41,6 +41,12 @@ test('지난 Claude 대화: 하던 폴더·모델·노력 수준·권한으로, 
   assert.deepEqual(log.map(e => e.event ?? e.kind), ['user', 'ai', 'user', 'adopted']); assert.equal(readFileSync(f, 'utf8'), was);
 });
 
+test('Stop Hook이 돌려보낸 대화를 옮기면 Hook 앞의 답도 답으로 남는다', async () => {
+  const cwd = dir('hooked'); claude(cwd, 'aaaa-9', [u('봐 줘', 1), a('봅니다', 2), a('진짜 답', 3), u('Stop hook feedback:\n다시 봐', 4, { isMeta: true }), a('이상 없습니다.', 5)]);
+  const { st, log } = room((await adopt({ key: 'claude:aaaa-9' })).id);
+  assert.deepEqual(log.slice(0, 4).map(e => [e.event ?? e.kind, e.why ?? e.text, e.turn, e.steps?.length]), [['user', '봐 줘', undefined, undefined], ['ai', '진짜 답', 1, 1], ['hook', '다시 봐', undefined, undefined], ['ai', '이상 없습니다.', 2, undefined]]); assert.equal(st.turn, 2);
+});
+
 test('지난 Codex 대화: 첫 줄이 길어도 세션을 찾아 가른다', async () => {
   const cwd = dir('api'); codex(cwd, 'cccc-1', 'orca_desktop', 100_000);
   const r = await adopt({ key: 'codex:rollout-2026-12-20T03-00-00-cccc-1' }), { st } = room(r.id);
