@@ -63,7 +63,7 @@ const now = 1_000_000;
 // 테스트마다 새 객체를 만든다 (화면 변화 기억이 칸 id별이라 칸 id도 테스트마다 다르게 준다)
 const fixture = (codexPane = '%2') => ({
   claude: [
-    { pid: 101, id: 's-tmux', name: '랭킹 고치기', entrypoint: 'cli', cwd: '/tmp/p/my-app', status: 'working', since: now - 5000, reply: { label: '지시', text: '고쳐줘' } },
+    { pid: 101, id: 's-tmux', name: '랭킹 고치기', entrypoint: 'cli', cwd: '/tmp/p/my-app', status: 'working', since: now - 5000, reply: { label: null, text: '고쳐줘' } },
     { pid: 401, id: 's-orca', name: 'Orca 안', entrypoint: 'cli', cwd: '/tmp/p/x', status: 'idle', since: now - 9000, reply: null },
     { pid: 501, id: 's-term', name: '그냥 터미널', entrypoint: 'cli', cwd: '/tmp/p/y', status: 'idle', since: now - 1000, reply: { label: 'Claude', text: '끝' } },
   ],
@@ -86,7 +86,7 @@ test('tmux 칸의 Claude는 Claude 세션의 이름과 상태를 따르고 답�
   const { orca, panes, claude } = fixture('%merge-b');
   const by = Object.fromEntries(mergeSessions({ orca, panes, claude, table, now }).map(x => [x.id, x]));
   assert.deepEqual([by['tmux:%1'].title, by['tmux:%1'].status, by['tmux:%1'].canReply], ['랭킹 고치기', 'working', true]);
-  assert.deepEqual([by['tmux:%1'].source, by['tmux:%1'].claudeId, by['tmux:%1'].where, by['tmux:%1'].attach, by['tmux:%1'].reply], ['tmux', 's-tmux', 'tmux', 'tmux attach -t work', { label: '지시', text: '고쳐줘' }]);
+  assert.deepEqual([by['tmux:%1'].source, by['tmux:%1'].claudeId, by['tmux:%1'].where, by['tmux:%1'].attach, by['tmux:%1'].reply], ['tmux', 's-tmux', 'tmux', 'tmux attach -t work', { label: null, text: '고쳐줘' }]);
 });
 
 // [L1·EP] README: Claude·Codex 말고는(여기서는 기록을 못 읽은 Codex 칸) 화면으로 짐작한다. duggle이 띄운 세션은 이름 대신 AI 이름을 보인다
@@ -153,13 +153,13 @@ test('Claude가 아닌 tmux 칸은 화면이 바뀐 뒤 8초 동안 일하는 �
 // ---------- mergeSessions: duggle 터미널(pty) ----------
 // [L1·EP] ARCHITECTURE: duggle 터미널은 pty:<id>. 터미널 pid = AI pid라 Claude는 그 pid로 상태를 잇는다
 test('duggle 터미널의 Claude는 pid로 Claude 세션과 이어져 그 이름·상태·마지막 말을 쓴다', () => {
-  const claude = [{ pid: 7001, id: 's-pty', name: '결제 리팩터링', entrypoint: 'cli', cwd: '/tmp/p/pay', status: 'working', state: 'busy', since: now - 300, reply: { label: '지시', text: '리팩터링해줘' } }];
+  const claude = [{ pid: 7001, id: 's-pty', name: '결제 리팩터링', entrypoint: 'cli', cwd: '/tmp/p/pay', status: 'working', state: 'busy', since: now - 300, reply: { label: null, text: '리팩터링해줘' } }];
   const ptys = [{ id: 'a1b2c3d4', cli: 'claude', cmd: 'claude', args: [], pid: 7001, cwd: '/tmp/p/pay', title: null, changedAt: now - 60_000 }];
   const list = mergeSessions({ orca: null, panes: [], ptys, claude, table, now });
   assert.deepEqual(list.map(x => x.id), ['pty:a1b2c3d4'], '같은 Claude가 cc:로 또 나오지 않는다');
   const [x] = list;
   assert.deepEqual({ source: x.source, kind: x.kind, agent: x.agent, session: x.session, title: x.title, project: x.project, projectName: x.projectName, where: x.where, status: x.status, state: x.state, since: x.since, reply: x.reply, claudeId: x.claudeId, canReply: x.canReply, attach: x.attach },
-    { source: 'pty', kind: 'terminal', agent: 'claude', session: 'a1b2c3d4', title: '결제 리팩터링', project: '/tmp/p/pay', projectName: 'pay', where: 'duggle', status: 'working', state: 'busy', since: now - 300, reply: { label: '지시', text: '리팩터링해줘' }, claudeId: 's-pty', canReply: true, attach: 'duggle attach a1b2c3d4' });
+    { source: 'pty', kind: 'terminal', agent: 'claude', session: 'a1b2c3d4', title: '결제 리팩터링', project: '/tmp/p/pay', projectName: 'pay', where: 'duggle', status: 'working', state: 'busy', since: now - 300, reply: { label: null, text: '리팩터링해줘' }, claudeId: 's-pty', canReply: true, attach: 'duggle attach a1b2c3d4' });
 });
 
 // [DT] 어느 AI인지는 띄울 때 적은 CLI, 없으면 명령에서 찾는다 (duggle run <명령>)

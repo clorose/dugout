@@ -88,7 +88,7 @@ test('토론을 돌리는 프로세스가 살아 있는 방은 일하는 중이�
   writeFileSync(join(w, 'room.lock'), String(process.pid));
   const d = dashboard();
   assert.deepEqual(ids(d.working), ['k1']);
-  assert.deepEqual([d.working[0].speaking, d.working[0].reply.label, d.working[0].reply.text], ['Claude', '지시', '고쳐줘']);
+  assert.deepEqual([d.working[0].speaking, d.working[0].reply.label, d.working[0].reply.text], ['Claude', null, '고쳐줘']);
   assert.equal(d.working[0].since, d.working[0].reply.ts, '일한 시간은 마지막 지시부터 센다');
 });
 test('작업 브랜치에 바뀐 파일이 남은 작업 방은 봤어도 머지 대기다', () => {

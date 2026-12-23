@@ -51,7 +51,7 @@ test('일하는 중인 세션은 마지막 답 대신 마지막 지시를 보인
   transcript(cwd, 's1', TALK);
   session('live', { sessionId: 's1', cwd, status: 'busy' });
   assert.deepEqual([openSessions()[0].status, openSessions()[0].reply.text], ['working', '테스트 고쳐줘']);
-  assert.equal(openSessions()[0].reply.label, '지시');
+  assert.equal(openSessions()[0].reply.label, null);
 });
 
 // [L2·BV] ARCHITECTURE: 마지막 답은 기록의 끝부분 512KB만 읽는다 → 그보다 앞에 있는 지시는 읽지 않는다

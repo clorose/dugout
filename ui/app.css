@@ -623,7 +623,7 @@
   .dr.unseen .l0 .tm { color:var(--red); font-weight:600; }
   .dr .wh { display:flex; align-items:center; gap:10px; min-width:0; margin-top:3px; font-size:12px; line-height:1.5; color:var(--muted); }
   .dr .wh .w { display:inline-flex; align-items:center; gap:5px; min-width:0; } .dr .wh .w > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .dr .wh .pjn { flex:none; max-width:42%; color:var(--tx-2); font-weight:600; } .dr .wh .br { flex:0 1 auto; min-width:76px; }
+  .dr .wh .br { flex:0 1 auto; min-width:76px; }
   .wi { flex:none; width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .wi.app { width:17px; height:17px; margin:0 -1.5px; }
   .dr .tt { flex:1; min-width:0; font:500 14px/1.35 var(--sans); color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .dr.unseen .tt { font-weight:700; }
@@ -747,7 +747,7 @@
   /* 대화 위쪽: 폴더 / 제목 ✎ (ui/app/title.js). 폰에서는 제목이 첫 줄, 폴더가 둘째 줄이다 */
   :is(#chat, #agentView) .ah { flex:1; min-width:0; }
   .hl { display:flex; align-items:center; gap:7px; min-width:0; }
-  .hl .pjn { flex:none; max-width:40%; min-width:0; display:flex; align-items:center; gap:5px; font-size:13.5px; font-weight:500; color:var(--tx-2); } .hl .pjn > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hl .pjn .wi { width:15px; height:15px; }
+  .hl .pjn { flex:none; max-width:40%; min-width:0; display:flex; align-items:center; gap:5px; font-size:13.5px; font-weight:500; color:var(--tx-2); } .hl .pjn > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .hl .sl { flex:none; color:var(--muted); font-size:15px; }
   .hl .ht { min-width:0; font:650 16px/1.3 var(--sans); color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .hl input.ht { flex:1; height:32px; padding:0 9px; margin:-3px 0; border:1px solid var(--accent); border-radius:7px; background:var(--bg); outline:none; box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
@@ -981,7 +981,7 @@
     #roomActs .aerr { display:none; }
     :is(#chat, #agentView) .ah { display:flex; flex-wrap:wrap; align-items:center; column-gap:6px; } .hl { display:contents; } .hl .sl { display:none; }
     .hl .ht { flex:1 1 calc(100% - 40px); } .hl input.ht { flex-basis:100%; height:27px; font-size:16px; } .hl .pen { width:34px; height:28px; margin:-4px 0; }
-    .hl .pjn { order:2; max-width:45%; font-size:12px; color:var(--muted); } .hl .pjn .wi { width:13px; height:13px; } #agentView .ah small { order:3; flex:1; min-width:0; }
+    .hl .pjn { order:2; max-width:45%; font-size:12px; color:var(--muted); } #agentView .ah small { order:3; flex:1; min-width:0; }
     .fl { height:40px; font-size:14px; }
     #changelogDlg, #mgrDlg { margin-top:0; width:100vw; max-width:none; max-height:none; height:100dvh; border-radius:0; }
   }

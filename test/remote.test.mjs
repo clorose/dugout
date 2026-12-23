@@ -81,7 +81,7 @@ test('기록 끝부분의 세션 ID에 경로 글자가 들어 있으면 그 기
 test('일하는 중인 세션은 working이고, 마지막 답 대신 내가 한 지시를 보여 준다', async () => {
   // [DT] 상태 busy/idle × 보여 줄 말 (idle은 위의 "이름표는…" 시험)
   const [s] = await hostSessions({ ssh: 'busy-box' }, { run: async () => ['@@host box linux', '@@session', info({ status: 'busy' }), '@@tail abc-1', b64(tail)].join('\n') });
-  assert.deepEqual([s.status, s.state, s.reply.label, s.reply.text, s.canReply], ['working', 'busy', '지시', '서버 켜 줘', false]);
+  assert.deepEqual([s.status, s.state, s.reply.label, s.reply.text, s.canReply], ['working', 'busy', null, '서버 켜 줘', false]);
 });
 
 test('기록이 안 온 세션은 목록에는 나오되 마지막 말이 없고 파일도 만들지 않는다', async () => {

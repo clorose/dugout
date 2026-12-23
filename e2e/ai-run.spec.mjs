@@ -159,7 +159,7 @@ test('답 도착 알림: 켠 뒤에 새로 온 답만, 보고 있지 않을 때 
   await page.evaluate(() => refresh()); expect(await notes()).toEqual([]);
   seed(ai('먼저 와 있던 답', ago(8e4)), ai('새로 온 답', ago(1000))); await page.evaluate(() => refresh()); await page.evaluate(() => refresh());
   expect(await notes()).toEqual([['beta-api / 알림 볼 대화', '새로 온 답']]);
-  await page.locator('#filters [data-f="recent"]').click(); await page.evaluate(() => { window.away = false; window.notes[0].onclick(); });
+  await page.locator('#filters [data-f="debates"]').click(); await page.evaluate(() => { window.away = false; window.notes[0].onclick(); });
   await expect(page.locator('#log')).toContainText('새로 온 답'); await expect(page.locator('#filters [data-f="hq"]')).toHaveAttribute('aria-current', 'true');
   seed(ai('보고 있을 때 온 답', Date.now())); await page.evaluate(() => refresh()); expect((await notes()).length).toBe(1);
 });

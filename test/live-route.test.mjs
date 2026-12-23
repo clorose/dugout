@@ -115,7 +115,7 @@ T('tmux의 Codex는 화면이 아니라 대화 기록으로 상태와 마지막 
   reset({ ...codexPane(api), screen: '화면에는 다른 글' });
   const f = rollout('status', api, [cxEvent('task_started', 2), cxUser('전체 테스트 돌려줘', 2)]);
   let x = (await collectSessions()).find(s => s.id === 'tmux:%2');
-  assert.deepEqual([x.status, x.since, x.reply], ['working', Date.parse(TS(2)), { label: '지시', text: '전체 테스트 돌려줘', ts: Date.parse(TS(2)) }]);
+  assert.deepEqual([x.status, x.since, x.reply], ['working', Date.parse(TS(2)), { label: null, text: '전체 테스트 돌려줘', ts: Date.parse(TS(2)) }]);
   writeFileSync(f, [cxAnswer('모두 통과했습니다', 8), cxEvent('task_complete', 9)].map(l => JSON.stringify(l)).join('\n') + '\n', { flag: 'a' });
   x = (await collectSessions()).find(s => s.id === 'tmux:%2');
   assert.deepEqual([x.status, x.since, x.reply], ['idle', Date.parse(TS(9)), { label: 'Codex', text: '모두 통과했습니다', ts: Date.parse(TS(8)) }]);

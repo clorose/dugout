@@ -25,12 +25,11 @@ let currentAgent = null;
 // 왼쪽 메뉴 표시: 진행 중은 색 점(새 답이 있으면 빨강), 나머지는 색 없는 그림 (색은 상태와 태그만 뜻한다)
 const NAV_ICON = {
   hq: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9 9.5V20"/>',
-  recent: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   kept: '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4"/>',
   archive: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V9H8"/><path d="M12 8v4.5l3 1.5"/>',
 };
 const markOf = (k, on) => NAV_ICON[k] ? `<svg class="ki" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICON[k]}</svg>` : k === 'agents' ? ICON.chat : k === 'debates' ? ICON.talk : k === 'trash' ? ICON.trash : k === 'servers' ? ICON.plug(on) : `<span class="dot ${k}"></span>`;
-const FILTERS = [['hq', 'nav.hq'], ['active', 'nav.active'], ['agents', 'nav.agents'], ['debates', 'nav.debates'], ['recent', 'nav.recent'], ['kept', 'nav.kept'], ['archive', 'nav.archive'], ['trash', 'nav.trash'], ['servers', 'nav.servers']];
+const FILTERS = [['hq', 'nav.hq'], ['active', 'nav.active'], ['agents', 'nav.agents'], ['debates', 'nav.debates'], ['kept', 'nav.kept'], ['archive', 'nav.archive'], ['trash', 'nav.trash'], ['servers', 'nav.servers']];
 const filterName = k => k.startsWith('tag-') ? tr('nav.tagSuffix', { name: TAG_WORD[k.slice(4)] }) : tr(FILTERS.find(f => f[0] === k)[1]);
 const STATUS_WORD = new Proxy({}, { get: (_, k) => tr(`status.${k}`) });
 // 채팅과 토론은 얼굴로 구분한다: 하나와 하는 대화는 얼굴 하나, 토론은 겹친 얼굴 둘(서로 다른 AI부터)과 이름표. 상태는 얼굴 귀퉁이의 점
@@ -69,10 +68,9 @@ const tagDot = x => x.tag ? `<span class="tg ${x.tag}" role="img" aria-label="${
   : x.archived === 'auto' ? `<span class="tg auto" role="img" aria-label="${esc(tr('nav.kept'))}" title="${esc(tr('tag.autoTitle', { n: TIMES().auto }))}"></span>` : '';
 const membersWord = r => (r.members ?? []).map(m => m.label).join(' · ');
 
-// 줄의 둘째 칸: 폴더 그림과 프로젝트 이름, 그다음 어디서 하는 대화인지(그 앱의 아이콘). Orca 아이콘은 공식 그림 그대로다 (discord/avatars/SOURCES.md)
+// 줄의 둘째 칸: 어디서 하는 대화인지(그 앱의 아이콘). Orca 아이콘은 공식 그림 그대로다 (discord/avatars/SOURCES.md)
 const WH_SVG = d => `<svg class="wi" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const WH = {
-  folder: WH_SVG('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.5h8.4A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/>'),
   branch: WH_SVG('<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 4-4 4.5-7 5s-5 1.5-5 3"/>'),
   term: WH_SVG('<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15H16"/>'),
   duggle: () => `<img class="wi" src="${document.querySelector('link[rel="icon"]').href}" alt="duggle">`,
@@ -84,12 +82,12 @@ const bgItem = x => x.status !== 'working' && (x.shell || x.state === 'shell') ?
 const brOf = x => x.branch && !x.branchMain && x.branch !== x.projectName ? x.branch : '';
 const brItem = x => brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
 const placeOf = x => [x.at ?? x.project, x.branch].filter(Boolean).join(' · ');
-const whLine = (x, ...items) => `<div class="wh"${placeOf(x) ? ` title="${esc(placeOf(x))}"` : ''}>${x.projectName && !inProject() && !inActive() && !inHq() ? whItem(WH.folder, x.projectName, 'pjn') : ''}${items.join('')}</div>`;
-const inActive = () => FILTER === 'active' && !PROJECT && !searchQ; // 진행 중은 프로젝트가 섞여 있어 이름을 제목 앞에 둔다
-const pjOf = x => inActive() && x.projectName ? `<b class="pjt">${esc(x.projectName)}</b>` : '';
-const inProject = () => !!PROJECT && !searchQ; // 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
+const whLine = (x, ...items) => `<div class="wh"${placeOf(x) ? ` title="${esc(placeOf(x))}"` : ''}>${items.join('')}</div>`;
+const inActive = () => FILTER === 'active' && !PROJECT && !searchQ;
+const pjOf = x => !inProject() && !inHq() && x.projectName ? `<b class="pjt">${esc(x.projectName)}</b>` : '';
+const inProject = () => !!PROJECT && !searchQ; // 프로젝트가 섞인 목록은 이름을 제목 앞에 두고, 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
 const rowSeed = id => inProject() || inHq() || AV_VARS[id] != null ? id : null; // 테두리 색을 둘 줄인가 (core.js)
-// 미리보기 앞의 말. AI가 하나면 로고가 있으니 이름은 빼고, 내가 시킨 말(지시)이나 하려는 일(허락)일 때만 적는다. 토론은 누가 말했는지 알아야 한다
+// 미리보기 앞의 말. AI가 하나면 로고가 있으니 이름은 빼고, 하려는 일(허락)일 때만 적는다. 내가 한 말은 일하는 중일 때만 나와서 표시가 필요 없다. 토론은 누가 말했는지 알아야 한다
 const said = x => { const l = x.reply?.label; return l && (x.source ? l !== AGENT_LABEL[x.agent] : x.mode !== 'solo' || !(x.members ?? []).some(m => m.label === l)) ? `<b>${esc(l)}</b> ` : ''; };
 function dashRow(r) {
   const tm = r.status === 'working' ? `${r.since ? dur(r.since) : tr('status.working')}` : ago(r.reply?.ts ?? r.mtime);
