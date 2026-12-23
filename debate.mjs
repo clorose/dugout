@@ -21,6 +21,7 @@
 //       문서는 작업 폴더의 docs/debate/ 에 저장하고 기록에 kind:'doc' 으로 남긴다.
 // 용어: 턴 = 한 명이 한 번 말하기, 라운드 = 모두가 한 번씩 말하기, 토론 = 메시지 하나를 두고 끝날 때까지.
 
+import './lib/watch-env.mjs';
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';

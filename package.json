@@ -104,6 +104,7 @@
     "lib/transcript.mjs",
     "lib/trash.mjs",
     "lib/uploads.mjs",
+    "lib/watch-env.mjs",
     "lib/watch.mjs",
     "lib/workspace.mjs",
     "lib/worktree.mjs",

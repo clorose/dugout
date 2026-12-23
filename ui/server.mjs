@@ -4,6 +4,7 @@
 // 방 폴더(~/.dugout)를 읽어 목록을 보여주고, 메시지가 오면 토론 프로세스(debate.mjs --room)를 띄우며,
 // 방의 변화를 SSE로 브라우저에 밀어준다. 대기 중인 방은 파일일 뿐이라 자원을 쓰지 않는다.
 
+import '../lib/watch-env.mjs';
 import http from 'node:http';
 import { homedir } from 'node:os';
 import { spawn, execFile } from 'node:child_process';

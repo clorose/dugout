@@ -7,6 +7,7 @@
 // 채널에 쓴 메시지로 스레드와 방을 만들고, 방 폴더의 기록을 스레드로 옮긴다. 스레드에 쓴 글은 방의 inbox로 들어간다.
 // 토론은 debate.mjs가 따로 돌리므로 봇이 꺼져도 계속되고, 봇이 다시 켜지면 밀린 발언을 마저 올린다.
 // 봇 주인의 메시지만 받는다.
+import '../lib/watch-env.mjs';
 import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, readdirSync, statSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
