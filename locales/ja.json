@@ -1431,6 +1431,7 @@
   "ask.planOther": "直したい点は下の入力欄に書いて送ってください。",
   "ask.multi": "複数選べます",
   "bg.running": "バックグラウンドで実行中",
+  "bg.count": "バックグラウンドのコマンド {n}件",
   "step.run": "実行",
   "step.read": "読む",
   "step.search": "検索",
