@@ -843,6 +843,9 @@
   #projects .fl { cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
   #projects .fl > * { pointer-events:none; }
   #projects .sortable-ghost { opacity:.35; } .sortable-fallback { opacity:1 !important; max-width:240px; max-height:44px; overflow:hidden; background:var(--raise); box-shadow:0 6px 18px var(--shadow), inset 0 0 0 1px var(--line); }
+  .dsec.talks .dr { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; } .dsec.talks .sortable-ghost { opacity:.35; } .dr.sortable-fallback { max-width:none; max-height:none; border-radius:10px; cursor:grabbing; } .dr.sortable-fallback::before { display:none; }
+  .dsec > h3 [data-byrecent] { margin:-4px 0 -4px auto; padding:4px 8px; border:0; background:none; box-shadow:none; font-size:12px; font-weight:500; line-height:1.4; color:var(--tx-2); } .dsec > h3 [data-byrecent]:hover { background:var(--hover); color:var(--text); }
+  @media (pointer:coarse) { .dsec > h3 [data-byrecent] { min-height:36px; } }
   #projects + .nav { margin-top:1px; }
   /* 프로젝트 줄 구분: 바탕이나 선 없이 줄을 높이고 사이를 띄운다 (바탕은 마우스를 올린 것처럼 보인다) */
   #projects, #projMore { display:flex; flex-direction:column; gap:2px; }

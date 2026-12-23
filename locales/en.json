@@ -171,6 +171,7 @@
   "status.ask": "Asked",
   "status.blocked": "Needs Permission",
   "status.turn": "{name}'s turn",
+  "proj.byRecent": "Sort by recent",
   "proj.chats": "Chats",
   "proj.debates": "Debates",
   "proj.servers": "Servers",

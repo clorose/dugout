@@ -69,7 +69,7 @@
 - `lib/queue-order.mjs`: 대기 중인 말의 순서와 번호(순수 함수). 열린 세션의 대기열(`lib/queue.mjs`, `queue.json`)과 채널의 대기열(`lib/room.mjs`의 `inbox/`, 순서는 `inbox/order.json`)이 같은 규칙을 쓴다. 채널에서 일하는 중에 온 말은 `debate.mjs`의 `feed`가 켜 둔 AI에 넣는다(`push`가 있는 어댑터: Claude·Codex). 나머지 AI는 일이 끝나면 보낸다. 넣은 말은 AI가 읽을 때까지 `state.json`의 `sent`에 있다가, 어댑터가 읽었다고 알리면(`onRead`) 기록에 오른다(`wasRead`). 그 앞에 한 일은 `event: 'did'`로 먼저 적는다. 읽기 전에 차례가 끝나거나 꺼지면 대기열로 되돌린다. 고치려고 꺼낸 말은 `slotOf`로 자리를 적어 두었다가 `placed`로 되돌린다(화면이 `slot`을 들고 있다가 `message`에 같이 보낸다)
 - `lib/titles.mjs`: 사용자가 바꾼 대화 제목(`<ROOT>/titles.json`). 방과 열린 세션에 같은 방식으로 입히고(`named`), 원래 제목은 `ownTitle`로 준다. 방의 `state.json`과 Orca·터미널의 제목은 건드리지 않는다. 화면은 `ui/app/title.js`(폴더 / 제목 ✎)를 모든 대화가 같이 쓴다. 테스트는 `test/titles.test.mjs`
 - `lib/context.mjs`: 컨텍스트 링(대화 기록의 마지막 호출이 읽은 양)과 그 안에 든 것. 든 것은 Claude를 저장하지 않는 갈래로 잠깐 띄워 `get_context_usage`로 묻는다(말은 보내지 않는다). 화면은 `ui/app/context.js`. 테스트는 `test/context.test.mjs`
-- `lib/tags.mjs`: 대화(방·열린 세션)의 색 점 태그와 보관(`<ROOT>/tags.json`). 회색이 보관이며, 답을 읽고 정한 날(기본 2일) 넘게 답장하지 않으면 자동 보관(안 읽은 답은 하지 않는다). 테스트는 `test/tags.test.mjs`
+- `lib/tags.mjs`: 대화(방·열린 세션)의 색 점 태그와 보관(`<ROOT>/tags.json`). 회색이 보관이며, 답을 읽고 정한 날(기본 2일) 넘게 답장하지 않으면 자동 보관(안 읽은 답은 하지 않는다). 프로젝트 화면에서 끌어 옮긴 대화 순서(`orders`)도 여기 둔다: 옮긴 프로젝트는 그 순서를 지키고 새로 연 대화만 맨 위에 온다(`ui/app/servers.js`의 `talksOf`). 테스트는 `test/tags.test.mjs`
 
 ### 3. 열린 세션·터미널·대기열·지켜보기
 

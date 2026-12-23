@@ -171,6 +171,7 @@
   "status.ask": "質問あり",
   "status.blocked": "許可待ち",
   "status.turn": "{name}の番",
+  "proj.byRecent": "新しい順に戻す",
   "proj.chats": "チャット",
   "proj.debates": "ディベート",
   "proj.servers": "サーバー",

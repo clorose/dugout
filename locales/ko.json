@@ -171,6 +171,7 @@
   "status.ask": "질문",
   "status.blocked": "권한 대기",
   "status.turn": "{name} 차례",
+  "proj.byRecent": "최근 순으로",
   "proj.chats": "채팅",
   "proj.debates": "토론",
   "proj.servers": "서버",

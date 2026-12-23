@@ -171,6 +171,7 @@
   "status.ask": "有提问",
   "status.blocked": "等待授权",
   "status.turn": "轮到 {name}",
+  "proj.byRecent": "按最近排序",
   "proj.chats": "对话",
   "proj.debates": "讨论",
   "proj.servers": "服务",
