@@ -1,5 +1,5 @@
 // ---------- 하던 대화 가져오기 ----------
-// Orca나 터미널에서 하던 대화를 1:1 채널로 옮겨 이어서 한다 (lib/adopt.mjs). 열린 세션은 대화 화면의 버튼으로, 지난 대화는 새 채널 화면의 창에서 고른다
+// Orca나 터미널에서 하던 대화를 1:1 채널로 옮겨 이어서 한다 (lib/adopt.mjs). 열린 세션은 대화 화면의 ⋯ 메뉴로, 지난 대화는 새 채널 화면의 창에서 고른다
 const canAdopt = x => x?.source !== 'peer' && x?.source !== 'remote' && ADAPTERS.some(a => a.id === x?.agent);
 // → 오류 글 | ''. 되면 새 채널을 연다
 async function adoptChat(body) {
@@ -9,9 +9,9 @@ async function adoptChat(body) {
 }
 $('#agentActs').addEventListener('click', async e => {
   const b = e.target.closest('[data-adopt]'); if (!b || b.disabled) return;
-  const id = currentAgent, was = b.textContent; b.disabled = true; b.textContent = tr('adopt.moving'); $('#agentErr').textContent = '';
+  const id = currentAgent, was = b.innerHTML; b.disabled = true; b.textContent = tr('adopt.moving'); $('#agentErr').textContent = '';
   const err = await adoptChat({ id }); if (!err) return;
-  b.disabled = false; b.textContent = was; if (currentAgent === id) $('#agentErr').textContent = err;
+  b.disabled = false; b.innerHTML = was; closeAgentMenu(); if (currentAgent === id) $('#agentErr').textContent = err;
 });
 
 let adq = { q: '', page: 1, n: 0 }, adTimer = null;

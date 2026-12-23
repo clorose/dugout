@@ -75,7 +75,7 @@
 - `lib/transcript.mjs`: Claude Code 대화 기록(`~/.claude/projects/<폴더>/<세션 ID>.jsonl`)을 끝에서부터 한 쪽씩(512KB 청크) 읽고, 대화별 토큰·컨텍스트 사용량(`usageOf`)을 증분 집계한다. 테스트는 `test/transcript.test.mjs`
 - `lib/codex-sessions.mjs`: Codex 대화 기록(`~/.codex/sessions/**/rollout-*.jsonl`)을 읽어 도중 발언(`phase: commentary`, 생각으로 표시)·최종 답(`final_answer`)·토큰/컨텍스트(`token_count`)·작업 상태(`task_started`/`task_complete`)를 제공한다. 테스트는 `test/codex-sessions.test.mjs`
 - `lib/queue.mjs`: 열린 세션에 보낼 말의 대기열(`<ROOT>/queue.json`). 일하는 중에 보낸 말을 들고 있다가 대화 기록에 도구 결과가 새로 남거나(`lastStep`) `shell` 상태가 되면 그 틈에 도중에 넣는다. 말마다 번호(`g`)가 있어 같은 번호는 한꺼번에, 다음 번호는 앞 묶음이 끝난 뒤에 보낸다(`regroup`·`setGroup`·`move`). 1번 묶음의 때(틈나면·다 끝나면)는 사용자가 정한다. 권한을 묻는 중인 세션에는 스스로 보내지 않고(Enter가 승인이 된다), 보내다 실패한 말은 다시 보내지 않는다. 테스트는 `test/queue.test.mjs`
-- `lib/watch.mjs`: 지켜보기(`<ROOT>/watches.json`, 서버가 3초마다 `checkWatches`). 세션 B가 세션 A를 지켜보다가 A가 백그라운드 작업까지 다 마치고 쉬게 되거나 닫히면 A의 마지막 답을 B에 넣는다(B가 일하는 중이면 대기열로). 메뉴에는 AI가 지은 세션 이름 대신 프로젝트·켠 곳·마지막 말을 보인다. 붙은 기기 세션도 지원. 테스트는 `test/watch.test.mjs`
+- `lib/watch.mjs`: 지켜보기, 화면 이름은 "다른 대화가 끝나면 답 받기"(대화 위쪽 ⋯ 메뉴, `ui/app/session.js`의 `agentMenu`)(`<ROOT>/watches.json`, 서버가 3초마다 `checkWatches`). 세션 B가 세션 A를 지켜보다가 A가 백그라운드 작업까지 다 마치고 쉬게 되거나 닫히면 A의 마지막 답을 B에 넣는다(B가 일하는 중이면 대기열로). 메뉴에는 AI가 지은 세션 이름 대신 프로젝트·켠 곳·마지막 말을 보인다. 붙은 기기 세션도 지원. 테스트는 `test/watch.test.mjs`
 - `lib/archive.mjs`: 지난 대화 저장(기본 꺼짐, `<ROOT>/archive.json`). 켜면 Claude Code 대화(사용자 말과 AI 답만, 도구 결과·SDK 호출 제외)를 SQLite(`<ROOT>/archive.db`) 또는 PostgreSQL에 저장한다. 지우면 내용은 없애고 ID만 `dugout_deleted`에 남겨 재저장하지 않는다. 테스트는 `test/archive.test.mjs`
 - `lib/uploads.mjs`: 웹 입력칸에 붙여넣거나 끌어다 놓은 이미지를 `<ROOT>/uploads/`(0700)에 저장(10MB 이하, png/jpg/gif/webp)하고 AI에게는 경로를 `[이미지: 경로]`로 넘긴다. 테스트는 `test/uploads.test.mjs`
 

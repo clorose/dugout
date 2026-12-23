@@ -180,7 +180,12 @@ test('보기만 되는 세션: 답장 칸이 잠기고 이유를 알려 주며, 
   await expect(page.locator('#agentIn')).toBeDisabled();
   await expect(page.locator('#agentIn')).toHaveAttribute('placeholder', '읽기 전용');
   await expect(page.locator('#agentHint')).toContainText('읽기 전용 세션입니다.');
-  await expect(page.locator('#agentActs [data-close]')).toHaveCount(0);
+  await page.locator('#agentMore').click();
+  await expect(page.locator('#agentActs .amenu')).toBeVisible();
+  await expect(page.locator('#agentActs [data-close], #agentActs [data-watch]')).toHaveCount(0); // 못 하는 일은 메뉴에 없다
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#agentActs .pop')).toHaveCount(0);
+  await expect(page.locator('#agentView')).toBeVisible(); // Esc는 메뉴만 닫는다
   await expect(page.locator('#agentKeys')).toBeHidden();
   // 화면을 거치지 않고 보내도 거절한다
   const r = await page.request.post(`${app.url}/api/sessions/${encodeURIComponent(`cc:${S.view.id}`)}/message`, { data: { text: '몰래 보내기' } });
@@ -197,6 +202,7 @@ test('키 보내기와 세션 끝내기: 끝내기는 한 번 더 눌러야 실�
   await page.locator('#agentKeys [data-key="Escape"]').click();
   await expect.poll(() => tmuxOps('%3')).toEqual(['key:Escape']);
 
+  await page.locator('#agentMore').click();
   const close = page.locator('#agentActs [data-close]');
   await expect(close).toHaveText('세션 끝내기');
   await close.click();
