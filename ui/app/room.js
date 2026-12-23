@@ -199,7 +199,7 @@ function applyView(view) {
   $('#stop').hidden = !running;
   input.disabled = false;
   syncSend();
-  drawRoomQueue(view);
+  drawRoomQueue(view); drawWatches($('#roomW'), view.watches);
   const log = $('#log');
   log.innerHTML = renderRoom(view);
   if (PROG?.gone) PROG = null;

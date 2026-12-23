@@ -118,15 +118,36 @@ async function rowAct(b) {
 }
 function renderRoomActs() {
   const box = $('#roomActs');
-  if (box.querySelector('.armed, button:disabled') || box.querySelector('.aerr:not(:empty)')) return;
+  if (box.querySelector('.armed, button:disabled, .pop') || box.querySelector('.aerr:not(:empty)')) return;
   const m = DASHDATA?.merge.find(r => r.id === current);
   const canSwitch = curState && !lastView?.running && !curState.worktree?.done && (curState.mode === 'solo' || !lastView?.noCwd);
   const swBtn = canSwitch ? `<button type="button" class="btn ghost sm" data-switch="${curState.mode === 'solo' ? 'debate' : 'solo'}">${esc(curState.mode === 'solo' ? tr('act.reviewDebate') : tr('act.switchTask'))}</button>` : '';
   box.dataset.id = current ?? '';
-  box.innerHTML = (m || swBtn ? '<span class="aerr" role="alert"></span>' : '') + swBtn
-    + (m ? `<button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(m)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button>` : '');
+  const html = (m || swBtn ? '<span class="aerr" role="alert"></span>' : '') + swBtn
+    + (m ? `<button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(m)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button>` : '') + (current ? dotsBtn('roomMore') : '');
+  if (box.drawn === html && box.innerHTML === box.now) return; // 그대로면 두어 ⋯에 둔 초점이 안 풀리게
+  box.innerHTML = html; box.drawn = html; box.now = box.innerHTML;
 }
+// 채널 ⋯ 메뉴: 목록의 우클릭 메뉴와 같은 것(색 태그·고정·안 읽음·삭제)에, 1:1이면 다른 대화의 답 받기를 더한다
+let moreWas = false; // 누르는 순간 열려 있었나 (바깥을 누르면 닫히므로 다시 열리지 않게)
+$('#roomActs').addEventListener('mousedown', e => { moreWas = !!(e.target.closest('#roomMore') && (ctxMenu?.from || $('#roomActs .pop'))); });
+function roomMenu(b) {
+  const id = current, was = moreWas; moreWas = false; closeAgentMenu(); if (was) return;
+  const r = b.getBoundingClientRect();
+  showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, curState?.mode === 'solo' && { label: tr('act.watch'), sub: tr('watch.sub'), run: () => { const m = $('#roomMore'); m.insertAdjacentHTML('afterend', watchMenu(id)); m.setAttribute('aria-expanded', 'true'); $('#roomActs .pop button')?.focus({ preventScroll: true }); } });
+  ctxMenu.style.left = Math.max(8, r.right - ctxMenu.offsetWidth) + 'px';
+  ctxMenu.from = b; b.setAttribute('aria-expanded', 'true');
+}
+async function roomWatch(body) {
+  const id = current, r = await post('watch', body);
+  if (r.error) return popup(r.error);
+  if (current === id && r.watches) drawWatches($('#roomW'), r.watches);
+}
+$('#roomW').addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) roomWatch({ op: 'remove', watch: x.closest('[data-w]').dataset.w }); });
 $('#roomActs').onclick = async e => {
+  const mo = e.target.closest('#roomMore'), sub = e.target.closest('[data-wsub]');
+  if (mo) return roomMenu(mo);
+  if (sub) { closeAgentMenu(); return roomWatch(watchPicked(sub.dataset.wsub)); }
   const sw = e.target.closest('[data-switch]');
   if (sw && !sw.disabled) {
     const to = sw.dataset.switch, err = $('#roomActs .aerr');

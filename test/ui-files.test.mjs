@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { Script } from 'node:vm';
 
 const at = p => new URL(`../${p}`, import.meta.url);
 const files = readdirSync(at('ui/app')).filter(f => f.endsWith('.js')).map(f => `app/${f}`).sort();
@@ -13,4 +14,11 @@ test('ui/app의 스크립트가 index.html에 한 번씩 적혀 있다', () => {
 test('화면 파일이 package.json의 files에 모두 있다', () => {
   const pack = JSON.parse(readFileSync(at('package.json'), 'utf8')).files;
   for (const f of ['index.html', 'app.css', ...files]) assert.ok(pack.includes(`ui/${f}`), `files에 없다: ui/${f}`);
+});
+// 화면 스크립트는 모두 한 전역을 쓴다. 두 파일이 같은 이름을 const·let으로 만들면 뒤의 파일이 통째로 안 돈다
+test('화면 스크립트끼리 이름이 겹치지 않는다', () => {
+  const all = [...html.matchAll(/<script src="\/(app\/[^"]+)"/g)].map(m => readFileSync(at(`ui/${m[1]}`), 'utf8')), seen = new Map();
+  assert.doesNotThrow(() => new Script(all.join('\n;\n')));
+  for (const m of all.join('\n').matchAll(/^(?:async )?function (\w+)/gm)) seen.set(m[1], (seen.get(m[1]) ?? 0) + 1);
+  assert.deepEqual([...seen].filter(([, n]) => n > 1).map(([k]) => k), []);
 });

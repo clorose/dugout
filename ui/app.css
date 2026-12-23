@@ -422,6 +422,7 @@
   .ctx button { display:block; width:100%; text-align:left; padding:7px 10px; border-radius:6px; font-size:14px; }
   .ctx button:hover { background:var(--hover); }
   .ctx .danger { color:var(--red); }
+  .ctx .ex { max-width:290px; border-bottom:1px solid var(--line-2); border-radius:6px 6px 0 0; } .ctx .ex small { display:block; margin-top:2px; color:var(--muted); font-size:12px; line-height:1.45; word-break:keep-all; }
   .ctx .tags { display:flex; gap:2px; padding:4px 4px 6px; } .ctx .tags .tg { width:26px; height:26px; padding:0; margin:0; border-radius:50%; display:grid; place-items:center; background:transparent; }
   .ctx .tags .tg::before { content:''; width:13px; height:13px; border-radius:50%; background:var(--tg); } .ctx .tags .tg:hover { background:var(--hover); } .ctx .tags .tg[aria-pressed=true]::before { box-shadow:0 0 0 2px var(--raise), 0 0 0 3.5px var(--tg); }
   .ctx .tags + button { border-top:1px solid var(--line-2); border-radius:0 0 6px 6px; }
@@ -769,7 +770,8 @@
   .watches { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; } .watches[hidden] { display:none; }
   .watches .wchip { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:0 4px 0 10px; border:1px solid var(--line); border-radius:999px; font-size:12px; color:var(--muted); background:var(--soft); }
   .watches .wchip b { color:var(--text); font-weight:600; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .watches .wchip button { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; color:var(--muted); } .watches .wchip button:hover { background:var(--hover); color:var(--text); } .watches .wchip svg { width:12px; height:12px; }
+  .watches .wchip button { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; color:var(--muted); } .watches .wchip button:hover { background:var(--hover); color:var(--text); } .watches .wchip svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+  @media (max-width:720px) { .wwrap .wmenu { position:fixed; top:56px; left:12px; right:12px; width:auto; } .watches .wchip { min-height:34px; } .watches .wchip button { width:30px; height:30px; } }
   .queue { margin-bottom:8px; max-height:34vh; overflow:auto; border:1px solid var(--line); border-radius:10px; background:var(--soft); } .queue[hidden] { display:none; }
   .queue .qh { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:34px; padding:4px 6px 4px 12px; font-size:12px; color:var(--muted); } .queue .qi > small { font-size:12px; color:var(--muted); } .queue .seg { box-shadow:inset 0 0 0 1px var(--line); } .queue .seg button { padding:3px 10px; font-size:12px; } .queue .qg { margin-left:-8px; cursor:grab; touch-action:none; } .queue .qi { display:flex; align-items:center; gap:4px; padding:3px 6px 3px 12px; min-height:34px; } .queue .qi { border-top:1px solid var(--line); background:var(--soft); }
   .queue .qn { flex:none; margin-right:6px; height:24px; padding:0 4px; border:0; border-radius:5px; background:var(--raise); box-shadow:inset 0 0 0 1px var(--line); color:var(--tx-2); font:600 12px/1 var(--sans); font-variant-numeric:tabular-nums; cursor:pointer; }

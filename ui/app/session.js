@@ -22,10 +22,10 @@ async function openAgent(id) {
   const can = x?.canReply !== false;
   $('#agentHint').textContent = !can ? tr('agent.readOnlyLong', { host: x?.host ? x.host + ' ' : '' }) : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? tr('agent.hintLive') : tr('agent.hintQueued')) : tr('agent.enterHint');
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
-  $('#agentActs').innerHTML = agentMenu(x) ? `<span class="wwrap"><button type="button" class="icon-btn" id="agentMore" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tr('agent.menu'))}" title="${esc(tr('agent.menu'))}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></span>` : '';
+  $('#agentActs').innerHTML = agentMenu(x) ? dotsBtn('agentMore') : '';
   $('#agentErr').textContent = ''; setQuote(false, ''); $('#agentStop').hidden = true; $('#agentStop').disabled = false; LINK = '';
   const ta = $('#agentIn'); ta.value = DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? tr('common.replyPlaceholder') : tr('agent.readOnlyHint'); syncAgent();
-  drawQueue($('#agentQ')); drawWatches();
+  drawQueue($('#agentQ')); drawWatches($('#agentW'));
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
   await loadAgent(id, false);
   agentAt = x ? timeOf(x) : null; look();
@@ -76,7 +76,7 @@ async function loadAgent(id, quiet) {
   $('#agentStop').hidden = !(r.working && r.canStop); if (!r.working) $('#agentStop').disabled = false;
   syncAgentModel(id, r);
   syncAgentPerm(r);
-  drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent); drawWatches(r.watches);
+  drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent); drawWatches($('#agentW'), r.watches);
   if (!quiet) agentPin = null;
   const atEnd = !quiet || (agentPin?.id === id ? agentPin.down : body.scrollHeight - body.scrollTop - body.clientHeight < 40), keep = body.scrollTop;
   if (!quiet || !$('#turns')) { HIST = null; body.innerHTML = '<div id="turns"></div><div id="agentScreen"></div>'; }
@@ -178,6 +178,7 @@ $('#agentStop').onclick = async () => {
   delete REPLYING[id]; refresh();
   setTimeout(() => { if (currentAgent !== id) return; b.disabled = false; loadAgent(id, true); }, 1200);
 };
+const dotsBtn = id => `<span class="wwrap"><button type="button" class="icon-btn" id="${id}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tr('agent.menu'))}" title="${esc(tr('agent.menu'))}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></span>`;
 // 대화 제목 옆 ⋯ 메뉴. 할 수 있는 것이 없으면 빈 글 (그때는 ⋯도 없다)
 function agentMenu(x) {
   if (!x) return '';
@@ -186,7 +187,7 @@ function agentMenu(x) {
   const end = mux || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal') ? `<button type="button" role="menuitem" class="opt danger" data-close>${esc(tr('act.closeSession'))}</button>` : x.source === 'orca' ? `<div class="none">${esc(tr('agent.orcaClose'))}</div>` : '';
   return top || end ? `<div class="pop menu amenu" role="menu">${top}${top && end ? '<div class="sepl"></div>' : ''}${end}</div>` : '';
 }
-const closeAgentMenu = focus => { document.querySelectorAll('.wwrap .pop').forEach(x => x.remove()); const b = $('#agentMore'); b?.setAttribute('aria-expanded', 'false'); if (focus) b?.focus(); };
+const closeAgentMenu = focus => document.querySelectorAll('.wwrap .pop').forEach(x => { const b = x.parentElement.querySelector('[aria-haspopup]'); x.remove(); b?.setAttribute('aria-expanded', 'false'); if (focus) b?.focus(); });
 $('#agentActs').onclick = async e => {
   const at = e.target.closest('[data-attach]');
   if (at) { try { await navigator.clipboard.writeText(at.dataset.attach); at.textContent = tr('agent.copiedCmd'); } catch { at.textContent = at.dataset.attach; } setTimeout(() => { if (at.isConnected) at.textContent = tr('agent.openTerm'); }, 2500); return; }
@@ -240,31 +241,34 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
   // 터미널처럼 빈 칸에서 ↑를 누르면 마지막 것을 꺼낸다
   ta.addEventListener('keydown', e => { const last = ids().at(-1); if (e.key === 'ArrowUp' && !e.altKey && !ta.value && !e.isComposing && last) { e.preventDefault(); act({ op: 'edit', item: last }); } });
 }
-// ---------- 지켜보기: 이 세션이 다른 세션을 지켜본다. 그 세션이 일을 다 마치면(백그라운드 작업까지) 마지막 답이 이 세션에 들어온다 (lib/watch.mjs) ----------
-function drawWatches(list = []) {
-  const box = $('#agentW'), html = list.map(w => `<span class="wchip" data-w="${esc(w.id)}" title="${esc(w.busy ? tr('watch.busyTitle') : tr('watch.idleTitle'))}">${esc(tr('watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="${esc(tr('watch.stop'))}" title="${esc(tr('watch.stop'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`).join('');
+// ---------- 지켜보기: 이 대화가 다른 대화를 지켜본다. 그 대화가 일을 다 마치면(백그라운드 작업까지) 마지막 답이 이 대화에 들어온다. 열린 세션과 1:1 채널이 같이 쓴다 (lib/watch.mjs) ----------
+function drawWatches(box, list = []) {
+  const html = list.map(w => `<span class="wchip" data-w="${esc(w.id)}" title="${esc(w.busy ? tr('watch.busyTitle') : tr('watch.idleTitle'))}">${esc(tr('watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="${esc(tr('watch.stop'))}" title="${esc(tr('watch.stop'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`).join('');
   if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }
-// 세션 이름은 AI가 지어서 알아보기 어렵다. 프로젝트·어디서 켰는지·마지막 말로 고른다
-const watchName = s => [s.projectName, whereOf(s).replace(` · ${tr('common.readOnly')}`, '')].filter(Boolean).join(' · ');
-const watchMenu = () => { const l = (DASHDATA?.sessions ?? []).filter(s => s.id !== currentAgent); return `<div class="pop menu wmenu"><div class="grp">${esc(tr('watch.menuHead'))}</div>${l.length ? l.map(s => `<button type="button" class="opt" data-wsub="${esc(s.id)}">${av(s.agent, AGENT_LABEL[s.agent] ?? s.agent)}<span class="tx"><b>${esc(watchName(s))}</b>${s.status === 'working' ? `<small> · ${esc(tr('status.working'))}</small>` : ''}<small class="wl">${esc(s.reply?.text ?? s.title ?? '')}</small></span></button>`).join('') : `<div class="grp">${esc(tr('watch.none'))}</div>`}</div>`; };
+// 세션 이름은 AI가 지어서 알아보기 어렵다. 프로젝트·어디서 켰는지·마지막 말로 고른다. 채널은 제목이 있다
+const watchName = s => (s.source ? [s.projectName, whereOf(s).replace(` · ${tr('common.readOnly')}`, '')] : [s.projectName, s.title]).filter(Boolean).join(' · ');
+// 받을 수 있는 대화: 보관하지 않은 채널과 열린 세션. 일하는 것 먼저, 그다음 최근 것
+const watchables = self => { if (!DASHDATA) return []; const on = x => x.status === 'working'; return [...new Map([...rooms(DASHDATA).filter(r => !r.archived), ...(DASHDATA.sessions ?? [])].filter(x => x.id !== self).map(x => [x.id, x])).values()].sort((a, b) => on(b) - on(a) || (timeOf(b) ?? 0) - (timeOf(a) ?? 0)); };
+const watchMenu = self => { const l = watchables(self); return `<div class="pop menu wmenu"><div class="grp">${esc(tr('watch.menuHead'))}</div>${l.length ? l.map(s => { const cli = s.agent ?? s.members?.[0]?.cli; return `<button type="button" class="opt" data-wsub="${esc(s.id)}">${av(cli, AGENT_LABEL[cli] ?? cli)}<span class="tx"><b>${esc(watchName(s))}</b>${s.status === 'working' ? `<small> · ${esc(tr('status.working'))}</small>` : ''}<small class="wl">${esc(s.reply?.text ?? s.title ?? '')}</small></span></button>`; }).join('') : `<div class="grp">${esc(tr('watch.none'))}</div>`}</div>`; };
+const watchPicked = id => { const s = itemOf(id); return { subject: id, title: s ? watchName(s) : null }; };
 async function watchAct(body) {
   const id = currentAgent; if (!id) return;
   const r = await api(`/api/sessions/${encodeURIComponent(id)}/watch`, { json: body }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (currentAgent !== id) return;
-  $('#agentErr').textContent = r.error ?? ''; if (r.watches) drawWatches(r.watches);
+  $('#agentErr').textContent = r.error ?? ''; if (r.watches) drawWatches($('#agentW'), r.watches);
 }
 $('#agentActs').addEventListener('click', e => {
   const sub = e.target.closest('[data-wsub]');
-  if (sub) { const s = DASHDATA?.sessions?.find(x => x.id === sub.dataset.wsub); closeAgentMenu(); return watchAct({ subject: sub.dataset.wsub, title: s ? watchName(s) : null }); }
+  if (sub) { closeAgentMenu(); return watchAct(watchPicked(sub.dataset.wsub)); }
   const more = e.target.closest('#agentMore'), w = e.target.closest('[data-watch]'); if (!more && !w) return;
   const open = !!more?.parentElement.querySelector('.pop'); closeAgentMenu(); if (open) return;
-  $('#agentMore').insertAdjacentHTML('afterend', w ? watchMenu() : agentMenu(DASHDATA?.sessions?.find(x => x.id === currentAgent)));
+  $('#agentMore').insertAdjacentHTML('afterend', w ? watchMenu(currentAgent) : agentMenu(DASHDATA?.sessions?.find(x => x.id === currentAgent)));
   $('#agentMore').setAttribute('aria-expanded', 'true'); if (!e.detail) $('#agentActs .pop button')?.focus(); // 키보드로 열었으면 첫 줄로
 });
 // 누른 줄이 메뉴와 함께 사라져도 메뉴 안을 누른 것으로 본다
 document.addEventListener('click', e => { if (!e.composedPath().some(n => n.classList?.contains('wwrap'))) closeAgentMenu(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#agentActs .pop')) { e.preventDefault(); e.stopPropagation(); closeAgentMenu(true); } }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.wwrap .pop')) { e.preventDefault(); e.stopPropagation(); closeAgentMenu(true); } }, true);
 $('#agentW').addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) watchAct({ op: 'remove', watch: x.closest('[data-w]').dataset.w }); });
 const syncAgent = () => { const ta = $('#agentIn'); $('#agentSend').disabled = ta.disabled || !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; };
 $('#agentIn').oninput = () => { DRAFTS[currentAgent] = $('#agentIn').value; syncAgent(); };

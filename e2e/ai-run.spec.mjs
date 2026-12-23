@@ -230,3 +230,38 @@ test('자율 감독이 꺼져 있으면 입력 대기 대화가 있어도 AI를 
   expect(mgr.history('room-wait').length).toBe(2); // 보류했으므로 대화는 그대로다
   expect(mgr.aiCalls().length).toBe(1);
 });
+
+test('채널 ⋯ 메뉴: 우클릭과 같은 것이 있고, 다른 대화가 끝나면 그 답이 이 채널에 들어와 AI가 이어서 답한다', async ({ page }) => {
+  app.rules([{ tool: 'claude', match: '기다리던 대화가 일을 마쳤습니다', reply: '빌드 결과를 받았습니다.' }, { tool: 'claude', match: '빌드 돌려줘', hold: 'hold-watch', reply: '빌드가 끝났습니다. 오류 0개.' }]);
+  app.hold('hold-watch');
+  const mk = title => newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title, seats: [{ cli: 'claude' }] });
+  const work = await mk('빌드 맡긴 대화'), wait = await mk('답 기다리는 대화');
+  await post(page, `/api/rooms/${work}/message`, { text: '빌드 돌려줘' });
+  await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '답 기다리는 대화');
+  const more = page.locator('#roomMore'), menu = page.locator('.ctx'), chip = page.locator('#roomW .wchip');
+
+  // 열고 닫기: 다시 누르면 닫히고, Esc는 메뉴만 닫고 ⋯로 돌아온다
+  await more.click(); await expect(menu.locator('[data-act="pin"], [data-act="delete"], [data-act="extra"]')).toHaveCount(3);
+  await more.click(); await expect(menu).toHaveCount(0);
+  await more.click(); await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0); await expect(more).toBeFocused(); await expect(page.locator('#chat')).toBeVisible();
+  await more.click(); await menu.locator('[data-act="pin"]').click();
+  await expect(page.locator(`#dashList .dr[data-id="${wait}"] .pin-ic`)).toHaveCount(1);
+
+  // 고르는 동안 새로 그려져도 목록이 남아 있고, 자기 자신은 없다
+  const pick = page.locator('#roomActs [data-wsub]');
+  await more.click(); await menu.locator('[data-act="extra"]').click();
+  await page.evaluate(() => refresh()); await expect(page.locator(`#roomActs [data-wsub="${wait}"]`)).toHaveCount(0);
+  await expect(pick.first()).toHaveAttribute('data-wsub', work); // 일하는 것이 맨 위
+  await pick.first().click(); await expect(pick).toHaveCount(0);
+  await expect(chip).toContainText('빌드 맡긴 대화');
+  await chip.locator('[data-wx]').click(); await expect(chip).toHaveCount(0);
+  await more.click(); await menu.locator('[data-act="extra"]').click(); await pick.first().click(); await expect(chip).toContainText('일하는 중', { timeout: 8000 });
+
+  app.release('hold-watch');
+  await expect(page.locator('#log .m.me').last()).toContainText('빌드가 끝났습니다. 오류 0개.', { timeout: 15000 });
+  await expect(page.locator('#log .m:not(.me)').last()).toContainText('빌드 결과를 받았습니다.');
+  await expect(chip).toHaveCount(0);
+  // 토론은 받는 쪽이 될 수 없다
+  const d = await newRoom(page, { mode: 'debate', cwd: app.proj('alpha-web'), title: '토론 방', seats: [{ cli: 'claude' }, { cli: 'codex' }] });
+  expect((await post(page, `/api/rooms/${d}/watch`, { subject: work })).status()).toBe(400);
+});

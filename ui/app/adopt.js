@@ -1,10 +1,16 @@
 // ---------- 하던 대화 가져오기 ----------
 // Orca나 터미널에서 하던 대화를 1:1 채널로 옮겨 이어서 한다 (lib/adopt.mjs). 열린 세션은 대화 화면의 ⋯ 메뉴로, 지난 대화는 새 채널 화면의 창에서 고른다
 const canAdopt = x => x?.source !== 'peer' && x?.source !== 'remote' && ADAPTERS.some(a => a.id === x?.agent);
+// 고정과 테두리 색은 이 브라우저에 있어서 화면이 옮긴다 (색 태그와 '끝나면 답 받기'는 서버가 옮긴다)
+function moveMarks(from, to) {
+  if (AV_VARS[from] != null) { const v = AV_VARS[from]; delete AV_VARS[from]; setAvVar(to, v); }
+  if (PINNED.has(from)) { togglePin(from); if (!PINNED.has(to)) togglePin(to); }
+}
 // → 오류 글 | ''. 되면 새 채널을 연다
 async function adoptChat(body) {
   const r = await api('/api/adopt', { json: body }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) return r.error;
+  if (body.id) moveMarks(body.id, r.id);
   await refresh(); open(r.id); return '';
 }
 $('#agentActs').addEventListener('click', async e => {

@@ -30,7 +30,7 @@ import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { say, sayNow, take, move, setGroup, setWhen, whenOf, passing, queueOf, deliver } from '../lib/queue.mjs';
-import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches } from '../lib/watch.mjs';
+import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom } from '../lib/watch.mjs';
 import { adopt, pastChats } from '../lib/adopt.mjs';
 import { roomRing, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
 import { orcaLinkOn, setOrcaLink } from '../lib/orca-chat.mjs';
@@ -79,9 +79,9 @@ setInterval(() => {
 const queueView = (id, d) => { const sent = d ? passing(id, d.turns?.items, d.working) : []; return { queue: queueOf(id), when: whenOf(), watches: watchesOf(id), ...(d && { sent, waiting: (d.waiting ?? []).filter(w => !sent.includes(w)) }) }; };
 // 때가 된 세션에 기다리던 말을 보낸다 (lib/queue.mjs)
 setInterval(() => deliver().catch(() => {}), 2000);
-// 지켜보기: 지켜보던 세션이 일을 마치면 지켜보는 세션에 알린다 (lib/watch.mjs)
+// 지켜보기: 지켜보던 대화가 일을 마치면 지켜보는 대화에 알린다. 열린 세션과 채널 모두 (lib/watch.mjs)
 let watching = false;
-setInterval(async () => { if (watching) return; watching = true; try { if (hasWatches()) await checkWatches(await collectSessions(), { detail: sessionDetail, say }); } catch {} finally { watching = false; } }, 3000);
+setInterval(async () => { if (watching) return; watching = true; try { if (hasWatches()) await checkWatches([...await collectSessions(), ...watchedRooms()], { detail: async id => roomAnswer(id) ?? sessionDetail(id), say: async (id, t) => tellRoom(id, t) || say(id, t) }); } catch {} finally { watching = false; } }, 3000);
 // 자율 감독 루프 (lib/manager.mjs): 구단주가 켠 경우에만 15초마다 허들 대화를 점검·실행한다
 let managing = false;
 async function buildHqRows() {
@@ -458,18 +458,18 @@ async function handle(req, res) {
     return json(res, 201, { id });
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|watch)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
 
     if (action === 'events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-      const files = [join(dir, 'history.jsonl'), join(dir, 'state.json'), join(dir, 'inbox')];
+      const files = [join(dir, 'history.jsonl'), join(dir, 'state.json'), join(dir, 'inbox'), join(ROOT, 'watches.json')];
       let ring = 'null';
       const send = () => {
         const st = loadState(dir), r = roomRing(st); ring = JSON.stringify(r);
-        res.write(`data: ${JSON.stringify({ ring: r, state: publicState(st), named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        res.write(`data: ${JSON.stringify({ ring: r, state: publicState(st), named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), watches: watchesOf(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();
@@ -500,6 +500,8 @@ async function handle(req, res) {
       ensureRunner(dirOf(id));
       return json(res, 200, { ok: true });
     }
+    // 1:1 채널만 다른 대화의 답을 받는다 (토론에 넣으면 토론이 새로 시작된다)
+    if (req.method === 'POST' && action === 'watch') { try { const b = await readBody(req); if (b.op === 'remove') removeWatch(id, b.watch); else if (loadState(dir)?.mode !== 'solo') return json(res, 400, { error: tt('err.badRequest') }); else addWatch(id, b.subject, { title: b.title, once: b.once !== false }); return json(res, 200, { watches: watchesOf(id) }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && action === 'queue') { try { const b = await readBody(req); let r = {}; if (b.op === 'move') moveInbox(dir, b.item, b.before); else if (b.op === 'take') r.text = takeInbox(dir, b.item); else if (b.op === 'group') groupInbox(dir, b.item, b.g); else if (b.op === 'now') nowInbox(dir, b.item); else if (b.op === 'when') setWhen(b.when); return json(res, 200, { ...r, queue: listInbox(dir), when: whenOf() }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && (action === 'join' || action === 'leave')) {
       const b = await readBody(req);

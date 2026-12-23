@@ -127,7 +127,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeProfile
 
 // 채널 메뉴: 우클릭, 폰에서는 길게 누르기
 let ctxMenu = null, longPressed = false, pressTimer = null;
-function closeCtx() { ctxMenu?.remove(); ctxMenu = null; }
+function closeCtx(focus) { const b = ctxMenu?.from; ctxMenu?.remove(); ctxMenu = null; if (b) { b.setAttribute('aria-expanded', 'false'); if (focus === true) (b.isConnected ? b : document.getElementById(b.id))?.focus(); } }
 // 우클릭(폰은 길게 누르기) 메뉴: 색 태그 일곱 개(같은 색을 다시 누르면 뗀다), 저절로 보관된 것은 [보관 해제], 방은 [채널 삭제]
 const itemOf = id => DASHDATA && [...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].find(x => x.id === id);
 async function tagIt(id, color) {
@@ -153,7 +153,8 @@ function renderCtxRing(el, input, model, window, cap, claude) {
 const canCloseAgent = x => x && (x.source === 'tmux' || x.source === 'pty' || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal'));
 // 읽은 답이 남아 있을 때만 안 읽음으로 되돌릴 수 있다
 const canUnread = x => x.id && !x.archived && !isNew(x) && x.status !== 'working' && !!x.reply && (x.source ? !!timeOf(x) : x.last?.kind !== 'user');
-function showCtx(ch, x, y) {
+// extra = 맨 위에 더 넣을 것 { label, sub, run }. 채널 위쪽 ⋯ 메뉴가 쓴다 (search.js)
+function showCtx(ch, x, y, extra = null) {
   closeCtx();
   const id = ch.dataset.id ?? ch.dataset.agent ?? ch.dataset.go, room = !!ch.dataset.id || ch.dataset.k === 'room', it = itemOf(id) ?? {};
   const closable = !room && canCloseAgent(it);
@@ -161,7 +162,7 @@ function showCtx(ch, x, y) {
   const curVar = soloCli ? varOf(id) : 0;
   ctxMenu = document.createElement('div');
   ctxMenu.className = 'ctx';
-  ctxMenu.innerHTML = `<div class="tags" role="group" aria-label="${esc(tr('nav.tags'))}">${TAGS.map(([c]) => [c, tagWord(c)]).map(([c, w]) => `<button type="button" class="tg ${c}" data-tag="${c}" aria-pressed="${it.tag === c}" aria-label="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}" title="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}"></button>`).join('')}</div>`
+  ctxMenu.innerHTML = (extra ? `<button type="button" class="ex" data-act="extra">${esc(extra.label)}<small>${esc(extra.sub)}</small></button>` : '') + `<div class="tags" role="group" aria-label="${esc(tr('nav.tags'))}">${TAGS.map(([c]) => [c, tagWord(c)]).map(([c, w]) => `<button type="button" class="tg ${c}" data-tag="${c}" aria-pressed="${it.tag === c}" aria-label="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}" title="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}"></button>`).join('')}</div>`
     + (soloCli ? `<div class="vars" role="group" aria-label="${esc(tr('ctx.iconColor'))}">${[0, 1, 2, 3].map(v => `<button type="button" data-avvar="${v}" aria-pressed="${curVar === v}" title="${esc(tr('ctx.iconN', { n: v + 1 }))}"><div class="av${v ? ` v${v}` : ''}" style="background:${faceOf(soloCli) ? `url(${apiUrl(`/avatars/${faceOf(soloCli)}.png`)}) center/cover` : colorOf(soloCli)}">${faceOf(soloCli) ? '' : esc(initial(AGENT_LABEL[soloCli] ?? soloCli))}</div></button>`).join('')}</div>` : '')
     + `<button type="button" data-act="pin">${esc(PINNED.has(id) ? tr('act.unpin') : tr('act.pin'))}</button>`
     + (canUnread(it) ? `<button type="button" data-act="unread">${esc(tr('act.markUnread'))}</button>` : '')
@@ -176,6 +177,7 @@ function showCtx(ch, x, y) {
   ctxMenu.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
     closeCtx();
+    if (b.dataset.act === 'extra') { e.stopPropagation(); return extra.run(); } // 여는 클릭이 바깥 클릭으로도 처리되어 바로 닫히지 않게
     if (b.dataset.avvar != null) return setAvVar(id, Number(b.dataset.avvar));
     if (b.dataset.act === 'pin') return togglePin(id);
     if (b.dataset.act === 'unread') return markUnread(it);
@@ -365,7 +367,7 @@ for (const box of [$('#dashList'), $('#hqRows')]) {
   for (const ev of ['touchend', 'touchmove', 'touchcancel']) box.addEventListener(ev, () => clearTimeout(pressTimer), { passive: true });
 }
 document.addEventListener('mousedown', e => { if (ctxMenu && !ctxMenu.contains(e.target)) closeCtx(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(true); });
 const syncEnd = (box, btn) => { if (box && btn) btn.hidden = box.scrollHeight - box.scrollTop - box.clientHeight < 240; };
 $('#log').onscroll = () => { const l = $('#log'); autoscroll = l.scrollHeight - l.scrollTop - l.clientHeight < 60; syncEnd(l, $('#logEnd')); };
 let agentTop = 0;
