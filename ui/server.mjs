@@ -45,7 +45,7 @@ import { setTag, setTagName, loadTags } from '../lib/tags.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
 import { checkSetup } from '../lib/setup.mjs';
-import { resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
+import { SUPPORTED_LOCALES, clearI18nCache, resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
 import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash } from '../lib/trash.mjs';
 import { createHash } from 'node:crypto';
 import { tilde, untilde, groupRoots, rootsLocked, addRoot, removeRoot, initRoots, under, isDir, byName, subdirs, checkCwd, ASKS, SCAN_SKIP } from '../lib/folders.mjs';
@@ -58,11 +58,11 @@ mkdirSync(ROOT, { recursive: true });
 const safeId = id => /^[\p{L}\p{N}._-]+$/u.test(id) && !id.includes('..');
 const dirOf = id => join(ROOT, id);
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(body)); };
-// 화면 파일: index.html, app.css, app/*.js
-const uiFiles = () => ['index.html', 'app.css', ...readdirSync(join(here, 'app')).filter(f => f.endsWith('.js')).sort().map(f => `app/${f}`)].map(f => join(here, f));
-// 화면 판: 화면 파일이 바뀌면 열린 탭이 알아서 새로고침한다 (바뀐 시각이 다를 때만 다시 읽는다)
+// 화면 파일: index.html, app.css, app/*.js, 문구(locales)
+const uiFiles = () => ['index.html', 'app.css', ...readdirSync(join(here, 'app')).filter(f => f.endsWith('.js')).sort().map(f => `app/${f}`), ...SUPPORTED_LOCALES.map(l => `../locales/${l.code}.json`)].map(f => join(here, f));
+// 화면 판: 화면 파일이 바뀌면 열린 탭이 알아서 새로고침한다 (바뀐 시각이 다를 때만 다시 읽는다). 문구만 바뀌면 서버가 다시 켜지지 않으므로 읽어 둔 문구도 여기서 버린다
 let UI = { at: '', v: '' };
-const uiVersion = () => { try { const fs = uiFiles(), at = fs.map(f => `${f}:${statSync(f).mtimeMs}`).join(); if (at !== UI.at) { const h = createHash('sha1'); for (const f of fs) h.update(readFileSync(f)); UI = { at, v: h.digest('hex').slice(0, 12) }; } } catch {} return UI.v; };
+const uiVersion = () => { try { const fs = uiFiles(), at = fs.map(f => `${f}:${statSync(f).mtimeMs}`).join(); if (at !== UI.at) { clearI18nCache(); const h = createHash('sha1'); for (const f of fs) h.update(readFileSync(f)); UI = { at, v: h.digest('hex').slice(0, 12) }; } } catch {} return UI.v; };
 const readBody = req => new Promise(r => { let b = ''; req.on('data', d => b += d); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
 const publicState = st => st && ({ ...st, members: st.members.map(({ sessionId, ...m }) => m) });
 
@@ -202,6 +202,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/api/changelog') { const cl = loadChangelog(); return json(res, 200, { version: cl.version, releases: cl.releases }); }
   // 다국어(i18n) 사전 및 언어 설정 (lib/i18n.mjs)
   if (req.method === 'GET' && p === '/api/i18n') {
+    uiVersion(); // 바뀐 문구가 있으면 새로 읽게
     const r = resolveLocale({ queryLang: url.searchParams.get('lang') ?? '', acceptLanguage: String(req.headers['accept-language'] ?? ''), envLang: process.env.LC_ALL || process.env.LANG || '' });
     noteSeenLocale(r.locale);
     return json(res, 200, { locale: r.locale, pref: r.pref, supported: r.supported, messages: r.messages, fallback: r.fallback });
