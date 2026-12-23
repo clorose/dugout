@@ -40,6 +40,8 @@ export default {
   canFork: true,
   perms: ['read', 'ask', 'edit', 'auto', 'full'], // 1:1 작업에서 고를 수 있는 권한 (lib/perm.mjs). 승인 요청은 켜 둘 때(live)만 된다
   // 1:1 작업에서 켜 둔 채 쓴다 (lib/claude-live.mjs). { cwd, sessionId, fork, model, perm, sandbox, onAsk }
+  slash: true, // /compact 같은 명령을 글 그대로 보내면 실행한다
+  push: true, // 일하는 중에 말을 넣을 수 있다 (지금 보내기, 작업 중간에)
   live(o) { return openClaude({ bin: this.bin, ...o }); },
   canEffort: true, // 노력 수준을 고를 수 있다 (models()의 efforts)
   // 목록을 주는 명령이 없어서 CLI가 받는 별칭을 쓴다. 별칭은 각 계열의 최신 모델로 연결되고,

@@ -1170,6 +1170,7 @@
   "sys.chairFail": "의장이 응답하지 못해 이번엔 순서대로 진행합니다. ({msg})",
   "pick.left": "두고 가는 파일: {list}",
   "sys.emptyReply": "(응답이 비어 있습니다)",
+  "sys.ranCommand": "`{cmd}` 명령을 실행했습니다.",
   "doc.empty": "빈 문서",
   "doc.defaultTitle": "결론",
   "doc.written": "{name} 님이 결론을 문서로 정리했습니다: {path}",

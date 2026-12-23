@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, applyControlIfIdle, markSeen, seenAt, INDEX,
-  postToInbox, listInbox, takeInbox, moveInbox, postControl, answerAsk, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
+  postToInbox, listInbox, takeInbox, moveInbox, groupInbox, nowInbox, postControl, answerAsk, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
@@ -466,7 +466,7 @@ async function handle(req, res) {
       const files = [join(dir, 'history.jsonl'), join(dir, 'state.json'), join(dir, 'inbox')];
       const send = () => {
         const st = loadState(dir);
-        res.write(`data: ${JSON.stringify({ state: publicState(st), named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), queue: listInbox(dir), cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        res.write(`data: ${JSON.stringify({ state: publicState(st), named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', pendingTask: hasTask(dir), queue: listInbox(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();
@@ -496,7 +496,7 @@ async function handle(req, res) {
       ensureRunner(dirOf(id));
       return json(res, 200, { ok: true });
     }
-    if (req.method === 'POST' && action === 'queue') { try { const b = await readBody(req); let r = {}; if (b.op === 'move') moveInbox(dir, b.item, b.before); else if (b.op === 'take') r.text = takeInbox(dir, b.item); return json(res, 200, { ...r, queue: listInbox(dir) }); } catch (e) { return json(res, 400, { error: e.message }); } }
+    if (req.method === 'POST' && action === 'queue') { try { const b = await readBody(req); let r = {}; if (b.op === 'move') moveInbox(dir, b.item, b.before); else if (b.op === 'take') r.text = takeInbox(dir, b.item); else if (b.op === 'group') groupInbox(dir, b.item, b.g); else if (b.op === 'now') nowInbox(dir, b.item); else if (b.op === 'when') setWhen(b.when); return json(res, 200, { ...r, queue: listInbox(dir), when: whenOf() }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && (action === 'join' || action === 'leave')) {
       const b = await readBody(req);
       // join의 who는 CLI 이름 (같은 CLI를 또 넣을 수 있다), leave의 who는 참가자 ID

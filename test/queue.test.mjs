@@ -10,7 +10,7 @@ import { join } from 'node:path';
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-q-')); process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const { say, sayNow, take, queueOf, deliver, move, setWhen, setGroup, regroup, passing } = await import('../lib/queue.mjs');
-const { postToInbox, listInbox, takeInbox, moveInbox, drainInbox } = await import('../lib/room.mjs');
+const { postToInbox, listInbox, takeInbox, moveInbox, drainInbox, nextInbox, groupInbox, nowInbox } = await import('../lib/room.mjs');
 // 세션 하나와 보낸 기록을 흉내 낸다. 테스트마다 다른 세션 id를 써서 서로의 대기열·보낸 기억에 기대지 않는다
 const fake = (id, o = {}) => { const s = { id, source: 'orca', kind: 'chat', canReply: true, status: 'working', state: 'working', ...o }, sent = []; return { s, sent, d: { sessions: async () => [s], send: async (i, t, x) => { sent.push(x?.now ? `!${t}` : t); }, step: async () => s.step ?? null }, set: state => { s.state = state; s.status = state === 'working' ? 'working' : 'idle'; } }; };
 const view = id => queueOf(id).map(x => `${x.g}${x.text}`);
@@ -302,4 +302,14 @@ test('다 끝나면: 도구 하나를 마친 틈에는 넣지 않는다', async 
   const later = () => ({ at: Date.now() + 1000, pending: true });
   const e = fake('h'); setWhen('end');
   try { await say('h', '마', e.d); e.s.step = later(); await deliver(e.d); assert.deepEqual(e.sent, []); } finally { setWhen('gap'); }
+});
+
+test('채널 대기열: 번호가 같은 말만 한꺼번에 꺼내고, 다음 번호와 /명령은 따로 꺼낸다', () => {
+  const dir = join(tmp, 'root', 'room3'); mkdirSync(dir, { recursive: true }); for (const t of ['가', '나', '다', '/compact', '라']) postToInbox(dir, t);
+  const ids = () => Object.fromEntries(listInbox(dir).map(x => [x.text, x.id]));
+  groupInbox(dir, ids()['나'], 2);
+  assert.deepEqual(listInbox(dir).map(x => [x.text, x.g]), [['가', 1], ['다', 1], ['/compact', 1], ['라', 1], ['나', 2]]);
+  assert.deepEqual(nextInbox(dir), ['가', '다']); assert.deepEqual(nextInbox(dir), ['/compact']); assert.deepEqual(nextInbox(dir), ['라']);
+  nowInbox(dir, ids()['나']); postToInbox(dir, '마'); assert.deepEqual(nextInbox(dir), ['나'], '지금 보내기를 누른 것이 먼저다');
+  assert.deepEqual(listInbox(dir).map(x => [x.text, x.g]), [['마', 1]]); assert.throws(() => groupInbox(dir, '없는 것', 2), /이미/);
 });

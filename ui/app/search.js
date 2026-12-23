@@ -33,7 +33,7 @@ let UI_VER = null;
 function checkUi(v) {
   if (!v) return; if (!UI_VER) { UI_VER = v; return; } if (v === UI_VER) return;
   const reload = () => { try { sessionStorage.setItem('dugout:back', JSON.stringify({ f: FILTER, act: ACT, p: PROJECT, room: current, agent: currentAgent })); } catch {} location.reload(); };
-  const typing = [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(t => t.offsetParent && t.value.trim()) || Object.values(AGENT_DRAFTS).some(Boolean) || !!ctxMenu || !!PLAN;
+  const typing = [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(t => t.offsetParent && t.value.trim()) || Object.values(DRAFTS).some(Boolean) || !!ctxMenu || !!PLAN;
   if (!typing) return reload();
   if (!$('#uiNew')) { document.body.insertAdjacentHTML('beforeend', `<div id="uiNew" role="status">${esc(tr('common.uiUpdated'))}<button type="button" class="btn sm">${esc(tr('common.reload'))}</button></div>`); $('#uiNew button').onclick = reload; }
 }

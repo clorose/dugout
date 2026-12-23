@@ -41,6 +41,7 @@ export default {
   },
   perms: ['read', 'ask', 'edit', 'auto', 'full'],
   // 1:1 작업에서 켜 둔 채 쓴다 (lib/codex-live.mjs)
+  push: true, // 일하는 중에 말을 넣을 수 있다 (지금 보내기, 작업 중간에)
   live(o) { return openCodex({ bin: this.bin, defaults: model => ({ model: configModel(), effort: defaultEffort(model ?? configModel()) }), ...o }); },
   canFork: true, // 켜 둘 때(live)만 가른다
   canEffort: true,

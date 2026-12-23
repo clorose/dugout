@@ -82,6 +82,7 @@
     "lib/pty-cli.mjs",
     "lib/pty.mjs",
     "lib/ptyd.mjs",
+    "lib/queue-order.mjs",
     "lib/queue.mjs",
     "lib/remote.mjs",
     "lib/roles.mjs",

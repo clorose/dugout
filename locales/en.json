@@ -1170,6 +1170,7 @@
   "sys.chairFail": "The chair did not respond, so this time it proceeds in order. ({msg})",
   "pick.left": "Files left behind: {list}",
   "sys.emptyReply": "(the response is empty)",
+  "sys.ranCommand": "Ran `{cmd}`.",
   "doc.empty": "Empty document",
   "doc.defaultTitle": "Conclusion",
   "doc.written": "{name} wrote the conclusion up as a document: {path}",

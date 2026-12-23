@@ -34,8 +34,9 @@ import { isStyle, pickedFiles, roomCommand, parseCommand, cmd } from './lib/engi
 import { proposalLabel } from './lib/room.mjs';
 import {
   ROOT, newRoomId, isRoom, markOwn, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
-  applyControl, drainInbox, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, makeMember, relabel, takeTask, docTarget,
+  applyControl, drainInbox, nextInbox, listInbox, takeInbox, backInbox, whenOf, hasInbox, postToInbox, acquireLock, releaseLock, cliOf, makeMember, relabel, takeTask, docTarget,
 } from './lib/room.mjs';
+import { nextOut } from './lib/queue-order.mjs';
 import { tt } from './lib/i18n.mjs';
 import { permOf } from './lib/perm.mjs';
 import { withEffort } from './lib/effort.mjs';
@@ -312,6 +313,8 @@ function recent(list) {
   let n = 0, i = list.length; while (i > 0 && (i === list.length || n + list[i - 1].length <= SOLO_MAX)) n += list[--i].length;
   return [...(i ? [`[알림] 대화가 길어 앞의 말 ${i}개는 뺐습니다.`] : []), ...list.slice(i)].join('\n\n');
 }
+// /compact 같은 명령은 앞에 아무것도 붙이지 않아야 CLI가 명령으로 읽는다. /Users/… 같은 경로는 명령이 아니다. 대기열이 명령을 하나씩 따로 보낸다 (nextOut)
+const slashOf = me => { const e = history.at(-1); return solo && me.adapter.slash && !me.fork && e?.kind === 'user' && /^\/[a-z][\w:-]*(\s|$)/i.test(e.text) ? e.text : null; };
 async function buildPrompt(me, others) {
   if (solo) {
     // 다른 앱에서 하던 대화를 가져온 채널 (lib/adopt.mjs). 원래 세션은 앞 대화를 이미 안다
@@ -321,6 +324,7 @@ async function buildPrompt(me, others) {
     // 토론 세션을 이어받아 처음 말하는 경우: 토론 규칙 대신 1:1 작업 규칙을 알린다
     if (me.sessionId && me.fork)
       return `[진행 요청] 토론은 끝났습니다. 지금부터는 토론이 아니라 1:1 작업입니다. 찬반이나 JSON 블록은 붙이지 마세요.\n\n${soloBriefing(me)}\n\n${history.map(fmtEntry).join('\n\n')}`;
+    if (me.sessionId && slashOf(me)) return slashOf(me);
     if (me.sessionId) {
       // 지난 답을 하는 도중에 바뀐 권한은 그 답보다 앞에 적혀 있어서 따로 알린다
       const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return history.map(fmtEntry).join('\n\n'); // 첫 답을 하다가 끊겼다
@@ -365,6 +369,8 @@ const where = me => {
 // 어댑터가 live를 주면 차례마다 새로 띄우지 않고 켜 둔 채 말을 넣는다. 다음 말을 기다리는 동안에도 LIVE_IDLE까지 켜 두고,
 // 모델·노력 수준·권한은 켜 둔 AI에 신호로 바꾼다 (답하는 중이어도 바로). AI가 허락을 물으면 방 기록에 남기고 사용자의 답을 기다린다
 const LIVE_IDLE = Number(process.env.DUGGLE_LIVE_IDLE) || 0; // 웹·Discord가 띄우면 10분 (lib/runner.mjs). 터미널에서 바로 부르면 답하고 끝난다
+// 토론은 한 차례가 길어지면 끊는다. 1:1 작업은 몇 시간짜리 일도 시키므로 끊지 않는다 (멈추는 것은 사용자가). 직접 다른 시간을 준 방은 그대로 따른다
+const LIMIT = (solo && state.timeout === 600 ? 86_400 : state.timeout) * 1000;
 let live = null; // { s: 켜 둔 AI, member, model, perm: 그 AI에 적용된 것, setting: 바꾸는 중인가 }
 let lastActive = Date.now();
 if (state.asking) state.asking = []; // 지난 프로세스가 물어 놓고 끝난 것
@@ -399,7 +405,22 @@ const saveProgress = () => {
   progressTimer = null; if (!progress) return;
   try { writeFileSync(`${PROGRESS}.tmp`, JSON.stringify({ ...progress, steps: doing.list() })); renameSync(`${PROGRESS}.tmp`, PROGRESS); } catch {} // 화면에 보여 줄 것뿐이라 못 적어도 답은 계속 받는다
 };
-function watched(s) { doing.put(s); if (progress) progressTimer ??= setTimeout(saveProgress, 200); }
+function watched(s) { doing.put(s); if (s.done) stepAt = Date.now(); if (progress) progressTimer ??= setTimeout(saveProgress, 200); }
+// 1:1 작업에서 일하는 중에 온 말을 넣는다: 지금 보내기를 누른 것은 바로, 나머지는 '작업 중간에'일 때 도구 하나를 마치면. 열린 세션(lib/queue.mjs)과 같은 규칙이다
+//   held = 앞 묶음을 보내고 뒤 묶음이 남았다. 앞 묶음을 다 끝낼 때까지 뒤 묶음은 넣지 않는다
+let stepAt = 0, held = false, feeding = false;
+async function feed() {
+  const s = live?.s; if (feeding || !s?.push || !s.sessionId || state.asking?.length) return;
+  const l = listInbox(dir); if (!l.length) return;
+  const now = l.find(x => x.now), out = now ? [now] : nextOut(l);
+  if (!now && (held || whenOf() !== 'gap' || out[0].text.startsWith('/') || stepAt <= Math.min(...out.map(x => x.at)))) return;
+  feeding = true;
+  const got = out.filter(x => { try { takeInbox(dir, x.id); return true; } catch { return false; } });
+  try { if (got.length) { await s.push(got.map(fmtInbox).join('\n\n')); for (const x of got) add({ kind: 'user', text: x.text.trim() }); if (!now) held = hasInbox(dir); } }
+  catch { backInbox(dir, got); } // 그사이 차례가 끝났다. 다음 차례에 보낸다
+  finally { feeding = false; }
+}
+const fmtInbox = x => fmtEntry({ kind: 'user', text: x.text.trim() });
 function startProgress(me) { doing.clear(); progress = { turn: state.turn, who: me.id, at: Date.now() }; saveProgress(); }
 function takeSteps(reply) { progress = null; clearTimeout(progressTimer); progressTimer = null; rmSync(PROGRESS, { force: true }); return doing.take(reply); }
 rmSync(PROGRESS, { force: true }); // 지난 프로세스가 갑자기 꺼지며 남긴 것
@@ -445,12 +466,12 @@ async function speak(me, others, again = null) {
       if (s) {
         // 답하는 동안에도 모델·권한 바꾸기와 허락 요청의 답을 받는다
         startProgress(me);
-        const tick = setInterval(() => { control(null, ['model', 'perm', 'answer']); syncLive(); }, 500);
-        try { const res = await s.turn(prompt, state.timeout * 1000); if (aborted) throw new Error(tt('end.aborted')); delete me.fork; return res; } // 중단하라는 신호를 받고 빈 답으로 차례를 끝내는 CLI가 있다 (Antigravity)
+        const tick = setInterval(() => { control(null, ['model', 'perm', 'answer']); syncLive(); feed(); }, 500);
+        try { const res = await s.turn(prompt, LIMIT); if (aborted) throw new Error(tt('end.aborted')); delete me.fork; return res; } // 중단하라는 신호를 받고 빈 답으로 차례를 끝내는 CLI가 있다 (Antigravity)
         finally { clearInterval(tick); lastActive = Date.now(); }
       }
       // fork = 토론 방에서 넘겨받은 세션. 첫 차례에 갈라서 원래 방의 세션은 그대로 둔다
-      const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, write: solo ? me.perm !== 'read' : !!ws() && !me.isolated, ...(solo && me.perm && { perm: me.perm }), fork: me.fork, ...where(me) });
+      const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: LIMIT, write: solo ? me.perm !== 'read' : !!ws() && !me.isolated, ...(solo && me.perm && { perm: me.perm }), fork: me.fork, ...where(me) });
       delete me.fork;
       return res;
     } catch (e) {
@@ -568,10 +589,10 @@ function control(onLeave, only) {
 // 1:1 작업: 쌓인 사용자 메시지에 한 번 답한다. 그사이 온 메시지는 다음 차례에 받는다
 async function soloTurn() {
   const me = members[0];
-  const turn = ++state.turn, t0 = Date.now();
+  const turn = ++state.turn, t0 = Date.now(), cmd = me.sessionId ? slashOf(me) : null;
   const res = await speak(me, []);
   me.sessionId = res.sessionId;
-  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn, text: res.text?.trim() || tt('sys.emptyReply'), took: Math.round((Date.now() - t0) / 1000), usage: res.usage ?? null, ...takeSteps(res.text) });
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn, text: res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')), took: Math.round((Date.now() - t0) / 1000), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
   state.speaking = null; save();
   if (state.worktree) reportChanges();
 }
@@ -669,14 +690,15 @@ function endRound(status, extra = '', take = null) {
   if (status === 'consensus' || status === 'max-rounds') offerFiles(take);
 }
 
-state.pid = process.pid;
+state.pid = process.pid; state.feed = true; // feed = 번호와 지금 보내기를 아는 프로세스. duggle을 올리기 전에 켜진 것은 몰라서 화면이 그 버튼을 감춘다
 try {
   rounds: while (!aborted) {
     control();
     if (live && live.member !== members[0]) await closeLive(); // 다른 AI로 바뀌었다
     if (solo && hasInbox(dir)) { state.status = 'running'; save(); } // 말을 꺼내기 전에 일하는 중으로 (lib/room.mjs isBusy)
     await syncLive();
-    const msgs = drainInbox(dir);
+    const msgs = solo ? nextInbox(dir) : drainInbox(dir);
+    held = hasInbox(dir);
     if (!msgs.length) {
       // 사용자 메시지를 다 처리했으면 쌓인 작업 (결론 정리)
       const task = takeTask(dir);

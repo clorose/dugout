@@ -80,6 +80,32 @@ test('일하는 동안 보낸 말은 대기 중으로 쌓였다가 차례대로 
   expect(app.aiCalls().length - before).toBe(2);
 });
 
+test('채널 대기열: 열린 세션처럼 번호를 바꾸고 언제 보낼지 고르고 지금 보낼 수 있다. 다음 번호는 앞 묶음을 끝낸 뒤에 간다', async ({ page }) => {
+  app.rules([{ tool: 'claude', match: '큰일', hold: 'hold-group', reply: '큰일 답' }, { tool: 'claude', match: '나중', reply: '나중 답' }, { tool: 'claude', match: '먼저', reply: '먼저 답' }]);
+  app.hold('hold-group');
+  const id = await newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title: '묶음 보내기', seats: [{ cli: 'claude' }] });
+  await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '묶음 보내기');
+  const say = async t => { await page.locator('#input').fill(t); await page.locator('#input').press('Enter'); }, q = t => page.locator('#roomQ .qi', { hasText: t });
+  await say('큰일'); await expect(page.locator('#stop')).toBeVisible();
+  await say('나중 일'); await say('먼저 할 일');
+  await expect(page.locator('#roomQ .qi')).toHaveCount(2);
+  await expect(q('먼저').locator('[data-qop="now"]')).toBeVisible();
+  await page.locator('#roomQ [data-qwhen="end"]').click(); await expect(page.locator('#roomQ [data-qwhen="end"]')).toHaveAttribute('aria-pressed', 'true');
+  await q('나중').locator('[data-qg]').selectOption('2');
+  await expect(page.locator('#roomQ .qi').last()).toContainText('나중 일'); await expect(q('나중').locator('[data-qg]')).toHaveValue('2');
+  app.release('hold-group');
+  await expect.poll(() => app.history(id).filter(e => ['user', 'ai'].includes(e.kind)).map(e => e.text)).toEqual(['큰일', '큰일 답', '먼저 할 일', '먼저 답', '나중 일', '나중 답']);
+});
+
+test('쓰던 글은 채널마다 따로 남는다: 다른 채널을 열면 그 채널의 것으로 바뀌고, 돌아오면 그대로 있다', async ({ page }) => {
+  for (const title of ['쓰던 채널', '옆 채널']) await newRoom(page, { mode: 'solo', cwd: app.proj('beta-api'), title, seats: [{ cli: 'claude' }] });
+  await gotoApp(page, app); await openProject(page, 'beta-api');
+  const input = page.locator('#input');
+  await openRoomRow(page, '쓰던 채널'); await input.fill('여기에만 보낼 말');
+  await openRoomRow(page, '옆 채널'); await expect(input).toHaveValue(''); await expect(page.locator('#send')).toBeDisabled();
+  await openRoomRow(page, '쓰던 채널'); await expect(input).toHaveValue('여기에만 보낼 말'); await expect(page.locator('#send')).toBeEnabled();
+});
+
 test('중단: 일하는 AI를 멈추면 답이 기록되지 않고 다시 보낼 수 있다', async ({ page }) => {
   // [ST] 작업 중 → (중단) → 멈춤 → 다시 보내기
   app.rules([{ tool: 'claude', match: '다시 보낸 부탁', reply: '다시 보낸 부탁의 답입니다.' }, { tool: 'claude', match: '멈출 부탁', hold: 'hold-stop', reply: '나오면 안 되는 답' }]);

@@ -180,6 +180,7 @@ function applyTitle({ state, history, kind, named }) {
   drawHead('title', { id: current, room: true, project: DASHDATA && rooms(DASHDATA).find(r => r.id === current)?.projectName, kind, title, own: named ? own : null });
   document.title = `${title} · duggle`; input.placeholder = tr('chat.inputTo', { title });
 }
+const drawRoomQueue = v => drawQueue($('#roomQ'), v.running ? v.queue : [], [], v.when, [], v.push);
 function applyView(view) {
   const { state, history, running } = view;
   curState = state; lastView = view;
@@ -191,7 +192,7 @@ function applyView(view) {
   $('#stop').hidden = !running;
   input.disabled = false;
   syncSend();
-  drawQueue($('#roomQ'), running ? view.queue : []);
+  drawRoomQueue(view);
   const log = $('#log');
   log.innerHTML = renderRoom(view);
   if (PROG?.gone) PROG = null;

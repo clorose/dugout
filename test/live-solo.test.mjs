@@ -21,18 +21,24 @@ const log = o => fs.appendFileSync(process.env.LOG, JSON.stringify({ pid: proces
 const ask = request => new Promise(r => { const id = 'c' + (++n); wait[id] = r; out({ type: 'control_request', request_id: id, request }); });
 const say = (result, more = {}) => out({ type: 'result', subtype: 'success', result, session_id: 'S1', usage: { input_tokens: 10, cache_read_input_tokens: 5, output_tokens: 3 }, ...more });
 if (args.includes('GONE')) { console.error('No conversation found'); say(undefined, { subtype: 'error_during_execution', is_error: true, errors: ['No conversation found'] }); process.exit(1); }
+let busy = null; // #일 중이면 새 말은 도구를 마칠 때 읽는다 (2026-12-23에 실제 claude로 확인)
 async function turn(e) {
   const p = e.message.content[0].text; log({ say: p });
+  if (busy) return busy.push(e);
   if (p.includes('#먼저')) say('혼잣말');
   out({ type: 'system', subtype: 'init', session_id: 'S1' }); out({ ...e, isReplay: true });
   if (p.includes('#죽음')) process.exit(3);
   if (p.includes('#일')) {
+    busy = []; const tool2 = p.includes('#두번');
     const ev = event => out({ type: 'stream_event', event }), done = (type, content, more) => out({ type, message: { model: 'claude-fake-1', content }, ...more });
     ev({ type: 'content_block_start', content_block: { type: 'text' } }); for (const text of ['먼저 ', '봅니다']) ev({ type: 'content_block_delta', delta: { type: 'text_delta', text } });
     done('assistant', [{ type: 'text', text: '먼저 봅니다' }]); done('assistant', [{ type: 'tool_use', id: 'u1', name: 'Bash', input: { command: 'cat /private' + process.cwd() + '/없음' } }]);
     done('assistant', [{ type: 'tool_use', id: 'sub', name: 'Bash', input: { command: '하위 에이전트' } }], { parent_tool_use_id: 'x' });
     await new Promise(r => setTimeout(r, 600));
     done('user', [{ type: 'tool_result', tool_use_id: 'u1', is_error: true, content: '없는 파일' }]);
+    if (tool2) { done('assistant', [{ type: 'tool_use', id: 'u2', name: 'Bash', input: { command: 'ls' } }]); await new Promise(r => setTimeout(r, 1500)); done('user', [{ type: 'tool_result', tool_use_id: 'u2', content: '' }]); }
+    const got = busy; busy = null; for (const m of got) out({ ...m, isReplay: true });
+    if (tool2) return say('답 ' + got.map(m => m.message.content[0].text).join('+'));
     if (!p.includes('#멈춤')) done('assistant', [{ type: 'text', text: '답 ' }]);
   }
   if (p.includes('#얌전')) { process.on('SIGTERM', () => { say(''); setTimeout(() => process.exit(0), 100); }); return; }
@@ -55,7 +61,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => {
 `, { mode: 0o755 });
 
 const { openClaude } = await import('../lib/claude-live.mjs');
-const { createRoom, loadState, loadHistory, postToInbox, postControl, answerAsk, isBusy, releaseIdle, lockHolder } = await import('../lib/room.mjs');
+const { createRoom, loadState, loadHistory, postToInbox, listInbox, groupInbox, nowInbox, postControl, answerAsk, isBusy, releaseIdle, lockHolder } = await import('../lib/room.mjs');
 const { roomCommand } = await import('../lib/engine.mjs');
 const { stepLog } = await import('../lib/steps.mjs');
 const { render } = await import('../discord/format.mjs');
@@ -182,4 +188,29 @@ test('방: 켜 두는 시간이 없으면(터미널에서 바로 부름) 답하�
   const { dir, start, ais } = room({ idle: 0 });
   postToInbox(dir, '하나'); const p = start();
   assert.equal(await new Promise(r => p.on('close', r)), 0); assert.deepEqual([ais(), lockHolder(dir)], [['답'], null]);
+});
+
+// [ST] 일하는 중에 온 말: 작업 중간에 = 도구 하나를 마치면 넣는다. 작업이 끝나면 = 다음 차례에. 2번 묶음은 앞 묶음을 끝낸 뒤에
+test('1:1 작업: 일하는 중에 보낸 말을 작업 중간에 넣고, 2번 묶음과 "작업이 끝나면"은 끝난 뒤에 보낸다', async () => {
+  const { dir, start, ais, mine } = room(), said = () => mine().filter(c => c.say).map(c => c.say);
+  postToInbox(dir, '#일 #두번'); start(); await until(() => mine().some(c => c.say), '첫 말');
+  postToInbox(dir, '중간에'); postToInbox(dir, '다음에'); groupInbox(dir, listInbox(dir).find(x => x.text === '다음에').id, 2);
+  await until(() => ais().length === 2, '두 답');
+  assert.match(ais()[0], /중간에/); assert.doesNotMatch(ais()[0], /다음에/); assert.match(said()[2], /다음에/);
+  assert.deepEqual(loadHistory(dir).filter(e => ['user', 'ai'].includes(e.kind)).map(e => e.kind), ['user', 'user', 'ai', 'user', 'ai']);
+  writeFileSync(join(root, 'queue.json'), JSON.stringify({ '*': { when: 'end' } }));
+  postToInbox(dir, '#일 #두번'); await until(() => said().length === 4, '셋째 말'); postToInbox(dir, '끝나고');
+  await until(() => ais().length === 4, '네 답'); assert.doesNotMatch(ais()[2], /끝나고/); assert.match(said()[4], /끝나고/);
+  // 지금 보내기는 "작업이 끝나면"이어도 바로 넣는다
+  postToInbox(dir, '#일 #두번'); await until(() => said().length === 6, '여섯째 말'); postToInbox(dir, '지금'); nowInbox(dir, listInbox(dir)[0].id);
+  await until(() => ais().length === 5, '다섯째 답'); assert.match(ais()[4], /지금/);
+  rmSync(join(root, 'queue.json'));
+});
+
+test('1:1 작업: /명령은 앞에 아무것도 붙이지 않고 하나씩 보내고, 경로로 시작하는 말은 보통 말로 보낸다', async () => {
+  const { dir, start, ais, idleNow, mine } = room(), said = () => mine().filter(c => c.say).map(c => c.say);
+  postToInbox(dir, '하나'); start(); await until(() => ais().length === 1 && idleNow(), '첫 답');
+  postToInbox(dir, '/compact 짧게'); postToInbox(dir, '둘'); postToInbox(dir, '/Users/가/나 봐줘');
+  await until(() => ais().length >= 3 && idleNow(), '나머지 답');
+  assert.equal(said()[1], '/compact 짧게'); assert.equal(said()[2], '[사용자]\n둘'); assert.equal(said()[3], '[사용자]\n/Users/가/나 봐줘');
 });

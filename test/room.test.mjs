@@ -503,7 +503,7 @@ test('대기 중인 말 옮기기: 맨 뒤로 보내도 말은 하나도 없어�
   R.moveInbox(dir, before[0].id); // 앞에 둘 말을 안 주면 맨 뒤
   const after = R.listInbox(dir);
   assert.deepEqual(after.map(x => x.text), ['나', '다', '가']);
-  assert.deepEqual(after.map(x => x.id), before.map(x => x.id));
+  assert.deepEqual(after.map(x => x.id), [before[1], before[2], before[0]].map(x => x.id), '말마다 ID는 그대로다');
   assert.deepEqual(R.drainInbox(dir), ['나', '다', '가']);
 });
 

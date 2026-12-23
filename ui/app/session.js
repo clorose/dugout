@@ -1,6 +1,6 @@
 // ---------- 열린 세션: 대화 전체 + 답장 ----------
 // 목록에는 첫 줄만 오고, 대화는 열 때 받는다
-const AGENT_DRAFTS = {};
+const DRAFTS = {}; // 대화(열린 세션·채널)마다 쓰던 글. 다른 대화를 열면 그 대화의 것으로 바뀐다
 // 말을 보낸 뒤 { id, down: 맨 아래를 따라간다 | 보던 곳에 있는다 } (설정 → 화면). 직접 스크롤하면 풀린다
 //   보낸 직후에는 입력칸 위에 '보냄' 줄이 생겨 대화 칸이 줄어든다. 위치만 재면 맨 아래에 있던 것을 놓친다
 let agentPin = null;
@@ -19,7 +19,7 @@ async function openAgent(id) {
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
   $('#agentActs').innerHTML = agentMenu(x) ? `<span class="wwrap"><button type="button" class="icon-btn" id="agentMore" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tr('agent.menu'))}" title="${esc(tr('agent.menu'))}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></span>` : '';
   $('#agentErr').textContent = ''; setQuote(false, ''); $('#agentStop').hidden = true; $('#agentStop').disabled = false; LINK = '';
-  const ta = $('#agentIn'); ta.value = AGENT_DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? tr('common.replyPlaceholder') : tr('agent.readOnlyHint'); syncAgent();
+  const ta = $('#agentIn'); ta.value = DRAFTS[id] ?? ''; ta.disabled = !can; ta.placeholder = can ? tr('common.replyPlaceholder') : tr('agent.readOnlyHint'); syncAgent();
   drawQueue($('#agentQ')); drawWatches();
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
   await loadAgent(id, false);
@@ -199,12 +199,13 @@ $('#agentActs').onclick = async e => {
 // mine = 고칠 수 있는 것 [{ id, text, err }], term = 터미널에서 직접 친 것 [글] (거기서 ↑로 고친다), sent = 보냈고 AI가 곧 읽을 것
 const WHENS = () => [['gap', tr('queue.gap'), ''], ['end', tr('queue.end'), '']];
 const qIcon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-function drawQueue(box, mine = [], term = [], when = null, sent = []) {
+//   when이 없으면 토론: 번호 없이 순서만. push = 일하는 중에 말을 넣을 수 있는 AI인가 (아니면 작업이 끝나야 보낸다)
+function drawQueue(box, mine = [], term = [], when = null, sent = [], push = true) {
   if (box.dragging) return;
-  // 열린 세션의 대기열은 말마다 번호가 있다. 같은 번호는 한꺼번에, 다음 번호는 앞 묶음을 다 끝낸 뒤에 (lib/queue.mjs)
+  // 말마다 번호가 있다. 같은 번호는 한꺼번에, 다음 번호는 앞 묶음을 다 끝낸 뒤에 (lib/queue-order.mjs)
   const top = Math.max(0, ...mine.map(x => x.g ?? 1)), num = x => when ? `<select class="qn" data-qg aria-label="${esc(tr('queue.orderAria'))}" title="${esc(tr('queue.orderTitle'))}">${Array.from({ length: top + 1 }, (_, i) => `<option value="${i + 1}" ${i + 1 === (x.g ?? 1) ? 'selected' : ''}>${esc(tr('queue.groupN', { n: i + 1 }))}</option>`).join('')}</select>` : '';
-  const row = x => `<div class="qi ${when && x.g > 1 && mine[mine.indexOf(x) - 1]?.g !== x.g ? 'gs' : ''}" data-q="${esc(x.id)}">${mine.length > 1 ? `<button type="button" class="qb qg" aria-label="${esc(tr('queue.dragAria'))}" title="${esc(tr('queue.dragTitle'))}">${qIcon('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01')}</button>` : ''}${num(x)}<span class="qt">${x.err ? `<span class="qe">${esc(tr('queue.failed'))}${esc(x.err)}</span>` : ''}${esc(x.text)}</span>${when ? `<button type="button" class="btn ghost sm" data-qop="now">${esc(x.err ? tr('queue.retry') : tr('queue.sendNow'))}</button>` : ''}<button type="button" class="qb" data-qop="edit" aria-label="${esc(tr('act.edit'))}" title="${esc(tr('act.edit'))}">${qIcon('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z')}</button><button type="button" class="qb" data-qop="drop" aria-label="${esc(tr('act.remove'))}" title="${esc(tr('act.remove'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`;
-  const how = when && mine.length ? `<span class="seg" role="group" aria-label="${esc(tr('queue.whenAria'))}">${WHENS().map(([k, t, tip]) => `<button type="button" class="${k === when ? 'on' : ''}" aria-pressed="${k === when}" title="${tip}" data-qwhen="${k}">${t}</button>`).join('')}</span>` : '', n = mine.length + term.length + sent.length;
+  const row = x => `<div class="qi ${when && x.g > 1 && mine[mine.indexOf(x) - 1]?.g !== x.g ? 'gs' : ''}" data-q="${esc(x.id)}">${mine.length > 1 ? `<button type="button" class="qb qg" aria-label="${esc(tr('queue.dragAria'))}" title="${esc(tr('queue.dragTitle'))}">${qIcon('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01')}</button>` : ''}${num(x)}<span class="qt">${x.err ? `<span class="qe">${esc(tr('queue.failed'))}${esc(x.err)}</span>` : ''}${esc(x.text)}</span>${when && push ? `<button type="button" class="btn ghost sm" data-qop="now">${esc(x.err ? tr('queue.retry') : tr('queue.sendNow'))}</button>` : ''}<button type="button" class="qb" data-qop="edit" aria-label="${esc(tr('act.edit'))}" title="${esc(tr('act.edit'))}">${qIcon('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z')}</button><button type="button" class="qb" data-qop="drop" aria-label="${esc(tr('act.remove'))}" title="${esc(tr('act.remove'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`;
+  const how = when && push && mine.length ? `<span class="seg" role="group" aria-label="${esc(tr('queue.whenAria'))}">${WHENS().map(([k, t, tip]) => `<button type="button" class="${k === when ? 'on' : ''}" aria-pressed="${k === when}" title="${tip}" data-qwhen="${k}">${t}</button>`).join('')}</span>` : '', n = mine.length + term.length + sent.length;
   const html = !n ? '' : `<div class="qh"><span>${esc(tr('queue.count', { n }))}</span>${how}</div>${sent.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>${esc(tr('queue.sentSoon'))}</small></div>`).join('')}${term.map(t => `<div class="qi"><span class="qt">${esc(t)}</span><small>${esc(tr('queue.fromTerm'))}</small></div>`).join('')}${mine.map(row).join('')}`;
   if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }
@@ -214,11 +215,11 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
     const id = openId(), edit = body.op === 'edit'; if (!id) return;
     for (const b of box.querySelectorAll('button')) b.disabled = true;
     const r = await api(`/api/${room ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/queue`, { json: { ...body, op: edit || body.op === 'drop' ? 'take' : body.op } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
-    if (id !== openId()) { if (edit && r.text && !room) AGENT_DRAFTS[id] = [r.text, AGENT_DRAFTS[id]].filter(Boolean).join('\n'); return; }
+    if (id !== openId()) { if (edit && r.text) DRAFTS[id] = [r.text, DRAFTS[id]].filter(Boolean).join('\n'); return; }
     box.drawn = null;
     if (edit && r.text) { ta.value = [r.text, ta.value].filter(x => x.trim()).join('\n'); ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(r.text.length, r.text.length); }
     if (r.error) { if (room) $('#log').insertAdjacentHTML('beforeend', sys(r.error)); else { $('#agentErr').textContent = r.error; } }
-    if (room) { if (r.queue) lastView.queue = r.queue; drawQueue(box, lastView.queue); } else { if (r.queue) drawQueue(box, r.queue, [], r.when); await loadAgent(id, true); }
+    if (room) { if (r.queue) Object.assign(lastView, { queue: r.queue, when: lastView.when && r.when }); drawRoomQueue(lastView); } else { if (r.queue) drawQueue(box, r.queue, [], r.when); await loadAgent(id, true); }
   };
   const ids = () => [...box.querySelectorAll('[data-q]')].map(x => x.dataset.q);
   box.addEventListener('change', e => { const s = e.target.closest('[data-qg]'); if (s) act({ op: 'group', item: s.closest('[data-q]').dataset.q, g: Number(s.value) }); });
@@ -260,7 +261,7 @@ document.addEventListener('click', e => { if (!e.composedPath().some(n => n.clas
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#agentActs .pop')) { e.preventDefault(); e.stopPropagation(); closeAgentMenu(true); } }, true);
 $('#agentW').addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) watchAct({ op: 'remove', watch: x.closest('[data-w]').dataset.w }); });
 const syncAgent = () => { const ta = $('#agentIn'); $('#agentSend').disabled = ta.disabled || !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; };
-$('#agentIn').oninput = () => { AGENT_DRAFTS[currentAgent] = $('#agentIn').value; syncAgent(); };
+$('#agentIn').oninput = () => { DRAFTS[currentAgent] = $('#agentIn').value; syncAgent(); };
 $('#agentIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#agentSend').click(); } };
 $('#agentSend').onclick = async () => {
   const id = currentAgent, ta = $('#agentIn'), b = $('#agentSend'), raw = ta.value.trim(), q = QUOTES.agent; if (!id || !raw) return;
@@ -270,7 +271,7 @@ $('#agentSend').onclick = async () => {
   b.textContent = tr('common.send'); ta.disabled = false;
   if (r.error) { $('#agentErr').textContent = r.error; syncAgent(); return; }
   if (currentAgent === id) { agentPin = { id, down: sendDown() }; if (agentPin.down) $('#agentBody').scrollTop = $('#agentBody').scrollHeight; }
-  delete AGENT_DRAFTS[id]; ta.value = ''; setQuote(false, ''); syncAgent(); refresh(); // 답하면 일하는 중으로 간다
+  delete DRAFTS[id]; ta.value = ''; setQuote(false, ''); syncAgent(); refresh(); // 답하면 일하는 중으로 간다
   if (!r.queued) { REPLYING[id] = Date.now(); if (currentAgent === id) loadAgent(id, true); }
   $('#agentErr').textContent = ''; $('#agentHint').textContent = r.queued ? '' : tr('agent.sent');
   if (currentAgent === id) drawQueue($('#agentQ'), r.queue, [], r.when);
@@ -280,6 +281,7 @@ $('#agentSend').onclick = async () => {
 function open(id) {
   showNew(false); showPane('chat'); screen('detail');
   current = id; currentAgent = null; autoscroll = true; markSel(); setQuote(true, '');
+  input.value = DRAFTS[id] ?? ''; grow(); syncSend();
   $('#roomActs').innerHTML = ''; renderRoomActs();
   if (es) es.close();
   lastView = null; PROG = null;
