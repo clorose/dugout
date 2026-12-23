@@ -134,6 +134,7 @@ $('#log').addEventListener('click', async e => {
   box.querySelectorAll('button').forEach(x => { x.disabled = false; });
   box.querySelector('.err')?.remove(); box.insertAdjacentHTML('beforeend', `<div class="err" role="alert">${esc(r.error)}</div>`);
 });
+// → 덩어리의 html 목록 (patchParts)
 function renderRoom(view) {
   const { state, history } = view;
   $('#log').classList.toggle('dm', !view.kind);
@@ -175,7 +176,7 @@ function renderRoom(view) {
     }
   }
   if (html.length && state.mode !== 'solo') html.push(docOffer(view));
-  return html.length ? `${html.join('')}<div id="liveSlot" hidden></div>${asks.join('')}` : `<div class="placeholder">${esc(state.mode === 'solo' ? tr('room.startSolo', { name: state.members[0]?.label ?? '' }) : tr('room.startDebate'))}</div>`;
+  return html.length ? [...html, '<div id="liveSlot" hidden></div>', ...asks] : [`<div class="placeholder">${esc(state.mode === 'solo' ? tr('room.startSolo', { name: state.members[0]?.label ?? '' }) : tr('room.startDebate'))}</div>`];
 }
 
 // ---------- 대화상대 패널 ----------
@@ -226,7 +227,10 @@ async function loadEarly(force) {
 }
 $('#log').addEventListener('scroll', () => loadEarly(), { passive: true });
 $('#log').addEventListener('click', e => { if (e.target.closest('[data-early]')) loadEarly(true); });
-function drawLog(view) { $('#log').innerHTML = earlyHtml(view) + renderRoom(withEarly(view)); placeLive(); }
+function drawLog(view) {
+  const log = $('#log'); patchParts(log, [earlyHtml(view), ...renderRoom(withEarly(view))].filter(Boolean), liveEl);
+  markLast(log); placeLive();
+}
 function applyView(view) {
   const { state, history, running } = view;
   curState = state; lastView = view;

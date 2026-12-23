@@ -114,6 +114,26 @@ test('일하는 중에 한 말은 접지 않고 순서대로 보이고, 새 말�
   await m.nth(3).hover(); await m.nth(3).locator('[data-quote]').click(); await expect(page.locator('#roomQuote')).toContainText('마지막 답'); await expect(page.locator('#roomQuote')).not.toContainText('알겠습니다');
 });
 
+test('새 말이 와도 앞의 말은 다시 만들지 않고, 복사하면 체크와 말풍선이 잠깐 나온다', async ({ page }) => {
+  // [Inv] 대화 전체를 다시 그리면 대화가 길수록 화면이 멈춘다. 바뀐 말만 갈아 끼운다
+  app.rules([{ tool: 'claude', match: '다음 말', reply: '다음 답입니다.' }, { tool: 'claude', match: '먼저 한 말', reply: '먼저 온 답입니다.' }]);
+  await newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title: '바뀐 말만 그리기', seats: [{ cli: 'claude' }] });
+  await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '바뀐 말만 그리기');
+  const say = async (t, a) => { await page.locator('#input').fill(t); await page.locator('#input').press('Enter'); await expect(page.locator('#log .m:not(.me)').last()).toContainText(a); await expect(page.locator('#stop')).toBeHidden(); };
+  await say('먼저 한 말', '먼저 온 답입니다.');
+  await page.evaluate(() => { for (const m of document.querySelectorAll('#log .m')) m.dataset.old = '1'; });
+  await say('다음 말', '다음 답입니다.');
+  await expect(page.locator('#log .m')).toHaveCount(4);
+  expect(await page.locator('#log .m').evaluateAll(l => l.map(m => !!m.dataset.old))).toEqual([true, true, false, false]);
+  await expect(page.locator('#log > .last')).toHaveCount(1); await expect(page.locator('#log > .last')).toContainText('다음 답입니다.');
+
+  const b = page.locator('#log > .last .cpy'), icon = await b.innerHTML(), tip = page.locator('.tip');
+  await b.click();
+  await expect(tip).toHaveText(/^복사(됨| 실패)$/); // 시험 브라우저는 클립보드가 막혀 있을 수 있다
+  if (await tip.textContent() === '복사됨') expect(await b.innerHTML()).not.toBe(icon);
+  await expect(tip).toBeHidden(); expect(await b.innerHTML()).toBe(icon);
+});
+
 test('Hook 앞뒤의 답이 다 보이고, 맨 아래로 버튼은 가운데에서 입력칸과 인용을 덮지 않는다', async ({ page }) => {
   const ai = (text, turn, ts) => ({ kind: 'ai', id: 'claude', label: 'Claude', turn, ts, text });
   app.seedRoom('room-hook', { title: 'Hook 걸린 대화', cwd: app.proj('beta-api'), seen: Date.now(), history: [{ kind: 'user', ts: ago(9e4), text: '물음' }, ai('긴 줄\n\n'.repeat(80) + '진짜 답입니다.', 1, ago(8e4)), { kind: 'system', event: 'hook', ts: ago(7e4), text: 'Hook', why: '다시 <b>보기</b>' }, ai('이상 없습니다.', 2, ago(6e4))] });

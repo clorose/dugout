@@ -197,6 +197,24 @@ const sumUsage = entries => entries.reduce((a, e) => e.usage ? { input: a.input 
 const usageText = u => tr('tok.usage', { in: tok(u.input), cache: u.cached ? tr('tok.cache', { n: tok(u.cached) }) : '', out: tok(u.output) });
 
 // 답장·복사 버튼과 토큰 수(title)는 글을 가리지 않게 말 아래 줄에 둔다
+// 대화처럼 긴 목록을 다시 그릴 때 바뀐 덩어리만 바꾼다. 전부 다시 그리면 대화가 길수록 화면이 멈춘다
+//   parts = 덩어리의 html 목록. 앞뒤로 같은 것은 두고 가운데만 갈아 끼운다    keep = 이 함수가 모르는 채로 둘 요소. 그 밖에 끼어든 것(오류 글 등)은 지운다
+//   펼친 칸은 화면이 이미 그 상태라서 펼침만 다른 것은 같은 것으로 본다
+const sameKey = html => html.replace(/(data-(?:patch|k)="[^"]*") ?(?:open)?/g, '$1');
+function patchParts(box, parts, keep = null) {
+  const old = box.parts ?? [], next = parts.map(html => ({ html, key: sameKey(html) })), n = Math.min(old.length, next.length);
+  let a = 0, z = 0;
+  while (a < n && old[a].key === next[a].key) a++;
+  while (z < n - a && old[old.length - 1 - z].key === next[next.length - 1 - z].key) z++;
+  const head = old.slice(0, a), tail = old.slice(old.length - z), fresh = next.slice(a, next.length - z), add = document.createDocumentFragment();
+  for (const p of fresh) { const t = document.createElement('template'); t.innerHTML = p.html; p.nodes = [...t.content.childNodes]; add.append(t.content); }
+  const stay = new Set([...head, ...tail].flatMap(p => p.nodes));
+  for (const x of [...box.childNodes]) if (!stay.has(x) && x !== keep) x.remove();
+  box.insertBefore(add, tail.find(p => p.nodes.length)?.nodes[0] ?? null);
+  box.parts = [...head, ...fresh, ...tail];
+}
+// 마지막 말의 버튼은 늘 보인다
+function markLast(box) { const l = [...box.children].findLast(x => x.matches('.turn, .m:not(.live)')); for (const x of box.querySelectorAll(':scope > .last')) if (x !== l) x.classList.remove('last'); l?.classList.add('last'); }
 // html이 없으면 before만 (답이 아니라 거기까지 한 일)
 function msg({ id, label, role, model, ts, html = null, vote, cont, me, title, before = '' }) {
   const acts = `<span class="macts"><button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button><button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${title ? `<small>${title}</small>` : ''}</span>`, main = html == null ? before : `${before}<div class="text">${html}</div>${chip(vote)}${acts}`;

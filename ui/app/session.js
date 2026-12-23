@@ -59,12 +59,12 @@ function turnsHtml(items, who) {
     const run = [items[i]]; while (items[i + 1]?.role === 'think') run.push(items[++i]);
     out.push(thinkHtml(run));
   }
-  return out.join('');
+  return out;
 }
 function drawTurns(who) {
   const { items, start, limited, err } = HIST;
-  $('#turns').innerHTML = (err ? `<button type="button" class="btn ghost sm" id="histMore">${esc(tr('agent.loadFailed'))}</button>` : start > 0 ? `<div class="tnote">${esc(tr('agent.loadingOlder'))}</div>` : items.length ? `<div class="tnote">${esc(limited ? tr('agent.orcaMore') : tr('agent.startOfChat'))}</div>` : `<div class="tnote">${esc(tr('agent.noChats'))}</div>`)
-    + turnsHtml(items, who);
+  patchParts($('#turns'), [err ? `<button type="button" class="btn ghost sm" id="histMore">${esc(tr('agent.loadFailed'))}</button>` : start > 0 ? `<div class="tnote">${esc(tr('agent.loadingOlder'))}</div>` : items.length ? `<div class="tnote">${esc(limited ? tr('agent.orcaMore') : tr('agent.startOfChat'))}</div>` : `<div class="tnote">${esc(tr('agent.noChats'))}</div>`, ...turnsHtml(items, who)]);
+  markLast($('#turns'));
 }
 // quiet = 열어 둔 채 다시 읽을 때. 읽던 위치를 지키고, 맨 아래를 보고 있었으면 새 답을 따라간다
 async function loadAgent(id, quiet) {

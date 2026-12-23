@@ -336,6 +336,13 @@ document.addEventListener('selectionchange', () => { const s = window.getSelecti
 document.addEventListener('keydown', e => { if (e.key === 'Escape') hideSelQuote(); });
 $('#log').addEventListener('scroll', hideSelQuote, { passive: true });
 $('#agentBody').addEventListener('scroll', hideSelQuote, { passive: true });
+// 누른 버튼 바로 아래에 잠깐 뜨는 말풍선. 아래에 자리가 없으면 위에 뜬다
+const tipEl = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'tip' })); tipEl.setAttribute('role', 'status');
+function tip(at, text) {
+  tipEl.textContent = text; const r = at.getBoundingClientRect(), h = tipEl.offsetHeight, w = tipEl.offsetWidth / 2 + 8;
+  tipEl.style.left = `${Math.min(innerWidth - w, Math.max(w, r.left + r.width / 2))}px`; tipEl.style.top = `${r.bottom + 6 + h > innerHeight ? r.top - 6 - h : r.bottom + 6}px`;
+  clearTimeout(tipEl.off); tipEl.off = setTimeout(() => { tipEl.textContent = ''; }, 1500);
+}
 document.addEventListener('click', async e => {
   const q = e.target.closest('[data-quote]');
   if (q) {
@@ -350,8 +357,9 @@ document.addEventListener('click', async e => {
     const ta = Object.assign(document.createElement('textarea'), { value: text }); ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select();
     try { ok = document.execCommand('copy'); } catch {} ta.remove();
   }
-  b.classList.toggle('done', ok); b.setAttribute('aria-label', ok ? tr('act.copied') : tr('common.copyFail')); b.title = ok ? tr('act.copied') : tr('common.copyFail');
-  setTimeout(() => { b.classList.remove('done'); b.setAttribute('aria-label', tr('act.copy')); b.title = tr('act.copy'); }, 1500);
+  const say = tr(ok ? 'act.copied' : 'common.copyFail');
+  b.classList.toggle('done', ok); if (ok) b.innerHTML = ICON.check; b.title = say; tip(b, say);
+  clearTimeout(b.back); b.back = setTimeout(() => { b.classList.remove('done'); b.innerHTML = ICON.copy; b.title = tr('act.copy'); }, 1500);
 });
 async function renameSrv(s, clear = false) {
   if (!s?.key) return;

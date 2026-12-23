@@ -839,11 +839,12 @@
   /* 말 아래 줄. 자리를 늘 비워 두어 나타날 때 글이 밀리지 않는다. 마지막 말의 것은 늘 보인다 */
   .macts { display:flex; align-items:center; gap:2px; height:24px; margin-left:-4px; opacity:0; transition:opacity .12s; }
   .macts small { margin-left:6px; font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .turn:hover .macts, .m:hover .macts, .macts:focus-within, .macts:has(.done, .armed), :is(.turn, .m):not(:has(~ .turn, ~ .m)) .macts { opacity:1; }
+  .turn:hover .macts, .m:hover .macts, .macts:focus-within, .macts:has(.done, .armed), .last .macts { opacity:1; }
   .macts button { padding:4px; border:0; border-radius:6px; background:transparent; color:var(--muted); font-size:12px; cursor:pointer; position:static; opacity:1; }
   .macts button svg { width:14px; height:14px; display:block; }
   .macts button:hover { color:var(--text); background:var(--soft); }
   .macts .cpy.done { color:var(--green); }
+  .tip { position:fixed; z-index:60; transform:translateX(-50%); padding:5px 10px; border-radius:8px; background:var(--text); color:var(--bg); font-size:12px; font-weight:600; white-space:nowrap; pointer-events:none; } .tip:empty { display:none; }
   .macts .tdel.armed { color:var(--red); }
   #turns .mine .macts { flex:0 0 100%; justify-content:flex-end; margin:0; } #log.dm .m.me .macts { justify-content:flex-end; margin:0; }
   @media (hover:none) { .macts { opacity:.65; height:30px; } .macts small { display:none; } .macts button { padding:7px; } }
