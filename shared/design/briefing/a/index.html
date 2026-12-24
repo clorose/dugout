@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>브리핑 시안 A: 목록과 감독</title>
+</head>
+<body>
+<script src="../shell.js"></script>
+<style>#stage iframe { flex:1; width:100%; border:0; } #mgrShow, #hqBrief { display:none; }</style>
+<script>document.querySelector('#stage').innerHTML = `<iframe title="목록과 감독" src="inner.html${location.search}"></iframe>`;
+addEventListener('message', e => { if (!Array.isArray(e.data?.states)) return; for (const [id, state] of e.data.states) { const t = HUDDLE.talk(id); if (t) t.state = state; } D.side(); });</script>
+</body>
+</html>

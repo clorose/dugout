@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>브리핑 시안 A~E</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; font: 14px/1.5 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #17181c; background: #e4e4e8; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 7px 14px; background: #17181c; color: #fff; }
+  header div { display: flex; gap: 2px; } button { padding: 6px 12px; border: 0; border-radius: 6px; background: none; color: #b9bac3; font: inherit; cursor: pointer; } button:hover { color: #fff; } button[aria-pressed="true"] { background: #fff; color: #17181c; font-weight: 600; }
+  :focus-visible { outline: 2px solid #8b8df5; outline-offset: 1px; }
+  iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: #fff; } .phone iframe { flex: 0 1 844px; width: 390px; margin: 12px auto; }
+  @media (max-width: 640px) { .size { display: none !important; } button { padding: 9px 11px; } }
+</style>
+</head>
+<body>
+<header><div id="which"></div><div id="amount"></div><div id="size" class="size"></div><div id="theme"></div></header>
+<iframe id="f" title="브리핑 시안"></iframe>
+<script>
+const NAME = { a: 'A 목록과 감독', b: 'B 한 건씩', c: 'C 표로 훑기', d: 'D 글로 읽기', e: 'E 줄마다 적기' }, AMOUNT = { some: '보통', empty: '없음', one: '하나', many: '60개', huge: '1200개' }, SIZE = { pc: 'PC', phone: '폰' }, THEME = { light: '밝게', dark: '어둡게' };
+const now = { which: location.hash.slice(1) in NAME ? location.hash.slice(1) : 'a', amount: 'some', size: 'pc', theme: 'light' };
+function draw(load) {
+  for (const [k, m] of [['which', NAME], ['amount', AMOUNT], ['size', SIZE], ['theme', THEME]]) document.getElementById(k).innerHTML = Object.entries(m).map(([v, w]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${now[k] === v}">${w}</button>`).join('');
+  document.body.classList.toggle('phone', now.size === 'phone'); if (load) document.getElementById('f').src = `${now.which}/index.html?size=${now.amount}&theme=${now.theme}`;
+}
+document.querySelector('header').onclick = e => { const b = e.target.closest('button'); if (!b) return; now[b.dataset.k] = b.dataset.v; history.replaceState(null, '', `#${now.which}`); draw(b.dataset.k !== 'size'); document.querySelector(`[data-k="${b.dataset.k}"][data-v="${b.dataset.v}"]`).focus(); };
+draw(true);
+</script>
+</body>
+</html>

@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>브리핑 · duggle</title>
+</head>
+<body>
+<script src="../shell.js"></script>
+<style>
+  /* 배치만 정한다. 글자·색·단추·입력칸은 ui/app.css의 것이다 */
+  #panes { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 340px; }
+  #panes.solo { grid-template-columns:minmax(0,1fr); }
+  #mainPane { min-width:0; min-height:0; display:flex; flex-direction:column; }
+  #chat { min-height:0; }
+  #chat > header { flex:none; }
+  #chat > header .hl { flex:1; } #chat > header .hl .pill-st { flex:none; }
+  #chat > header .kn { margin:0; flex:none; }
+  #nav { flex:none; display:flex; align-items:center; gap:4px; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #nav .btn { margin-left:6px; }
+  #log { overscroll-behavior:contain; padding-bottom:0; }
+  #log .mask { position:sticky; bottom:1px; margin:14px 20px 1px 64px; }
+  #log .mask .acts { flex:none; display:flex; gap:6px; }
+  #log .mask code { font-family:var(--mono); }
+  #log .replying { margin-left:64px; }
+  #log .before { display:flex; justify-content:center; } #log .past { display:flex; margin:10px 20px 0 64px; }
+  #chat > footer { flex:none; padding-top:10px; }
+  #got { display:flex; align-items:center; gap:8px; min-height:26px; margin:0 0 6px; font-size:13px; }
+  #got > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--tx-2); } #got b { color:var(--text); }
+  #got .lnk { flex:none; padding:0 4px; }
+  .composer .sp { display:flex; align-items:center; gap:12px; min-width:0; padding-left:6px; font-size:12px; color:var(--muted); }
+  .composer .sp > span { display:inline-flex; align-items:center; gap:5px; min-width:0; white-space:nowrap; }
+  .composer .nextup { display:none; }
+  #hqRows { flex:1; min-height:0; overflow-y:auto; padding:0 24px 24px; }
+  #hqRows > .none { padding:20px 0 12px; } #hqRows > .none .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  #hqRows .hq .hd { padding-right:0; }
+  #panes .hql .kn { min-width:var(--kw); } #hqRows .hd > .cnt { margin-left:auto; padding-right:8px; font-size:12.5px; color:var(--muted); white-space:nowrap; }
+  .hql + .hql { margin-top:1px; }
+  .hqt[aria-current] { background:var(--sel); }
+  .hqt .a .pill-st { flex:none; }
+  .hqt .a .fc + .t { flex:0 1 auto; }
+  #panes .hqt { margin-inline:0; width:100%; }
+  #panes .hqt .a .t { flex:0 1 auto; }
+  .got-in { animation:gotIn 1.4s ease-out; } @keyframes gotIn { 0%, 40% { background:var(--sel); } }
+  @media (prefers-reduced-motion:reduce) { .got-in { animation:none; } }
+  #hqAside .find { flex:none; display:flex; padding:12px 14px 4px; }
+  #hqAside .scroll { flex:1; min-height:0; overflow-y:auto; padding:6px 14px 16px; }
+  #hqAside .dsec > h3 { margin-inline:0; }
+  #hqAside .hqq { padding:8px 0 0; }
+  .contents { display:contents; }
+  .sv .ki { fill:none; stroke:currentColor; stroke-width:1.8; }
+  .hqt .sub { padding:0; }
+  .pg { display:flex; align-items:center; justify-content:flex-end; gap:8px; padding:6px 0 2px; font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .wait { display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13px; line-height:1.5; color:var(--tx-2); } .wait > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .inner { padding-left:18px; }
+  #openCmd { flex:none; padding:10px 14px 12px; border-top:1px solid var(--line); display:flex; } #openCmd .btn { flex:1; justify-content:flex-start; } #openCmd kbd { margin-left:auto; }
+  #cmdForm { margin:0; } #hqAside #cmdForm { padding:12px 14px; max-height:75%; background:var(--bg); }
+  #hqAside .plan .pi { grid-template-columns:minmax(0,1fr) auto; } #hqAside .plan .pi > input { grid-column:1 / 3; grid-row:2; } #hqAside .plan .to { grid-column:1 / 3; }
+  .cmd-h { display:flex !important; align-items:center; } .cmd-h button { margin-left:auto; } #mainPane .cmd-h button { display:none; }
+  #egs { display:flex; flex-wrap:wrap; gap:0 6px; } #say:not(:empty) { padding:0 2px 8px; font-size:13px; color:var(--tx-2); }
+  #phoneBar { display:none; }
+  .icon-btn svg { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .icon-btn:hover { background:var(--hover); } .icon-btn:disabled { background:none; }
+  dialog .hqt { margin:0; width:100%; } dialog .pg { justify-content:center; }
+  @media (max-width:1120px) { #hqAside { order:0; overflow:hidden; border-left:1px solid var(--line); border-bottom:0; } #panes:not(.solo) { grid-template-columns:minmax(0,1fr) 300px; } }
+  @media (max-width:720px) {
+    #panes, #panes:not(.solo) { grid-template-columns:minmax(0,1fr); }
+    #panes[data-pane="main"] #hqAside, #panes[data-pane="side"] #mainPane { display:none; }
+    #hqAside { border-left:0; }
+    #phoneBar { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); }
+    #phoneBar button, #hqView > header .btn, #hqRows .hd button, #stage .btn, #stage .lnk, dialog .btn, dialog .fhead button, dialog .mgr-seg button, #hqAside .sectog { min-height:40px; }
+    #stage .kn, #hqQ { height:40px; min-height:40px; } #hqQ, #input { font-size:16px; } .kn { margin-top:0; } #panes .hqt { min-height:40px; }
+    #hqBack, #stage .icon-btn, .plan .rm { width:40px; height:40px; } .plan .to select { height:40px; }
+    #hqRows { padding:0 14px 16px; }
+    #chat > header { flex-wrap:wrap; height:auto; padding:6px 8px 6px 12px; gap:2px 8px; }
+    #chat > header .hl { display:flex; flex:1 1 100%; } #chat > header .hl .pjn { order:0; } #chat > header .hl .ht { flex:0 1 auto; }
+    #nav { flex:1; } #nav .btn { margin-left:auto; } #chat > header .back { margin-left:-8px; } #chat > header:has(.back) { flex-wrap:nowrap; } #chat > header:has(.back) .hl { flex:1; }
+    #chat > footer { padding-top:10px; }
+    #log .mask { margin:12px 12px 1px; } #log .mask .acts { flex:0 0 100%; } #log .past, #log .replying { margin-left:56px; }
+    .composer .keys { display:none !important; } .composer .nextup { display:inline-flex; overflow:hidden; text-overflow:ellipsis; }
+    #openCmd { display:none; } #cmdForm .plan .pi > input { height:40px; }
+  }
+</style>
+<script>
+document.querySelector('#stage').innerHTML = `
+  <div id="phoneBar"><div class="hq-seg" role="group" aria-label="보는 곳"><button type="button" data-pane="main"></button><button type="button" data-pane="side">전체 상황</button></div><button type="button" class="btn ghost sm" data-cmd>여러 곳에 지시</button></div>
+  <div id="panes" data-pane="main">
+    <div id="mainPane">
+      <section id="chat"><header></header><div id="log" class="dm" tabindex="-1"></div><footer><div id="got" aria-live="polite" hidden></div>${D.composer({ id: 'input' })}</footer></section>
+      <div id="hqRows" hidden></div>
+    </div>
+    <aside id="hqAside" aria-label="전체 상황"><div class="find"><input id="hqQ" type="search" placeholder="번호, 프로젝트, 대화 검색" aria-label="번호, 프로젝트, 대화 검색" autocomplete="off" spellcheck="false"></div><div class="scroll"></div><div id="openCmd"><button type="button" class="btn ghost" data-cmd>여러 곳에 지시<kbd></kbd></button></div></aside>
+  </div>
+  <form id="cmdForm" class="cmd" hidden><b class="cmd-h">여러 곳에 지시<button type="button" class="icon-btn" data-cmdx aria-label="지시 칸 닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></b><div id="cmdPlan" aria-live="polite"></div><div id="say" role="status"></div>${D.composer({ id: 'cmdIn', hint: '예: 1/ 커밋해 3/ 테스트 돌려', send: '나누기' })}<div id="egs"></div></form>`;
+document.body.insertAdjacentHTML('beforeend', `<dialog id="briefDlg" aria-labelledby="briefH"><div class="fhead"><b id="briefH">안 본 답 요약</b><button type="button" data-close>닫기</button></div><form id="briefForm"><div class="mb"></div><div class="ma"></div></form></dialog><dialog id="mgrDlg" aria-labelledby="mgrH"><div class="fhead"><b id="mgrH">감독</b><button type="button" data-close>닫기</button></div><div class="mb"></div></dialog>`);
+
+const $ = s => document.querySelector(s), H = window.HUDDLE, { esc, no, ago, isNeed } = D, input = $('#input'), cmdIn = $('#cmdIn'), panes = $('#panes'), log = $('#log');
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform), alt = k => MAC ? `⌥${k}` : `Alt+${k}`, GO = MAC ? '⌘Enter' : 'Ctrl+Enter';
+const phone = () => matchMedia('(max-width:720px)').matches, still = matchMedia('(prefers-reduced-motion:reduce)');
+const ICON = { ask: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8M12 17.5h.01"/>', allow: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', merge: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 3.5 5 10 5"/>', new: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', working: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>' };
+const WORD = { ask: '질문', allow: '허락', merge: '합치기', new: '새 답', working: '일하는 중' };
+const pill = t => WORD[t.state] ? `<span class="${['ask', 'allow', 'new'].includes(t.state) ? 'unseen ' : ''}contents"><span class="pill-st ${{ merge: 'merge', working: 'working' }[t.state] ?? 'waiting'}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t.state]}</svg>${WORD[t.state]}</span></span>` : '';
+const arrow = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`;
+const quote = s => s.length > 60 ? s.slice(0, 60) + '…' : s;
+
+// 순서: 정할 것을 오래 기다린 것부터, 그다음 안 본 답. 미뤄 둔 것은 빠진다
+const order = [...H.talks].sort((a, b) => b.min - a.min);
+const queue = () => { const q = order.filter(t => !t.later); return [...q.filter(isNeed), ...q.filter(t => t.state === 'new')]; };
+const later = () => order.filter(t => t.later && (isNeed(t) || t.state === 'new'));
+let cur = queue()[0]?.id ?? null, chatId = null, got = null, sent = 0, shownAt = 0, shownKey = '', freshId = null, PLAN = null, SUM = null;
+const page = {}, fold = {}, openP = new Set(), picked = new Set();
+const curT = () => cur && H.talk(cur) || H.talks.find(t => t.id === cur), talkOf = id => H.talks.find(t => t.id === id);
+const shown = () => talkOf(chatId ?? cur);
+
+function cut(key, list, size) {
+  const n = Math.max(1, Math.ceil(list.length / size)), at = page[key] = Math.min(page[key] ?? 0, n - 1);
+  return [list.slice(at * size, at * size + size), n < 2 ? '' : `<div class="pg"><span>${at + 1} / ${n}</span><button type="button" class="btn ghost sm" data-pg="${key}" data-d="-1" ${at ? '' : 'disabled'}>이전</button><button type="button" class="btn ghost sm" data-pg="${key}" data-d="1" ${at < n - 1 ? '' : 'disabled'}>다음</button></div>`];
+}
+const row = (t, line, tag = true) => `<div class="hql"><button type="button" class="kn" data-num="${no(t)}" aria-label="${no(t)}에 지시 쓰기" title="${no(t)}에 지시 쓰기">${no(t)}</button><button type="button" class="hqt ${t.state === 'new' || isNeed(t) ? 'unseen' : ''} ${line ? '' : 'one'} ${freshId === t.id ? 'got-in' : ''}" data-open="${t.id}" ${shown() === t && !$('#chat').hidden ? 'aria-current="true"' : ''}><span class="a">${D.face(t.ai)}<span class="t">${esc(t.title)}</span>${tag ? pill(t) : ''}<span class="tm">${ago(t.min)}</span></span>${line ? `<span class="b">${esc(line)}</span>` : ''}</button></div>`;
+const servers = (p, short) => p.servers.length ? `<span class="hq contents"><span class="sv" title="켜진 서버 ${p.servers.join(', ')}"><svg class="ki" viewBox="0 0 24 24" role="img" aria-label="켜진 서버"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>${short && p.servers.length > 1 ? `${p.servers[0]} 외 ${p.servers.length - 1}` : p.servers.join(', ')}</span></span>` : '';
+const count = p => { const n = f => p.talks.filter(f).length; return [[n(isNeed), '정할 것'], [n(t => t.state === 'new'), '새 답'], [n(t => t.state === 'working'), '일하는 중']].filter(x => x[0]).map(x => `${x[1]} ${x[0]}`).join(' · ') || '쉬는 중'; };
+const chips = (key, l) => { const [s, pg] = cut(key, l, 24); return `<div class="hqq"><p>채팅 없는 프로젝트</p><div>${s.map(p => `<button type="button" data-num="${p.n}" title="${p.n}에 지시 쓰기"><b>${p.n}</b>${esc(p.name)}${p.servers.length ? servers(p) : ''}</button>`).join('')}</div>${pg}</div>`; };
+const sec = (key, name, n, body) => `<section class="dsec"><h3><button type="button" class="sectog" data-fold="${key}" aria-expanded="${!fold[key]}"><svg class="chv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>${name}<small>${n}</small></button></h3>${fold[key] ? '' : body()}</section>`;
+
+// 다시 그려도 누르던 단추에 초점이 남는다
+function paint(el, html) {
+  const a = document.activeElement, sig = el.contains(a) && JSON.stringify(a.dataset), top = el.scrollTop; el.innerHTML = html; el.scrollTop = top;
+  if (sig) (([...el.querySelectorAll('button')].find(b => JSON.stringify(b.dataset) === sig && !b.disabled)) ?? el.querySelector('.pg button:not(:disabled)'))?.focus({ preventScroll: true });
+}
+
+function drawAside() {
+  const done = !queue().length, q = $('#hqQ').value.trim().toLowerCase(), box = $('#hqAside .scroll');
+  if (q) {
+    const hit = H.talks.filter(t => no(t).startsWith(q) || `${t.p.name} ${t.title}`.toLowerCase().includes(q)), ps = H.projects.filter(p => !p.talks.length && (String(p.n) === q || p.name.toLowerCase().includes(q))), [s, pg] = cut('find', hit, 12);
+    return paint(box, hit.length || ps.length ? s.map(t => row(t, t.p.name)).join('') + pg + (ps.length ? chips('findp', ps) : '') : '<p class="mn">찾은 것이 없습니다.</p>');
+  }
+  const l = queue(), i = l.findIndex(t => t.id === cur), next = [...l.slice(i + 1), ...l.slice(0, Math.max(i, 0))], put = later(), busy = H.talks.filter(t => t.state === 'working').sort((a, b) => a.min - b.min), live = H.projects.filter(p => p.talks.length), rest = H.projects.filter(p => !p.talks.length);
+  const list = (key, items, size, f) => () => { const [s, pg] = cut(key, items, size); return s.map(f).join('') + pg; };
+  paint(box, [
+    next.length && sec('next', '다음 차례', next.length, list('next', next, 4, t => row(t, t === next[0] ? t.need ?? t.line : ''))),
+    put.length && sec('later', '미뤄 둔 것', put.length, list('later', put, 4, t => row(t, ''))),
+    busy.length && sec('busy', '일하는 중', busy.length, list('busy', busy, done ? 8 : 3, t => row(t, t.line, false))),
+    H.waits.length && sec('waits', '맡겨 둔 일', H.waits.length, list('waits', H.waits, 4, w => { const a = talkOf(w.when), b = talkOf(w.then); return `<div class="wait"><span>${no(a)} ${esc(a.title)}, 끝나면 ${a === b ? '이어서' : `${no(b)} ${esc(b.title)}에`} <b>${esc(w.task)}</b></span><button type="button" class="btn ghost sm" data-unwait="${H.waits.indexOf(w)}">취소</button></div>`; })),
+    !done && live.length && sec('projects', '프로젝트', H.projects.length, () => list('projects', live, 8, p => `<div class="hql"><button type="button" class="kn" data-num="${p.n}" aria-label="${p.n}에 지시 쓰기" title="${p.n}에 지시 쓰기">${p.n}</button><button type="button" class="hqt one" data-proj="${p.n}" aria-expanded="${openP.has(p.n)}"><span class="a"><span class="t">${esc(p.name)}</span>${servers(p, true)}<span class="tm">${count(p)}</span></span></button></div>${openP.has(p.n) ? `<div class="inner">${list(`p${p.n}`, p.talks, 6, t => row(t, ''))()}</div>` : ''}`)() + (rest.length ? chips('rest', rest) : '')),
+  ].filter(Boolean).join(''));
+}
+
+function drawDone() {
+  const live = H.projects.filter(p => p.talks.length), rest = H.projects.filter(p => !p.talks.length), put = later(), [s, pg] = cut('done', live, 10), free = p => p.talks.filter(t => t.state !== 'working').sort((a, b) => a.min - b.min);
+  paint($('#hqRows'), `<div class="none"><b>${H.talks.length ? put.length ? `미뤄 둔 것이 ${put.length}건 있습니다` : '정할 것이 없습니다' : '채팅이 없습니다'}</b>${sent ? `${sent}건을 보냈습니다. ` : ''}${H.talks.length ? put.length ? '' : '지시를 기다리는 채팅입니다.' : '번호를 누르면 지시를 쓸 수 있습니다.'}${put.length ? '<div class="acts"><button type="button" class="btn sm" data-relater>미뤄 둔 것 보기</button></div>' : ''}</div>`
+    + s.map(p => { const [ts, tp] = cut(`d${p.n}`, free(p), 4); return `<div class="hq"><button type="button" class="no" data-num="${p.n}" aria-label="${p.n} ${esc(p.name)}에 지시 쓰기" title="${p.n}에 지시 쓰기">${p.n}</button><div><div class="hd"><button type="button" data-num="${p.n}">${esc(p.name)}</button>${servers(p)}${p.talks.some(t => t.state === 'working') ? `<span class="cnt">일하는 중 ${p.talks.filter(t => t.state === 'working').length}</span>` : ''}</div>${ts.map(t => row(t, t.line)).join('')}${tp}</div></div>`; }).join('') + pg + (rest.length ? chips('rest', rest) : ''));
+}
+
+const decide = t => {
+  if (!isNeed(t) && t.state !== 'new') return '';
+  const [sub, acts] = { ask: ['', ''], new: ['', `<button type="button" class="btn sm" data-act="seen">다 봤음</button>`],
+    merge: [`${esc(t.branch)} · 바꾼 파일 ${t.files}개`, `<button type="button" class="btn ghost sm" data-act="keep">합치지 않기</button><button type="button" class="btn sm" data-act="merge">합치기</button>`],
+    allow: [`<code>${esc(t.cmd)}</code>`, `<button type="button" class="btn ghost sm" data-act="deny">거절</button><button type="button" class="btn sm" data-act="allow">허락</button>`] }[t.state];
+  return t.state === 'new' ? `<div class="past"><div class="acts">${acts}</div></div>` : `<div class="mask"><div><b>${esc(t.need)}</b>${sub ? `<span>${sub}</span>` : ''}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+};
+
+function drawChat(force) {
+  const t = shown(), key = `${chatId ? 'c' : 'q'}${t.id}${t.state}${t.log?.length ?? 0}`; const l = queue(), kind = isNeed(t) ? l.filter(isNeed) : l.filter(x => x.state === 'new'), at = l.indexOf(t);
+  const head = $('#chat > header');
+  paint(head, `${chatId ? `<button type="button" class="icon-btn back" data-back aria-label="${queue().length ? '보던 것으로' : '프로젝트로'} 돌아가기" title="돌아가기">${arrow(-1)}</button>` : ''}<div class="hl"><button type="button" class="kn" data-num="${no(t)}" title="${no(t)}에 지시 쓰기">${no(t)}</button><span class="pjn"><span>${esc(t.p.name)}</span></span><span class="sl" aria-hidden="true">/</span><b class="ht">${esc(t.title)}</b>${pill(t)}</div>`
+    + (chatId ? '' : `<div id="nav"><button type="button" class="icon-btn" data-go="-1" aria-label="앞의 것" title="앞의 것 ${alt('K')}" ${at > 0 ? '' : 'disabled'}>${arrow(-1)}</button><span>${isNeed(t) ? '정할 것' : '새 답'} ${kind.indexOf(t) + 1} / ${kind.length}</span><button type="button" class="icon-btn" data-go="1" aria-label="다음 것" title="다음 것 ${alt('J')}" ${l.length > 1 || t.state === 'new' ? '' : 'disabled'}>${arrow(1)}</button><button type="button" class="btn ghost sm" data-later title="${alt('L')}">나중에</button></div>`));
+  const nx = l[at + 1] ?? (l[0] === t ? null : l[0]), primary = { merge: '합치기', allow: '허락', new: '다 봤음' }[t.state];
+  $('#chat .sp').innerHTML = chatId ? '' : `<span class="keys"><kbd>Enter</kbd>보내기</span>${primary ? `<span class="keys"><kbd>${GO}</kbd>${primary}</span>` : ''}<span class="keys"><kbd>${alt('J')}</kbd>다음 것</span><span class="keys"><kbd>${alt('L')}</kbd>나중에</span>${nx ? `<span class="nextup">다음 ${no(nx)} ${esc(nx.title)}</span>` : ''}`;
+  const g = $('#got'); g.hidden = !got; const gh = got ? `<span><b>${esc(got.to)}</b> ${esc(got.say)}</span>${got.id && got.id !== chatId ? `<button type="button" class="lnk" data-chat="${got.id}">대화 열기</button>` : ''}` : ''; if (g.dataset.h !== gh) { g.innerHTML = gh; g.dataset.h = gh; }
+  if (key === shownKey && !force) return;
+  const moved = key !== shownKey; shownKey = key; shownAt = performance.now();
+  const past = t.log ?? [], now = t.state === 'working' ? `<div class="replying" role="status">${esc(t.line)}</div>` : D.answer(t);
+  log.innerHTML = chatId ? `${past.length ? '' : '<div class="sys"><span>예시 데이터에는 이 앞의 대화가 없습니다.</span></div>'}${past.map(x => D.bubble(x.me) + D.answer({ ...t, ...x })).join('')}${D.bubble(t.did)}${now}${decide(t)}` : `<div class="before"><button type="button" class="lnk" data-chat="${t.id}">앞의 대화 보기</button></div>${D.bubble(t.did)}${now}${decide(t)}`;
+  log.scrollTop = chatId ? log.scrollHeight : 0;
+  input.value = t.draft ?? ''; input.placeholder = `${no(t)} ${t.title}에 ${isNeed(t) ? '답하기' : '메시지 보내기'}`; input.setAttribute('aria-label', input.placeholder); grow(input); syncSend();
+  if (moved && !still.matches) log.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 140, easing: 'ease-out' });
+}
+
+function draw(focus) {
+  const l = queue(); if (cur && !l.some(t => t.id === cur)) cur = l[0]?.id ?? null; else if (!cur && l.length) cur = l[0].id;
+  const t = shown(), was = $('#chat').hidden, form = $('#cmdForm'), wide = !t;
+  $('#chat').hidden = !t; $('#hqRows').hidden = !!t; panes.classList.toggle('solo', !H.talks.length); $('#hqAside').hidden = !H.talks.length;
+  // 지시 칸은 하나다. 다 치우면 가운데로 옮기고, 쓰던 글은 그대로 남는다
+  const home = wide ? $('#mainPane') : $('#hqAside'); if (form.parentNode !== home) { form.hidden = !wide && !cmdIn.value && !PLAN; home.append(form); } if (wide) form.hidden = false;
+  $('#openCmd').hidden = !form.hidden || wide;
+  if (t) drawChat(); else { shownKey = ''; drawDone(); }
+  drawAside(); D.side(); freshId = null; $('#mgrShow').textContent = `감독 ${H.manager.mode}`;
+  const n = l.filter(isNeed).length; $('#phoneBar [data-pane="main"]').innerHTML = n ? `정할 것<i>${n}</i>` : l.length ? `새 답<i>${l.length}</i>` : '프로젝트';
+  for (const b of document.querySelectorAll('#phoneBar [data-pane]')) { const on = b.dataset.pane === panes.dataset.pane; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  $('#phoneBar').hidden = !H.talks.length; $('#phoneBar [data-cmd]').hidden = wide && panes.dataset.pane === 'main';
+  syncSend(); drawEgs(); if (focus && !phone()) (t ? input : cmdIn).focus({ preventScroll: true });
+}
+
+// 정하면 그 자리에 다음 건이 온다. 정할 것이 남아 있는 동안은 새 답으로 넘어가지 않는다
+function leave(t, change) {
+  const i = queue().indexOf(t), need = isNeed(t); change(); const l = queue(), left = l.some(isNeed);
+  if (i >= 0 && t.id === cur) cur = (l[i] && (!need || isNeed(l[i]) || !left) ? l[i] : l[0])?.id ?? null;
+}
+function start(t, me, line) { (t.log ??= []).push({ me: t.did, full: t.full, min: t.min }); Object.assign(t, { state: 'working', did: me, line, min: 0, need: null, later: false, draft: '' }); freshId = t.id; sent++; }
+function tell(t, text, line = '답을 받고 이어서 하는 중') { if (t.state === 'working') { H.waits.push({ when: t.id, then: t.id, task: text }); t.draft = ''; sent++; } else leave(t, () => start(t, text, line)); }
+const name = t => `${no(t)} ${t.title}`;
+function act(kind) {
+  const t = shown(); if (!t) return;
+  if (kind === 'seen') { leave(t, () => { t.state = 'idle'; }); got = { to: name(t), say: '본 것으로 적었습니다', id: t.id }; }
+  else if (kind === 'keep') { leave(t, () => { t.state = 'idle'; t.need = null; t.line = '합치지 않고 두었습니다.'; }); got = { to: name(t), say: '합치지 않고 두었습니다', id: t.id }; }
+  else { const cmd = t.cmd, [me, line, say] = { merge: ['합쳐 주세요', 'main에 합치는 중', '합치기를 보냈습니다'], allow: ['허락합니다', `${cmd} 실행 중`, '허락을 보냈습니다'], deny: ['하지 마세요', '거절을 받고 이어서 하는 중', '거절을 보냈습니다'] }[kind]; tell(t, me, line); got = { to: name(t), say, id: t.id }; }
+  if (chatId && queue().length) chatId = null;
+  draw(true);
+}
+function reply() {
+  const t = shown(), text = input.value.trim(); if (!t || !text) return; const busy = t.state === 'working', stay = chatId && !isNeed(t) && t.state !== 'new';
+  tell(t, text); got = { to: name(t), say: busy ? `일이 끝나면 보냅니다: ${quote(text)}` : `보냈습니다: ${quote(text)}`, id: t.id }; if (!stay && chatId) chatId = null; if (busy) input.value = ''; draw(true); if (stay) syncSend();
+}
+function go(d) {
+  const t = curT(); if (!t || chatId) return; const l = queue(), i = l.indexOf(t);
+  if (d > 0 && t.state === 'new') return act('seen');
+  const to = d > 0 ? l[i + 1] ?? l[0] : l[i - 1]; if (!to || to === t) return; cur = to.id; got = null; draw(true);
+}
+function defer() { const t = curT(); if (!t || chatId) return; leave(t, () => { t.later = true; }); got = { to: name(t), say: '미뤄 두었습니다' }; draw(true); }
+function open(id) { const t = talkOf(id); panes.dataset.pane = 'main'; got = null; if (isNeed(t) || t.state === 'new') { t.later = false; chatId = null; cur = id; } else chatId = id; draw(true); }
+
+const grow = el => { el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; };
+const syncSend = () => { $('[data-send="input"]').disabled = !input.value.trim(); $('[data-send="cmdIn"]').disabled = !cmdIn.value.trim(); };
+
+// 여러 곳에 지시
+const EG = ['1-2 끝나면 상점에 새 작물 넣고, 별자리지도는 합쳐 줘', '1/ 커밋해 3/ 테스트 돌려'];
+const drawEgs = () => { $('#egs').innerHTML = cmdIn.value || PLAN ? '' : EG.map((e, i) => `<button type="button" class="hqd" data-eg="${i}">${esc(e)}</button>`).join(''); };
+function showCmd(add) {
+  const form = $('#cmdForm'); if (form.parentNode === $('#hqAside')) { panes.dataset.pane = 'side'; form.hidden = false; $('#openCmd').hidden = true; } else panes.dataset.pane = 'main';
+  if (add) cmdIn.value = `${cmdIn.value.trim()}${cmdIn.value.trim() ? ' ' : ''}${add}/ `;
+  for (const b of document.querySelectorAll('#phoneBar [data-pane]')) { const on = b.dataset.pane === panes.dataset.pane; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  drawEgs(); grow(cmdIn); syncSend(); cmdIn.focus(); cmdIn.setSelectionRange(cmdIn.value.length, cmdIn.value.length);
+}
+function hideCmd() { const f = $('#cmdForm'); if (f.parentNode !== $('#hqAside')) return; f.hidden = true; $('#openCmd').hidden = false; if (phone()) panes.dataset.pane = 'main'; draw(true); }
+// 물어보고 있는 채팅은 마지막에 고른다. 지시가 질문의 답으로 들어가지 않게 한다
+const best = p => [...p.talks].sort((a, b) => ['idle', 'new', 'working'].indexOf(isNeed(a) ? 'working' : a.state) + isNeed(a) - ['idle', 'new', 'working'].indexOf(isNeed(b) ? 'working' : b.state) - isNeed(b) || a.min - b.min)[0];
+function split() {
+  const text = cmdIn.value.trim(); $('#say').textContent = ''; PLAN = null; if (!text) return;
+  if (text === EG[0]) {
+    const a = talkOf('t2'), b = talkOf('t3'), c = talkOf('t4');
+    PLAN = [a && b ? { p: b.p, to: b.id, text: '새 작물 넣기', wait: a.state === 'working' ? a.id : null } : { name: '1-2', err: '이 번호의 채팅이 없습니다', text: '새 작물 넣기' },
+      c ? { p: c.p, to: c.id, text: '합치기', merge: true, err: c.state === 'merge' ? '' : '합칠 것이 없습니다' } : { name: '별자리지도', err: '합칠 채팅이 없습니다', text: '합치기' }];
+  } else if (/^\d+(-\d+)?\s*\//.test(text)) {
+    PLAN = [...text.matchAll(/(\d+)(?:-(\d+))?\s*\/\s*([\s\S]*?)(?=\s+\d+(?:-\d+)?\s*\/|$)/g)].map(([, n, k, say]) => {
+      const p = H.projects.find(x => x.n === +n), t = k ? p?.talks.find(x => x.k === +k) : p && best(p);
+      return !p || k && !t ? { name: k ? `${n}-${k}` : n, err: '이 번호가 없습니다', text: say.trim() } : { p, to: t?.id ?? '', text: say.trim() };
+    });
+  } else $('#say').textContent = '시안이라 예시 문장에만 답합니다.';
+  drawPlan(); drawEgs(); $('#cmdPlan [data-sendall]')?.focus();
+}
+const okItem = it => !it.err && it.text.trim();
+function where(it, i) {
+  if (it.err) return `<div class="to err">${esc(it.err)}</div>`; const t = talkOf(it.to);
+  if (it.merge) return `<div class="to merge">${esc(name(t))}을 main에 합칩니다</div>`;
+  const same = it.wait && H.waits.some(w => w.when === it.wait && w.then === it.to), note = same ? `${name(talkOf(it.wait))}, 끝나면 보냅니다. 이미 맡겨 둔 일이 하나 있습니다` : it.wait ? `${name(talkOf(it.wait))}, 끝나면 보냅니다` : !t ? '' : t.state === 'working' ? '지금 하는 일이 끝나면 보냅니다' : isNeed(t) ? '물어본 것의 답으로 갑니다' : '';
+  return `<div class="to"><select data-to="${i}" aria-label="보낼 채팅">${it.p.talks.map(x => `<option value="${x.id}" ${x.id === it.to ? 'selected' : ''}>${esc(name(x))}${WORD[x.state] ? ` · ${WORD[x.state]}` : ''}</option>`).join('')}<option value="" ${it.to ? '' : 'selected'}>새 채팅</option></select></div>${note ? `<div class="to">${esc(note)}</div>` : ''}`;
+}
+function drawPlan() {
+  const n = PLAN?.filter(okItem).length;
+  $('#cmdPlan').innerHTML = !PLAN?.length ? (PLAN = null, '') : `<div class="plan">${PLAN.map((it, i) => `<div class="pi"><span class="pn ${it.err && !it.p ? 'none' : ''}">${it.p ? `${it.p.n} ${esc(it.p.name)}` : esc(it.name)}</span><input data-i="${i}" value="${esc(it.text)}" ${it.merge || it.err ? 'disabled' : ''} aria-label="보낼 말"><button type="button" class="rm" data-rm="${i}" aria-label="빼기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${where(it, i)}</div>`).join('')}<div class="pf"><button type="button" class="btn ghost sm" data-cancel>취소</button><button type="button" class="btn sm" data-sendall ${n ? '' : 'disabled'}>${n}곳에 보내기</button></div></div>`;
+}
+function sendAll() {
+  const out = PLAN.filter(okItem).map(it => {
+    let t = talkOf(it.to); const text = it.text.trim();
+    if (it.wait) { H.waits.push({ when: it.wait, then: it.to, task: text }); return [t, `${no(talkOf(it.wait))} 끝나면 ${text}`]; }
+    if (!t) { t = { id: `n${H.talks.length}`, k: Math.max(0, ...it.p.talks.map(x => x.k)) + 1, title: quote(text), ai: 'claude', branch: 'main', did: text, line: '시작하는 중', full: '', files: 0, cmd: null, need: null, min: 0, state: 'working', p: it.p }; it.p.talks.push(t); H.talks.push(t); order.push(t); freshId = t.id; sent++; return [t, text]; }
+    const say = t.state === 'working' ? `일이 끝나면 ${text}` : text; it.merge ? tell(t, '합쳐 주세요', 'main에 합치는 중') : tell(t, text, '지시를 받고 하는 중'); return [t, say];
+  });
+  PLAN = null; cmdIn.value = ''; grow(cmdIn); $('#cmdPlan').innerHTML = `<div class="res" role="status">${out.map(([t, s]) => `<div class="ok"><b>${esc(name(t))}</b> ${esc(s)}</div>`).join('')}</div>`;
+  syncSend(); draw(); $('#cmdPlan .res').scrollIntoView({ block: 'nearest' }); cmdIn.focus({ preventScroll: true });
+}
+
+// 요약: 고른 것만 보낸다. 감독: 켜고 끈다
+function drawSum() {
+  const l = order.filter(t => t.state === 'new' || isNeed(t)), [s, pg] = cut('sum', l, 20), body = $('#briefDlg .mb'), foot = $('#briefDlg .ma');
+  if (SUM) { paint(body, `<p class="mn">시안이라 요약 대신 답의 첫 줄을 보여 줍니다.</p>${SUM.map(t => `<button type="button" class="bd" data-open="${t.id}"><span class="t">${esc(name(t))}</span><span class="l">${esc(t.line)}</span></button>`).join('')}`); foot.innerHTML = '<button type="button" class="btn" data-resum>다시 고르기</button>'; return; }
+  paint(body, l.length ? `<div>${s.map(t => `<label class="mf bf"><input type="checkbox" data-pick="${t.id}" ${picked.has(t.id) ? 'checked' : ''}><span class="t">${esc(name(t))}</span><small>${WORD[t.state]}</small></label>`).join('')}${pg}</div>` : '<p class="mn">안 본 답이 없습니다.</p>');
+  foot.innerHTML = l.length ? `<button type="button" class="lnk" data-all>${picked.size === l.length ? '모두 빼기' : `${l.length}개 모두 고르기`}</button><p class="mn">누르면 토큰을 씁니다.</p><button type="submit" class="btn" ${picked.size ? '' : 'disabled'}>${picked.size}개 요약</button>` : ''; foot.hidden = !l.length;
+}
+const MODE = { 꺼짐: ['off', '스스로 하지 않습니다. 시킨 일만 합니다.'], 승인받고: ['approve', '할 일을 먼저 보여 주고, 승인받은 것만 합니다.'], 반자동: ['semi', '이어서 하면 되는 일은 하고, 정할 것과 위험한 일은 묻습니다.'], 자동: ['full', '할 일이 끝날 때까지 스스로 답합니다. 지우거나 밖에 올리는 일은 묻습니다.'] };
+const drawMgr = () => paint($('#mgrDlg .mb'), `<div><div class="mgr-seg" role="group" aria-label="자율 감독">${H.manager.modes.map(m => `<button type="button" data-mode="${MODE[m][0]}" data-m="${m}" aria-pressed="${m === H.manager.mode}">${m}</button>`).join('')}</div><p class="mn">${MODE[H.manager.mode][1]}${H.manager.mode === '꺼짐' ? '' : ' 켜 둔 동안 토큰을 씁니다.'}</p></div>${H.manager.did.length ? `<div><b>감독이 한 일</b>${H.manager.did.map(d => `<div class="wait"><span>${esc(d.text)}</span><small>${ago(d.min)}</small><button type="button" class="btn ghost sm" data-open="${d.talk}">대화 열기</button></div>`).join('')}</div>` : ''}`);
+D.onSum = () => { SUM = null; picked.clear(); drawSum(); $('#briefDlg').showModal(); };
+D.onManager = () => { drawMgr(); $('#mgrDlg').showModal(); };
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (e.target.tagName === 'DIALOG') return e.target.close(); if (!b) return; const d = b.dataset, dlg = b.closest('dialog');
+  if ('close' in d) dlg.close();
+  else if (d.pg) { page[d.pg] = (page[d.pg] ?? 0) + +d.d; dlg ? drawSum() : (drawAside(), $('#hqRows').hidden || drawDone()); }
+  else if (d.fold) { fold[d.fold] = !fold[d.fold]; drawAside(); }
+  else if (d.proj) { openP.has(+d.proj) ? openP.delete(+d.proj) : openP.add(+d.proj); drawAside(); }
+  else if (d.open) { dlg?.close(); open(d.open); }
+  else if (d.chat) { chatId = d.chat; got = null; draw(true); }
+  else if ('back' in d) { chatId = null; got = null; draw(true); }
+  else if (d.act) act(d.act);
+  else if (d.go) go(+d.go);
+  else if ('later' in d) defer();
+  else if ('relater' in d) { for (const t of later()) t.later = false; draw(true); }
+  else if (d.num) showCmd(d.num);
+  else if ('cmd' in d) showCmd();
+  else if ('cmdx' in d) hideCmd();
+  else if (d.pane) { panes.dataset.pane = d.pane; draw(); }
+  else if (d.unwait) { H.waits.splice(+d.unwait, 1); drawAside(); }
+  else if (d.eg) { cmdIn.value = EG[d.eg]; $('#cmdPlan').innerHTML = ''; grow(cmdIn); syncSend(); drawEgs(); cmdIn.focus(); }
+  else if (d.send === 'input') reply();
+  else if (d.send === 'cmdIn') split();
+  else if (d.rm) { PLAN.splice(+d.rm, 1); drawPlan(); ($('#cmdPlan .rm') ?? cmdIn).focus(); }
+  else if ('cancel' in d) { PLAN = null; drawPlan(); cmdIn.focus(); }
+  else if ('sendall' in d) sendAll();
+  else if (d.m) { H.manager.mode = d.m; drawMgr(); $('#mgrShow').textContent = `감독 ${d.m}`; }
+  else if ('all' in d) { const l = order.filter(t => t.state === 'new' || isNeed(t)), all = picked.size === l.length; picked.clear(); if (!all) l.forEach(t => picked.add(t.id)); drawSum(); }
+  else if ('resum' in d) { SUM = null; drawSum(); }
+});
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el === input) { shown().draft = input.value; grow(input); syncSend(); }
+  else if (el === cmdIn) { if (PLAN || $('#cmdPlan').innerHTML) { PLAN = null; $('#cmdPlan').innerHTML = ''; } $('#say').textContent = ''; grow(cmdIn); syncSend(); drawEgs(); }
+  else if (el.id === 'hqQ') { page.find = 0; drawAside(); }
+  else if (el.dataset.i) { PLAN[el.dataset.i].text = el.value; const n = PLAN.filter(okItem).length, b = $('[data-sendall]'); b.disabled = !n; b.textContent = `${n}곳에 보내기`; }
+  else if (el.dataset.to) { const it = PLAN[el.dataset.to]; it.to = el.value; it.wait = null; drawPlan(); $(`[data-to="${el.dataset.to}"]`)?.focus(); }
+  else if (el.dataset.pick) { el.checked ? picked.add(el.dataset.pick) : picked.delete(el.dataset.pick); const id = el.dataset.pick; drawSum(); $(`[data-pick="${id}"]`).focus(); }
+});
+$('#cmdForm').addEventListener('submit', e => e.preventDefault());
+$('#briefForm').addEventListener('submit', e => { e.preventDefault(); SUM = order.filter(t => picked.has(t.id)); drawSum(); });
+document.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open]')) return; const at = e.target;
+  if (e.altKey && !e.metaKey && !e.ctrlKey) {
+    const f = { KeyJ: () => go(1), KeyK: () => go(-1), KeyL: defer, KeyM: () => showCmd() }[e.code]; if (f) { e.preventDefault(); if (!e.repeat) f(); } return;
+  }
+  if (e.key === 'Escape') { if (at.closest?.('#cmdForm')) hideCmd(); else if (at.id === 'hqQ') { at.value = ''; drawAside(); } else if (chatId) { chatId = null; draw(true); } return; }
+  if (e.key !== 'Enter' || e.shiftKey) return;
+  if (at === cmdIn) { e.preventDefault(); if (!e.repeat) split(); }
+  else if (at.closest?.('.plan input')) { e.preventDefault(); if (PLAN.some(okItem)) $('[data-sendall]').focus(); }
+  else if (at === input || at === document.body || at === log) {
+    e.preventDefault(); if (e.repeat) return;
+    if (input.value.trim()) return reply();
+    // 방금 바뀐 건은 아직 읽지 않았으므로, 연달아 눌러도 허락이나 합치기가 되지 않는다
+    if ((e.metaKey || e.ctrlKey) && performance.now() - shownAt > 500) { const k = { merge: 'merge', allow: 'allow', new: 'seen' }[shown()?.state]; if (k) act(k); }
+  }
+});
+document.body.dataset.hqopen = ''; panes.style.setProperty('--kw', H.projects.length > 99 ? '48px' : '34px');
+$('#openCmd kbd').textContent = alt('M');
+document.addEventListener('DOMContentLoaded', () => draw(true));
+</script>
+</body>
+</html>
