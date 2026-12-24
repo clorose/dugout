@@ -33,6 +33,7 @@ import { loadManager, saveManager, managerState, managerSettings, tickManager } 
 import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
+import { canCoach, coaches, noteShown, openCoach } from '../lib/coach.mjs';
 import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, stopHeld, deliver } from '../lib/queue.mjs';
 import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom } from '../lib/watch.mjs';
 import { adopt, pastChats, earlier } from '../lib/adopt.mjs';
@@ -187,6 +188,8 @@ function withOwner(servers, sessions) {
   const open = servers.some(s => s.mark) ? new Set(openSessions().map(s => s.id)) : null;
   return servers.map(({ mark, ...s }) => { const x = sessionOfMark(mark, sessions, open); return { ...s, owner: x && { id: x.id, title: x.title } }; });
 }
+// 프로젝트의 폴더: 등록한 경로, 없으면 그 프로젝트에서 한 대화의 폴더
+const folderOf = async (name, chats) => name ? await resolveProjectPath(name) ?? chats.find(x => x.projectName === name && x.project)?.project : null;
 // ---------- 라우팅 ----------
 // 요청 하나에서 난 예외로 서버 전체가 꺼지지 않게 한다 (잘못 인코딩된 주소 등)
 // 요청마다 그 화면의 언어로 답한다 (오류 글, 서버가 지어 주는 이름)
@@ -264,7 +267,7 @@ async function handle(req, res) {
     const rooms = withoutRemoved(indexedRooms(), off), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
-    return json(res, 200, { ...d, servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, orders: loadTags().orders, times: timesOf(), jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
+    return json(res, 200, { ...d, coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, orders: loadTags().orders, times: timesOf(), jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
   if (req.method === 'POST' && p === '/api/upload') {
@@ -297,10 +300,15 @@ async function handle(req, res) {
     const name = url.searchParams.get('name') ?? '';
     return json(res, 200, { path: name ? await resolveProjectPath(name) : null });
   }
+  // 프로젝트의 코치 (lib/coach.mjs). 처음 열면 방을 만들고 AI는 부르지 않는다. { name } → { id }
+  if (req.method === 'POST' && p === '/api/projects/coach') {
+    const name = String((await readBody(req))?.name ?? '');
+    try { return json(res, 200, { id: openCoach(name, await folderOf(name, [...indexedRooms(), ...await liveSessions()])) }); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
   // 이 프로젝트에서 열린 채팅이 없는 워크트리 (보기만). 프로젝트 화면이 열 때와 30초마다 부른다
   if (req.method === 'GET' && p === '/api/projects/worktrees') {
     const name = url.searchParams.get('name') ?? '', chats = [...indexedRooms(), ...await liveSessions()];
-    const at = name && (await resolveProjectPath(name) ?? chats.find(x => x.projectName === name && x.project)?.project);
+    const at = await folderOf(name, chats);
     return json(res, 200, { worktrees: at ? (await idleWorktrees(untilde(at), chats.map(x => x.at ?? x.project).filter(Boolean).map(untilde))).map(w => ({ ...w, path: tilde(w.path) })) : [] });
   }
   // 프로젝트 삭제·되살리기 (duggle에서만 뺀다. 폴더는 그대로). { name, on: true | false }
@@ -558,6 +566,7 @@ async function handle(req, res) {
     if (req.method === 'POST' && action === 'message') {
       const b = await readBody(req);
       if (!b.text?.trim()) return json(res, 400, { error: tt('err.emptyMessage') });
+      if (Array.isArray(b.talks) && loadState(dir)?.coach) noteShown(dir, b.talks);
       postToInbox(dir, b.text.trim(), b.slot ?? null);
       ensureRunner(dirOf(id));
       return json(res, 200, { ok: true });
@@ -587,6 +596,7 @@ async function handle(req, res) {
       if (b.cli && b.cli !== cliOf(m)) {
         if (!Object.hasOwn(adapters, b.cli)) return json(res, 400, { error: tt('err.unknownMemberNamed', { name: b.cli }) });
         if (st.mode !== 'solo') return json(res, 400, { error: tt('err.swapSoloOnly') });
+        if (st.coach && !canCoach(b.cli)) return json(res, 400, { error: tt('coach.needsRead', { name: adapters[b.cli].label }) });
         postControl(dir, 'swap', b.who, b.model, { cli: b.cli });
       } else postControl(dir, 'model', b.who, b.model);
       applyControlIfIdle(dir);
@@ -596,6 +606,7 @@ async function handle(req, res) {
       const b = await readBody(req), st = loadState(dir), m = st?.members.find(m => m.id === b.who);
       if (!m) return json(res, 400, { error: tt('err.notMember', { name: b.who }) });
       if (st.mode !== 'solo') return json(res, 400, { error: tt('err.permSoloOnly') });
+      if (st.coach) return json(res, 400, { error: tt('coach.readOnly') });
       if (!adapters[cliOf(m)]?.perms?.includes(b.perm)) return json(res, 400, { error: tt('err.permMissing', { name: m.label }) });
       postControl(dir, 'perm', b.who, null, { perm: b.perm });
       applyControlIfIdle(dir);
@@ -671,7 +682,7 @@ async function handle(req, res) {
     if (req.method === 'POST' && action === 'switch') {
       const b = await readBody(req);
       const name = b?.to === 'solo' ? '작업' : b?.to === 'debate' ? '토론' : null;
-      if (!name) return json(res, 400, { error: tt('err.needSwitchMode') });
+      if (!name || loadState(dir)?.coach) return json(res, 400, { error: tt('err.needSwitchMode') });
       const r = await roomCommand(dir, { name, args: String(b?.args ?? '') });
       if (r.send) { postToInbox(dir, r.send); ensureRunner(dir); return json(res, 200, { ok: true, text: r.text ?? null }); }
       return json(res, 400, { error: r.text ?? tt('err.cannotSwitch') });

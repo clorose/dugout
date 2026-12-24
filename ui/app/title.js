@@ -5,7 +5,7 @@ const PEN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19
 function drawHead(box, h) {
   const was = HEADS[box]; if (was?.edit && was.id === h.id) { HEADS[box] = { ...h, edit: true }; return; } // 고치는 중에 다시 그려도 쓰던 글이 남는다
   HEADS[box] = h;
-  const html = `${h.project ? `<span class="pjn"${h.place ? ` title="${esc(h.place)}"` : ''}><span>${esc(h.project)}</span></span><span class="sl" aria-hidden="true">/</span>` : ''}<b class="ht">${kindTag(h.kind)}${esc(h.title)}</b>${h.fixed ? '' : `<button type="button" class="pen" data-rename aria-label="${esc(tr('act.rename'))}" title="${esc(tr('act.rename'))}">${PEN_SVG}</button>`}`;
+  const html = `${h.project ? `<span class="pjn"${h.place ? ` title="${esc(h.place)}"` : ''}><span>${esc(h.project)}</span></span><span class="sl" aria-hidden="true">/</span>` : ''}<b class="ht">${kindTag(h.kind)}${esc(h.title)}</b>${h.note ? `<small class="hn">${esc(h.note)}</small>` : ''}${h.fixed ? '' : `<button type="button" class="pen" data-rename aria-label="${esc(tr('act.rename'))}" title="${esc(tr('act.rename'))}">${PEN_SVG}</button>`}`;
   const el = $(`#${box}`); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
 function editHead(box) {

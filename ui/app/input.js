@@ -15,7 +15,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !e.isComposing && escStop(e)) { e.preventDefault(); return; }
   if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.key === '/') { e.preventDefault(); if (inHq()) return $('#hqQ').focus(); screen('list'); $('#dashQ').focus(); }
-  else if (e.key === 'Escape' && (!$('#chat').hidden || !$('#agentView').hidden || !$('#srvView').hidden) && !ctxMenu && !profile) { showDash(); screen('list'); }
+  else if (e.key === 'Escape' && (!$('#chat').hidden || !$('#agentView').hidden || !$('#srvView').hidden) && !ctxMenu && !profile) { if (wide() && isCoach(current)) return; showDash(); screen('list'); }
   else if (e.key === 'j' || e.key === 'k') {
     const rows = [...document.querySelectorAll(inHq() && !hqOpen() ? '#hqRows .hqt' : '#dashList .dr')]; if (!rows.length) return;
     const i = rows.findIndex(r => r.classList.contains('sel'));
@@ -115,7 +115,7 @@ $('#send').onclick = async () => {
   const text = q ? `${quoteText(q, true)}${raw}` : raw, slot = DRAFTS[slotKey(id)];
   input.value = ''; delete DRAFTS[id]; delete DRAFTS[slotKey(id)]; setQuote(true, ''); grow(); syncSend();
   if (sendDown()) { autoscroll = true; logTop = 0; $('#log').scrollTop = $('#log').scrollHeight; } else autoscroll = false;
-  const r = await post('message', { text, slot });
+  const r = await post('message', { text, slot, ...(curState?.coach && DASHDATA && { talks: projTalks(curState.coach).flat().map(x => x.id) }) });
   if (r.error) DRAFTS[slotKey(id)] = slot;
   if (r.error && current !== id) DRAFTS[id] = raw;
   else if (r.error) { DRAFTS[id] = input.value = raw; if (q) setQuote(true, q); grow(); syncSend(); $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }

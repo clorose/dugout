@@ -47,6 +47,8 @@ let ASKED = { d: null, s: new Set() };
 const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Set((DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => t.ask).map(t => t.id))) }; return ASKED.s.has(id); };
 // 답할 차례인 대화는 새 답이거나 대기 중이다. 허들, 진행 중, 프로젝트가 같은 말을 쓴다 (나누는 기준은 actGroupOf)
 const waitPill = x => [tr(actGroupOf(x) === 'new' ? 'wait.new' : 'wait.rest'), 'waiting', 'reply'];
+// 프로젝트 화면의 줄에는 할 일이 있을 때만 적는다. 읽고 둔 답은 시각만 보인다
+const rowPill = x => inProject() && !isNew(x) && x.status !== 'working' && stateOf(x)[2] === 'reply' ? '' : pill(stateOf(x));
 // 줄의 상태 → [글, 색, 그림]. 답할 차례는 무엇을 기다리는지(물어봄·허락·머지·답)로 나눈다
 const stateOf = x => x.archived ? [tr('tag.gray'), 'kept', 'box']
   : x.source ? (x.status === 'working' ? inActive() || inHq() ? [tr('status.working'), 'working', 'work'] : ['', ''] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.askYou'), 'waiting', 'ask'] : /* 허락인지 물음인지는 열린 세션이 알려 주지 않는다 */ x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''])
@@ -82,7 +84,7 @@ const bgItem = x => x.status !== 'working' && (x.shell || x.state === 'shell') ?
 const brOf = x => x.branch && !x.branchMain && x.branch !== x.projectName ? x.branch : '';
 const brItem = x => brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
 const placeOf = x => [x.at ?? x.project, x.branch].filter(Boolean).join(' · ');
-const whLine = (x, ...items) => `<div class="wh"${placeOf(x) ? ` title="${esc(placeOf(x))}"` : ''}>${items.join('')}</div>`;
+const whLine = (x, ...items) => !items.some(Boolean) ? '' : `<div class="wh"${placeOf(x) ? ` title="${esc(placeOf(x))}"` : ''}>${items.join('')}</div>`;
 const inActive = () => FILTER === 'active' && !PROJECT && !searchQ;
 const pjOf = x => !inProject() && !inHq() && x.projectName ? `<b class="pjt">${esc(x.projectName)}</b>` : '';
 const inProject = () => !!PROJECT && !searchQ; // 프로젝트가 섞인 목록은 이름을 제목 앞에 두고, 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
@@ -91,11 +93,11 @@ const rowSeed = id => inProject() || AV_VARS[id] != null ? id : null; // 테두�
 const said = x => { const l = x.reply?.label; return l && (x.source ? l !== AGENT_LABEL[x.agent] : x.mode !== 'solo' || !(x.members ?? []).some(m => m.label === l)) ? `<b>${esc(l)}</b> ` : ''; };
 function dashRow(r) {
   const tm = r.status === 'working' ? `${r.since ? dur(r.since) : tr('status.working')}` : ago(r.reply?.ts ?? r.mtime);
-  const st = pill(stateOf(r));
+  const st = rowPill(r);
   const line2 = r.reply?.text ? `<div class="l2">${said(r)}${esc(r.reply.text)}</div>` : '';
   return `<div class="dr ${r.archived ? 'kept' : r.status} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null, r.mode === 'solo')}
-    <div class="l0"><span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
-    ${line2}${whLine(r, whItem(WH.duggle(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r), bgItem(r))}</div>`;
+    <div class="l0">${rowNo(r.id)}<span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
+    ${line2}${whLine(r, inProject() && r.mode === 'solo' ? '' : whItem(WH.duggle(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r), bgItem(r))}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
@@ -106,10 +108,10 @@ const appOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orc
   : x.term ? `${x.term === 'iterm' ? 'iTerm2' : 'Terminal'} · ${AGENT_LABEL[x.agent] ?? x.agent}` : `${x.where ?? 'Terminal'} · ${tr('common.readOnly')}`;
 function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
-  const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : inActive() ? '' : tr('status.working')) : [inProject() && !stateOf(x)[0] ? tr('common.idle') : '', x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
+  const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : inActive() ? '' : tr('status.working')) : [x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
   return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), rowSeed(x.id), true)}
-    <div class="l0"><span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${pill(stateOf(x))}<span class="tm">${esc(tm)}</span></div>
+    <div class="l0">${rowNo(x.id)}<span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${rowPill(x)}<span class="tm">${esc(tm)}</span></div>
     ${x.reply?.text ? `<div class="l2">${said(x)}${esc(x.reply.text)}</div>` : ''}
     ${whLine(x, whereItems(x), brItem(x), bgItem(x))}</div>`;
 }
@@ -143,7 +145,7 @@ function activeView(l) {
 const keptOf = d => byTime([...(d.archived ?? []), ...(d.sessions ?? []).filter(x => x.archived && x.status !== 'working')]);
 // 새로 온 것 = 안 본 답(토론 결론 포함)과 허락 대기. 빨강은 여기에만 쓴다: 줄을 빨갛게 하는 것과 배지가 세는 것이 같아야 배지 1을 보고 온 사람이 그 줄을 찾는다
 const isNew = x => !x.archived && (!!x.unseen || (!!x.source && x.status !== 'working' && ['blocked', 'waiting'].includes(x.state)));
-const unseenOf = d => [...new Map([...rooms(d), ...(d.sessions ?? [])].filter(isNew).map(x => [x.id, x])).values()];
+const unseenOf = d => [...new Map([...rooms(d), ...(d.sessions ?? []), ...coachList(d)].filter(isNew).map(x => [x.id, x])).values()];
 // 왼쪽 "토론": 지난 토론 전부 (최근 순). 전체 방을 훑어야 해서 열어 볼 때와 처음 한 번만 받는다
 let DEBATES = { total: 0, rooms: [] };
 async function loadDebates() {
@@ -189,6 +191,6 @@ function projectsOf(d) {
   for (const r of [...rooms(d), ...(d.sessions ?? [])]) if (r.projectName) n[r.projectName] = 0;
   for (const s of d.servers ?? []) n[s.project] = 0;
   if (PROJECT) n[PROJECT] = 0;
-  for (const x of unseenOf(d)) if (x.projectName) n[x.projectName]++;
+  for (const x of unseenOf(d)) if (x.projectName) n[x.projectName] = (n[x.projectName] ?? 0) + 1;
   return Object.entries(n).sort((a, b) => a[0].localeCompare(b[0]));
 }

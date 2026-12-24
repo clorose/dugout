@@ -99,8 +99,12 @@ async function markUnread(x) {
 }
 addEventListener('focus', look); document.addEventListener('visibilitychange', look);
 
-// 오른쪽을 비운다 (아무것도 안 고름)
+// 오른쪽을 비운다 (아무것도 안 고름). 프로젝트 화면이면 코치로 돌아간다
 function showDash() {
+  const was = current, p = !inHq() && wide() ? PROJECT : null; blankPane();
+  if (p && coachOf(p)?.id !== was) openCoach(p, false);
+}
+function blankPane() {
   if (es) { es.close(); es = null; }
   current = null; currentAgent = null; looked = '';
   showPane(inHq() ? 'hqView' : 'emptyView');
@@ -134,6 +138,7 @@ async function rowAct(b) {
 }
 function renderRoomActs() {
   const box = $('#roomActs');
+  if (isCoach(current)) { box.innerHTML = ''; box.drawn = null; return; } // 코치에는 토론 전환·머지·삭제가 없다
   if (box.querySelector('button:disabled, .pop') || box.querySelector('.aerr:not(:empty)')) return;
   const m = DASHDATA?.merge.find(r => r.id === current);
   const canSwitch = curState && !lastView?.running && !curState.worktree?.done && (curState.mode === 'solo' || !lastView?.noCwd);

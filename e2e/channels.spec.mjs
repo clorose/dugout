@@ -35,8 +35,8 @@ test('안 본 답: 프로젝트에 빨간 배지가 붙고, 창이 앞에 있을
   await expect(row(page, 'room-unseen')).toHaveClass(/unseen/);
   await expect(row(page, 'room-seen')).not.toHaveClass(/unseen/);
   // 배지가 센 줄만 빨갛다. 본 대화까지 빨가면 배지 1이 어느 것인지 알 수 없다
-  const red = id => row(page, id).locator('.pill-st').evaluate(e => getComputedStyle(e).color === getComputedStyle(document.querySelector('.nb')).backgroundColor);
-  await expect.poll(async () => [await red('room-unseen'), await red('room-seen')]).toEqual([true, false]); // 그 순간 다시 그려지면 떼어진 줄을 읽는다
+  await expect.poll(() => row(page, 'room-unseen').locator('.pill-st').evaluate(e => getComputedStyle(e).color === getComputedStyle(document.querySelector('.nb')).backgroundColor)).toBe(true); // 그 순간 다시 그려지면 떼어진 줄을 읽는다
+  await expect(row(page, 'room-seen').locator('.pill-st')).toHaveCount(0); // 읽고 둔 답은 시각만 보인다
   await expect(row(page, 'room-seen').locator('.fc .dot')).toHaveCount(0);
   await expect(page.locator('#filters [data-f="active"] .nb')).toHaveText('1');
 

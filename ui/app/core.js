@@ -179,6 +179,7 @@ function md(s, vis) {
   const link = (u, t) => hold(`<a href="${u}" target="_blank" rel="noopener noreferrer">`) + t + hold('</a>');
   const inline = t => t.replace(/`([^`\n]+)`/g, (_, c) => hold(`<code>${c}</code>`))
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)/g, (_, w, u) => link(u, w.replace(/https?:\/\//g, hold)))
+    .replace(/\[([^\]\n]+)\]\(talk:([^\s()<>&"']+)\)/g, (_, w, id) => `${hold(`<button type="button" class="tlk" data-talk="${id}">`)}${w}${hold('</button>')}`) // 코치가 말한 채팅 (coach.js의 goTalk)
     .replace(/https?:\/\/(?:&amp;|[\w\-.~:/?#@!$'+,=%])+/g, u => { const end = u.match(/[.,:!?']+$/)?.[0] ?? '', url = u.slice(0, u.length - end.length); return link(url, hold(url)) + end; })
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\u0001(\d+)\u0001/g, (_, i) => keep[i]);
@@ -270,11 +271,11 @@ function syncKids(box, from) {
 // 마지막 말의 버튼은 늘 보인다
 function markLast(box) { const l = [...box.children].findLast(x => x.matches('.turn, .m:not(.live)')); for (const x of box.querySelectorAll(':scope > .last')) if (x !== l) x.classList.remove('last'); l?.classList.add('last'); }
 // html이 없으면 before만 (답이 아니라 거기까지 한 일)
-function msg({ id, label, role, model, ts, html = null, vote, cont, me, title, before = '', after = '' }) {
+function msg({ id, label, role, model, ts, html = null, vote, cont, me, title, before = '', after = '', coach = false }) {
   const acts = `<span class="macts"><button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button><button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${title ? `<small>${title}</small>` : ''}</span>`, main = html == null ? before : `${before}<div class="text">${html}</div>${chip(vote)}${after}${acts}`;
   return cont
     ? `<div class="m cont ${me ? 'me' : ''}"><div class="gut"${ts ? ` title="${esc(hm(ts))}"` : ''}>${ts ? hmShort(ts) : ''}</div><div class="body">${main}</div></div>`
-    : `<div class="m ${me ? 'me' : ''}"><div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${av(id, label)}</div><div class="body">
+    : `<div class="m ${me ? 'me' : ''}"><div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${coach ? `<span class="cface">${COACH_SVG}</span>` : av(id, label)}</div><div class="body">
         <div class="head"><span class="name"${me ? '' : ` data-who="${esc(id)}"`}>${esc(label)}</span>${role ? `<span class="role" title="${esc(roleText(role))}">${esc(dutyName(role.name) || role.duty)}</span>` : ''}${model ? `<span class="model">${esc(model)}</span>` : ''}${ts ? `<span class="time">${hm(ts)}</span>` : ''}</div>
         ${main}</div></div>`;
 }

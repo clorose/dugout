@@ -253,6 +253,7 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
 }
 // ---------- 지켜보기: 이 대화가 다른 대화를 지켜본다. 그 대화가 일을 다 마치면(백그라운드 작업까지) 마지막 답이 이 대화에 들어온다. 열린 세션과 1:1 채널이 같이 쓴다 (lib/watch.mjs) ----------
 function drawWatches(box, list = []) {
+  if (box.id === 'roomW' && curState?.coach) return drawPlan(box, list); box.classList.remove('cplan');
   // task = 채팅으로 시켜서 AI가 기다리는 것 (lib/relay.mjs). 무엇을 하려고 기다리는지 보인다
   const html = list.map(w => `<span class="wchip" data-w="${esc(w.id)}" title="${esc(w.task ?? (w.busy ? tr('watch.busyTitle') : tr('watch.idleTitle')))}">${esc(tr(w.task != null ? 'watch.waiting' : 'watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="${esc(tr(w.task != null ? 'watch.cancel' : 'watch.stop'))}" title="${esc(tr(w.task != null ? 'watch.cancel' : 'watch.stop'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`).join('');
   if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
@@ -299,8 +300,9 @@ $('#agentSend').onclick = async () => {
   refresh(); setTimeout(() => currentAgent === id && loadAgent(id, true), 1500);
 };
 
-function open(id) {
-  showNew(false); showPane('chat'); screen('detail');
+function open(id, go = true) {
+  showNew(false); showPane('chat'); if (go) screen('detail');
+  $('#chat').classList.toggle('coach', isCoach(id)); if (isCoach(id)) $('#people').classList.remove('open');
   current = id; currentAgent = null; autoscroll = true; logTop = 0; markSel(); setQuote(true, '');
   input.value = DRAFTS[id] ?? ''; grow(); syncSend();
   $('#roomActs').innerHTML = ''; renderRoomActs();

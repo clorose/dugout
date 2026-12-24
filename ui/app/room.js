@@ -153,11 +153,12 @@ function renderRoom(view) {
     const e = history[i], prev = history[i - 1];
     if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
     const cont = continues(prev, e);
-    if (e.kind === 'user') {
+    if (e.kind === 'user' && state.coach && e.text.startsWith('[duggle]')) html.push(coachNote(e));
+    else if (e.kind === 'user') {
       html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:md(e.text), cont, me:true }));
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
-      html.push(msg({ id:e.id, label:e.label, role:e.role, after: i === askAt ? mergeAsk(e) : '', model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, before:stepsFold(e), html:bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis }), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn, sec: e.took })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+      html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, role:e.role, after: i === askAt ? mergeAsk(e) : '', model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, before:stepsFold(e), html:bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis }), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn, sec: e.took })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
     } else if (e.kind === 'chair') {
       // 의장: 경고는 눈에 띄게, 지목·계속은 작은 한 줄로
       html.push(`<div class="chairln ${e.warn ? 'warn' : ''}" title="${esc(e.took != null ? tr('time.sec', { n: e.took }) : '')}${e.usage ? ` · ${esc(usageText(e.usage))}` : ''}"><b>${esc(tr('common.chair'))}</b> ${esc(e.text)}</div>`);
@@ -178,7 +179,7 @@ function renderRoom(view) {
     } else if (e.event === 'answer' && e.picks) { // 고른 답은 물음 옆에 있다
     } else if (e.event === 'changes') { // Discord에서 부르는 알림. 웹에서는 답이 온 것으로 안다
     } else if (e.event === 'did') { // 일하는 중에 새 말을 읽기 전까지 한 일과 말
-      html.push(msg({ id:e.id, label:e.label, ts:e.ts, before:stepsFold(e), cont }));
+      html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, ts:e.ts, before:stepsFold(e), cont }));
     } else if (e.event === 'compacted') {
       html.push(packHtml(e));
     } else if (e.event === 'cleared') {
@@ -191,7 +192,7 @@ function renderRoom(view) {
     }
   }
   if (html.length && state.mode !== 'solo') html.push(docOffer(view));
-  return html.length ? [...html, '<div id="liveSlot" hidden></div>', ...asks] : [`<div class="placeholder">${esc(state.mode === 'solo' ? tr('room.startSolo', { name: state.members[0]?.label ?? '' }) : tr('room.startDebate'))}</div>`];
+  return html.length ? [...html, '<div id="liveSlot" hidden></div>', ...asks] : state.coach ? [coachEmpty(state.coach)] : [`<div class="placeholder">${esc(state.mode === 'solo' ? tr('room.startSolo', { name: state.members[0]?.label ?? '' }) : tr('room.startDebate'))}</div>`];
 }
 
 // ---------- 대화상대 패널 ----------
@@ -217,6 +218,7 @@ function renderPeople(state, history = []) {
 
 let curState = null, lastView = null;
 function applyTitle({ state, history, kind, named }) {
+  if (state.coach) { drawHead('title', { id: current, title: tr('coach.title'), fixed: true, note: tr('coach.only', { project: state.coach }) }); document.title = `${tr('coach.roomTitle', { project: state.coach })} · duggle`; return hint(input, tr('coach.input')); }
   const own = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || tr('new.title'), title = named ?? own;
   const row = DASHDATA && rooms(DASHDATA).find(r => r.id === current);
   drawHead('title', { id: current, room: true, project: row?.projectName, place: row && placeOf(row), kind, title, own: named ? own : null });
@@ -271,7 +273,7 @@ function drawLog(view) {
 }
 function applyView(view) {
   const { state, history, running } = view;
-  curState = state; lastView = view;
+  curState = state; lastView = view; $('#chat').classList.toggle('coach', !!state.coach);
   applyTitle(view);
   $('#typing').textContent = !running ? ''
     : state.asking?.length ? tr(state.asking[0].kind ? 'room.waitingYou' : 'room.askingYou', { name: labelOf(state.asking[0].who) })

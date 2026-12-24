@@ -19,14 +19,14 @@ test.after(() => rmSync(tmp, { recursive: true, force: true }));
 let seq = 0;
 const fresh = (files = {}) => { const root = join(tmp, `r${++seq}`); mkdirSync(root, { recursive: true }); for (const [n, v] of Object.entries(files)) writeFileSync(join(root, n), typeof v === 'string' ? v : JSON.stringify(v)); return root; };
 const file = root => join(root, 'models.json');
-const uses = root => FUNCTIONS.map(f => modelFor(f, root));
+const uses = root => FUNCTIONS.filter(f => f !== 'coach').map(f => modelFor(f, root));
 const add = (root, ...ids) => ids.forEach(id => editModels({ op: 'add', id }, root));
 const OLD = ['claude:haiku', 'claude:haiku', 'claude:sonnet', 'claude:sonnet'];
 
 test('설정을 고치기 전에는 전에 쓰던 모델 그대로이고, 읽기만 해서는 파일을 만들지 않는다', () => {
   const root = fresh();
-  assert.deepEqual(FUNCTIONS, ['briefing', 'split', 'roles', 'manager']);
-  assert.deepEqual(uses(root), OLD);
+  assert.deepEqual(FUNCTIONS, ['briefing', 'split', 'roles', 'manager', 'coach']);
+  assert.deepEqual(uses(root), OLD); assert.equal(modelFor('coach', root), 'claude:sonnet');
   assert.equal(modelSettings(root).configured, false);
   assert.ok(!existsSync(file(root)));
 });

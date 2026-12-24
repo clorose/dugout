@@ -46,6 +46,7 @@ import { openTree, hasWork } from './lib/merge.mjs';
 import { takeMarks } from './lib/marks.mjs';
 import { loadTitles, setTitle } from './lib/titles.mjs';
 import { postRelay, tooMany } from './lib/relay.mjs';
+import { coachNow } from './lib/coach.mjs';
 import { keepVisuals, readyVisuals } from './lib/visuals.mjs';
 import { withEffort } from './lib/effort.mjs';
 import { ensureRunner } from './lib/runner.mjs';
@@ -131,18 +132,19 @@ ${lang === 'compact' ? (state.chair ? COMPACT_RULES.split('\n- 단,')[0] : COMPA
 }
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
+  if (state.coach) { delete me.coachSaw; return prompt('coach', { project: state.coach, cwd: state.cwd }); }
   const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true; delete me.mergeTold; delete me.titleTold; delete me.relayTold;
   return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() }) + tellTitle(me) + tellMerge(me) + tellRelay(me);
 }
 // 한 단위의 일이 끝나면 합치자고 묻는 법 (lib/merge.mjs). 새 대화의 규칙에도, 이 기능이 생기기 전에 시작한 대화에도 한 번 알린다
-const tellMerge = me => { if (me.mergeTold || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = true; return `\n\n${prompt('merge-ask')}`; };
+const tellMerge = me => { if (state.coach || me.mergeTold || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = true; return `\n\n${prompt('merge-ask')}`; };
 // 다른 대화를 기다리거나 일을 넘기는 법 (lib/relay.mjs). 한 번만 알린다
-const tellRelay = me => { if (me.relayTold) return ''; me.relayTold = true; return `\n\n${prompt('relay')}`; };
+const tellRelay = me => { if (state.coach || me.relayTold) return ''; me.relayTold = true; return `\n\n${prompt('relay')}`; };
 // 지금 대화 제목. 바꾼 이름은 state.json이 아니라 titles.json에 있다 (lib/titles.mjs)
 const roomId = () => dir.split('/').pop();
 const titleNow = () => loadTitles()[roomId()]?.title || state.title || history.find(e => e.kind === 'user')?.text.split('\n')[0].slice(0, 30) || '';
 // 제목과 바꾸는 법을 알린다. 처음 한 번과, 사용자가 제목을 바꾼 뒤의 첫 말에만
-const tellTitle = me => { const title = titleNow(); if (!title || me.titleTold === title) return ''; me.titleTold = title; return `\n\n${prompt('title', { title })}`; };
+const tellTitle = me => { const title = titleNow(); if (state.coach || !title || me.titleTold === title) return ''; me.titleTold = title; return `\n\n${prompt('title', { title })}`; };
 // 답 끝에 적은 줄(lib/marks.mjs)을 뗀다 → { said: 기록에 넣을 것, title: 새 제목, relays: 다른 대화에 할 것 }. 합칠 것이 없으면 합치자고 묻지 않는다
 function saidBy(raw) {
   const { text, merge, title, relays } = takeMarks(raw), wt = merge && openTree(state);
@@ -156,6 +158,11 @@ function relay(list = []) {
 function retitle(me, title) {
   if (!title || title === titleNow()) return;
   me.titleTold = setTitle(roomId(), title); add({ kind: 'system', event: 'titled', text: tt('sys.titled', { title: me.titleTold }) });
+}
+// 코치에게는 말마다 그 프로젝트의 지금 상황을 붙인다 (lib/coach.mjs). 지난번과 같고 그사이 대화를 압축하지 않았으면 다시 넣지 않는다
+async function tellNow(me) {
+  const now = await coachNow(dir).catch(() => ''), saw = `${history.filter(e => e.event === 'compacted').length} ${now}`; if (!now || me.coachSaw === saw) return '';
+  me.coachSaw = saw; return `\n\n${now}`;
 }
 const visualGuide = () => prompt('visuals', { dir: readyVisuals(dir) });
 // 이 기능이 생기기 전에 시작했거나 읽기만으로 시작한 대화에는 한 번 따로 알린다
@@ -348,6 +355,10 @@ const talk = () => sinceClear(history).filter(e => e.event !== 'did'); // did = 
 const slashOf = me => { const e = history.at(-1); return solo && me.adapter.slash && !me.fork && e?.kind === 'user' && /^\/[a-z][\w:-]*(\s|$)/i.test(e.text) ? e.text : null; };
 const talkAll = () => sinceClear(history);
 async function buildPrompt(me, others) {
+  if (!state.coach) return promptFor(me, others);
+  const slash = slashOf(me), text = await promptFor(me, others); return text === slash ? text : text + await tellNow(me);
+}
+async function promptFor(me, others) {
   if (solo) {
     const history = talk();
     // 다른 앱에서 하던 대화를 가져온 채널 (lib/adopt.mjs). 원래 세션은 앞 대화를 이미 안다

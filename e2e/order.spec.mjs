@@ -13,7 +13,7 @@ test('마우스로 끌어 옮기면 그 자리에 남고 대화는 열리지 않
     await goProj(page, app); expect(await order(page)).toBe('r-a r-b r-c'); await expect(page.locator('[data-byrecent]')).toHaveCount(0);
     const from = await page.locator('.dr[data-id="r-c"] .tt').boundingBox(), to = await page.locator('.dr[data-id="r-a"]').boundingBox();
     await page.mouse.move(from.x + 5, from.y + 8); await page.mouse.down(); await page.mouse.move(from.x + 5, from.y - 20, { steps: 4 }); await page.evaluate(() => refresh()); await expect(page.locator('.sortable-fallback')).toHaveCount(1); await page.mouse.move(to.x + 40, to.y + 4, { steps: 12 }); await page.waitForTimeout(200); await page.mouse.up();
-    await expect.poll(() => order(page)).toBe('r-c r-a r-b'); expect(await page.evaluate(() => current)).toBeFalsy(); await expect.poll(() => app.rootJson('tags.json')?.orders).toEqual({ 'alpha-web': ['r-c', 'r-a', 'r-b'] });
+    await expect.poll(() => order(page)).toBe('r-c r-a r-b'); expect(['r-a', 'r-b', 'r-c']).not.toContain(await page.evaluate(() => current)); /* 오른쪽은 코치 그대로다 */ await expect.poll(() => app.rootJson('tags.json')?.orders).toEqual({ 'alpha-web': ['r-c', 'r-a', 'r-b'] });
     app.appendHistory('r-b', { kind: 'ai', id: 'claude', label: 'Claude', turn: 2, ts: Date.now(), text: '새 답' }); await page.evaluate(() => refresh()); await expect(page.locator('.dr[data-id="r-b"]')).toContainText('새 답'); expect(await order(page)).toBe('r-c r-a r-b');
     chat(app, 'r-d', '라', 9); await gotoApp(page, app); await page.evaluate(() => pickFilter(null, 'alpha-web')); await expect.poll(() => order(page)).toBe('r-d r-c r-a r-b');
     await page.locator('.dr[data-id="r-c"]').click(); await expect.poll(() => page.evaluate(() => current)).toBe('r-c'); // 누르면 전처럼 열린다

@@ -17,10 +17,11 @@ const SRV_WORD = { 화면: 'srv.role.screen', 백엔드: 'srv.role.backend', '�
 const srvWord = w => SRV_WORD[w] ? tr(SRV_WORD[w]) : (w ?? '');
 const srvName = s => s.label || srvRaw(s) || srvWord(s.role) || tr('srv.defaultName');
 function serverRow(s) {
+  if (inProject()) return projServer(s);
   const up = s.on || s.starting, title = srvName(s), raw = srvRaw(s), state = s.starting ? tr('srv.starting') : !s.on ? s.busy ? tr('srv.portBusy', { port: s.port }) : tr('srv.off') : s.ports.length ? '' : tr('srv.on');
-  const meta = [inProject() ? '' : s.project, s.role && srvWord(s.role) !== title ? srvWord(s.role) : '', raw && raw !== title ? raw : '', s.on ? s.ports.map(p => `localhost:${p}`).join(' ') : s.port && !s.busy ? tr('srv.portNum', { port: s.port }) : '', state, srvWord(s.tag), s.on ? byWord(s) : ''].filter(Boolean).join(' · ');
+  const meta = [s.project, s.role && srvWord(s.role) !== title ? srvWord(s.role) : '', raw && raw !== title ? raw : '', s.on ? s.ports.map(p => `localhost:${p}`).join(' ') : s.port && !s.busy ? tr('srv.portNum', { port: s.port }) : '', state, srvWord(s.tag), s.on ? byWord(s) : ''].filter(Boolean).join(' · ');
   return `<div class="dr srv ${s.on ? 'on' : 'idle'} ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0">${ICON.role(s.role, s.on)}
-    <div class="sl"><span class="ad">${esc(title)}</span><span class="meta" title="${esc(meta)}">${esc(meta)}</span><span class="tm">${s.on && s.since ? esc(dur(s.since) === tr('time.now') ? dur(s.since) : tr('srv.upFor', { dur: dur(s.since) })) : ''}</span>${inProject() && s.key && !up ? `<button type="button" class="off" data-rmsrv aria-label="${esc(tr('srv.removeNamed', { name: title }))}" title="${esc(tr('srv.removeFromList'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}${s.self ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-rowsrv="${up ? 'stop' : 'start'}">${esc(up ? tr('act.stop') : tr('act.start'))}</button>`}</div></div>`;
+    <div class="sl"><span class="ad">${esc(title)}</span><span class="meta" title="${esc(meta)}">${esc(meta)}</span><span class="tm">${s.on && s.since ? esc(dur(s.since) === tr('time.now') ? dur(s.since) : tr('srv.upFor', { dur: dur(s.since) })) : ''}</span>${s.self ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-rowsrv="${up ? 'stop' : 'start'}">${esc(up ? tr('act.stop') : tr('act.start'))}</button>`}</div></div>`;
 }
 // [+]: package.json의 스크립트를 골라 서버 목록에 추가한다. 명령을 직접 쓰는 칸은 두지 않는다 (로그인이 없는 화면이라 아무 명령이나 실행하게 된다)
 let PICK = null; // { project, list, err }
@@ -43,7 +44,6 @@ const CHV = '<svg class="chv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9
 
 async function togglePick() {
   if (PICK?.project === PROJECT) { PICK = null; return renderDash(); }
-  if (isFolded('server')) { FOLDED.delete(secKey('server')); saveFolded(); }
   const mine = PICK = { project: PROJECT, list: null, err: '' }; renderDash();
   const r = await srvApi(mine.project, '/scripts'); if (PICK !== mine) return;
   mine.list = r.scripts ?? []; mine.err = r.error ?? ''; renderDash();
@@ -62,18 +62,13 @@ async function loadServers() {
   clearTimeout(srvPoll); if (SRV.list.some(s => s.starting)) srvPoll = setTimeout(loadServers, 1000); // 켜는 중이면 켜질 때까지 자주 본다
 }
 // ---------- 열린 채팅이 없는 워크트리 (lib/worktree.mjs의 idleWorktrees) ----------
-// 프로젝트 화면 맨 아래에 접어 둔다. 채팅 열기를 누르면 새 워크트리를 만들지 않고 그 폴더에서 바로 일하는 채널을 만든다 (create.js의 openNew)
+// 프로젝트 화면의 워크트리 탭에 보인다 (coach.js의 treeTab)
 const IDLE = new Map(), IDLE_EVERY = 30_000; // 프로젝트 → { list, at }
 async function loadIdle() {
   const p = PROJECT, had = IDLE.get(p); if (!p || (had && Date.now() - had.at < IDLE_EVERY)) return;
-  const mine = { list: had?.list ?? [], at: Date.now() }; IDLE.set(p, mine);
+  const mine = { list: had?.list ?? null, at: Date.now() }; IDLE.set(p, mine);
   const r = await api(`/api/projects/worktrees?name=${encodeURIComponent(p)}`).then(r => r.json()).catch(() => null); if (!r?.worktrees) return;
   mine.list = r.worktrees; if (p === PROJECT) renderDash();
-}
-function idleHtml() {
-  const l = IDLE.get(PROJECT)?.list ?? [], open = isFolded('wtopen'); if (!l.length) return ''; // 이 칸만 기본이 접힘이라, 펼친 것을 적어 둔다
-  const state = w => [w.files && `<b>${esc(tr('wt.files', { n: w.files }))}</b>`, w.commits && `<b>${esc(tr('wt.commits', { n: w.commits, base: w.base }))}</b>`].filter(Boolean).join('');
-  return `<section class="dsec idle${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-sec="wtopen" aria-expanded="${open}">${CHV}${WH.branch}<span>${esc(tr('wt.idle'))} · ${l.length}</span></button></h3>${open ? `<ul>${l.map(w => { const name = w.branch ?? tr('wt.detached', { at: w.head }); return `<li><div class="wb">${esc(name)}</div><div class="wp" title="${esc(w.path)}">${esc(w.path)}</div><div class="ws">${state(w)}</div><button type="button" class="btn ghost sm" data-wtopen="${esc(w.path)}" aria-label="${esc(`${name} · ${tr('wt.open')}`)}">${esc(tr('wt.open'))}</button></li>`; }).join('')}</ul>` : ''}</section>`;
 }
 $('#dashList').addEventListener('click', e => { const b = e.target.closest('[data-wtopen]'); if (b) openNew(b.dataset.wtopen, 'solo', true); });
 // ---------- 서버 하나: 로그를 보고, 켜고 끄고, 그 로그로 AI에게 일을 시킨다 ----------
@@ -193,9 +188,9 @@ $('#actSeg').onclick = e => { const b = e.target.closest('[data-act-view]'); if 
 function setHead(title, n, sub = '') { $('#listTitle').textContent = title; $('#listCount').textContent = n; $('#listSub').textContent = sub; }
 const moreBtn = l => l.length > shown ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: l.length - shown }))}</button>` : '';
 // 프로젝트의 대화 순서: 상단 고정 → 최근 활동 순(보관됨은 아래로). 끌어서 옮긴 적이 있으면 옮긴 자리를 지키고, 그 뒤에 새로 연 것만 위에 둔다
-function talksOf(d) {
-  const seen = new Set(), at = new Map((d.orders?.[PROJECT] ?? []).map((id, i) => [id, i])), pos = x => at.get(x.id) ?? -1;
-  return ['active', 'agents', 'recent', 'kept'].flatMap(k => listOf(d, k)).filter(x => x.projectName === PROJECT && !seen.has(x.id) && seen.add(x.id))
+function talksOf(d, p = PROJECT) {
+  const seen = new Set(), at = new Map((d.orders?.[p] ?? []).map((id, i) => [id, i])), pos = x => at.get(x.id) ?? -1;
+  return ['active', 'agents', 'recent', 'kept'].flatMap(k => listOf(d, k)).filter(x => x.projectName === p && !seen.has(x.id) && seen.add(x.id))
     .sort((a, b) => (PINNED.has(b.id) - PINNED.has(a.id)) || (!!a.archived - !!b.archived) || pos(a) - pos(b) || ((timeOf(b) ?? 0) - (timeOf(a) ?? 0)));
 }
 async function saveOrder(ids) {
@@ -239,21 +234,11 @@ function renderDash() {
   if ($('#dashList .armed, #dashList .aerr:not(:empty), #dashList .acts button:disabled, #dashList [data-rowsrv]:disabled')) return;
     let html, n;
   if (PROJECT) {
-    // 프로젝트: 채팅(하나와 하는 대화)과 토론, 서버로 나눈다
-    const l = talksOf(d), moved = !!d.orders?.[PROJECT];
-    n = l.length;
+    // 프로젝트: 코치와 탭(채팅·서버·워크트리)은 coach.js가 그린다
+    n = '';
     setHead(PROJECT, n);
     $('#projNew').hidden = false;
-    html = [['chat', tr('proj.chats'), ICON.chat, l.filter(x => !x.kind || x.source)], ['debate', tr('proj.debates'), ICON.talk, l.filter(x => x.kind && !x.source)]].filter(x => x[3].length)
-      .map(([k, name, icon, rows], i) => {
-        const f = isFolded(k);
-        return `<section class="dsec talks${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="${k}" aria-expanded="${!f}">${CHV}${icon}<span>${esc(name)} · ${rows.length}</span></button>${moved && !i ? `<button type="button" class="btn ghost sm" data-byrecent>${esc(tr('proj.byRecent'))}</button>` : ''}</h3>${f ? '' : `${rows.slice(0, shown).map(rowOf).join('')}${moreBtn(rows)}`}</section>`;
-      }).join('');
-    if (SRV.project === PROJECT) {
-      const f = isFolded('server');
-      html += `<section class="dsec${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="server" aria-expanded="${!f}">${CHV}${ICON.plug(SRV.list.some(s => s.on))}<span>${esc(tr('proj.servers'))}${SRV.list.length ? ` · ${SRV.list.length}` : ''}</span></button><button type="button" class="add" data-addsrv aria-expanded="${PICK?.project === PROJECT}" aria-label="${esc(tr('proj.servers'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></h3>${f ? '' : `${pickPanel()}${SRV.list.map(serverRow).join('') || (PICK?.project === PROJECT ? '' : `<div class="dnote">${esc(tr('empty.serversTitle'))}</div>`)}`}</section>`;
-    }
-    html += idleHtml();
+    html = projectHtml(d);
   } else {
     const l = listOf(d, FILTER);
     n = FILTER === 'archive' ? ARCH.total : FILTER === 'debates' ? DEBATES.total : l.length;
@@ -265,7 +250,7 @@ function renderDash() {
         + moreBtn([...g.new, ...g.working, ...g.waiting]) + (g.stale.length ? `<section class="dsec stale${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-stale aria-expanded="${open}">${CHV}<span>${esc(tr('wait.stale'))} · ${g.stale.length}</span><small>${esc(tr('wait.staleNote', { n: TIMES().stale }))}</small></button></h3>${open ? g.stale.map(rowOf).join('') : ''}</section>` : '');
     } else html = l.slice(0, shown).map(rowOf).join('') + (['debates', 'archive'].includes(FILTER) ? n > l.length ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: n - l.length }))}</button>` : '' : moreBtn(l));
   }
-  const empty = PROJECT ? SRV.project === PROJECT ? [tr('empty.recentTitle'), tr('empty.recentDesc')] : ['…', ''] : FILTER === 'active' ? ACT === 'live' ? [tr('empty.liveTitle'), tr('empty.workingDesc')] : ACT === 'waiting' ? [tr('empty.restTitle'), tr('empty.restDesc')] : [tr('empty.activeTitle'), tr('empty.activeDesc')]
+  const empty = PROJECT ? ['', ''] : FILTER === 'active' ? ACT === 'live' ? [tr('empty.liveTitle'), tr('empty.workingDesc')] : ACT === 'waiting' ? [tr('empty.restTitle'), tr('empty.restDesc')] : [tr('empty.activeTitle'), tr('empty.activeDesc')]
     : FILTER.startsWith('tag-') ? [tr('empty.keptTitle'), tr('empty.keptDesc')]
     : FILTER === 'kept' ? [tr('empty.keptTitle'), tr('empty.keptDesc')]
     : FILTER === 'archive' ? [tr('empty.recentTitle'), tr('empty.recentDesc')]
@@ -283,12 +268,13 @@ function renderDash() {
   }
 }
 function pickFilter(f, p = null) {
+  if (p !== PROJECT) PTAB = 'chat';
   FILTER = p ? null : f; PROJECT = p; ACT = 'all'; picked = true; shown = PAGE;
   if (searchQ) { searchQ = ''; $('#dashQ').value = ''; }
   $('#dashBody').scrollTop = 0;
   if (inHq()) showDash(); else { if (!$('#hqView').hidden) showPane('emptyView'); renderDash(); }
   screen('list');
-  if (p) { loadServers(); loadIdle(); }
+  if (p) { loadServers(); loadIdle(); if (wide()) openCoach(p, false); }
   if (FILTER === 'debates') loadDebates();
   if (FILTER === 'archive') loadArchive();
   if (FILTER === 'trash') loadTrash();

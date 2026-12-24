@@ -9,7 +9,7 @@ let noteErr = '', noted = null; // noted: 대화 → 마지막으로 본 답. �
 const noteKey = x => `${x.reply?.ts ?? timeOf(x) ?? 0}|${x.asking || ''}|${x.source && ['blocked', 'waiting'].includes(x.state) ? x.state : ''}`;
 function noteNew(d) {
   const first = !noted; noted ??= new Map();
-  const all = new Map([...rooms(d), ...(d.sessions ?? [])].map(x => [x.id, x])), looking = document.visibilityState === 'visible' && document.hasFocus();
+  const all = new Map([...rooms(d), ...(d.sessions ?? []), ...coachList(d)].map(x => [x.id, x])), looking = document.visibilityState === 'visible' && document.hasFocus();
   for (const x of all.values()) {
     if (!isNew(x)) { if (webNotes.has(x.id)) closeNote(x.id); if (x.status === 'working') continue; } // 일하는 중에는 적지 않는다. 적으면 답이 끝났을 때 이미 본 것이 된다
     const k = noteKey(x), was = noted.get(x.id); noted.set(x.id, k);

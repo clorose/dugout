@@ -4,7 +4,7 @@ import { launch, gotoApp } from './_server.mjs';
 
 let app; test.beforeAll(async () => { app = await launch({ projects: ['alpha-web'] }); }); test.afterAll(async () => { await app.stop(); });
 const room = async (page, text = '비밀은 파랑') => {
-  const { id } = await (await page.request.post(`${app.url}/api/rooms`, { data: { mode: 'solo', cwd: app.proj('alpha-web'), seats: [{ cli: 'claude' }], text } })).json();
+  const { id } = await (await page.request.post(`${app.url}/api/rooms`, { data: { mode: 'solo', title: '색 이야기', cwd: app.proj('alpha-web'), seats: [{ cli: 'claude' }], text } })).json();
   await gotoApp(page, app); await page.evaluate(i => open(i), id); await expect(page.locator('#log')).toContainText('번째 답입니다'); await expect(page.locator('#stop')).toBeHidden(); return id;
 };
 const names = page => page.locator('#slash .sl code').allTextContents(), on = page => page.locator('#slash .sl[aria-selected="true"] code');
