@@ -345,6 +345,20 @@ test('1:1 작업: 다른 대화를 기다리거나 시키는 줄은 떼어서 �
   assert.doesNotMatch(says().at(-1), /이어 일하기/); assert.equal(left().length, 20); assert.ok(loadHistory(dir).some(e => e.event === 'relay-stopped'));
   postToInbox(dir, '계속해 #맡김'); await until(() => ais().length === 12 && idleNow(), '사용자 말'); assert.equal(left().length, 22); rmSync(box, { recursive: true, force: true });
 });
+test('1:1 작업: 작업 폴더가 없어지면 다시 만들어 이어 가고, 만들 수 없으면 폴더가 없다고 알린다. 앞 대화와의 연결은 지우지 않는다', async () => {
+  const W = await import('../lib/worktree.mjs'), { saveState } = await import('../lib/room.mjs'), { execFileSync } = await import('node:child_process'), src = join(tmp, 'folder-gone'); mkdirSync(src);
+  const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim(); git(src, 'init', '-q', '-b', 'main'); writeFileSync(join(src, 'a.txt'), 'a'); git(src, 'add', '-A'); git(src, 'commit', '-qm', 'i');
+  const { dir, start, ais, idleNow, mine } = room(), wt = W.makeWorktree(src, basename(dir)); saveState(dir, { ...loadState(dir), cwd: wt.path, worktree: wt }); const evs = k => loadHistory(dir).filter(e => e.event === k), talk = async (t, n) => { postToInbox(dir, t); await until(() => ais().length === n && idleNow(), t); };
+  start(); await talk('하나', 1); writeFileSync(join(wt.path, 'b.txt'), 'b'); git(wt.path, 'add', '-A'); git(wt.path, 'commit', '-qm', 'b'); rmSync(wt.path, { recursive: true });
+  await talk('둘', 2); assert.equal(readFileSync(join(wt.path, 'b.txt'), 'utf8'), 'b'); assert.equal(loadState(dir).worktree.branch, wt.branch); // 커밋한 것은 남는다
+  assert.match(evs('reopened')[0].text, /커밋한 것은 그대로/); const starts = mine().filter(c => c.start); assert.equal(starts.length, 2); assert.ok(starts[1].start.includes('S1')); assert.deepEqual([evs('retry').length, evs('session-reset').length], [0, 0]);
+  // 브랜치도 없으면 원래 폴더의 지금 커밋에서 새 브랜치로. /clear로 와도 만든다
+  rmSync(wt.path, { recursive: true }); git(src, 'worktree', 'prune'); git(src, 'branch', '-D', wt.branch); writeFileSync(join(src, 'c.txt'), 'c'); git(src, 'add', '-A'); git(src, 'commit', '-qm', 'c');
+  postToInbox(dir, '/clear'); await until(() => evs('cleared').length === 1 && !lockHolder(dir), '비움'); assert.ok(existsSync(join(wt.path, 'c.txt'))); // 켜 둔 AI가 없으면 프로세스는 끝나고, 다음 말에 다시 뜬다
+  const now = loadState(dir).worktree; assert.deepEqual([W.changes(now), W.commitsOf(now), evs('reopened').length], [[], 0, 2]); assert.equal(git(wt.path, 'branch', '--show-current'), now.branch);
+  start(); await talk('셋', 3); rmSync(wt.path, { recursive: true }); rmSync(src, { recursive: true });
+  postToInbox(dir, '넷'); await until(() => loadHistory(dir).at(-1).kind === 'end' && !lockHolder(dir), '실패'); assert.match(loadHistory(dir).at(-1).text, /작업 폴더가 없습니다/); assert.deepEqual([evs('retry').length, evs('session-reset').length, loadState(dir).members[0].sessionId], [0, 0, 'S1']);
+});
 test('1:1 작업: AI가 꺼져 있을 때의 /clear도 비우고, 다음 말은 앞 세션을 잇지 않는다', async () => {
   const { dir, start, ais, mine } = room({ idle: 0 }), run = () => new Promise(r => start().on('close', r));
   postToInbox(dir, '비밀은 파랑'); await run(); postToInbox(dir, '/clear'); await run(); assert.equal(mine().filter(c => c.start).length, 1);

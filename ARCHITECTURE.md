@@ -55,7 +55,7 @@
 - `lib/perm.mjs`: 1:1 작업의 권한(`read`·`plan`·`ask`·`edit`·`auto`·`full`). 참가자의 `perm`에 두고 어댑터의 `live`(켜 둔 AI)나 `turn`이 CLI의 값으로 바꾼다. 고를 수 있는 값은 어댑터의 `perms`이고, 고르지 않았으면 `edit`, 그것이 없는 CLI(OpenCode·GLM)는 `full`이다. 토론에는 넘기지 않는다(`write`가 없으면 어댑터는 `perm`을 무시하고 읽기 전용으로 부른다). 다른 AI로 바꾸면 기본값으로 돌아간다. `plan`(계획 먼저, Claude만)으로 바꿀 때 앞의 권한을 `permWas`에 두고, 계획을 승인하면 그것으로 돌아간다. 열린 세션은 기록(`permissionMode`, `turn_context`)에서 읽어 `usage.perm`으로 보여 주기만 한다
 - `lib/claude-live.mjs`, `lib/codex-live.mjs`, `lib/agy-live.mjs`, `lib/live-core.mjs`: 1:1 작업의 AI를 켜 둔 채 쓴다. 각각 `claude -p --input-format stream-json`, `codex app-server`, `agy acp`와 줄마다 JSON을 주고받고, 어댑터의 `live()`가 같은 것(`turn`·`set`·`answer`·`close`·`kill`)을 돌려준다. `live`가 없는 CLI(OpenCode·GLM)와 토론은 전처럼 차례마다 `turn`으로 부른다.
   - Claude가 사용자의 생각을 묻는 것(`AskUserQuestion`·`ExitPlanMode`)은 어떤 권한이든 사용자에게 넘긴다. Codex(말에 붙은 `questions`, 답은 `turn/steer`)와 Antigravity(`elicitation/create`)의 물음도 어댑터가 `AskUserQuestion`과 같은 모양으로 바꿔 같은 길로 보낸다. 기록의 `ask`에 `form`(`choice`·`plan`)과 `qs`가 붙고, 화면은 `ui/app/room.js`의 `choiceHtml`·`planHtml`이다. 고른 것은 `answer`의 `picks`로 남고, 묻는 동안 온 말은 그 답이 된다(`byWords`). 도구를 써도 되는지 묻는 것(`form` 없음)은 말로 답하지 않는다
-  - `debate.mjs`가 방마다 하나를 켜 두고(`liveFor`), 답하는 동안 0.5초마다 `control/`의 `model`·`perm`·`answer`를 읽어 신호로 보낸다(`syncLive`). AI가 거절하면 원래 값으로 돌리고 알린다. 다음 말을 기다리는 시간은 `DUGGLE_LIVE_IDLE`(웹·Discord가 띄우면 `lib/runner.mjs`가 30분, 터미널에서 직접 부르면 0)이다
+  - `debate.mjs`가 방마다 하나를 켜 두고(`liveFor`), 답하는 동안 0.5초마다 `control/`의 `model`·`perm`·`answer`를 읽어 신호로 보낸다(`syncLive`). AI가 거절하면 원래 값으로 돌리고 알린다. 작업 폴더가 없어졌으면 차례를 시작하기 전에 `reopenFolder`가 같은 자리에 다시 만든다(`lib/worktree.mjs`의 `reopenWorktree`). 다음 말을 기다리는 시간은 `DUGGLE_LIVE_IDLE`(웹·Discord가 띄우면 `lib/runner.mjs`가 30분, 터미널에서 직접 부르면 0)이다
   - 기다리는 동안에도 `room.lock`을 쥐고 있어서, 일하는 중인지는 `isBusy(dir)`로 본다(`lockHolder`만 보지 않는다). 방의 `state.json`을 밖에서 고치기 전에는 `releaseIdle(dir)`로 쉬는 프로세스를 끝낸다. 그러지 않으면 그 프로세스가 옛 상태로 덮어쓴다
   - 허락 요청은 기록(`event: 'ask'`)과 `state.asking`에 남는다. 답은 `answerAsk`(웹 `POST /api/rooms/<id>/answer`, Discord `!허락`·`!거절`)가 `control/`에 쓴다. 기다리는 동안은 시간 제한을 세지 않는다
   - Claude의 읽기만은 도구를 쓰기 직전 훅에서 허용 목록으로 거른다. 사용자의 Claude 설정에 허용 규칙이 있어도 막기 위해서다. Claude가 스스로 한 말(뒤에서 돌리던 명령이 끝났을 때)은 보낸 말의 되돌림(`isReplay`) 앞에 온 결과로 가려 따로 남긴다
@@ -127,6 +127,7 @@
 
 ## 공통 설계 규칙 및 데이터·환경 변수
 
+- **관리 책임**: duggle이 만든 것(작업 폴더, 브랜치, 대화 연결, 대기열)이 망가지면 duggle이 고친다. 사용자가 만든 것(원래 저장소, 직접 고른 폴더, 다른 앱의 워크트리와 대화)은 스스로 만들거나 되살리지 않고 무엇이 없는지만 알린다. 새 기능이 무엇을 대신해 줄지 정할 때 이 기준으로 가린다.
 - **성능·정확성 규칙**:
   - 목록·화면·서버 처리는 항목 수에 상한이 없다고 보고 만든다(화면은 손댈 것만, 나머지는 검색, 서버는 바뀐 것만 처리).
   - 세션 기록은 수백 MB일 수 있으므로 끝부분만 읽는다(`sessions.mjs`·`transcript.mjs` 512KB 청크, `usageOf` 증분 캐시).

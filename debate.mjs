@@ -28,7 +28,7 @@ import { homedir } from 'node:os';
 import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
-import { changes, commitsOf, gitDirOf } from './lib/worktree.mjs';
+import { changes, commitsOf, gitDirOf, reopenWorktree } from './lib/worktree.mjs';
 import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
 import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule, planRoles, STYLES, styleText } from './lib/roles.mjs';
 import { isStyle, pickedFiles, roomCommand, parseCommand, cmd } from './lib/engine.mjs';
@@ -589,6 +589,7 @@ async function speak(me, others, again = null) {
       const begun = live?.member === me ? live.s.sessionId : null, keep = () => { if (begun) { me.sessionId = begun; delete me.fork; save(); } };
       if (live?.member === me) await closeLive(); // 다시 부를 때는 새로 띄운다
       if (aborted || e.timeout) { keep(); throw e; }
+      if (!existsSync(state.cwd)) { keep(); throw noFolder(); } // 폴더가 없으면 AI 실행 파일이 없다는 오류(ENOENT)로 나온다. 다시 불러도 되지 않고, 앞 대화와의 연결은 멀쩡하다
       if (attempt < RETRY_WAIT.length) {
         add({ kind: 'system', event: 'retry', text: tt('sys.retry', { name: me.label, sec: RETRY_WAIT[attempt], msg: e.message.slice(0, 200) }), ...takeSteps() });
         await sleep(RETRY_WAIT[attempt] * 1000);
@@ -708,6 +709,15 @@ async function soloTurn() {
   if (!done) { retitle(me, title); relay(relays); }
   state.speaking = null; save();
   if (state.worktree) reportChanges();
+}
+// 작업 폴더가 없어졌으면 다시 만들고 이 방에서 이어 간다. 폴더는 duggle이 만든 것이라 사용자가 방을 새로 열게 하지 않는다. 만들 수 없으면 멈춘다
+const noFolder = () => new Error(tt('err.cwdMissing', { path: tilde(state.cwd) }));
+async function reopenFolder() {
+  if (existsSync(state.cwd)) return;
+  if (live) await closeLive(); // 없어진 폴더에서 켜져 있던 AI
+  const old = state.worktree, r = old && !old.done && reopenWorktree(old); if (!r) throw noFolder();
+  state.worktree = r.wt; save();
+  add({ kind: 'system', event: 'reopened', text: [tt(r.kept ? 'sys.reopenedKept' : 'sys.reopened', { path: tilde(state.cwd), branch: r.wt.branch }), old.from && existsSync(old.from) ? tt('sys.reopenedFrom', { path: tilde(old.from) }) : ''].filter(Boolean).join(' ') });
 }
 // /clear: AI가 앞 대화를 잊고 새 대화로 시작한다. 모든 AI가 이 길로 온다. 기록은 지우지 않고, 여기부터 새 대화라는 표시(cleared)를 남긴다 (lib/room.mjs의 sinceClear)
 //   켜 둔 AI가 스스로 비울 수 있으면(s.clear) 켜 둔 채 비운다: 뒤에서 도는 명령이 꺼지지 않는다. 아니면 끄고, 다음 말에 새로 켠다
@@ -835,8 +845,10 @@ try {
       break;
     }
     lastActive = Date.now();
-    if (solo && isClear(msgs[0])) { await clearTalk(); continue; } // /명령은 대기열이 하나씩 준다 (nextOut)
+    let lost = null; if (solo) try { await reopenFolder(); } catch (e) { lost = e; }
+    if (solo && isClear(msgs[0])) { await clearTalk(); if (lost) endRound('error', lost.message); continue; } // /명령은 대기열이 하나씩 준다 (nextOut)
     for (const t of msgs) add({ kind: 'user', text: t });
+    if (lost) { endRound('error', lost.message); continue; }
     if (solo) {
       state.status = 'running'; save();
       try { await soloTurn(); }

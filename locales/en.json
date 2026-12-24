@@ -1586,5 +1586,8 @@
   "watch.cancel": "Stop waiting",
   "relay.stay": "duggle keeps waiting until everything is in. You will be told again the next time that chat finishes.",
   "relay.mine": "The sender's work is merged into {into}. Before you start, bring it into this folder with `git merge {into}`.",
-  "relay.unmerged": "[duggle] Not sent to \"{title}\" yet. The changes in this chat are not merged, so the other side cannot see them. If you are done checking, end your reply with `[[merge: commit title]]` together with the `[[tell: …]]` you were sending. Being asked to hand over is permission to merge. If the user said not to merge, write only the `[[tell: …]]` again.\nWhat you were sending: {text}"
+  "relay.unmerged": "[duggle] Not sent to \"{title}\" yet. The changes in this chat are not merged, so the other side cannot see them. If you are done checking, end your reply with `[[merge: commit title]]` together with the `[[tell: …]]` you were sending. Being asked to hand over is permission to merge. If the user said not to merge, write only the `[[tell: …]]` again.\nWhat you were sending: {text}",
+  "sys.reopened": "The work folder was gone, so a new one was made: {path} (branch {branch}). It starts from the current commit of the original folder. Changes made in the old folder are not there.",
+  "sys.reopenedKept": "The work folder was gone, so it was made again: {path} (branch {branch}). Committed work is still there, uncommitted changes are not.",
+  "sys.reopenedFrom": "The folder used before this chat was moved is still there: {path}"
 }
