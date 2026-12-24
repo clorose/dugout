@@ -46,6 +46,7 @@ async function turn(e) {
     if (tool2) return say('답 ' + got.map(m => m.message.content[0].text).join('+'));
     if (!p.includes('#멈춤')) done('assistant', [{ type: 'text', text: '답 ' }]);
   }
+  if (p.includes('#이름')) return say('바꿨습니다.\\n\\n[[title: 하소연 방]]');
   if (p.includes('#늦게')) { // 답을 쓰는 중에 온 말은 그 답을 마친 뒤에 읽고 이어서 답한다 (2026-12-23에 실제 claude로 확인)
     busy = []; out({ type: 'assistant', message: { model: 'claude-fake-1', content: [{ type: 'text', text: '첫 답' }] } }); await new Promise(r => setTimeout(r, 1200)); say('첫 답');
     const got = busy; busy = null; if (!got.length) return; if (p.includes('#꺼짐')) process.exit(3);
@@ -324,6 +325,15 @@ test('1:1 작업: /clear 뒤의 말에는 앞 대화가 없다. 켜 둔 AI는 �
   postToInbox(dir, '새 말'); await until(() => ais().length === 2 && idleNow(), '새 답');
   assert.match(said().at(-1), /새 말/); assert.doesNotMatch(said().at(-1), /파랑/); assert.match(said().at(-1), /지금까지의 대화/);
   assert.equal(new Set(mine().map(c => c.pid)).size, 1); assert.equal(loadState(dir).members[0].sessionId, 'S2');
+});
+test('1:1 작업: AI는 지금 제목을 알고, 바꾸자고 하면 바꾼다. 사용자가 바꾸면 다음 말에 한 번만 알린다', async () => {
+  const { loadTitles, setTitle } = await import('../lib/titles.mjs'), { dir, start, ais, idleNow, mine } = room(), id = basename(dir), said = () => mine().filter(c => c.say).at(-1).say;
+  const talk = async (t, n) => { postToInbox(dir, t); await until(() => ais().length === n && idleNow(), t); };
+  postToInbox(dir, '하나'); start(); await until(() => ais().length === 1 && idleNow(), '첫 답'); assert.match(said(), /지금 "시험"입니다/); assert.match(said(), /\[\[title: 새 제목\]\]/);
+  await talk('둘', 2); assert.doesNotMatch(said(), /대화 제목/); // 그대로면 다시 알리지 않는다
+  setTitle(id, '오은영 선생님 상담방'); await talk('셋', 3); assert.match(said(), /지금 "오은영 선생님 상담방"입니다/); assert.match(said(), /\[\[title: 새 제목/); // 바꾸는 법도 같이 알린다. 새 제목만 알리면 못 바꾼다고 답했다
+  await talk('#이름', 4); await until(() => loadTitles()[id]?.title === '하소연 방', '제목'); assert.equal(ais().at(-1), '바꿨습니다.'); assert.ok(loadHistory(dir).some(e => e.event === 'titled' && e.text.includes('하소연 방')));
+  assert.equal(loadState(dir).title, '시험'); await talk('다섯', 5); assert.doesNotMatch(said(), /\[대화 제목\]/); // 스스로 바꾼 것은 이미 안다
 });
 test('1:1 작업: AI가 꺼져 있을 때의 /clear도 비우고, 다음 말은 앞 세션을 잇지 않는다', async () => {
   const { dir, start, ais, mine } = room({ idle: 0 }), run = () => new Promise(r => start().on('close', r));

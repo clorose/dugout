@@ -9,7 +9,8 @@ import { spawnSync } from 'node:child_process';
 
 const tmp = mkdtempSync(join(tmpdir(), 'duggle-merge-')), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
-const { takeMerge, askedTitle, writeTitle, titleOf, mergeView } = await import('../lib/merge.mjs');
+const { takeMarks } = await import('../lib/marks.mjs');
+const { askedTitle, writeTitle, titleOf, mergeView } = await import('../lib/merge.mjs');
 const W = await import('../lib/worktree.mjs'), E = await import('../lib/engine.mjs'), R = await import('../lib/room.mjs');
 const { roomInfo, canMerge } = await import('../lib/dashboard.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -21,11 +22,12 @@ const read = (d, f) => existsSync(join(d, f)) ? readFileSync(join(d, f), 'utf8')
 const files = l => l.map(x => x.file).sort();
 let n = 0; const wtOf = (src, opt) => W.makeWorktree(src, `m-${++n}`, opt);
 
-test('합치자는 줄: 마지막 줄에 따로 적은 것만 떼고, 본문 속에 적은 것은 그대로 둔다', () => {
-  assert.deepEqual(takeMerge('다 했습니다.\n\n[[merge: ✨ Feat: 정렬 추가]]'), { text: '다 했습니다.', title: '✨ Feat: 정렬 추가' });
-  assert.deepEqual(takeMerge('[[MERGE:   fix: x  ]]  \n'), { text: '', title: 'fix: x' });
-  assert.deepEqual(takeMerge('끝.\n[[merge: ]]'), { text: '끝.' }); // 제목이 없으면 묻지 않는다
-  for (const t of ['그냥 답', '형식은 [[merge: 제목]] 입니다.', '[[merge: 제목]]\n그리고 더 할 일이 있습니다.']) assert.deepEqual(takeMerge(t), { text: t });
+test('답 끝에 적은 줄: 맨 끝에 따로 적은 것만 떼고, 본문 속에 적은 것은 그대로 둔다', () => {
+  assert.deepEqual(takeMarks('다 했습니다.\n\n[[merge: ✨ Feat: 정렬 추가]]'), { text: '다 했습니다.', merge: '✨ Feat: 정렬 추가' });
+  assert.deepEqual(takeMarks('바꿨어.\n[[title: 하소연]]'), { text: '바꿨어.', title: '하소연' });
+  assert.deepEqual(takeMarks('둘 다.\n[[title: 하소연]]\n[[MERGE:   fix: x  ]]  \n'), { text: '둘 다.', title: '하소연', merge: 'fix: x' });
+  assert.deepEqual(takeMarks('끝.\n[[merge: ]]'), { text: '끝.' }); // 제목이 없으면 묻지 않는다
+  for (const t of ['그냥 답', '형식은 [[merge: 제목]] 입니다.', '[[title: 제목]]\n그리고 더 할 일이 있습니다.']) assert.deepEqual(takeMarks(t), { text: t });
 });
 
 test('AI가 적은 제목은 합치거나 되돌리거나 비우기 전까지만 쓴다', () => {

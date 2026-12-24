@@ -1563,5 +1563,6 @@
   "act.undoing": "Undoing…",
   "act.noTake": "Leave files out",
   "undo.confirm": "The {n} files the AI changed in this chat go back to how they were. The chat and the original folder ({repo}) stay as they are. This cannot be undone.",
-  "undo.confirmTake": "The {n} files changed in the debate are deleted instead of moved to the original folder. The chat and the original folder stay as they are. This cannot be undone."
+  "undo.confirmTake": "The {n} files changed in the debate are deleted instead of moved to the original folder. The chat and the original folder stay as they are. This cannot be undone.",
+  "sys.titled": "Changed the title to \"{title}\"."
 }
