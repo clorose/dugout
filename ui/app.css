@@ -602,7 +602,7 @@
   .dsearch input::-webkit-search-cancel-button { display:none; }
   .dsearch:focus-within kbd { display:none; }
   #dashBody { flex:1; overflow:auto; padding:8px 8px 32px; }
-  .dsec + .dsec { margin:14px -8px 0; padding:12px 8px 0; border-top:1px solid var(--line-2); } /* 선은 목록 칸 끝에서 끝까지 */
+  .dsec + .dsec { margin:14px -8px 0; padding:12px 8px 0; border-top:1px solid var(--line-2); } /* 선은 묶음 사이에만, 목록 칸 끝에서 끝까지. 줄 사이에는 긋지 않는다 */
   .dsec > h3 { display:flex; align-items:center; gap:8px; margin:6px 8px 4px; font:600 12px/1.4 var(--sans); color:var(--muted); }
   .dsec > h3 .dot { width:7px; height:7px; border-radius:50%; }
   .dsec > h3 .sectog { flex:1; min-width:0; display:flex; align-items:center; gap:7px; padding:4px 6px; margin:-4px -6px; border-radius:6px; font:inherit; color:inherit; text-align:left; }
@@ -665,9 +665,6 @@
   .dr .aerr { flex-basis:100%; font-size:12.5px; color:var(--red); white-space:pre-line; }
   .dr .aerr:empty { display:none; }
   .dmore { margin:10px 8px 0; }
-  /* 프로젝트 화면: 대화 줄 사이에는 얇은 선, 대화와 서버 사이에는 끝까지 닿는 선 */
-  .dsec.talks .dr + .dr { margin-top:9px; }
-  .dsec.talks .dr + .dr::before { content:''; position:absolute; left:8px; right:8px; top:-6px; border-top:1px solid var(--line); }
   /* 서버 줄: 대화와 헷갈리지 않게 한 줄로 얇게, 켜기/끄기를 바로 붙인다 */
   .dr.srv { padding:5px 6px 5px 48px; } .rk { display:inline-flex; gap:4px; width:34px; flex:none; } .dr.srv > .rk { position:absolute; left:7px; top:50%; margin-top:-7.5px; } .rk .ki { width:15px; height:15px; }
   .dr.srv .sl { display:flex; align-items:center; gap:8px; min-width:0; min-height:28px; font-size:12px; color:var(--muted); }
@@ -679,7 +676,7 @@
   .dr.srv .tm { white-space:nowrap; font-variant-numeric:tabular-nums; }
   .dsec > h3 .add { margin:-4px 0 -4px auto; width:26px; height:26px; border-radius:6px; display:grid; place-items:center; color:var(--tx-2); }
   .dsec.idle > h3 .wi { width:14px; height:14px; } .dsec.idle ul { list-style:none; margin:2px 8px 4px; padding:0; }
-  .dsec.idle li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 12px; padding:9px 0 9px 21px; font-size:12px; line-height:1.5; color:var(--muted); } .dsec.idle li + li { border-top:1px solid var(--line); }
+  .dsec.idle li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 12px; padding:9px 0 9px 21px; font-size:12px; line-height:1.5; color:var(--muted); }
   .dsec.idle li > div { grid-column:1; } .dsec.idle li > .btn { grid-column:2; grid-row:1 / span 3; } .dsec.idle .wb { font-size:13px; font-weight:500; color:var(--text); overflow-wrap:anywhere; } .dsec.idle .wp { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .dsec.idle .ws { display:flex; flex-wrap:wrap; gap:0 12px; } .dsec.idle .ws b { font-weight:600; color:var(--amber); }
   .dsec > h3 .add:hover, .dsec > h3 .add[aria-expanded="true"] { background:var(--soft); color:var(--text); }
