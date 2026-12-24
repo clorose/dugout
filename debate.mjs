@@ -395,7 +395,7 @@ const where = me => {
 // ---------- 켜 둔 AI (1:1 작업) ----------
 // 어댑터가 live를 주면 차례마다 새로 띄우지 않고 켜 둔 채 말을 넣는다. 다음 말을 기다리는 동안에도 LIVE_IDLE까지 켜 두고,
 // 뒤에서 도는 것(명령, 하위 에이전트)이 있으면 끝날 때까지 켜 둔다. 모델·노력 수준·권한은 켜 둔 AI에 신호로 바꾼다 (답하는 중이어도 바로). AI가 허락을 물으면 방 기록에 남기고 사용자의 답을 기다린다
-const LIVE_IDLE = Number(process.env.DUGGLE_LIVE_IDLE) || 0; // 웹·Discord가 띄우면 10분 (lib/runner.mjs). 터미널에서 바로 부르면 답하고 끝난다
+const LIVE_IDLE = Number(process.env.DUGGLE_LIVE_IDLE) || 0; // 웹·Discord가 띄우면 30분 (lib/runner.mjs). 터미널에서 바로 부르면 답하고 끝난다
 // 토론은 한 차례가 길어지면 끊는다. 1:1 작업은 몇 시간짜리 일도 시키므로 끊지 않는다 (멈추는 것은 사용자가). 직접 다른 시간을 준 방은 그대로 따른다
 const LIMIT = (solo && state.timeout === 600 ? 86_400 : state.timeout) * 1000;
 let live = null; // { s: 켜 둔 AI, member, model, perm: 그 AI에 적용된 것, setting: 바꾸는 중인가 }
