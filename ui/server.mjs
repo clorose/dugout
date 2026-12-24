@@ -46,6 +46,7 @@ import { hasPty, startPtySession } from '../lib/pty.mjs';
 import { watchPeer } from '../lib/peer-server.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
+import { compactIdle } from '../lib/idle-compact.mjs';
 import { setTag, setTagName, setTimes, timesOf, loadTags, setOrder } from '../lib/tags.mjs';
 import { setTitle, linkTitle, loadTitles } from '../lib/titles.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
@@ -90,6 +91,8 @@ async function contextOf(file, url) {
 }
 // 때가 된 세션에 기다리던 말을 보낸다 (lib/queue.mjs)
 setInterval(() => deliver().catch(() => {}), 2000);
+// 쉬는 대화 압축: 캐시가 사라지기 전에 큰 대화를 줄여 둔다 (lib/idle-compact.mjs)
+setInterval(compactIdle, 30_000);
 // 지켜보기: 지켜보던 대화가 일을 마치면 지켜보는 대화에 알린다. 열린 세션과 채널 모두 (lib/watch.mjs)
 let watching = false;
 setInterval(async () => { if (watching) return; watching = true; try { if (hasWatches()) await checkWatches([...await collectSessions(), ...watchedRooms()], { detail: async id => roomAnswer(id) ?? sessionDetail(id), say: async (id, t) => tellRoom(id, t) || say(id, t, { keep: true }) }); } catch {} finally { watching = false; } }, 3000);

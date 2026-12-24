@@ -57,6 +57,7 @@ function turnsHtml(items, who) {
   const out = [];
   for (let i = 0; i < items.length; i++) {
     if (items[i].role === 'hook') { const k = `h${items[i].at}`; out.push(hookHtml(items[i].text, k, openPatch.has(k))); continue; }
+    if (items[i].role === 'compact') { out.push(packHtml(items[i])); continue; }
     if (items[i].role !== 'think') { out.push(turnHtml(items[i], items.slice(0, i).findLast(x => !['think', 'hook'].includes(x.role)), who)); continue; } // 생각을 건너뛰고 앞 말과 이어 붙인다
     const run = [items[i]]; while (items[i + 1]?.role === 'think') run.push(items[++i]);
     out.push(thinkHtml(run));

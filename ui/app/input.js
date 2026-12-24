@@ -41,6 +41,7 @@ drawSendDown();
 // 목록을 나누는 시간. 서버(tags.json)에 두어 앱과 브라우저가 같은 값을 쓴다. 목록에 없는 값이 저장돼 있으면 그것도 보여 준다
 const TIME_PICKS = { read: ['minute', [0, 5, 15, 30, 60]], stale: ['hour', [0, 3, 6, 12, 24, 72]], auto: ['day', [0, 1, 2, 7, 14, 30]] };
 function drawTimes() {
+  for (const b of document.querySelectorAll('#packSeg [data-pack]')) b.setAttribute('aria-pressed', String(Number(b.dataset.pack) === TIMES().compact));
   for (const b of document.querySelectorAll('#clockSeg [data-clock]')) b.setAttribute('aria-pressed', String(Number(b.dataset.clock) === clockOf()));
   for (const s of document.querySelectorAll('[data-time]')) {
     const [unit, picks] = TIME_PICKS[s.dataset.time], v = TIMES()[s.dataset.time]; s.disabled = v == null; if (v == null) continue;
@@ -53,6 +54,7 @@ async function saveTime(k, v) {
   if (r.error) $('#timeErr').textContent = r.error; else { DASHDATA.times = r; refresh().catch(() => {}); }
   drawTimes();
 }
+$('#packSeg').onclick = e => { const b = e.target.closest('[data-pack]'); if (b) saveTime('compact', Number(b.dataset.pack)); };
 $('#setPane-look').addEventListener('change', e => { const s = e.target.closest('[data-time]'); if (s) saveTime(s.dataset.time, Number(s.value)); });
 $('#clockSeg').onclick = async e => {
   const b = e.target.closest('[data-clock]'); if (!b) return; await saveTime('clock', Number(b.dataset.clock));

@@ -1535,5 +1535,14 @@
   "tok.sumShow": "累計を見る",
   "slash.hint.compact": "[残す内容]",
   "slash.hint.review": "[レビュー対象]",
-  "slash.hint.goal": "<目標>"
+  "slash.hint.goal": "<目標>",
+  "chat.packDone": "圧縮完了",
+  "chat.packAuto": "自動圧縮完了",
+  "chat.packWas": "(圧縮前 {from})",
+  "sys.packDone": "圧縮完了",
+  "sys.packAuto": "自動圧縮完了",
+  "chat.packedIdle": "54分間動きがなかったため、duggleが圧縮しました。設定の表示タブでオフにできます。",
+  "room.compacting": "休止中の会話を圧縮しています",
+  "set.pack": "休止中の会話を圧縮",
+  "set.packDesc": "Claudeの1:1チャンネルが20万トークンを超え、54分間動きがないと圧縮します。次に話しかけるときのトークンが減り、以前の会話はAIには要約だけが残ります。"
 }

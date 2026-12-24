@@ -46,3 +46,18 @@ test('폰: 목록과 토큰이 화면을 넘치지 않는다', async ({ page }) 
   const m = await page.locator('#slash').boundingBox(); expect(m.x).toBeGreaterThanOrEqual(0); expect(m.x + m.width).toBeLessThanOrEqual(390); await page.screenshot({ path: test.info().outputPath('phone.png') });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('압축한 자리는 가운데 한 줄로 나온다: 직접 한 것과 저절로 한 것을 다르게 적고, 폰에서도 넘치지 않는다', async ({ page }) => {
+  const t = Date.now() - 600_000, ai = (k, text) => ({ kind: 'ai', id: 'claude', label: 'Claude', turn: k, ts: t + k * 1000, text });
+  app.seedRoom('room-pack', { title: '압축한 대화', cwd: app.proj('alpha-web'), seen: Date.now(), history: [{ kind: 'user', ts: t, text: '하나' }, ai(1, '첫 답'), { kind: 'system', event: 'compacted', ts: t + 2000, from: 333000, to: 20000, asked: true, text: '압축 완료 333k → 20k' }, ai(3, '둘째 답'), { kind: 'system', event: 'compacted', ts: t + 4000, from: 307000, to: 53000, auto: true, idle: true, text: '자동 압축 완료 307k → 53k' }] });
+  await gotoApp(page, app); await page.evaluate(() => open('room-pack')); const l = page.locator('#log .sys.pack');
+  await expect(l).toHaveText(['압축 완료 33.3만 → 2만', '자동 압축 완료 30.7만 → 5.3만']); await expect(l.nth(1)).toHaveAttribute('title', /54분/); await expect(page.locator('#tokNow')).toHaveText('현재 5.3만');
+  await page.screenshot({ path: test.info().outputPath('pack.png') });
+  await page.setViewportSize({ width: 390, height: 844 }); await expect(l.first()).toBeVisible(); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390); await page.screenshot({ path: test.info().outputPath('pack-phone.png') });
+});
+
+test('쉬는 대화 압축은 켜져 있고, 설정에서 끄면 다시 열어도 꺼져 있다', async ({ page }) => {
+  await gotoApp(page, app); const go = async () => { await page.locator('#setBtn').click(); await page.locator('#setTab-look').click(); }, on = n => page.locator(`#packSeg [data-pack="${n}"]`);
+  await go(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true'); await page.locator('#packSeg').scrollIntoViewIfNeeded(); await page.screenshot({ path: test.info().outputPath('set.png') });
+  await on(0).click(); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await page.reload(); await go(); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await on(1).click(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true');
+});

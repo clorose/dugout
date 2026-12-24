@@ -32,7 +32,7 @@ import { changes, commitsOf, gitDirOf } from './lib/worktree.mjs';
 import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
 import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule, planRoles, STYLES, styleText } from './lib/roles.mjs';
 import { isStyle, pickedFiles, roomCommand, parseCommand, cmd } from './lib/engine.mjs';
-import { proposalLabel, sinceClear } from './lib/room.mjs';
+import { proposalLabel, sinceClear, packedEvent } from './lib/room.mjs';
 import {
   ROOT, newRoomId, isRoom, markOwn, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
   applyControl, drainInbox, nextInbox, listInbox, takeInbox, backInbox, whenOf, hasInbox, isHeld, postToInbox, acquireLock, releaseLock, cliOf, makeMember, relabel, takeTask, docTarget,
@@ -388,9 +388,24 @@ async function liveFor(me) {
   if (live?.member === me && live.s.alive) return live.s;
   await closeLive();
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
-  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onStep: watched });
+  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onStep: watched, onCompact: packed });
   live = { s, member: me, model: me.model ?? null, perm };
   return s;
+}
+// 대화를 압축했다. 압축하려고 연 차례면 차례가 끝난 뒤 쓴 토큰과 함께 적고(asked = 사용자가 시켰다), 일하다가 Claude가 스스로 한 것이면 바로 적는다
+let packing = null;
+function packed(x) { if (packing) packing.done = x; else { add(packedEvent({ ...x, auto: true })); save(); } }
+async function packTurn(run, more = {}) {
+  const mine = packing = { done: null };
+  try { const res = await run(); await live?.s.packed; if (mine.done) add({ ...packedEvent({ ...mine.done, auto: more.idle }), ...more, ...(res.usage?.input && { usage: res.usage }) }); return { res, done: !!mine.done }; }
+  finally { packing = null; }
+}
+// 쉬는 대화 압축 (lib/idle-compact.mjs). 못 줄여도 대화는 그대로라서 알리지 않고, 같은 답에 두 번 하지 않는다. 끝나면 AI를 바로 끈다
+async function idleCompact({ at }) {
+  const me = members[0]; if (state.idleTried === at) return;
+  Object.assign(state, { idleTried: at, compacting: true, status: 'running', speaking: me.id }); save();
+  try { const s = await liveFor(me); if (s) await packTurn(async () => { const r = await s.turn('/compact', 300_000); if (r.sessionId) me.sessionId = r.sessionId; return r; }, { idle: true }); } catch {}
+  Object.assign(state, { compacting: false, speaking: null }); lastActive = 0; save();
 }
 async function closeLive() { const l = live; await settleSent(); live = null; await l?.s.close(); }
 // 참가자의 모델·권한이 켜 둔 AI와 다르면 신호를 보낸다. AI가 받아 주지 않으면 바꾸기 전 값으로 되돌리고 알린다
@@ -658,9 +673,9 @@ function control(onLeave, only) {
 async function soloTurn() {
   const me = members[0];
   state.turn++; const t0 = Date.now(), cmd = slashOf(me);
-  const res = await speak(me, []);
+  const { res, done } = /^\/compact(\s|$)/.test(cmd ?? '') ? await packTurn(() => speak(me, []), { asked: true }) : { res: await speak(me, []) };
   me.sessionId = res.sessionId;
-  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text: res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')), took: Math.round((Date.now() - t0) / 1000), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
+  if (done) takeSteps(); else add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text: res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')), took: Math.round((Date.now() - t0) / 1000), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
   state.speaking = null; save();
   if (state.worktree) reportChanges();
 }
@@ -770,7 +785,7 @@ function endRound(status, extra = '', take = null) {
   if (status === 'consensus' || status === 'max-rounds') offerFiles(take);
 }
 
-state.pid = process.pid; state.tasks = []; state.feed = true; // feed = 번호와 지금 보내기를 아는 프로세스. duggle을 올리기 전에 켜진 것은 몰라서 화면이 그 버튼을 감춘다
+state.pid = process.pid; state.tasks = []; state.compacting = false; state.feed = true; // feed = 번호와 지금 보내기를 아는 프로세스. duggle을 올리기 전에 켜진 것은 몰라서 화면이 그 버튼을 감춘다
 try {
   rounds: while (!aborted) {
     control();
@@ -783,6 +798,7 @@ try {
     if (!msgs.length) {
       // 사용자 메시지를 다 처리했으면 쌓인 작업 (결론 정리)
       const task = takeTask(dir);
+      if (task?.op === 'compact' && solo) { await idleCompact(task); continue; }
       if (task?.op === 'doc' && !solo) { await writeDoc(task); continue; }
       // 켜 둔 AI가 있으면 다음 말을 기다린다
       if (live?.s.alive && (live.s.tasks?.length || Date.now() - lastActive < LIVE_IDLE)) { if (live.s.tasks?.length) lastActive = Date.now(); if (state.status !== 'idle') { state.status = 'idle'; save(); } await sleep(500); continue; }

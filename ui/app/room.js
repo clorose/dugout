@@ -141,6 +141,8 @@ $('#log').addEventListener('click', async e => {
   box.querySelectorAll('button').forEach(x => { x.disabled = false; });
   box.querySelector('.err')?.remove(); box.insertAdjacentHTML('beforeend', `<div class="err" role="alert">${esc(r.error)}</div>`);
 });
+// 대화를 압축한 자리: 가운데 한 줄. 앞뒤로 대화에 든 양을 적는다
+const packHtml = e => sys([tr(e.auto ? 'chat.packAuto' : 'chat.packDone'), e.from && e.to ? `${tok(e.from)} → ${tok(e.to)}` : e.from ? tr('chat.packWas', { from: tok(e.from) }) : ''].filter(Boolean).join(' '), 'pack', e.idle ? tr('chat.packedIdle') : '');
 // → 덩어리의 html 목록 (patchParts)
 function renderRoom(view) {
   const { state, history } = view;
@@ -176,6 +178,8 @@ function renderRoom(view) {
     } else if (e.event === 'changes') { // Discord에서 부르는 알림. 웹에서는 답이 온 것과 목록의 머지 표시로 안다
     } else if (e.event === 'did') { // 일하는 중에 새 말을 읽기 전까지 한 일과 말
       html.push(msg({ id:e.id, label:e.label, ts:e.ts, before:stepsFold(e), cont }));
+    } else if (e.event === 'compacted') {
+      html.push(packHtml(e));
     } else if (e.event === 'cleared') {
       html.push(clearedHtml(e, PAST.has(current)));
     } else if (e.event === 'hook') {
@@ -220,7 +224,8 @@ function applyTitle({ state, history, kind, named }) {
 const drawRoomQueue = v => drawQueue($('#roomQ'), v.running || v.held ? v.queue : [], [], v.when, v.running ? (v.state.sent ?? []).map(x => x.text) : [], v.push, v.held);
 // Claude·Codex는 대화 기록에서 읽은 값만 쓴다. 답에 붙은 usage는 그 차례에 부른 것을 다 더한 값이라 훨씬 크다
 function roomRing({ state, history, ring }) {
-  const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), last = ring || ['claude', 'codex'].includes(cli) ? null : history.slice(cutOf(history) + 1).findLast(e => e.usage?.input)?.usage, u = ring ?? last;
+  const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), last = ring || ['claude', 'codex'].includes(cli) ? null : history.slice(cutOf(history) + 1).findLast(e => e.usage?.input)?.usage;
+  const pk = m && !ring && !last && history.slice(cutOf(history) + 1).findLast(e => e.event === 'compacted'), u = ring ?? last ?? (pk?.to ? { input: pk.to, model: history.findLast(e => e.usage?.model)?.usage.model } : null); // 압축한 뒤 아직 답이 없으면 기록 파일로는 모른다
   const fresh = !history.slice(cutOf(history) + 1).some(e => e.kind === 'ai'); // 답을 받았는데 기록을 못 찾으면 0이 아니라 모르는 것이다
   $('#tokNow').textContent = m ? tr('tok.now', { n: u?.input ? tok(u.input) : fresh ? '0' : '—' }) : ''; $('#tokNow').title = tr('tok.nowTitle');
   renderCtxRing($('#roomCtx'), u?.input || 0, u?.model, u?.window, u?.cap, cli);
@@ -270,7 +275,7 @@ function applyView(view) {
   $('#typing').textContent = !running ? ''
     : state.asking?.length ? tr(state.asking[0].kind ? 'room.waitingYou' : 'room.askingYou', { name: labelOf(state.asking[0].who) })
     : state.task && state.speaking ? tr('room.writingDocBy', { name: labelOf(state.speaking) })
-    : state.speaking ? tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
+    : state.compacting ? tr('room.compacting') : state.speaking ? tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
   $('#stop').hidden = !running;
   input.disabled = false;
   syncSend();

@@ -25,7 +25,7 @@ test('색 점은 일곱 개고 회색이 보관이며 2일 뒤에 저절로 보�
   // [L1·EP] README: 색 점 일곱 개(빨강·주황·노랑·초록·파랑·보라 + 회색), 회색은 보관, 입력 대기로 2일
   assert.deepEqual(COLORS, ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'gray']);
   assert.equal(ARCHIVE, 'gray');
-  assert.deepEqual(TIMES, { read: 30, stale: 24, auto: 2, clock: 0 });
+  assert.deepEqual(TIMES, { read: 30, stale: 24, auto: 2, clock: 0, compact: 1 });
   assert.equal(TAG_NAME_MAX, 20);
 });
 
@@ -292,7 +292,7 @@ test('목록을 나누는 시간을 바꾸면 자동 보관도 그 날짜를 따
   assert.deepEqual(timesOf(none()), TIMES);
   assert.equal(waiting('a', 5 * DAY, { ...none(), times: { auto: 7 } }), null); assert.equal(waiting('a', 8 * DAY, { ...none(), times: { auto: 7 } }), 'auto');
   assert.equal(waiting('a', 900 * DAY, { ...none(), times: { auto: 0 } }), null);
-  assert.deepEqual(setTimes({ auto: 7 }), { read: 30, stale: 24, auto: 7, clock: 0 }); assert.deepEqual(setTimes({ read: 0 }), { read: 0, stale: 24, auto: 7, clock: 0 }); assert.deepEqual(timesOf(), { read: 0, stale: 24, auto: 7, clock: 0 });
+  assert.deepEqual(setTimes({ auto: 7 }), { read: 30, stale: 24, auto: 7, clock: 0, compact: 1 }); assert.deepEqual(setTimes({ read: 0 }), { read: 0, stale: 24, auto: 7, clock: 0, compact: 1 }); assert.deepEqual(timesOf(), { read: 0, stale: 24, auto: 7, clock: 0, compact: 1 });
   for (const bad of [null, {}, { x: 1 }, { auto: -1 }, { auto: 1.5 }, { auto: '3' }, { stale: 1e9 }, { clock: 13 }]) assert.throws(() => setTimes(bad));
   assert.equal(setTimes({ clock: 24 }).clock, 24);
 });

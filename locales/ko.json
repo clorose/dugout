@@ -1535,5 +1535,14 @@
   "tok.sumShow": "누적 보기",
   "slash.hint.compact": "[남길 내용]",
   "slash.hint.review": "[검토할 것]",
-  "slash.hint.goal": "<목표>"
+  "slash.hint.goal": "<목표>",
+  "chat.packDone": "압축 완료",
+  "chat.packAuto": "자동 압축 완료",
+  "chat.packWas": "(압축 전 {from})",
+  "sys.packDone": "압축 완료",
+  "sys.packAuto": "자동 압축 완료",
+  "chat.packedIdle": "54분 동안 쉬어서 duggle이 압축했습니다. 설정의 화면에서 끌 수 있습니다.",
+  "room.compacting": "쉬는 동안 대화를 압축하는 중",
+  "set.pack": "쉬는 대화 압축",
+  "set.packDesc": "Claude 1:1 채널이 20만 토큰을 넘고 54분 동안 쉬면 압축합니다. 다시 말을 걸 때 토큰을 덜 쓰고, 앞 대화는 AI에게 요약으로만 남습니다."
 }

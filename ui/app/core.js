@@ -285,4 +285,4 @@ function hookHtml(why, k, open) {
   const t = String(why ?? ''), lines = t.split('\n'), head = lines.slice(0, 8).join('\n').slice(0, 600), rest = t.slice(head.length);
   return `<div class="hookln">${HOOK_SVG}<div><p><b>Stop hook feedback:</b> ${esc(head)}</p>${rest ? `<details data-patch="${esc(k)}"${open ? ' open' : ''}><summary>${esc(tr('common.showMore'))}</summary><p>${esc(rest.replace(/^\n/, ''))}</p></details>` : ''}</div></div>`;
 }
-const sys = (text, cls = '') => `<div class="sys ${cls}"><span>${esc(text)}</span></div>`;
+const sys = (text, cls = '', title = '') => `<div class="sys ${cls}"${title ? ` title="${esc(title)}"` : ''}><span>${esc(text)}</span></div>`;

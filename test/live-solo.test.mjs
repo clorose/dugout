@@ -12,7 +12,7 @@ for (const d of [bin, root]) mkdirSync(d, { recursive: true });
 process.env.DUGGLE_ROOT = root; process.env.LOG = join(tmp, 'calls.jsonl'); process.env.DUGGLE_LANG = 'ko';
 const runners = [];
 test.after(() => { for (const p of runners) p.kill('SIGTERM'); });
-test.after(() => rmSync(tmp, { recursive: true, force: true }));
+test.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 // 말에 든 낱말대로 움직인다: 도구:<이름> = 훅을 거쳐 쓰고, 막히지 않으면 허락도 묻는다. #멈춤 = 끊을 때까지 답하지 않는다. #먼저 = 답하기 전에, #스스로 = 답한 뒤 혼자 한 번 더 말한다. #죽음 = 꺼진다. #얌전 = 끄라고 하면 빈 답으로 끝낸다 (Antigravity가 그런다). #일 = 말하고 명령을 실행한 뒤 답한다 (그 뒤 #멈춤이면 거기서 멈춘다)
 writeFileSync(join(bin, 'claude'), `#!/usr/bin/env node
@@ -28,6 +28,8 @@ async function turn(e) {
   const p = e.message.content[0].text; log({ say: p });
   if (busy) return busy.push(e);
   if (p === '/clear') { if (!process.env.STUCK) sid = 'S2'; out({ type: 'system', subtype: 'init', session_id: sid }); out({ ...e, isReplay: true }); return say(''); }
+  if (p === '/compact' && process.env.SHORT) { out({ ...e, isReplay: true }); return say('Not enough messages to compact.'); }
+  if (p === '/compact') { out({ type: 'system', subtype: 'init', session_id: 'S1' }); out({ ...e, isReplay: true }); out({ type: 'system', subtype: 'compact_boundary', session_id: 'S1', compact_metadata: { trigger: 'manual', pre_tokens: 333000 } }); return say(''); }
   if (p.includes('#먼저')) say('혼잣말');
   out({ type: 'system', subtype: 'init', session_id: 'S1' }); out({ ...e, isReplay: true });
   if (p.includes('#죽음')) process.exit(3);
@@ -90,14 +92,14 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => {
   const e = JSON.parse(l); if (e.type === 'user') return turn(e);
   if (e.type === 'control_response') return wait[e.response.request_id](e.response.response);
   log({ control: e.request }); const bad = e.request.model === 'nope';
-  out({ type: 'control_response', response: { subtype: bad ? 'error' : 'success', request_id: e.request_id, error: bad ? '모르는 모델' : undefined } });
+  out({ type: 'control_response', response: { subtype: bad ? 'error' : 'success', request_id: e.request_id, error: bad ? '모르는 모델' : undefined, ...(e.request.subtype === 'get_context_usage' && { response: { totalTokens: 20000 } }) } });
   if (e.request.subtype === 'interrupt' && stop) stop();
   if (e.request.subtype === 'stop_task') out({ type: 'system', subtype: 'background_tasks_changed', tasks: [] });
 }).on('close', () => process.exit(0));
 `, { mode: 0o755 });
 
 const { openClaude } = await import('../lib/claude-live.mjs');
-const { createRoom, loadState, loadHistory, postToInbox, listInbox, groupInbox, nowInbox, postControl, answerAsk, stopTask, isBusy, releaseIdle, lockHolder } = await import('../lib/room.mjs');
+const { createRoom, loadState, loadHistory, postToInbox, listInbox, groupInbox, nowInbox, postControl, postTask, hasTask, answerAsk, stopTask, isBusy, releaseIdle, lockHolder } = await import('../lib/room.mjs');
 const { roomCommand } = await import('../lib/engine.mjs');
 const { setWhen } = await import('../lib/queue.mjs');
 const { stepLog, bareCommand } = await import('../lib/steps.mjs');
@@ -386,4 +388,24 @@ test('1:1 작업: 멈추면 기다리던 말로 다시 시작하지 않는다. �
   await until(() => !lockHolder(dir), '중단'); assert.deepEqual([isBusy(dir), listInbox(dir).map(x => x.text), loadHistory(dir).at(-1).status], [false, ['기다리던 말'], 'aborted']);
   start(); await until(() => !lockHolder(dir) || idleNow(), '켜져도 쉰다'); await new Promise(r => setTimeout(r, 600)); assert.deepEqual([ais(), listInbox(dir).length], [[], 1]);
   postToInbox(dir, '새 말'); if (!lockHolder(dir)) start(); await until(() => ais().length === 1, '답'); assert.match(mine().filter(c => c.say).at(-1).say, /기다리던 말[\s\S]*새 말/); assert.deepEqual(listInbox(dir), []); await releaseIdle(dir);
+});
+
+test('압축: 직접 친 /compact는 명령을 실행했다는 답 대신 압축 완료 줄로 남고, 목록에서는 답이 끝난 대화다', async () => {
+  const { dir, start, idleNow } = room(); postToInbox(dir, '하나'); start(); await until(() => idleNow() && loadHistory(dir).some(e => e.kind === 'ai'), '첫 답');
+  postToInbox(dir, '/compact'); const got = await until(() => loadHistory(dir).find(e => e.event === 'compacted'), '압축'); await until(idleNow, '쉼');
+  assert.deepEqual([got.from, got.to, got.asked, got.auto, got.text], [333000, 20000, true, undefined, '압축 완료 333k → 20k']); assert.equal(loadHistory(dir).filter(e => e.kind === 'ai').length, 1);
+  const { roomInfo } = await import('../lib/dashboard.mjs'); assert.equal(roomInfo(basename(dir)).status, 'waiting'); await releaseIdle(dir);
+});
+test('압축: 쉬는 동안 맡긴 것은 자동으로 적고, 끝나면 AI를 끄고, 같은 답에 두 번 하지 않는다', async () => {
+  const { dir, start, idleNow, mine } = room(); postToInbox(dir, '하나'); start(); await until(() => idleNow() && loadHistory(dir).some(e => e.kind === 'ai'), '첫 답');
+  postTask(dir, { op: 'compact', at: 7 }); const got = await until(() => loadHistory(dir).find(e => e.event === 'compacted'), '압축'); assert.deepEqual([got.auto, got.idle, got.text], [true, true, '자동 압축 완료 333k → 20k']);
+  await until(() => !lockHolder(dir), '꺼짐'); const st = loadState(dir); assert.deepEqual([st.idleTried, st.compacting, st.status, loadHistory(dir).some(e => e.kind === 'user' && e.text === '/compact')], [7, false, 'idle', false]);
+  const n = mine().length; postTask(dir, { op: 'compact', at: 7 }); start(); await until(() => !hasTask(dir) && !lockHolder(dir), '넘김'); assert.equal(mine().length, n);
+});
+test('압축: 줄일 것이 없다는 답은 직접 쳤을 때만 보인다', async () => {
+  process.env.SHORT = '1';
+  try {
+    const { dir, start, idleNow } = room(); postToInbox(dir, '/compact'); start(); await until(() => idleNow() && loadHistory(dir).some(e => e.kind === 'ai'), '답'); assert.match(loadHistory(dir).findLast(e => e.kind === 'ai').text, /Not enough/);
+    const n = loadHistory(dir).length; postTask(dir, { op: 'compact', at: 7 }); await until(() => !lockHolder(dir), '꺼짐'); assert.deepEqual([loadHistory(dir).length, loadState(dir).idleTried], [n, 7]);
+  } finally { delete process.env.SHORT; }
 });
