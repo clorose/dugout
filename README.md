@@ -114,7 +114,7 @@ Click **Briefing** in Huddle to have the model you set for briefing summarize un
 <img src="docs/screenshots/en/project.png" alt="Project screen" width="100%">
 
 - **Sidebar**: Huddle, **Active** (**Current** · **Waiting** · folds into **Gone quiet** after 24h; read replies stay in **Current** for 30 min), Open Sessions, Debates, Recent, Archived, History DB, Trash, Running Servers, Tags, Projects, and **Settings** (**My Models**, **Model per Feature**, **Display** [Language · Theme · Notifications · Scroll · Timers], **Orca**, **Chat History**).
-- **Status cues**: A red dot and bold title mark unread replies, **Needs Permission**, and **Needs answer** (read chats turn gray); orange marks working; navy marks merge-ready. Right-click **Mark as unread** to restore the red dot. Lists also show each chat's git branch (omitting the repo's default branch) and full folder path on hover.
+- **Status cues**: A red dot and bold title mark unread replies, **Needs Permission**, and **Needs answer** (read chats turn gray); orange marks working; navy marks merge-ready. Right-click **Mark as unread** to restore the red dot. Lists also show each chat's git branch and full folder path on hover.
 - **Projects**: Add folders with `+`, start chats per project via `+ New Chat`, and reorder with drag-and-drop or `Alt+↑/↓`. Removing a project only hides it from duggle without deleting files.
 - **Chat UX**:
   - Pinned chats stay on top; rename any chat from `folder / title ✎` in the header (1:1, debates, Orca, and terminal chats); use the header `⋯` menu for color tags, pin, mark unread, delete, and **Get the answer when another chat finishes**.

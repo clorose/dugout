@@ -16,7 +16,3 @@ test('저장소, 하위 폴더, 워크트리의 브랜치를 읽는다. 커밋�
   const loose = join(tmp, 'loose'); git(repo, 'worktree', 'add', '-q', '--detach', loose); assert.equal(branchOf(loose).branch, null);
   assert.deepEqual([join(tmp, 'none'), null, '상대/경로'].map(d => branchOf(d).branch), [null, null, null]);
 });
-test('기본 브랜치는 원격이 정한 것을 따르고, 원격이 없으면 main이나 master다', () => {
-  const make = (name, branch, head) => { const d = join(tmp, name); mkdirSync(d); execFileSync('git', ['-C', d, 'init', '-qb', branch]); if (head) { mkdirSync(join(d, '.git/refs/remotes/origin'), { recursive: true }); writeFileSync(join(d, '.git/refs/remotes/origin/HEAD'), `ref: refs/remotes/origin/${head}\n`); } return branchOf(d).branchMain; };
-  assert.deepEqual([make('a1', 'main'), make('a2', 'master'), make('a3', 'develop'), make('a4', 'develop', 'develop'), make('a5', 'main', 'develop')], [true, true, false, true, false]);
-});

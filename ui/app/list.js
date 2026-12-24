@@ -80,8 +80,8 @@ const WH = {
 };
 const whItem = (icon, text, cls = '') => `<span class="w ${cls}">${icon}${text ? `<span>${esc(text)}</span>` : ''}</span>`;
 const bgItem = x => x.status !== 'working' && (x.shell || x.state === 'shell') ? whItem('<i class="spin"></i>', tr('bg.running'), 'bg') : ''; // 답은 끝났지만 뒤에서 명령이 돈다
-// 브랜치는 그 저장소의 기본 브랜치(lib/branch.mjs)나 프로젝트 이름과 같으면 적지 않는다 (늘 같은 말이라 자리만 차지한다). 폴더 위치는 마우스를 올리면 나온다
-const brOf = x => x.branch && !x.branchMain && x.branch !== x.projectName ? x.branch : '';
+// 브랜치는 기본 브랜치(main)도 적는다: 원래 폴더에서 바로 고치는 중인 것을 알 수 있다. 프로젝트 이름과 같으면 적지 않는다. 폴더 위치는 마우스를 올리면 나온다
+const brOf = x => x.branch && x.branch !== x.projectName ? x.branch : '';
 const brItem = x => brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
 const placeOf = x => [x.at ?? x.project, x.branch].filter(Boolean).join(' · ');
 const whLine = (x, ...items) => !items.some(Boolean) ? '' : `<div class="wh"${placeOf(x) ? ` title="${esc(placeOf(x))}"` : ''}>${items.join('')}</div>`;
