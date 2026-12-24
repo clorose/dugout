@@ -48,7 +48,7 @@
     <header>
       <button class="icon-btn" id="hqBack" aria-label="메뉴로" data-i18n-aria="nav.backToMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
       <h2 data-i18n="hq.title">허들</h2><span id="hqSum"></span>
-      <button type="button" class="btn ghost sm" id="mgrShow" aria-controls="hqAside" aria-expanded="false" data-i18n="mgr.showOff" hidden>감독 꺼짐</button><button type="button" class="btn ghost sm" id="hqBrief" title="읽지 않은 답을 Claude Haiku가 읽고 한 줄로 요약합니다." data-i18n-title="hq.briefTitle" data-i18n="hq.brief">브리핑</button>
+      <button type="button" class="btn ghost sm" id="mgrShow" aria-controls="hqAside" aria-expanded="false" data-i18n="mgr.showOff" hidden>감독 꺼짐</button><button type="button" class="btn ghost sm" id="hqBrief" title="AI가 읽고 한 줄로 요약할 대화를 고릅니다." data-i18n-title="hq.briefTitle" data-i18n="hq.brief">브리핑</button>
     </header>
     <div id="hqBody">
       <div id="hqMain">
@@ -291,6 +291,14 @@
   <div id="visBody"></div>
 </dialog>
 
+<dialog id="briefDlg" aria-labelledby="briefH">
+  <div class="fhead"><b id="briefH" data-i18n="hq.brief">브리핑</b><button type="button" id="briefClose" data-i18n="common.close">닫기</button></div>
+  <form id="briefForm">
+    <div class="mb" id="briefBody"></div>
+    <div class="ma"><p class="err-text" id="briefErr" role="alert"></p><p class="mn" id="briefSum" role="status"></p><button type="submit" class="btn" id="briefGo"></button></div>
+  </form>
+</dialog>
+
 <dialog id="mergeDlg" aria-labelledby="mergeH">
   <div class="fhead"><b id="mergeH"></b><button type="button" id="mergeClose" data-i18n="common.close">닫기</button></div>
   <form id="mergeForm">
@@ -383,6 +391,7 @@
 <script src="/app/dispatch.js"></script>
 <script src="/app/search.js"></script>
 <script src="/app/merge.js"></script>
+<script src="/app/brief.js"></script>
 <script src="/app/session.js"></script>
 <script src="/app/adopt.js"></script>
 <script src="/app/input.js"></script>

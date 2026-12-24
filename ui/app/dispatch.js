@@ -112,7 +112,7 @@ function seeTo() {
 $('#cmdForm').onsubmit = async e => {
   e.preventDefault();
   const text = cmdIn.value.trim(); if (!text || $('#cmdGo').disabled) return;
-  if (text === '브리핑' || text === tr('hq.brief')) { cmdIn.value = ''; syncCmd(); return runBrief(); }
+  if (text === '브리핑' || text === tr('hq.brief')) { cmdIn.value = ''; syncCmd(); return openBrief(); }
   const rows = planRows();
   $('#cmdGo').disabled = true; $('#cmdGo').textContent = tr('hq.splitting'); PLAN = null;
   $('#cmdPlan').innerHTML = '<div class="dskel"></div><div class="dskel"></div>'; $('#cmdTo').hidden = true;

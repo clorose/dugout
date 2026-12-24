@@ -26,7 +26,7 @@ import { homeOf } from '../lib/branch.mjs';
 import { modelSettings, editModels } from '../lib/models.mjs';
 import { planRoles, styleList, STYLES, DUTIES, cleanRole, kindOf } from '../lib/roles.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
-import { briefing } from '../lib/briefing.mjs';
+import { briefing, briefPlan } from '../lib/briefing.mjs';
 import { headquarters } from '../lib/hq.mjs';
 import { jobs, approve, dismiss } from '../lib/commander.mjs';
 import { loadManager, saveManager, managerState, managerSettings, tickManager } from '../lib/manager.mjs';
@@ -408,8 +408,11 @@ async function handle(req, res) {
     return json(res, 200, await dispatch(b.items));
   }
   // 브리핑: 안 본 답을 AI가 한 줄씩 정리해 저장한다. 허들이 그 줄을 보여 준다 (답이 바뀐 대화만 새로 정리한다)
+  // 무엇이 들어가는지 먼저 보여 주고(GET, AI를 부르지 않는다), 고른 대화만 정리한다(POST). 고르지 않은 요청으로는 AI를 부르지 않는다
+  if (req.method === 'GET' && p === '/api/briefing') { try { return json(res, 200, await briefPlan()); } catch (e) { return json(res, 500, { error: e.message }); } }
   if (req.method === 'POST' && p === '/api/briefing') {
-    try { const r = await briefing({ save: true }); return json(res, 200, { n: r.items.length, more: r.more }); } catch (e) { return json(res, 500, { error: e.message }); }
+    const { ids } = await readBody(req) ?? {}; if (!Array.isArray(ids) || !ids.length || !ids.every(x => typeof x === 'string')) return json(res, 400, { error: tt('err.briefPick') });
+    try { const r = await briefing({ save: true, ids }); return json(res, 200, { items: r.items.map(({ kind, id, title, projectName, line, ask, draft }) => ({ kind, id, title, projectName, line, ask, draft })) }); } catch (e) { return json(res, 500, { error: e.message }); }
   }
   // 감독이 보류한 답장 보내기(send), 보고 치우기(drop)
   if (req.method === 'POST' && p === '/api/commander') {

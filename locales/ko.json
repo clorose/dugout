@@ -31,7 +31,7 @@
   "hq.title": "허들",
   "hq.brief": "브리핑",
   "hq.briefing": "요약하는 중…",
-  "hq.briefTitle": "읽지 않은 답을 AI가 읽고 한 줄로 요약합니다.",
+  "hq.briefTitle": "AI가 읽고 한 줄로 요약할 대화를 고릅니다.",
   "hq.searchPlaceholder": "번호, 프로젝트, 대화 검색",
   "hq.cmdPlaceholder": "예: 1/ 커밋해 3/ 테스트 돌려 · 번호는 위 목록 번호, 번호 없는 지시는 맨 위에",
   "hq.cmdHelp": "사용법",
@@ -1589,5 +1589,18 @@
   "relay.unmerged": "[duggle] \"{title}\"에 아직 보내지 않았습니다. 이 대화의 변경이 합쳐지지 않아서 받는 쪽이 볼 수 없습니다. 확인을 마쳤으면 답 끝에 `[[merge: 커밋 제목]]`과 보내려던 `[[tell: …]]`을 같이 쓰세요. 일을 넘기라고 시킨 것이 합치라는 허락입니다. 사용자가 합치지 말라고 했으면 `[[tell: …]]`만 다시 쓰세요.\n보내려던 말: {text}",
   "sys.reopened": "작업 폴더가 없어져서 새로 만들었습니다: {path} (브랜치 {branch}). 원래 폴더의 지금 커밋에서 시작합니다. 앞 폴더에서 바꾼 것은 남아 있지 않습니다.",
   "sys.reopenedKept": "작업 폴더가 없어져서 다시 만들었습니다: {path} (브랜치 {branch}). 커밋한 것은 그대로 있고, 커밋하지 않은 변경은 남아 있지 않습니다.",
-  "sys.reopenedFrom": "옮겨 오기 전에 일하던 폴더는 그대로 있습니다: {path}"
+  "sys.reopenedFrom": "옮겨 오기 전에 일하던 폴더는 그대로 있습니다: {path}",
+  "err.briefPick": "브리핑할 대화를 골라야 합니다.",
+  "brief.need": "답을 기다리는 대화",
+  "brief.more": "더 넣을 수 있는 대화",
+  "brief.saved": "요약해 둠",
+  "brief.go": "브리핑 받기",
+  "brief.again": "다시 고르기",
+  "brief.loading": "대화를 불러오는 중…",
+  "brief.empty": "브리핑할 대화가 없습니다.",
+  "brief.pickNone": "브리핑할 대화를 고르세요.",
+  "brief.cost": "{n}개 · AI가 읽을 글 {chars}자 · {model}",
+  "brief.costNone": "{n}개 · 요약해 둔 것이라 토큰을 쓰지 않습니다",
+  "brief.doneSum": "대화 {n}개를 정리했습니다. 누르면 그 대화가 열립니다.",
+  "brief.draft": "답장 초안:"
 }

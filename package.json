@@ -177,6 +177,7 @@
     "ui/app/input.js",
     "ui/app/list.js",
     "ui/app/merge.js",
+    "ui/app/brief.js",
     "ui/app/room.js",
     "ui/app/steps.js",
     "ui/app/search.js",

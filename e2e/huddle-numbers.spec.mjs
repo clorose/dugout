@@ -56,6 +56,19 @@ test('브리핑이 쓴 답장 초안을 누르면 그 대화의 번호로 들어
   await page.locator('#cmdIn').fill('');
 });
 
+test('브리핑: 누르면 AI를 부르지 않고 무엇이 들어가는지 보여 주고, 빼거나 더한 것만 받는다', async ({ page }) => {
+  app.rules([{ tool: 'claude', match: '돌아온 사용자가 빨리', reply: '{"items":[{"n":1,"line":"정리한 한 줄","ask":true,"draft":"응 그렇게 해"}]}' }]);
+  const asked = () => app.aiCalls().filter(c => c.prompt.includes('돌아온 사용자가 빨리')), dlg = page.locator('#briefDlg'), box = dlg.locator('input[type=checkbox]');
+  expect((await page.request.post(app.url + '/api/briefing', { data: {}, headers: { origin: app.url } })).ok()).toBe(false);
+  await gotoApp(page, app); await page.evaluate(() => pickFilter('hq')); await page.locator('#hqBrief').click(); await expect(box.first()).toBeVisible(); expect(await box.count()).toBeGreaterThan(1);
+  await expect(dlg.locator('input:checked')).not.toHaveCount(0); await expect(page.locator('#briefSum')).toContainText('자'); await page.screenshot({ path: test.info().outputPath('pick.png') });
+  for (const x of await dlg.locator('input:checked').all().then(l => l.reverse())) await x.uncheck();
+  await expect(page.locator('#briefGo')).toBeDisabled(); await box.last().check(); const id = await box.last().inputValue(); expect(asked()).toHaveLength(0);
+  await page.locator('#briefGo').click(); await expect(dlg.locator('.bd')).toHaveCount(1, { timeout: 15_000 }); await expect(dlg.locator('.bd')).toContainText('정리한 한 줄'); await expect(dlg.locator('.bd')).toContainText('응 그렇게 해'); expect(asked()).toHaveLength(1);
+  await page.screenshot({ path: test.info().outputPath('done.png') }); await page.setViewportSize({ width: 390, height: 844 }); await page.locator('#briefGo').click(); await expect(box.first()).toBeVisible(); await expect(dlg.locator(`label:has(input[value="${id}"])`)).toContainText('요약해 둠');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: test.info().outputPath('pick-phone.png') }); await page.keyboard.press('Escape'); await expect(dlg).toBeHidden(); expect(asked()).toHaveLength(1);
+});
+
 test('폰: 번호와 받는 곳이 화면을 넘치지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await gotoApp(page, app); await page.evaluate(() => pickFilter('hq')); await page.locator('#cmdIn').fill('2/ 커밋해 3/ 확인'); await expect(chips(page)).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: test.info().outputPath('phone.png') }); await page.locator('#cmdIn').fill('');

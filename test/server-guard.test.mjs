@@ -63,7 +63,7 @@ const ROUTES = [
   ['POST', `/api/sessions/${S}/queue`], ['POST', `/api/sessions/${S}/keys`], ['POST', `/api/sessions/${S}/stop`], ['POST', `/api/sessions/${S}/close`], ['POST', `/api/sessions/${S}/hide`], ['POST', `/api/sessions/${S}/title`], ['GET', `/api/sessions/${S}/context`],
   ['GET', '/api/chats'], ['POST', '/api/adopt'], ['GET', '/api/orca-link'], ['POST', '/api/orca-link'],
   ['GET', '/api/archive'], ['GET', '/api/archive/turns?id=s1'], ['POST', '/api/archive'], ['POST', '/api/archive/delete'],
-  ['POST', '/api/plan'], ['POST', '/api/dispatch'], ['POST', '/api/briefing'], ['POST', '/api/commander'],
+  ['POST', '/api/plan'], ['POST', '/api/dispatch'], ['GET', '/api/briefing'], ['POST', '/api/briefing'], ['POST', '/api/commander'],
   ['GET', '/api/manager'], ['POST', '/api/manager'], ['POST', '/api/manager/tick'],
   ['GET', '/api/aliases'], ['POST', '/api/aliases'],
   ['GET', '/api/search?q=캐시'], ['GET', '/api/styles'], ['POST', '/api/debate/plan'],
@@ -72,7 +72,7 @@ const ROUTES = [
   ['POST', '/api/rooms'],
   ['GET', `/api/rooms/${R}/events`], ['POST', `/api/rooms/${R}/seen`], ['POST', `/api/rooms/${R}/message`], ['POST', `/api/rooms/${R}/queue`], ['POST', `/api/rooms/${R}/stop`],
   ['POST', `/api/rooms/${R}/join`], ['POST', `/api/rooms/${R}/leave`], ['POST', `/api/rooms/${R}/delete`], ['POST', `/api/rooms/${R}/model`], ['POST', `/api/rooms/${R}/perm`], ['POST', `/api/rooms/${R}/answer`], ['POST', `/api/rooms/${R}/role`],
-  ['POST', `/api/rooms/${R}/summary`], ['GET', `/api/rooms/${R}/context`], ['GET', `/api/rooms/${R}/shown/0123456789abcdef.html`], ['GET', `/api/rooms/${R}/doc?ts=1`], ['POST', `/api/rooms/${R}/work`], ['POST', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/discard`], ['POST', `/api/rooms/${R}/switch`], ['POST', `/api/rooms/${R}/title`], ['POST', `/api/rooms/${R}/watch`], ['GET', `/api/rooms/${R}/before`],
+  ['POST', `/api/rooms/${R}/summary`], ['GET', `/api/rooms/${R}/context`], ['GET', `/api/rooms/${R}/commands`], ['GET', `/api/rooms/${R}/shown/0123456789abcdef.html`], ['GET', `/api/rooms/${R}/doc?ts=1`], ['POST', `/api/rooms/${R}/work`], ['GET', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/discard`], ['POST', `/api/rooms/${R}/switch`], ['POST', `/api/rooms/${R}/title`], ['POST', `/api/rooms/${R}/watch`], ['GET', `/api/rooms/${R}/before`],
 ];
 const pathOf = p => encodeURI(p).split('?')[0], plain = p => p.split('?')[0];
 

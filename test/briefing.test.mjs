@@ -65,6 +65,22 @@ test('넘치는 답은 수로 알린다', async () => {
   assert.deepEqual([b.items.length, b.more, b.items[0].id], [20, 3, 'cc:22']);
 });
 
+// 근거: CHANGELOG "브리핑을 누르면 무엇이 들어가는지 먼저 보여 준다"
+test('받기 전에 보여 줄 것: AI 없이 모두 보이고, 답을 기다리는 것만 20개까지 골라 둔다. 정리해 둔 것은 보낼 글이 없다고 알린다', async () => {
+  const { briefPlan } = await import('../lib/briefing.mjs'), s = (id, o) => ({ id, canReply: true, title: id, status: 'idle', since: 1, projectName: 'api', reply: { text: `${id} 답`, ts: 1 }, ...o }); rmSync(join(ROOT, 'brief.json'), { force: true });
+  const many = Array.from({ length: 22 }, (_, i) => s(`cc:n${i}`, { unseen: true, since: 100 + i, reply: { text: '답', ts: 100 + i } })), sessions = [...many, s('cc:work', { status: 'working' }), s('cc:none', { status: 'working', reply: null })];
+  const plan = await briefPlan({ rooms: [], sessions }); assert.deepEqual([plan.items.filter(x => x.need).length, plan.items.filter(x => x.pick).length, plan.items[0].id], [22, 20, 'cc:n21']);
+  assert.deepEqual(plan.items.filter(x => !x.need).map(x => [x.id, x.pick, x.saved, x.chars]), [['cc:work', false, false, 'cc:work 답'.length]]); assert.ok(!('text' in plan.items[0]));
+  await briefing({ ai: async () => lines(1), save: true, rooms: [], sessions, ids: ['cc:work'] }); assert.equal((await briefPlan({ rooms: [], sessions })).items.find(x => x.id === 'cc:work').saved, true);
+});
+test('고른 대화만 정리한다. 20개보다 많이 고르면 빼지 않고 나눠서 맡긴다', async () => {
+  const sessions = Array.from({ length: 23 }, (_, i) => ({ id: `cc:p${i}`, unseen: i > 0, canReply: true, title: 't', status: 'idle', since: i + 1, reply: { text: `답${i}.`, ts: i + 1 } })), asked = [];
+  const ai = async p => { asked.push(p); return JSON.stringify({ items: [...p.matchAll(/답(\d+)\./g)].map((m, i) => ({ n: i + 1, line: `줄${m[1]}` })) }); };
+  const one = await briefing({ ai, rooms: [], sessions, ids: ['cc:p0', '없는 것'] }); assert.deepEqual(one.items.map(x => [x.id, x.line]), [['cc:p0', '줄0']]); assert.equal(asked.length, 1); assert.doesNotMatch(asked[0], /답1\./);
+  const all = await briefing({ ai, rooms: [], sessions, ids: sessions.map(x => x.id) }); assert.deepEqual([all.items.length, all.more, asked.length], [23, 0, 3]); for (const x of all.items) assert.equal(x.line, `줄${x.id.slice(4)}`);
+  assert.deepEqual(await briefing({ ai: never, rooms: [], sessions, ids: [] }), { items: [], todos: [], more: 0 });
+});
+
 test('답장은 그 방·세션으로, "머지해"는 바로 머지', async () => {
   const sent = [], opt = { send: (d, t) => sent.push([d, t]), sendSession: async (i, t) => sent.push([i, t]) };
   await reply({ kind: 'room', id: 'r1' }, ' 응 ', opt); await reply({ kind: 'session', id: 'tmux:%1' }, '고', opt);

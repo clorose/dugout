@@ -199,7 +199,7 @@ $('#hqAside').onclick = e => {
   if (d.job) return jobAct(d.job, d.op, e.target.closest('button'));
   if (d.n) { cmdIn.value = `${cmdIn.value.trimEnd()}${cmdIn.value.trim() ? '\n' : ''}${d.n}/ ${d.draft ?? ''}`; syncCmd(); cmdIn.focus(); cmdIn.setSelectionRange(cmdIn.value.length, cmdIn.value.length); }
 };
-let briefing = false, briefErr = '', quietAll = false, hqHtml = '';
+let quietAll = false, hqHtml = '';
 const draftBtn = (t, r, jobs) => t.draft && t.k && needs(t) && !jobs.some(j => j.target.id === t.id) ? `<button type="button" class="hqd" data-n="${r.n}-${t.k}" data-draft="${esc(t.draft)}" title="${esc(tr('hq.draftTitle'))}">${esc(tr('hq.draftPrefix'))}${esc(t.draft)}</button>` : '';
 function renderHq() {
   placeHq();
@@ -212,8 +212,8 @@ function renderHq() {
   const all = allRows.flatMap(r => r.talks).map(t => by.get(t.id)).filter(Boolean), count = k => all.filter(x => inView(k, actGroupOf(x))).length;
   for (const b of $('#hqFilter').children) { const k = b.dataset.hf, n = String(count(k)); b.classList.toggle('on', k === hqFilter); b.setAttribute('aria-pressed', k === hqFilter); if (b.lastChild.textContent !== n) b.lastChild.textContent = n; }
   const nn = hqTodo(), nw = all.filter(x => x.status === 'working').length, nh = jobs.filter(j => j.status === 'held').length;
-  $('#hqSum').textContent = briefErr || [nh ? tr('hq.sumHeld', { n: nh }) : '', nn ? tr('hq.sumNeed', { n: nn }) : tr('hq.sumNone'), nw ? tr('hq.sumWorking', { n: nw }) : ''].filter(Boolean).join(' · ');
-  $('#hqBrief').disabled = briefing || !allRows.some(r => r.talks.some(needs)); $('#hqBrief').textContent = briefing ? tr('hq.briefing') : tr('hq.brief');
+  $('#hqSum').textContent = [nh ? tr('hq.sumHeld', { n: nh }) : '', nn ? tr('hq.sumNeed', { n: nn }) : tr('hq.sumNone'), nw ? tr('hq.sumWorking', { n: nw }) : ''].filter(Boolean).join(' · ');
+  $('#hqBrief').disabled = !allRows.some(r => r.talks.length);
   // 대화 번호. 누르면 그 대화에 지시를 쓴다. 말을 걸 수 없는 대화(토론, 보기만 되는 것)에는 없다
   const kn = (t, r) => t.k ? `<button type="button" class="kn" data-n="${r.n}-${t.k}" aria-label="${esc(tr('hq.writeToAria', { n: `${r.n}-${t.k}`, name: t.title }))}" title="${esc(tr('hq.writeToTitle'))}">${r.n}-${t.k}</button>` : '<span></span>';
   // 대기 중(읽고 한참 지난 것)은 제목 한 줄만. 나머지는 답의 첫머리까지
@@ -262,14 +262,6 @@ $('#hqRows').onclick = e => {
   if (d.go) return d.k === 'room' ? open(d.go) : openAgent(d.go);
   hqPress(d);
 };
-// 안 본 답을 AI가 한 줄로 정리한다. 누를 때만 부르고, 답이 바뀐 대화만 새로 읽는다
-async function runBrief() {
-  if (briefing) return;
-  briefing = true; briefErr = ''; renderHq();
-  const r = await (await api('/api/briefing', { method: 'POST' }).catch(() => new Response('x'))).json().catch(() => ({ error: tr('common.netError') }));
-  briefing = false; briefErr = r.error ?? ''; await refresh();
-}
-$('#hqBrief').onclick = runBrief;
 async function jobAct(id, op, b) {
   b.disabled = true;
   const r = await (await api('/api/commander', { json: { id, op } }).catch(() => new Response('x'))).json().catch(() => ({ error: tr('common.netError') }));

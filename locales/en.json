@@ -31,7 +31,7 @@
   "hq.title": "Huddle",
   "hq.brief": "Briefing",
   "hq.briefing": "Summarizing…",
-  "hq.briefTitle": "Summarize unread replies with AI (only re-reads updated replies)",
+  "hq.briefTitle": "Choose the chats for the AI to read and sum up in one line.",
   "hq.searchPlaceholder": "Filter by number, project, or chat",
   "hq.cmdPlaceholder": "e.g. 1/ commit 3/ run tests · use project numbers above, or put unnumbered instructions at the top",
   "hq.cmdHelp": "How to use",
@@ -1589,5 +1589,18 @@
   "relay.unmerged": "[duggle] Not sent to \"{title}\" yet. The changes in this chat are not merged, so the other side cannot see them. If you are done checking, end your reply with `[[merge: commit title]]` together with the `[[tell: …]]` you were sending. Being asked to hand over is permission to merge. If the user said not to merge, write only the `[[tell: …]]` again.\nWhat you were sending: {text}",
   "sys.reopened": "The work folder was gone, so a new one was made: {path} (branch {branch}). It starts from the current commit of the original folder. Changes made in the old folder are not there.",
   "sys.reopenedKept": "The work folder was gone, so it was made again: {path} (branch {branch}). Committed work is still there, uncommitted changes are not.",
-  "sys.reopenedFrom": "The folder used before this chat was moved is still there: {path}"
+  "sys.reopenedFrom": "The folder used before this chat was moved is still there: {path}",
+  "err.briefPick": "Choose the chats to brief.",
+  "brief.need": "Waiting for your answer",
+  "brief.more": "More you can add",
+  "brief.saved": "Already summed up",
+  "brief.go": "Get briefing",
+  "brief.again": "Choose again",
+  "brief.loading": "Loading chats…",
+  "brief.empty": "No chats to brief.",
+  "brief.pickNone": "Choose the chats to brief.",
+  "brief.cost": "{n} selected · {chars} characters to read · {model}",
+  "brief.costNone": "{n} selected · already summed up, so no tokens are used",
+  "brief.doneSum": "{n} chat(s) summed up. Select one to open it.",
+  "brief.draft": "Draft reply:"
 }

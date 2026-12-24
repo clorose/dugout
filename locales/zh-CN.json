@@ -31,7 +31,7 @@
   "hq.title": "集中看板",
   "hq.brief": "简报",
   "hq.briefing": "整理中…",
-  "hq.briefTitle": "使用 AI 将未读回复逐条总结（仅重新读取有变化的回复）",
+  "hq.briefTitle": "选择要让 AI 阅读并用一行概括的对话。",
   "hq.searchPlaceholder": "按编号、项目或对话筛选",
   "hq.cmdPlaceholder": "例：1/ 提交代码 3/ 运行测试 · 使用上方编号，无编号指令请写在最前面",
   "hq.cmdHelp": "用法说明",
@@ -1589,5 +1589,18 @@
   "relay.unmerged": "[duggle] 尚未发送到“{title}”。本对话的更改还没有合并，对方看不到。如果已检查完成，请在回复最后同时写 `[[merge: 提交标题]]` 和原本要发送的 `[[tell: …]]`。用户要求移交工作即表示允许合并。如果用户说过不要合并，请只重新写 `[[tell: …]]`。\n原本要发送的内容：{text}",
   "sys.reopened": "工作文件夹已不存在，因此新建了一个：{path}（分支 {branch}）。从原文件夹当前的提交开始，之前文件夹中的更改已不在。",
   "sys.reopenedKept": "工作文件夹已不存在，因此重新创建了它：{path}（分支 {branch}）。已提交的内容仍在，未提交的更改已不在。",
-  "sys.reopenedFrom": "迁移之前使用的文件夹仍然存在：{path}"
+  "sys.reopenedFrom": "迁移之前使用的文件夹仍然存在：{path}",
+  "err.briefPick": "请选择要简报的对话。",
+  "brief.need": "等待你回复的对话",
+  "brief.more": "可以添加的对话",
+  "brief.saved": "已概括",
+  "brief.go": "获取简报",
+  "brief.again": "重新选择",
+  "brief.loading": "正在加载对话…",
+  "brief.empty": "没有可简报的对话。",
+  "brief.pickNone": "请选择要简报的对话。",
+  "brief.cost": "{n} 个 · AI 要读 {chars} 字 · {model}",
+  "brief.costNone": "{n} 个 · 已概括过，不消耗 token",
+  "brief.doneSum": "已概括 {n} 个对话。点击即可打开。",
+  "brief.draft": "回复草稿："
 }
