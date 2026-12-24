@@ -196,12 +196,13 @@ test('생각은 한 일과 함께 접혀 있고 펼친 것은 다시 그려도 �
   await expect(did.locator('> summary')).toHaveText('한 일 1개 · 생각 1개'); await expect(tho).toBeHidden(); await expect(bg).toBeHidden();
   await did.locator('> summary').click(); await expect(tho.locator('summary')).toContainText('<b>끝 줄</b>'); await expect(tho.locator('p')).toBeHidden(); await tho.locator('summary').click(); await expect(tho.locator('p')).toContainText('첫 줄 생각');
   await page.evaluate(() => { const v = structuredClone(lastView); v.alive = true; v.state.tasks = [{ what: '<i>빌드</i>', at: Date.now() - 65_000 }]; applyView(v); drawBg(); });
-  await expect(tho.locator('p')).toBeVisible(); await expect(bg).toHaveText('백그라운드 명령 1개'); // 접혀 있다
+  await expect(tho.locator('p')).toBeVisible(); await expect(bg).toContainText('<i>빌드</i>'); await expect(bg.locator('[data-bg]')).toHaveCount(0); // 하나면 바로 보인다
+  await page.evaluate(() => { const v = structuredClone(lastView); v.state.tasks.push({ what: '둘째', at: Date.now() }); applyView(v); drawBg(); }); await expect(bg).toHaveText('백그라운드 명령 2개'); // 여럿이면 접혀 있다
   await bg.locator('button').click(); await expect(bg).toContainText('<i>빌드</i>'); await expect(bg).toContainText('1:0'); await page.waitForTimeout(1200); await expect(bg.locator('[data-bg]')).toHaveAttribute('aria-expanded', 'true'); // 시간이 바뀌어도 펼친 채다
   await expect(bg.locator('[data-bgstop]')).toHaveCount(0); let asked = null; await page.route('**/stop-task', r => { asked = r.request().postDataJSON(); return r.fulfill({ json: { ok: true } }); }); // ID를 모르는 것은 끌 수 없다
   await page.evaluate(() => { const v = structuredClone(lastView); v.state.tasks[0].id = 'b1'; applyView(v); drawBg(); }); await page.screenshot({ path: test.info().outputPath('bg.png') });
   await bg.getByRole('button', { name: '<i>빌드</i> 중지' }).click(); await expect(bg.locator('[data-bgstop]')).toBeDisabled(); await expect.poll(() => asked).toEqual({ task: 'b1' });
-  await bg.locator('[data-bg]').click(); await expect(bg).toHaveText('백그라운드 명령 1개');
+  await bg.locator('[data-bg]').click(); await expect(bg).toHaveText('백그라운드 명령 2개');
   await page.evaluate(() => { applyView({ ...lastView, alive: false }); drawBg(); }); await expect(bg).toBeHidden(); // AI가 꺼졌으면 돌던 것도 없다
 });
 

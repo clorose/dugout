@@ -671,6 +671,8 @@
   "new.noteLiveNoFirst": " 此 CLI 不接收首条消息，请在启动后以回复方式发送。",
   "new.needCwd": "请选择工作目录。",
   "new.noteSolo": "1:1 任务：在 {cwd} 的工作树（git）中安全修改。",
+  "new.noteEmpty": "1:1 任务：还没有提交，直接在 {cwd} 中修改。",
+  "new.noteNoGit": "1:1 任务：不是 git 仓库，直接在 {cwd} 中修改。",
   "new.noteHere": "1:1 任务：不新建工作树，直接在 {cwd} 中修改。未完成的更改会保留。",
   "new.needCwdSolo": "1:1 任务需要选择工作目录。",
   "new.needTwo": "讨论至少需要两位参与者。",

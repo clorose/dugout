@@ -65,23 +65,24 @@ function tickLive() {
   liveEl.classList.toggle('wait', wait);
   liveEl.querySelector('.now span').textContent = `${wait ? tr(lastView.state.asking[0].kind ? 'step.waitingYou' : 'step.waiting') : tr('room.working')} · ${clockText(Date.now() - PROG.at)}`;
 }
-// 뒤에서 도는 명령: AI가 답을 마친 뒤에도 도는 것. 1:1 채널은 무엇을 얼마나 돌리는지, 열린 세션은 도는지만 안다 (Claude)
-//   알약 하나로 접어 두고, 누르면 위로 명령이 펼쳐진다. 무엇인지 모르면(열린 세션) 펼칠 것이 없어 글자만 나온다
-const bgOpen = new Set(), bgStop = new Set(); // 펼쳐 둔 채널, 끄는 중인 것
+// 뒤에서 도는 명령: AI가 답을 마친 뒤에도 도는 것. 1:1 채널과 열린 세션의 Claude만 안다
+//   하나면 이름과 시간을 바로 보이고, 여럿이면 알약 하나로 접어 두었다가 누르면 위로 펼친다. 무엇인지 모르면 펼칠 것이 없어 글자만 나온다
+const bgOpen = new Set(), bgStop = new Set(); // 펼쳐 둔 대화, 끄는 중인 것
+let AGENTBG = []; // 열어 둔 세션에서 도는 것 (loadAgent가 채운다)
 const bgHtml = l => {
-  if (!l.length) return ''; const known = l.filter(t => t.what), open = known.length > 0 && bgOpen.has(current), text = `${WH.term}<span>${esc(known.length ? tr('bg.count', { n: l.length }) : tr('bg.running'))}</span>`;
+  if (!l.length) return ''; const known = l.filter(t => t.what), one = l.length === 1 && known.length === 1, open = one || known.length > 0 && bgOpen.has(current ?? currentAgent), text = `${WH.term}<span>${esc(known.length ? tr('bg.count', { n: l.length }) : tr('bg.running'))}</span>`;
   return (open ? `<div class="bgl">${known.map(t => `<div class="bgt"><span class="spin" aria-hidden="true"></span><code title="${esc(t.what)}">${esc(t.what)}</code>${t.at ? `<small>${esc(clockText(Date.now() - t.at))}</small>` : ''}${t.id ? `<button type="button" data-bgstop="${esc(t.id)}" title="${esc(tr('bg.stop'))}" aria-label="${esc(tr('bg.stopAria', { what: t.what }))}" ${bgStop.has(t.id) ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>` : ''}</div>`).join('')}</div>` : '')
-    + (known.length ? `<button type="button" class="bgp" data-bg aria-expanded="${open}">${text}${CHV}</button>` : `<span class="bgp">${text}</span>`);
+    + (one ? '' : known.length ? `<button type="button" class="bgp" data-bg aria-expanded="${open}">${text}${CHV}</button>` : `<span class="bgp">${text}</span>`);
 };
 async function stopBg(id) {
-  bgStop.add(id); drawBg();
-  const r = await api(`/api/rooms/${encodeURIComponent(current)}/stop-task`, { json: { task: id } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
-  setTimeout(() => { bgStop.delete(id); drawBg(); }, r.error ? 0 : 5000); if (r.error) popup(r.error); // 5초 안에 안 꺼지면 다시 누를 수 있다
+  const sess = current ? null : currentAgent; bgStop.add(id); drawBg();
+  const r = await api(`/api/${sess ? 'sessions' : 'rooms'}/${encodeURIComponent(sess ?? current)}/stop-task`, { json: { task: id } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+  setTimeout(() => { bgStop.delete(id); drawBg(); }, r.error ? 0 : 5000); if (r.error) popup(r.error); if (sess) setTimeout(() => currentAgent === sess && loadAgent(sess, true), 1200); // 5초 안에 안 꺼지면 다시 누를 수 있다
 }
-$('#roomBg').onclick = e => { const b = e.target.closest('[data-bgstop]'); if (b) return stopBg(b.dataset.bgstop); if (!e.target.closest('[data-bg]')) return; bgOpen.has(current) ? bgOpen.delete(current) : bgOpen.add(current); drawBg(); };
+$('#roomBg').onclick = $('#agentBg').onclick = e => { const b = e.target.closest('[data-bgstop]'); if (b) return stopBg(b.dataset.bgstop); if (!e.target.closest('[data-bg]')) return; const k = current ?? currentAgent; bgOpen.has(k) ? bgOpen.delete(k) : bgOpen.add(k); drawBg(); };
 function drawBg() {
   const s = lastView?.state, x = currentAgent && DASHDATA?.sessions?.find(x => x.id === currentAgent);
-  for (const [box, l] of [[$('#roomBg'), current && s && lastView.alive !== false && Array.isArray(s.tasks) ? s.tasks : []], [$('#agentBg'), x && x.status !== 'working' && (x.shell || x.state === 'shell') ? [{ what: '' }] : []]]) {
+  for (const [box, l] of [[$('#roomBg'), current && s && lastView.alive !== false && Array.isArray(s.tasks) ? s.tasks : []], [$('#agentBg'), currentAgent && AGENTBG.length ? AGENTBG : x && x.status !== 'working' && (x.shell || x.state === 'shell') ? [{ what: '' }] : []]]) {
     const html = bgHtml(l); if (box.drawn === html) continue; box.drawn = html; syncHtml(box, html); box.hidden = !html;
   }
 }

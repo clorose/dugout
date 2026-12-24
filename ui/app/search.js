@@ -74,7 +74,7 @@ async function refresh() {
   if (currentAgent && !$('#agentView').hidden) {
     { const x = DASHDATA.sessions?.find(x => x.id === currentAgent); if (x) agentHead(x, currentAgent); } // 다른 기기에서 바꾼 제목
     if (/^(tmux|pty):|^p:[^:]+:(tmux|pty):/.test(currentAgent)) loadAgent(currentAgent, true);
-    else { const x = DASHDATA?.sessions?.find(x => x.id === currentAgent); if (x && (x.status === 'working' || timeOf(x) !== agentAt || !$('#agentQ').hidden || !$('#agentStop').hidden || REPLYING[currentAgent])) { agentAt = timeOf(x); loadAgent(currentAgent, true); } } // 일하는 중이거나 새 답이 오면 이어서 보여 준다
+    else { const x = DASHDATA?.sessions?.find(x => x.id === currentAgent); if (x && (x.status === 'working' || timeOf(x) !== agentAt || !$('#agentQ').hidden || !$('#agentStop').hidden || AGENTBG.length || REPLYING[currentAgent])) { agentAt = timeOf(x); loadAgent(currentAgent, true); } } // 일하는 중이거나 새 답이 오면 이어서 보여 준다
   }
 }
 const refreshList = refresh;

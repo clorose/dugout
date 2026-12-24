@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-tr-'));
 process.env.DUGOUT_CLAUDE_DIR = tmp;
 process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
-const { readTurns, findTranscript, turnOf, textOf, transcriptOf, usageOf, waitingIn, lastStep } = await import('../lib/transcript.mjs');
+const { readTurns, findTranscript, turnOf, textOf, transcriptOf, usageOf, tasksOf, waitingIn, lastStep } = await import('../lib/transcript.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 mkdirSync(join(tmp, 'projects', '-p-app'), { recursive: true }); mkdirSync(join(tmp, 'projects', '-p-app-sub'), { recursive: true });
 const msg = (type, content, more) => ({ type, timestamp: '2026-12-10T08:00:00Z', message: { role: type, content }, ...more });
@@ -267,4 +267,29 @@ test('usageOf: 권한은 마지막에 보낸 말에 적힌 것을 쓴다', () =>
   assert.equal(at('pm2', say('default'), reply, say('bypassPermissions'), say(null)), 'full'); // 글 속의 같은 모양은 읽지 않는다
   assert.equal(at('pm3', say('acceptEdits'), reply, say('bypassPermissions', { isSidechain: true })), 'edit');
   assert.equal(at('pm4', say('somethingNew'), reply), undefined);
+});
+
+// 근거: Claude Code가 실제로 남긴 줄 모양 (2026-12-24)
+test('tasksOf: 백그라운드로 도는 것만, 켠 이름과 시각으로 준다. 끝났거나 껐거나 Claude가 켜지기 전에 켠 것은 없다', () => {
+  const T = s => `2026-12-20T03:00:${s}Z`;
+  const call = (id, input, name = 'Bash') => ({ type: 'assistant', timestamp: T('00'), message: { id: `m-${id}`, role: 'assistant', content: [{ type: 'tool_use', id, name, input }], usage: { input_tokens: 1, output_tokens: 1 } } });
+  const res = (id, s, toolUseResult) => ({ type: 'user', timestamp: T(s), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] }, toolUseResult });
+  const notice = (id, status) => `<task-notification>\n<task-id>${id}</task-id>\n<tool-use-id>x</tool-use-id>\n${status ? `<status>${status}</status>\n` : ''}<summary>S</summary>\n</task-notification>`;
+  const f = save('bg', [
+    call('t1', { command: 'make', description: '빌드 기다리기', run_in_background: true }), res('t1', '10', { backgroundTaskId: 'b1', stdout: '' }),
+    call('t2', { command: 'pnpm dev\nx' }), res('t2', '11', { backgroundTaskId: 'b2', timedOutAfterMs: 5000 }), // 오래 걸려 저절로 넘어간 것. 이름이 없으면 명령
+    call('t3', { description: '로그 보기' }, 'Monitor'), res('t3', '12', { taskId: 'b3', timeoutMs: 1000, persistent: false }),
+    call('t4', { description: '조사' }, 'Agent'), res('t4', '13', { isAsync: true, agentId: 'a4', description: '조사' }),
+    call('t5', { command: 'done' }), res('t5', '14', { backgroundTaskId: 'b5' }), { type: 'queue-operation', operation: 'enqueue', timestamp: T('15'), content: notice('b5', 'completed') },
+    call('t6', { command: 'killed' }), res('t6', '14', { backgroundTaskId: 'b6' }), res('t7', '16', { task_id: 'b6', task_type: 'local_bash', message: 'Successfully stopped task: b6' }),
+    { type: 'queue-operation', operation: 'enqueue', timestamp: T('17'), content: notice('b3') }, // 지켜보기의 중간 알림은 끝난 것이 아니다
+    { type: 'user', timestamp: T('18'), message: { role: 'user', content: `이거 뭐야? ${notice('b1', 'completed')}` } }, // 사용자가 붙여 넣은 글
+    res('t8', '19', { taskId: '1', success: true }), // 할 일 목록의 번호
+  ]);
+  const at = s => Date.parse(T(s));
+  assert.deepEqual(tasksOf(f), [{ id: 'b1', what: '빌드 기다리기', at: at('10') }, { id: 'b2', what: 'pnpm dev', at: at('11') }, { id: 'b3', what: '로그 보기', at: at('12') }, { id: 'a4', what: '조사', at: at('13') }]);
+  assert.deepEqual(tasksOf(f, at('12')).map(t => t.id), ['b3', 'a4']);
+  appendFileSync(f, JSON.stringify({ type: 'user', timestamp: T('20'), origin: { kind: 'task-notification' }, message: { role: 'user', content: notice('b1', 'killed') } }) + '\n');
+  assert.deepEqual(tasksOf(f).map(t => t.id), ['b2', 'b3', 'a4']);
+  assert.deepEqual(tasksOf(join(tmp, '없음')), []);
 });

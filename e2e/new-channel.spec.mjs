@@ -25,12 +25,20 @@ async function say(page, text) {
 }
 
 test.beforeAll(async () => {
-  app = await launch({ projects: ['plain-notes'], gitProjects: ['repo-one'], seed(app) {
+  app = await launch({ projects: ['plain-notes', 'no-commit'], gitProjects: ['repo-one'], seed(app) {
     // 왼쪽 메뉴에 프로젝트가 보이도록 끝난 대화를 하나씩 둔다
     app.seedRoom('room-old', { title: '지난 작업', cwd: app.proj('repo-one'), seen: Date.now(), history: [{ kind: 'user', ts: ago(7200_000), text: '설명서 확인' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(7100_000), text: '확인했습니다.' }] });
   } });
 });
 test.afterAll(async () => { const { left } = await app.stop(); expect(left).toEqual([]); });
+
+test('1:1 채널이 어디서 고치는지 알려 준다: 커밋이 없거나 git 저장소가 아니면 원래 폴더다', async ({ page }) => {
+  await gotoApp(page, app); const note = page.locator('#whoNote'), at = dir => page.evaluate(d => openNew(d, 'solo'), dir);
+  app.git(app.proj('no-commit'), 'init', '-q');
+  await at(app.proj('no-commit')); await expect(note).toContainText('커밋이 없어서'); await expect(note).toContainText('바로 고칩니다');
+  await at(app.proj('plain-notes')); await expect(note).toContainText('git 저장소가 아니어서');
+  await at(app.proj('repo-one')); await expect(note).toContainText('워크트리(git)에서 안전하게 고칩니다.');
+});
 
 test('프로젝트 줄의 +: 글 없이 만들면 AI를 부르지 않고, git 저장소면 작업용 워크트리와 브랜치가 따로 생긴다', async ({ page }) => {
   // [L1·EP] README "1:1 작업": 원래 폴더를 건드리지 않게 워크트리(새 브랜치)에서 고친다

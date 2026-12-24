@@ -178,6 +178,16 @@ test('답장 칸의 안내 문구는 글이 있는 동안 비어 있다: 새로�
   await ta.fill(''); await expect(ta).toHaveAttribute('placeholder', hint);
 });
 
+test('열린 세션의 백그라운드 명령: 이름과 시간이 보이고, 하나만 중지한다. 끝나면 사라진다', async ({ page }) => {
+  let tasks = [{ id: 'b1', what: '<b>빌드</b>가 끝날 때까지 기다리기', at: Date.now() - 65_000 }], asked = null; const bg = page.locator('#agentBg');
+  await page.route(/api\/sessions\/[^/]+$/, async r => { const res = await r.fetch(); return r.fulfill({ response: res, json: { ...await res.json(), tasks } }); });
+  await page.route('**/stop-task', r => { asked = [new URL(r.request().url()).pathname, r.request().postDataJSON()]; tasks = []; return r.fulfill({ json: { stopped: true } }); });
+  await openSession(page, S.reply);
+  await expect(bg).toContainText('<b>빌드</b>가 끝날 때까지 기다리기'); await expect(bg).toContainText('1:0'); await expect(page.locator('#agentBody .replying')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('bg.png') }); await page.setViewportSize({ width: 390, height: 844 }); await expect(bg.locator('[data-bgstop]')).toBeInViewport(); await page.screenshot({ path: test.info().outputPath('bg-390.png') });
+  await bg.locator('[data-bgstop]').click(); await expect.poll(() => asked).toEqual([`/api/sessions/${encodeURIComponent(`tmux:${S.reply.pane}`)}/stop-task`, { task: 'b1' }]); await expect(bg).toBeHidden();
+});
+
 test('빈 글은 보낼 수 없다', async ({ page }) => {
   // [L2·BV] 빈칸·공백만
   await openSession(page, S.close);

@@ -22,7 +22,7 @@ import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { mergeView, writeTitle, openTree } from '../lib/merge.mjs';
-import { makeWorktree, workDir, discardWorktree, idleWorktrees } from '../lib/worktree.mjs';
+import { makeWorktree, workDir, discardWorktree, idleWorktrees, treeState } from '../lib/worktree.mjs';
 import { homeOf } from '../lib/branch.mjs';
 import { animalName } from '../lib/animal-name.mjs';
 import { modelSettings, editModels } from '../lib/models.mjs';
@@ -43,7 +43,7 @@ import { adopt, pastChats, earlier } from '../lib/adopt.mjs';
 import { rotOf } from '../lib/rot.mjs';
 import { roomRing, ringOf, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
 import { orcaLinkOn, setOrcaLink, chatVisual } from '../lib/orca-chat.mjs';
-import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, setSessionOptions, hideSession, hiddenSessions, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
+import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSessionTask, setSessionOptions, hideSession, hiddenSessions, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
@@ -374,7 +374,7 @@ async function handle(req, res) {
     try { const o = { cli: b.cli, cwd: checkCwd(b.cwd ?? ''), text: b.text }; return json(res, 201, hasPty() ? await startPtySession(o) : await startSession(o)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 세션 하나: 대화 마지막 쪽(GET), 그 앞 대화(history?key=&before=), 답장(message), 선택 창 키(keys, tmux만), 끝내기(close, tmux와 Orca 터미널)
-  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|options|queue|keys|stop|close|hide|seen|history|watch|title|context))?$/);
+  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|options|queue|keys|stop|stop-task|close|hide|seen|history|watch|title|context))?$/);
   if (sm) {
     // tmux 칸 id에 %가 있어서, 인코딩 안 하고 보낸 주소(tmux:%0)도 그대로 받는다 (잘못된 인코딩으로 서버가 죽지 않게)
     let id = sm[1]; try { id = decodeURIComponent(id); } catch {}
@@ -393,6 +393,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'title') { const b = await readBody(req), s = (await collectSessions()).find(x => x.id === id); if (!s) return json(res, 404, { error: tt('err.noSession') }); if (!sessionFile(id)) await sessionDetail(id).catch(() => null); return json(res, 200, { title: setTitle(id, b.title, s, sessionFile(id)) }); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
       if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopHeld(id));
+      if (req.method === 'POST' && act === 'stop-task') return json(res, 200, await stopSessionTask(id, (await readBody(req)).task));
       if (req.method === 'POST' && act === 'close') return json(res, 200, await closeSession(id));
       if (req.method === 'POST' && act === 'hide') { const b = await readBody(req); return json(res, 200, hideSession(id, b?.on !== false)); }
     } catch (e) { return json(res, 400, { error: e.message }); }
@@ -480,6 +481,7 @@ async function handle(req, res) {
   }
   if (req.method === 'GET' && p === '/api/folders/status') {
     let dir; try { dir = checkCwd(url.searchParams.get('path') ?? ''); } catch (e) { return json(res, 400, { error: e.message }); }
+    if (url.searchParams.has('tree')) return json(res, 200, { tree: treeState(dir) });
     return json(res, 200, { dirty: existsSync(join(dir, '.git')) ? await gitDirty(dir) : null });
   }
   // 프로젝트 폴더 등록·해제: { add: "~/code" } 또는 { remove: "~/code" }. 해제해도 폴더는 그대로다

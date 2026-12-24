@@ -671,6 +671,8 @@
   "new.noteLiveNoFirst": " This CLI does not take a first message, so send it as a reply after it starts.",
   "new.needCwd": "Choose a working folder.",
   "new.noteSolo": "1:1 task: edits safely in a git worktree of {cwd}.",
+  "new.noteEmpty": "1:1 task: edits {cwd} directly because it has no commits yet.",
+  "new.noteNoGit": "1:1 task: edits {cwd} directly because it is not a git repository.",
   "new.noteHere": "1:1 task: edits {cwd} directly without creating a new worktree. Unfinished changes stay as they are.",
   "new.needCwdSolo": "A 1:1 task needs a working folder.",
   "new.needTwo": "A debate needs at least two participants.",

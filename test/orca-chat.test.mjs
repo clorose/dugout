@@ -39,7 +39,7 @@ const srv = createServer(s => {
 test.before(() => new Promise(r => srv.listen(SOCK, r)));
 test.after(() => { srv.close(); rmSync(tmp, { recursive: true, force: true }); });
 test.beforeEach(reset);
-const { chatOptions, setChatOptions, stopChat, setOrcaLink, orcaLinkOn, chatAsks, chatVisual } = await import('../lib/orca-chat.mjs');
+const { chatOptions, setChatOptions, stopChat, stopChatTask, setOrcaLink, orcaLinkOn, chatAsks, chatVisual } = await import('../lib/orca-chat.mjs');
 const sets = () => got.filter(q => q.method === 'agentSession.setOption').map(q => [q.params.key, q.params.value]);
 
 test('읽기: 별칭은 가리키는 모델 하나로 합치고, 모르는 노력 수준은 빼고, 권한은 duggle 이름으로 준다', async () => {
@@ -133,4 +133,11 @@ test('허락하기 전에는, 설정을 못 읽을 때도, Orca에 아무것도 
   rmSync(link); await off();
   for (const x of ['', '{', '{"on":"yes"}', 'null']) { writeFileSync(link, x); await off(); }
   for (const x of [false, 'true', 1, undefined]) { setOrcaLink(x); await off(); }
+});
+
+test('백그라운드 명령 멈추기: 그 하나만 가리킨다. ID가 없으면 모두 멈추라는 뜻이 되므로 요청하지 않는다', async () => {
+  assert.deepEqual(await stopChatTask('busy', 'b1'), { stopped: true });
+  const { envelope, ...fields } = got[0].params; assert.deepEqual([got.length, got[0].method, fields], [1, 'agentSession.cancel', { turnId: 'background-tasks', scope: 'background-tasks', taskId: 'b1' }]);
+  assert.equal(envelope.payloadFingerprint, createHash('sha256').update('{"fields":{"scope":"background-tasks","taskId":"b1","turnId":"background-tasks"},"method":"agentSession.cancel","sessionId":"busy"}').digest('hex'));
+  got = []; for (const t of [undefined, null, '', '../x']) await assert.rejects(stopChatTask('busy', t)); assert.deepEqual(got, []);
 });

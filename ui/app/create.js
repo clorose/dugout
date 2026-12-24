@@ -102,6 +102,13 @@ const addMenu = () => mode === 'live'
 const chairMenu = () => `<div class="pop menu"><div class="grp">${esc(tr('new.chairMenuHead'))}</div>`
   + ADAPTERS.map(a => `<button type="button" class="opt" data-chair="${a.id}">${av(a.id, a.label)}<span class="tx">${esc(a.label)}</span>${chair === a.id ? '<span class="ck">✓</span>' : ''}</button>`).join('')
   + `<div class="sepl"></div><button type="button" class="opt" data-chair=""><span class="tx">${esc(tr('new.chairOff'))}<small>${esc(tr('new.chairOffDesc'))}</small></span>${chair ? '' : '<span class="ck">✓</span>'}</button></div>`;
+// 1:1 채널이 어디서 고치는지. 커밋이 없거나 git 저장소가 아니면 워크트리를 못 만들어 그 폴더에서 바로 고친다
+let TREE = {}; // 폴더 → 'ok' | 'empty' | 'none' | null(묻는 중이거나 모른다)
+function soloNote() {
+  const p = cwdValue; if (workHere()) return tr('new.noteHere', { cwd: p });
+  if (!(p in TREE)) { TREE[p] = null; api(`/api/folders/status?tree&path=${encodeURIComponent(p)}`).then(r => r.json()).catch(() => ({})).then(r => { TREE[p] = r.tree ?? null; if (cwdValue === p && mode === 'solo') renderSeats(); }); }
+  const key = { ok: 'new.noteSolo', empty: 'new.noteEmpty', none: 'new.noteNoGit' }[TREE[p]]; return key ? tr(key, { cwd: p }) : ' ';
+}
 function renderSeats() {
   const solo = solo1(), live = mode === 'live';
   const liveCli = LIVE.clis.find(c => c.id === seats[0]?.cli);
@@ -112,7 +119,7 @@ function renderSeats() {
     + (mode === 'debate' ? `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="${esc(tr('new.chairTitle'))}">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>${esc(tr('common.chair'))}</b><small>${esc(chair ? ADAPTERS.find(a => a.id === chair)?.label ?? chair : tr('new.noChair'))}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>` : '');
   $('#modeSeg').innerHTML = [['debate', tr('new.modeDebate')], ['solo', tr('new.modeSolo')], ...(LIVE.tmux && LIVE.clis.length ? [['live', tr('new.modeLive')]] : [])].map(([v, t]) => `<button type="button" data-mode="${v}" class="${mode === v ? 'on' : ''}">${esc(t)}</button>`).join('');
   $('#whoNote').textContent = live ? (cwdValue ? `${tr('new.noteLive', { cwd: cwdValue })}${$('#newForm').text.value.trim() && !liveCli?.firstArg ? tr('new.noteLiveNoFirst') : ''}` : tr('new.needCwd'))
-    : solo ? (cwdValue ? tr(workHere() ? 'new.noteHere' : 'new.noteSolo', { cwd: cwdValue }) : tr('new.needCwdSolo'))
+    : solo ? (cwdValue ? soloNote() : tr('new.needCwdSolo'))
     : seats.length < 2 ? tr('new.needTwo') : orderNote() ? tr('new.orderStyle', { order: orderNote() }) : `${tr('new.orderSeats', { order: seats.map((_, i) => seatName(i)).join(' → ') })}${chair ? tr('new.orderChair') : ''}`;
   const text = $('#newForm').text.value.trim();
   // 첫 메시지가 있으면 바로 시작, 비어 있으면 빈 채널만 만든다
@@ -184,7 +191,7 @@ function openNew(presetCwd = '', presetMode = 'debate', here = false) {
   $('#newForm').reset(); $('#newErr').textContent = ''; $('#adv').hidden = true;
   mode = presetMode; openMenu = null; chair = firstCli(); style = ''; dropRoles();
   seats = (presetMode === 'debate' ? [chair, secondCli(chair)] : [chair]).map(cli => ({ cli, model: null }));
-  cwdValue = presetCwd; cwdHere = here ? presetCwd : ''; syncCwd(); renderSeats(); loadFolders();
+  TREE = {}; cwdValue = presetCwd; cwdHere = here ? presetCwd : ''; syncCwd(); renderSeats(); loadFolders();
   showNew(true); $('#newForm').text.focus();
 }
 async function openNewFor(projectName) {

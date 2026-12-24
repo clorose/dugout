@@ -25,7 +25,7 @@ async function openAgent(id) {
   $('#agentHint').textContent = !can ? tr('agent.readOnlyLong', { host: x?.host ? x.host + ' ' : '' }) : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? tr('agent.hintLive') : tr('agent.hintQueued')) : tr('agent.enterHint');
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
   $('#agentActs').innerHTML = agentMenu(x) ? dotsBtn('agentMore') : '';
-  $('#agentErr').textContent = ''; setQuote(false, ''); $('#agentStop').hidden = true; $('#agentStop').disabled = false; LINK = '';
+  $('#agentErr').textContent = ''; setQuote(false, ''); $('#agentStop').hidden = true; $('#agentStop').disabled = false; LINK = ''; AGENTBG = []; drawBg();
   const ta = $('#agentIn'); ta.value = DRAFTS[id] ?? ''; ta.disabled = !can; hint(ta, can ? tr('common.replyPlaceholder') : tr('agent.readOnlyHint')); syncAgent();
   drawQueue($('#agentQ')); drawWatches($('#agentW'));
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
@@ -81,6 +81,7 @@ async function loadAgent(id, quiet) {
   $('#agentSub').textContent = [agentSubBase, r.usage ? `${r.usage.partial ? '~' : ''}${usageText(r.usage)}` : ''].filter(Boolean).join(' · ');
   renderCtxRing($('#agentCtx'), r.usage?.context || 0, r.usage?.model, r.usage?.window, r.usage?.cap, r.source !== 'peer' && r.source !== 'remote' ? r.agent : null);
   $('#agentStop').hidden = !((r.working || r.asks) && r.canStop); if (!r.working) $('#agentStop').disabled = false;
+  AGENTBG = Array.isArray(r.tasks) ? r.tasks : []; drawBg();
   syncAgentModel(id, r);
   syncAgentPerm(r);
   drawQueue($('#agentQ'), r.queue, r.waiting, r.when, r.sent, true, r.held); drawWatches($('#agentW'), r.watches);
