@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>프로젝트 코치 시안</title>
+<!-- 프로젝트를 눌렀을 때의 화면. 대화와 이름은 모두 지어낸 것이다 -->
+<style>
+  :root {
+    --t1: var(--text, #17181c); --t2: var(--tx-2, #55575f); --t3: var(--muted, #6b6d77); --b0: var(--bg, #fff); --b1: var(--raise, #fff); --b2: var(--soft, #f1f1f3);
+    --ln: var(--line-2, rgba(15,15,25,.14)); --ac: var(--accent, #5b5de0); --acb: var(--accent-bg, rgba(91,93,224,.1)); --gr: var(--green, #1d9560); --rd: var(--red, #d6403a); --am: var(--amber, #b57614);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: var(--t1); background: var(--b0); }
+  button, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ac); outline-offset: -2px; }
+  svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .app { display: grid; grid-template-columns: minmax(270px, 38%) 1fr; height: 620px; }
+  .left { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--ln); }
+  .right { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+  /* 왼쪽: 프로젝트 이름, 코치, 탭 */
+  .top { display: flex; align-items: center; height: 52px; padding: 0 14px; }
+  .top b { font-size: 16px; } .top button { margin-left: auto; padding: 5px 11px; border: 1px solid var(--ln); border-radius: 6px; font-size: 13px; font-weight: 600; }
+  .row { display: grid; grid-template-columns: 38px 1fr; column-gap: 11px; width: calc(100% - 12px); margin: 0 6px 2px; padding: 9px 8px; border-radius: 8px; }
+  .row:hover { background: var(--b2); } .row.on { background: var(--acb); }
+  .face { width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--ln); background: #fff; display: grid; place-items: center; }
+  .face img { width: 26px; height: 26px; object-fit: contain; }
+  .face.coach { background: var(--ac); border-color: transparent; color: #fff; } .face.coach svg { width: 21px; height: 21px; }
+  .l1 { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+  .l1 b { flex: 0 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .no { color: var(--t3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .tm { margin-left: auto; flex: none; font-size: 12px; color: var(--t3); }
+  .tm.new { color: var(--rd); font-weight: 600; } .tm.work { color: var(--am); font-weight: 600; }
+  .l2 { font-size: 13px; color: var(--t2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs { display: flex; gap: 18px; margin: 8px 14px 6px; border-bottom: 1px solid var(--ln); }
+  .tabs button { padding: 7px 0 8px; margin-bottom: -1px; font-size: 13px; color: var(--t3); border-bottom: 2px solid transparent; }
+  .tabs button[aria-selected="true"] { color: var(--t1); font-weight: 600; border-color: var(--t1); }
+  .tabs span { font-weight: 400; color: var(--t3); margin-left: 3px; }
+  .list { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
+
+  /* 서버·워크트리: 가려내는 데 필요한 것(포트, 브랜치)이 먼저다 */
+  .line { display: flex; align-items: center; gap: 10px; padding: 9px 14px; min-height: 52px; }
+  .line > svg { color: var(--t3); } .line.up > svg { color: var(--gr); }
+  .line div { flex: 1; min-width: 0; } .line b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .line small { display: block; font-size: 12.5px; color: var(--t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .line button { flex: none; padding: 4px 10px; border-radius: 6px; font-size: 13px; color: var(--t2); } .line button:hover { background: var(--b2); color: var(--t1); }
+
+  /* 오른쪽 */
+  .head { display: flex; align-items: center; gap: 9px; height: 52px; flex: none; padding: 0 18px; border-bottom: 1px solid var(--ln); }
+  .head b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .head small { color: var(--t3); font-size: 13px; white-space: nowrap; }
+  .back { display: none; padding: 6px; margin-left: -8px; }
+  .log { flex: 1; min-height: 0; overflow: auto; padding: 16px 18px 6px; }
+  .me { display: flex; justify-content: flex-end; margin: 14px 0; } .me p { margin: 0; max-width: 82%; padding: 8px 13px; border-radius: 14px 14px 4px 14px; background: var(--acb); }
+  .ai { margin: 14px 0; max-width: 60ch; } .ai p { margin: 0 0 7px; }
+  .go { color: var(--ac); font-weight: 600; } .go:hover { text-decoration: underline; }
+  .note { margin: 14px 0; text-align: center; font-size: 12.5px; color: var(--t3); }
+
+  /* 맡겨 둔 일: 어느 방이 끝나면 어느 방이 무엇을 하는지 */
+  .plan { flex: none; margin: 0 18px; padding: 10px 0 8px; border-top: 1px solid var(--ln); }
+  .plan h2 { margin: 0 0 3px; font-size: 12.5px; font-weight: 600; color: var(--t3); }
+  .step { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13.5px; }
+  .step .txt { flex: 1; min-width: 0; } .step i { font-style: normal; color: var(--t3); }
+  .step .st { flex: none; font-size: 12.5px; color: var(--am); font-weight: 600; } .step.done .st { color: var(--gr); }
+  .step .x { flex: none; padding: 5px; border-radius: 5px; color: var(--t3); } .step .x:hover { background: var(--b2); color: var(--t1); } .step .x svg { display: block; width: 13px; height: 13px; }
+  .in { flex: none; display: flex; align-items: flex-end; gap: 8px; margin: 4px 18px 16px; padding: 9px 9px 9px 13px; border: 1px solid var(--ln); border-radius: 10px; background: var(--b1); }
+  .in:focus-within { border-color: var(--ac); }
+  .in textarea { flex: 1; min-width: 0; height: 24px; padding: 0; border: 0; outline: 0; resize: none; background: none; line-height: 24px; } .in textarea::placeholder { color: var(--t3); }
+  .in button { width: 30px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: var(--ac); color: #fff; } .in button:disabled { background: var(--b2); color: var(--t3); cursor: default; }
+
+  .demo { padding: 12px 14px 2px; border-top: 1px solid var(--ln); font-size: 13px; color: var(--t3); }
+  .demo button { font-weight: 600; color: var(--ac); } .demo button:disabled { color: var(--t3); cursor: default; }
+
+  @media (max-width: 660px) {
+    .app { grid-template-columns: 1fr; } .left { border-right: 0; } .right { display: none; }
+    .app.open .left { display: none; } .app.open .right { display: flex; } .back { display: block; }
+    .tabs button { padding: 11px 0; } .line button { padding: 9px 11px; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <section class="left" aria-label="달빛농장">
+    <div class="top"><b>달빛농장</b><button type="button">+ 새 채팅</button></div>
+    <div id="coachRow"></div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="list" id="list" role="tabpanel"></div>
+  </section>
+  <section class="right" id="right"></section>
+</div>
+<div class="demo">시안에서 해 보기: 1. 코치에게 보내기(↑) 누르기 → 2. <button type="button" id="finish">모델 방이 끝난 것으로 하기</button></div>
+
+<script>
+const $ = s => document.querySelector(s), esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  coach: I('<circle cx="9" cy="14" r="6"/><path d="M9 8h12v4h-6.4"/><circle cx="9" cy="14" r="1.6"/>'), web: I('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M9 21h6"/>'), back: I('<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>'),
+  tree: I('<circle cx="6" cy="5" r="2.4"/><circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="8" r="2.4"/><path d="M6 7.5v9M18 10.5c0 4-6 3-11 6"/>'), send: I('<path d="M12 19V5M6 11l6-6 6 6"/>'), x: I('<path d="M6 6l12 12M18 6L6 18"/>'), prev: I('<path d="M15 5l-7 7 7 7"/>'),
+};
+const LOGO = { claude: '<img src="../../../discord/avatars/claude.png" alt="Claude">', codex: '<img src="../../../discord/avatars/codex.png" alt="Codex">', agy: '<img src="../../../discord/avatars/agy.png" alt="Antigravity">' };
+
+const chats = [
+  { ai: 'codex', title: '작물 모델 깎기', last: '당근과 호박 모델을 만드는 중', tm: '일하는 중', k: 'work', log: [['me', '당근이랑 호박 모델 만들어 줘'], ['ai', '당근부터 만들고 있습니다. 끝나면 두 파일을 함께 올리겠습니다.']] },
+  { ai: 'claude', title: '밭 심기와 수확', last: '심기까지 됐고, 수확은 모델이 있어야 합니다.', tm: '새 답', k: 'new', log: [['me', '씨 뿌리고 거두는 것까지 만들어 줘'], ['ai', '심기까지 됐습니다. 수확 화면은 작물 모델이 있어야 이어서 할 수 있습니다.']] },
+  { ai: 'agy', title: '농장 배경 음악', last: '아침과 밤 두 곡을 골랐습니다. 어느 쪽으로 할까요?', tm: '12분 전', log: [['me', '배경 음악 골라 줘'], ['ai', '아침과 밤 두 곡을 골랐습니다. 어느 쪽으로 할까요?']] },
+  { ai: 'claude', title: '상점 화면', last: '가격표를 맞추고 main에 머지했습니다.', tm: '2시간 전', log: [['me', '상점 가격표 정리해 줘'], ['ai', '가격표를 맞추고 main에 머지했습니다.']] },
+];
+const servers = [['web', 'localhost:5173', '화면 · 16시간 켜짐'], ['back', 'localhost:8080', '백엔드 · 16시간 켜짐'], ['back', 'localhost:8090', '저장 서버 · 3일 켜짐']];
+const trees = [['fix/rain-effect', '비 효과. 열린 채팅 없음'], ['feat/fishing', '낚시. 열린 채팅 없음']];
+const link = i => `<button type="button" class="go" data-chat="${i}">${esc(chats[i].title)}</button>`;
+let tab = '채팅', cur = 'coach', step = 'none';
+const coach = [
+  ['me', '지금 어디까지 됐어?'],
+  ['ai', `<p>심기까지 끝났고, 수확이 작물 모델을 기다리고 있습니다. ${link(0)}에서 만드는 중입니다.</p><p>정해 주실 것이 하나 있습니다. ${link(2)}에서 아침 곡과 밤 곡 중 하나를 골라 달라고 합니다.</p>`],
+];
+
+function left() {
+  const say = step === 'wait' ? '모델이 끝나기를 기다리는 중' : step === 'done' ? '수확을 이어서 시켰습니다' : '정해 주실 것이 하나 있습니다';
+  $('#coachRow').innerHTML = `<button type="button" class="row ${cur === 'coach' ? 'on' : ''}" data-coach><span class="face coach">${ICON.coach}</span><span style="min-width:0"><span class="l1"><b>코치</b></span><span class="l2" style="display:block">${say}</span></span></button>`;
+  $('#tabs').innerHTML = [['채팅', chats.length], ['서버', servers.length], ['워크트리', trees.length]].map(([t, n]) => `<button type="button" role="tab" aria-selected="${t === tab}" data-tab="${t}">${t}<span>${n}</span></button>`).join('');
+  $('#list').innerHTML = tab === '채팅' ? chats.map((c, i) => `<button type="button" class="row ${cur === i ? 'on' : ''}" data-chat="${i}"><span class="face">${LOGO[c.ai]}</span><span style="min-width:0"><span class="l1"><span class="no">${i + 1}</span><b>${esc(c.title)}</b><span class="tm ${c.k ?? ''}">${c.tm}</span></span><span class="l2" style="display:block">${esc(c.last)}</span></span></button>`).join('')
+    : tab === '서버' ? servers.map(([k, a, b]) => `<div class="line up">${ICON[k]}<div><b>${a}</b><small>${b}</small></div><button type="button">끄기</button></div>`).join('')
+    : trees.map(([a, b]) => `<div class="line">${ICON.tree}<div><b>${a}</b><small>${b}</small></div><button type="button">채팅 열기</button></div>`).join('');
+}
+const msg = ([who, t]) => who === 'me' ? `<div class="me"><p>${esc(t)}</p></div>` : who === 'note' ? `<div class="note">${t}</div>` : `<div class="ai">${t.startsWith('<p>') ? t : `<p>${esc(t)}</p>`}</div>`;
+function right() {
+  const c = cur === 'coach' ? null : chats[cur], draft = $('#ta')?.value ?? '';
+  $('#right').innerHTML = `<div class="head"><button type="button" class="back" data-back aria-label="목록으로">${ICON.prev}</button>${c ? `<b>${esc(c.title)}</b>` : '<b>코치</b><small>달빛농장만 봅니다</small>'}</div>
+    <div class="log" id="log">${(c ? c.log : coach).map(msg).join('')}</div>
+    ${!c && step !== 'none' ? `<div class="plan"><h2>맡겨 둔 일</h2><div class="step ${step}"><span class="txt">${link(0)} <i>끝나면</i> ${link(1)}<i>에서 수확 만들기</i></span><span class="st">${step === 'done' ? '이어서 하는 중' : '기다리는 중'}</span>${step === 'wait' ? `<button type="button" class="x" data-cancel aria-label="그만 기다리기" title="그만 기다리기">${ICON.x}</button>` : ''}</div></div>` : ''}
+    <form class="in" id="form"><textarea id="ta" rows="1" aria-label="메시지" placeholder="${c ? '메시지 보내기' : step === 'none' ? '모델 끝나면 수확 이어서 만들게 해' : '코치에게 말하기'}"></textarea><button type="submit" aria-label="보내기">${ICON.send}</button></form>`;
+  $('#ta').value = draft; $('#log').scrollTop = 1e6;
+}
+const draw = () => { left(); right(); $('#finish').disabled = step !== 'wait'; };
+const open = who => { cur = who; if ($('#ta')) $('#ta').value = ''; $('#app').classList.add('open'); draw(); };
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) { tab = b.dataset.tab; left(); }
+  else if (b.dataset.chat) open(Number(b.dataset.chat));
+  else if ('coach' in b.dataset) open('coach');
+  else if ('back' in b.dataset) $('#app').classList.remove('open');
+  else if ('cancel' in b.dataset) { step = 'none'; coach.push(['note', '기다리기를 그만뒀습니다']); draw(); }
+  else if (b.id === 'finish') {
+    step = 'done'; Object.assign(chats[0], { last: '당근과 호박 모델을 main에 머지했습니다.', tm: '방금', k: '' }); chats[0].log.push(['ai', '당근과 호박 모델을 만들어 main에 머지했습니다.']);
+    Object.assign(chats[1], { last: '수확 화면을 만드는 중', tm: '일하는 중', k: 'work' }); chats[1].log.push(['note', '코치가 시켰습니다'], ['me', '작물 모델이 main에 들어왔습니다. 받아서 수확을 만들어 주세요.']);
+    coach.push(['ai', `<p>모델이 main에 들어온 것을 확인하고, ${link(1)}에 수확을 시켰습니다.</p>`]); cur = 'coach'; draw();
+  }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault(); const ta = $('#ta'), t = ta.value.trim() || (cur === 'coach' && step === 'none' ? ta.placeholder : ''); if (!t) return; ta.value = '';
+  if (cur !== 'coach') { chats[cur].log.push(['me', t]); return draw(); }
+  coach.push(['me', t]);
+  if (step === 'none') { step = 'wait'; coach.push(['ai', `<p>네. ${link(0)}이 끝나고 main에 머지되면 ${link(1)}에 수확을 시키겠습니다. 그때까지는 쉽니다.</p>`]); } else coach.push(['ai', '시안이라 여기까지만 답합니다.']);
+  draw(); $('#ta').focus();
+});
+document.addEventListener('keydown', e => { if (e.target.id === 'ta' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#form').requestSubmit(); } });
+draw();
+</script>
+</body>
+</html>
