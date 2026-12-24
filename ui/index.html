@@ -24,7 +24,7 @@
   <nav class="nav" id="projects" aria-label="프로젝트별 · Alt와 위아래 화살표로 자리 옮기기" data-i18n-aria="nav.byProject"></nav>
   <nav class="nav" id="projMore" aria-label="다른 프로젝트" data-i18n-aria="nav.otherProjects" hidden></nav>
   <div id="navSay" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
-  <div class="side-foot set-foot"><button type="button" class="fl" id="setBtn" aria-haspopup="dialog"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span class="tx" data-i18n="set.title">설정</span><span class="set-alert" id="setAlert" data-i18n="setup.needLogin" hidden>로그인 필요</span></button></div>
+  <div class="side-foot set-foot"><button type="button" class="fl" id="setBtn" aria-haspopup="dialog" aria-keyshortcuts="Meta+, Control+,"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span class="tx" data-i18n="set.title">설정</span><span class="set-alert" id="setAlert" data-i18n="setup.needLogin" hidden>로그인 필요</span><kbd aria-hidden="true" data-mod=",">⌘,</kbd></button></div>
 </aside>
 
 <section id="list">
@@ -41,7 +41,7 @@
   <section id="emptyView">
     <div><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 13h5l1.5 3h3l1.5-3h5"/><path d="M5.5 6h13L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg></div>
     <b data-i18n="list.emptyTitle">목록에서 하나를 고르세요</b><span data-i18n="list.emptyDesc">채널을 고르면 대화 전체가, 열린 세션을 고르면 대화 전체와 답장 칸이 여기에 열립니다.</span>
-    <div class="keys"><span><kbd>⌘K</kbd> <span data-i18n="keys.huddle">허들</span></span><span><kbd>/</kbd> <span data-i18n="keys.search">찾기</span></span><span><kbd>J</kbd><kbd>K</kbd> <span data-i18n="keys.move">위아래</span></span><span><kbd>⌘,</kbd> <span data-i18n="set.title">설정</span></span><span><kbd>Esc</kbd> <span data-i18n="keys.close">닫기 · 일하는 중이면 중단</span></span></div></div>
+    <div class="keys"><span><kbd data-mod="K">⌘K</kbd> <span data-i18n="keys.huddle">허들</span></span><span><kbd>/</kbd> <span data-i18n="keys.search">찾기</span></span><span><kbd>J</kbd><kbd>K</kbd> <span data-i18n="keys.move">위아래</span></span><span><kbd data-mod=",">⌘,</kbd> <span data-i18n="set.title">설정</span></span><span><kbd>Esc</kbd> <span data-i18n="keys.close">닫기 · 일하는 중이면 중단</span></span></div></div>
   </section>
 
   <section id="hqView" hidden>

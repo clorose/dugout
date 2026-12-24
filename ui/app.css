@@ -1078,6 +1078,7 @@
   /* 설정 창과 첫 실행 안내 */
   /* 왼쪽 메뉴 맨 아래: 프로젝트가 많아도 늘 보인다 */
   .set-foot { position:sticky; bottom:-12px; margin:auto -10px -12px; padding:8px 10px; background:var(--side); border-top:1px solid var(--line); }
+  .set-foot kbd { margin-left:auto; flex:none; } .set-alert:not([hidden]) + kbd { margin-left:0; } @media (hover:none) { .set-foot kbd { display:none; } }
   .set-foot .ki { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
   .set-alert { margin-left:auto; font:500 12px/1 var(--sans); color:var(--amber); }
 
