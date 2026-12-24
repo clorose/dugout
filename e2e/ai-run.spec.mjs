@@ -420,9 +420,27 @@ test('옮겨 온 채널: 맨 위로 올리면 앞 대화가 이어 붙고 보던
   await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '옮겨 온 대화');
   const log = page.locator('#log'); await expect(log).toContainText('답 79번'); await expect(log).not.toContainText('답 0번'); await expect.poll(() => log.evaluate(e => e.scrollHeight - e.scrollTop - e.clientHeight)).toBeLessThan(5);
   const line = log.locator('.m.me', { hasText: /물음 70번$/ });
-  await log.evaluate(e => { e.scrollTop = 300; }); await expect(log).toContainText('물음 20번'); await page.waitForTimeout(200); const y = (await line.boundingBox()).y; expect(y).toBeGreaterThan(-600); expect(y).toBeLessThan(900);
-  await log.evaluate(e => { e.scrollTop = 0; }); await expect(log.locator('.m.me').first()).toContainText('물음 0번'); await expect(log.locator('.early')).toHaveCount(0); expect(await log.locator('.m.me').count()).toBe(80);
+  await log.evaluate(e => { e.scrollTop = 300; }); await expect(log).toContainText('물음 41번'); await page.waitForTimeout(200); const y = (await line.boundingBox()).y; expect(y).toBeGreaterThan(-600); expect(y).toBeLessThan(900);
+  await expect.poll(async () => { await log.evaluate(e => { e.scrollTop = 0; }); return log.locator('.m.me').first().textContent(); }).toContain('물음 0번'); await expect(log.locator('.early')).toHaveCount(0); expect(await log.locator('.m.me').count()).toBe(80);
   await page.evaluate(() => applyView(lastView)); expect(await log.locator('.m.me').count()).toBe(80); // 새로 그려도 남는다
+});
+
+test('긴 채널: 마지막 말만 그리고, 위로 올리면 앞쪽이 이어 나오고 보던 줄은 움직이지 않는다', async ({ page }) => {
+  // [Inv] 처음부터 다 그리면 열 때와 창 크기를 바꿀 때 화면이 멈춘다
+  app.seedRoom('room-huge', { title: '아주 긴 대화', cwd: app.proj('beta-api'), seen: Date.now(), history: Array.from({ length: 200 }, (_, i) => [{ kind: 'user', ts: ago(9e6 - i * 2000), text: `물음 ${i}번` }, { kind: 'ai', id: 'claude', label: 'Claude', turn: i + 1, ts: ago(9e6 - i * 2000 - 900), text: `답 ${i}번` }]).flat() });
+  await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '아주 긴 대화');
+  const log = page.locator('#log'), n = () => log.locator('.m').count(), gap = () => log.evaluate(e => Math.round(e.scrollHeight - e.scrollTop - e.clientHeight));
+  await expect(log).toContainText('답 199번'); await expect.poll(gap).toBeLessThan(3); expect(await n()).toBeLessThan(130); await expect(log).not.toContainText('물음 0번');
+  const top = await log.locator('.m.me').first().textContent(), line = log.locator('.m.me', { hasText: top.match(/물음 \d+번/)[0] }), y = async () => Math.round((await line.boundingBox()).y);
+  await log.evaluate(e => { e.scrollTop = 400; }); await expect.poll(n).toBeGreaterThan(130 - 60); await page.waitForTimeout(150); const at = await y(); await page.evaluate(() => applyView(lastView)); expect(Math.abs(await y() - at)).toBeLessThan(3);
+  for (let i = 0; i < 12 && !(await log.textContent()).includes('물음 0번'); i++) { await log.evaluate(e => { e.scrollTop = 0; }); await page.waitForTimeout(80); }
+  await expect(log.locator('.m.me').first()).toContainText('물음 0번'); expect(await log.locator('.m.me').count()).toBe(200);
+  // 맨 아래로 돌아와 새 말이 오면 다시 마지막 것만 남고, 맨 아래에 있는다
+  await log.evaluate(e => { e.scrollTop = e.scrollHeight; }); await page.waitForTimeout(150); await page.evaluate(() => applyView({ ...lastView, history: [...lastView.history, { kind: 'user', ts: Date.now(), text: '새로 온 말' }] }));
+  await expect(log).toContainText('새로 온 말'); expect(await n()).toBeLessThan(130); await expect.poll(gap).toBeLessThan(3);
+  // 앞쪽에 아직 기다리는 물음이 있으면 그려진 곳 밖이어도 보인다
+  await page.evaluate(() => { const h = [...lastView.history]; h.splice(3, 0, { kind: 'system', event: 'ask', ask: 'old', ts: h[3].ts, tool: 'Bash', text: '오래된 허락', what: 'ls' }); applyView({ ...lastView, state: { ...lastView.state, asking: [{ id: 'old', who: 'claude' }] }, history: h }); });
+  await expect(log.locator('.att.ask.open')).toContainText('오래된 허락'); expect(await n()).toBeLessThan(130);
 });
 
 test('그림이 늦게 떠도 맨 아래에 있고, 위쪽을 읽고 있으면 그 줄이 그대로 있다', async ({ page }) => {

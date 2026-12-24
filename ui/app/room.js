@@ -143,15 +143,16 @@ $('#log').addEventListener('click', async e => {
 });
 // 대화를 압축한 자리: 가운데 한 줄. 앞뒤로 대화에 든 양을 적는다
 const packHtml = e => sys([tr(e.auto ? 'chat.packAuto' : 'chat.packDone'), e.from && e.to ? `${tok(e.from)} → ${tok(e.to)}` : e.from ? tr('chat.packWas', { from: tok(e.from) }) : ''].filter(Boolean).join(' '), 'pack', e.idle ? tr('chat.packedIdle') : '');
-// → 덩어리의 html 목록 (patchParts)
-function renderRoom(view) {
+// → 덩어리의 html 목록 (patchParts). first번째 말부터 그린다. 그 앞에서 아직 기다리는 물음은 빼지 않는다
+function renderRoom(view, first = 0) {
   const { state, history } = view;
   $('#log').classList.toggle('dm', !view.kind);
   const html = [], asks = []; // asks = 답을 기다리는 허락 요청. 진행 상황보다 아래(맨 끝)에 둔다
   const askAt = mergeAskAt(view);
   for (let i = 0; i < history.length; i++) {
-    const e = history[i], prev = history[i - 1];
-    if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
+    const e = history[i], prev = i > first ? history[i - 1] : undefined;
+    if (i < first && !(e.event === 'ask' && state.asking?.some(a => a.id === e.ask))) continue;
+    if (i < first) { /* 날짜는 보이는 말에만 */ } else if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
     const cont = continues(prev, e);
     if (e.kind === 'user' && state.coach && e.text.startsWith('[duggle]')) html.push(coachNote(e));
     else if (e.kind === 'user') {
@@ -251,7 +252,7 @@ const isCut = v => cutOf(v.history) >= 0 && !PAST.has(current);
 const clearedHtml = (e, open) => `<div class="cleared"><b>${esc(e.text)}</b><span>${esc(tr('room.clearedNote'))}</span><button type="button" class="btn ghost sm" data-past aria-expanded="${open}">${esc(tr(open ? 'room.pastHide' : 'room.pastShow'))}</button></div>`;
 $('#log').addEventListener('click', e => {
   if (!e.target.closest('[data-past]')) return;
-  const log = $('#log'), open = !PAST.has(current); PAST[open ? 'add' : 'delete'](current); drawLog(lastView);
+  const log = $('#log'), open = !PAST.has(current); PAST[open ? 'add' : 'delete'](current); if (open) { const h = withEarly(lastView).history; showFrom(h, cutOf(h) - LOGN); } drawLog(lastView);
   if (open) { autoscroll = false; const c = [...log.querySelectorAll('.cleared')].at(-1); log.scrollTop += c.getBoundingClientRect().top - log.getBoundingClientRect().top - log.clientHeight / 2; logTop = log.scrollTop; loadEarly(); } // 앞 대화의 끝과 새 대화의 시작이 함께 보이게
   log.querySelector('[data-past]')?.focus({ preventScroll: true });
 });
@@ -260,18 +261,32 @@ const EARLY = {};
 const withEarly = v => { const e = v.state?.from && EARLY[current]; return e?.items.length ? { ...v, history: [...e.items, ...v.history] } : v; };
 const earlyHtml = v => { const e = EARLY[current]; return !v.state?.from || isCut(v) || e?.start === 0 ? '' : `<div class="tnote early">${e?.err ? `<button type="button" class="btn ghost sm" data-early>${esc(tr('agent.loadFailed'))}</button>` : esc(tr('agent.loadingOlder'))}</div>`; };
 async function loadEarly(force) {
+  if (lastView && $('#log').scrollTop <= 600 && moreLog()) return;
   const id = current, log = $('#log'), e = EARLY[id] ??= { items: [], start: null }; if (!lastView?.state?.from || isCut(lastView) || e.start === 0 || e.busy || (e.err && !force) || (log.scrollTop > 600 && !force)) return;
   e.busy = true; const r = await api(`/api/rooms/${encodeURIComponent(id)}/before${e.start == null ? '' : `?at=${e.start}`}`).then(x => x.json()).catch(() => null);
   e.busy = false; e.err = !r?.items; if (r?.items) { e.items = [...r.items, ...e.items]; e.start = r.start; }
-  if (current !== id || !lastView) return;
+  if (current !== id || !lastView || (!e.err && moreLog())) return;
   const gap = log.scrollHeight - log.scrollTop; drawLog(lastView); log.scrollTop = log.scrollHeight - gap; // 보던 줄은 그대로 있는다
   if (!e.err && log.scrollTop < 200) loadEarly();
 }
 $('#log').addEventListener('scroll', () => loadEarly(), { passive: true });
 $('#log').addEventListener('click', e => { if (e.target.closest('[data-early]')) loadEarly(true); });
+// 긴 채널을 처음부터 다 그리면 열 때와 창 크기를 바꿀 때 화면이 멈춘다. 마지막 LOGN개만 그리고, 위로 올리면 앞쪽을 이어 그린다
+const LOGN = 60, LOGAT = {}; // LOGAT = 채널 id → 그리기 시작한 말의 시각
+const showFrom = (h, i) => { i = Math.max(0, i); while (i > 0 && h[i - 1].ts === h[i].ts) i--; LOGAT[current] = h[i]?.ts; return i; };
+const firstOf = h => { const i = LOGAT[current] == null ? -1 : h.findIndex(e => e.ts >= LOGAT[current]); return i < 0 ? showFrom(h, h.length - LOGN) : i; };
+const partOf = view => { const cut = isCut(view) ? cutOf(view.history) : -1; return cut < 0 ? withEarly(view) : { ...view, history: view.history.slice(cut) }; };
+// 앞쪽을 더 그렸으면 true. 보던 줄은 그대로 있는다
+function moreLog() {
+  const log = $('#log'), h = partOf(lastView).history, i = firstOf(h); if (!i) return false;
+  if (!logLow()) autoscroll = false; // 위로 올린 것이다. 앞쪽이 붙어 자리가 늘기 전에 적는다
+  showFrom(h, i - LOGN); const gap = log.scrollHeight - log.scrollTop; drawLog(lastView); log.scrollTop = log.scrollHeight - gap; logTop = log.scrollTop;
+  if (log.scrollTop < 200) loadEarly();
+  return true;
+}
 function drawLog(view) {
-  const log = $('#log'), cut = isCut(view) ? cutOf(view.history) : -1;
-  patchParts(log, [earlyHtml(view), ...renderRoom(cut < 0 ? withEarly(view) : { ...view, history: view.history.slice(cut) })].filter(Boolean), liveEl);
+  const log = $('#log'), v = partOf(view), first = firstOf(v.history);
+  patchParts(log, [first ? '' : earlyHtml(view), ...renderRoom(v, first)].filter(Boolean), liveEl);
   markLast(log); placeLive();
 }
 function applyView(view) {
@@ -288,6 +303,7 @@ function applyView(view) {
   drawRoomQueue(view); drawWatches($('#roomW'), view.watches);
   const log = $('#log'), low = logLow();
   if (PROG?.gone) PROG = null;
+  if (low && $('#log').parts?.length > LOGN * 3) delete LOGAT[current]; // 켜 둔 채 길어지면 다시 마지막 것만 남긴다
   drawLog(view);
   if (low) { log.scrollTop = log.scrollHeight; logTop = log.scrollTop; }
   syncEnd(log, $('#logEnd')); loadEarly();

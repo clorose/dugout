@@ -316,7 +316,7 @@ function open(id, go = true) {
   current = id; currentAgent = null; autoscroll = true; logTop = 0; markSel(); setQuote(true, '');
   input.value = DRAFTS[id] ?? ''; grow(); syncSend();
   if (es) es.close();
-  lastView = null; PROG = null; if (logOf !== id) clearRoom(id); // 위쪽 단추보다 먼저. 앞 채널의 단추가 새 채널에 걸리지 않게
+  lastView = null; PROG = null; delete LOGAT[id]; if (logOf !== id) clearRoom(id); // 위쪽 단추보다 먼저. 앞 채널의 단추가 새 채널에 걸리지 않게
   $('#roomActs').innerHTML = ''; renderRoomActs();
   es = apiEvents(`/api/rooms/${encodeURIComponent(id)}/events?tail=1`);
   let hist = []; // 처음에는 기록을 모두, 그다음부터는 from번째 뒤로 달라진 것만 온다
