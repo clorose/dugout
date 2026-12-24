@@ -48,10 +48,13 @@ const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Se
 // 답할 차례인 대화는 새 답이거나 대기 중이다. 허들, 진행 중, 프로젝트가 같은 말을 쓴다 (나누는 기준은 actGroupOf)
 const waitPill = x => [tr(actGroupOf(x) === 'new' ? 'wait.new' : 'wait.rest'), 'waiting', 'reply'];
 // 프로젝트 화면의 줄에는 할 일이 있을 때만 적는다. 읽고 둔 답은 시각만 보인다
-const rowPill = x => inProject() && !isNew(x) && x.status !== 'working' && stateOf(x)[2] === 'reply' ? '' : pill(stateOf(x));
+const rowPill = x => { const st = stateOf(x), bg = isBg(x); return (st[2] === 'reply' && (bg || inProject() && !isNew(x) && x.status !== 'working') ? '' : pill(st)) + (bg ? bgPill() : ''); };
+// 답은 끝났지만 뒤에서 명령이나 서브에이전트가 돈다: 일하는 중도, 다 끝난 것도 아니다
+const isBg = x => !!x && x.status !== 'working' && (!!x.shell || x.state === 'shell');
+const bgPill = () => `<span class="pill-st bg" title="${esc(tr('bg.running'))}"><i class="spin" aria-hidden="true"></i>${esc(tr('bg.badge'))}</span>`;
 // 줄의 상태 → [글, 색, 그림]. 답할 차례는 무엇을 기다리는지(물어봄·허락·머지·답)로 나눈다
 const stateOf = x => x.archived ? [tr('tag.gray'), 'kept', 'box']
-  : x.source ? (x.status === 'working' ? inActive() || inHq() ? [tr('status.working'), 'working', 'work'] : ['', ''] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.askYou'), 'waiting', 'ask'] : /* 허락인지 물음인지는 열린 세션이 알려 주지 않는다 */ x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''])
+  : x.source ? (x.status === 'working' ? [tr('status.working'), 'working', 'work'] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.askYou'), 'waiting', 'ask'] : /* 허락인지 물음인지는 열린 세션이 알려 주지 않는다 */ x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''])
   : x.status === 'merge' ? [`${tr('act.take')} · ${x.files}`, 'merge', 'merge'] /* 토론에서 바꾼 파일. 1:1에서 합칠 것이 있는 것은 목록에 띄우지 않는다 (merge.js) */
   : x.asking ? ['choice', 'plan'].includes(x.asking) ? [tr('status.askYou'), 'waiting', 'ask'] : [tr('status.blocked'), 'waiting', 'lock'] // 골라 달라거나 계획을 봐 달라는 것과, 도구를 써도 되는지 묻는 것
   : x.status === 'working' ? [x.speaking && x.mode !== 'solo' ? tr('status.turn', { name: x.speaking }) : tr('status.working'), 'working', 'work']
@@ -80,7 +83,6 @@ const WH = {
   orca: () => `<img class="wi app" src="${apiUrl('/avatars/orca.png')}" alt="Orca">`,
 };
 const whItem = (icon, text, cls = '') => `<span class="w ${cls}">${icon}${text ? `<span>${esc(text)}</span>` : ''}</span>`;
-const bgItem = x => x.status !== 'working' && (x.shell || x.state === 'shell') ? whItem('<i class="spin"></i>', tr('bg.running'), 'bg') : ''; // 답은 끝났지만 뒤에서 명령이 돈다
 // 브랜치는 기본 브랜치(main)도 적는다: 원래 폴더에서 바로 고치는 중인 것을 알 수 있다. 프로젝트 이름과 같으면 적지 않는다. 폴더 위치는 마우스를 올리면 나온다
 const brOf = x => x.branch && x.branch !== x.projectName ? x.branch : '';
 const brItem = x => brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
@@ -98,7 +100,7 @@ function dashRow(r) {
   const line2 = r.reply?.text ? `<div class="l2">${said(r)}${esc(r.reply.text)}</div>` : '';
   return `<div class="dr ${r.archived ? 'kept' : r.status} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null, r.mode === 'solo')}
     <div class="l0">${rowNo(r.id)}<span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
-    ${line2}${whLine(r, r.host ? whItem(WH.duggle(), inProject() ? r.host : `${r.host} · ${tr('new.modeSolo')}`) : inProject() && r.mode === 'solo' ? '' : whItem(WH.duggle(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r), bgItem(r))}</div>`;
+    ${line2}${whLine(r, r.host ? whItem(WH.duggle(), inProject() ? r.host : `${r.host} · ${tr('new.modeSolo')}`) : inProject() && r.mode === 'solo' ? '' : whItem(WH.duggle(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r))}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
@@ -109,12 +111,12 @@ const appOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orc
   : x.term ? `${x.term === 'iterm' ? 'iTerm2' : 'Terminal'} · ${AGENT_LABEL[x.agent] ?? x.agent}` : `${x.where ?? 'Terminal'} · ${tr('common.readOnly')}`;
 function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
-  const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : inActive() ? '' : tr('status.working')) : [x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
+  const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : '') : [x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
   return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), rowSeed(x.id), true)}
     <div class="l0">${rowNo(x.id)}<span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${rowPill(x)}<span class="tm">${esc(tm)}</span></div>
     ${x.reply?.text ? `<div class="l2">${said(x)}${esc(x.reply.text)}</div>` : ''}
-    ${whLine(x, whereItems(x), brItem(x), bgItem(x))}</div>`;
+    ${whLine(x, whereItems(x), brItem(x))}</div>`;
 }
 // 목록 줄에 넣을 것. 앱 아이콘이 있는 곳은 이름 대신 아이콘을 쓴다 (글로만 적는 곳은 whereOf)
 function whereItems(x) {

@@ -1464,6 +1464,7 @@
   "bg.count": "백그라운드 명령 {n}개",
   "bg.agents": "서브에이전트 {n}개",
   "bg.tokens": "{n} 토큰",
+  "bg.badge": "백그라운드",
   "bg.stop": "중지",
   "bg.stopAria": "{what} 중지",
   "err.taskGone": "이미 끝난 명령입니다.",

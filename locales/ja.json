@@ -1464,6 +1464,7 @@
   "bg.count": "バックグラウンドのコマンド {n}件",
   "bg.agents": "サブエージェント {n}件",
   "bg.tokens": "{n}トークン",
+  "bg.badge": "バックグラウンド",
   "bg.stop": "停止",
   "bg.stopAria": "{what}を停止",
   "err.taskGone": "このコマンドはすでに終了しています。",

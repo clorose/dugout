@@ -1464,6 +1464,7 @@
   "bg.count": "{n} 个后台命令",
   "bg.agents": "{n} 个子代理",
   "bg.tokens": "{n} 个 token",
+  "bg.badge": "后台",
   "bg.stop": "停止",
   "bg.stopAria": "停止{what}",
   "err.taskGone": "该命令已经结束。",

@@ -1464,6 +1464,7 @@
   "bg.count": "Background commands: {n}",
   "bg.agents": "Subagents: {n}",
   "bg.tokens": "{n} tokens",
+  "bg.badge": "Background",
   "bg.stop": "Stop",
   "bg.stopAria": "Stop {what}",
   "err.taskGone": "That command has already finished.",

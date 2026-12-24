@@ -1,7 +1,7 @@
 // 열린 세션(터미널에서 켠 AI): 대화 보기, 답장, 기다리는 말, 읽기 전용, 세션 끝내기.
 // 세션은 지어낸 것이다: 가짜 tmux(e2e/_server.mjs)의 칸 + 임시 폴더의 Claude Code 기록 + 테스트가 띄운 더미 프로세스. 사용자의 tmux·~/.claude에는 닿지 않는다.
 import { test, expect } from '@playwright/test';
-import { launch, gotoApp, refreshNow, ago } from './_server.mjs';
+import { launch, gotoApp, openProject, refreshNow, ago } from './_server.mjs';
 
 let app;
 const S = {}; // 세션들 { pid, id, cwd, name, pane }
@@ -186,6 +186,17 @@ test('열린 세션의 백그라운드 명령: 이름과 시간이 보이고, �
   await expect(bg).toContainText('<b>빌드</b>가 끝날 때까지 기다리기'); await expect(bg).toContainText('1:0'); await expect(page.locator('#agentBody .replying')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('bg.png') }); await page.setViewportSize({ width: 390, height: 844 }); await expect(bg.locator('[data-bgstop]')).toBeInViewport(); await page.screenshot({ path: test.info().outputPath('bg-390.png') });
   await bg.locator('[data-bgstop]').click(); await expect.poll(() => asked).toEqual([`/api/sessions/${encodeURIComponent(`tmux:${S.reply.pane}`)}/stop-task`, { task: 'b1' }]); await expect(bg).toBeHidden();
+});
+
+test('목록: 답은 끝났는데 뒤에서 도는 대화는 오른쪽에 백그라운드 뱃지와 시간이 함께 보이고, 일하는 중도 프로젝트 화면에서 같은 뱃지다', async ({ page }) => {
+  await page.route(/\/api\/dashboard/, async r => { const res = await r.fetch(), d = await res.json(); for (const x of d.sessions ?? []) if ([S.reply.name, S.close.name].includes(x.title)) x.shell = true; return r.fulfill({ response: res, json: d }); });
+  await gotoApp(page, app); const row = s => page.locator('#dashList .dr', { hasText: s.name }), look = async () => {
+    await expect(row(S.reply).locator('.pill-st.bg')).toHaveText('백그라운드'); await expect(row(S.close).locator('.pill-st')).toHaveText(['백그라운드']); await expect(row(S.reply).locator('.tm')).not.toHaveText(''); await expect(row(S.busy).locator('.pill-st.working')).toHaveText('일하는 중'); await expect(row(S.busy)).toContainText(/^(?!.*일하는 중.*일하는 중)/); await expect(row(S.busy).locator('.pill-st')).toHaveCount(1);
+    const right = l => l.evaluate(e => e.getBoundingClientRect().right); expect(Math.abs(await right(row(S.busy).locator('.pill-st')) - await right(row(S.close).locator('.tm')))).toBeLessThan(1); // 시간이 없는 줄도 오른쪽 끝이 맞는다
+    const [a, b] = await Promise.all([row(S.close).locator('.pill-st'), row(S.busy).locator('.pill-st')].map(l => l.evaluate(e => { const c = getComputedStyle(e); return [c.backgroundColor, c.height]; }))); expect(a[0]).not.toBe('rgba(0, 0, 0, 0)'); expect(b[0]).not.toBe('rgba(0, 0, 0, 0)'); expect(a[0]).not.toBe(b[0]); expect(a[1]).toBe(b[1]); };
+  await page.locator('#filters [data-f="active"]').click(); await look(); await page.screenshot({ path: test.info().outputPath('list-active.png') });
+  await openProject(page, 'alpha-web'); await look(); await page.screenshot({ path: test.info().outputPath('list-project.png') });
+  await page.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => screen('list')); await expect(row(S.reply).locator('.pill-st.bg')).toBeInViewport({ ratio: 1 }); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390); await page.screenshot({ path: test.info().outputPath('list-390.png') });
 });
 
 test('서브에이전트: 모델·하는 일·시간·토큰이 처음부터 보이고, 명령과 따로 묶이고, 알약을 누르면 접힌다', async ({ page }) => {

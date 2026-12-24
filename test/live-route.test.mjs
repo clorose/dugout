@@ -48,6 +48,7 @@ const ORCA = join(tmp, 'orca'), TMUX = join(tmp, 'tmux');
 for (const f of [join(BIN, 'ps'), join(BIN, 'osascript'), ORCA, TMUX]) { writeFileSync(f, FAKE); chmodSync(f, 0o755); }
 process.env.DUGOUT_ORCA = ORCA; process.env.DUGOUT_TMUX = TMUX;
 const { collectSessions, liveSessions, sessionDetail, sessionHistory, stepOf, sendToSession, keyToSession, closeSession, stopSession, stopSessionTask, hideSession } = await import('../lib/live.mjs');
+const { busyOf } = await import('../lib/watch.mjs');
 test.after(() => { process.env.PATH = OLD.PATH; process.env.HOME = OLD.HOME; rmSync(tmp, { recursive: true, force: true }); });
 
 const darwin = process.platform === 'darwin', ESC = '\x1b', ME = process.pid; // 살아 있는 pid가 필요한 Claude 세션은 이 테스트 프로세스의 pid를 쓴다
@@ -198,11 +199,11 @@ T('Orca 세션을 열면 맥에 남은 기록에서 대화를 읽고, 위쪽은 
 T('답이 끝나고 백그라운드 명령만 도는 Orca 채팅을 열면 답하는 중이 아니고 도는 명령이 나온다', async () => {
   const wiz = dir('wizord-bg'), run = [cl('user', '빌드 돌려줘', 1), cl('assistant', [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'make', description: '빌드 기다리기' } }], 2, { message: { id: 'm1', role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'make', description: '빌드 기다리기' } }], usage: { input_tokens: 1, output_tokens: 1 } } }), cl('user', [{ type: 'tool_result', tool_use_id: 't1', content: '' }], 3, { toolUseResult: { backgroundTaskId: 'b1' } }), cl('assistant', '돌려 뒀습니다', 4)];
   claudeFile(wiz, 'sess-bg', run);
-  const entries = said([['user', '빌드 돌려줘'], ['assistant', '돌려 뒀습니다']]), open = async (status, startedAt = 0) => { reset({ agents: [chat('o-bg', wiz, { state: 'working', lastAssistantMessage: '돌려 뒀습니다' })], entries }); ccSession('sess-bg', wiz, { entrypoint: 'orca', status, startedAt }); return sessionDetail('o-bg'); };
-  let d = await open('idle'); assert.deepEqual([d.working, d.status, d.state, d.tasks], [false, 'idle', 'done', [{ what: '빌드 기다리기', at: Date.parse(TS(3)) }]], 'Orca에 닿지 않아 끌 수 없으면 ID가 없다');
+  const entries = said([['user', '빌드 돌려줘'], ['assistant', '돌려 뒀습니다']]), open = async (status, startedAt = 0) => { reset({ agents: [chat('o-bg', wiz, { state: 'working', lastAssistantMessage: '돌려 뒀습니다' })], entries, env: { [ME]: 'claude ORCA_AGENT_SESSION_ID=o-bg' } }); ccSession('sess-bg', wiz, { entrypoint: 'orca', status, startedAt }); return sessionDetail('o-bg'); }, row = async () => (await collectSessions({ peers: false })).find(x => x.id === 'o-bg');
+  let d = await open('idle'); assert.deepEqual([d.working, d.status, d.state, d.tasks], [false, 'idle', 'done', [{ what: '빌드 기다리기', at: Date.parse(TS(3)) }]], 'Orca에 닿지 않아 끌 수 없으면 ID가 없다'); { const r = await row(); assert.deepEqual([r.status, r.shell, busyOf(r)], ['idle', true, true], '목록에도 도는 것이 보이고, 이 대화가 끝나기를 기다리는 쪽은 더 기다린다'); }
   await assert.rejects(stopSessionTask('o-bg', 'b1')); await assert.rejects(stopSessionTask('o-bg', undefined));
   d = await open('busy'); assert.deepEqual([d.working, d.status, d.tasks.length], [true, 'working', 1]);
-  d = await open('idle', Date.parse(TS(30))); assert.deepEqual([d.working, d.tasks], [false, undefined], '다시 켠 Claude에는 앞서 돌던 것이 없다');
+  d = await open('idle', Date.parse(TS(30))); assert.deepEqual([d.working, d.tasks], [false, undefined], '다시 켠 Claude에는 앞서 돌던 것이 없다'); { const r = await row(); assert.deepEqual([r.shell, busyOf(r)], [false, false]); }
 });
 
 // [L2·EP] README: 기록을 찾지 못한 Orca 세션은 Orca가 주는 최근 대화만 보인다
