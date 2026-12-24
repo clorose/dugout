@@ -81,7 +81,9 @@ for (const b of document.querySelectorAll('[data-big]')) {
     if (e.metaKey || e.ctrlKey) { e.preventDefault(); send.click(); }
   }, true);
 }
-function syncSend() { $('#send').disabled = input.disabled || !input.value.trim(); }
+// 올리는 중인 그림 표시들. 다 올라가기 전에 보내면 그림 대신 이 글자가 간다
+const UPLOADING = new Set(), uploading = ta => [...UPLOADING].some(m => ta.value.includes(m));
+function syncSend() { $('#send').disabled = input.disabled || !input.value.trim() || uploading(input); }
 // 높이를 재려고 잠깐 줄이면 대화 칸이 그만큼 커지면서 스크롤이 밀린다. 사용자가 올린 것으로 알지 않게, 맨 아래였으면 맨 아래로, 아니면 보던 자리로 되돌린다
 function fitInput(ta, max, box, low, down) {
   const end = low(), top = box.scrollTop;
@@ -95,15 +97,34 @@ input.oninput = () => { if (current) { DRAFTS[current] = input.value; if (!input
 const insertAt = (ta, t) => { const a = ta.selectionStart, pre = ta.shown.slice(0, a); // 고른 자리에 넣는다. 사용자가 친 것처럼 넣어서 앞의 "[이미지 #1]"과 커서가 그대로다
   ta.setRangeText(`${pre && !/\s$/.test(pre) ? ' ' : ''}${t} `, a, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); };
 async function addImages(ta, files) {
-  for (const f of files) {
-    const mark = `[${tr('chat.uploadingMark')} ${Math.random().toString(36).slice(2, 6)}]`; insertAt(ta, mark);
-    const r = await api('/api/upload', { method: 'POST', headers: { 'content-type': f.type }, body: f }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
-    const tag = r.path ? `[${tr('chat.imageTag')}: ${r.path}]` : '';
-    const tail = ta.shown.length - ta.selectionEnd; ta.value = ta.value.replace(mark + ' ', tag ? `${tag} ` : '').replace(mark, tag);
-    ta.setSelectionRange(ta.shown.length - tail, ta.shown.length - tail); ta.dispatchEvent(new Event('input'));
+  // 자리는 한꺼번에 잡아 둔다. 올리는 사이 다른 대화로 가도 처음 고른 대화에 들어간다
+  const marks = files.map(() => `[${tr('chat.uploadingMark')} ${Math.random().toString(36).slice(2, 6)}]`); if (!marks.length) return;
+  for (const m of marks) UPLOADING.add(m); insertAt(ta, marks.join(' '));
+  for (const [i, f] of files.entries()) {
+    const mark = marks[i], b = await fitUpload(f), r = await api('/api/upload', { method: 'POST', headers: { 'content-type': b.type }, body: b }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+    const tag = r.path ? `[${tr('chat.imageTag')}: ${r.path}]` : '', put = s => s.replace(mark + ' ', tag ? `${tag} ` : '').replace(mark, tag); UPLOADING.delete(mark);
+    if (ta.value.includes(mark)) {
+      const tail = ta.shown.length - ta.selectionEnd; ta.value = put(ta.value);
+      ta.setSelectionRange(ta.shown.length - tail, ta.shown.length - tail); ta.dispatchEvent(new Event('input'));
+    } else for (const [k, v] of Object.entries(DRAFTS)) if (typeof v === 'string' && v.includes(mark)) DRAFTS[k] = put(v);
     if (r.error) popup(r.error);
   }
 }
+// 폰 사진은 10MB를 넘거나 서버가 못 받는 형식(HEIC)일 수 있다. 그런 것만 긴 쪽 4096px 이하의 JPEG로 바꿔 올린다
+const PIC_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'], PIC_MAX = 9e6;
+async function fitUpload(f) {
+  if (PIC_TYPES.includes(f.type) && (f.size <= PIC_MAX || f.type === 'image/gif')) return f;
+  const u = URL.createObjectURL(f), i = new Image(); i.src = u;
+  try {
+    await i.decode(); const k = Math.min(1, 4096 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(b => r(b ?? f), 'image/jpeg', .9));
+  } catch { return f; } finally { URL.revokeObjectURL(u); }
+}
+// + 단추: 파일을 고르는 창을 연다. 폰에서는 사진 보관함과 카메라가 뜬다
+let picFor = null;
+for (const b of document.querySelectorAll('[data-addpic]')) b.onclick = () => { picFor = b.closest('.composer, #cmdForm').querySelector('textarea'); if (!picFor.disabled) $('#picFile').click(); };
+$('#picFile').onchange = e => { const l = imagesOf(e.target.files); e.target.value = ''; if (!picFor || picFor.disabled) return; if (!matchMedia('(pointer:coarse)').matches) picFor.focus(); addImages(picFor, l); };
 const imagesOf = l => [...(l ?? [])].filter(f => f.type?.startsWith('image/'));
 for (const ta of [input, $('#agentIn'), cmdIn]) {
   ta.addEventListener('paste', e => { const l = imagesOf(e.clipboardData?.files); if (l.length) { e.preventDefault(); addImages(ta, l); } });

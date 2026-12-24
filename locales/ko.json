@@ -467,6 +467,7 @@
   "act.pinned": "고정됨",
   "chat.pastedImage": "첨부한 이미지",
   "chat.imageTag": "이미지",
+  "chat.addPic": "사진 넣기",
   "chat.picOpen": "이미지 #{n} 크게 보기",
   "chat.picRemove": "이미지 #{n} 빼기",
   "act.reply": "답장",

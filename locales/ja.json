@@ -467,6 +467,7 @@
   "act.pinned": "固定済み",
   "chat.pastedImage": "貼り付けた画像",
   "chat.imageTag": "画像",
+  "chat.addPic": "写真を追加",
   "chat.picOpen": "画像 #{n} を拡大",
   "chat.picRemove": "画像 #{n} を外す",
   "act.reply": "返信",

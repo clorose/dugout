@@ -467,6 +467,7 @@
   "act.pinned": "已置顶",
   "chat.pastedImage": "粘贴的图片",
   "chat.imageTag": "图片",
+  "chat.addPic": "添加图片",
   "chat.picOpen": "放大图片 #{n}",
   "chat.picRemove": "移除图片 #{n}",
   "act.reply": "回复",

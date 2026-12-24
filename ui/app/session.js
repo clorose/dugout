@@ -282,7 +282,7 @@ $('#agentActs').addEventListener('click', e => {
 document.addEventListener('click', e => { if (!e.composedPath().some(n => n.classList?.contains('wwrap'))) closeAgentMenu(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.wwrap .pop')) { e.preventDefault(); e.stopPropagation(); closeAgentMenu(true); } }, true);
 $('#agentW').addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) watchAct({ op: 'remove', watch: x.closest('[data-w]').dataset.w }); });
-const syncAgent = () => { const ta = $('#agentIn'); hint(ta); $('#agentSend').disabled = ta.disabled || !ta.value.trim(); fitInput(ta, 220, $('#agentBody'), agentLow, agentDown); };
+const syncAgent = () => { const ta = $('#agentIn'); hint(ta); $('#agentSend').disabled = ta.disabled || !ta.value.trim() || uploading(ta); fitInput(ta, 220, $('#agentBody'), agentLow, agentDown); };
 $('#agentIn').oninput = () => { DRAFTS[currentAgent] = $('#agentIn').value; if (!$('#agentIn').value.trim()) delete DRAFTS[slotKey(currentAgent)]; syncAgent(); };
 $('#agentIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#agentSend').click(); } };
 $('#agentSend').onclick = async () => {

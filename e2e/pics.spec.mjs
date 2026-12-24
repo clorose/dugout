@@ -61,3 +61,16 @@ test('폰: 작은 그림과 크게 보기가 넘치지 않는다', async ({ page
   await thumbs(page).first().locator('[data-pic]').click(); await expect(page.locator('#picDlg')).toBeVisible(); await expect.poll(() => page.locator('#picImg').evaluate(i => i.naturalWidth)).toBe(900); await page.screenshot({ path: test.info().outputPath('phone-big.png') });
   await page.locator('#picDlg .picx').click(); await expect(page.locator('#picDlg')).toBeHidden(); await page.locator('#input').fill('');
 });
+
+test('폰: +를 눌러 고른 사진들이 들어가고, 큰 사진은 줄여 올리고, 올리는 사이 다른 대화로 가도 처음 대화에 남는다', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage(); await gotoApp(page, app); await page.evaluate(() => { for (const k of Object.keys(DRAFTS)) delete DRAFTS[k]; open('pic-a'); }); const ta = page.locator('#input'); await expect(ta).toBeEnabled();
+  const shot = (w, h, type, q) => page.evaluate(async ([w, h, type, q]) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), x = c.getContext('2d'), d = x.createImageData(w, h); for (let i = 0; i < d.data.length; i += 65536) crypto.getRandomValues(d.data.subarray(i, i + 65536)); for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255; x.putImageData(d, 0, 0); const b = new Uint8Array(await (await new Promise(r => c.toBlob(r, type, q))).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); }, [w, h, type, q]).then(s => Buffer.from(s, 'base64'));
+  const small = await shot(300, 200, 'image/png'), big = await shot(2400, 1800, 'image/png'); expect(big.length).toBeGreaterThan(10 << 20); // 서버가 받는 10MB를 넘는다
+  const pick = async files => { const [c] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#chat [data-addpic]').tap()]); expect(c.isMultiple()).toBe(true); await c.setFiles(files); };
+  let go; const gate = new Promise(r => { go = r; }); await page.route('**/api/upload', async r => { await gate; await r.continue(); });
+  await pick([{ name: 'a.png', mimeType: 'image/png', buffer: small }, { name: 'b.png', mimeType: 'image/png', buffer: big }]);
+  await expect(ta).toHaveValue(/올리는 중/); await expect(page.locator('#send')).toBeDisabled(); await page.screenshot({ path: test.info().outputPath('plus-uploading.png') });
+  await page.evaluate(() => open('pic-b')); await expect(ta).toHaveValue(''); go(); await expect.poll(() => page.evaluate(() => DRAFTS['pic-a'])).toMatch(/^\[이미지: \S+\.png\] \[이미지: \S+\.jpg\] $/); await expect(ta).toHaveValue('');
+  await page.evaluate(() => open('pic-a')); await expect(thumbs(page)).toHaveCount(2); await expect(page.locator('#send')).toBeEnabled(); await expect.poll(() => thumbs(page).locator('img').last().evaluate(i => i.naturalWidth)).toBe(2400);
+  await page.screenshot({ path: test.info().outputPath('plus.png') }); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390); await page.context().close();
+});
