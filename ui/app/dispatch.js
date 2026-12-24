@@ -9,7 +9,7 @@ function pickProject(it, path) {
   // AI가 못 정한 것(애매하거나 못 찾음)을 사용자가 고르면 기억하기를 기본으로 켠다
   if (it.remember === undefined) it.remember = !it.path;
   it.path = d.path; it.name = d.name; it.guess = false;
-  if (it.merge && !d.mergeTarget && d.target?.kind === 'session') it.merge = false;
+  if (it.merge && !d.mergeTarget && d.target && (d.target.kind === 'session' || it.commit)) it.merge = false;
   it.target = it.merge ? d.mergeTarget : d.target;
   it.error = it.merge && !d.mergeTarget ? tr('plan.noMerge') : null;
   // AI가 정하지 못했거나 사용자가 바꾼 것만 별칭으로 기억할지 묻는다
@@ -34,7 +34,7 @@ function destSelect(it, i) {
   return `→ <select data-dest="${i}" aria-label="${esc(tr('plan.destAria', { name: it.name }))}">${l.map(o => `<option value="${esc(o.id)}" ${it.target?.id === o.id ? 'selected' : ''}>${esc(destWord(o))}</option>`).join('')}<option value="" ${it.target?.kind === 'new' ? 'selected' : ''}>${esc(tr('plan.newTaskOpt'))}</option></select>`;
 }
 function renderPlan() {
-  syncSeats();
+  syncSeats(); seeTo();
   if (!PLAN) return $('#cmdPlan').innerHTML = '';
   const ok = PLAN.filter(it => !it.error && it.path && !noTalk(it));
   const to = (it, i) => it.error ? `<div class="to err">${esc(it.error)}</div>`
@@ -46,11 +46,11 @@ function renderPlan() {
     <input data-i="${i}" value="${esc(it.text)}" ${it.merge && !it.error ? 'disabled' : ''} aria-label="${esc(tr('plan.textAria', { name: it.name ?? '' }))}"><button type="button" class="rm" data-rm="${i}" aria-label="${esc(tr('act.remove'))}">${X}</button>${guess(it)}${to(it, i)}${alias(it, i)}</div>`).join('')}
     <div class="pf"><span class="msg">${[[PLAN.filter(it => !it.path).length, n => esc(tr('plan.needProj', { n }))], [PLAN.filter(it => it.path && (it.error || noTalk(it))).length, n => esc(tr('plan.skipCount', { n }))]].filter(x => x[0]).map(([n, f]) => f(n)).join(' · ')}</span><button type="button" class="btn ghost sm" data-cancel>${esc(tr('common.cancel'))}</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${esc(tr('act.sendCount', { n: ok.length }))}</button></div></div>`;
 }
-const syncCmd = () => { hint(cmdIn); $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; syncSeats(); keepCmd(); };
+const syncCmd = () => { hint(cmdIn); $('#cmdGo').disabled = !cmdIn.value.trim(); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; syncSeats(); keepCmd(); seeTo(); };
 // 쓰던 지시는 새로고침해도 남긴다. 쓸 때 보던 번호도 같이 적는다: 그사이 프로젝트 순서가 바뀌어도 1/은 쓸 때의 1번이다
 let cmdBack = false; // 되살리기 전에는 적지 않는다 (빈 칸으로 덮어쓰지 않게)
-function keepCmd() { if (!cmdBack) return; const text = cmdIn.value; if (text.trim()) DRAFTS['hq:cmd'] = { text, seats: [...(SEATS ?? [])] }; else if (DRAFTS['hq:cmd']) delete DRAFTS['hq:cmd']; }
-function restoreCmd() { const d = DRAFTS['hq:cmd']; cmdBack = true; if (cmdIn.value) return keepCmd(); if (!d?.text) return; if (d.seats?.length) SEATS = new Map(d.seats); cmdIn.value = d.text; syncCmd(); renderHq(); }
+function keepCmd() { if (!cmdBack) return; const text = cmdIn.value; if (text.trim()) DRAFTS['hq:cmd'] = { text, seats: [...(SEATS?.n ?? [])], talks: [...(SEATS?.k ?? [])] }; else if (DRAFTS['hq:cmd']) delete DRAFTS['hq:cmd']; }
+function restoreCmd() { const d = DRAFTS['hq:cmd']; cmdBack = true; if (cmdIn.value) return keepCmd(); if (!d?.text) return; if (d.seats?.length) SEATS = { n: new Map(d.seats), k: new Map(d.talks ?? []) }; cmdIn.value = d.text; syncCmd(); renderHq(); }
 const howFace = m => m ? face([m.cli]) : '';
 const howId = () => mineOf(HOW)?.id ?? null; // 고른 뒤에 등록에서 뺀 모델이면 원문 그대로 보낸다
 const SENDS_TO = { claude: 'Anthropic', codex: 'OpenAI', agy: 'Google', glm: 'Z.AI', opencode: 'OpenCode' };
@@ -95,13 +95,27 @@ renderHow();
 cmdIn.oninput = syncCmd;
 $('#cmdHelpBtn').onclick = e => { const h = $('#cmdHelp'); h.hidden = !h.hidden; e.currentTarget.setAttribute('aria-expanded', String(!h.hidden)); };
 cmdIn.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.repeat) { e.preventDefault(); $('#cmdForm').requestSubmit(); } };
+const planRows = () => hqRows().filter(r => r.n).map(r => ({ n: r.n, name: r.name, target: r.target, talks: r.talks.map(t => ({ id: t.id, k: t.k, title: t.title, line: (t.line ?? '').slice(0, 300) })) }));
+// 쓰는 동안 번호마다 누가 받는지 입력칸 위에 보여 준다. 나누기와 같은 코드가 정한다 (AI는 부르지 않는다)
+let toTimer = null, toText = '';
+function seeTo() {
+  const text = cmdIn.value, box = $('#cmdTo'); clearTimeout(toTimer);
+  if (PLAN || !/^\s*\d/m.test(text)) { toText = ''; box.hidden = true; return; }
+  if (text !== toText) toTimer = setTimeout(async () => {
+    const r = await api('/api/plan', { json: { text, rows: planRows(), preview: true } }).then(r => r.json()).catch(() => null); if (cmdIn.value !== text || PLAN || $('#cmdPlan .dskel')) return;
+    toText = text; const by = itemsById(), l = r?.items ?? [];
+    box.innerHTML = l.map(it => { const x = by.get(it.target?.id), no = it.k ? `${it.n}-${it.k}` : it.n;
+      return `<span class="tochip ${it.error ? 'no' : ''}"><b>${no}</b>${it.error ? esc(it.error) : `${x ? face(x.agent ? [x.agent] : (x.members ?? []).map(m => m.cli), false, null, true) : ''}<span>${esc(it.merge ? tr('plan.toMerge', { title: it.target.title }) : it.target ? it.target.title : tr('plan.newTaskOpt'))}</span><small>${esc(it.name)}</small>`}</span>`; }).join('');
+    box.hidden = !l.length;
+  }, 200);
+}
 $('#cmdForm').onsubmit = async e => {
   e.preventDefault();
   const text = cmdIn.value.trim(); if (!text || $('#cmdGo').disabled) return;
   if (text === '브리핑' || text === tr('hq.brief')) { cmdIn.value = ''; syncCmd(); return runBrief(); }
-  const rows = hqRows().filter(r => r.n).map(r => ({ n: r.n, name: r.name, target: r.target, talks: (r.talks ?? []).map(t => ({ id: t.id, title: t.title, line: (t.line ?? '').slice(0, 300) })) }));
+  const rows = planRows();
   $('#cmdGo').disabled = true; $('#cmdGo').textContent = tr('hq.splitting'); PLAN = null;
-  $('#cmdPlan').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
+  $('#cmdPlan').innerHTML = '<div class="dskel"></div><div class="dskel"></div>'; $('#cmdTo').hidden = true;
   const r = await (await api('/api/plan', { json: { text, rows } })).json().catch(() => ({ error: tr('common.netError') }));
   $('#cmdGo').textContent = tr('hq.cmdSplit'); syncCmd();
   if (r.error) return $('#cmdPlan').innerHTML = `<div class="res"><div class="no">${esc(r.error)}</div></div>`;

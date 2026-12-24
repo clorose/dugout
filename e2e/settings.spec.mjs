@@ -115,7 +115,7 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
     await expect(page.locator('#cmdHowMenu [data-how]:not([data-how=""])')).toHaveText(names);
     await page.locator('#cmdHowMenu [data-how="codex:gpt-6-luna"]').click();
     await expect(page.locator('#cmdHint')).toContainText('대화를 보내는 곳: OpenAI');
-    await page.locator('#hqMgr').click();
+    await page.locator('#mgrShow').click(); await page.locator('#hqMgr').click();
     await expect(page.locator('#mgrBy')).toContainText('기본 모델 (Claude · Sonnet)'); await page.locator('#mgrBy').click();
     await page.locator('.mp [role="tab"][data-tab="codex"]').click(); await page.locator('.mp [data-m="gpt-6-luna"]').click(); await page.keyboard.press('Escape');
     await expect(page.locator('#mgrBy')).toContainText('gpt-6-luna'); expect(saved(app).fns.manager).toBeUndefined(); // 저장해야 바뀐다

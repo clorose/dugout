@@ -273,3 +273,33 @@ test('충돌이 나서 머지하지 못하면 실패로 알리고 작업을 닫�
   assert.ok(!loadState(dir).worktree.done);
   assert.ok(!loadHistory(dir).some(e => e.event === 'merge'));
 });
+
+// ---------- 허들의 대화 번호 ----------
+const seat = (n, name, ...ids) => ({ n, name, target: ids[0] && { id: ids[0] }, talks: ids.map((id, i) => ({ id, k: i + 1, title: id, line: '' })) });
+test('1/은 화면 맨 위 대화가, 1-2/는 두 번째 대화가 받는다. 없는 대화 번호는 다른 대화로 보내지 않고 고르라고 한다', async () => {
+  const sessions = [sess('위', 'app', { since: 1, reply: { text: '', ts: 1 } }), sess('최근', 'app')], rows = [seat(1, 'app', '위', '최근')];
+  const r = await plan('1/ 가\n1-2/ 나\n1-1/ 다\n1-3/ 라\n9-1/ 마', { ai: never, sessions, rows });
+  assert.deepEqual(r.items.map(i => [i.text, i.target?.id ?? null, i.path != null]), [['가', '위', true], ['나', '최근', true], ['다', '위', true], ['라', null, false], ['마', null, false]]);
+  assert.equal(r.items[3].error, '1-3번 대화가 없습니다. 골라 주세요.'); assert.equal(r.items[4].error, '9번 프로젝트가 없습니다. 골라 주세요.');
+  const gone = await plan('1-2/ 나', { ai: never, sessions: sessions.slice(0, 1), rows }); assert.deepEqual([gone.items[0].target, gone.items[0].path], [null, null]); // 그사이 닫힌 대화
+});
+test('"1/ 커밋해"는 맨 위 대화가 머지할 것 없는 1:1 채널이어도 그 AI에게 간다. 그 대화가 머지 대기면 duggle이 합친다', async () => {
+  const d = join(ROOT, 'commit-room'); createRoom(d, { cwd: SRV, title: '커밋할 방', mode: 'solo', with: 'claude' }); appendHistory(d, [], { kind: 'ai', id: 'claude', label: 'Claude', text: '커밋할까요?' });
+  const a = (await plan('1/ 커밋해', { ai: never, sessions: [], rows: [seat(1, 'app-server', 'commit-room')] })).items[0]; assert.deepEqual([a.merge, a.target?.id, a.error], [false, 'commit-room', null]);
+  mergeRoom('merge-top', SRV, '합칠 것'); const rows = [seat(1, 'app-server', 'commit-room', 'merge-top')];
+  const r = (await plan('1/ 커밋해\n1-2/ 커밋해\n1/ 머지해\n1-1/ 머지해', { ai: never, sessions: [], rows })).items;
+  assert.deepEqual(r.map(i => [i.merge, i.target?.id ?? null, i.error]), [[false, 'commit-room', null], [true, 'merge-top', null], [true, 'merge-top', null], [true, null, '머지할 작업이 없습니다.']]);
+});
+test('말로 쓴 번호: AI가 읽은 번호대로 화면의 대화로 간다. 글에 없는 번호를 지어내면 따르지 않는다', async () => {
+  const sessions = [sess('위', 'app'), sess('아래', 'app')], rows = [seat(1, 'app', '위', '아래'), seat(2, 'my-blog')]; let asked = '';
+  const go = (text, list) => plan(text, { ai: async p => { asked = p; return JSON.stringify(list); }, sessions, rows }).then(r => r.items);
+  const r = await go('1번에 커밋하라 하고 1-2번은 테스트 돌려', [{ said: null, path: null, text: '커밋해', merge: true, num: '1' }, { said: null, path: null, text: '테스트 돌려', num: '1-2' }]);
+  assert.match(asked, /- 1: app \(/); assert.match(asked, /- 1-2: 아래/); assert.match(asked, /- 2: my-blog/);
+  assert.deepEqual(r.map(i => [i.text, i.target?.id, i.merge, i.guess]), [['커밋해', '위', false, undefined], ['테스트 돌려', '아래', false, undefined]]);
+  const [x] = await go('커밋 확인해', [{ said: null, path: null, text: '커밋 확인해', num: '1' }]); assert.equal(x.path, null);
+  const [y] = await go('11번 봐줘', [{ said: null, path: null, text: '봐줘', num: '1' }]); assert.equal(y.path, null);
+});
+test('쓰는 동안 받을 곳만 볼 때는 AI를 부르지 않는다', async () => {
+  const o = { ai: never, sessions: [sess('위', 'app')], rows: [seat(1, 'app', '위')], preview: true };
+  assert.deepEqual((await plan('1/', o)).items.map(i => i.target?.id), ['위']); assert.deepEqual((await plan('이것도 봐\n1/ 가', o)).items.map(i => i.text), ['가']); assert.deepEqual((await plan('번호 없는 말', o)).items, []);
+});

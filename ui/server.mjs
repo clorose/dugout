@@ -386,7 +386,7 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/plan') {
     const b = await readBody(req);
     if (!b.text?.trim()) return json(res, 400, { error: tt('err.needInstruction') });
-    try { return json(res, 200, await plan(b.text.trim(), { rows: Array.isArray(b.rows) ? b.rows.slice(0, 1000) : [] })); } catch (e) { return json(res, 500, { error: e.message }); }
+    try { return json(res, 200, await plan(b.text.trim(), { rows: Array.isArray(b.rows) ? b.rows.slice(0, 1000) : [], preview: b.preview === true })); } catch (e) { return json(res, 500, { error: e.message }); }
   }
   if (req.method === 'POST' && p === '/api/dispatch') {
     const b = await readBody(req);

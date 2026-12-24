@@ -138,3 +138,17 @@ test('프로젝트를 못 찾은 항목은 받을 곳 없이 돌려준다', () =
   const r = resolveItem(item('테스트 돌려', false), null);
   assert.deepEqual([r.path, r.name, r.target, r.text], [null, null, null, '테스트 돌려']);
 });
+
+// ---------- 대화 번호 (1-1, 1-2) ----------
+test('"1-2/"는 1번 프로젝트의 두 번째 대화다. 쉼표로 섞어 써도 되고, 글 속의 날짜와 범위는 번호가 아니다', () => {
+  assert.deepEqual(parseNumbers('1-2/ 고쳐\n3/ 테스트'), [{ n: 1, k: 2, text: '고쳐' }, { n: 3, text: '테스트' }]);
+  assert.deepEqual(parseNumbers('1-1, 2/ 보고해'), [{ n: 1, k: 1, text: '보고해' }, { n: 2, text: '보고해' }]);
+  assert.deepEqual(p('1/ 3-4번 줄만 고쳐'), [[1, '3-4번 줄만 고쳐']]); assert.equal(parseNumbers('2026-12/ 보고서'), null);
+});
+test('쓰는 동안에는 번호만 쓴 것도 돌려준다. 나눌 때는 할 말이 없는 번호를 버린다', () => {
+  assert.deepEqual(splitNumbers('1-2/', { all: true }).parts, [{ n: 1, k: 2, text: '' }]); assert.deepEqual(splitNumbers('1-2/').parts, []);
+});
+test('"커밋해"는 머지할 작업이 없으면 받을 작업 방의 AI에게 간다', () => {
+  const room = { kind: 'room', id: 'r1', title: '방', status: 'waiting' };
+  for (const text of ['커밋해', 'commit', 'コミットして', '提交一下']) { const r = resolveItem({ text, merge: true }, { path: '~/a', name: 'a', target: room, mergeTarget: null }); assert.deepEqual([r.merge, r.target?.id, r.error], [false, 'r1', null], text); }
+});

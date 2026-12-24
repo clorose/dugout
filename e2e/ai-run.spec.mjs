@@ -298,7 +298,7 @@ test('자율 감독이 꺼져 있으면 입력 대기 대화가 있어도 AI를 
 
   // 대조: 사용자가 [점검]을 직접 누르면 그 대화를 읽고 가짜 Claude에게 판단을 묻는다. 감독이 구단주에게 넘기면(escalate) 대화에는 아무것도 보내지 않는다
   mgr.rules([{ tool: 'claude', match: '[자율 감독]', reply: JSON.stringify({ action: 'escalate', reply: '배포해', report: '배포는 구단주가 정해야 해.' }) }]);
-  await page.locator('#mgrTickBtn').click();
+  await page.locator('#mgrShow').click(); await page.locator('#mgrTickBtn').click();
   await expect.poll(() => mgr.aiCalls().length).toBe(1);
   expect(mgr.aiCalls()[0].prompt).toContain('스테이징에 배포할까요?');
   await expect(page.locator('#hqAside')).toContainText('배포는 구단주가 정해야 해.', { timeout: 10_000 });

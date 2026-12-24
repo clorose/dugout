@@ -86,7 +86,7 @@ const whLine = (x, ...items) => `<div class="wh"${placeOf(x) ? ` title="${esc(pl
 const inActive = () => FILTER === 'active' && !PROJECT && !searchQ;
 const pjOf = x => !inProject() && !inHq() && x.projectName ? `<b class="pjt">${esc(x.projectName)}</b>` : '';
 const inProject = () => !!PROJECT && !searchQ; // 프로젝트가 섞인 목록은 이름을 제목 앞에 두고, 프로젝트 화면에서는 줄마다 프로젝트 이름을 되풀이하지 않는다
-const rowSeed = id => inProject() || inHq() || AV_VARS[id] != null ? id : null; // 테두리 색을 둘 줄인가 (core.js)
+const rowSeed = id => inProject() || AV_VARS[id] != null ? id : null; // 테두리 색을 둘 줄인가 (core.js)
 // 미리보기 앞의 말. AI가 하나면 로고가 있으니 이름은 빼고, 하려는 일(허락)일 때만 적는다. 내가 한 말은 일하는 중일 때만 나와서 표시가 필요 없다. 토론은 누가 말했는지 알아야 한다
 const said = x => { const l = x.reply?.label; return l && (x.source ? l !== AGENT_LABEL[x.agent] : x.mode !== 'solo' || !(x.members ?? []).some(m => m.label === l)) ? `<b>${esc(l)}</b> ` : ''; };
 function dashRow(r) {

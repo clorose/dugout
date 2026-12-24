@@ -62,6 +62,7 @@ test('테두리 색: 한 프로젝트에 같은 AI가 여럿이면 모두 서로
   expect([...beta].sort()).toEqual(['v1', 'v2', 'v3']);
   expect(await colors('gamma-cli', ['room-gamma'])).toEqual(['']);
   await page.locator('[data-f="active"]').first().click(); await expect(row(page, 'room-keep')).toBeVisible(); await expect(page.locator('#dash .dr .av:is(.v1, .v2, .v3)')).toHaveCount(0);
+  await page.locator('[data-f="hq"]').first().click(); await expect(page.locator('#hqRows .hqt').first()).toBeVisible(); await expect(page.locator('#hqRows .av:is(.v1, .v2, .v3)')).toHaveCount(0); // 허들도 섞인 화면이다
   await gotoApp(page, app);
   expect(await colors('beta-api', ['room-tag', 'room-del', 'room-keep'])).toEqual(beta);
 });

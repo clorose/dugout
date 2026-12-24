@@ -184,7 +184,7 @@ test('자율 감독: 우측 패널에서 4단계 모드 전환과 설정 저장�
   const own = await launch();
   try {
   await page.goto(own.url);
-  await expect(page.locator('#hqAside')).toBeVisible();
+  await expect(page.locator('#hqAside')).toBeHidden(); await page.getByRole('button', { name: '감독 꺼짐' }).click(); await expect(page.locator('#hqAside')).toBeVisible(); // 꺼져 있으면 접혀 있다
   await expect(page.locator('#mgrSeg [data-mode="off"]')).toHaveAttribute('aria-pressed', 'true');
 
   // 원클릭 모드 전환: 반자동 → 자동 → 승인
