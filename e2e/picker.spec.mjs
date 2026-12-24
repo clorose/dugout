@@ -144,3 +144,10 @@ test('토론 참가자 카드와 설정의 내 모델에서도 노력 수준을 
   await page.locator('#setTab-fns').click();
   await expect(page.locator('#fbase')).toContainText('Sonnet'); await expect(page.locator('#fbase .ef')).toHaveText('높음');
 });
+
+// Safari는 누른 단추에 초점을 주지 않아서, 고른 뒤에는 초점이 문서 전체에 있다
+test('모델을 고른 뒤 초점이 창 밖에 있어도 Esc는 모델 창만 닫고 대화는 그대로 둔다', async ({ page }) => {
+  const r = await post(page, '/api/rooms', { mode: 'solo', cwd: app.proj('alpha-web'), title: 'Esc 시험', seats: [{ cli: 'claude' }] }), { id } = await r.json();
+  await gotoApp(page, app); await page.evaluate(i => open(i), id); await page.locator('#roomModel').click(); await page.locator('.mp .mp-m', { hasText: 'Opus' }).click(); await expect.poll(() => app.state(id).members[0].model).toMatch(/^opus/);
+  await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press('Escape'); await expect(page.locator('.mp')).toHaveCount(0); await expect(page.locator('#chat')).toBeVisible();
+});

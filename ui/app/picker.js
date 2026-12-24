@@ -152,7 +152,8 @@ document.addEventListener('mousedown', e => { if (MP && !MP.el.contains(e.target
 addEventListener('resize', () => MP && placePick());
 // 화살표로 모델을 오르내리고, 노력 수준은 좌우로 옮긴다
 addEventListener('keydown', e => {
-  if (!MP || !(MP.el.contains(e.target) || MP.btn === e.target)) return;
+  // Esc는 초점이 어디 있든 먼저 받는다. Safari는 누른 단추에 초점을 주지 않아서, 안 그러면 뒤의 대화나 설정 창이 대신 닫힌다
+  if (!MP || !(e.key === 'Escape' || MP.el.contains(e.target) || MP.btn === e.target)) return;
   if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); return closePick(true); }
   const stop = e.target.closest?.('.mp-s'), dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key], dy = { ArrowUp: -1, ArrowDown: 1 }[e.key];
   if (stop && (dx || dy)) { e.preventDefault(); const l = [...stop.children], n = l[l.indexOf(e.target) + (dx ?? -dy)]; n?.focus(); return; } // 옮기기만 하고 Enter로 정한다 (지나가는 수준마다 명령을 보내지 않게)
