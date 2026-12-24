@@ -44,6 +44,7 @@ import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { hasPty, startPtySession } from '../lib/pty.mjs';
+import { hasRelays, runRelays, wakeText } from '../lib/relay.mjs';
 import { watchPeer } from '../lib/peer-server.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
@@ -96,7 +97,16 @@ setInterval(() => deliver().catch(() => {}), 2000);
 setInterval(compactIdle, 30_000);
 // 지켜보기: 지켜보던 대화가 일을 마치면 지켜보는 대화에 알린다. 열린 세션과 채널 모두 (lib/watch.mjs)
 let watching = false;
-setInterval(async () => { if (watching) return; watching = true; try { if (hasWatches()) await checkWatches([...await collectSessions(), ...watchedRooms()], { detail: async id => roomAnswer(id) ?? sessionDetail(id), say: async (id, t) => tellRoom(id, t) || say(id, t, { keep: true }) }); } catch {} finally { watching = false; } }, 3000);
+const tellTalk = async (id, t) => tellRoom(id, t) || say(id, t, { hold: true, keep: true });
+// AI가 이름으로 고를 수 있는 대화 (lib/relay.mjs). 다른 기기의 세션은 뺀다
+const talksNow = async () => [
+  ...indexedRooms().filter(r => r.archived !== 'tag').map(r => ({ id: r.id, title: r.title, project: r.projectName, cwd: loadState(dirOf(r.id))?.cwd, ai: r.members.map(m => m.label).join(', '), working: r.status === 'working', canTell: r.mode === 'solo' && !r.closed })),
+  ...(await collectSessions({ peers: false })).filter(s => s.source !== 'remote').map(s => ({ id: s.id, title: s.title, project: s.projectName, cwd: s.project, ai: s.agent, working: s.status === 'working', canTell: s.canReply !== false })),
+];
+setInterval(async () => { if (watching) return; watching = true; try {
+  if (hasRelays()) await runRelays({ talks: talksNow, back: tellTalk, say: tellTalk });
+  if (hasWatches()) await checkWatches([...await collectSessions(), ...watchedRooms()], { detail: async id => roomAnswer(id) ?? sessionDetail(id), say: tellTalk, ask: wakeText });
+} catch (e) { console.error(e.message); } finally { watching = false; } }, 3000);
 // 자율 감독 루프 (lib/manager.mjs): 구단주가 켠 경우에만 15초마다 허들 대화를 점검·실행한다
 let managing = false;
 async function buildHqRows() {

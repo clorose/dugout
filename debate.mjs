@@ -45,6 +45,7 @@ import { permOf } from './lib/perm.mjs';
 import { openTree, hasWork } from './lib/merge.mjs';
 import { takeMarks } from './lib/marks.mjs';
 import { loadTitles, setTitle } from './lib/titles.mjs';
+import { postRelay, tooMany } from './lib/relay.mjs';
 import { keepVisuals, readyVisuals } from './lib/visuals.mjs';
 import { withEffort } from './lib/effort.mjs';
 import { ensureRunner } from './lib/runner.mjs';
@@ -130,20 +131,27 @@ ${lang === 'compact' ? (state.chair ? COMPACT_RULES.split('\n- 단,')[0] : COMPA
 }
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
-  const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true; delete me.mergeTold; delete me.titleTold;
-  return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() }) + tellTitle(me) + tellMerge(me);
+  const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true; delete me.mergeTold; delete me.titleTold; delete me.relayTold;
+  return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() }) + tellTitle(me) + tellMerge(me) + tellRelay(me);
 }
 // 한 단위의 일이 끝나면 합치자고 묻는 법 (lib/merge.mjs). 새 대화의 규칙에도, 이 기능이 생기기 전에 시작한 대화에도 한 번 알린다
 const tellMerge = me => { if (me.mergeTold || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = true; return `\n\n${prompt('merge-ask')}`; };
+// 다른 대화를 기다리거나 일을 넘기는 법 (lib/relay.mjs). 한 번만 알린다
+const tellRelay = me => { if (me.relayTold) return ''; me.relayTold = true; return `\n\n${prompt('relay')}`; };
 // 지금 대화 제목. 바꾼 이름은 state.json이 아니라 titles.json에 있다 (lib/titles.mjs)
 const roomId = () => dir.split('/').pop();
 const titleNow = () => loadTitles()[roomId()]?.title || state.title || history.find(e => e.kind === 'user')?.text.split('\n')[0].slice(0, 30) || '';
 // 제목과 바꾸는 법을 알린다. 처음 한 번과, 사용자가 제목을 바꾼 뒤의 첫 말에만
 const tellTitle = me => { const title = titleNow(); if (!title || me.titleTold === title) return ''; me.titleTold = title; return `\n\n${prompt('title', { title })}`; };
-// 답 끝에 적은 줄(lib/marks.mjs)을 뗀다 → { said: 기록에 넣을 것, title: 새 제목 }. 합칠 것이 없으면 합치자고 묻지 않는다
+// 답 끝에 적은 줄(lib/marks.mjs)을 뗀다 → { said: 기록에 넣을 것, title: 새 제목, relays: 다른 대화에 할 것 }. 합칠 것이 없으면 합치자고 묻지 않는다
 function saidBy(raw) {
-  const { text, merge, title } = takeMarks(raw), wt = merge && openTree(state);
-  return { title, said: { text: text || (merge ? tt('merge.ready') : title ? tt('sys.titled', { title }) : text), ...(wt && hasWork(wt) && { merge: { title: merge } }) } };
+  const { text, merge, title, relays } = takeMarks(raw), wt = merge && openTree(state);
+  return { title, relays, said: { text: text || (relays ? tt('relay.only') : merge ? tt('merge.ready') : title ? tt('sys.titled', { title }) : text), ...(wt && hasWork(wt) && { merge: { title: merge } }) } };
+}
+function relay(list = []) {
+  if (!list.length) return;
+  if (tooMany(history)) return void add({ kind: 'system', event: 'relay-stopped', text: tt('relay.tooMany') });
+  for (const x of list) postRelay(roomId(), x);
 }
 function retitle(me, title) {
   if (!title || title === titleNow()) return;
@@ -353,9 +361,9 @@ async function buildPrompt(me, others) {
     const brief = me.unbriefed ? `${soloBriefing(me)}\n\n` : ''; delete me.unbriefed; // 새 대화를 명령으로 시작했으면 규칙은 그다음 말에 알린다
     if (me.sessionId) {
       // 지난 답을 하는 도중에 바뀐 권한은 그 답보다 앞에 적혀 있어서 따로 알린다
-      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + history.map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me); // 첫 답을 하다가 끊겼다
+      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + history.map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me); // 첫 답을 하다가 끊겼다
       const from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
-      return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me);
+      return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me);
     }
     return `${soloBriefing(me)}\n\n지금까지의 대화:\n\n${recent(history.map(fmtEntry))}`;
   }
@@ -493,9 +501,9 @@ function takeSteps(reply) { progress = null; clearTimeout(progressTimer); progre
 rmSync(PROGRESS, { force: true }); // 지난 프로세스가 갑자기 꺼지며 남긴 것
 // 시키지 않았는데 스스로 한 말 (뒤에서 돌리던 명령이 끝났을 때 등)
 function spoke(me, { text, usage = null }) {
-  const { said, title } = saidBy(text);
+  const { said, title, relays } = saidBy(text);
   lastActive = Date.now(); if (!progress) state.turn++;
-  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: 0, usage, ...doing.take(text) }); retitle(me, title);
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: 0, usage, ...doing.take(text) }); retitle(me, title); relay(relays);
   if (progress) { progress.turn = ++state.turn; saveProgress(); } // 차례가 아직 안 끝났다. 남은 답은 다음 번호로 이어진다
   save();
 }
@@ -695,9 +703,9 @@ async function soloTurn() {
   state.turn++; const t0 = Date.now(), cmd = slashOf(me);
   const { res, done } = /^\/compact(\s|$)/.test(cmd ?? '') ? await packTurn(() => speak(me, []), { asked: true }) : { res: await speak(me, []) };
   me.sessionId = res.sessionId;
-  const { said, title } = saidBy(res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')));
+  const { said, title, relays } = saidBy(res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')));
   if (done) takeSteps(); else add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: Math.round((Date.now() - t0) / 1000), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
-  if (!done) retitle(me, title);
+  if (!done) { retitle(me, title); relay(relays); }
   state.speaking = null; save();
   if (state.worktree) reportChanges();
 }

@@ -2,7 +2,7 @@
 // 흉내의 근거: 2026-12-22에 실제 claude로 주고받은 줄 (말의 되돌림, 제어 신호의 답, can_use_tool, hook_callback, 스스로 한 말)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -46,6 +46,7 @@ async function turn(e) {
     if (tool2) return say('답 ' + got.map(m => m.message.content[0].text).join('+'));
     if (!p.includes('#멈춤')) done('assistant', [{ type: 'text', text: '답 ' }]);
   }
+  if (p.includes('#맡김')) return say('기다리겠습니다.\\n\\n[[wait: 모델 방 | 게임에 넣기]]\\n[[tell: 모델 방 | 커밋하고 합쳐 줘]]');
   if (p.includes('#이름')) return say('바꿨습니다.\\n\\n[[title: 하소연 방]]');
   if (p.includes('#늦게')) { // 답을 쓰는 중에 온 말은 그 답을 마친 뒤에 읽고 이어서 답한다 (2026-12-23에 실제 claude로 확인)
     busy = []; out({ type: 'assistant', message: { model: 'claude-fake-1', content: [{ type: 'text', text: '첫 답' }] } }); await new Promise(r => setTimeout(r, 1200)); say('첫 답');
@@ -334,6 +335,15 @@ test('1:1 작업: AI는 지금 제목을 알고, 바꾸자고 하면 바꾼다. 
   setTitle(id, '오은영 선생님 상담방'); await talk('셋', 3); assert.match(said(), /지금 "오은영 선생님 상담방"입니다/); assert.match(said(), /\[\[title: 새 제목/); // 바꾸는 법도 같이 알린다. 새 제목만 알리면 못 바꾼다고 답했다
   await talk('#이름', 4); await until(() => loadTitles()[id]?.title === '하소연 방', '제목'); assert.equal(ais().at(-1), '바꿨습니다.'); assert.ok(loadHistory(dir).some(e => e.event === 'titled' && e.text.includes('하소연 방')));
   assert.equal(loadState(dir).title, '시험'); await talk('다섯', 5); assert.doesNotMatch(said(), /\[대화 제목\]/); // 스스로 바꾼 것은 이미 안다
+});
+test('1:1 작업: 다른 대화를 기다리거나 시키는 줄은 떼어서 맡기고, 사용자 말 없이 열 번 주고받으면 멈춘다', async () => {
+  const { dir, start, ais, idleNow, mine } = room(), box = join(root, 'relays'), left = () => existsSync(box) ? readdirSync(box).sort().map(f => JSON.parse(readFileSync(join(box, f), 'utf8'))) : [];
+  const says = () => mine().filter(c => c.say).map(c => c.say); postToInbox(dir, '#맡김'); start(); await until(() => ais().length === 1 && idleNow(), '첫 답');
+  assert.equal(ais()[0], '기다리겠습니다.'); assert.deepEqual(left(), [{ from: basename(dir), op: 'wait', to: '모델 방', text: '게임에 넣기' }, { from: basename(dir), op: 'tell', to: '모델 방', text: '커밋하고 합쳐 줘' }]);
+  assert.match(says()[0], /\[\[wait: /);
+  for (let i = 0; i < 10; i++) { postToInbox(dir, `[duggle] ${i} #맡김`); await until(() => ais().length === i + 2 && idleNow(), `주고받기 ${i}`); }
+  assert.doesNotMatch(says().at(-1), /이어 일하기/); assert.equal(left().length, 20); assert.ok(loadHistory(dir).some(e => e.event === 'relay-stopped'));
+  postToInbox(dir, '계속해 #맡김'); await until(() => ais().length === 12 && idleNow(), '사용자 말'); assert.equal(left().length, 22); rmSync(box, { recursive: true, force: true });
 });
 test('1:1 작업: AI가 꺼져 있을 때의 /clear도 비우고, 다음 말은 앞 세션을 잇지 않는다', async () => {
   const { dir, start, ais, mine } = room({ idle: 0 }), run = () => new Promise(r => start().on('close', r));

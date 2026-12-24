@@ -150,7 +150,7 @@ $('#roomActs').addEventListener('mousedown', e => { moreWas = !!(e.target.closes
 function roomMenu(b) { // 막 열어서 대화를 아직 못 읽었을 수 있어 목록의 것을 먼저 본다
   const id = current, was = moreWas; moreWas = false; closeAgentMenu(); if (was) return;
   const r = b.getBoundingClientRect();
-  showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, (itemOf(id) ?? curState)?.mode === 'solo' ? [{ label: tr('act.watch'), sub: tr('watch.sub'), run: () => { const m = $('#roomMore'); m.insertAdjacentHTML('afterend', watchMenu(id)); m.setAttribute('aria-expanded', 'true'); $('#roomActs .pop button')?.focus({ preventScroll: true }); } }, ...(mergeable(itemOf(id)) ? [{ label: tr('merge.open'), sub: tr('merge.menuSub', { files: itemOf(id).files, commits: itemOf(id).commits }), run: () => openMerge(id) }] : [])] : []);
+  showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, (itemOf(id) ?? curState)?.mode === 'solo' && mergeable(itemOf(id)) ? [{ label: tr('merge.open'), sub: tr('merge.menuSub', { files: itemOf(id).files, commits: itemOf(id).commits }), run: () => openMerge(id) }] : []);
   ctxMenu.style.left = Math.max(8, r.right - ctxMenu.offsetWidth) + 'px';
   ctxMenu.from = b; b.setAttribute('aria-expanded', 'true');
 }
@@ -161,9 +161,8 @@ async function roomWatch(body) {
 }
 $('#roomW').addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) roomWatch({ op: 'remove', watch: x.closest('[data-w]').dataset.w }); });
 $('#roomActs').onclick = async e => {
-  const mo = e.target.closest('#roomMore'), sub = e.target.closest('[data-wsub]');
+  const mo = e.target.closest('#roomMore');
   if (mo) return roomMenu(mo);
-  if (sub) { closeAgentMenu(); return roomWatch(watchPicked(sub.dataset.wsub)); }
   const sw = e.target.closest('[data-switch]');
   if (sw && !sw.disabled) {
     const to = sw.dataset.switch, err = $('#roomActs .aerr');

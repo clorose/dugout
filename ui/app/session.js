@@ -253,7 +253,8 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
 }
 // ---------- 지켜보기: 이 대화가 다른 대화를 지켜본다. 그 대화가 일을 다 마치면(백그라운드 작업까지) 마지막 답이 이 대화에 들어온다. 열린 세션과 1:1 채널이 같이 쓴다 (lib/watch.mjs) ----------
 function drawWatches(box, list = []) {
-  const html = list.map(w => `<span class="wchip" data-w="${esc(w.id)}" title="${esc(w.busy ? tr('watch.busyTitle') : tr('watch.idleTitle'))}">${esc(tr('watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="${esc(tr('watch.stop'))}" title="${esc(tr('watch.stop'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`).join('');
+  // task = 채팅으로 시켜서 AI가 기다리는 것 (lib/relay.mjs). 무엇을 하려고 기다리는지 보인다
+  const html = list.map(w => `<span class="wchip" data-w="${esc(w.id)}" title="${esc(w.task ?? (w.busy ? tr('watch.busyTitle') : tr('watch.idleTitle')))}">${esc(tr(w.task != null ? 'watch.waiting' : 'watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="${esc(tr(w.task != null ? 'watch.cancel' : 'watch.stop'))}" title="${esc(tr(w.task != null ? 'watch.cancel' : 'watch.stop'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`).join('');
   if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }
 // 세션 이름은 AI가 지어서 알아보기 어렵다. 프로젝트·어디서 켰는지·마지막 말로 고른다. 채널은 제목이 있다
