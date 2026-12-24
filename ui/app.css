@@ -155,7 +155,7 @@
   /* 크게 쓰기: 입력칸을 화면 절반 넘게 키운다. 위에 마지막 답은 남겨 둔다. 높이는 글에 맞춰 style로 들어가서 여기서 이긴다 */
   .composer.big textarea { height:58dvh !important; max-height:none !important; }
   /* 대화 입력칸의 아랫줄: 왼쪽(크게 보기·권한), 가운데(모델·컨텍스트), 오른쪽(중단·보내기). 중단이 생기고 없어져도 가운데는 움직이지 않는다 */
-  .bar.tri { display:grid; grid-template-columns:1fr minmax(0,auto) 1fr; gap:12px; } .bar.tri > div { display:flex; align-items:center; gap:10px; min-width:0; } .bar.tri > :last-child { justify-content:flex-end; }
+  .bar.tri { display:grid; grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr); gap:12px; } .bar.tri > div { display:flex; align-items:center; gap:10px; min-width:0; } .bar.tri > :last-child { justify-content:flex-end; }
   .bigbtn { flex:none; width:30px; height:28px; border-radius:6px; display:grid; place-items:center; color:var(--muted); }
   .bigbtn:hover { background:var(--soft); color:var(--text); } .bigbtn:focus-visible { outline:2px solid var(--accent); }
   .bigbtn svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }

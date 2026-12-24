@@ -21,10 +21,11 @@ function picBox(ta, keep) {
     pics = next; return out;
   };
   const marks = (t = shown()) => pics.size ? [...t.matchAll(PIC_NO)].map(m => ({ a: m.index, b: m.index + m[0].length, n: picNo(m) })).filter(m => pics.has(m.n)) : []; // 붙인 그림의 자리
+  // 너비는 소수점까지 맞춘다. clientWidth는 반올림한 값이라 폰에서 입력칸보다 넓어지고, 줄 끝에 걸리는 글자가 다른 줄로 가서 뱃지가 밀린다
   const fit = () => {
     if (over.hidden) return; const s = getComputedStyle(ta);
     for (const k of ['font', 'letterSpacing', 'wordSpacing', 'lineHeight', 'padding', 'textAlign', 'textIndent', 'tabSize', 'wordBreak', 'overflowWrap', 'lineBreak']) over.style[k] = s[k];
-    over.style.width = `${ta.clientWidth}px`; over.style.height = `${ta.clientHeight}px`; over.scrollTop = ta.scrollTop;
+    over.style.width = `calc(100% - ${ta.offsetWidth - ta.clientWidth}px)`; over.style.height = `${ta.clientHeight}px`; over.scrollTop = ta.scrollTop;
   };
   const cover = l => {
     over.hidden = !l.length; if (!l.length) return over.replaceChildren();

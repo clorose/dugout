@@ -26,6 +26,12 @@ for (const [name, width] of [['데스크톱', 1440], ['폰', 390]]) test(`${name
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); app.release(`hold-${width}`); await expect(page.locator('#stop')).toBeHidden(); await expect(page.locator('#log')).toContainText('다 했습니다');
   expect(Math.abs((await box(page, '#roomModel')).x - m.x)).toBeLessThan(14); await page.locator('#chat [data-big]').click(); await page.screenshot({ path: test.info().outputPath('big.png') }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+for (const width of [360, 384]) test(`폰 ${width}: 손가락에 맞춰 커진 단추들이 서로 가리지 않는다`, async ({ browser }) => {
+  const c = await browser.newContext({ viewport: { width, height: 700 }, isMobile: true, hasTouch: true }), page = await c.newPage(); await start(page, `touch-${width}`);
+  const l = await page.locator('#chat .bar.tri').evaluate(b => [...b.querySelectorAll('button')].filter(x => x.offsetWidth).map(x => { const r = x.getBoundingClientRect(); return { id: x.id || x.className, a: r.left, b: r.right }; }).sort((x, y) => x.a - y.a));
+  expect(l.map(x => x.id)).toEqual(expect.arrayContaining(['roomPerm', 'roomModel', 'stop'])); for (let i = 1; i < l.length; i++) expect(l[i].a - l[i - 1].b, `${l[i - 1].id} | ${l[i].id}`).toBeGreaterThan(3); expect(l.at(-1).b).toBeLessThan(width);
+  await page.screenshot({ path: test.info().outputPath('touch.png') }); app.release(`touch-${width}`); await expect(page.locator('#stop')).toBeHidden(); await c.close();
+});
 test('중단한 답에도 얼굴과 이름이 남는다. 끝까지 한 답 바로 뒤에 멈춘 것은 이어 붙인다', async ({ page }) => {
   const steps = [{ think: '살펴보자' }, { text: '기록을 찾아보겠습니다.' }], t = Date.now() - 9e4;
   app.seedRoom('cut', { title: '멈춘 대화', cwd: app.proj('alpha-web'), seen: Date.now(), state: { turn: 1 }, history: [{ kind: 'user', ts: t, text: '물음' }, { kind: 'end', status: 'aborted', ts: t + 5000, text: '중단됨', proposal: null, steps }, { kind: 'user', ts: t + 9000, text: '다시' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 2, ts: t + 12000, text: '답' }, { kind: 'end', status: 'aborted', ts: t + 15000, text: '중단됨', proposal: null, steps }] });

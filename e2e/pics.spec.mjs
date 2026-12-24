@@ -58,6 +58,11 @@ test('뱃지: 붙인 그림의 글자에만 딱 맞게 덮이고, 줄이 바뀌�
   const off = () => page.evaluate(() => [$('#chat .picov').scrollTop, $('#input').scrollTop]); await expect.poll(async () => { const [x, y] = await off(); return y > 0 && Math.abs(x - y) <= 1; }).toBe(true); await ta.evaluate(e => { e.scrollTop = 40; }); await expect.poll(off).toEqual([40, 40]); await ta.fill('');
 });
 
+// 폰은 1px 선을 더 가늘게 그려 입력칸 너비가 소수점이 된다. 덮는 글의 너비를 반올림하면 줄 끝에 걸린 글자가 다른 줄로 가서 뱃지가 밀린다
+test('뱃지: 입력칸 너비가 소수점이어도 덮는 글의 너비가 똑같다', async ({ page }) => {
+  await page.setViewportSize({ width: 384, height: 700 }); await gotoApp(page, app); await page.evaluate(() => open('pic-b')); await page.addStyleTag({ content: '#chat .picin { margin-right:-.578px }' }); await paste(page, '#input', 60, 60, 'teal'); await expect(page.locator('#chat .picb')).toHaveCount(1);
+  const w = await page.evaluate(() => [$('#input'), $('#chat .picov')].map(e => e.getBoundingClientRect().width)); expect(w[0] % 1).toBeGreaterThan(0); expect(w[1]).toBe(w[0]); await page.locator('#input').fill('');
+});
 test('누르면 새 탭이 아니라 이 화면 위에 크게 뜨고, Esc는 창만 닫고 일하는 AI를 멈추지 않는다', async ({ page, context }) => {
   app.hold('hold-pic'); await gotoApp(page, app); await page.evaluate(() => open('pic-b')); const dlg = page.locator('#picDlg'), img = page.locator('#picImg');
   await page.locator('#input').fill('오래 걸리는 일 '); await page.keyboard.press('End'); await paste(page, '#input', 2400, 1800, 'purple'); await expect(thumbs(page)).toHaveCount(1);

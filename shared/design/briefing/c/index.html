@@ -46,6 +46,7 @@
   .nar #tblHead { margin:0 -14px; padding:8px 14px 0; } .nar #tblHead #hqQ { grid-column:1 / -1; height:40px; font-size:16px; }
   .nar #tblHead .col { justify-self:stretch; margin:4px 0; padding:0; min-height:44px; font-size:12px; text-align:center; } .nar #tblHead .col i { display:block; margin:0; }
   .nar .spine { grid-template-columns:38px minmax(0,1fr); gap:0 8px; } .nar .spine .hd button { min-height:40px; }
+  .nar .spine { grid-column:1 / -1; } .nar .spine + .stg { grid-column:2; } /* 이름이 잘리지 않게 한 줄을 다 쓴다 */
   .nar .stg { display:flex; flex-direction:column; align-items:center; gap:4px; } .nar #tbl .stg .kn { width:46px; min-width:0; height:40px; margin:0; padding:0; } .nar .stg.need .kn { font-weight:750; color:var(--text); } .nar .stg .kn[aria-expanded="true"] { background:var(--accent-bg); color:var(--accent); }
   .nar .lines { grid-column:1 / -1; margin-top:4px; } .nar #tbl .lines .hql .kn { height:40px; margin-top:0; } .nar:has(.open) #cmdForm { display:none; } .nar .lines .hqt { min-height:40px; } .nar .lines .hqt .a .t { font-size:14px; }
   .nar .wait { grid-column:1 / -1; } .nar .open { grid-template-columns:minmax(0,1fr); gap:14px; } .nar .act { position:static; }
