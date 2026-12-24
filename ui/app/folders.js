@@ -11,6 +11,9 @@ let fHome = true;
 let regHome = null;
 const showHid = {}, DIRTY = {};
 const ICON_STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>';
+const ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>', ICON_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+// 폴더 앞 표시: git 저장소는 왼쪽 메뉴의 프로젝트와 같은 첫 글자, 그냥 폴더는 폴더 그림
+const fmark = f => f.git ? `<span class="pj" aria-hidden="true">${esc([...f.name][0])}</span>` : `<span class="pj dir" aria-hidden="true">${ICON_FOLDER}</span>`;
 const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7M6.3 7.6C4.2 9.1 3 12 3 12s4 6 9 6a8.9 8.9 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 async function loadFolders() {
@@ -46,16 +49,16 @@ async function setRoots(body) {
   if (body.add) { endReg(); fView = body.add; fHome = false; } else fView = startView();
   renderPicker();
 }
-// 폴더 한 줄: [글자] 이름 · 변경 수 · 지침 파일 · ★ · 숨기기 · (하위 폴더 있으면) ›
+// 폴더 한 줄: 표시 · 이름 · 있는 곳 · 변경 수 · 지침 파일 | 시각 · ★ · 숨기기 · (하위 폴더 있으면) ›
 // 줄 전체를 누르면 선택되고, open이면 하위 폴더 칸도 열린다. 작은 버튼을 눌러 들어갈 필요가 없다
-function frow(f, { lt = null, sub = '', hideBtn = true, open = false, onPath = false } = {}) {
+function frow(f, { id = '', sub = '', at = '', hideBtn = true, open = false, onPath = false } = {}) {
   const fav = FOLDERS.favorites.some(x => x.path === f.path), hid = FOLDERS.hidden.includes(f.path), d = DIRTY[f.path];
-  return `<div class="frow ${fSel === f.path ? 'sel' : onPath ? 'path' : ''} ${f.git ? '' : 'nogit'} ${hid ? 'hid' : ''}" ${tidy ? '' : `data-sel="${esc(f.path)}"${open && f.kids ? ' data-open' : ''}`} title="${esc(f.path)}"${lt?.id ? ` id="${lt.id}"` : ''}>
-    ${lt ? `<span class="lt">${esc(lt.ch)}</span>` : '<span class="lt"></span>'}<span class="nm">${hlName(f.name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>
-    <span class="meta">${d ? `<span class="d">${esc(tr('cwd.dirty', { n: d }))}</span>` : ''}${f.guide ? `<span class="g">${f.guide}</span>` : ''}</span>
+  return `<div class="frow ${fSel === f.path ? 'sel' : onPath ? 'path' : ''} ${f.git ? '' : 'nogit'} ${hid ? 'hid' : ''}" ${tidy ? '' : `data-sel="${esc(f.path)}"${open && f.kids ? ' data-open' : ''}`} title="${esc(f.path)}"${id ? ` id="${id}"` : ''}>
+    ${fmark(f)}<span class="nm">${hlName(f.name)}</span>
+    <span class="meta">${sub ? `<span>${esc(sub)}</span>` : ''}${d ? `<span class="d">${esc(tr('cwd.dirty', { n: d }))}</span>` : ''}${f.guide ? `<span class="g">${f.guide}</span>` : ''}</span>${at ? `<span class="at">${esc(at)}</span>` : ''}
     ${regHome ? '' : `<button type="button" class="ic ${fav ? 'fav' : ''}" data-fav="${esc(f.path)}" title="${esc(fav ? tr('cwd.unfav') : tr('cwd.fav'))}">${ICON_STAR}</button>`}
     ${hideBtn && !regHome ? `<button type="button" class="ic" data-hide="${esc(f.path)}" title="${esc(hid ? tr('cwd.unhide') : tr('act.hide'))}">${hid ? ICON_EYE : ICON_EYE_OFF}</button>` : ''}
-    ${open && f.kids ? '<span class="chev">›</span>' : ''}</div>`;
+    ${open && f.kids ? `<span class="chev">${ICON_CHEV}</span>` : ''}</div>`;
 }
 // 커밋 안 한 변경 수는 보이는 git 폴더만, 여섯 개씩 나눠 받는다
 let dirtyQueue = [], dirtyRunning = 0;
@@ -75,9 +78,9 @@ function renderPicker() {
   $('#tidyBtn').textContent = tidy ? tr('cwd.tidyDone') : tr('common.tidy');
   $('#tidyBtn').classList.toggle('on', tidy);
   const shownCount = g => g.folders.filter(f => !FOLDERS.hidden.includes(f.path)).length;
-  $('#fRoots').innerHTML = regHome ? `<button type="button" class="on" data-view="~">${esc(regHome.name)}</button>` : `<button type="button" class="${fView === '@fav' ? 'on' : ''}" data-view="@fav">★ ${esc(tr('cwd.fav'))}<small>${FOLDERS.favorites.length}</small></button>
-    <button type="button" class="${fView === '@recent' ? 'on' : ''}" data-view="@recent">${esc(tr('cwd.recent'))}<small>${FOLDERS.recent.length}</small></button>${groups.length ? '<div class="gap"></div>' : ''}`
-    + groups.map(g => `<button type="button" class="${fView === g.path || fView.startsWith(g.path + '/') ? 'on' : ''} ${FOLDERS.hiddenRoots.includes(g.path) ? 'off' : ''}" data-view="${esc(g.path)}">${esc(g.name)}<small>${shownCount(g)}</small></button>`).join('')
+  $('#fRoots').innerHTML = regHome ? `<button type="button" class="on" data-view="~">${ICON_FOLDER}<span>${esc(regHome.name)}</span></button>` : `<button type="button" class="${fView === '@fav' ? 'on' : ''}" data-view="@fav">${ICON_STAR}<span>${esc(tr('cwd.fav'))}</span><small>${FOLDERS.favorites.length}</small></button>
+    <button type="button" class="${fView === '@recent' ? 'on' : ''}" data-view="@recent">${ICON_CLOCK}<span>${esc(tr('cwd.recent'))}</span><small>${FOLDERS.recent.length}</small></button>${groups.length ? '<div class="gap"></div>' : ''}`
+    + groups.map(g => `<button type="button" class="${fView === g.path || fView.startsWith(g.path + '/') ? 'on' : ''} ${FOLDERS.hiddenRoots.includes(g.path) ? 'off' : ''}" data-view="${esc(g.path)}">${ICON_FOLDER}<span>${esc(g.name)}</span><small>${shownCount(g)}</small></button>`).join('')
     + (!tidy && FOLDERS.hiddenRoots.length ? `<div class="gap"></div><button type="button" class="quiet" data-tidy>${esc(tr('cwd.hiddenRootsCount', { n: FOLDERS.hiddenRoots.length }))}</button>` : '')
     + (FOLDERS.locked ? '' : `<div class="gap"></div><button type="button" class="quiet" data-reg>+ ${esc(tr('cwd.reg'))}</button>`)
     + (mode === 'debate' && !pickFor ? `<div class="gap"></div><button type="button" class="quiet ${cwdValue === '' ? 'on' : ''}" data-pick="">${esc(tr('cwd.noFolder'))}</button>` : '');
@@ -98,7 +101,7 @@ function renderPicker() {
       + (shown.length ? '' : `<div class="fempty">${esc(tr('cwd.favEmpty'))}</div>`);
   } else if (fView === '@recent') {
     shown = FOLDERS.recent;
-    html = `<div class="fsec">${esc(tr('cwd.recent'))} <span class="cnt">${shown.length}</span></div><div class="frows">${shown.map(f => frow(f, { sub: `${groupOf(f.path).split('/').pop()} · ${ago(f.at)}`, hideBtn: false })).join('')}</div>`
+    html = `<div class="fsec">${esc(tr('cwd.recent'))} <span class="cnt">${shown.length}</span></div><div class="frows">${shown.map(f => frow(f, { sub: groupOf(f.path).split('/').pop(), at: ago(f.at), hideBtn: false })).join('')}</div>`
       + (shown.length ? '' : `<div class="fempty">${esc(tr('cwd.recentEmpty'))}</div>`);
   } else if (rootOf(fView)) {
     // 열 보기: 묶음부터 지금 단계까지 칸을 하나씩. 각 칸은 그 폴더의 바로 아래를 가나다순으로
@@ -117,13 +120,13 @@ function renderPicker() {
       const vis = folders.filter(f => !FOLDERS.hidden.includes(f.path)), hid = folders.filter(f => FOLDERS.hidden.includes(f.path));
       const off = ci === 0 && FOLDERS.hiddenRoots.includes(root.path);
       const letters = new Set(), last = ci === chain.length - 1;
-      // 글자는 그 글자로 시작하는 첫 줄의 왼쪽 여백에. A–Z 이동은 칸이 하나일 때만
+      // 글자 이동은 칸이 하나일 때만. 있는 글자만 보인다
       const rows = vis.map((f, i) => { const ch = first(f.name[0]), isFirst = i === 0 || first(vis[i - 1].name[0]) !== ch; if (isFirst) letters.add(ch);
-        return frow(f, { lt: { ch: isFirst ? ch : '', id: isFirst && chain.length === 1 ? `fl-${ch}` : '' }, open: true, onPath: chain[ci + 1] === f.path }); }).join('');
+        return frow(f, { id: isFirst && chain.length === 1 ? `fl-${ch}` : '', open: true, onPath: chain[ci + 1] === f.path }); }).join('');
       const openHid = showHid[path] || tidy;
-      if (chain.length === 1 && vis.length > 12) az = [...(letters.has('#') ? ['#'] : []), ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...[...CHO].filter(c => letters.has(c))].map(L => `<button type="button" data-az="${L}" ${letters.has(L) ? '' : 'disabled'}>${L}</button>`).join('');
+      if (chain.length === 1 && vis.length > 12) az = [...letters].map(L => `<button type="button" data-az="${esc(L)}">${esc(L)}</button>`).join('');
       if (last) shown = openHid ? folders : vis;
-      return `<div class="fcol"${chain.length === 1 ? ' style="padding-right:28px"' : ''}><div class="fsec">${esc(name)} <span class="cnt">${vis.length}</span><span class="sp"></span>${ci === 0 && tidy ? `<button type="button" data-hideroot="${esc(root.path)}">${esc(off ? tr('cwd.showRoot') : tr('cwd.hideRoot'))}</button>${FOLDERS.locked ? '' : `<button type="button" data-unreg="${esc(root.path)}" title="${esc(tr('cwd.unregTitle'))}">${esc(tr('cwd.unreg'))}</button>`}` : ''}</div><div class="frows">${rows || `<div class="fempty">${esc(tr('cwd.noSub'))}</div>`}</div>`
+      return `<div class="fcol"><div class="fsec ${ci === 0 && tidy ? 'act' : ''}">${esc(name)} <span class="cnt">${vis.length}</span><span class="sp"></span>${ci === 0 && tidy ? `<button type="button" data-hideroot="${esc(root.path)}">${esc(off ? tr('cwd.showRoot') : tr('cwd.hideRoot'))}</button>${FOLDERS.locked ? '' : `<button type="button" data-unreg="${esc(root.path)}" title="${esc(tr('cwd.unregTitle'))}">${esc(tr('cwd.unreg'))}</button>`}` : ''}</div><div class="frows">${rows || `<div class="fempty">${esc(tr('cwd.noSub'))}</div>`}</div>`
         + (hid.length ? `<button type="button" class="hidbtn" data-showhid="${esc(path)}">${openHid ? '▾' : '▸'} ${esc(tr('cwd.hiddenCount', { n: hid.length }))}</button>${openHid ? `<div class="frows">${hid.map(f => frow(f, { open: true })).join('')}</div>` : ''}` : '') + '</div>';
     });
     // 경로 줄: 폰에서는 칸이 하나만 보여서 여기로 돌아온다. ‹ = 한 단계 위
@@ -133,7 +136,7 @@ function renderPicker() {
     colsMode = true;
   } else html = `<div class="fempty">${esc(tr('cwd.empty'))}</div>`;
   // 다시 그려도 스크롤 위치를 지킨다 (칸마다). 새 칸이 생기면 오른쪽 끝이 보이게
-  if (!colsMode) html = `<div class="fcrumbs phone-only"><button type="button" data-home>‹ ${esc(tr('common.home'))}</button></div>` + html;
+  if (!colsMode) html = `<div class="fcrumbs phone-only"><button type="button" data-home>‹ ${esc(tr('common.home'))}</button>${fq ? '' : `<span class="sl">›</span><span class="cur">${esc(tr(fView === '@fav' ? 'cwd.fav' : 'cwd.recent'))}</span>`}</div>` + html;
   $('#cwdWrap').classList.toggle('home', fHome && !fq);
   const list = $('#fList'), top = list.scrollTop, colTops = [...list.querySelectorAll('.fcol')].map(c => c.scrollTop), nCols = colTops.length;
   list.classList.toggle('cols', colsMode);
@@ -142,8 +145,9 @@ function renderPicker() {
   list.querySelectorAll('.fcol').forEach((c, i) => { if (colTops[i] !== undefined) c.scrollTop = colTops[i]; });
   const fc = list.querySelector('.fcols'); if (fc && fc.children.length > nCols) fc.scrollLeft = fc.scrollWidth;
   $('#fAz').innerHTML = az;
-  $('#fFoot').innerHTML = regHome ? `${fSel ? `<b>${esc(fSel)}</b>` : esc(tr('cwd.regPrompt'))}<span class="sp"></span><button type="button" class="btn ghost" data-regend>${esc(tr('common.cancel'))}</button><button type="button" class="btn go" data-regthis ${fSel ? '' : 'disabled'}>${esc(tr('cwd.regThis'))}</button>` : tidy ? esc(tr('cwd.tidyFoot', { folders: FOLDERS.hidden.length, roots: FOLDERS.hiddenRoots.length }))
-    : `${fSel ? `<b>${esc(fSel)}</b>` : esc(tr('cwd.pickPrompt'))}<span class="sp"></span><button type="button" class="btn go" data-choose ${fSel ? '' : 'disabled'}>${esc(tr('cwd.chooseThis'))}</button>`;
+  const picked = p => `<span class="fpick"><b>${esc(p.split('/').pop())}</b><small>${esc(p)}</small></span>`;
+  $('#fFoot').innerHTML = regHome ? `${fSel ? picked(fSel) : esc(tr('cwd.regPrompt'))}<span class="sp"></span><button type="button" class="btn ghost" data-regend>${esc(tr('common.cancel'))}</button><button type="button" class="btn go" data-regthis ${fSel ? '' : 'disabled'}>${esc(tr('cwd.regThis'))}</button>` : tidy ? esc(tr('cwd.tidyFoot', { folders: FOLDERS.hidden.length, roots: FOLDERS.hiddenRoots.length }))
+    : `${fSel ? picked(fSel) : esc(tr('cwd.pickPrompt'))}<span class="sp"></span><button type="button" class="btn go" data-choose ${fSel ? '' : 'disabled'}>${esc(tr('cwd.chooseThis'))}</button>`;
   if (!regHome) wantDirty(shown);
 }
 function setCwd(p) { cwdValue = p; syncCwd(); renderSeats(); }
@@ -166,6 +170,7 @@ function openPicker(cb = null, title = null) {
   pickTitle = title ?? (cb ? tr('cwd.docFolder') : tr('cwd.title')); regHome = null; regTitle();
   fq = ''; $('#cwdQ').value = ''; tidy = false; CHILDREN = {}; fSel = cb ? '' : cwdValue; fView = startView(); fHome = cb ? true : !cwdValue;
   $('#cwdDlg').showModal(); renderPicker(); loadFolders();
+  $(matchMedia('(pointer:coarse)').matches ? '#cwdWrap' : '#cwdQ').focus(); // 바로 이름을 칠 수 있게. 폰은 자판이 목록을 가려서 두지 않는다
 }
 $('#cwdBtn').onclick = () => openPicker();
 $('#cwdClose').onclick = () => $('#cwdDlg').close();
@@ -193,7 +198,7 @@ $('#cwdWrap').onclick = e => {
   else if ('home' in d) fHome = true;
   else if (d.view) { fView = d.view; fHome = false; fq = ''; $('#cwdQ').value = ''; $('#fList').scrollTop = 0; }
   else if ('tidy' in d) tidy = true;
-  else if (d.az) { const el = document.getElementById(`fl-${d.az}`), col = el?.closest('.fcol'); if (el && col) col.scrollTop = el.offsetTop - 34; return; }
+  else if (d.az) { const el = document.getElementById(`fl-${d.az}`), col = el?.closest('.fcol'); if (el && col) col.scrollTop = el.offsetTop - 40; return; }
   else if ('choose' in d) { if (fSel) chooseFolder(fSel); return; }
   else if (d.pick !== undefined) { chooseFolder(d.pick); return; }
   // 줄을 누르면 선택. 하위 폴더가 있으면 오른쪽에 칸을 연다

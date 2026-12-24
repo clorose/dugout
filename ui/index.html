@@ -272,9 +272,9 @@
 <div id="setScrim"></div>
 
 <dialog id="cwdDlg">
-  <div id="cwdWrap">
+  <div id="cwdWrap" tabindex="-1">
     <div class="fhead"><b data-i18n="cwd.title">작업 폴더</b><button type="button" id="cwdClose" data-i18n="common.close">닫기</button></div>
-    <div class="fbar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="cwdQ" autocomplete="off" spellcheck="false" placeholder="폴더 이름 검색" data-i18n-placeholder="cwd.searchPlaceholder"><button type="button" class="tidy" id="tidyBtn" data-i18n="common.tidy">정리</button></div>
+    <div class="fbar"><label class="fq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="cwdQ" autocomplete="off" spellcheck="false" placeholder="폴더 이름 검색" data-i18n-placeholder="cwd.searchPlaceholder"></label><button type="button" class="tidy" id="tidyBtn" data-i18n="common.tidy">정리</button></div>
     <div class="fbody"><div class="froots" id="fRoots"></div><div class="flist" id="fList"></div><div class="az" id="fAz"></div></div>
     <div class="ffoot" id="fFoot"></div>
   </div>
