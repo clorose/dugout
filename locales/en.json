@@ -1548,6 +1548,7 @@
   "sys.packAuto": "Auto-compacted",
   "chat.packedIdle": "duggle compacted this chat after 54 idle minutes. You can turn this off in Settings → Display.",
   "room.compacting": "Compacting the idle chat",
+  "room.packing": "Compacting the chat",
   "set.pack": "Compact idle chats",
   "set.packDesc": "Compacts a Claude 1:1 channel once it is over 200K tokens and idle for 54 minutes. Your next message uses fewer tokens, and the AI keeps only a summary of the earlier chat.",
   "merge.ask": "The work is done. Merge it?",

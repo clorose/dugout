@@ -45,6 +45,8 @@ const turnHtml = (t, p, who) => {
 };
 // 답장을 보낸 뒤 AI가 답하는 동안 맨 아래에 "답하는 중…"을 띄운다 (보낸 직후는 세션 상태가 늦게 바뀌어서 보낸 시각도 본다)
 //   Orca의 Antigravity 대화처럼 말에 시각이 없으면, 보낼 때의 마지막 말과 다른 답이 왔는지로 안다
+let REPLY = { who: 'AI' }; // 열어 둔 세션에서 답하는 AI와 압축을 시작한 때
+const replyWord = () => { const el = $('#agentBody .replying'), t = el && (REPLY.packing ? `${tr('room.packing')} · ${clockText(Date.now() - REPLY.packing)}` : tr('agent.replyingBy', { who: REPLY.who })); if (el && el.textContent !== t) el.textContent = t; };
 const REPLYING = {}; // 세션 id → { t: 보낸 시각, last: 그때의 마지막 말 }
 const lastMark = () => { const x = HIST?.items.at(-1); return x && `${x.role}:${x.at}:${x.text?.length}`; };
 const replying = (id, r) => { const p = REPLYING[id], last = HIST?.items.at(-1); if (p && (last?.role === 'ai' && (last.ts ? last.ts > p.t : lastMark() !== p.last) || (!r.working && Date.now() - p.t > 20_000))) delete REPLYING[id]; return r.working || !!REPLYING[id]; };
@@ -98,7 +100,8 @@ async function loadAgent(id, quiet) {
     if (changed) drawTurns(who);
   } else HIST = null;
   const dots = body.querySelector('.replying'), on = replying(id, r);
-  if (on && !dots) $('#turns')?.insertAdjacentHTML('afterend', `<div class="replying" role="status">${esc(tr('agent.replyingBy', { who: who || 'AI' }))}</div>`); else if (!on) dots?.remove();
+  if (on && !dots) $('#turns')?.insertAdjacentHTML('afterend', '<div class="replying" role="status"></div>'); else if (!on) dots?.remove();
+  REPLY = { who: who || 'AI', packing: r.packing }; replyWord();
   const ask = (r.asks ?? []).map(orcaAskHtml).join(''), abox = body.querySelector('#agentAsk'); if (abox && abox._h !== ask) abox.innerHTML = abox._h = ask;
   if (r.screen != null) {
     const scr = body.querySelector('pre.screen'), low = !scr || scr.scrollHeight - scr.scrollTop - scr.clientHeight < 20, top = scr?.scrollTop;

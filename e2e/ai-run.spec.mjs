@@ -425,10 +425,19 @@ test('옮겨 온 채널: 맨 위로 올리면 앞 대화가 이어 붙고 보던
   await page.evaluate(() => applyView(lastView)); expect(await log.locator('.m.me').count()).toBe(80); // 새로 그려도 남는다
 });
 
+test('답하다가 대화를 압축하는 동안에는 작업 중이 아니라 압축하는 중과 그 시간이 나온다', async ({ page }) => {
+  app.rules([{ tool: 'claude', match: '압축 시험', hold: 'hold-pack', reply: '끝' }]); app.hold('hold-pack');
+  await newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title: '압축 시험', seats: [{ cli: 'claude' }] });
+  await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '압축 시험'); await page.locator('#input').fill('압축 시험'); await page.locator('#input').press('Enter');
+  const now = page.locator('#log .live .now span'); await expect(now).toHaveText(/^작업 중 · /);
+  await page.evaluate(() => { applyView({ ...lastView, state: { ...lastView.state, packing: Date.now() - 65_000 } }); tickLive(); }); await expect(now).toHaveText(/^대화를 압축하는 중 · 1:0\d$/);
+  await page.evaluate(() => { applyView({ ...lastView, state: { ...lastView.state, packing: null } }); tickLive(); }); await expect(now).toHaveText(/^작업 중 · /); app.release('hold-pack'); await expect(page.locator('#log')).toContainText('끝');
+});
+
 test('긴 채널: 마지막 말만 그리고, 위로 올리면 앞쪽이 이어 나오고 보던 줄은 움직이지 않는다', async ({ page }) => {
   // [Inv] 처음부터 다 그리면 열 때와 창 크기를 바꿀 때 화면이 멈춘다
-  app.seedRoom('room-huge', { title: '아주 긴 대화', cwd: app.proj('beta-api'), seen: Date.now(), history: Array.from({ length: 200 }, (_, i) => [{ kind: 'user', ts: ago(9e6 - i * 2000), text: `물음 ${i}번` }, { kind: 'ai', id: 'claude', label: 'Claude', turn: i + 1, ts: ago(9e6 - i * 2000 - 900), text: `답 ${i}번` }]).flat() });
-  await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '아주 긴 대화');
+  app.seedRoom('room-huge', { title: '이백 번 말한 채널', cwd: app.proj('beta-api'), seen: Date.now(), history: Array.from({ length: 200 }, (_, i) => [{ kind: 'user', ts: ago(9e6 - i * 2000), text: `물음 ${i}번` }, { kind: 'ai', id: 'claude', label: 'Claude', turn: i + 1, ts: ago(9e6 - i * 2000 - 900), text: `답 ${i}번` }]).flat() });
+  await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '이백 번 말한 채널');
   const log = page.locator('#log'), n = () => log.locator('.m').count(), gap = () => log.evaluate(e => Math.round(e.scrollHeight - e.scrollTop - e.clientHeight));
   await expect(log).toContainText('답 199번'); await expect.poll(gap).toBeLessThan(3); expect(await n()).toBeLessThan(130); await expect(log).not.toContainText('물음 0번');
   const top = await log.locator('.m.me').first().textContent(), line = log.locator('.m.me', { hasText: top.match(/물음 \d+번/)[0] }), y = async () => Math.round((await line.boundingBox()).y);

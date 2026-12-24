@@ -427,7 +427,7 @@ async function liveFor(me) {
   await closeLive();
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
   const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onSession: id => { state.session = id; save(); }, // session = 지금 켜 둔 대화. 답하는 동안에도 서브에이전트의 기록을 찾는다 (lib/subagents.mjs)
-    onStep: watched, onCompact: packed });
+    onStep: watched, onCompact: packed, onPacking: on => { if (on === !!state.packing) return; state.packing = on ? Date.now() : null; save(); } });
   live = { s, member: me, model: me.model ?? null, perm };
   return s;
 }
@@ -508,7 +508,7 @@ function byWords(a, l) {
   live?.s.answer(a.id, false, { text: got.map(x => x.text.trim()).join('\n\n') }); save();
 }
 const fmtInbox = x => fmtEntry({ kind: 'user', text: x.text.trim() });
-function startProgress(me) { doing.clear(); progress = { turn: state.turn, who: me.id, at: Date.now() }; saveProgress(); }
+function startProgress(me) { doing.clear(); state.packing = null; progress = { turn: state.turn, who: me.id, at: Date.now() }; saveProgress(); }
 function takeSteps(reply) { progress = null; clearTimeout(progressTimer); progressTimer = null; rmSync(PROGRESS, { force: true }); return doing.take(reply); }
 rmSync(PROGRESS, { force: true }); // 지난 프로세스가 갑자기 꺼지며 남긴 것
 // 시키지 않았는데 스스로 한 말 (뒤에서 돌리던 명령이 끝났을 때 등)
@@ -837,7 +837,7 @@ function endRound(status, extra = '', take = null) {
   if (status === 'consensus' || status === 'max-rounds') offerFiles(take);
 }
 
-state.pid = process.pid; state.tasks = []; state.session = null; state.compacting = false; state.feed = true; // feed = 번호와 지금 보내기를 아는 프로세스. duggle을 올리기 전에 켜진 것은 몰라서 화면이 그 버튼을 감춘다
+state.pid = process.pid; state.tasks = []; state.session = null; state.compacting = false; state.packing = null; state.feed = true; // feed = 번호와 지금 보내기를 아는 프로세스. duggle을 올리기 전에 켜진 것은 몰라서 화면이 그 버튼을 감춘다
 try {
   rounds: while (!aborted) {
     control();
@@ -966,7 +966,7 @@ try {
 } finally {
   await closeLive();
   if (aborted && progress) endRound('aborted'); // 스스로 일하던 중에 멈췄다
-  state.status = 'idle'; state.speaking = null; state.pid = null; state.tasks = []; save();
+  state.status = 'idle'; state.speaking = null; state.packing = null; state.pid = null; state.tasks = []; save();
   releaseLock(dir);
   if (LIVE_IDLE && !aborted && hasInbox(dir)) ensureRunner(dir); // 켜 둔 AI를 끄는 사이에 온 말
   if (ws() && wsPicked(ws()).length) {

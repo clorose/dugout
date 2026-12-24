@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-tr-'));
 process.env.DUGOUT_CLAUDE_DIR = tmp;
 process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
-const { readTurns, findTranscript, turnOf, textOf, transcriptOf, usageOf, tasksOf, waitingIn, lastStep } = await import('../lib/transcript.mjs');
+const { readTurns, findTranscript, turnOf, textOf, transcriptOf, usageOf, tasksOf, packingOf, waitingIn, lastStep } = await import('../lib/transcript.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 mkdirSync(join(tmp, 'projects', '-p-app'), { recursive: true }); mkdirSync(join(tmp, 'projects', '-p-app-sub'), { recursive: true });
 const msg = (type, content, more) => ({ type, timestamp: '2026-12-10T08:00:00Z', message: { role: type, content }, ...more });
@@ -292,4 +292,23 @@ test('tasksOf: 백그라운드로 도는 것만, 켠 이름과 시각으로 준�
   appendFileSync(f, JSON.stringify({ type: 'user', timestamp: T('20'), origin: { kind: 'task-notification' }, message: { role: 'user', content: notice('b1', 'killed') } }) + '\n');
   assert.deepEqual(tasksOf(f).map(t => t.id), ['b2', 'b3', 'a4']);
   assert.deepEqual(tasksOf(join(tmp, '없음')), []);
+});
+
+// 근거: Claude Code 2.1.355가 실제로 남긴 줄의 모양과 차례 (2026-12-25). 압축하는 동안에는 AI를 불렀다는 api-request 줄이 없다
+test('packingOf: AI를 부르지 않고 있는 동안만 압축으로 본다. 스스로 하는 압축, 시킨 압축, 끝난 뒤', () => {
+  const T = s => new Date(Date.UTC(2026, 11, 20, 3, 0, s)).toISOString(), at = s => Date.parse(T(s));
+  const user = (s, text = '물음', more = {}) => ({ parentUuid: 'p', isSidechain: false, type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, timestamp: T(s), ...more });
+  const called = s => ({ type: 'api-request', sessionId: 'S', id: 'i', timestamp: T(s) }), queue = (operation, s) => ({ type: 'queue-operation', operation, timestamp: T(s), sessionId: 'S' });
+  const said = (s, stop, input = 1000) => ({ parentUuid: 'p', isSidechain: false, message: { id: `m${s}`, role: 'assistant', stop_reason: stop, content: [{ type: 'text', text: '답' }], usage: { input_tokens: input, output_tokens: 1 } }, type: 'assistant', timestamp: T(s) });
+  const edge = s => ({ parentUuid: null, isSidechain: false, type: 'system', subtype: 'compact_boundary', timestamp: T(s), compactMetadata: { trigger: 'auto', preTokens: 367000 } });
+  const start = [queue('dequeue', 0), user(0), called(0), said(5, 'end_turn', 365_000), queue('enqueue', 60), queue('dequeue', 60)];
+  const auto = save('pk1', [...start, user(60)]);
+  assert.deepEqual([packingOf(auto, 400_000, at(62)), packingOf(auto, 400_000, at(64)), packingOf(auto, null, at(70)), packingOf(auto, null, at(73))], [null, at(60), null, at(60)], '거의 찼으면 3초, 모르면 12초');
+  appendFileSync(auto, [edge(140), user(140, '앞 대화 요약', { isCompactSummary: true })].map(x => JSON.stringify(x) + '\n').join('')); assert.equal(packingOf(auto, 400_000, at(170)), null, '끝나면 바로 빠진다');
+  const asked = save('pk2', start); assert.deepEqual([packingOf(asked, null, at(62)), packingOf(asked, null, at(64))], [null, at(60)], '시킨 /compact는 끝날 때까지 말이 적히지 않는다');
+  assert.equal(packingOf(save('pk3', [...start, user(60), called(60)]), 400_000, at(300)), null, 'AI를 불렀으면 오래 걸려도 답하는 중이다');
+  assert.equal(packingOf(save('pk4', [queue('dequeue', 0), user(0), called(0), said(5, 'tool_use'), user(6, '결과'), called(6), queue('dequeue', 9)]), 400_000, at(60)), null, '일하는 중에 꺼낸 말');
+  assert.equal(packingOf(save('pk5', [...start, user(60), user(61, '[Request interrupted by user]')]), 400_000, at(90)), null, '멈췄다');
+  assert.equal(packingOf(save('pk6', [user(0), said(5, 'end_turn', 365_000), user(60)]), 400_000, at(90)), null, 'api-request를 남기지 않는 옛 Claude는 모른다');
+  assert.equal(packingOf(join(tmp, '없음')), null);
 });

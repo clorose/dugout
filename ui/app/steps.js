@@ -59,11 +59,11 @@ function drawLive() {
   return liveEl;
 }
 function tickLive() {
-  drawBg();
+  drawBg(); replyWord();
   if (!liveEl) return;
-  const wait = !!lastView?.state.asking?.length;
+  const wait = !!lastView?.state.asking?.length, packAt = lastView?.state.packing;
   liveEl.classList.toggle('wait', wait);
-  liveEl.querySelector('.now span').textContent = `${wait ? tr(lastView.state.asking[0].kind ? 'step.waitingYou' : 'step.waiting') : tr('room.working')} · ${clockText(Date.now() - PROG.at)}`;
+  liveEl.querySelector('.now span').textContent = `${wait ? tr(lastView.state.asking[0].kind ? 'step.waitingYou' : 'step.waiting') : tr(packAt ? 'room.packing' : 'room.working')} · ${clockText(Date.now() - (wait ? PROG.at : packAt || PROG.at))}`;
 }
 // 뒤에서 도는 명령과 서브에이전트. 1:1 채널과 열린 세션의 Claude만 안다
 //   명령: 하나면 이름과 시간을 바로 보이고, 여럿이면 알약 하나로 접어 두었다가 누르면 위로 펼친다. 무엇인지 모르면 펼칠 것이 없어 글자만 나온다

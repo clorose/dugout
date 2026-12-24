@@ -188,6 +188,13 @@ test('열린 세션의 백그라운드 명령: 이름과 시간이 보이고, �
   await bg.locator('[data-bgstop]').click(); await expect.poll(() => asked).toEqual([`/api/sessions/${encodeURIComponent(`tmux:${S.reply.pane}`)}/stop-task`, { task: 'b1' }]); await expect(bg).toBeHidden();
 });
 
+test('압축하는 동안에는 답하는 중이 아니라 압축하는 중과 걸린 시간이 나오고, 끝나면 답하는 중으로 돌아온다', async ({ page }) => {
+  let at = Date.now() - 65_000; await page.route(u => decodeURIComponent(u.pathname) === `/api/sessions/tmux:${S.busy.pane}`, async r => { const res = await r.fetch(), d = await res.json(); return r.fulfill({ response: res, json: { ...d, working: true, ...(at && { packing: at }) } }); });
+  await gotoApp(page, app); await openSession(page, S.busy); const w = page.locator('#agentBody .replying');
+  await expect(w).toHaveText(/^대화를 압축하는 중 · 1:0\d$/); const was = await w.textContent(); await expect.poll(() => w.textContent()).not.toBe(was); // 1초마다 는다
+  at = null; await page.evaluate(() => loadAgent(currentAgent, true)); await expect(w).toHaveText('Claude가 답하는 중…'); await expect(w).toHaveCount(1);
+});
+
 test('목록: 답은 끝났는데 뒤에서 도는 대화는 오른쪽에 백그라운드 뱃지와 시간이 함께 보이고, 일하는 중도 프로젝트 화면에서 같은 뱃지다', async ({ page }) => {
   await page.route(/\/api\/dashboard/, async r => { const res = await r.fetch(), d = await res.json(); for (const x of d.sessions ?? []) if ([S.reply.name, S.close.name].includes(x.title)) x.shell = true; return r.fulfill({ response: res, json: d }); });
   await gotoApp(page, app); const row = s => page.locator('#dashList .dr', { hasText: s.name }), look = async () => {

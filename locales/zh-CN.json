@@ -1548,6 +1548,7 @@
   "sys.packAuto": "自动压缩完成",
   "chat.packedIdle": "闲置 54 分钟后由 duggle 压缩。可在设置的界面页关闭。",
   "room.compacting": "正在压缩闲置的对话",
+  "room.packing": "正在压缩对话",
   "set.pack": "压缩闲置对话",
   "set.packDesc": "Claude 1:1 频道超过 20 万 token 且闲置 54 分钟时自动压缩。下次发消息会少用 token，之前的对话只以摘要形式留给 AI。",
   "merge.ask": "工作已完成，要合并吗？",

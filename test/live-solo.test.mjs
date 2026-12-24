@@ -29,7 +29,7 @@ async function turn(e) {
   if (busy) return busy.push(e);
   if (p === '/clear') { if (!process.env.STUCK) sid = 'S2'; out({ type: 'system', subtype: 'init', session_id: sid }); out({ ...e, isReplay: true }); return say(''); }
   if (p === '/compact' && process.env.SHORT) { out({ ...e, isReplay: true }); return say('Not enough messages to compact.'); }
-  if (p === '/compact') { out({ type: 'system', subtype: 'init', session_id: 'S1' }); out({ ...e, isReplay: true }); out({ type: 'system', subtype: 'compact_boundary', session_id: 'S1', compact_metadata: { trigger: 'manual', pre_tokens: 333000 } }); return say(''); }
+  if (p === '/compact') { out({ type: 'system', subtype: 'status', status: 'compacting' }); await new Promise(r => setTimeout(r, 700)); out({ type: 'system', subtype: 'status', status: null }); out({ type: 'system', subtype: 'init', session_id: 'S1' }); out({ ...e, isReplay: true }); out({ type: 'system', subtype: 'compact_boundary', session_id: 'S1', compact_metadata: { trigger: 'manual', pre_tokens: 333000 } }); return say(''); }
   if (p.includes('#먼저')) say('혼잣말');
   out({ type: 'system', subtype: 'init', session_id: 'S1' }); out({ ...e, isReplay: true });
   if (p.includes('#죽음')) process.exit(3);
@@ -433,7 +433,7 @@ test('1:1 작업: 멈추면 기다리던 말로 다시 시작하지 않는다. �
 
 test('압축: 직접 친 /compact는 명령을 실행했다는 답 대신 압축 완료 줄로 남고, 목록에서는 답이 끝난 대화다', async () => {
   const { dir, start, idleNow } = room(); postToInbox(dir, '하나'); start(); await until(() => idleNow() && loadHistory(dir).some(e => e.kind === 'ai'), '첫 답');
-  postToInbox(dir, '/compact'); const got = await until(() => loadHistory(dir).find(e => e.event === 'compacted'), '압축'); await until(idleNow, '쉼');
+  postToInbox(dir, '/compact'); assert.ok(await until(() => loadState(dir).packing, '압축하는 중')); const got = await until(() => loadHistory(dir).find(e => e.event === 'compacted'), '압축'); assert.equal(loadState(dir).packing, null); await until(idleNow, '쉼');
   assert.deepEqual([got.from, got.to, got.asked, got.auto, got.text], [333000, 20000, true, undefined, '압축 완료 333k → 20k']); assert.equal(loadHistory(dir).filter(e => e.kind === 'ai').length, 1);
   const { roomInfo } = await import('../lib/dashboard.mjs'); assert.equal(roomInfo(basename(dir)).status, 'waiting'); await releaseIdle(dir);
 });
