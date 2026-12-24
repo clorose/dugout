@@ -321,6 +321,8 @@ function open(id, go = true) {
   let hist = []; // 처음에는 기록을 모두, 그다음부터는 from번째 뒤로 달라진 것만 온다
   es.onmessage = e => { const v = JSON.parse(e.data); hist = v.history = v.from ? [...hist.slice(0, v.from), ...v.history] : v.history; applyView(v); logOf = id; look(); };
   es.addEventListener('progress', e => onProgress(JSON.parse(e.data)));
+  // 짝 기기에 닿지 않을 때. 이 줄이 오면 브라우저가 5초마다 다시 붙는다
+  es.addEventListener('far', e => { if (current !== id) return; const t = tr('chat.farDown', { host: itemOf(id)?.host ?? '' }); if (logOf === id) $('#typing').textContent = t; else { $('#log').parts = []; $('#log').innerHTML = `<div class="placeholder" role="status">${esc(t)}</div>`; } });
   es.addEventListener('ring', e => { if (current === id && lastView) { lastView.ring = JSON.parse(e.data); roomRing(lastView); } });
 }
 

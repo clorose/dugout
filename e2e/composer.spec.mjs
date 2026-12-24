@@ -26,3 +26,9 @@ for (const [name, width] of [['데스크톱', 1440], ['폰', 390]]) test(`${name
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); app.release(`hold-${width}`); await expect(page.locator('#stop')).toBeHidden(); await expect(page.locator('#log')).toContainText('다 했습니다');
   expect(Math.abs((await box(page, '#roomModel')).x - m.x)).toBeLessThan(14); await page.locator('#chat [data-big]').click(); await page.screenshot({ path: test.info().outputPath('big.png') }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+test('중단한 답에도 얼굴과 이름이 남는다. 끝까지 한 답 바로 뒤에 멈춘 것은 이어 붙인다', async ({ page }) => {
+  const steps = [{ think: '살펴보자' }, { text: '기록을 찾아보겠습니다.' }], t = Date.now() - 9e4;
+  app.seedRoom('cut', { title: '멈춘 대화', cwd: app.proj('alpha-web'), seen: Date.now(), state: { turn: 1 }, history: [{ kind: 'user', ts: t, text: '물음' }, { kind: 'end', status: 'aborted', ts: t + 5000, text: '중단됨', proposal: null, steps }, { kind: 'user', ts: t + 9000, text: '다시' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 2, ts: t + 12000, text: '답' }, { kind: 'end', status: 'aborted', ts: t + 15000, text: '중단됨', proposal: null, steps }] });
+  await gotoApp(page, app); await page.evaluate(() => open('cut')); const m = page.locator('#log .m:not(.me)', { hasText: '기록을 찾아보겠습니다.' }); await expect(m).toHaveCount(2);
+  await expect(m.first().locator('.av')).toBeVisible(); await expect(m.first()).toContainText('Claude'); await expect(m.last()).toHaveClass(/cont/); await expect(page.locator('#log .sys.end')).toHaveCount(2); await page.screenshot({ path: test.info().outputPath('cut.png') });
+});

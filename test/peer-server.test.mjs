@@ -282,8 +282,8 @@ test('세션 id 자리의 %글자가 깨져 있으면 400으로 답하고 계속
 });
 
 // ---------- 받지 않는 것 ----------
-test('비밀 값이 맞아도 방·파일·명령 실행·세션 띄우기와 정해지지 않은 길·방식은 받지 않는다', { skip }, async t => {
-  // [L3·Neg] README: 받는 것은 열린 세션의 목록·대화·답장·키·끝내기뿐이고, 방·파일·명령 실행·세션 띄우기는 받지 않는다
+test('비밀 값이 맞아도 파일·명령 실행·세션 띄우기와 정해지지 않은 길·방식은 받지 않는다', { skip }, async t => {
+  // [L3·Neg] README: 파일·명령 실행·세션 띄우기는 받지 않는다. 1:1 채널은 화면 서버가 함수를 넘겨줄 때만 받는다 (e2e/peer-rooms.spec.mjs)
   const s = await session(t), before = (await pty.ptyList()).length;
   const body = { text: '들어가면 안 되는 글', key: 'Enter', cli: 'claude', cmd: 'sh', args: ['-c', 'echo spawned'], cwd: work };
   for (const [method, path] of [

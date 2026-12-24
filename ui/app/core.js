@@ -292,4 +292,6 @@ function hookHtml(why, k, open) {
   const t = String(why ?? ''), lines = t.split('\n'), head = lines.slice(0, 8).join('\n').slice(0, 600), rest = t.slice(head.length);
   return `<div class="hookln">${HOOK_SVG}<div><p><b>Stop hook feedback:</b> ${esc(head)}</p>${rest ? `<details data-patch="${esc(k)}"${open ? ' open' : ''}><summary>${esc(tr('common.showMore'))}</summary><p>${esc(rest.replace(/^\n/, ''))}</p></details>` : ''}</div></div>`;
 }
+// 짝 기기의 1:1 채널 (lib/peer-rooms.mjs). 권한·토론 전환·삭제는 그 기기에서만 한다
+const isFar = id => /^p:/.test(id ?? '');
 const sys = (text, cls = '', title = '') => `<div class="sys ${cls}"${title ? ` title="${esc(title)}"` : ''}><span>${esc(text)}</span></div>`;

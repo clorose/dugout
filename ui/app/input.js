@@ -229,9 +229,9 @@ function showCtx(ch, x, y, extra = []) {
     + `<button type="button" data-act="pin">${esc(PINNED.has(id) ? tr('act.unpin') : tr('act.pin'))}</button>`
     + (canUnread(it) ? `<button type="button" data-act="unread">${esc(tr('act.markUnread'))}</button>` : '')
     + (it.archived === 'auto' ? `<button type="button" data-tag="">${esc(tr('act.unarchive'))}</button>` : '')
-    + (room ? `<button type="button" class="danger" data-act="delete">${esc(tr('act.delete'))}</button>`
+    + (room && !isFar(id) ? `<button type="button" class="danger" data-act="delete">${esc(tr('act.delete'))}</button>`
       : closable ? `<button type="button" class="danger" data-act="close">${esc(tr('ctx.closeSession'))}</button>`
-      : `<button type="button" data-act="hide">${esc(tr('act.hide'))}</button><button type="button" class="danger no" data-act="none" aria-disabled="true">${esc(tr('act.delete'))}<small>${esc(tr('ctx.noDelete', { app: appName(it) }))}</small></button>`);
+      : `<button type="button" data-act="hide">${esc(tr('act.hide'))}</button><button type="button" class="danger no" data-act="none" aria-disabled="true">${esc(tr('act.delete'))}<small>${esc(isFar(id) && room ? tr('ctx.farDelete', { host: it.host ?? '' }) : tr('ctx.noDelete', { app: appName(it) }))}</small></button>`);
   document.body.append(ctxMenu);
   ctxMenu.style.left = Math.min(x, innerWidth - ctxMenu.offsetWidth - 8) + 'px';
   ctxMenu.style.top = Math.min(y, innerHeight - ctxMenu.offsetHeight - 8) + 'px';

@@ -85,6 +85,7 @@
     "lib/orca.mjs",
     "lib/orca-chat.mjs",
     "lib/peer-cli.mjs",
+    "lib/peer-rooms.mjs",
     "lib/peer-server.mjs",
     "lib/peers.mjs",
     "lib/projects.mjs",

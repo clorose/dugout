@@ -143,7 +143,7 @@ function renderRoomActs() {
   if (isCoach(current)) { box.innerHTML = ''; box.drawn = null; return; } // 코치에는 토론 전환·머지·삭제가 없다
   if (box.querySelector('button:disabled, .pop') || box.querySelector('.aerr:not(:empty)')) return;
   const m = DASHDATA?.merge.find(r => r.id === current);
-  const canSwitch = curState && !lastView?.running && !curState.worktree?.done && (curState.mode === 'solo' || !lastView?.noCwd);
+  const canSwitch = curState && !isFar(current) && !lastView?.running && !curState.worktree?.done && (curState.mode === 'solo' || !lastView?.noCwd);
   const swBtn = canSwitch ? `<button type="button" class="btn ghost sm" data-switch="${curState.mode === 'solo' ? 'debate' : 'solo'}">${esc(curState.mode === 'solo' ? tr('act.reviewDebate') : tr('act.switchTask'))}</button>` : '';
   box.dataset.id = current ?? '';
   const html = (m || swBtn ? '<span class="aerr" role="alert"></span>' : '') + swBtn

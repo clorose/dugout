@@ -36,12 +36,13 @@ import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { canCoach, coaches, noteShown, openCoach } from '../lib/coach.mjs';
 import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, stopHeld, deliver } from '../lib/queue.mjs';
+import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
 import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom } from '../lib/watch.mjs';
 import { adopt, pastChats, earlier } from '../lib/adopt.mjs';
 import { rotOf } from '../lib/rot.mjs';
 import { roomRing, ringOf, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
 import { orcaLinkOn, setOrcaLink, chatVisual } from '../lib/orca-chat.mjs';
-import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, setSessionOptions, hideSession, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
+import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, setSessionOptions, hideSession, hiddenSessions, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
@@ -277,7 +278,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/api/dashboard') {
     // 삭제한 프로젝트는 처음부터 뺀다 → 왼쪽 메뉴·입력 대기·허들 어디에도 안 보인다
     const off = new Set(removedProjects()), [sessions, servers] = (await Promise.all([liveSessions(), allRunning()])).map(l => withoutRemoved(l, off));
-    const rooms = withoutRemoved(indexedRooms(), off), d = dashboard(rooms, sessions);
+    const hidden = new Set(hiddenSessions()), rooms = withoutRemoved([...indexedRooms(), ...(await peerRooms()).filter(r => !hidden.has(r.id))], off).sort((a, b) => b.mtime - a.mtime), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
     return json(res, 200, { ...d, coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, orders: loadTags().orders, times: timesOf(), jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
@@ -290,9 +291,9 @@ async function handle(req, res) {
     try { return json(res, 200, { path: saveUpload(Buffer.concat(chunks), req.headers['content-type']) }); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if (req.method === 'GET' && p.startsWith('/api/upload/')) {
-    const f = uploadPath(decodeURIComponent(p.slice(12))); if (!f) return json(res, 404, { error: tt('err.noImage') });
-    const type = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[f.split('.').pop()];
-    res.writeHead(200, { 'content-type': type, 'cache-control': 'max-age=86400', 'x-content-type-options': 'nosniff' }); return res.end(readFileSync(f));
+    const name = decodeURIComponent(p.slice(12)), f = uploadPath(name), far = f ? null : await peerUpload(name); if (!f && !far) return json(res, 404, { error: tt('err.noImage') });
+    const type = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[name.split('.').pop()];
+    res.writeHead(200, { 'content-type': type, 'cache-control': 'max-age=86400', 'x-content-type-options': 'nosniff' }); return res.end(far ?? readFileSync(f));
   }
   // 프로젝트 화면에서 끌어 옮긴 대화 순서. { project, ids: [id…] | null(최근 순으로) }
   if (req.method === 'POST' && p === '/api/order') {
@@ -531,6 +532,14 @@ async function handle(req, res) {
     res.writeHead(200, shownHeaders('x.html')); return res.end(framed(withLocalImages(v.html, v.dir), readFileSync(join(here, 'app.css'), 'utf8')));
   }
 
+  // 짝 기기의 1:1 채널 (p:<기기>:<그쪽 채널>). 그쪽 duggle이 처리하고 여기서는 전달만 한다 (lib/peer-rooms.mjs)
+  const fm = p.match(/^\/api\/rooms\/(p(?:%3a|:)[^/]+)\/([\w-]+)(?:\/([^/]+))?$/i);
+  if (fm) return relayRoom(req, res, { full: decodeURIComponent(fm[1]), act: fm[2], rest: fm[3] && decodeURIComponent(fm[3]), search: url.search });
+  return roomRoute(req, res, url);
+}
+// 채널 하나를 다루는 길. 짝 기기의 요청도 lib/peer-server.mjs가 걸러서 여기로 보낸다
+async function roomRoute(req, res, url) {
+  const p = url.pathname;
   // 답에 띄운 그림·HTML (lib/visuals.mjs). HTML은 답 안의 틀에서만 연다
   const sv = p.match(/^\/api\/rooms\/([^/]+)\/shown\/([^/]+)$/);
   if (sv && req.method === 'GET') {
@@ -539,7 +548,7 @@ async function handle(req, res) {
     res.writeHead(200, shownHeaders(name)); return res.end(html ? framed(readFileSync(f, 'utf8'), readFileSync(join(here, 'app.css'), 'utf8')) : readFileSync(f));
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|commands|watch|before)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|commands|watch|before)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
@@ -732,4 +741,4 @@ async function handle(req, res) {
 
 server.listen(PORT, '127.0.0.1', () => console.log(`duggle UI: http://localhost:${PORT}`));
 // duggle끼리 통신: duggle pair로 켠 기기에서만 Tailscale 주소로 듣는다 (lib/peer-server.mjs). 기본은 꺼짐
-watchPeer();
+watchPeer({ rooms: (req, res, url) => withLocale(requestLocale(String(req.headers['accept-language'] ?? '')), () => roomRoute(req, res, url)) });

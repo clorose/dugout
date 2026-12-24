@@ -107,7 +107,8 @@
 
 ### 4. 기기 간 연동 (피어·원격)
 
-- `lib/peers.mjs`, `lib/peer-server.mjs`, `lib/peer-cli.mjs`: duggle끼리 통신. `duggle pair`가 `peer.json`(0600)에 듣는 주소·비밀 값을 쓰고, `ui/server.mjs`의 `watchPeer`가 5초마다 읽어 그 주소(기본 Tailscale `100.64.0.0/10`, `0.0.0.0` 거부)로 듣는다. 받는 것은 `/peer/*`의 세션 목록·대화·답장·키·끝내기뿐이고 Bearer 비밀 값을 상수 시간으로 비교한다. 그쪽 목록에는 이 기기 세션만 싣는다(`peer`·`remote` 제외, 순환 방지). 붙은 기기 세션 id는 `p:<이름>:<그쪽 id>`, `source: 'peer'`, `via` = 그쪽 source. 답장은 그쪽 `say`(대기열 포함)로 간다. 테스트는 `test/peers.test.mjs`
+- `lib/peers.mjs`, `lib/peer-server.mjs`, `lib/peer-cli.mjs`: duggle끼리 통신. `duggle pair`가 `peer.json`(0600)에 듣는 주소·비밀 값을 쓰고, `ui/server.mjs`의 `watchPeer`가 5초마다 읽어 그 주소(기본 Tailscale `100.64.0.0/10`, `0.0.0.0` 거부)로 듣는다. 받는 것은 `/peer/*`의 세션 목록·대화·답장·키·끝내기와 1:1 채널(`lib/peer-rooms.mjs`)뿐이고 Bearer 비밀 값을 상수 시간으로 비교한다. 그쪽 목록에는 이 기기 세션만 싣는다(`peer`·`remote` 제외, 순환 방지). 붙은 기기 세션 id는 `p:<이름>:<그쪽 id>`, `source: 'peer'`, `via` = 그쪽 source. 답장은 그쪽 `say`(대기열 포함)로 간다. 테스트는 `test/peers.test.mjs`
+- `lib/peer-rooms.mjs`: 짝 기기의 1:1 채널을 이 기기에서 쓴다. 채널 id는 `p:<이름>:<그쪽 채널>`이고, 화면이 `/api/rooms/p:…`에 보내는 요청을 그쪽 `/peer/rooms/…`로 전달만 한다(`relayRoom`, 대화는 SSE를 그대로 흘린다). 그쪽은 `ui/server.mjs`의 `roomRoute`로 처리한다. 받는 일은 `lib/peer-server.mjs`의 `ROOM_ACTS`뿐이고 토론·코치·삭제·권한·토론 전환은 404다. 목록(`peerRooms`)은 대시보드를 0.7초 넘게 붙들지 않는다. 말에 붙인 그림은 `carryPics`가 같은 이름으로 먼저 보내고 경로를 바꾼다(열린 세션도). 태그·보관·숨기기는 이 기기 것을 쓴다. 허들의 번호 지시는 이 기기에 같은 이름의 프로젝트 폴더가 있을 때만 된다. 테스트는 `e2e/peer-rooms.spec.mjs`
 - `lib/remote.mjs`: 다른 기기(WSL, 리눅스, 다른 맥)의 Claude Code 세션을 SSH로 읽어 와 열린 세션에 넣는다(보기만). `<ROOT>/hosts.json`(`[{ "ssh": "win", "name": "win" }]`)에 적은 기기에만 접속하고, 파일이 없으면 접속하지 않는다. 이름표는 `<name 또는 호스트명>-<os>`(wsl, linux, mac)이고 이 기기 것에는 붙이지 않는다. 비밀번호 없는 SSH 키 접속(`BatchMode`)만 쓴다. 기기마다 15초에 한 번 접속해 살아 있는 대화형 세션 정보와 기록 끝부분 400KB만 `<ROOT>/remote/<ssh>/`(0700, 파일 0600)에 둔다. ssh 이름은 `-`로 시작할 수 없다. 테스트는 `test/remote.test.mjs`
 
 ### 5. 개발 서버·웹·Discord

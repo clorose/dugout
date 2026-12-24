@@ -43,7 +43,7 @@ let permSent = null; // { id, was, perm } 답하는 중에 바꾸면 그 답이 
 const permsIn = m => ADAPTERS.find(a => a.id === cliOf(m.id))?.perms ?? [];
 const permNow = m => { const l = permsIn(m); return l.includes(m.perm) ? m.perm : l.length ? permDefault(l) : null; };
 function syncRoomPerm(state) {
-  const m = state?.mode === 'solo' ? state.members?.[0] : null, now = m && permNow(m);
+  const m = state?.mode === 'solo' && !isFar(current) ? state.members?.[0] : null, now = m && permNow(m);
   if (permSent && (permSent.room !== current || permSent.id !== m?.id || permSent.was !== now)) permSent = null;
   drawPermBtn($('#roomPerm'), permSent?.perm ?? now);
 }

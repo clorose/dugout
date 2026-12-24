@@ -187,7 +187,10 @@ function renderRoom(view) {
     } else if (e.event === 'hook') {
       html.push(hookHtml(e.why, `h${e.ts}`, openPatch.has(`h${e.ts}`)));
     } else {
-      if (e.steps) html.push(`<div class="left">${stepsFold(e)}</div>`); // 중단하거나 실패하기 전까지 한 일
+      // 중단하거나 실패하기 전까지 한 일. 1:1은 누가 했는지 알 수 있으니 답과 똑같이 얼굴과 이름을 붙인다
+      const me = e.steps && state.mode === 'solo' ? state.members[0] : null;
+      if (me) html.push(msg({ id:me.id, label:state.coach ? tr('coach.title') : me.label, coach:!!state.coach, ts:e.ts, before:stepsFold(e), cont:speakerOf(prev) === me.id }));
+      else if (e.steps) html.push(`<div class="left">${stepsFold(e)}</div>`);
       html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.kind === 'end' ? 'end' : ''));
     }
   }
