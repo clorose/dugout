@@ -14,16 +14,18 @@ const paste = (page, sel, w, h, color) => page.evaluate(async ([sel, w, h, color
   const d = new DataTransfer(); d.items.add(new File([await new Promise(r => c.toBlob(r))], 's.png', { type: 'image/png' }));
   document.querySelector(sel).dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
 }, [sel, w, h, color]);
+// 입력칸에 적히는 표시. 글자 사이에 보이지 않는 이음표가 있어 손으로 친 '[이미지 #1]'과 다르다
+const P = n => `[이\u2060미\u2060지\u00a0#${n}]`;
 const thumbs = page => page.locator('#chat .thumbs .th');
 
 test('붙이면 입력칸 위에 작은 그림이 뜨고, 다른 채널에 갔다 와도 있고, 보내면 AI에게 경로가 간다', async ({ page }) => {
   await gotoApp(page, app); await page.evaluate(() => open('pic-a')); const ta = page.locator('#input'); await ta.fill('이거 봐 끝');
-  await ta.evaluate(e => e.setSelectionRange(4, 4)); await paste(page, '#input', 2000, 900, 'teal'); await expect(ta).toHaveValue('이거 봐 [이미지 #1]  끝'); await expect(thumbs(page)).toHaveCount(1);
-  await page.keyboard.type('그리고 '); await expect(ta).toHaveValue('이거 봐 [이미지 #1] 그리고  끝'); // 커서는 그림 바로 뒤다
+  await ta.evaluate(e => e.setSelectionRange(4, 4)); await paste(page, '#input', 2000, 900, 'teal'); await expect(ta).toHaveValue(`이거 봐 ${P(1)}  끝`); await expect(thumbs(page)).toHaveCount(1);
+  await page.keyboard.type('그리고 '); await expect(ta).toHaveValue(`이거 봐 ${P(1)} 그리고  끝`); // 커서는 그림 바로 뒤다
   await paste(page, '#input', 300, 200, 'tomato'); await expect(thumbs(page).locator('b')).toHaveText(['#1', '#2']); await expect.poll(() => thumbs(page).locator('img').evaluateAll(l => l.every(i => i.naturalWidth > 0))).toBe(true);
   await page.screenshot({ path: test.info().outputPath('typing.png') });
   await page.evaluate(() => open('pic-b')); await expect(thumbs(page)).toHaveCount(0); await expect(ta).toHaveValue('');
-  await page.evaluate(() => open('pic-a')); await expect(thumbs(page)).toHaveCount(2); await expect(ta).toHaveValue('이거 봐 [이미지 #1] 그리고 [이미지 #2]  끝');
+  await page.evaluate(() => open('pic-a')); await expect(thumbs(page)).toHaveCount(2); await expect(ta).toHaveValue(`이거 봐 ${P(1)} 그리고 ${P(2)}  끝`);
   await page.locator('#send').click(); await expect(thumbs(page)).toHaveCount(0); await expect(ta).toHaveValue('');
   await expect.poll(() => sent('pic-a').at(-1)).toMatch(/^이거 봐 \[이미지: \/\S+\/uploads\/\S+\.png\] 그리고 \[이미지: \/\S+\/uploads\/\S+\.png\] {2}끝$/); await expect(page.locator('#log .upimg img')).toHaveCount(2);
 });
@@ -31,9 +33,29 @@ test('붙이면 입력칸 위에 작은 그림이 뜨고, 다른 채널에 갔�
 test('빼기와 지우기: ×를 누르거나 바로 뒤에서 지우면 그림 하나가 통째로 빠지고, 남은 번호는 그대로다', async ({ page }) => {
   await gotoApp(page, app); await page.evaluate(() => open('pic-b')); const ta = page.locator('#input'); await ta.focus();
   for (const c of ['red', 'green', 'blue']) { const n = await thumbs(page).count(); await paste(page, '#input', 40, 40, c); await expect(thumbs(page)).toHaveCount(n + 1); }
-  await page.getByRole('button', { name: '이미지 #1 빼기' }).click(); await expect(ta).toHaveValue('[이미지 #2] [이미지 #3] ');
-  await page.keyboard.press('End'); await page.keyboard.press('Backspace'); await expect(thumbs(page)).toHaveCount(2); await page.keyboard.press('Backspace'); await expect(ta).toHaveValue('[이미지 #2] '); await expect(thumbs(page).locator('b')).toHaveText(['#2']);
+  await page.getByRole('button', { name: '이미지 #1 빼기' }).click(); await expect(ta).toHaveValue(`${P(2)} ${P(3)} `);
+  await page.keyboard.press('End'); await page.keyboard.press('Backspace'); await expect(thumbs(page)).toHaveCount(2); await page.keyboard.press('Backspace'); await expect(ta).toHaveValue(`${P(2)} `); await expect(thumbs(page).locator('b')).toHaveText(['#2']);
   await ta.fill('[이미지 #7] 은 내가 쓴 글'); await expect(thumbs(page)).toHaveCount(0); expect(await page.evaluate(() => $('#input').value)).toBe('[이미지 #7] 은 내가 쓴 글'); await ta.fill('');
+});
+
+test('뱃지: 붙인 그림의 글자에만 딱 맞게 덮이고, 줄이 바뀌거나 스크롤해도 따라간다. 커서는 속에 서지 않고, 일부만 지워도 통째로 빠진다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await gotoApp(page, app); await page.evaluate(() => open('pic-b')); const ta = page.locator('#input'), b = page.locator('#chat .picb i'), at = () => ta.evaluate(e => e.selectionStart);
+  await ta.fill('손으로 친 [이미지 #1] 은 글자다 '); await expect(b).toHaveCount(0); await page.keyboard.press('End'); await paste(page, '#input', 90, 60, 'teal'); await expect(b).toHaveText(['이미지 1']);
+  await page.keyboard.type('그리고 이 줄은 길어서 다음 줄로 넘어가야 하고 '); await paste(page, '#input', 90, 60, 'plum'); await page.keyboard.type('끝'); await expect(b).toHaveText(['이미지 1', '이미지 2']);
+  // 덮은 글과 입력칸의 글이 같은 높이로 접혀야 자리가 맞는다. 뱃지는 한 줄이다
+  const same = () => page.evaluate(() => { const o = $('#chat .picov'), t = $('#input'), h = t.style.height; t.style.height = '0'; const a = t.scrollHeight; t.style.height = h; const c = o.cloneNode(true); c.style.height = '0'; o.after(c); c.textContent = t.shown; const d = c.scrollHeight; c.remove(); return [Math.abs(a - d) <= 1, ...[...o.querySelectorAll('.picb')].map(x => x.getClientRects().length === 1)]; });
+  expect(await same()).toEqual([true, true, true]); await page.screenshot({ path: test.info().outputPath('badge.png') });
+  for (let w = 300; w < 420; w += 7) { await page.setViewportSize({ width: w, height: 844 }); await expect.poll(same, { message: `너비 ${w}`, timeout: 1500 }).toEqual([true, true, true]); }
+  // 커서: 화살표는 뱃지를 건너뛰고, 속을 누르면 가까운 끝으로 간다
+  const [a1, b1] = await ta.evaluate((e, p) => [e.shown.indexOf(p), e.shown.indexOf(p) + p.length], P(1)); await ta.evaluate((e, n) => e.setSelectionRange(n, n), b1); await page.waitForTimeout(50);
+  await page.keyboard.press('ArrowLeft'); await expect.poll(at).toBe(a1); await page.keyboard.press('ArrowRight'); await expect.poll(at).toBe(b1); await ta.evaluate(e => e.setSelectionRange(0, 0)); await page.waitForTimeout(50); await ta.evaluate((e, n) => e.setSelectionRange(n, n), a1 + 2); await expect.poll(at).toBe(a1);
+  await page.keyboard.press('Delete'); await expect(b).toHaveText(['이미지 2']); await expect(ta).toHaveValue(new RegExp('^손으로 친 \\[이미지 #1\\] 은 글자다 {2}그리고'));
+  // 폰 자판처럼 한 글자만 지워진 때
+  await ta.evaluate((e, p) => { const i = e.shown.indexOf(p) + p.length; e.setRangeText('', i - 1, i, 'end'); e.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward' })); }, P(2)); await expect(b).toHaveCount(0); await expect(ta).toHaveValue(/하고 {1,2}끝$/); await expect(thumbs(page)).toHaveCount(0); expect(await page.evaluate(() => DRAFTS['pic-b'])).not.toContain('이\u2060');
+  // 뱃지를 고른 채 "["로 시작하는 글을 써도 친 글이 남는다
+  await ta.fill(''); await paste(page, '#input', 90, 60, 'gold'); await expect(b).toHaveCount(1); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('[이'); await expect(ta).toHaveValue('[이'); await expect(b).toHaveCount(0);
+  await ta.fill('줄\n'.repeat(20)); await page.keyboard.press('ControlOrMeta+End'); await paste(page, '#input', 90, 60, 'navy'); await expect(b).toHaveCount(1); await ta.evaluate(e => { e.scrollTop = 1e6; });
+  const off = () => page.evaluate(() => [$('#chat .picov').scrollTop, $('#input').scrollTop]); await expect.poll(async () => { const [x, y] = await off(); return y > 0 && Math.abs(x - y) <= 1; }).toBe(true); await ta.evaluate(e => { e.scrollTop = 40; }); await expect.poll(off).toEqual([40, 40]); await ta.fill('');
 });
 
 test('누르면 새 탭이 아니라 이 화면 위에 크게 뜨고, Esc는 창만 닫고 일하는 AI를 멈추지 않는다', async ({ page, context }) => {
@@ -45,12 +67,12 @@ test('누르면 새 탭이 아니라 이 화면 위에 크게 뜨고, Esc는 창
   await img.click(); expect(await w()).toBe(2400); await img.click({ position: { x: 700, y: 400 } }); expect(await w()).toBeLessThan(1440);
   await page.keyboard.press('Escape'); await expect(dlg).toBeHidden(); await expect(page.locator('#stop')).toBeVisible(); await expect(page.locator('#chat')).toBeVisible();
   await page.locator('#input').fill('다음 '); await page.keyboard.press('End'); await paste(page, '#input', 300, 200, 'orange'); await expect(thumbs(page)).toHaveCount(1); await page.locator('#send').click(); await expect(page.locator('#roomQ .upimg img')).toBeVisible(); await expect(page.locator('#roomQ')).not.toContainText('/uploads/'); await page.screenshot({ path: test.info().outputPath('queue.png') });
-  await page.locator('#roomQ [data-qop="edit"]').click(); await expect(page.locator('#input')).toHaveValue('다음 [이미지 #1]'); await expect(thumbs(page)).toHaveCount(1);
+  await page.locator('#roomQ [data-qop="edit"]').click(); await expect(page.locator('#input')).toHaveValue(`다음 ${P(1)}`); await expect(thumbs(page)).toHaveCount(1);
   app.release('hold-pic'); await expect(page.locator('#stop')).toBeHidden();
 });
 
 test('여러 곳에 지시하는 칸에서도 보이고, 나눌 때 경로가 그대로 간다', async ({ page }) => {
-  await gotoApp(page, app); await page.locator('#cmdIn').fill('1/ 이거 고쳐 '); await page.keyboard.press('End'); await paste(page, '#cmdIn', 80, 60, 'navy'); await expect(page.locator('#cmdForm .thumbs .th')).toHaveCount(1); await expect(page.locator('#cmdIn')).toHaveValue('1/ 이거 고쳐 [이미지 #1] ');
+  await gotoApp(page, app); await page.locator('#cmdIn').fill('1/ 이거 고쳐 '); await page.keyboard.press('End'); await paste(page, '#cmdIn', 80, 60, 'navy'); await expect(page.locator('#cmdForm .thumbs .th')).toHaveCount(1); await expect(page.locator('#cmdIn')).toHaveValue(`1/ 이거 고쳐 ${P(1)} `);
   await page.screenshot({ path: test.info().outputPath('cmd.png') }); await page.reload(); await expect(page.locator('#cmdForm .thumbs .th')).toHaveCount(1); await page.locator('#cmdGo').click(); await expect(page.locator('#cmdPlan .pi input[data-i="0"]')).toHaveValue(/^이거 고쳐 \[이미지: \/\S+\/uploads\/\S+\.png\]$/);
 });
 

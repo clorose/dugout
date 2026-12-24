@@ -148,7 +148,7 @@ test('이미지 첨부 태그가 고른 언어로 들어가고 4개 언어 태�
       const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
       await addImages($('#input'), [new File([png], 'shot.png', { type: 'image/png' })]);
     });
-    await expect(page.locator('#input')).toHaveValue(`[${tag} #1] `); // 보이는 글은 짧고, 보낼 글에는 경로가 있다
+    await expect(page.locator('#input')).toHaveValue(`[${[...tag].join('\u2060')}\u00a0#1] `); await expect(page.locator('#chat .picb i')).toHaveText(`${tag} 1`); expect(await page.locator('#chat .picb i').evaluate(e => e.scrollWidth <= e.clientWidth), `${locale} 뱃지에 글이 다 들어간다`).toBe(true); // 보이는 글은 짧고, 보낼 글에는 경로가 있다
     const val = await page.evaluate(() => $('#input').value);
     expect(val, `${locale} 입력칸 태그`).toMatch(new RegExp(`^\\[${tag}: [^\\]\\s]+/uploads/\\d{8}-\\d{6}-[0-9a-f]{8}\\.png\\] $`));
     if (locale !== 'ko') expect(val, `${locale} 입력칸에 한글 없음`).not.toMatch(/[가-힣]/);

@@ -670,6 +670,9 @@
   .later { display:flex; align-items:center; gap:9px; max-width:100%; min-height:44px; margin:6px 0; padding:0 13px 0 11px; border:1px solid var(--line-2); border-radius:10px; background:var(--raise); color:var(--tx-2); font-size:13.5px; line-height:1.4; text-align:left; }
   .later svg { flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; } .later span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; color:var(--text); } .later small { flex:none; font-size:12.5px; color:var(--muted); }
   /* 입력칸에 붙인 그림과 크게 보기 (pics.js) */
+  /* 입력칸에 붙인 그림의 뱃지. 글자 너비에 딱 맞아야 해서 안쪽 여백으로 늘리지 않는다 */
+  .picin { position:relative; } .picov { position:absolute; top:0; left:0; box-sizing:border-box; overflow:hidden; color:transparent; white-space:pre-wrap; pointer-events:none; user-select:none; } .picov[hidden] { display:none; }
+  .picb { position:relative; } .picb > i { position:absolute; inset:-.1em 0; display:flex; align-items:center; justify-content:center; gap:.28em; border-radius:.45em; background:linear-gradient(var(--accent-bg),var(--accent-bg)),var(--pb,var(--raise)); color:var(--accent); font-size:.82em; font-style:normal; font-weight:600; line-height:1; white-space:nowrap; } .picb svg { flex:none; width:1em; height:1em; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
   .thumbs { display:flex; flex-wrap:wrap; gap:10px; padding:12px 12px 2px; } .thumbs[hidden] { display:none; } .th { position:relative; } .th > [data-pic] { display:block; padding:0; width:60px; height:60px; border-radius:9px; overflow:hidden; box-shadow:0 0 0 1px var(--line-2); cursor:zoom-in; } .th img { display:block; width:100%; height:100%; object-fit:cover; object-position:top; }
   .th b { position:absolute; left:4px; bottom:4px; padding:2px 5px; border-radius:6px; background:var(--bg); color:var(--text); font:600 11px/1.2 var(--sans); font-variant-numeric:tabular-nums; } .th [data-pic]:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .thx { position:absolute; top:-8px; right:-8px; width:20px; height:20px; display:grid; place-items:center; border-radius:50%; background:var(--bg); color:var(--tx-2); box-shadow:0 0 0 1px var(--line-2); } .thx:hover { color:var(--text); background:var(--soft); } .thx svg, .picx svg { width:11px; height:11px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; } @media (pointer:coarse) { .thumbs { gap:14px; } .thx { width:28px; height:28px; top:-11px; right:-11px; } }
@@ -882,7 +885,7 @@
   #turns .think p { margin:6px 0 0; padding:0 10px; font-style:italic; text-align:center; white-space:pre-wrap; overflow-wrap:anywhere; }
   #turns .turn { position:relative; } .tdel { position:absolute; z-index:1; top:-6px; right:0; padding:4px; border:0; border-radius:6px; background:transparent; color:var(--muted); font-size:12px; cursor:pointer; opacity:0; } .tdel svg { width:14px; height:14px; display:block; } .turn:hover .tdel, .tdel:focus-visible, .tdel.armed { opacity:1; } .tdel:hover, .tdel.armed { color:var(--red); background:var(--soft); } @media (hover:none) { .tdel { opacity:1; padding:8px; } }
   .cmd { margin:0; padding:12px; }
-  .cmd .composer { background:var(--bg); }
+  .cmd .composer { background:var(--bg); --pb:var(--bg); }
   .cmd textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 2px; min-height:72px; max-height:240px; background:transparent; }
   .cmd .bar { align-items:center; gap:10px; }
   .cmd .hint { font-size:12px; color:var(--muted); margin-right:auto; padding-left:6px; }
