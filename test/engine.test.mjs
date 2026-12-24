@@ -371,15 +371,15 @@ test('작업 방 만들기: git 저장소가 아니면 작업 폴더를 바로 �
   assert.equal(header, `**Codex**가 맡았습니다 · git 저장소가 아니라서 ${plain}를 바로 고칩니다 · 멈추려면 !중단`);
 });
 
-test('작업 방 만들기: git 저장소면 작업마다 task/<방 ID> 브랜치의 워크트리에서 시작하고 원래 폴더는 그대로다', () => {
-  // [L1·EP] README "작업마다 `task/<방 ID>` 브랜치의 워크트리(`~/.duggle/.worktrees/`)를 만들어 거기서 고친다. 원래 폴더는 `!머지` 전까지 그대로다"
+test('작업 방 만들기: git 저장소면 작업마다 새 브랜치의 워크트리에서 시작하고 원래 폴더는 그대로다', () => {
+  // [L1·EP] "작업마다 새 브랜치의 워크트리(`~/.duggle/.worktrees/`)를 만들어 거기서 고친다. 원래 폴더는 `!머지` 전까지 그대로다"
   //         "원래 폴더의 커밋 안 된 변경(새 파일 포함)도 가져가서 시작한다"
   const src = repo();
   writeFileSync(join(src, 'pay.ts'), 'export const fee = 200;\n'); // 커밋 안 된 변경
   writeFileSync(join(src, 'refund.ts'), 'export const refund = true;\n'); // 새 파일
   const { dir, state, header } = E.openRoom({ key: key(), cwd: src, task: true, seats: [{ cli: 'claude', model: null }], title: '환불 처리 고쳐' });
   const id = dir.split('/').pop(), wt = state.worktree;
-  assert.deepEqual([state.mode, wt.branch, wt.repo], ['solo', `task/${id}`, src]);
+  assert.deepEqual([state.mode, git(state.cwd, 'branch', '--show-current'), wt.repo], ['solo', wt.branch, src]);
   assert.equal(realpathSync(state.cwd), realpathSync(join(root, '.worktrees', id)));
   assert.equal(readFileSync(join(state.cwd, 'pay.ts'), 'utf8'), 'export const fee = 200;\n');
   assert.equal(readFileSync(join(state.cwd, 'refund.ts'), 'utf8'), 'export const refund = true;\n');
@@ -388,14 +388,14 @@ test('작업 방 만들기: git 저장소면 작업마다 task/<방 ID> 브랜�
   assert.equal(git(src, 'branch', '--show-current'), 'main');
   assert.equal(git(src, 'status', '--porcelain'), 'M pay.ts\n?? refund.ts');
   assert.deepEqual(R.loadState(dir).worktree, wt, '워크트리 정보가 방에 저장된다');
-  assert.ok(header.includes(`의 새 브랜치 \`task/${id}\`에서 고칩니다`) && header.includes('커밋 안 된 변경 2개도 가져감'), header);
+  assert.ok(header.includes(`의 새 브랜치 \`${wt.branch}\`에서 고칩니다`) && header.includes('커밋 안 된 변경 2개도 가져감'), header);
 });
 
 test('작업 방 만들기: 방을 못 만들면 만들던 워크트리와 브랜치를 치운다', () => {
   // [L3·Neg] 실패한 작업의 브랜치가 사용자의 저장소에 남으면 안 된다 (1:1 작업에 참가자 둘 → 방 만들기 실패)
   const src = repo();
   assert.throws(() => E.openRoom({ key: key(), cwd: src, task: true, seats: [{ cli: 'claude', model: null }, { cli: 'codex', model: null }], title: '둘이서 작업' }), says(/1:1 작업은 참가자가 하나여야 합니다/));
-  assert.equal(git(src, 'branch', '--list', 'task/*'), '');
+  assert.equal(git(src, 'branch', '--format=%(refname:short)'), 'main');
   assert.equal(git(src, 'worktree', 'list').split('\n').length, 1);
 });
 

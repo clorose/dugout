@@ -31,6 +31,7 @@ function fakeModels(t) {
   for (const cli of Object.keys(list)) t.mock.method(adapters[cli], 'models', async () => list[cli]);
 }
 const git = (cwd, ...args) => { const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+const made = dir => git(dir, 'branch', '--format=%(refname:short)').split('\n').filter(b => b !== 'main'); // duggle이 만든 브랜치
 function repo() {
   const dir = realpathSync(mkdtempSync(join(tmp, 'repo-')));
   git(dir, 'init', '-q', '-b', 'main');
@@ -218,12 +219,12 @@ test('토론 방의 !작업: 이름을 빼면 결론을 제안한 AI가 새 브�
   assert.equal(st.mode, 'solo');
   assert.deepEqual(st.members.map(m => [m.id, m.label, m.sessionId]), [['codex', 'Codex', null]]);
   assert.deepEqual(st.debaters.map(m => [m.id, m.sessionId]), [['claude', null], ['codex', null]]);
-  assert.deepEqual([st.worktree.branch, st.worktree.repo], [`task/${id}`, src]);
+  assert.deepEqual([git(st.cwd, 'branch', '--show-current'), st.worktree.repo], [st.worktree.branch, src]);
   assert.equal(realpathSync(st.cwd), realpathSync(join(root, '.worktrees', id)));
   assert.equal(git(src, 'branch', '--show-current'), 'main', '원래 폴더는 그대로다');
   const last = R.loadHistory(dir).at(-1);
   assert.equal(last.event, 'mode');
-  assert.ok(last.text.includes('Codex가 맡습니다') && last.text.includes(`task/${id}`), last.text);
+  assert.ok(last.text.includes('Codex가 맡습니다') && last.text.includes(st.worktree.branch), last.text);
 });
 
 test('토론 방의 !작업: 첫 단어가 참가자 이름이면 그 AI가 맡고 나머지가 할 일이다', async t => {
@@ -261,7 +262,7 @@ test('토론이 도는 중에는 작업으로 바꾸지 않는다', async t => {
   await standIn(t, dir);
   assert.match((await run(dir, '!작업')).text, /^토론하는 중입니다\. 끝나길 기다리거나 `!중단`한 뒤 다시 해 주세요\./);
   assert.equal(stateFile(dir), before);
-  assert.equal(git(src, 'branch', '--list', 'task/*'), '');
+  assert.deepEqual(made(src), []);
 });
 
 // ---------- 작업 → 토론 ----------
@@ -316,7 +317,7 @@ test('토론 → 작업 → 토론 → 작업: 원래 참가자로 돌아오고 
   await run(dir, '!작업 클로드 마저 고쳐');
   const again = R.loadState(dir);
   assert.deepEqual([again.mode, again.members.map(m => m.id), again.worktree.branch], ['solo', ['claude'], branch]);
-  assert.deepEqual(git(src, 'branch', '--list', 'task/*').split('\n').map(s => s.trim().replace(/^[+*] /, '')), [branch]);
+  assert.deepEqual(made(src), [branch]);
 });
 
 test('!코드리뷰: 토론에서 넘겨받아 작업한 AI가 변호하고 나머지가 검사한다', async () => {
@@ -352,7 +353,7 @@ test('작업 방의 !머지: 바뀐 파일을 커밋해 원래 폴더의 지금 
   assert.equal(readFileSync(join(src, 'refund.ts'), 'utf8'), 'export const refund = true;\n');
   assert.equal(git(src, 'log', '-1', '--format=%s'), `chore: ${state.title}`);
   assert.equal(git(src, 'status', '--porcelain'), '');
-  assert.equal(git(src, 'branch', '--list', 'task/*'), '');
+  assert.deepEqual(made(src), []);
   assert.ok(!existsSync(state.worktree.path));
   assert.equal(R.loadState(dir).worktree.done, 'merged');
 });
@@ -366,7 +367,7 @@ test('작업 방의 !버리기: 워크트리와 브랜치를 지우고 원래 �
   assert.equal(r.closed, true);
   assert.match(r.text, /^🗑️ 작업을 버렸습니다/);
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 100;\n');
-  assert.deepEqual([git(src, 'rev-parse', 'HEAD'), git(src, 'status', '--porcelain'), git(src, 'branch', '--list', 'task/*')], [head, '', '']);
+  assert.deepEqual([git(src, 'rev-parse', 'HEAD'), git(src, 'status', '--porcelain'), made(src).join()], [head, '', '']);
   assert.ok(!existsSync(state.worktree.path));
   assert.equal(R.loadState(dir).worktree.done, 'discarded');
 });
@@ -377,7 +378,7 @@ test('작업 방의 !머지: 바뀐 것이 없으면 합칠 것이 없다고 알
   const r = await run(dir, '!머지');
   assert.equal(r.closed, true);
   assert.match(r.text, /^바뀐 게 없어서 합칠 것이 없습니다/);
-  assert.deepEqual([git(src, 'rev-parse', 'HEAD'), git(src, 'branch', '--list', 'task/*')], [head, '']);
+  assert.deepEqual([git(src, 'rev-parse', 'HEAD'), made(src).join()], [head, '']);
 });
 
 test('끝난 작업에는 머지·버리기·토론을 다시 할 수 없다', async () => {
@@ -401,7 +402,7 @@ test('AI가 일하는 중에는 머지도 버리기도 하지 않는다', async 
   for (const text of ['!머지', '!버리기']) assert.match((await run(dir, text)).text, /^AI가 아직 일하는 중입니다/, text);
   assert.ok(existsSync(join(state.cwd, 'pay.ts')));
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 100;\n');
-  assert.equal(git(src, 'branch', '--list', 'task/*').trim().replace(/^[+*] /, ''), state.worktree.branch);
+  assert.equal(made(src).join(), state.worktree.branch);
   assert.equal(R.loadState(dir).worktree.done, undefined);
 });
 

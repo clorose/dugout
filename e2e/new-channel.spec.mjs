@@ -5,7 +5,7 @@ import { launch, gotoApp, openProject, refreshNow, ago } from './_server.mjs';
 
 let app;
 const post = (page, data) => page.request.post(`${app.url}/api/rooms`, { data });
-const branches = () => app.git(app.proj('repo-one'), 'for-each-ref', '--format=%(refname:short)', 'refs/heads/task').split('\n').filter(Boolean);
+const branches = () => app.git(app.proj('repo-one'), 'for-each-ref', '--format=%(refname:short)', 'refs/heads').split('\n').filter(Boolean);
 const newest = before => app.roomIds().find(id => !before.includes(id));
 // 프로젝트 줄의 + 로 그 폴더의 1:1 채널을 만든다 → 방 ID
 async function makeSolo(page) {
@@ -33,7 +33,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { const { left } = await app.stop(); expect(left).toEqual([]); });
 
 test('프로젝트 줄의 +: 글 없이 만들면 AI를 부르지 않고, git 저장소면 작업용 워크트리와 브랜치가 따로 생긴다', async ({ page }) => {
-  // [L1·EP] README "1:1 작업": 원래 폴더를 건드리지 않게 워크트리(task/<방>)에서 고친다
+  // [L1·EP] README "1:1 작업": 원래 폴더를 건드리지 않게 워크트리(새 브랜치)에서 고친다
   await gotoApp(page, app);
   const before = app.roomIds();
   await page.locator('#projects [data-p="repo-one"]').hover();
@@ -52,7 +52,8 @@ test('프로젝트 줄의 +: 글 없이 만들면 AI를 부르지 않고, git �
   expect(st.worktree.path).toBe(`${app.root}/.worktrees/${id}`);
   expect(st.cwd).toBe(st.worktree.path); // AI는 워크트리에서 일한다
   expect(existsSync(`${st.worktree.path}/README.md`)).toBe(true);
-  expect(branches()).toContain(`task/${id}`);
+  expect(branches()).toContain(st.worktree.branch);
+  expect(st.worktree.branch).toMatch(/^[a-z]+-[a-z]+$/);
   expect(app.history(id)).toEqual([]);
   expect(app.aiCalls()).toEqual([]);
 });
@@ -79,7 +80,7 @@ test('1:1 작업: AI가 파일을 고치면 머지 대기가 되고, 머지하�
   expect(app.git(app.proj('repo-one'), 'status', '--porcelain')).toBe(''); // 커밋으로 들어갔다
   expect(app.git(app.proj('repo-one'), 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('main');
   expect(existsSync(`${app.root}/.worktrees/${id}`)).toBe(false);
-  expect(branches()).not.toContain(`task/${id}`);
+  expect(branches()).not.toContain(app.state(id).worktree.branch);
   expect(app.state(id).worktree.done).toBeTruthy();
 });
 
@@ -104,7 +105,7 @@ test('버리기: 한 번 더 눌러야 실행되고(갱신이 지나가도 확�
   await discard.click();
   await expect(page.locator(`#dashList .dr[data-id="${id}"] [data-act]`)).toHaveCount(0);
   await expect.poll(() => existsSync(`${app.root}/.worktrees/${id}`)).toBe(false);
-  expect(branches()).not.toContain(`task/${id}`);
+  expect(branches()).not.toContain(app.state(id).worktree.branch);
   expect(existsSync(`${app.proj('repo-one')}/EXPERIMENT.md`)).toBe(false);
   expect(app.git(app.proj('repo-one'), 'rev-parse', 'HEAD')).toBe(head);
   expect(app.git(app.proj('repo-one'), 'status', '--porcelain')).toBe('');

@@ -59,6 +59,7 @@
     "lib/dispatch.mjs",
     "lib/adopt.mjs",
     "lib/agy-live.mjs",
+    "lib/animal-name.mjs",
     "lib/claude-live.mjs",
     "lib/codex-live.mjs",
     "lib/live-core.mjs",

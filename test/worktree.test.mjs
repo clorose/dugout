@@ -36,7 +36,8 @@ function repo() {
   return dir;
 }
 const head = dir => git(dir, 'rev-parse', 'HEAD');
-const taskBranches = dir => git(dir, 'branch', '--list', 'task/*', '--format=%(refname:short)');
+// 이 저장소에서 duggle이 만든 브랜치 (시험이 직접 만드는 것은 main과 feat/…뿐이다)
+const taskBranches = dir => git(dir, 'branch', '--format=%(refname:short)').split('\n').filter(b => /^[a-z]+-[a-z]+$/.test(b)).join('\n');
 // 원래 폴더가 한 글자도 안 바뀌었는지 볼 때 쓴다: 커밋, 커밋 안 된 변경, stash
 const snapshot = dir => ({ head: head(dir), status: git(dir, 'status', '--porcelain', '-uall'), stash: git(dir, 'stash', 'list') });
 
@@ -79,17 +80,17 @@ test('gitDirOf: 원래 저장소의 .git 절대 경로를 준다', () => {
 
 // ---------- 만들기 ----------
 
-// [L1·EP] README: 작업마다 task/<방 ID> 브랜치의 워크트리(<ROOT>/.worktrees/)를 만들어 거기서 고친다
-test('만들기: <ROOT>/.worktrees/<방 ID>에 task/<방 ID> 브랜치로, 원래 폴더가 보던 커밋에서 연다', () => {
+// [L1·EP] 작업마다 새 브랜치의 워크트리(<ROOT>/.worktrees/)를 만들어 거기서 고친다
+test('만들기: <ROOT>/.worktrees/<방 ID>에 두 단어 이름의 새 브랜치로, 원래 폴더가 보던 커밋에서 연다', () => {
   const shop = repo(), id = roomId(), wt = makeWorktree(shop, id);
   assert.equal(wt.path, join(ROOT, '.worktrees', id));
-  assert.equal(wt.branch, `task/${id}`);
+  assert.match(wt.branch, /^[a-z]+-[a-z]+$/);
   assert.equal(wt.repo, shop);
   assert.equal(wt.base, head(shop));
-  assert.equal(git(wt.path, 'branch', '--show-current'), `task/${id}`);
+  assert.equal(git(wt.path, 'branch', '--show-current'), wt.branch);
   assert.equal(head(wt.path), head(shop));
   assert.equal(read(wt.path, 'app.js'), APP);
-  assert.equal(taskBranches(shop), `task/${id}`);
+  assert.equal(taskBranches(shop), wt.branch);
 });
 
 // [L1·EP] README: 원래 폴더의 커밋 안 된 변경(새 파일 포함)도 가져가서 시작한다
@@ -173,7 +174,7 @@ test('만들기: 같은 방 ID로 또 만들면 실패하고 먼저 만든 워�
   write(wt.path, 'ai.js', 'AI가 하던 일\n');
   assert.throws(() => makeWorktree(shop, id), /git worktree 실패/);
   assert.equal(read(wt.path, 'ai.js'), 'AI가 하던 일\n');
-  assert.equal(taskBranches(shop), `task/${id}`);
+  assert.equal(taskBranches(shop), wt.branch);
 });
 
 // [L2·EP] README: 커밋 안 된 변경(새 파일 포함)도 가져간다. 파일 이름이 한글이어도 마찬가지여야 한다

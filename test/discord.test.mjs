@@ -162,7 +162,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   const tk = d.user('10', '!작업 짚쨩 파일 만들어');
   const done = await changed(tk);
   assert.equal(d.threads.at(-1).name, '🛠️ 파일 만들어');
-  assert.match(inThread(tk)[0].content, /^-# \*\*Codex\*\*가 맡았습니다 · 작업 폴더 ~\/20_Dev\/Wizord의 새 브랜치 `task\//);
+  assert.match(inThread(tk)[0].content, /^-# \*\*Codex\*\*가 맡았습니다 · 작업 폴더 ~\/20_Dev\/Wizord의 새 브랜치 `[a-z]+-[a-z]+`/);
   assert.match(spoke(tk, 'Codex'), /codex 작업함/);
   assert.match(done.content, /합칠 파일 1개[\s\S]*\+ codex-made\.txt/);
   assert.deepEqual(done.allowed_mentions.users, ['1']);
@@ -171,7 +171,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user(tk, '!merge'); await said(tk, '`main` 브랜치에 합쳤습니다 (커밋 1개)');
   assert.ok(existsSync(join(WIZORD, 'codex-made.txt')));
   assert.equal(git('log', '-1', '--format=%s'), 'chore: 파일 만들어');
-  assert.equal(git('branch', '--list', 'task/*'), '');
+  assert.equal(git('branch', '--format=%(refname:short)'), 'main');
   assert.deepEqual(readdirSync(join(root, '.worktrees')), []);
 
   // 격리된 AI는 워크트리만 고칠 수 있고 원래 폴더의 파일은 못 읽는다. !버리기면 원래 폴더에 아무것도 안 남는다
@@ -182,7 +182,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.match(spoke(tk2, 'Claude'), /claude 작업함\n비밀 파일 막힘/);
   d.user(tk2, '!버리기'); await said(tk2, '작업을 버렸습니다');
   assert.ok(!existsSync(join(WIZORD, 'claude-made.txt')));
-  assert.equal(git('branch', '--list', 'task/*'), '');
+  assert.equal(git('branch', '--format=%(refname:short)'), 'main');
 
   // 같은 스레드에서 토론 → 작업 → 토론(리뷰) → 머지. 원래 폴더의 커밋 안 된 변경도 가져가서 토론이 본 코드에서 작업한다
   writeFileSync(join(WIZORD, 'dirty.txt'), '커밋 안 함');
@@ -199,7 +199,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.match(review.filter(m => m.as === 'Codex').map(m => m.content).join(), /diff 받음/);
   assert.match(review.filter(m => m.as === 'Claude').map(m => m.content).join(), /비밀 파일 막힘 · 격리 안내 받음 · diff 받음/);
   assert.ok(!review.some(m => m.content.includes('+x'))); // diff는 스레드에 올리지 않는다
-  d.user(th5, '!폴더'); await said(th5, '(브랜치 `task/');
+  d.user(th5, '!폴더'); await said(th5, '(브랜치 `');
   d.user(th5, '!머지'); await said(th5, '`main` 브랜치에 합쳤습니다');
   assert.ok(existsSync(join(WIZORD, 'claude-made.txt')));
   assert.equal(git('status', '--porcelain'), '');
