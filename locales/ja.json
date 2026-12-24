@@ -1280,6 +1280,7 @@
   "set.tabModels": "マイモデル",
   "set.tabFns": "機能別モデル",
   "set.tabLook": "表示",
+  "vis.tap": "タップで表示",
   "vis.gone": "ファイルが見つかりません",
   "vis.big": "ファイルが大きすぎます",
   "vis.type": "画像または HTML ファイルではありません",

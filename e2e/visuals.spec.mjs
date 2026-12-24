@@ -17,6 +17,10 @@ for (const width of [1440, 390]) test(`${width}px: 답 안에 HTML이 내용 높
   const app = await launch({ projects: ['alpha-web'], seed: a => seedVis(a, '<!doctype html><html><body><div id="box" style="height:320px;color:var(--text)">차트</div><script>window.born=Math.random()</script></body></html>') });
   try {
     await page.setViewportSize({ width, height: 900 }); await gotoApp(page, app); await page.evaluate(() => open('room-vis'));
+    if (width < 721) { // 폰에서는 누른 것만 불러온다
+      const got = []; page.on('request', r => { if (r.url().includes('/shown/')) got.push(r.url()); }); const l = page.locator('#log .later'); await expect(l).toHaveCount(2); await page.waitForTimeout(200); expect(got).toEqual([]); await page.screenshot({ path: test.info().outputPath('later.png') });
+      await l.filter({ hasText: '지역별 지연' }).click(); await expect(l).toHaveCount(1); await l.click(); await expect(l).toHaveCount(0);
+    }
     const f = page.locator('#log .vis iframe'), inside = page.frameLocator('#log .vis iframe'); await expect(inside.locator('#box')).toHaveText('차트');
     await expect.poll(() => f.evaluate(x => x.offsetHeight)).toBe(320); await expect(page.locator('#log .vis figcaption span')).toHaveText('지역별 지연');
     await expect(page.locator('#log .upimg.made img')).toHaveAttribute('alt', '화면'); await expect(page.locator('#log .visno')).toHaveText('없는 것 · 파일을 찾을 수 없습니다'); await expect(page.locator('#log')).toContainText('끝입니다.');

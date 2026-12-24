@@ -100,3 +100,23 @@ test('폰: 토론 대화와 참가자 패널을 열고 닫아도 넘치지 않�
   await expect(page.locator('#inRoom')).toContainText('Codex');
   expect(await overflowX(page)).toBe(0);
 });
+
+test('폰: 새로 누른 대화가 늦게 와도 앞에서 보던 대화가 남아 있지 않는다', async ({ page }) => {
+  await gotoApp(page, app); await page.locator('#hqBack').tap();
+  await page.locator('#projects [data-p="beta-api"]').tap({ position: { x: 22, y: 16 } }); await page.locator('#dashList .dr[data-id="room-m2"]').tap();
+  const log = page.locator('#log'); await expect(log).toContainText('감사 대응을 생각하면 90일이 낫습니다.'); await page.locator('#back').tap(); await page.locator('#listBack').tap();
+  let go; const held = new Promise(r => { go = r; }); await page.route('**/api/rooms/room-m1/events*', async r => { await held; await r.continue(); });
+  await page.locator('#projects [data-p="alpha-web"]').tap({ position: { x: 22, y: 16 } }); await page.locator('#dashList .dr[data-id="room-m1"]').tap();
+  await expect(page.locator('#title')).toContainText(LONG_TITLE.slice(0, 20)); await expect(log).not.toContainText('감사 대응'); await expect(log.locator('.dload')).toBeVisible(); await expect(page.locator('#peopleBtn')).toBeHidden(); await expect(page.locator('#roomActs [data-switch]')).toHaveCount(0); await page.waitForTimeout(400);
+  await page.screenshot({ path: test.info().outputPath('loading.png') });
+  go(); await expect(log).toContainText('끝 줄: 이대로 배포를 시작할까요?'); await expect(log.locator('.dload')).toHaveCount(0); await expect(page.locator('#peopleBtn')).toBeVisible(); await expect(page.locator('#roomActs [data-switch]')).toHaveCount(1);
+});
+
+// 시험은 늘 빠른 연결로 돌아서 느릴 때만 보이는 문제를 놓친다. 응답을 붙들어 두고 서로 오간다
+test('폰: 오는 중인 대화를 나와 다른 대화를 열면, 늦게 온 앞 대화가 그려지지 않는다', async ({ page }) => {
+  await gotoApp(page, app); await page.locator('#hqBack').tap(); const log = page.locator('#log'), row = id => page.locator(`#dashList .dr[data-id="${id}"]`), proj = async n => page.locator(`#projects [data-p="${n}"]`).tap({ position: { x: 22, y: 16 } });
+  let go; const held = new Promise(r => { go = r; }); await page.route('**/api/rooms/room-m2/events*', async r => { await held; await r.continue().catch(() => {}); });
+  await proj('beta-api'); await row('room-m2').tap(); await expect(log.locator('.dload')).toBeVisible(); await page.locator('#back').tap(); await page.locator('#listBack').tap();
+  await proj('alpha-web'); await row('room-m1').tap(); await expect(log).toContainText('끝 줄: 이대로 배포를 시작할까요?'); go(); await page.waitForTimeout(400);
+  await expect(log).not.toContainText('감사 대응'); await expect(page.locator('#title')).toContainText(LONG_TITLE.slice(0, 20));
+});

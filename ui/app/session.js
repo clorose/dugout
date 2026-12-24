@@ -300,16 +300,26 @@ $('#agentSend').onclick = async () => {
   refresh(); setTimeout(() => currentAgent === id && loadAgent(id, true), 1500);
 };
 
+// 화면에 그려져 있는 채널. 폰처럼 느린 곳에서는 내용이 몇 초 뒤에 온다. 그동안 앞에서 보던 대화가 남아 있으면 그 대화가 열린 것으로 보인다
+let logOf = null;
+function clearRoom(id) {
+  const x = itemOf(id), c = isCoach(id) && coachList(DASHDATA).find(c => c.id === id), log = $('#log');
+  logOf = null; curState = null; liveEl?.remove(); liveEl = null; log.parts = []; log.innerHTML = `<div class="dload" role="status" aria-label="${esc(tr('common.loading'))}"><div class="dskel"></div><div class="dskel"></div></div>`;
+  drawHead('title', { id, project: c ? undefined : x?.projectName, title: c ? tr('coach.title') : x?.title ?? '', kind: c ? undefined : x?.kind, fixed: true }); hint(input, c ? tr('coach.input') : tr('chat.inputPlaceholder'));
+  $('#typing').textContent = ''; $('#inRoom').innerHTML = ''; for (const s of ['#stop', '#roomTok', '#peopleBtn', '#logEnd']) $(s).hidden = true;
+  drawQueue($('#roomQ')); drawWatches($('#roomW')); drawBg(); renderCtxRing($('#roomCtx'), 0); syncRoomModel(null); syncRoomPerm(null);
+}
 function open(id, go = true) {
   showNew(false); showPane('chat'); if (go) screen('detail');
   $('#chat').classList.toggle('coach', isCoach(id)); if (isCoach(id)) $('#people').classList.remove('open');
   current = id; currentAgent = null; autoscroll = true; logTop = 0; markSel(); setQuote(true, '');
   input.value = DRAFTS[id] ?? ''; grow(); syncSend();
-  $('#roomActs').innerHTML = ''; renderRoomActs();
   if (es) es.close();
-  lastView = null; PROG = null;
-  es = apiEvents(`/api/rooms/${encodeURIComponent(id)}/events`);
-  es.onmessage = e => { applyView(JSON.parse(e.data)); look(); };
+  lastView = null; PROG = null; if (logOf !== id) clearRoom(id); // 위쪽 단추보다 먼저. 앞 채널의 단추가 새 채널에 걸리지 않게
+  $('#roomActs').innerHTML = ''; renderRoomActs();
+  es = apiEvents(`/api/rooms/${encodeURIComponent(id)}/events?tail=1`);
+  let hist = []; // 처음에는 기록을 모두, 그다음부터는 from번째 뒤로 달라진 것만 온다
+  es.onmessage = e => { const v = JSON.parse(e.data); hist = v.history = v.from ? [...hist.slice(0, v.from), ...v.history] : v.history; applyView(v); logOf = id; look(); };
   es.addEventListener('progress', e => onProgress(JSON.parse(e.data)));
   es.addEventListener('ring', e => { if (current === id && lastView) { lastView.ring = JSON.parse(e.data); roomRing(lastView); } });
 }

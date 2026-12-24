@@ -326,6 +326,21 @@ const openEvents = id => new Promise((ok, no) => {
   });
   q.on('error', e => no(e)); q.end();
 });
+// 긴 대화는 기록이 몇 MB다. 말마다 전부 다시 보내면 폰에서는 다음 것이 먼저 온다. 받은 것을 이으면 기록 파일과 같아야 한다
+test('방 화면은 처음에 기록을 모두 압축해 받고, 그다음부터는 달라진 곳만 받는다', { timeout: 15000 }, async () => {
+  const id = await room({ mode: 'solo', title: '긴 대화', seats: [{ cli: 'claude' }], cwd: '~/shop-api' }), file = join(root, id, 'history.jsonl'), say = (ts, text) => JSON.stringify({ ts, kind: 'user', text }) + '\n';
+  writeFileSync(file, say(1, '하나') + say(2, '둘'));
+  const c = new AbortController(), res = await fetch(`http://127.0.0.1:${port}/api/rooms/${encodeURIComponent(id)}/events?tail=1`, { signal: c.signal, headers: { host: `localhost:${port}` } }), got = [];
+  const reading = (async () => { let b = ''; const dec = new TextDecoder(); try { for await (const x of res.body) { b += dec.decode(x, { stream: true }); for (let i; (i = b.indexOf('\n\n')) >= 0; b = b.slice(i + 2)) if (b.startsWith('data: ')) got.push(JSON.parse(b.slice(6, i))); } } catch {} })();
+  const until = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(r => setTimeout(r, 50)); assert.ok(f(), JSON.stringify(got.map(g => [g.from, g.history.length]))); };
+  try {
+    assert.equal(res.headers.get('content-encoding'), 'gzip');
+    const all = () => got.reduce((h, g) => [...h.slice(0, g.from ?? 0), ...g.history], []).map(e => e.text).join(' '), sent = t => got.filter(g => g.history.some(e => e.text === t)).length;
+    await until(() => got.length); assert.equal(got[0].from, undefined); assert.equal(all(), '하나 둘');
+    appendFileSync(file, say(3, '셋')); await until(() => all() === '하나 둘 셋'); assert.equal(sent('하나'), 1); // 앞의 말은 다시 오지 않는다
+    writeFileSync(file, say(1, '하나') + say(2, '고친 둘')); await until(() => all() === '하나 고친 둘'); assert.equal(sent('하나'), 1); // 앞을 고치면 거기서부터 다시 보낸다
+  } finally { c.abort(); await reading; }
+});
 // [L1·EP][L3·Neg] 화면에는 방 상태·기록·대기 중인 말이 간다. [Assumption] AI의 세션 ID는 문서에 없지만 화면에 내보내지 않는다
 test('방 화면은 방 상태와 기록을 받고, 참가자의 세션 ID는 받지 않는다', { timeout: 15000 }, async () => {
   const id = await room({ title: '세션 저장소 고르기', seats: [{ cli: 'claude' }, { cli: 'codex' }], cwd: '~/shop-api' });

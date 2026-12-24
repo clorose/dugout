@@ -59,5 +59,5 @@ test('압축한 자리는 가운데 한 줄로 나온다: 직접 한 것과 저�
 test('쉬는 대화 압축은 켜져 있고, 설정에서 끄면 다시 열어도 꺼져 있다', async ({ page }) => {
   await gotoApp(page, app); const go = async () => { await page.locator('#setBtn').click(); await page.locator('#setTab-look').click(); }, on = n => page.locator(`#packSeg [data-pack="${n}"]`);
   await go(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true'); await page.locator('#packSeg').scrollIntoViewIfNeeded(); await page.screenshot({ path: test.info().outputPath('set.png') });
-  await on(0).click(); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await page.reload(); await go(); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await on(1).click(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true');
+  await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/times')), on(0).click()]); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await page.reload(); await go(); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await on(1).click(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true');
 });

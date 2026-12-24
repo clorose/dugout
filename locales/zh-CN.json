@@ -1280,6 +1280,7 @@
   "set.tabModels": "我的模型",
   "set.tabFns": "各功能的模型",
   "set.tabLook": "界面",
+  "vis.tap": "点按查看",
   "vis.gone": "找不到文件",
   "vis.big": "文件过大",
   "vis.type": "不是图片或 HTML 文件",

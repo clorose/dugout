@@ -219,6 +219,7 @@
   .res a { color:var(--link); cursor:pointer; }
   .dskel { height:48px; margin:6px 8px; border-radius:8px; background:linear-gradient(90deg,var(--soft),var(--soft),var(--soft)); background-size:200% 100%; animation:sk 1.2s linear infinite; }
   @keyframes sk { to { background-position:-200% 0; } }
+  .dload { animation:dload .2s .15s backwards; } @keyframes dload { from { opacity:0; } } /* 바로 오면 깜빡이지 않게 */
   @media (prefers-reduced-motion:reduce) { .dskel { animation:none; } }
   ::selection { background:var(--accent-bg); }
 
@@ -665,6 +666,8 @@
   .pill-st.waiting { background:var(--hover); color:var(--tx-2); } .unseen .pill-st.waiting { background:var(--red-bg); color:var(--red); }
   #uiNew { position:fixed; z-index:30; left:50%; bottom:16px; transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:8px 8px 8px 14px; border-radius:10px; background:var(--raise); font-size:13px; box-shadow:0 12px 32px var(--shadow), 0 0 0 1px var(--line-2); }
   .upimg { display:inline-block; margin:4px 4px 0 0; line-height:0; } .upimg img { height:180px; max-width:min(240px, 100%); max-height:180px; border-radius:8px; box-shadow:0 0 0 1px var(--line-2); object-fit:cover; }
+  .later { display:flex; align-items:center; gap:9px; max-width:100%; min-height:44px; margin:6px 0; padding:0 13px 0 11px; border:1px solid var(--line-2); border-radius:10px; background:var(--raise); color:var(--tx-2); font-size:13.5px; line-height:1.4; text-align:left; }
+  .later svg { flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; } .later span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; color:var(--text); } .later small { flex:none; font-size:12.5px; color:var(--muted); }
   .upimg.made img { max-width:100%; max-height:480px; object-fit:contain; }
   /* 답에 띄운 HTML. 높이는 안에서 알려 준다 (input.js) */
   .vis { margin:8px 0; border:1px solid var(--line-2); border-radius:10px; overflow:hidden; background:var(--bg); }

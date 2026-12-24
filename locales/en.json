@@ -1280,6 +1280,7 @@
   "set.tabModels": "My Models",
   "set.tabFns": "Model per Feature",
   "set.tabLook": "Display",
+  "vis.tap": "Tap to view",
   "vis.gone": "File not found",
   "vis.big": "File is too large",
   "vis.type": "Not an image or HTML file",

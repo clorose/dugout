@@ -55,8 +55,10 @@ async function takeOut(id, path, body) {
   refresh(); if (r.error) popup(r.error);
   return !r.error;
 }
+let dashAt = 0; // 먼저 물은 답이 나중에 오면 버린다. 방금 바꾼 것이 옛 값으로 되돌아 보인다
 async function refresh() {
-  const first = !DASHDATA, asked = Date.now(); DASHDATA = dropGone(await (await api('/api/dashboard')).json(), asked); trackBusy(DASHDATA, first);
+  const asked = performance.now(), at = Date.now(), d = await (await api('/api/dashboard')).json(); if (asked < dashAt) return; dashAt = asked;
+  const first = !DASHDATA; DASHDATA = dropGone(d, at); trackBusy(DASHDATA, first);
   checkUi(DASHDATA.ui);
   syncAppVersion(DASHDATA.appVersion);
   renderDash();

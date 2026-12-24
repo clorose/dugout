@@ -11,6 +11,7 @@ import { spawn, execFile } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, renameSync, rmSync, existsSync, watchFile, unwatchFile } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createGzip, gzipSync, constants } from 'node:zlib';
 import { commandsOf } from '../lib/commands.mjs';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
@@ -197,7 +198,19 @@ const server = http.createServer((req, res) => withLocale(requestLocale(String(r
   console.error(e);
   if (!res.headersSent) json(res, 400, { error: tt('err.badRequest') }); else res.end();
 })));
+// 글(화면 파일, 문구, JSON)은 압축해서 보낸다. 폰에서 밖의 신호로 열 때 기다리는 시간이 줄어든다. 그림은 이미 압축돼 있어 그대로 보낸다
+function squeeze(req, res) {
+  if (!/\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) return;
+  const head = res.writeHead, end = res.end; let held = null;
+  res.writeHead = (code, h = {}) => { if (/^(text\/(html|css|javascript)|application\/json)/.test(h['content-type'] ?? '') && !h['content-length'] && !h['content-encoding']) held = [code, h]; else head.call(res, code, h); return res; };
+  res.end = (body, ...a) => {
+    if (!held) return end.call(res, body, ...a);
+    const [code, h] = held, b = Buffer.from(body ?? ''), z = b.length > 1400 ? gzipSync(b, { level: 4 }) : null; held = null;
+    head.call(res, code, z ? { ...h, 'content-encoding': 'gzip', vary: 'accept-encoding' } : h); return end.call(res, z ?? b);
+  };
+}
 async function handle(req, res) {
+  squeeze(req, res);
   const no = blocked(req);
   if (no) return json(res, 403, { error: no });
   const url = new URL(req.url, 'http://x');
@@ -532,22 +545,27 @@ async function handle(req, res) {
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
 
     if (action === 'events') {
-      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+      // 긴 대화는 기록이 몇 MB다. 압축하고, tail=1이면 두 번째부터는 앞에서 보낸 것과 달라진 곳(from번째)부터만 보낸다. 말마다 전부 다시 보내면 폰에서는 다 받기 전에 다음 것이 온다
+      const gz = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '') ? createGzip({ level: 4 }) : null, tail = url.searchParams.get('tail') === '1';
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', ...(gz && { 'content-encoding': 'gzip', vary: 'accept-encoding' }) }); gz?.pipe(res);
+      const put = t => { if (gz) { gz.write(t); gz.flush(constants.Z_SYNC_FLUSH); } else res.write(t); };
+      let sent = [];
       const files = [join(dir, 'history.jsonl'), join(dir, 'state.json'), join(dir, 'inbox'), join(ROOT, 'watches.json')];
       let ring = 'null';
       const send = () => {
-        const st = loadState(dir), r = roomRing(st); ring = JSON.stringify(r);
-        res.write(`data: ${JSON.stringify({ ring: r, state: publicState(st), named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: loadHistory(dir), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchesOf(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        const st = loadState(dir), r = roomRing(st), history = loadHistory(dir), lines = history.map(e => JSON.stringify(e)); ring = JSON.stringify(r);
+        let from = 0; if (tail) while (from < sent.length && from < lines.length && sent[from] === lines[from]) from++; sent = lines;
+        put(`data: ${JSON.stringify({ ring: r, ...(from && { from }), state: publicState(st), named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchesOf(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();
       for (const f of files) watchFile(f, { interval: 400 }, listener);
       // 답하는 동안의 진행 상황은 자주 바뀌어서 따로, 그것만 보낸다 (debate.mjs의 progress.json). 답이 끝나면 null
       const prog = join(dir, 'progress.json');
-      const sendProgress = () => { let d = 'null'; try { d = readFileSync(prog, 'utf8'); } catch {} res.write(`event: progress\ndata: ${d}\n\n`); const r = JSON.stringify(roomRing(loadState(dir))); if (r !== ring) res.write(`event: ring\ndata: ${ring = r}\n\n`); };
+      const sendProgress = () => { let d = 'null'; try { d = readFileSync(prog, 'utf8'); } catch {} put(`event: progress\ndata: ${d}\n\n`); const r = JSON.stringify(roomRing(loadState(dir))); if (r !== ring) put(`event: ring\ndata: ${ring = r}\n\n`); };
       sendProgress(); watchFile(prog, { interval: 200 }, sendProgress);
-      const ping = setInterval(() => res.write(': ping\n\n'), 15000);
-      req.on('close', () => { for (const f of files) unwatchFile(f, listener); unwatchFile(prog, sendProgress); clearInterval(ping); });
+      const ping = setInterval(() => put(': ping\n\n'), 15000);
+      req.on('close', () => { gz?.destroy(); for (const f of files) unwatchFile(f, listener); unwatchFile(prog, sendProgress); clearInterval(ping); });
       return;
     }
 
