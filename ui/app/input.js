@@ -182,6 +182,8 @@ function renderCtxRing(el, input, model, window, cap, cli) {
 const canCloseAgent = x => x && (x.source === 'tmux' || x.source === 'pty' || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal'));
 // 읽은 답이 남아 있을 때만 안 읽음으로 되돌릴 수 있다
 const canUnread = x => x.id && !x.archived && !isNew(x) && x.status !== 'working' && !!x.reply && (x.source ? !!timeOf(x) : x.last?.kind !== 'user');
+// duggle이 지울 수 없는 채팅을 연 앱의 이름
+const appName = x => (x.source === 'peer' ? x.via : x.source) === 'orca' ? 'Orca' : x.term ? x.where : tr('ctx.otherApp');
 // extra = 맨 위에 더 넣을 것 { label, sub, run }. 채널 위쪽 ⋯ 메뉴가 쓴다 (search.js)
 function showCtx(ch, x, y, extra = null) {
   closeCtx();
@@ -198,13 +200,13 @@ function showCtx(ch, x, y, extra = null) {
     + (it.archived === 'auto' ? `<button type="button" data-tag="">${esc(tr('act.unarchive'))}</button>` : '')
     + (room ? `<button type="button" class="danger" data-act="delete">${esc(tr('act.delete'))}</button>`
       : closable ? `<button type="button" class="danger" data-act="close">${esc(tr('ctx.closeSession'))}</button>`
-      : `<button type="button" class="danger" data-act="hide">${esc(tr('act.hide'))}</button>`);
+      : `<button type="button" data-act="hide">${esc(tr('act.hide'))}</button><button type="button" class="danger no" data-act="none" aria-disabled="true">${esc(tr('act.delete'))}<small>${esc(tr('ctx.noDelete', { app: appName(it) }))}</small></button>`);
   document.body.append(ctxMenu);
   ctxMenu.style.left = Math.min(x, innerWidth - ctxMenu.offsetWidth - 8) + 'px';
   ctxMenu.style.top = Math.min(y, innerHeight - ctxMenu.offsetHeight - 8) + 'px';
   ctxMenu.querySelector('button')?.focus({ preventScroll: true });
   ctxMenu.onclick = async e => {
-    const b = e.target.closest('button'); if (!b) return;
+    const b = e.target.closest('button'); if (!b || b.dataset.act === 'none') return;
     closeCtx();
     if (b.dataset.act === 'extra') { e.stopPropagation(); return extra.run(); } // 여는 클릭이 바깥 클릭으로도 처리되어 바로 닫히지 않게
     if (b.dataset.avvar != null) return setAvVar(id, Number(b.dataset.avvar));
@@ -214,22 +216,11 @@ function showCtx(ch, x, y, extra = null) {
     const title = ch.title || it.title || tr('ctx.thisChat');
     if (b.dataset.act === 'close') {
       if (!(await popup(tr('ctx.confirmClose', { title }), { ok: tr('ctx.closeSession'), danger: true }))) return;
-      const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
-      if (r.error) return popup(r.error);
-      if (id === currentAgent) showDash(); else refresh();
-      return;
+      return takeOut(id, `/api/sessions/${encodeURIComponent(id)}/close`);
     }
-    if (b.dataset.act === 'hide') {
-      const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/hide`, { json: { on: true } })).json().catch(() => ({ error: tr('common.netError') }));
-      if (r.error) return popup(r.error);
-      if (id === currentAgent) showDash(); else refresh();
-      return;
-    }
+    if (b.dataset.act === 'hide') return takeOut(id, `/api/sessions/${encodeURIComponent(id)}/hide`, { on: true });
     if (!(await popup(tr('ctx.confirmDelete', { title }), { ok: tr('act.delete'), danger: true }))) return;
-    const r = await (await api(`/api/rooms/${encodeURIComponent(id)}/delete`, { method:'POST' })).json();
-    if (r.error) return popup(r.error);
-    loadTrash();
-    if (id === current) showDash(); else refresh();
+    if (await takeOut(id, `/api/rooms/${encodeURIComponent(id)}/delete`)) loadTrash();
   };
 }
 // 메뉴 하나를 x, y에 띄운다. items = [[글, 할 일, 'danger'?]]
@@ -452,7 +443,8 @@ $('#visDlg').addEventListener('close', () => { $('#visBody').innerHTML = ''; });
 stickEnd($('#log'), logLow, followLog); stickEnd($('#agentBody'), agentLow, followAgent);
 $('#logEnd').onclick = () => { autoscroll = true; logTop = 0; $('#log').scrollTo({ top: $('#log').scrollHeight, behavior: 'smooth' }); };
 $('#agentEnd').onclick = () => { agentPin = null; agentAtEnd = true; agentTop = 0; $('#agentBody').scrollTo({ top: $('#agentBody').scrollHeight, behavior: 'smooth' }); };
-$('#roomTok').onclick = () => $('#people').classList.toggle('open');
+$('#tokOpen').onclick = () => $('#people').classList.toggle('open');
+$('#tokEye').onclick = () => { try { localStorage.setItem('dugout:toksum', tokSumOn() ? '0' : '1'); } catch {} drawTok(lastView); };
 $('#peopleBtn').onclick = () => $('#people').classList.toggle('open');
 $('#closePeople').onclick = () => $('#people').classList.remove('open');
 $('#people').onclick = async e => {

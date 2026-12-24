@@ -112,6 +112,7 @@
   .bgrun { display:flex; flex-direction:column; align-items:center; gap:6px; margin-bottom:8px; } .bgrun[hidden] { display:none; }
   .bgp { display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border:1px solid var(--line-2); border-radius:999px; background:var(--raise); color:var(--text); font-size:12.5px; } button.bgp { cursor:pointer; } button.bgp:hover { background:var(--soft); } .bgp svg { flex:none; width:14px; height:14px; } .bgp .wi { color:var(--amber); } .bgp .chv { color:var(--muted); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transform:rotate(-90deg); } .bgp[aria-expanded="true"] .chv { transform:rotate(90deg); }
   .bgl { width:100%; max-height:30vh; overflow-y:auto; padding:4px 0; border:1px solid var(--line-2); border-radius:10px; background:var(--raise); } .bgt { display:flex; align-items:center; gap:12px; min-width:0; padding:5px 12px; } .bgt code { min-width:0; padding:0; border:0; background:none; color:var(--tx-2); font:12px/1.6 var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .bgt small { flex:none; margin-left:auto; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+  .bgt button { flex:none; width:26px; height:26px; margin:-2px -6px -2px 0; border-radius:7px; display:grid; place-items:center; color:var(--text); } .bgt button:hover { background:var(--hover); } .bgt button:disabled { opacity:.35; } .bgt button svg { width:14px; height:14px; fill:currentColor; } @media (pointer:coarse) { .bgt button { width:40px; height:40px; } }
   .spin { flex:none; width:10px; height:10px; border:2px solid var(--line-2); border-top-color:var(--accent); border-radius:50%; animation:bgspin 1s linear infinite; } @keyframes bgspin { to { transform:rotate(360deg); } } @media (prefers-reduced-motion:reduce) { .spin { animation:none; } }
   .did { margin:0 0 6px; } .did > .steps { margin:4px 0 10px; padding-left:12px; border-left:2px solid var(--line-2); }
   .left { margin:6px 20px 0 64px; }
@@ -436,6 +437,7 @@
   .ctx button { display:block; width:100%; text-align:left; padding:7px 10px; border-radius:6px; font-size:14px; }
   .ctx button:hover { background:var(--hover); }
   .ctx .danger { color:var(--red); }
+  .ctx .no { color:var(--muted); cursor:default; } .ctx .no:hover { background:none; } .ctx .no small { display:block; margin-top:2px; font-size:12px; line-height:1.45; }
   .ctx .ex { max-width:290px; border-bottom:1px solid var(--line-2); border-radius:6px 6px 0 0; } .ctx .ex small { display:block; margin-top:2px; color:var(--muted); font-size:12px; line-height:1.45; word-break:keep-all; }
   .ctx .tags { display:flex; gap:2px; padding:4px 4px 6px; } .ctx .tags .tg { width:26px; height:26px; padding:0; margin:0; border-radius:50%; display:grid; place-items:center; background:transparent; }
   .ctx .tags .tg::before { content:''; width:13px; height:13px; border-radius:50%; background:var(--tg); } .ctx .tags .tg:hover { background:var(--hover); } .ctx .tags .tg[aria-pressed=true]::before { box-shadow:0 0 0 2px var(--raise), 0 0 0 3.5px var(--tg); }
@@ -876,7 +878,21 @@
   @media (hover:none) { .macts { opacity:.65; height:30px; } .macts small { display:none; } .macts button { padding:7px; } }
   /* 대화 헤더 토큰 요약 & 맨 아래로 내리기 버튼 */
   .tok-pill { flex:none; padding:2px 8px; border-radius:999px; font:500 11.5px/1.5 var(--sans); color:var(--muted); background:var(--soft); white-space:nowrap; font-variant-numeric:tabular-nums; }
-  .tok-pill:hover { color:var(--text); background:var(--hover); }
+  .tok-pill { display:inline-flex; align-items:center; } .tok-pill[hidden] { display:none; } .tok-pill button { font:inherit; color:inherit; }
+  .tok-pill #tokOpen:hover, .tok-pill #tokEye:hover { color:var(--text); }
+  #tokNow { color:var(--tx-2); font-weight:600; } #tokNow:not(:empty) + #tokSum:not([hidden])::before { content:' · '; white-space:pre; }
+  #tokEye { display:grid; place-items:center; width:22px; height:18px; margin:0 -5px 0 2px; } #tokEye[hidden] { display:none; }
+  #tokEye svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; } #tokEye[aria-pressed="true"] .off { display:none; }
+  /* /clear로 비운 자리 */
+  .cleared { display:flex; flex-direction:column; align-items:center; gap:6px; margin:28px 16px 20px; text-align:center; font:400 13px/1.5 var(--sans); color:var(--tx-2); } .cleared b { font-weight:600; font-size:14px; color:var(--text); } .cleared .btn { margin-top:6px; }
+  /* / 명령 목록: 입력칸 바로 위 */
+  .composer { position:relative; }
+  .slash { position:absolute; left:-1px; right:-1px; bottom:calc(100% + 8px); z-index:20; max-height:min(340px, 45vh); overflow:auto; overscroll-behavior:contain; padding:6px; background:var(--raise); border-radius:12px; box-shadow:0 12px 32px var(--shadow), 0 0 0 1px var(--line-2); } .slash[hidden] { display:none; }
+  .slash .sl-h { padding:6px 10px 4px; font:600 12px/1.4 var(--sans); color:var(--tx-2); }
+  .slash .sl { padding:7px 10px; border-radius:8px; cursor:pointer; } .slash .sl[aria-selected="true"] { background:var(--soft); box-shadow:inset 0 0 0 1px var(--line-2); }
+  .slash .sl code { padding:0; border:0; background:none; font:500 13px/1.5 var(--mono); color:var(--text); } .slash .sl .hint { margin-left:8px; font:400 12.5px/1.5 var(--mono); color:var(--muted); }
+  .slash .sl small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 12.5px/1.5 var(--sans); color:var(--tx-2); }
+  .slash .sl-n { padding:8px 10px; font:400 12.5px/1.5 var(--sans); color:var(--muted); }
   #chat, #agentView { position:relative; }
   /* 맨 아래로: 대화 칸 가운데, 입력칸·대기 중 상자 바로 위. 아래 칸이 커지면 같이 올라가서 그 안의 버튼을 덮지 않는다 */
   .endbar { position:relative; height:0; z-index:4; }
@@ -981,6 +997,7 @@
     #agentBody { padding:14px 16px 20px; }
     #people.open { width:100%; }
     #roomActs .aerr { display:none; }
+    #chat > header:has(#roomTok:not([hidden])) { flex-wrap:wrap; height:auto; min-height:56px; padding-block:6px; row-gap:0; } #chat > header .ah { flex:1 1 90px; } #roomTok { order:9; margin-left:34px; padding:0; background:none; }
     :is(#chat, #agentView) .ah { display:flex; flex-wrap:wrap; align-items:center; column-gap:6px; } .hl { display:contents; } .hl .sl { display:none; }
     .hl .ht { flex:1 1 calc(100% - 40px); } .hl input.ht { flex-basis:100%; height:27px; font-size:16px; } .hl .pen { width:34px; height:28px; margin:-4px 0; }
     .hl .pjn { order:2; max-width:45%; font-size:12px; color:var(--muted); } #agentView .ah small { order:3; flex:1; min-width:0; }

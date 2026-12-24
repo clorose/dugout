@@ -32,12 +32,13 @@ import { changes, commitsOf, gitDirOf } from './lib/worktree.mjs';
 import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
 import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule, planRoles, STYLES, styleText } from './lib/roles.mjs';
 import { isStyle, pickedFiles, roomCommand, parseCommand, cmd } from './lib/engine.mjs';
-import { proposalLabel } from './lib/room.mjs';
+import { proposalLabel, sinceClear } from './lib/room.mjs';
 import {
   ROOT, newRoomId, isRoom, markOwn, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
   applyControl, drainInbox, nextInbox, listInbox, takeInbox, backInbox, whenOf, hasInbox, isHeld, postToInbox, acquireLock, releaseLock, cliOf, makeMember, relabel, takeTask, docTarget,
 } from './lib/room.mjs';
 import { nextOut } from './lib/queue-order.mjs';
+import { isClear } from './lib/commands.mjs';
 import { tt } from './lib/i18n.mjs';
 import { prompt } from './lib/prompts.mjs';
 import { permOf } from './lib/perm.mjs';
@@ -311,13 +312,14 @@ ${state.lang === 'compact' ? '영어 압축 메모로, 200단어 이내로' : `$
 // 긴 대화를 새 세션에 넘길 때. 다 넣으면 AI가 한 번에 읽을 수 있는 양을 넘을 수 있어서 최근 것부터 담는다
 const SOLO_MAX = 200_000, FRESH_MAX = 60_000; // 길어져서 새로 넘긴 대화(lib/adopt.mjs fresh)는 가볍게 시작하도록 적게 담고, 나머지는 찾아 읽을 곳을 알려 준다
 function recent(list) {
-  const max = state.from?.fresh ? FRESH_MAX : SOLO_MAX, at = state.from?.fresh && state.from.file ? ` 앞의 일을 확인해야 하면 ${state.from.file} 에서 필요한 곳만 찾아 읽으세요.` : '';
+  const fresh = state.from?.fresh && !history.some(e => e.event === 'cleared'), max = fresh ? FRESH_MAX : SOLO_MAX, at = fresh && state.from.file ? ` 앞의 일을 확인해야 하면 ${state.from.file} 에서 필요한 곳만 찾아 읽으세요.` : '';
   let n = 0, i = list.length; while (i > 0 && (i === list.length || n + list[i - 1].length <= max)) n += list[--i].length;
   return [...(i ? [`[알림] 대화가 길어 앞의 말 ${i}개는 뺐습니다.${at}`] : []), ...list.slice(i)].join('\n\n');
 }
-const talk = () => history.filter(e => e.event !== 'did'); // did = 자기가 한 일이라 다시 알릴 것이 없다
+const talk = () => sinceClear(history).filter(e => e.event !== 'did'); // did = 자기가 한 일이라 다시 알릴 것이 없다
 // /compact 같은 명령은 앞에 아무것도 붙이지 않아야 CLI가 명령으로 읽는다. /Users/… 같은 경로는 명령이 아니다. 대기열이 명령을 하나씩 따로 보낸다 (nextOut)
 const slashOf = me => { const e = history.at(-1); return solo && me.adapter.slash && !me.fork && e?.kind === 'user' && /^\/[a-z][\w:-]*(\s|$)/i.test(e.text) ? e.text : null; };
+const talkAll = () => sinceClear(history);
 async function buildPrompt(me, others) {
   if (solo) {
     const history = talk();
@@ -328,15 +330,17 @@ async function buildPrompt(me, others) {
     // 토론 세션을 이어받아 처음 말하는 경우: 토론 규칙 대신 1:1 작업 규칙을 알린다
     if (me.sessionId && me.fork)
       return `[진행 요청] 토론은 끝났습니다. 지금부터는 토론이 아니라 1:1 작업입니다. 찬반이나 JSON 블록은 붙이지 마세요.\n\n${soloBriefing(me)}\n\n${history.map(fmtEntry).join('\n\n')}`;
-    if (me.sessionId && slashOf(me)) return slashOf(me);
+    if (slashOf(me) && (me.sessionId || !history.some(e => e.kind === 'ai'))) { if (!me.sessionId) me.unbriefed = true; return slashOf(me); }
+    const brief = me.unbriefed ? `${soloBriefing(me)}\n\n` : ''; delete me.unbriefed; // 새 대화를 명령으로 시작했으면 규칙은 그다음 말에 알린다
     if (me.sessionId) {
       // 지난 답을 하는 도중에 바뀐 권한은 그 답보다 앞에 적혀 있어서 따로 알린다
-      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return history.map(fmtEntry).join('\n\n') + tellVisuals(me); // 첫 답을 하다가 끊겼다
+      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + history.map(fmtEntry).join('\n\n') + tellVisuals(me); // 첫 답을 하다가 끊겼다
       const from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
-      return [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n') + tellVisuals(me);
+      return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n') + tellVisuals(me);
     }
     return `${soloBriefing(me)}\n\n지금까지의 대화:\n\n${recent(history.map(fmtEntry))}`;
   }
+  const history = talkAll();
   let prompt;
   if (!me.sessionId) {
     const joinedLate = history.some(e => e.kind === 'ai');
@@ -418,7 +422,7 @@ async function feed() {
   const s = live?.s, a = state.asking?.[0]; if (feeding || !s || (!a && !(s.push && s.sessionId))) return;
   const l = isHeld(dir) ? [] : listInbox(dir); if (!l.length) return;
   if (a) return byWords(a, l);
-  const now = l.find(x => x.now), out = now ? [now] : nextOut(l);
+  const now = l.find(x => x.now), out = now ? [now] : nextOut(l); if (isClear(out[0].text)) return; // 하던 일을 마친 뒤에 비운다
   if (!now && (held || out.some(x => x.end) || whenOf() !== 'gap' || out[0].text.startsWith('/') || stepAt <= Math.min(...out.map(x => x.at)))) return;
   feeding = true;
   const got = out.filter(x => { try { takeInbox(dir, x.id); return true; } catch { return false; } });
@@ -496,6 +500,11 @@ function asked(me, q) {
   save();
 }
 function noAsk(id) { if (state.asking?.some(x => x.id === id)) { state.asking = state.asking.filter(x => x.id !== id); save(); } }
+// 뒤에서 도는 것 하나를 끈다. 꺼지면 AI가 새 목록을 알려 준다(onTasks). 그사이 스스로 끝났으면 할 일이 없다
+async function stopTask(ev) {
+  const t = state.tasks?.find(t => t.id === ev.task); if (!t || !live?.s.stopTask) return;
+  try { await live.s.stopTask(t.id); } catch (e) { if (state.tasks?.some(x => x.id === t.id)) add({ kind: 'system', event: 'task-failed', text: tt('sys.stopTaskFailed', { what: t.what, msg: e.message }) }); }
+}
 function answered(ev) {
   const a = state.asking?.find(x => x.id === ev.ask); if (!a) return;
   const me = ev.member, picks = a.kind === 'choice' && ev.allow ? a.qs.map(q => [q, String(ev.answers?.[q] ?? '').trim()]) : null;
@@ -524,7 +533,7 @@ async function speak(me, others, again = null) {
       if (s) {
         // 답하는 동안에도 모델·권한 바꾸기와 허락 요청의 답을 받는다
         startProgress(me);
-        const tick = setInterval(() => { control(null, ['model', 'perm', 'answer']); syncLive(); feed(); }, 500);
+        const tick = setInterval(() => { control(null, ['model', 'perm', 'answer', 'stoptask']); syncLive(); feed(); }, 500);
         try { const res = await s.turn(prompt, LIMIT); if (aborted) throw new Error(tt('end.aborted')); delete me.fork; return res; } // 중단하라는 신호를 받고 빈 답으로 차례를 끝내는 CLI가 있다 (Antigravity)
         finally { clearInterval(tick); await settleSent(); lastActive = Date.now(); }
       }
@@ -636,6 +645,7 @@ function control(onLeave, only) {
   const before = history.length;
   for (const ev of applyControl(dir, state, history, { echo, only })) {
     if (ev.op === 'answer') { answered(ev); continue; }
+    if (ev.op === 'stoptask') { stopTask(ev); continue; }
     if (ev.op !== 'leave') ev.member.adapter = getAdapter(ev.member.cli);
     if (ev.op === 'swap') continue; // 1:1 작업에는 찬반이 없다
     else { delete state.votes[ev.member.id]; onLeave?.(ev.index); }
@@ -647,12 +657,24 @@ function control(onLeave, only) {
 // 1:1 작업: 쌓인 사용자 메시지에 한 번 답한다. 그사이 온 메시지는 다음 차례에 받는다
 async function soloTurn() {
   const me = members[0];
-  state.turn++; const t0 = Date.now(), cmd = me.sessionId ? slashOf(me) : null;
+  state.turn++; const t0 = Date.now(), cmd = slashOf(me);
   const res = await speak(me, []);
   me.sessionId = res.sessionId;
   add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text: res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')), took: Math.round((Date.now() - t0) / 1000), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
   state.speaking = null; save();
   if (state.worktree) reportChanges();
+}
+// /clear: AI가 앞 대화를 잊고 새 대화로 시작한다. 모든 AI가 이 길로 온다. 기록은 지우지 않고, 여기부터 새 대화라는 표시(cleared)를 남긴다 (lib/room.mjs의 sinceClear)
+//   켜 둔 AI가 스스로 비울 수 있으면(s.clear) 켜 둔 채 비운다: 뒤에서 도는 명령이 꺼지지 않는다. 아니면 끄고, 다음 말에 새로 켠다
+//   새 대화로 바뀐 것을 확인한 뒤에만 표시를 남긴다. 세션을 이어 가지 않으므로 다음 말에는 작업 규칙부터 다시 알린다
+async function clearTalk() {
+  const me = members[0]; state.speaking = me.id; save();
+  try {
+    if (live?.s.alive && live.member === me && live.s.clear) await live.s.clear(); else await closeLive();
+    me.sessionId = null; delete me.fork; delete me.unbriefed;
+    add({ kind: 'system', event: 'cleared', text: tt('sys.cleared') });
+  } catch (e) { add({ kind: 'system', event: 'clear-failed', text: tt('sys.clearFailed', { msg: e.message.slice(0, 200) }) }); }
+  state.speaking = null; lastActive = Date.now(); save();
 }
 // 작업 모드: 차례가 끝날 때마다 지금까지 바뀐 파일을 알린다 (Discord에서는 주인을 멘션한다)
 function reportChanges() {
@@ -767,6 +789,7 @@ try {
       break;
     }
     lastActive = Date.now();
+    if (solo && isClear(msgs[0])) { await clearTalk(); continue; } // /명령은 대기열이 하나씩 준다 (nextOut)
     for (const t of msgs) add({ kind: 'user', text: t });
     if (solo) {
       state.status = 'running'; save();

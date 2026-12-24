@@ -7,15 +7,18 @@ module.exports = function live(args, turn, note = () => {}) {
   const out = o => process.stdout.write(JSON.stringify(o) + '\n'), waits = {}, tag = `${process.pid}-`; let n = 0, turns = Promise.resolve();
   const asking = make => new Promise(r => { const id = tag + ++n; waits[id] = r; out(make(id)); });
   const queue = f => { turns = turns.then(f).catch(e => { console.error(String(e?.message ?? e)); process.exit(1); }); };
+  let sid = 'fake-claude-session';
   const claude = e => {
     if (e.type === 'user') return queue(async () => {
-      out({ ...e, isReplay: true });
+      if (e.message.content[0].text === '/clear') sid = 'fake-claude-session-2'; // 2026-12-24에 실제 claude로 확인: 켜 둔 채 새 세션이 된다
+      out({ type: 'system', subtype: 'init', session_id: sid }); out({ ...e, isReplay: true });
+      if (sid.endsWith('-2') && e.message.content[0].text === '/clear') return out({ type: 'result', subtype: 'success', result: '', session_id: sid });
       const ask = async (tool_name, input) => { const r = await asking(request_id => ({ type: 'control_request', request_id, request: { subtype: 'can_use_tool', tool_name, input } })); note({ answered: r }); return r.behavior === 'allow'; };
       const result = await turn({ prompt: e.message.content[0].text, ask });
-      out({ type: 'result', subtype: 'success', result, session_id: 'fake-claude-session', usage: { input_tokens: 1200, output_tokens: 80 } });
+      out({ type: 'result', subtype: 'success', result, session_id: sid, usage: { input_tokens: 1200, output_tokens: 80 } });
     });
     if (e.type === 'control_response') { waits[e.response.request_id]?.(e.response.response); delete waits[e.response.request_id]; return; }
-    note(e.request); out({ type: 'control_response', response: { subtype: 'success', request_id: e.request_id } });
+    note(e.request); out({ type: 'control_response', response: { subtype: 'success', request_id: e.request_id, ...(e.request.subtype === 'initialize' && { response: { commands: [{ name: 'my-skill', description: '지어낸 스킬' }, { name: 'compact', description: 'Free up context', argumentHint: '<optional>' }, { name: 'context', description: 'Show context' }, { name: 'model', description: 'x' }] } }) } });
   };
   const thread = 'fake-codex-thread', total = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }; let turnNo = 0, steered = null;
   const codex = e => {

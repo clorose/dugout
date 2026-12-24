@@ -11,10 +11,11 @@ import { spawn, execFile } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, renameSync, rmSync, existsSync, watchFile, unwatchFile } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { commandsOf } from '../lib/commands.mjs';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, applyControlIfIdle, markSeen, seenAt, INDEX,
-  postToInbox, listInbox, takeInbox, slotInbox, moveInbox, groupInbox, nowInbox, isHeld, stopRoom, postControl, answerAsk, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
+  postToInbox, listInbox, takeInbox, slotInbox, moveInbox, groupInbox, nowInbox, isHeld, stopRoom, postControl, answerAsk, stopTask, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
@@ -46,7 +47,7 @@ import { watchPeer } from '../lib/peer-server.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
 import { setTag, setTagName, setTimes, timesOf, loadTags, setOrder } from '../lib/tags.mjs';
-import { setTitle, loadTitles } from '../lib/titles.mjs';
+import { setTitle, linkTitle, loadTitles } from '../lib/titles.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
 import { shownPath, shownHeaders, framed, withLocalImages } from '../lib/visuals.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
@@ -343,7 +344,7 @@ async function handle(req, res) {
     const act = sm[2];
     try {
       // 읽어 가는 것만으로는 본 것이 아니다. 사용자가 그 화면을 보고 있을 때 화면이 seen으로 알린다
-      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); if (d?.usage && d.agent === 'claude' && d.source !== 'peer') d.usage = { ...d.usage, cap: claudeCap() }; return d ? json(res, 200, { ...d, ...queueView(id, d) }) : json(res, 404, { error: tt('err.noSession') }); }
+      if (req.method === 'GET' && !act) { const d = await sessionDetail(id); linkTitle(id, sessionFile(id)); if (d?.usage && d.agent === 'claude' && d.source !== 'peer') d.usage = { ...d.usage, cap: claudeCap() }; return d ? json(res, 200, { ...d, ...queueView(id, d) }) : json(res, 404, { error: tt('err.noSession') }); }
       if (req.method === 'GET' && act === 'context') { if (!sessionFile(id)) await sessionDetail(id); return json(res, 200, await contextOf(id.startsWith('r:') ? null : sessionFile(id), url)); } // 다른 컴퓨터의 대화(r:)는 여기서 이어 켤 수 없다
       if (req.method === 'GET' && act === 'history') { const h = await sessionHistory(id, url.searchParams.get('key'), Math.max(0, Number(url.searchParams.get('before')) || 0)); return h ? json(res, 200, h) : json(res, 404, { error: tt('err.noHistory') }); }
       if (req.method === 'POST' && act === 'seen') { const b = await readBody(req); if (b.unread) markSessionUnseen(id, Number(b.at)); else markSessionSeen(id); return json(res, 200, { ok: true }); }
@@ -352,7 +353,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'watch') { const b = await readBody(req); if (b.op === 'remove') removeWatch(id, b.watch); else addWatch(id, b.subject, { title: b.title, once: b.once !== false }); return json(res, 200, queueView(id)); }
       if (req.method === 'POST' && act === 'queue') { const b = await readBody(req); let r = {}; if (b.op === 'now') await sayNow(id, b.item); else if (b.op === 'move') move(id, b.item, b.before); else if (b.op === 'group') setGroup(id, b.item, b.g); else if (b.op === 'when') setWhen(b.when); else if (b.op === 'take') r = { slot: slot(id, b.item), text: take(id, b.item) }; return json(res, 200, { ...r, ...queueView(id) }); }
       if (req.method === 'POST' && act === 'options') { const { model, effort } = await readBody(req); return json(res, 200, await setSessionOptions(id, { model, effort })); }
-      if (req.method === 'POST' && act === 'title') { const b = await readBody(req), s = (await collectSessions()).find(x => x.id === id); if (!s) return json(res, 404, { error: tt('err.noSession') }); return json(res, 200, { title: setTitle(id, b.title, s) }); }
+      if (req.method === 'POST' && act === 'title') { const b = await readBody(req), s = (await collectSessions()).find(x => x.id === id); if (!s) return json(res, 404, { error: tt('err.noSession') }); if (!sessionFile(id)) await sessionDetail(id).catch(() => null); return json(res, 200, { title: setTitle(id, b.title, s, sessionFile(id)) }); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
       if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopHeld(id));
       if (req.method === 'POST' && act === 'close') return json(res, 200, await closeSession(id));
@@ -500,7 +501,7 @@ async function handle(req, res) {
     res.writeHead(200, shownHeaders(name)); return res.end(html ? framed(readFileSync(f, 'utf8'), readFileSync(join(here, 'app.css'), 'utf8')) : readFileSync(f));
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|watch|before)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|commands|watch|before)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
@@ -534,6 +535,8 @@ async function handle(req, res) {
     }
 
     if (req.method === 'GET' && action === 'context') { const st = loadState(dir), m = st?.mode === 'solo' ? st.members?.[0] : null; return json(res, 200, await contextOf(m && fileOf(cliOf(m), m.sessionId, st.cwd), url)); }
+    // 입력칸에 /를 치면 뜨는 목록. 토론에는 없다
+    if (req.method === 'GET' && action === 'commands') { const st = loadState(dir), m = st?.mode === 'solo' ? st.members?.[0] : null; return json(res, 200, m && adapters[cliOf(m)] ? await commandsOf(adapters[cliOf(m)], st.cwd) : []); }
     if (req.method === 'POST' && action === 'title') { try { return json(res, 200, { title: setTitle(id, (await readBody(req)).title) }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && action === 'message') {
       const b = await readBody(req);
@@ -585,6 +588,10 @@ async function handle(req, res) {
     if (req.method === 'POST' && action === 'answer') {
       const b = await readBody(req);
       try { answerAsk(dir, b.ask, b.allow, b.answers); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); }
+    }
+    if (req.method === 'POST' && action === 'stop-task') {
+      const b = await readBody(req);
+      try { stopTask(dir, b.task); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); }
     }
     if (req.method === 'POST' && action === 'role') {
       const b = await readBody(req), st = loadState(dir);

@@ -37,8 +37,26 @@ function checkUi(v) {
   if (!typing) return reload();
   if (!$('#uiNew')) { document.body.insertAdjacentHTML('beforeend', `<div id="uiNew" role="status">${esc(tr('common.uiUpdated'))}<button type="button" class="btn sm">${esc(tr('common.reload'))}</button></div>`); $('#uiNew button').onclick = reload; }
 }
+// 숨기거나 지운 줄은 서버 답이나 5초 갱신을 기다리지 않고 바로 뺀다. id → 서버가 처리를 마친 때(처리 중이면 Infinity). 그 전에 부른 목록에는 아직 들어 있어서 거른다
+const GONE = new Map();
+function dropGone(d, asked = 0) {
+  if (!GONE.size) return d;
+  const left = l => l.filter(x => !(asked <= GONE.get(x?.id)));
+  for (const k in d) if (Array.isArray(d[k])) d[k] = left(d[k]);
+  if (d.hq) d.hq = d.hq.map(r => ({ ...r, talks: left(r.talks) }));
+  return d;
+}
+async function takeOut(id, path, body) {
+  GONE.set(id, Infinity); dropGone(DASHDATA); DEBATES.rooms = DEBATES.rooms.filter(x => x.id !== id);
+  if (id === (current ?? currentAgent)) { showDash(); screen('list'); } else renderDash();
+  const r = await api(path, body ? { json: body } : { method: 'POST' }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+  if (r.error) GONE.delete(id); else GONE.set(id, Date.now());
+  if (IDLE.has(PROJECT)) IDLE.get(PROJECT).at = 0; // 그 채팅의 워크트리가 '숨겨진 워크트리'에 바로 나오게
+  refresh(); if (r.error) popup(r.error);
+  return !r.error;
+}
 async function refresh() {
-  const first = !DASHDATA; DASHDATA = await (await api('/api/dashboard')).json(); trackBusy(DASHDATA, first);
+  const first = !DASHDATA, asked = Date.now(); DASHDATA = dropGone(await (await api('/api/dashboard')).json(), asked); trackBusy(DASHDATA, first);
   checkUi(DASHDATA.ui);
   syncAppVersion(DASHDATA.appVersion);
   renderDash();

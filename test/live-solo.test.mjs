@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { spawn } from 'node:child_process';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-live-'))), bin = join(tmp, 'bin'), root = join(tmp, 'rooms');
@@ -19,13 +19,15 @@ writeFileSync(join(bin, 'claude'), `#!/usr/bin/env node
 const fs = require('fs'), args = process.argv.slice(2), out = o => console.log(JSON.stringify(o)), wait = {}; let n = 0, stop = null;
 const log = o => fs.appendFileSync(process.env.LOG, JSON.stringify({ pid: process.pid, ...o }) + '\\n'); log({ start: args });
 const ask = request => new Promise(r => { const id = 'c' + (++n); wait[id] = r; out({ type: 'control_request', request_id: id, request }); });
-const say = (result, more = {}) => out({ type: 'result', subtype: 'success', result, session_id: 'S1', usage: { input_tokens: 10, cache_read_input_tokens: 5, output_tokens: 3 }, ...more });
+const say = (result, more = {}) => out({ type: 'result', subtype: 'success', result, session_id: sid, usage: { input_tokens: 10, cache_read_input_tokens: 5, output_tokens: 3 }, ...more });
 if (process.env.OLD && args.includes('--thinking-display')) { console.error("error: unknown option '--thinking-display'"); process.exit(1); }
 if (args.includes('GONE')) { console.error('No conversation found'); say(undefined, { subtype: 'error_during_execution', is_error: true, errors: ['No conversation found'] }); process.exit(1); }
+let sid = 'S1'; // /clear를 받으면 새 세션이 된다 (2026-12-24에 실제 claude로 확인)
 let busy = null; // #일 중이면 새 말은 도구를 마칠 때 읽는다 (2026-12-23에 실제 claude로 확인)
 async function turn(e) {
   const p = e.message.content[0].text; log({ say: p });
   if (busy) return busy.push(e);
+  if (p === '/clear') { if (!process.env.STUCK) sid = 'S2'; out({ type: 'system', subtype: 'init', session_id: sid }); out({ ...e, isReplay: true }); return say(''); }
   if (p.includes('#먼저')) say('혼잣말');
   out({ type: 'system', subtype: 'init', session_id: 'S1' }); out({ ...e, isReplay: true });
   if (p.includes('#죽음')) process.exit(3);
@@ -69,6 +71,7 @@ async function turn(e) {
       const got = busy; busy = null; for (const m of got) out({ ...m, isReplay: true }); say('끝났습니다' + got.map(m => ' ' + m.message.content[0].text).join(''));
     }, 2500); return;
   }
+  if (p.includes('#서버')) { out({ type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 'b7', task_type: 'local_bash', description: '개발 서버', start_time: 5 }] }); return say('켰습니다'); }
   if (p.includes('#얌전')) { process.on('SIGTERM', () => { say(''); setTimeout(() => process.exit(0), 100); }); return; }
   if (p.includes('#멈춤')) { await new Promise(r => { stop = r; }); return say(undefined, { subtype: 'error_during_execution', is_error: true }); }
   const tool = (p.match(/도구:(\\w+)/) || [])[1]; let how = '';
@@ -89,11 +92,12 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => {
   log({ control: e.request }); const bad = e.request.model === 'nope';
   out({ type: 'control_response', response: { subtype: bad ? 'error' : 'success', request_id: e.request_id, error: bad ? '모르는 모델' : undefined } });
   if (e.request.subtype === 'interrupt' && stop) stop();
+  if (e.request.subtype === 'stop_task') out({ type: 'system', subtype: 'background_tasks_changed', tasks: [] });
 }).on('close', () => process.exit(0));
 `, { mode: 0o755 });
 
 const { openClaude } = await import('../lib/claude-live.mjs');
-const { createRoom, loadState, loadHistory, postToInbox, listInbox, groupInbox, nowInbox, postControl, answerAsk, isBusy, releaseIdle, lockHolder } = await import('../lib/room.mjs');
+const { createRoom, loadState, loadHistory, postToInbox, listInbox, groupInbox, nowInbox, postControl, answerAsk, stopTask, isBusy, releaseIdle, lockHolder } = await import('../lib/room.mjs');
 const { roomCommand } = await import('../lib/engine.mjs');
 const { setWhen } = await import('../lib/queue.mjs');
 const { stepLog, bareCommand } = await import('../lib/steps.mjs');
@@ -308,6 +312,34 @@ test('1:1 작업: /명령은 앞에 아무것도 붙이지 않고 하나씩 보�
   assert.equal(said()[1], '/compact 짧게'); assert.equal(said()[2], '[사용자]\n둘'); assert.equal(said()[3], '[사용자]\n/Users/가/나 봐줘');
 });
 
+// [ST] /clear: 켜 둔 채 비운다 / 꺼져 있을 때 비운다 / 세션이 안 바뀌면 실패로 알리고 이어 간다. 비운 뒤 첫 말에는 앞 대화가 없고 규칙이 다시 간다
+test('1:1 작업: /clear 뒤의 말에는 앞 대화가 없다. 켜 둔 AI는 끄지 않고, 목록에는 새 대화로 남는다', async () => {
+  const { dir, start, ais, idleNow, mine } = room(), said = () => mine().filter(c => c.say).map(c => c.say), cleared = () => loadHistory(dir).filter(e => e.event === 'cleared');
+  postToInbox(dir, '비밀은 파랑'); start(); await until(() => ais().length === 1 && idleNow(), '첫 답');
+  postToInbox(dir, '/clear'); await until(() => cleared().length === 1 && idleNow(), '비움');
+  assert.equal(said().at(-1), '/clear'); assert.equal(loadState(dir).members[0].sessionId, null); assert.deepEqual(ais(), ['답']);
+  const { roomInfo } = await import('../lib/dashboard.mjs'), r = roomInfo(basename(dir)); assert.deepEqual([r.status, r.unseen, r.title, r.reply.text], ['waiting', false, '시험', cleared()[0].text]);
+  postToInbox(dir, '새 말'); await until(() => ais().length === 2 && idleNow(), '새 답');
+  assert.match(said().at(-1), /새 말/); assert.doesNotMatch(said().at(-1), /파랑/); assert.match(said().at(-1), /지금까지의 대화/);
+  assert.equal(new Set(mine().map(c => c.pid)).size, 1); assert.equal(loadState(dir).members[0].sessionId, 'S2');
+});
+test('1:1 작업: AI가 꺼져 있을 때의 /clear도 비우고, 다음 말은 앞 세션을 잇지 않는다', async () => {
+  const { dir, start, ais, mine } = room({ idle: 0 }), run = () => new Promise(r => start().on('close', r));
+  postToInbox(dir, '비밀은 파랑'); await run(); postToInbox(dir, '/clear'); await run(); assert.equal(mine().filter(c => c.start).length, 1);
+  postToInbox(dir, '새 말'); await run(); const last = mine().filter(c => c.start).at(-1).start; assert.equal(ais().length, 2); assert.ok(!last.includes('--resume')); assert.doesNotMatch(mine().at(-1).say ?? mine().findLast(c => c.say).say, /파랑/);
+});
+test('1:1 작업: 세션이 바뀌지 않으면 비웠다고 하지 않고 실패로 알린다', async () => {
+  process.env.STUCK = '1'; const { dir, start, ais, idleNow } = room();
+  postToInbox(dir, '하나'); start(); delete process.env.STUCK; await until(() => ais().length === 1 && idleNow(), '첫 답');
+  postToInbox(dir, '/clear'); await until(() => loadHistory(dir).some(e => e.event === 'clear-failed') && idleNow(), '실패 알림');
+  assert.equal(loadHistory(dir).some(e => e.event === 'cleared'), false); assert.equal(loadState(dir).members[0].sessionId, 'S1');
+});
+test('1:1 작업: 일하는 중의 /clear는 끼워 넣지 않고 그 일을 마친 뒤에 한다', async () => {
+  const { dir, start, ais, idleNow } = room(); postToInbox(dir, '#일 #두번'); start(); await until(() => existsSync(join(dir, 'progress.json')), '일하는 중');
+  postToInbox(dir, '/clear'); nowInbox(dir, listInbox(dir)[0].id); await until(() => loadHistory(dir).some(e => e.event === 'cleared') && idleNow(), '비움');
+  assert.deepEqual(loadHistory(dir).map(e => e.event ?? e.kind).filter(k => ['user', 'ai', 'cleared'].includes(k)), ['user', 'ai', 'cleared']); assert.equal(ais().length, 1);
+});
+
 test('1:1 작업: Stop Hook이 답을 돌려보내도 앞의 답이 답으로 남고, Hook과 그다음 답이 차례로 나온다', async () => {
   const { dir, start, idleNow } = room(); postToInbox(dir, '#훅'); start();
   const seen = () => loadHistory(dir).filter(e => e.kind === 'ai' || e.event === 'hook');
@@ -316,10 +348,16 @@ test('1:1 작업: Stop Hook이 답을 돌려보내도 앞의 답이 답으로 �
   assert.ok(seen().every(e => !e.steps), '답이 "한 일"에 접히지 않는다'); assert.notEqual(seen()[0].turn, seen()[2].turn);
 });
 
+test('1:1 작업: 뒤에서 도는 명령 하나를 끈다. AI는 켜 둔 채고, 이미 끝난 것은 끌 수 없다고 알린다', async () => {
+  const { dir, start, idleNow, mine } = room(); postToInbox(dir, '#서버'); start(); await until(() => loadState(dir).tasks?.length === 1 && idleNow(), '뒤에서 도는 것');
+  assert.throws(() => stopTask(dir, '없는 것')); stopTask(dir, 'b7'); await until(() => !loadState(dir).tasks.length, '꺼짐');
+  assert.deepEqual(mine().filter(c => c.control?.subtype === 'stop_task').map(c => c.control.task_id), ['b7']); assert.throws(() => stopTask(dir, 'b7'), /이미 끝난/); assert.ok(lockHolder(dir)); assert.equal(loadHistory(dir).some(e => e.event === 'task-failed'), false);
+});
+
 test('1:1 작업: 뒤에서 도는 명령이 있으면 켜 두는 시간이 지나도 끄지 않고, 스스로 깨어 일하는 동안 일하는 중으로 보이며 말도 끼워 넣는다', async () => {
   const { dir, start, idleNow } = room({ idle: 1000 }); postToInbox(dir, '#뒤에서'); start();
   const said = () => loadHistory(dir).filter(e => e.kind === 'ai').map(e => [e.turn, e.text]);
-  await until(() => said().length === 1 && idleNow() && loadState(dir).tasks.length === 1, '뒤에서 도는 것'); assert.deepEqual(loadState(dir).tasks, [{ what: '빌드', at: 5 }]); assert.ok(!isBusy(dir));
+  await until(() => said().length === 1 && idleNow() && loadState(dir).tasks.length === 1, '뒤에서 도는 것'); assert.deepEqual(loadState(dir).tasks, [{ id: 'b1', what: '빌드', at: 5 }]); assert.ok(!isBusy(dir));
   await until(() => isBusy(dir) && existsSync(join(dir, 'progress.json')), '스스로 깸'); assert.equal(JSON.parse(readFileSync(join(dir, 'progress.json'), 'utf8')).turn, 2);
   await until(() => JSON.parse(readFileSync(join(dir, 'progress.json'), 'utf8')).steps.length, '한 일');
   postToInbox(dir, '하나 더'); nowInbox(dir, listInbox(dir)[0].id);

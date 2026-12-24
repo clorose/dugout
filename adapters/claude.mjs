@@ -4,6 +4,7 @@ import { readyUploads } from '../lib/uploads.mjs';
 import { tt } from '../lib/i18n.mjs';
 import { splitEffort } from '../lib/effort.mjs';
 import { openClaude } from '../lib/claude-live.mjs';
+import { claudeCommands } from '../lib/commands.mjs';
 
 // modelUsage는 세션 누적이라 이전 차례에 쓴 모델도 들어 있다. 이번 호출에서 쓴 모델에만 canonicalModel이 붙어 있어서
 // 그중 출력이 가장 많은 것(보조 모델 제외)을 이번 차례 모델로 본다.
@@ -41,6 +42,7 @@ export default {
   perms: ['read', 'plan', 'ask', 'edit', 'auto', 'full'], // 1:1 작업에서 고를 수 있는 권한 (lib/perm.mjs). 승인 요청은 켜 둘 때(live)만 된다
   // 1:1 작업에서 켜 둔 채 쓴다 (lib/claude-live.mjs). { cwd, sessionId, fork, model, perm, sandbox, onAsk }
   slash: true, // /compact 같은 명령을 글 그대로 보내면 실행한다
+  commands({ cwd }) { return claudeCommands(this.bin, cwd); }, // 입력칸의 / 목록 (lib/commands.mjs)
   push: true, // 일하는 중에 말을 넣을 수 있다 (지금 보내기, 작업 중간에)
   live(o) { return openClaude({ bin: this.bin, ...o }); },
   canEffort: true, // 노력 수준을 고를 수 있다 (models()의 efforts)

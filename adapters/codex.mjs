@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { EFFORTS, splitEffort } from '../lib/effort.mjs';
 import { tt } from '../lib/i18n.mjs';
 import { openCodex } from '../lib/codex-live.mjs';
+import { codexCommands } from '../lib/commands.mjs';
 
 const codexDir = () => process.env.DUGOUT_CODEX_DIR || join(homedir(), '.codex');
 
@@ -43,6 +44,8 @@ export default {
   // 1:1 작업에서 켜 둔 채 쓴다 (lib/codex-live.mjs)
   push: true, // 일하는 중에 말을 넣을 수 있다 (지금 보내기, 작업 중간에)
   live(o) { return openCodex({ bin: this.bin, defaults: model => ({ model: configModel(), effort: defaultEffort(model ?? configModel()) }), ...o }); },
+  slash: true, // /compact, /review와 스킬 이름을 신호로 바꿔 보낸다 (lib/codex-live.mjs)
+  commands({ cwd }) { return codexCommands(this.bin, cwd); }, // 입력칸의 / 목록 (lib/commands.mjs)
   canFork: true, // 켜 둘 때(live)만 가른다
   canEffort: true,
   // Codex가 받아 둔 모델 목록 중 화면에 보이는 것만

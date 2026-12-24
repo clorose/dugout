@@ -176,6 +176,8 @@ function renderRoom(view) {
     } else if (e.event === 'changes') { // Discord에서 부르는 알림. 웹에서는 답이 온 것과 목록의 머지 표시로 안다
     } else if (e.event === 'did') { // 일하는 중에 새 말을 읽기 전까지 한 일과 말
       html.push(msg({ id:e.id, label:e.label, ts:e.ts, before:stepsFold(e), cont }));
+    } else if (e.event === 'cleared') {
+      html.push(clearedHtml(e, PAST.has(current)));
     } else if (e.event === 'hook') {
       html.push(hookHtml(e.why, `h${e.ts}`, openPatch.has(`h${e.ts}`)));
     } else {
@@ -218,15 +220,36 @@ function applyTitle({ state, history, kind, named }) {
 const drawRoomQueue = v => drawQueue($('#roomQ'), v.running || v.held ? v.queue : [], [], v.when, v.running ? (v.state.sent ?? []).map(x => x.text) : [], v.push, v.held);
 // Claude·Codex는 대화 기록에서 읽은 값만 쓴다. 답에 붙은 usage는 그 차례에 부른 것을 다 더한 값이라 훨씬 크다
 function roomRing({ state, history, ring }) {
-  const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), last = ring || ['claude', 'codex'].includes(cli) ? null : history.findLast(e => e.usage?.input)?.usage, u = ring ?? last;
+  const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), last = ring || ['claude', 'codex'].includes(cli) ? null : history.slice(cutOf(history) + 1).findLast(e => e.usage?.input)?.usage, u = ring ?? last;
+  const fresh = !history.slice(cutOf(history) + 1).some(e => e.kind === 'ai'); // 답을 받았는데 기록을 못 찾으면 0이 아니라 모르는 것이다
+  $('#tokNow').textContent = m ? tr('tok.now', { n: u?.input ? tok(u.input) : fresh ? '0' : '—' }) : ''; $('#tokNow').title = tr('tok.nowTitle');
   renderCtxRing($('#roomCtx'), u?.input || 0, u?.model, u?.window, u?.cap, cli);
 }
+// 위쪽의 토큰: 현재(지금 대화에 든 양, /clear를 하면 0부터) · 누적(이 채널에서 쓴 것을 모두 더한 양, 옆 단추로 끈다). 토론은 AI가 여럿이라 누적만 있다
+const tokSumOn = () => { try { return localStorage.getItem('dugout:toksum') !== '0'; } catch { return true; } };
+function drawTok(view) {
+  if (!view) return;
+  const u = sumUsage(view.history), solo = view.state.mode === 'solo', on = !solo || tokSumOn(), word = tr(on ? 'tok.sumHide' : 'tok.sumShow');
+  $('#roomTok').hidden = !(u.input || u.output);
+  $('#tokSum').hidden = !on; $('#tokSum').textContent = tr('tok.sum', { n: tok(u.input + u.output) }); $('#tokSum').title = `${tr('tok.sumTitle')} · ${tr('tok.roomTitleUsage', { usage: usageText(u) })}`;
+  const eye = $('#tokEye'); eye.hidden = !solo; eye.setAttribute('aria-pressed', String(on)); eye.title = word; eye.setAttribute('aria-label', word);
+}
+// /clear로 비운 자리 (기록의 cleared). 화면은 그 뒤만 보여 주고, 앞 대화는 단추를 눌러 펼친다
+const cutOf = h => h.findLastIndex(e => e.event === 'cleared'), PAST = new Set(); // PAST = 앞 대화를 펼친 채널
+const isCut = v => cutOf(v.history) >= 0 && !PAST.has(current);
+const clearedHtml = (e, open) => `<div class="cleared"><b>${esc(e.text)}</b><span>${esc(tr('room.clearedNote'))}</span><button type="button" class="btn ghost sm" data-past aria-expanded="${open}">${esc(tr(open ? 'room.pastHide' : 'room.pastShow'))}</button></div>`;
+$('#log').addEventListener('click', e => {
+  if (!e.target.closest('[data-past]')) return;
+  const log = $('#log'), open = !PAST.has(current); PAST[open ? 'add' : 'delete'](current); drawLog(lastView);
+  if (open) { autoscroll = false; const c = [...log.querySelectorAll('.cleared')].at(-1); log.scrollTop += c.getBoundingClientRect().top - log.getBoundingClientRect().top - log.clientHeight / 2; logTop = log.scrollTop; loadEarly(); } // 앞 대화의 끝과 새 대화의 시작이 함께 보이게
+  log.querySelector('[data-past]')?.focus({ preventScroll: true });
+});
 // 다른 곳에서 옮겨 온 채널의 앞 대화: 맨 위로 올리면 원래 기록에서 이어 읽는다 (lib/adopt.mjs earlier). 채널 id → { items, start(0이면 끝), busy, err }
 const EARLY = {};
 const withEarly = v => { const e = v.state?.from && EARLY[current]; return e?.items.length ? { ...v, history: [...e.items, ...v.history] } : v; };
-const earlyHtml = v => { const e = EARLY[current]; return !v.state?.from || e?.start === 0 ? '' : `<div class="tnote early">${e?.err ? `<button type="button" class="btn ghost sm" data-early>${esc(tr('agent.loadFailed'))}</button>` : esc(tr('agent.loadingOlder'))}</div>`; };
+const earlyHtml = v => { const e = EARLY[current]; return !v.state?.from || isCut(v) || e?.start === 0 ? '' : `<div class="tnote early">${e?.err ? `<button type="button" class="btn ghost sm" data-early>${esc(tr('agent.loadFailed'))}</button>` : esc(tr('agent.loadingOlder'))}</div>`; };
 async function loadEarly(force) {
-  const id = current, log = $('#log'), e = EARLY[id] ??= { items: [], start: null }; if (!lastView?.state?.from || e.start === 0 || e.busy || (e.err && !force) || (log.scrollTop > 600 && !force)) return;
+  const id = current, log = $('#log'), e = EARLY[id] ??= { items: [], start: null }; if (!lastView?.state?.from || isCut(lastView) || e.start === 0 || e.busy || (e.err && !force) || (log.scrollTop > 600 && !force)) return;
   e.busy = true; const r = await api(`/api/rooms/${encodeURIComponent(id)}/before${e.start == null ? '' : `?at=${e.start}`}`).then(x => x.json()).catch(() => null);
   e.busy = false; e.err = !r?.items; if (r?.items) { e.items = [...r.items, ...e.items]; e.start = r.start; }
   if (current !== id || !lastView) return;
@@ -236,7 +259,8 @@ async function loadEarly(force) {
 $('#log').addEventListener('scroll', () => loadEarly(), { passive: true });
 $('#log').addEventListener('click', e => { if (e.target.closest('[data-early]')) loadEarly(true); });
 function drawLog(view) {
-  const log = $('#log'); patchParts(log, [earlyHtml(view), ...renderRoom(withEarly(view))].filter(Boolean), liveEl);
+  const log = $('#log'), cut = isCut(view) ? cutOf(view.history) : -1;
+  patchParts(log, [earlyHtml(view), ...renderRoom(cut < 0 ? withEarly(view) : { ...view, history: view.history.slice(cut) })].filter(Boolean), liveEl);
   markLast(log); placeLive();
 }
 function applyView(view) {
@@ -256,9 +280,7 @@ function applyView(view) {
   drawLog(view);
   if (low) { log.scrollTop = log.scrollHeight; logTop = log.scrollTop; }
   syncEnd(log, $('#logEnd')); loadEarly();
-  const u = sumUsage(history);
-  $('#roomTok').hidden = !(u.input || u.output);
-  if (u.input || u.output) { $('#roomTok').textContent = tr('tok.label', { n: tok(u.input + u.output) }); $('#roomTok').title = tr('tok.roomTitleUsage', { usage: usageText(u) }); }
+  drawTok(view);
   const lastE = history.findLast(e => e.usage?.input), lastU = lastE?.usage;
   roomRing(view);
   syncRoomModel(state, lastU && { cli: lastE.cli ?? lastE.id, model: lastU.model });

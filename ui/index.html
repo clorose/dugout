@@ -191,7 +191,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
       </button>
       <div class="ah"><div class="hl" id="title"></div></div>
-      <button type="button" id="roomTok" class="tok-pill" title="대화 총 토큰 · 눌러서 참가자별 보기" data-i18n-title="tok.roomTitle" hidden></button>
+      <div id="roomTok" class="tok-pill" hidden><button type="button" id="tokOpen"><span id="tokNow"></span><span id="tokSum"></span></button><button type="button" id="tokEye" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path class="off" d="M4 4l16 16"/></svg></button></div>
       <div id="roomActs"></div>
       <button id="peopleBtn" title="대화상대" data-i18n-title="chat.people" hidden><span class="faces"></span><span class="cnt"></span></button>
       <button type="button" class="icon-btn paneX" data-pane-close aria-label="닫기" data-i18n-aria="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -203,8 +203,9 @@
       <div class="watches" id="roomW" aria-live="polite" hidden></div>
       <div class="queue" id="roomQ" aria-live="polite" hidden></div>
       <div class="composer">
+        <div class="slash" id="slash" hidden></div>
         <div class="qbar" id="roomQuote" hidden></div>
-        <textarea id="input" rows="1" placeholder="메시지 보내기" data-i18n-placeholder="chat.inputPlaceholder" disabled></textarea>
+        <textarea id="input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="slash" rows="1" placeholder="메시지 보내기" data-i18n-placeholder="chat.inputPlaceholder" disabled></textarea>
         <div class="bar tri"><div><button type="button" class="bigbtn" data-big aria-pressed="false" aria-label="크게 보기" title="크게 보기" data-i18n-title="common.expand" data-i18n-aria="common.expand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="c" d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></button><button type="button" id="roomPerm" class="perm-btn" aria-haspopup="menu" aria-expanded="false" hidden></button></div><div><button type="button" id="roomModel" class="mp-btn" aria-haspopup="dialog" aria-expanded="false" hidden></button><button type="button" id="roomCtx" class="ctx-ring" aria-haspopup="dialog" aria-expanded="false" hidden></button></div><div><span class="bighint"></span><button type="button" id="stop" class="stop-btn" aria-label="중단" title="중단 (Esc)" data-i18n-aria="chat.stop" data-i18n-title="chat.stopKey" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg></button><button id="send" disabled aria-label="보내기" data-i18n-aria="common.send"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg></button></div></div>
       </div>
       <div id="typing"></div>
@@ -370,6 +371,7 @@
 <script src="/app/session.js"></script>
 <script src="/app/adopt.js"></script>
 <script src="/app/input.js"></script>
+<script src="/app/slash.js"></script>
 <script src="/app/notify.js"></script>
 <script src="/app/create.js"></script>
 <script src="/app/folders.js"></script>

@@ -48,6 +48,15 @@ test('Stop Hook이 돌려보낸 대화를 옮기면 Hook 앞의 답도 답으로
   assert.deepEqual(log.slice(0, 4).map(e => [e.event ?? e.kind, e.why ?? e.text, e.turn, e.steps?.length]), [['user', '봐 줘', undefined, undefined], ['ai', '진짜 답', 1, 1], ['hook', '다시 봐', undefined, undefined], ['ai', '이상 없습니다.', 2, undefined]]); assert.equal(st.turn, 2);
 });
 
+test('duggle에서 바꾼 이름은 그 채팅이 닫힌 뒤에도 가져올 목록에 나오고, 새 이름과 원래 제목 둘 다로 찾는다', async () => {
+  const { setTitle, linkTitle, loadTitles } = await import('../lib/titles.mjs'), cwd = dir('renamed'), f = claude(cwd, 'nnnn-1', [u('원래 첫 말', 1), a('네', 2)]), g = claude(cwd, 'nnnn-2', [u('다른 대화', 1), a('네', 2)]);
+  const title = q => pastChats({ q }).items.map(x => [x.key, x.title]);
+  setTitle('orca-gone-1', '화면 고치기', null, f); assert.deepEqual([title('화면 고치기'), title('원래 첫 말')], [[['claude:nnnn-1', '화면 고치기']], [['claude:nnnn-1', '화면 고치기']]]);
+  setTitle('orca-gone-2', '전에 바꾼 것'); assert.deepEqual(title('전에 바꾼 것'), []); linkTitle('orca-gone-2', g); assert.deepEqual(title('전에 바꾼 것'), [['claude:nnnn-2', '전에 바꾼 것']]);
+  linkTitle('orca-gone-2', f); assert.equal(loadTitles()['orca-gone-2'].talk, 'nnnn-2'); linkTitle('없는 것', f); assert.equal('없는 것' in loadTitles(), false); // 이미 이은 것은 바꾸지 않는다
+  setTitle('orca-gone-1', ''); setTitle('orca-gone-2', ''); assert.deepEqual(title('다른 대화'), [['claude:nnnn-2', '다른 대화']]);
+});
+
 test('지난 Codex 대화: 첫 줄이 길어도 세션을 찾아 가른다', async () => {
   const cwd = dir('api'); codex(cwd, 'cccc-1', 'orca_desktop', 100_000);
   const r = await adopt({ key: 'codex:rollout-2026-12-20T03-00-00-cccc-1' }), { st } = room(r.id);
