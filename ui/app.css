@@ -65,7 +65,7 @@
   .m .head { display:flex; align-items:baseline; gap:8px; }
   .m .name { font-weight:800; }
   .m .model { font-size:12px; color:var(--muted); }
-  .m .time { font-size:12px; color:var(--muted); }
+  .m .time { font-size:12px; color:var(--muted); white-space:nowrap; } .m .took::before { content:'·'; margin-right:8px; }
   .m.me .name { color:var(--me); }
   .text { overflow-wrap:anywhere; }
   .text p { margin:0 0 6px; } .text p:last-child { margin:0; }

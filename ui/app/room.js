@@ -153,16 +153,16 @@ function renderRoom(view, first = 0) {
     const e = history[i], prev = i > first ? history[i - 1] : undefined;
     if (i < first && !(e.event === 'ask' && state.asking?.some(a => a.id === e.ask))) continue;
     if (i < first) { /* 날짜는 보이는 말에만 */ } else if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
-    const cont = continues(prev, e);
+    const cont = continues(prev, e) && !e.took; // 걸린 시간은 이름 줄에 보인다
     if (e.kind === 'user' && state.coach && e.text.startsWith('[duggle]')) html.push(coachNote(e));
     else if (e.kind === 'user') {
       html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:md(e.text), cont, me:true }));
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
-      html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, role:e.role, after: i === askAt ? mergeAsk(e) : '', model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, before:stepsFold(e), html:bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis }), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn, sec: e.took })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+      html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, role:e.role, after: i === askAt ? mergeAsk(e) : '', model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, took:e.took, before:stepsFold(e), html:bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis }), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
     } else if (e.kind === 'chair') {
       // 의장: 경고는 눈에 띄게, 지목·계속은 작은 한 줄로
-      html.push(`<div class="chairln ${e.warn ? 'warn' : ''}" title="${esc(e.took != null ? tr('time.sec', { n: e.took }) : '')}${e.usage ? ` · ${esc(usageText(e.usage))}` : ''}"><b>${esc(tr('common.chair'))}</b> ${esc(e.text)}</div>`);
+      html.push(`<div class="chairln ${e.warn ? 'warn' : ''}" title="${esc(e.took ? tookText(e.took) : '')}${e.usage ? ` · ${esc(usageText(e.usage))}` : ''}"><b>${esc(tr('common.chair'))}</b> ${esc(e.text)}</div>`);
     } else if (e.kind === 'doc') {
       html.push(msg({ id:e.id, label:e.label, model:e.usage?.model, ts:e.ts, html:docCard(e), cont:false, title: e.usage ? usageText(e.usage) : '' }));
     } else if (e.kind === 'end' && e.proposal) {

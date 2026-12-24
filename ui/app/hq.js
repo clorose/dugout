@@ -60,7 +60,7 @@ const talkWord = (t, x) => t.status === 'blocked' ? t.form || t.kind === 'sessio
 let HOW = ''; try { const v = localStorage.getItem('dugout:how') ?? ''; HOW = !v || v.includes(':') ? v : v === 'codex' ? 'codex:' : `claude:${v}`; } catch {}
 const JOBERR = new Map(); // 누른 버튼의 오류
 // 감독이 쓴 모델·시간·토큰: "sonnet 5.5 · 12초 · 입력 8.1천 · 출력 320"
-const jobCost = j => [j.usage?.model?.replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2'), j.took != null ? tr('time.sec', { n: j.took }) : '', j.usage ? usageText(j.usage) : ''].filter(Boolean).join(' · ');
+const jobCost = j => [j.usage?.model?.replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2'), j.took ? tookText(j.took) : '', j.usage ? usageText(j.usage) : ''].filter(Boolean).join(' · ');
 function jobCard(j, n) {
   const word = {
     working: tr('mgr.jobWorking'),

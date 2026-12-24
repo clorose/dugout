@@ -508,6 +508,9 @@ function byWords(a, l) {
   live?.s.answer(a.id, false, { text: got.map(x => x.text.trim()).join('\n\n') }); save();
 }
 const fmtInbox = x => fmtEntry({ kind: 'user', text: x.text.trim() });
+// 이 답에 걸린 초. 한 차례에 답이 여러 번 나오면 앞 답을 남긴 뒤부터 센다. 언제 시작했는지 모르면 적지 않는다
+let saidAt = 0;
+const tookFrom = at => at ? Math.round((Date.now() - Math.max(at, saidAt)) / 1000) : undefined;
 function startProgress(me) { doing.clear(); state.packing = null; progress = { turn: state.turn, who: me.id, at: Date.now() }; saveProgress(); }
 function takeSteps(reply) { progress = null; clearTimeout(progressTimer); progressTimer = null; rmSync(PROGRESS, { force: true }); return doing.take(reply); }
 rmSync(PROGRESS, { force: true }); // 지난 프로세스가 갑자기 꺼지며 남긴 것
@@ -515,7 +518,7 @@ rmSync(PROGRESS, { force: true }); // 지난 프로세스가 갑자기 꺼지며
 function spoke(me, { text, usage = null }) {
   const { said, title, relays } = saidBy(text);
   lastActive = Date.now(); if (!progress) state.turn++;
-  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: 0, usage, ...doing.take(text) }); retitle(me, title); relay(relays);
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: tookFrom(progress?.at), usage, ...doing.take(text) }); retitle(me, title); relay(relays); saidAt = Date.now();
   if (progress) { progress.turn = ++state.turn; saveProgress(); } // 차례가 아직 안 끝났다. 남은 답은 다음 번호로 이어진다
   save();
 }
@@ -717,7 +720,7 @@ async function soloTurn() {
   const { res, done } = /^\/compact(\s|$)/.test(cmd ?? '') ? await packTurn(() => speak(me, []), { asked: true }) : { res: await speak(me, []) };
   me.sessionId = res.sessionId;
   const { said, title, relays } = saidBy(res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')));
-  if (done) takeSteps(); else add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: Math.round((Date.now() - t0) / 1000), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
+  if (done) takeSteps(); else add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: tookFrom(t0), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
   if (!done) { retitle(me, title); relay(relays); }
   state.speaking = null; save();
   if (state.worktree) reportChanges();

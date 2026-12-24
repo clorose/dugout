@@ -434,6 +434,16 @@ test('답하다가 대화를 압축하는 동안에는 작업 중이 아니라 �
   await page.evaluate(() => { applyView({ ...lastView, state: { ...lastView.state, packing: null } }); tickLive(); }); await expect(now).toHaveText(/^작업 중 · /); app.release('hold-pack'); await expect(page.locator('#log')).toContainText('끝');
 });
 
+test('걸린 시간: 이름 줄에 늘 보이고, 이어서 한 답에도 보이고, 모르는 0초는 보이지 않는다', async ({ page }) => {
+  const ai = (at, text, took) => ({ kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(at), text, took });
+  app.seedRoom('room-took', { title: '시간 재기', cwd: app.proj('beta-api'), seen: Date.now(), history: [{ kind: 'user', ts: ago(3e5), text: '재 줘' }, ai(2e5, '첫 답', 211), ai(19e4, '이어서 한 답', 31), ai(18e4, '예전에 0초로 남은 답', 0), ai(17e4, '긴 답', 3900)] });
+  await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '시간 재기');
+  const m = t => page.locator('#log .m', { has: page.locator('.text', { hasText: t }) }).locator('.took');
+  await expect(m('첫 답')).toHaveText('3분 31초'); await expect(m('이어서 한 답')).toHaveText('31초'); await expect(m('긴 답')).toHaveText('1시간 5분'); await expect(m('예전에')).toHaveCount(0);
+  await expect(page.locator('#log')).not.toContainText('undefined'); if (process.env.SHOT) await page.screenshot({ path: '/tmp/dgbrief/took-pc.png' });
+  await page.setViewportSize({ width: 390, height: 844 }); await expect(m('첫 답')).toBeVisible(); if (process.env.SHOT) await page.screenshot({ path: '/tmp/dgbrief/took-phone.png' });
+});
+
 test('긴 채널: 마지막 말만 그리고, 위로 올리면 앞쪽이 이어 나오고 보던 줄은 움직이지 않는다', async ({ page }) => {
   // [Inv] 처음부터 다 그리면 열 때와 창 크기를 바꿀 때 화면이 멈춘다
   app.seedRoom('room-huge', { title: '이백 번 말한 채널', cwd: app.proj('beta-api'), seen: Date.now(), history: Array.from({ length: 200 }, (_, i) => [{ kind: 'user', ts: ago(9e6 - i * 2000), text: `물음 ${i}번` }, { kind: 'ai', id: 'claude', label: 'Claude', turn: i + 1, ts: ago(9e6 - i * 2000 - 900), text: `답 ${i}번` }]).flat() });

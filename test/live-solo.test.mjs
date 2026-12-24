@@ -405,7 +405,7 @@ test('1:1 작업: 뒤에서 도는 명령이 있으면 켜 두는 시간이 지�
   await until(() => JSON.parse(readFileSync(join(dir, 'progress.json'), 'utf8')).steps.length, '한 일');
   postToInbox(dir, '하나 더'); nowInbox(dir, listInbox(dir)[0].id);
   await until(() => said().length === 2 && !isBusy(dir), '스스로 한 답');
-  assert.equal(said()[1][0], 2); assert.match(said()[1][1], /끝났습니다.*하나 더/s); assert.equal(loadState(dir).turn, 2); assert.deepEqual(loadState(dir).tasks, []);
+  assert.equal(said()[1][0], 2); assert.match(said()[1][1], /끝났습니다.*하나 더/s); assert.equal(loadHistory(dir).findLast(e => e.kind === 'ai').took, 2); // 1.8초 걸리는 일이다 assert.equal(loadState(dir).turn, 2); assert.deepEqual(loadState(dir).tasks, []);
   await until(() => !lockHolder(dir), '켜 두는 시간이 지나면 꺼진다');
 });
 
