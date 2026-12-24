@@ -124,6 +124,7 @@
   "new.title": "새 채널",
   "new.name": "이름",
   "new.namePlaceholder": "비우면 메시지 앞부분을 씁니다",
+  "new.namePlaceholderSolo": "비우면 AI가 짓습니다",
   "new.lang": "토론 언어",
   "new.langUser": "사용자 언어",
   "new.langEn": "영어",

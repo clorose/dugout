@@ -355,7 +355,7 @@ async function onMessage(msg) {
       await say(thread.id, tt('bot.planningStart', { note }));
       return plan(thread.id, () => makeDraft({ ...base, style }));
     }
-    await startRoom({ channel: ch.id, thread: thread.id, key, cwd: folder.cwd, task, seats: ready.seats, title: ready.title, text: ready.text, note, hint: task ? '' : tt('bot.hintRoles') });
+    await startRoom({ channel: ch.id, thread: thread.id, key, cwd: folder.cwd, task, seats: ready.seats, title: task ? null : ready.title, text: ready.text, note, hint: task ? '' : tt('bot.hintRoles') });
   } catch (e) { await say(thread.id, tt(`bot.startFailed.${what}`, { msg: e.message })); }
 }
 

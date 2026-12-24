@@ -124,6 +124,7 @@
   "new.title": "新建频道",
   "new.name": "名称",
   "new.namePlaceholder": "留空则取消息开头",
+  "new.namePlaceholderSolo": "留空则由 AI 命名",
   "new.lang": "讨论语言",
   "new.langUser": "用户语言",
   "new.langEn": "英语",

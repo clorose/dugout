@@ -336,6 +336,13 @@ test('1:1 작업: AI는 지금 제목을 알고, 바꾸자고 하면 바꾼다. 
   await talk('#이름', 4); await until(() => loadTitles()[id]?.title === '하소연 방', '제목'); assert.equal(ais().at(-1), '바꿨습니다.'); assert.ok(loadHistory(dir).some(e => e.event === 'titled' && e.text.includes('하소연 방')));
   assert.equal(loadState(dir).title, '시험'); await talk('다섯', 5); assert.doesNotMatch(said(), /\[대화 제목\]/); // 스스로 바꾼 것은 이미 안다
 });
+test('임시 제목이면 AI가 한 번 짓는다: 지을 때까지 말마다 부탁하고, 지었거나 사용자가 바꿨으면 부탁하지 않는다', async () => {
+  const { loadTitles, setTitle } = await import('../lib/titles.mjs'), ASK = /임시로 붙인 이름/, auto = () => { const r = room(); writeFileSync(join(r.dir, 'state.json'), JSON.stringify({ ...loadState(r.dir), title: 'amber-otter', autoTitle: true })); return r; };
+  const go = async (r, text, n) => { postToInbox(r.dir, text); if (n === 1) r.start(); await until(() => r.ais().length === n && r.idleNow(), text); return r.mine().filter(c => c.say).at(-1).say; };
+  const a = auto(), id = basename(a.dir); assert.match(await go(a, '안녕', 1), ASK); assert.match(await go(a, '#이름 고쳐 줘', 2), ASK);
+  await until(() => loadTitles()[id]?.title === '하소연 방', '제목'); assert.doesNotMatch(await go(a, '셋', 3), /\[대화 제목\]/);
+  const b = auto(); setTitle(basename(b.dir), '내가 지은 이름'); const said = await go(b, '하나', 1); assert.doesNotMatch(said, ASK); assert.match(said, /바꾸자고 하지 않았으면/);
+});
 test('1:1 작업: 다른 대화를 기다리거나 시키는 줄은 떼어서 맡기고, 사용자 말 없이 열 번 주고받으면 멈춘다', async () => {
   const { dir, start, ais, idleNow, mine } = room(), box = join(root, 'relays'), left = () => existsSync(box) ? readdirSync(box).sort().map(f => JSON.parse(readFileSync(join(box, f), 'utf8'))) : [];
   const says = () => mine().filter(c => c.say).map(c => c.say); postToInbox(dir, '#맡김'); start(); await until(() => ais().length === 1 && idleNow(), '첫 답');

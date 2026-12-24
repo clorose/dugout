@@ -24,6 +24,7 @@ import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { mergeView, writeTitle, openTree } from '../lib/merge.mjs';
 import { makeWorktree, workDir, discardWorktree, idleWorktrees } from '../lib/worktree.mjs';
 import { homeOf } from '../lib/branch.mjs';
+import { animalName } from '../lib/animal-name.mjs';
 import { modelSettings, editModels } from '../lib/models.mjs';
 import { planRoles, styleList, STYLES, DUTIES, cleanRole, kindOf } from '../lib/roles.mjs';
 import { plan, dispatch } from '../lib/dispatch.mjs';
@@ -497,7 +498,8 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/rooms') {
     const b = await readBody(req);
     const text = b.text?.trim();
-    const title = b.title?.trim() || (text ? text.split('\n')[0].slice(0, 30) : null);
+    const autoTitle = b.mode === 'solo' && !b.title?.trim(); // 1:1은 임시 이름으로 시작하고 AI가 한 번 짓는다
+    const title = b.title?.trim() || (autoTitle ? animalName() : text ? text.split('\n')[0].slice(0, 30) : null);
     // seats = [{ cli, model }] 말하는 순서대로. 같은 CLI가 여러 번 와도 된다. 없으면 기본 멤버
     const seats = Array.isArray(b.seats) && b.seats.length ? b.seats : BASE.map(cli => ({ cli }));
     const bad = seats.find(x => !adapters[x?.cli]);
@@ -508,11 +510,11 @@ async function handle(req, res) {
       if (b.mode === 'solo' && !b.cwd?.trim()) throw new Error(tt('err.soloNeedsCwd'));
       const cwd = b.cwd?.trim() ? checkCwd(b.cwd.trim()) : dirOf(id);
       const files = b.mode !== 'solo' && b.cwd?.trim() && Array.isArray(b.files) && b.files.length ? pickedFiles(cwd, b.files) : [];
-      const wt = b.mode === 'solo' && !(b.here === true && homeOf(cwd)) ? makeWorktree(cwd, id) : null; // here = 이미 있는 워크트리에서 바로 일한다
+      const wt = b.mode === 'solo' && !(b.here === true && homeOf(cwd)) ? makeWorktree(cwd, id, { name: autoTitle ? title : null }) : null; // here = 이미 있는 워크트리에서 바로 일한다
       let st;
       try {
         st = createRoom(dirOf(id), {
-          title, with: seats.map(x => x.model ? `${x.cli}:${x.model}` : x.cli).join(','), mode: b.mode || 'debate',
+          title, autoTitle, with: seats.map(x => x.model ? `${x.cli}:${x.model}` : x.cli).join(','), mode: b.mode || 'debate',
           maxRounds: b.maxRounds, lang: b.lang || null, cwd: wt ? workDir(wt) : cwd, roles: b.mode !== 'solo' && Array.isArray(b.roles) ? b.roles.slice(0, seats.length) : [],
           chair: b.mode !== 'solo' && b.chair && adapters[String(b.chair).split(':')[0]] ? b.chair : null,
         });

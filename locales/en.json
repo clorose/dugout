@@ -124,6 +124,7 @@
   "new.title": "New Channel",
   "new.name": "Title",
   "new.namePlaceholder": "Defaults to start of message",
+  "new.namePlaceholderSolo": "AI names it if left blank",
   "new.lang": "Debate language",
   "new.langUser": "User language",
   "new.langEn": "English",

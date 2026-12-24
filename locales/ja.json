@@ -124,6 +124,7 @@
   "new.title": "新規チャンネル",
   "new.name": "名前",
   "new.namePlaceholder": "空欄ならメッセージ冒頭",
+  "new.namePlaceholderSolo": "空欄なら AI が付けます",
   "new.lang": "ディベート言語",
   "new.langUser": "ユーザー言語",
   "new.langEn": "英語",

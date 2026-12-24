@@ -54,6 +54,7 @@ test('프로젝트 줄의 +: 글 없이 만들면 AI를 부르지 않고, git �
   expect(existsSync(`${st.worktree.path}/README.md`)).toBe(true);
   expect(branches()).toContain(st.worktree.branch);
   expect(st.worktree.branch).toMatch(/^[a-z]+-[a-z]+$/);
+  expect([st.title, st.autoTitle]).toEqual([st.worktree.branch, true]); await expect(page.locator('#title')).toContainText(st.worktree.branch); // 이름을 안 지으면 브랜치와 같은 임시 제목
   expect(app.history(id)).toEqual([]);
   expect(app.aiCalls()).toEqual([]);
 });

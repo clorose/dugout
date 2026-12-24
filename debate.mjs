@@ -143,8 +143,8 @@ const tellRelay = me => { if (state.coach || me.relayTold) return ''; me.relayTo
 // 지금 대화 제목. 바꾼 이름은 state.json이 아니라 titles.json에 있다 (lib/titles.mjs)
 const roomId = () => dir.split('/').pop();
 const titleNow = () => loadTitles()[roomId()]?.title || state.title || history.find(e => e.kind === 'user')?.text.split('\n')[0].slice(0, 30) || '';
-// 제목과 바꾸는 법을 알린다. 처음 한 번과, 사용자가 제목을 바꾼 뒤의 첫 말에만
-const tellTitle = me => { const title = titleNow(); if (state.coach || !title || me.titleTold === title) return ''; me.titleTold = title; return `\n\n${prompt('title', { title })}`; };
+// 제목과 바꾸는 법을 알린다. 처음 한 번과, 사용자가 제목을 바꾼 뒤의 첫 말에만. 임시 제목(state.autoTitle)이면 AI가 지을 때까지 말마다 부탁한다
+const tellTitle = me => { const title = titleNow(), first = !!state.autoTitle && !loadTitles()[roomId()]?.title; if (state.coach || !title || (me.titleTold === title && !first)) return ''; me.titleTold = title; return `\n\n${prompt('title', { title, first, asked: !first })}`; };
 // 답 끝에 적은 줄(lib/marks.mjs)을 뗀다 → { said: 기록에 넣을 것, title: 새 제목, relays: 다른 대화에 할 것 }. 합칠 것이 없으면 합치자고 묻지 않는다
 function saidBy(raw) {
   const { text, merge, title, relays } = takeMarks(raw), wt = merge && openTree(state);

@@ -123,6 +123,7 @@ function renderSeats() {
   if (mode === 'debate' && planBusy && !ROLES) $('#whoNote').textContent = tr('new.planning');
   renderStyles();
   $('#newForm').text.placeholder = live ? tr('new.placeholderLive') : solo ? tr('new.placeholderSolo') : tr('new.placeholderDebate');
+  $('#newForm').elements.title.placeholder = tr(solo ? 'new.namePlaceholderSolo' : 'new.namePlaceholder');
   for (const r of document.querySelectorAll('#adv .debate-only')) r.hidden = solo;
   $('#advBtn').hidden = live;
 }
