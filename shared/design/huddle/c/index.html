@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>허들: 전광판</title>
+<style>
+:root{
+  --t1:var(--text,#17181c); --t2:var(--tx-2,#55575f); --t3:var(--muted,#6b6d77);
+  --b0:var(--bg,#fff); --b1:var(--raise,#fff); --b2:var(--soft,#f1f1f3); --ln:var(--line-2,rgba(15,15,25,.14));
+  --ac:var(--accent,#5b5de0); --acb:var(--accent-bg,rgba(91,93,224,.1)); --gr:var(--green,#1d9560); --rd:var(--red,#d6403a);
+  --cols:158px minmax(0,1.1fr) minmax(0,1.85fr) minmax(0,1.32fr) minmax(0,1fr);
+  --pad:28px; --dock:112px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--b0);color:var(--t1);font:14px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;padding:0;text-align:left;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:4px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+main{flex:1;padding-bottom:20px}
+
+/* 머리 */
+header{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:20px var(--pad) 16px}
+h1{font-size:23px;line-height:1.35;font-weight:700;letter-spacing:-.02em;margin:0;flex:1 1 380px}
+h1 button{color:var(--ac);padding:2px 3px;margin:-2px 0;border-radius:4px}
+h1 button:hover{background:var(--acb)}
+.tools{display:flex;align-items:center;gap:18px;color:var(--t2);font-size:13px}
+.tools button:hover{color:var(--t1);text-decoration:underline;text-underline-offset:3px}
+.tools select{border:0;background:var(--b0);font-weight:600;padding:5px 0;color:var(--t1);cursor:pointer}
+.tools input{width:200px;height:34px;border:0;border-bottom:1px solid var(--ln);background:none;padding:0 2px;color:var(--t1)}
+.tools input::placeholder,textarea::placeholder{color:var(--t3);opacity:1}
+
+/* 판: 줄은 프로젝트, 칸은 단계 */
+.g{display:grid;grid-template-columns:var(--cols)}
+.head{position:sticky;top:0;z-index:4;background:var(--b0);margin:0 var(--pad);border-bottom:1px solid var(--t1)}
+.head>*{padding:9px 12px;min-height:42px;font-size:13px;color:var(--t2);display:flex;align-items:baseline;gap:6px}
+.head>:first-child{padding-left:0}
+.head b{font-weight:600}
+.head button:hover b{text-decoration:underline;text-underline-offset:3px}
+.head [aria-pressed=true]{box-shadow:inset 0 -3px var(--t1);color:var(--t1)}
+.head .need{background:var(--acb);color:var(--ac);font-size:15px}
+.head .need b{font-weight:700}
+.head .need[aria-pressed=true]{color:var(--ac);box-shadow:inset 0 -3px var(--ac)}
+.board{margin:0 var(--pad)}
+.row{border-bottom:1px solid var(--ln);scroll-margin:54px 0 calc(var(--dock) + 12px)}
+.row::before{content:"";grid-column:3;grid-row:1/4;background:var(--acb)}
+.row.plain::before{grid-row:1/3}
+.calm .row::before{display:none}
+.calm .head .need{background:none;color:var(--t2)}
+.cell{grid-row:1;padding:9px 4px;min-width:0}
+.name{grid-row:1;grid-column:1;padding:12px 10px 12px 0;min-width:0}
+.name button{display:flex;align-items:baseline;gap:9px;max-width:100%}
+.no{font-size:22px;line-height:1;font-weight:500;color:var(--t3);min-width:1.1em;border-radius:4px}
+.wide .no{min-width:1.8em}
+.name b{font-weight:600;font-size:15px}
+.name button:hover b,.bench button:hover b{text-decoration:underline;text-underline-offset:3px}
+.roomy .cell{padding-top:13px;padding-bottom:13px}.roomy .name{padding-top:16px;padding-bottom:16px}
+.waiting .no{color:var(--ac);font-weight:750}
+.row:not(.waiting) .name b{color:var(--t2)}
+.no i{font-style:normal;border-radius:2px}
+.aim .no i{background:var(--ac);color:var(--b0);box-shadow:0 0 0 5px var(--ac)}
+.srv{display:block;margin:5px 0 0 calc(1.1*22px + 9px);font-size:12px;color:var(--gr)}
+.wide .srv{margin-left:calc(1.8*22px + 9px)}
+.srv a{text-decoration:none;margin-right:8px}
+.srv a:hover{text-decoration:underline}
+
+/* 칸에 놓인 채팅 */
+.chat{display:block;width:100%;padding:5px 8px;border-radius:5px;position:relative;scroll-margin:54px 0 calc(var(--dock) + 12px)}
+.chat:hover{background:var(--b2)}.chat.need:hover{background:var(--b1)}
+.chat[aria-expanded=true]{background:var(--b1);box-shadow:inset 0 0 0 1px var(--ln)}
+.top{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--t2)}
+.top img{width:15px;height:15px;border-radius:3px;flex:none}
+.id{font-weight:600;flex:none}
+.ti{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.mn{color:var(--t3);font-size:12px;flex:none}
+.li{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px;color:var(--t2);margin-top:1px}
+.chat.need .li{font-size:16px;line-height:1.4;font-weight:650;color:var(--t1);letter-spacing:-.012em;-webkit-line-clamp:3;margin-top:2px}
+.chat.new .li{-webkit-line-clamp:4}
+.chat.working .ti,.chat.new .ti{color:var(--t1)}
+.chat.idle .top,.chat.idle .ti{color:var(--t3)}
+.red{color:var(--rd);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--rd);flex:none}
+.rest{padding:5px 8px;font-size:13px;color:var(--t2);font-weight:600}
+.cell.c3 .rest{color:var(--ac)}
+.rest:hover{text-decoration:underline;text-underline-offset:3px}
+.ghost{margin:4px 8px;padding:5px 8px;border:1px dashed var(--ac);border-radius:4px;color:var(--ac);font-size:13px;font-weight:600;background:var(--b0)}
+
+/* 맡겨 둔 일: 끝날 채팅의 칸에서 이어질 채팅의 칸까지 */
+.lanes{grid-column:1/-1;grid-row:2;position:relative}
+.lanes:not(:empty){padding-bottom:9px}
+.lane{display:flex;align-items:center;gap:8px;min-width:0;padding:0 12px;font-size:13px;color:var(--t2);min-height:26px}
+.lane i{flex:1;min-width:16px;height:1px;background:var(--t3)}
+.lane i:first-child{flex:none;width:7px;min-width:7px;height:7px;border-radius:50%;background:none;border:1.5px solid var(--t3)}
+.lane.back i:first-child{order:5}
+.lane b{font-weight:600;color:var(--t1)}
+.lane .end{font-weight:600;color:var(--t1);flex:none}
+.lane button{color:var(--t2);text-decoration:underline;text-underline-offset:3px;flex:none}
+.lane button:hover{color:var(--t1)}
+.lane.draft,.lane.draft b,.lane.draft .end{color:var(--ac)}
+.lane.draft i{background:none;border-top:1.5px dashed var(--ac)}
+.lane.draft i:first-child{border:1.5px solid var(--ac)}
+
+/* 열린 줄 */
+.open{grid-column:1/-1;grid-row:3;position:relative;padding:4px 0 18px;scroll-margin:54px 0 calc(var(--dock) + 12px)}
+.facts{grid-column:1/3;padding:8px 14px 0 34px;margin:0;font-size:13px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;align-content:start}
+.facts dt{color:var(--t3)}.facts dd{margin:0}
+.full{grid-column:3;padding:6px 14px 0 12px;font-size:15px;line-height:1.65}
+.full p{margin:0 0 10px}.full ul{margin:0 0 10px;padding-left:18px}.full li{margin:3px 0}.full :last-child{margin-bottom:0}
+.full h2{font-size:15px;margin:0 0 6px}
+code{display:block;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--b2);padding:8px 10px;border-radius:4px;margin-top:12px}
+.act{grid-column:4/6;padding:6px 0 0 14px}
+textarea{display:block;width:100%;resize:none;border:1px solid var(--ln);border-radius:6px;background:var(--b1);padding:9px 11px;line-height:1.45;color:var(--t1)}
+textarea:focus{outline:2px solid var(--ac);outline-offset:-1px}
+.btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:10px}
+.btn{height:36px;padding:0 15px;border-radius:6px;font-weight:600;border:1px solid var(--ln);background:var(--b1);text-align:center;white-space:nowrap}
+.btn:hover{border-color:var(--t3)}
+.btn.go{background:var(--ac);border-color:var(--ac);color:var(--b0)}
+.btn.go:hover{filter:brightness(.94)}
+.btn:disabled{opacity:.45;cursor:default}
+.lnk{color:var(--t2);text-decoration:underline;text-underline-offset:3px;font-size:13px}
+.lnk:hover{color:var(--t1)}
+
+/* 비어 있는 프로젝트, 쪽 */
+.bench{margin:0 var(--pad);padding:12px 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 24px;font-size:14px;color:var(--t2)}
+.bench h2{font-size:13px;font-weight:400;color:var(--t3);margin:0}
+.bench button{display:inline-flex;align-items:baseline;gap:7px}
+.bench .no{font-size:16px;min-width:0}.bench b{font-weight:500}
+.bench .srv{display:inline;margin:0 0 0 7px}
+.bench .ghost{display:inline-block;margin:0 0 0 8px;padding:1px 7px}
+.bench .aim .no i{box-shadow:0 0 0 3px var(--ac)}
+.solo .bench{border-top:1px solid var(--t1);display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px 24px;padding-top:18px}
+.solo .bench h2{grid-column:1/-1}
+.pages{margin:14px var(--pad) 0;display:flex;flex-wrap:wrap;gap:4px}
+.pages button{padding:6px 11px;border-radius:5px;color:var(--t2);min-width:72px;min-height:48px;vertical-align:top}
+.pages button:hover{background:var(--b2)}
+.pages [aria-current]{background:var(--b2);color:var(--t1);font-weight:650}
+.pages small{display:block;font-size:12px;color:var(--ac);font-weight:600}
+.none{padding:26px 0;color:var(--t2)}
+
+/* 감독에게 시키는 자리 */
+#dock{position:sticky;bottom:0;z-index:6;background:var(--b1);border-top:1px solid var(--t1);padding:12px var(--pad) 10px}
+.ask{display:grid;grid-template-columns:158px minmax(0,1fr) auto;align-items:start;gap:0}
+.ask label{font-weight:650;font-size:15px;padding-top:9px}
+.ask textarea{min-height:42px;max-height:150px;font-size:15px}
+.ask .btn{height:42px;margin-left:10px}
+.under{margin-left:158px;display:flex;flex-wrap:wrap;gap:2px 20px;font-size:13px;color:var(--t2);padding-top:7px;min-height:28px}
+.under [role=status]:empty{position:absolute}
+.under button{color:var(--t2)}
+.under button:hover{color:var(--t1);text-decoration:underline;text-underline-offset:3px}
+.under .log{margin-left:auto}
+.under [role=status]:not(:empty){color:var(--t1);font-weight:600}
+.plan{margin:0 0 0 158px}
+.plan>p{margin:0 0 6px;font-weight:600}
+.plan ol{list-style:none;margin:0;padding:0;max-height:38vh;overflow:auto}
+.plan li{display:grid;grid-template-columns:210px 110px minmax(0,1fr) auto;gap:12px;align-items:center;border-top:1px solid var(--ln);min-height:38px}
+.plan li button:first-child{font-weight:600;color:var(--ac)}
+.plan li button:first-child:hover{text-decoration:underline;text-underline-offset:3px}
+.plan li.off{color:var(--t3)}.plan li.off button:first-child{color:var(--t3)}
+.plan li .when{color:var(--t2);font-size:13px}
+.hist{margin:0 0 10px 158px;padding:0;list-style:none;max-height:30vh;overflow:auto;font-size:13px;color:var(--t2)}
+.hist li{padding:3px 0;display:grid;grid-template-columns:64px 1fr}
+
+/* 폰: 정할 것은 폭 전체로 읽고, 나머지 단계는 오른쪽에 맞춘 숫자 세 칸 */
+@media (max-width:980px){
+  :root{--pad:16px;--dock:80px;--cols:minmax(0,1fr) 54px 54px 54px}
+  header{padding:14px var(--pad) 8px;gap:6px}
+  h1{font-size:21px;flex-basis:100%}
+  h1 button{min-height:40px;padding:2px 4px}
+  .tools{width:100%;gap:14px;flex-wrap:wrap;justify-content:space-between}
+  .tools input{order:3;flex:1 0 100%;height:40px;font-size:16px}
+  .tools button,.tools select{min-height:40px}
+  .head>*{min-height:44px;padding:0;align-items:center;justify-content:center;font-size:12px;gap:0;flex-direction:column;line-height:1.35}
+  .head .need{flex-direction:row;justify-content:flex-start;gap:6px;padding:0 10px;font-size:15px}
+  .row::before{display:none}
+  .row{padding-bottom:6px}
+  .name,.roomy .name{grid-column:1;display:flex;align-items:center;flex-wrap:wrap;gap:0 8px;padding:2px 0}
+  .name button{min-height:44px;align-items:center}
+  .no,.wide .no{min-width:1.2em;font-size:21px}
+  .srv,.wide .srv{margin:0;display:flex}
+  .srv a{min-height:40px;display:inline-flex;align-items:center}
+  .cnt{grid-row:1;min-height:48px;text-align:center;font-size:16px;color:var(--t2);border-radius:5px;align-self:stretch}
+  .cnt.new{color:var(--rd);font-weight:700}
+  .cnt[aria-expanded=true]{background:var(--b2);color:var(--t1);font-weight:700}
+  .cnt.new[aria-expanded=true]{color:var(--rd)}
+  .stack{grid-column:1/-1;min-width:0}
+  .stack.c3{background:var(--acb);padding:2px 0;margin-bottom:4px}
+  .stack h3{font-size:12px;font-weight:400;color:var(--t3);margin:4px 0 0 10px}
+  .chat{padding:8px 10px;min-height:48px;border-radius:0;scroll-margin-top:98px}
+  .rest{min-height:40px;padding:5px 10px;width:100%}
+  .lanes{grid-row:auto}
+  .lane{padding:0 10px;min-height:40px}
+  .lane i:last-of-type:not(:first-child){display:none}
+  .lane .end{display:none}
+  .lane span{flex:1}
+  .lane button{min-height:40px}
+  .open{padding:2px 10px 14px}
+  .full,.act,.facts{padding:6px 0 0}
+  .full{font-size:16px}
+  .facts{margin-top:12px;border-top:1px solid var(--ln);padding-top:10px}
+  textarea,.ask textarea{font-size:16px}
+  .btn{height:44px}
+  .btns .lnk{min-height:40px;display:inline-flex;align-items:center}
+  .bench{gap:0 20px}.bench h2{flex:1 0 100%}
+  .bench button{min-height:42px;align-items:center}
+  .solo .bench{grid-template-columns:1fr 1fr;gap:8px 16px}
+  #dock{padding:9px var(--pad) calc(9px + env(safe-area-inset-bottom))}
+  .ask{grid-template-columns:minmax(0,1fr) auto}
+  .ask label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .under,.plan,.hist{margin-left:0}
+  .under button{min-height:40px;width:100%}
+  .under .log{margin:0}
+  #dock:not(.on) .under button{display:none}
+  .under{min-height:0;padding-top:5px}
+  #dock:not(.on) .under:not(.say){display:none}
+  .plan li{grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:4px 0}
+  .plan li button{min-height:40px}
+  .plan li .when,.plan li .what{grid-column:1/-1;margin-top:-6px;padding-bottom:4px}
+  .plan li .x{grid-row:1;grid-column:2}
+  .plan li .when:empty{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <main>
+    <header>
+      <h1 id="h1"></h1>
+      <div class="tools">
+        <button id="brief" type="button"></button>
+        <label>자율 감독 <select id="mode"></select></label>
+        <input id="find" type="search" placeholder="번호, 프로젝트, 채팅 찾기" aria-label="번호, 프로젝트, 채팅 찾기">
+      </div>
+    </header>
+    <div id="head"></div>
+    <div id="board" class="board"></div>
+    <div id="after"></div>
+  </main>
+  <section id="dock" aria-label="감독에게 시키기">
+    <div id="dockTop"></div>
+    <form id="form" class="ask">
+      <label for="say">감독</label>
+      <textarea id="say" rows="1" placeholder="감독에게 시킬 일"></textarea>
+      <button class="btn go">보낼 것 보기</button>
+    </form>
+    <div id="under" class="under"></div>
+  </section>
+</div>
+<script src="../data.js"></script>
+<script>
+const H = window.HUDDLE, $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const NEED = { ask: 1, merge: 1, allow: 1 };
+const STAGES = [['working', '일하는 중', 2], ['need', '정할 것', 3], ['new', '안 본 답', 4], ['idle', '쉬는 중', 5]];
+const stage = t => NEED[t.state] ? 'need' : t.state, colOf = t => STAGES.find(s => s[0] === stage(t))[2];
+const no = t => `${t.p.n}-${t.k}`;
+const ago = m => m < 1 ? '방금' : m < 60 ? `${m}분` : m < 1440 ? `${Math.floor(m / 60)}시간` : `${Math.floor(m / 1440)}일`;
+const EX = ['1-2 끝나면 상점에 새 작물 넣고, 별자리지도는 합쳐 줘', '1/ 커밋해 3/ 테스트 돌려'];
+const PER = 12, SHOW = { need: 4, working: 3, new: 3, idle: 2 };
+const phone = matchMedia('(max-width:980px)'), still = matchMedia('(prefers-reduced-motion:reduce)');
+const S = { open: null, only: null, q: '', page: 0, keep: null, full: new Set(), side: new Map(), text: new Map(), brief: false, plan: null, aim: new Set(), draft: [], hist: false, msg: '' };
+
+/* 어떤 줄이 판에 오르나 */
+const hit = t => { const q = S.q; return no(t) === q || t.title.toLowerCase().includes(q); };
+const hitP = p => String(p.n) === S.q || p.name.toLowerCase().includes(S.q);
+const shown = p => S.q && !hitP(p) ? p.talks.filter(hit) : p.talks;
+function pick() {
+  S.keep = null;
+  if (S.only || S.q) S.keep = new Set(H.projects.filter(p => (!S.only || p.talks.some(t => stage(t) === S.only)) && (!S.q || hitP(p) || p.talks.some(hit))).map(p => p.n));
+}
+const rows = () => H.projects.filter(p => S.keep ? S.keep.has(p.n) && p.talks.length : p.talks.length);
+const bench = () => S.only ? [] : H.projects.filter(p => !p.talks.length && (!S.keep || S.keep.has(p.n)));
+
+/* 그리기 */
+const servers = p => p.servers.length ? `<span class="srv">${p.servers.map(s => `<a href="http://localhost:${s}" target="_blank" rel="noopener" aria-label="켜져 있는 서버 ${s}">:${s}</a>`).join('')}</span>` : '';
+const nameBtn = p => `<button type="button" data-do="call" data-n="${p.n}" title="${esc(p.name)}에 시키기"><span class="no"><i>${p.n}</i></span><b>${esc(p.name)}</b></button>`;
+const lastLine = t => { const d = document.createElement('div'); d.innerHTML = t.full; const p = d.querySelectorAll('p'); return p[p.length - 1]?.textContent ?? t.line; };
+function chat(t) {
+  const s = stage(t), line = s === 'need' ? t.need : s === 'idle' ? '' : s === 'new' && S.brief ? lastLine(t) : t.line;
+  return `<button type="button" class="chat ${s}" data-do="open" data-id="${t.id}" aria-expanded="${S.open === t.id}">
+    <span class="top"><img src="${H.logo(t.ai)}" alt="${H.aiName[t.ai]}"><span class="id">${no(t)}</span><span class="ti">${esc(t.title)}</span>${s === 'new' ? '<span class="dot" role="img" aria-label="안 봄"></span>' : ''}<span class="mn">${t.state === 'allow' ? '<span class="red">허락 대기</span> ' : ''}${ago(t.min)}</span></span>
+    ${line ? `<span class="li">${esc(line)}</span>` : ''}</button>`;
+}
+function stack(p, s, inline) {
+  const all = shown(p).filter(t => stage(t) === s), key = `${p.n}${s}`;
+  const un = S.full.has(key) || S.only === s || S.q, max = SHOW[s];
+  let list = un || all.length <= max + 1 ? all : all.slice(0, max);
+  const o = all.find(t => t.id === S.open); if (o && !list.includes(o)) list = [...list, o];
+  const left = all.length - list.length;
+  return list.map(t => chat(t) + (inline && t.id === S.open ? detail(t) : '')).join('')
+    + (left ? `<button type="button" class="rest" data-do="more" data-key="${key}">${left}개 더</button>` : S.full.has(key) && all.length > max + 1 ? `<button type="button" class="rest" data-do="more" data-key="${key}">접기</button>` : '');
+}
+const ghosts = p => S.draft.filter(d => d.p === p && !d.err && d.kind !== 'wait').map(d => `<div class="ghost">${d.t ? no(d.t) : '새 채팅'}: ${esc(d.text)}</div>`).join('');
+function lane(w, draft) {
+  const a = H.talk(w.when), b = H.talk(w.then); if (!a || !b) return '';
+  const x = colOf(a), y = a.p === b.p ? colOf(b) : 5, i = H.waits.indexOf(w);
+  return `<div class="lane${draft ? ' draft' : ''}${y < x ? ' back' : ''}" style="${phone.matches ? 'grid-column:1/-1' : `grid-column:${Math.min(x, y)}/${Math.max(x, y) + 1}`}"><i></i><span><b>${no(a)}</b> 끝나면 <b>${no(b)}</b>에 ${esc(w.task)}</span>${draft ? '' : `<button type="button" data-do="unwait" data-i="${i}" aria-label="${no(a)} 끝나면 ${no(b)}에 맡긴 일 취소">취소</button>`}<i></i><span class="end">${no(b)}</span></div>`;
+}
+const lanes = p => `<div class="lanes g">${H.waits.filter(w => H.talk(w.when)?.p === p).map(w => lane(w)).join('')}${S.draft.filter(d => d.kind === 'wait' && !d.err && d.when.p === p).map(d => lane({ when: d.when.id, then: d.t.id, task: d.text }, 1)).join('')}</div>`;
+function detail(t) {
+  const s = t.state, v = esc(S.text.get(t.id) ?? '');
+  const facts = `<dl class="facts"><dt>시킨 말</dt><dd>${esc(t.did)}</dd><dt>누가</dt><dd>${H.aiName[t.ai]}</dd><dt>브랜치</dt><dd>${esc(t.branch)}</dd>${t.files ? `<dt>바꾼 파일</dt><dd>${t.files}개</dd>` : ''}</dl>`;
+  const full = `<div class="full">${t.full}${t.cmd && s === 'allow' ? `<code>${esc(t.cmd)}</code>` : ''}</div>`;
+  const act = `<div class="act"><textarea rows="${phone.matches ? 2 : 3}" data-reply="${t.id}" aria-label="${no(t)} ${esc(t.title)}에 답하기" placeholder="${NEED[s] ? '답' : '시킬 일'}">${v}</textarea>
+    <div class="btns">${s === 'merge' ? '<button type="button" class="btn go" data-do="merge">합치기</button><button type="button" class="btn" data-do="keep">합치지 않기</button>' : s === 'allow' ? '<button type="button" class="btn go" data-do="allow">허락</button><button type="button" class="btn" data-do="deny">거절</button>' : ''}<button type="button" class="btn${s === 'merge' || s === 'allow' ? '' : ' go'}" data-do="reply">보내기</button></div>
+    <div class="btns"><button type="button" class="lnk" data-do="go">채팅 열기</button><button type="button" class="lnk" data-do="close">닫기</button></div></div>`;
+  return `<div class="open${phone.matches ? '' : ' g'}">${phone.matches ? full + act + facts : facts + full + act}</div>`;
+}
+function row(p) {
+  const by = Object.fromEntries(STAGES.map(([s]) => [s, shown(p).filter(t => stage(t) === s)]));
+  const cls = `row g${by.need.length ? ' waiting' : ''}${H.talk(S.open)?.p === p && !NEED[H.talk(S.open).state] ? ' plain' : ''}${S.aim.has(p.n) ? ' aim' : ''}`, name = `<div class="name">${nameBtn(p)}${servers(p)}</div>`;
+  const label = `aria-label="${p.n} ${esc(p.name)}"`;
+  if (phone.matches) {
+    const side = S.q ? null : S.side.get(p.n), open = ['working', 'new', 'idle'].filter(s => by[s].length && (S.q || side === s || S.only === s));
+    return `<section class="${cls}" data-n="${p.n}" ${label}>${name}
+      ${STAGES.filter(s => s[0] !== 'need').map(([s, l], i) => by[s].length ? `<button type="button" class="cnt ${s}" style="grid-column:${i + 2}" data-do="side" data-n="${p.n}" data-s="${s}" aria-expanded="${open.includes(s)}" aria-label="${esc(p.name)} ${l} ${by[s].length}개">${by[s].length}</button>` : '').join('')}
+      ${by.need.length ? `<div class="stack c3">${stack(p, 'need', 1)}</div>` : ''}
+      ${open.map(s => `<div class="stack"><h3>${STAGES.find(x => x[0] === s)[1]}</h3>${stack(p, s, 1)}</div>`).join('')}
+      <div class="stack ghosts">${ghosts(p)}</div>${lanes(p)}</section>`;
+  }
+  const o = shown(p).find(t => t.id === S.open);
+  return `<section class="${cls}" data-n="${p.n}" ${label}>${name}
+    ${STAGES.map(([s, , c]) => `<div class="cell c${c}" style="grid-column:${c}">${stack(p, s)}${c === 2 ? `<div class="ghosts">${ghosts(p)}</div>` : ''}</div>`).join('')}${lanes(p)}${o ? detail(o) : ''}</section>`;
+}
+function render() {
+  const need = H.talks.filter(t => NEED[t.state]), np = [...new Set(need.map(t => t.p))].sort((a, b) => a.n - b.n), list = rows(), pages = Math.ceil(list.length / PER);
+  S.page = Math.max(0, Math.min(S.page, pages - 1));
+  document.body.classList.toggle('wide', H.projects.length > 9);
+  document.body.classList.toggle('calm', !np.length); document.body.classList.toggle('roomy', list.length <= 6);
+  $('#h1').innerHTML = !np.length ? '정할 것이 없습니다' : np.length <= 6 ? np.map(p => `<button type="button" data-do="jump" data-n="${p.n}" aria-label="${p.n}번 ${esc(p.name)}의 정할 것 보기">${p.n}번</button>`).join(' ') + '이 기다립니다' : `프로젝트 ${np.length}개에서 ${need.length}개가 기다립니다`;
+  const count = s => H.talks.filter(t => stage(t) === s).length;
+  const any = H.projects.some(p => p.talks.length);
+  document.body.classList.toggle('solo', !any);
+  const order = phone.matches ? [STAGES[1], STAGES[0], STAGES[2], STAGES[3]] : STAGES;
+  $('#head').className = any ? 'head g' : ''; $('#head').innerHTML = !any ? '' : (phone.matches ? '' : '<span></span>') + order.map(([s, l]) => `<button type="button" class="${s}" data-do="only" data-s="${s}" aria-pressed="${S.only === s}" title="${l}만 있는 줄로 추리기"><b>${l}</b> ${count(s)}</button>`).join('');
+  const news = count('new');
+  $('#brief').hidden = !news && !S.brief; $('#brief').textContent = S.brief ? '브리핑 끄기' : '브리핑 켜기 (토큰 사용)';
+  const now = list.slice(S.page * PER, S.page * PER + PER);
+  $('#board').innerHTML = now.map(row).join('') || (any && !bench().length ? `<p class="none">맞는 줄이 없습니다. <button type="button" class="lnk" data-do="clear">모두 보기</button></p>` : '');
+  const b = bench();
+  $('#after').innerHTML = (pages > 1 ? `<nav class="pages" aria-label="프로젝트 번호">${Array.from({ length: pages }, (_, i) => { const g = list.slice(i * PER, i * PER + PER), c = g.reduce((a, p) => a + p.talks.filter(t => NEED[t.state]).length, 0); return `<button type="button" data-do="page" data-i="${i}"${i === S.page ? ' aria-current="page"' : ''}>${g[0].n}–${g[g.length - 1].n}${c ? `<small>정할 것 ${c}</small>` : ''}</button>`; }).join('')}</nav>` : '')
+    + (b.length ? `<div class="bench"><h2>비어 있는 프로젝트</h2>${b.map(p => `<div data-n="${p.n}" class="${S.aim.has(p.n) ? 'aim' : ''}">${nameBtn(p)}${servers(p)}<span class="ghosts">${ghosts(p)}</span></div>`).join('')}</div>` : '');
+}
+function dock() {
+  const on = S.plan;
+  $('#form').hidden = !!on; $('#form').style.display = on ? 'none' : '';
+  const live = on?.filter(d => !d.err) ?? [];
+  $('#dockTop').innerHTML = on ? `<div class="plan"><p>${live.length ? `감독이 보낼 것 ${live.length}개` : '보낼 것이 없습니다'}</p><ol>${on.map((d, i) => `<li class="${d.err ? 'off' : ''}"><button type="button" data-do="see" data-i="${i}">${d.t ? `${no(d.t)} ${esc(d.t.title)}` : d.p ? `${d.p.n} ${esc(d.p.name)}` : esc(d.ref)}</button><span class="when">${d.when ? `${no(d.when)} 끝나면` : d.err ? '' : d.t ? '지금' : '새 채팅'}</span><span class="what">${esc(d.text)}${d.err ? ` (${d.err})` : ''}</span><button type="button" class="lnk x" data-do="drop" data-i="${i}" aria-label="${i + 1}번째 빼기">빼기</button></li>`).join('')}</ol><div class="btns"><button type="button" class="btn go" data-do="send" ${live.length ? '' : 'disabled'}>보내기</button><button type="button" class="btn" data-do="edit">고치기</button></div></div>`
+    : S.hist ? `<ul class="hist">${log().map(x => `<li><span>${x.min ? `${ago(x.min)} 전` : '방금'}</span><span>${esc(x.text)}</span></li>`).join('')}</ul>` : '';
+  const n = log().length;
+  $('#under').classList.toggle('say', !!S.msg);
+  $('#under').innerHTML = `<span role="status">${esc(S.msg)}</span>` + (on ? '' : (S.msg ? '' : EX.map((x, i) => `<button type="button" data-do="ex" data-i="${i}">${x}</button>`).join('')) + (n ? `<button type="button" class="log" data-do="hist" aria-expanded="${S.hist}">감독 기록 ${n}</button>` : ''));
+  document.documentElement.style.setProperty('--dock', `${$('#dock').offsetHeight}px`);
+}
+const log = () => [...H.manager.chat, ...H.manager.did].sort((a, b) => a.min - b.min);
+const tell = m => { S.msg = m; dock(); };
+
+/* 옮겨 가는 것이 보이게: 그리기 전 자리에서 새 자리로 */
+function move(ids, fn, anchor) {
+  const boxes = new Map([...document.querySelectorAll('.chat')].map(e => [e.dataset.id, e.getBoundingClientRect()]));
+  const pin = anchor && document.querySelector(`.row[data-n="${anchor}"]`)?.getBoundingClientRect().top;
+  const tops = new Map([...document.querySelectorAll('.row')].map(e => [e.dataset.n, e.getBoundingClientRect().top]));
+  fn(); render();
+  const r = anchor && document.querySelector(`.row[data-n="${anchor}"]`);
+  if (r && pin != null) { if (pin < 0) r.scrollIntoView({ block: 'start' }); else scrollBy(0, r.getBoundingClientRect().top - pin); }
+  if (still.matches) { for (const id of ids) document.querySelector(`.chat[data-id="${id}"]`)?.animate([{ background: 'var(--acb)' }, { background: 'var(--acb)' }], 1800); return; }
+  const ease = 'cubic-bezier(.2,.8,.2,1)';
+  for (const e of document.querySelectorAll('.row')) { const d = (tops.get(e.dataset.n) ?? NaN) - e.getBoundingClientRect().top; if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 300, easing: ease }); }
+  for (const id of ids) {
+    const e = document.querySelector(`.chat[data-id="${id}"]`), a = boxes.get(id); if (!e) continue;
+    const b = e.getBoundingClientRect(), from = a ? `translate(${a.left - b.left}px,${a.top - b.top}px)` : 'translateY(24px)';
+    e.style.zIndex = 5; e.closest('.row').style.zIndex = 3; e.closest('.row').style.position = 'relative';
+    e.animate([{ transform: from, background: 'var(--b1)', boxShadow: 'inset 0 0 0 1px var(--ac)' }, { transform: 'none', background: 'var(--b1)', boxShadow: 'inset 0 0 0 1px var(--ac)', offset: .4 }, { transform: 'none', boxShadow: 'inset 0 0 0 1px var(--ac)', offset: .8 }, { transform: 'none', boxShadow: 'inset 0 0 0 1px transparent' }], { duration: 1500, easing: ease }).onfinish = () => { e.style.zIndex = ''; };
+  }
+}
+const work = (t, line) => { Object.assign(t, { state: 'working', min: 0, line, need: null, cmd: null, full: t.full }); S.text.delete(t.id); if (phone.matches) S.side.set(t.p.n, 'working'); };
+function settle(t, fn, msg) {
+  move([t.id], () => { fn(); S.open = null; }, t.p.n);
+  tell(msg);
+  const next = document.querySelector('.chat.need') ?? document.querySelector(`.chat[data-id="${t.id}"]`);
+  next?.focus({ preventScroll: true });
+}
+const heard = s => `"${s}" 받고 일하는 중`;
+
+/* 채팅 열고 닫기. 안 본 답은 닫을 때 쉬는 중으로 간다 */
+function shut(focus = true) {
+  const t = H.talk(S.open); if (!t) return;
+  move(t.state === 'new' ? [t.id] : [], () => { if (t.state === 'new') { t.state = 'idle'; if (phone.matches) S.side.set(t.p.n, 'idle'); } S.open = null; }, t.p.n);
+  if (focus) document.querySelector(`.chat[data-id="${t.id}"]`)?.focus({ preventScroll: true });
+}
+function openTalk(t) {
+  if (S.open === t.id) return shut();
+  const before = H.talk(S.open), seen = before?.state === 'new';
+  move(seen ? [before.id] : [], () => { if (seen) before.state = 'idle'; S.open = t.id; if (phone.matches && !NEED[t.state]) S.side.set(t.p.n, t.state); }, t.p.n);
+  S.msg = ''; dock();
+  const c = document.querySelector(`.chat[data-id="${t.id}"]`); if (!c) return;
+  if (phone.matches) { c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'start', behavior: still.matches ? 'auto' : 'smooth' }); }
+  else { document.querySelector('.open textarea')?.focus({ preventScroll: true }); document.querySelector('.open').scrollIntoView({ block: 'nearest' }); }
+}
+function showRow(n) {
+  let i = rows().findIndex(p => p.n === n);
+  if (i < 0 && S.keep) { S.only = null; S.q = $('#find').value = ''; pick(); i = rows().findIndex(p => p.n === n); }
+  if (i >= 0) S.page = Math.floor(i / PER);
+  render();
+  const e = document.querySelector(`#board [data-n="${n}"], .bench [data-n="${n}"]`); e?.scrollIntoView({ block: 'nearest' }); return e;
+}
+
+/* 감독: 번호로 쓴 말과 예시 문장 */
+function parse(s) {
+  const out = [];
+  for (const m of s.matchAll(/(\d+)(?:-(\d+))?\s*\/\s*([^]*?)(?=\s+\d+(?:-\d+)?\s*\/|$)/g)) {
+    const p = H.projects.find(x => x.n === +m[1]), t = m[2] && p?.talks.find(x => x.k === +m[2]), ref = m[2] ? `${m[1]}-${m[2]}` : m[1];
+    out.push({ kind: 'send', p, t: t || null, ref, text: m[3].trim(), err: !p ? '없는 프로젝트입니다' : m[2] && !t ? '없는 채팅입니다' : m[3].trim() ? null : '시킬 말이 없습니다' });
+  }
+  return out;
+}
+function planEx() {
+  const at = (n, k) => H.projects.find(p => p.n === n)?.talks.find(t => t.k === k), a = at(1, 2), b = at(1, 3), task = '새 작물을 상점에 넣기';
+  const m = H.projects.find(p => p.name === '별자리지도')?.talks.find(t => t.state === 'merge');
+  return [
+    { kind: 'wait', p: b?.p, t: b, when: a, ref: '1-3', text: task, err: !a || !b ? '없는 채팅입니다' : H.waits.some(w => w.when === a.id && w.then === b.id) ? '이미 맡겨 둔 일입니다' : null },
+    { kind: 'merge', p: m?.p, t: m, ref: '별자리지도', text: 'main에 합치기', err: m ? null : '합칠 것이 없습니다' }];
+}
+const isNum = s => /^\s*\d+(-\d+)?\s*\//.test(s);
+let aimKey = '';
+function aim() { // 쓰는 동안 줄에 표시한다. 가리키는 줄이 바뀔 때만 다시 그린다
+  const s = $('#say').value, set = new Set();
+  S.draft = S.plan ?? (isNum(s) ? parse(s) : []);
+  for (const d of S.draft) if (d.p) { set.add(d.p.n); if (d.when) set.add(d.when.p.n); }
+  if (!S.plan && !isNum(s) && s.trim()) for (const p of H.projects) if (s.includes(p.name) || new RegExp(`(^|\\D)${p.n}(-\\d|번)`).test(s)) set.add(p.n);
+  S.aim = set;
+  const key = JSON.stringify([[...set], S.draft.map(d => [d.p?.n, d.t?.id, d.text, d.err])]);
+  if (key !== aimKey) { aimKey = key; render(); }
+}
+function grow() { const e = $('#say'); e.style.height = 'auto'; e.style.height = `${e.scrollHeight + 2}px`; }
+function setSay(s) { $('#say').value = s; S.msg = ''; grow(); aim(); dock(); $('#say').focus(); $('#say').setSelectionRange(s.length, s.length); }
+function submit() {
+  const s = $('#say').value.trim(); if (!s) return $('#say').focus();
+  if (isNum(s)) S.plan = parse(s); else if (s === EX[0]) S.plan = planEx();
+  else return tell('시안이라 예시 문장에만 답합니다.');
+  S.msg = ''; S.hist = false; S.open = null; aim(); dock();
+  const f = S.plan.find(d => d.p && !d.err); if (f) showRow(f.p.n);
+  $('[data-do=send]:not(:disabled), [data-do=edit]')?.focus({ preventScroll: true });
+}
+function send() {
+  const go = S.plan.filter(d => !d.err), ids = [], s = $('#say').value.trim();
+  move(ids, () => {
+    for (const d of go) {
+      if (d.kind === 'wait') { H.waits.push({ when: d.when.id, then: d.t.id, task: d.text }); continue; }
+      let t = d.t;
+      if (!t) { t = { id: `n${Date.now()}${ids.length}`, k: Math.max(0, ...d.p.talks.map(x => x.k)) + 1, title: d.text, ai: 'claude', branch: 'main', did: d.text, full: '<p>아직 답이 없습니다.</p>', files: 0, p: d.p }; d.p.talks.push(t); H.talks.push(t); }
+      work(t, d.kind === 'merge' ? 'main에 합치는 중' : d.t ? heard(d.text) : '방금 시킨 일을 읽는 중'); ids.push(t.id);
+    }
+    H.manager.chat.unshift({ min: 0, text: `"${s}" 시킴. ${go.map(d => `${d.t ? no(d.t) : d.p.n}: ${d.text}`).join(', ')}` });
+    S.plan = null; S.draft = []; S.aim = new Set(); aimKey = '';
+    $('#say').value = '';
+  });
+  grow(); tell(`${go.length}개를 보냈습니다.`); $('#say').focus({ preventScroll: true });
+}
+
+const DO = {
+  open: e => openTalk(H.talk(e.dataset.id)), close: () => shut(),
+  reply: () => { const t = H.talk(S.open), s = (S.text.get(t.id) ?? '').trim(); if (!s) return $(`[data-reply="${t.id}"]`).focus(); settle(t, () => work(t, heard(s)), `${no(t)}에 보냈습니다.`); },
+  merge: () => { const t = H.talk(S.open); settle(t, () => work(t, 'main에 합치는 중'), `${no(t)}을 합칩니다.`); },
+  keep: () => { const t = H.talk(S.open); settle(t, () => { Object.assign(t, { state: 'idle', need: null, min: 0 }); if (phone.matches) S.side.set(t.p.n, 'idle'); }, `${no(t)}은 합치지 않고 두었습니다.`); },
+  allow: () => { const t = H.talk(S.open); settle(t, () => work(t, '허락받은 명령을 실행하는 중'), `${no(t)}에 허락했습니다.`); },
+  deny: () => { const t = H.talk(S.open); settle(t, () => work(t, '거절을 받고 다시 생각하는 중'), `${no(t)}의 명령을 거절했습니다.`); },
+  go: () => tell(`시안이라 ${no(H.talk(S.open))} 채팅으로 넘어가지는 않습니다.`),
+  more: e => { const k = e.dataset.key; S.full.has(k) ? S.full.delete(k) : S.full.add(k); render(); document.querySelector(`[data-key="${k}"]`)?.focus({ preventScroll: true }); },
+  side: e => { const n = +e.dataset.n, s = e.dataset.s; S.side.get(n) === s ? S.side.delete(n) : S.side.set(n, s); render(); document.querySelector(`.cnt[data-n="${n}"][data-s="${s}"]`)?.focus({ preventScroll: true }); },
+  only: e => { const s = e.dataset.s; S.only = S.only === s ? null : s; S.page = 0; S.open = null; pick(); render(); scrollTo(0, 0); document.querySelector(`.head [data-s="${s}"]`)?.focus({ preventScroll: true }); },
+  clear: () => { S.only = null; S.q = $('#find').value = ''; pick(); render(); $('#find').focus(); },
+  page: e => { const i = +e.dataset.i; S.page = i; S.open = null; render(); scrollTo(0, 0); document.querySelector('.row .chat, .row button')?.focus({ preventScroll: true }); },
+  jump: e => { const p = H.projects.find(x => x.n === +e.dataset.n), t = p.talks.find(x => NEED[x.state]); showRow(p.n); if (S.open !== t.id) openTalk(t); },
+  call: e => { if (S.plan) return; const v = $('#say').value.trimEnd(); setSay(`${v ? `${v} ` : ''}${e.dataset.n}/ `); },
+  unwait: e => { const w = H.waits.splice(+e.dataset.i, 1)[0]; render(); tell(`${no(H.talk(w.when))} 뒤에 맡긴 일을 취소했습니다.`); },
+  ex: e => setSay(EX[e.dataset.i]), see: e => { const d = S.plan[e.dataset.i]; if (d.p) showRow(d.p.n); },
+  drop: e => { S.plan.splice(e.dataset.i, 1); if (!S.plan.length) S.plan = null; aim(); dock(); (S.plan ? $('[data-do=edit]') : $('#say')).focus(); },
+  edit: () => { S.plan = null; aim(); dock(); $('#say').focus(); }, send,
+  hist: () => { S.hist = !S.hist; dock(); $('[data-do=hist]').focus(); },
+};
+document.addEventListener('click', ev => { const e = ev.target.closest('[data-do]'); if (e) DO[e.dataset.do](e); });
+document.addEventListener('pointerdown', ev => { if (!ev.target.closest('#dock')) $('#dock').classList.remove('on'); });
+$('#dock').addEventListener('focusin', () => $('#dock').classList.add('on'));
+$('#form').onsubmit = ev => { ev.preventDefault(); submit(); };
+$('#say').oninput = () => { grow(); aim(); if (S.msg) { S.msg = ''; dock(); } };
+document.addEventListener('input', ev => { const id = ev.target.dataset?.reply; if (id) S.text.set(id, ev.target.value); });
+$('#find').oninput = ev => { S.q = ev.target.value.trim().toLowerCase(); S.page = 0; pick(); render(); };
+$('#brief').onclick = () => { S.brief = !S.brief; render(); tell(S.brief ? '안 본 답을 한 줄로 정리했습니다.' : '브리핑을 껐습니다.'); };
+$('#mode').innerHTML = H.manager.modes.map(m => `<option${m === H.manager.mode ? ' selected' : ''}>${m}</option>`).join('');
+$('#mode').onchange = ev => { H.manager.mode = ev.target.value; tell(`자율 감독: ${H.manager.mode}`); };
+document.addEventListener('keydown', ev => {
+  if (ev.isComposing) return;
+  if (ev.key === 'Enter' && !ev.shiftKey && ev.target.matches('textarea')) { ev.preventDefault(); return ev.target.id === 'say' ? submit() : DO.reply(); }
+  if (ev.key === 'Escape') { if (S.plan) DO.edit(); else if (S.open) shut(); return; }
+  // 판 위에서는 방향키로 칸을 오간다
+  const c = ev.target.closest?.('.chat'), dir = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[ev.key];
+  if (!c || !dir) return;
+  const a = c.getBoundingClientRect(); let best, min = 1e9;
+  for (const e of document.querySelectorAll('.chat')) { const b = e.getBoundingClientRect(), dx = b.left - a.left, dy = b.top - a.top, along = dx * dir[0] + dy * dir[1], off = Math.abs(dir[0] ? dy : dx); if (e !== c && along > 4 && along + off * 4 < min) { min = along + off * 4; best = e; } }
+  if (best) { ev.preventDefault(); best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest' }); }
+});
+phone.onchange = () => { render(); dock(); };
+new ResizeObserver(() => document.documentElement.style.setProperty('--dock', `${$('#dock').offsetHeight}px`)).observe($('#dock'));
+render(); dock();
+</script>
+</body>
+</html>

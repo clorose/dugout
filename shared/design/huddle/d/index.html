@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>허들</title>
+<style>
+:root{--t1:var(--text,#17181c);--t2:var(--tx-2,#55575f);--t3:var(--muted,#6b6d77);--page:var(--bg,#fff);--fill:var(--soft,#f1f1f3);--rule:var(--line-2,rgba(15,15,25,.14));--ac:var(--accent,#5b5de0);--rd:var(--red,#d6403a);--side:136px;--gap:28px}
+*{box-sizing:border-box}
+html{scroll-padding:32px 0 110px}
+body{margin:0;background:var(--page);color:var(--t1);font:17px/1.7 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,textarea,input{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;padding:0;margin:0;text-align:inherit;cursor:pointer;display:inline;user-select:text;word-break:inherit}
+a{color:inherit}
+p,h1,h2,ul{margin:0}
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px;border-radius:3px}
+[hidden]{display:none!important}
+.sheet{max-width:1240px;margin:0 auto;padding:0 44px;display:grid;grid-template-columns:minmax(0,828px) minmax(180px,216px);justify-content:space-between;column-gap:56px}
+.row{display:grid;grid-template-columns:var(--side) minmax(0,1fr);column-gap:var(--gap);align-items:baseline}
+.row>:not(.m){grid-column:2}
+.m{grid-column:1;text-align:right;font-size:14px;line-height:1.4;color:var(--t3);white-space:nowrap;font-variant-numeric:tabular-nums}
+.m b{font-weight:600;color:var(--t1);margin-left:5px}
+.m img{width:15px;height:15px;vertical-align:-2.5px;margin-left:5px;border-radius:3px}
+.dot::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--rd);margin-right:7px;vertical-align:1px}
+
+/* 첫 문단 */
+.lead{padding-top:60px}
+h1{font-size:32px;line-height:1.45;font-weight:700;letter-spacing:-.025em;text-wrap:pretty}
+.under{margin-top:14px;color:var(--t2)}
+.jump{text-decoration:underline;text-decoration-color:var(--ac);text-decoration-thickness:2px;text-underline-offset:6px}
+.under .jump{text-underline-offset:4px;text-decoration-thickness:1px;color:var(--t1)}
+
+/* 대목 */
+.proj{margin-top:60px}
+.proj>.row+.row{margin-top:14px}
+h2,.pn{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.02em}
+.pn{color:var(--t1)}
+.srv{margin-left:12px;font-size:14px;color:var(--t3);white-space:nowrap}
+.srv a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--rule)}
+.say{font-size:20px;line-height:1.7;letter-spacing:-.012em;text-wrap:pretty}
+.small{font-size:16px;color:var(--t2)}
+.name{font-weight:600;color:var(--t1);text-decoration:underline;text-decoration-color:var(--rule);text-decoration-thickness:1px;text-underline-offset:5px}
+.small .name{font-weight:500}
+.ask{color:var(--ac);font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.ask.red{color:var(--rd)}
+.ask[aria-expanded=true]{text-decoration:none}
+.name:hover,.ask:hover,.jump:hover,.idx button:hover,.word:hover{text-decoration:underline;text-decoration-color:currentColor;text-underline-offset:5px}
+.done{color:var(--t2)}
+.done q{color:var(--t1)}
+q{quotes:"“" "”"}
+.n{font-size:.82em;white-space:nowrap;color:var(--t3);font-variant-numeric:tabular-nums;font-weight:400;margin-right:4px}
+.run{line-height:1.95}
+.flow{margin-top:60px}
+.flow>.row+.row,.proj>.row.small-row+.small-row{margin-top:8px}
+.flow .own{font-weight:700;color:var(--t1);text-decoration-color:var(--rule);text-underline-offset:5px}
+
+/* 펼친 답 */
+.open{padding:10px 0 18px}
+.quote{padding-left:28px;font-size:17px;line-height:1.75;color:var(--t1);max-width:60ch}
+.quote p+p,.quote ul+p,.quote p+ul{margin-top:10px}
+.quote ul{padding-left:18px}.quote li+li{margin-top:4px}
+.from{padding-left:28px;font-size:15px;color:var(--t3);margin-bottom:10px}
+.cmd{padding-left:28px;margin-top:14px;font-size:16px;color:var(--t2)}
+code{font:14.5px/1.5 ui-monospace,Menlo,monospace;color:var(--rd)}
+.write{margin-top:18px;display:flex;align-items:flex-end;background:var(--fill);border-radius:10px;padding-right:18px}
+.write:focus-within{outline:2px solid var(--ac);outline-offset:0}
+textarea,.find{flex:1;min-width:0;width:100%;border:0;background:none;resize:none;padding:12px 18px;font-size:17px;line-height:1.55;outline:0;display:block;border-radius:10px;max-height:40vh}
+textarea:focus-visible{outline:0}
+textarea::placeholder,.find::placeholder{color:var(--t3);opacity:1}
+.send{min-height:50px;font-weight:600;color:var(--ac);white-space:nowrap}
+.acts{display:flex;gap:24px;align-items:center;margin-top:12px}
+.word{font-weight:600;min-height:40px}
+.main{background:var(--t1);color:var(--page);border-radius:9px;padding:0 20px}
+.main:hover{text-decoration:none;opacity:.86}
+.quietly{color:var(--t3);font-weight:500}
+.inl{min-height:0;color:var(--ac);margin-left:4px}
+.pager{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:36px;font-size:15px;color:var(--t3)}
+.pager button{min-height:40px;min-width:24px}.pager [aria-current]{font-weight:700;color:var(--t1)}
+.pick{margin:0 5px;color:var(--t3)}.pick[aria-pressed=true]{color:var(--t1);font-weight:700}
+
+/* 오른쪽 여백: 찾기와 차례 */
+aside{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:60px 4px 32px;scrollbar-width:thin}
+.find{background:var(--fill);font-size:15px;padding:9px 14px}
+.find:focus{outline:2px solid var(--ac);outline-offset:-1px}
+.idx{margin-top:16px;font-size:15px;line-height:1.45}
+.idx button{color:var(--t3);display:flex;width:100%;gap:10px;padding:5px 0;font-variant-numeric:tabular-nums}
+.idx button i{font-style:normal;min-width:20px;text-align:right;flex:none}
+.idx .on{color:var(--t1);font-weight:700}
+.idx.nums{display:grid;grid-template-columns:repeat(6,1fr)}
+.idx.nums button{justify-content:center;padding:4px 0}
+.idx.nums i{min-width:0}
+.idx .res i{min-width:44px;text-align:left}
+.idx .pager{margin-top:8px}.idx .pager button{width:auto}
+
+/* 답장 */
+.reply{position:sticky;bottom:0;background:var(--page);border-top:1px solid var(--rule);padding:14px 0 22px;margin-top:52px;z-index:2}
+.reply .write{margin:0}
+.reply .m{padding-top:14px;align-self:start;color:var(--t1);font-weight:600}
+.panel{max-height:52vh;overflow:auto;padding:4px 0 16px}
+.panel .main{margin-left:4px}
+.panel .row{--side:44px;--gap:14px}
+.panel .row+.row{margin-top:8px}
+.panel .m{padding:0;font-weight:600}
+.egs{margin:2px 0 8px;font-size:15px;color:var(--t2)}
+.egs button{display:block;padding:7px 0;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:4px}
+.finder{display:none}
+.end{height:16vh}
+#chat{max-width:1240px;margin:0 auto;padding:36px 44px 60px}
+#chat .in{max-width:828px}
+#chat .row+.row{margin-top:24px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+@media (max-width:1000px){
+  .sheet{display:block;padding:0 20px;max-width:760px}
+  #chat{padding:12px 20px 40px}
+  .row{display:block}.m{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+  .m b{margin:0;order:-1}.m img{margin:0}
+  .lead{padding-top:28px}h1{font-size:25px}
+  .proj{margin-top:46px}.flow{margin-top:46px}
+  .proj>.row+.row{margin-top:18px}.flow>.row+.row,.proj>.row.small-row+.small-row{margin-top:14px}
+  .m b.dot{display:flex;align-items:center}
+  .head{display:flex;gap:9px;align-items:baseline}.head .m{font-size:22px;margin:0}.head .m b{margin:0}
+  h2,.pn{font-size:22px}.say{font-size:18px;line-height:1.72}.srv{margin-left:8px}
+  .quote,.from,.cmd{padding-left:16px}.quote{font-size:16.5px}
+  .name,.ask,.jump,.inl,.own,.pick,.srv a{padding-block:12px}.pn[data-a]{padding-block:6px}.inl,.pick{margin-block:-12px}
+  .run{line-height:40px}
+  .main{min-height:44px}
+  .reply{padding:8px 0 12px;margin-top:36px}
+  .reply>.row{display:flex;gap:12px;align-items:flex-end}.reply>.row>.m{display:none}
+  .reply>.row>.body{flex:1;min-width:0}
+  .panel .row{display:flex;gap:10px}.panel .m{flex:none;padding-top:3px;min-width:28px}
+  .egs button{min-height:40px}
+  .finder{display:block;min-height:50px;font-weight:600;white-space:nowrap}
+  aside{display:none;position:fixed;inset:auto 0 71px;max-height:66vh;background:var(--page);z-index:3;padding:18px 20px;box-shadow:0 -1px 0 var(--rule)}
+  aside.show{display:block}
+  .find{font-size:16px;min-height:44px}
+  .idx button{min-height:40px;align-items:center}
+}
+</style>
+<div class="sheet" id="sheet">
+  <main>
+    <div class="lead" id="lead"></div>
+    <div id="s-decide"></div><div id="s-new"></div>
+    <div class="flow" id="s-run"></div>
+    <div class="flow" id="s-quiet"></div>
+    <div class="flow" id="s-close"></div>
+    <div class="reply" id="reply"></div>
+  </main>
+  <aside id="side" aria-label="찾기와 차례">
+    <input class="find" id="find" type="search" placeholder="번호, 이름, 제목" aria-label="번호, 프로젝트, 채팅 제목으로 찾기" autocomplete="off">
+    <nav id="idx" aria-label="프로젝트로 가기"></nav>
+  </aside>
+</div>
+<div id="chat" hidden></div>
+<div class="sr" id="live" aria-live="polite"></div>
+<script src="../data.js"></script>
+<script>
+const H = window.HUDDLE, $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/* ── 말 다듬기: 조사, 수, 시간 ── */
+function closed(w) { // 받침이 있나
+  const c = String(w).replace(/[^가-힣a-z0-9]+$/i, '').slice(-1), k = c.charCodeAt(0);
+  return k >= 0xac00 && k <= 0xd7a3 ? (k - 0xac00) % 28 > 0 : /[013678lmn]/i.test(c);
+}
+const J = (w, pair) => { const [a, b] = pair.split('/'); return closed(w) ? a : b; };
+const NUM = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+const cnt = (n, u) => n <= 10 ? `${NUM[n]} ${u}` : `${n}${u}`;
+const span = m => m < 60 ? `${m}분` : m < 1440 ? `${Math.floor(m / 60)}시간` : `${Math.floor(m / 1440)}일`;
+const ago = m => m < 1 ? '방금' : `${span(m)} 전`;
+const since = m => m < 1 ? '방금부터' : `${span(m)}째`;
+
+/* ── 상태 ── */
+const DEC = ['ask', 'merge', 'allow'], isDec = t => DEC.includes(t.state), PER = 12;
+const open = new Set(), openP = new Set(), openIdle = new Set(), draft = new Map(), page = { decide: 0, new: 0, run: 0 };
+const no = t => `${t.p.n}-${t.k}`;
+for (const t of H.talks) t.slot = isDec(t) ? 'decide' : t.state === 'new' ? 'new' : 'rest';
+const tiers = { decide: [], new: [], run: [], quiet: [] };
+for (const p of H.projects) {
+  p.tier = p.talks.some(t => t.slot === 'decide') ? 'decide' : p.talks.some(t => t.slot === 'new') ? 'new' : p.talks.some(t => t.state === 'working') ? 'run' : 'quiet';
+  tiers[p.tier].push(p);
+}
+const order = tiers.decide.flatMap(p => p.talks.filter(t => t.slot === 'decide')); // 읽는 순서
+if (order[0]) open.add(order[0].id);
+let answered = 0, brief = false, briefed = null, mgr = null, log = [], replyOn = false, resPage = 0, seq = 0;
+
+/* ── 조각 ── */
+const name = t => `<a href="#chat/${t.id}" class="name" data-a="chat" data-id="${t.id}">${esc(t.title)}</a>`;
+const M = (t, dot) => `<div class="m">${ago(t.min)}<img src="${H.logo(t.ai)}" alt="${esc(H.aiName[t.ai] ?? t.ai)}"><b class="${dot ? 'dot' : ''}">${no(t)}</b></div>`;
+const servers = p => p.servers.length ? `<span class="srv">개발 서버 ${p.servers.map(s => `<a href="http://localhost:${s}" target="_blank" rel="noreferrer">${s}</a>`).join(', ')}</span>` : '';
+const fold = (t, words) => `<a role="button" href="#" class="ask ${t.state === 'allow' ? 'red' : ''}" data-a="fold" data-id="${t.id}" aria-expanded="${open.has(t.id)}">${words}</a>`;
+const box = (key, hint, id) => `<div class="write"><textarea rows="1" data-key="${key}" placeholder="${esc(hint)}" aria-label="${esc(hint)}">${esc(draft.get(key) ?? '')}</textarea><button class="send" data-a="${id}" data-id="${key}">보내기</button></div>`;
+
+function answerBox(t) {
+  const acts = t.state === 'merge' ? '<button class="word main" data-a="merge" data-id="ID">합치기</button>'
+    : t.state === 'allow' ? '<button class="word main" data-a="allow" data-id="ID">허락</button><button class="word" data-a="deny" data-id="ID">거절</button>' : '';
+  return `${t.cmd && t.state === 'allow' ? `<p class="cmd">허락하시면 <code>${esc(t.cmd)}</code> 명령을 합니다.</p>` : ''}
+    ${box(t.id, isDec(t) ? '답 적기' : '이어서 시킬 일', 'say')}${acts ? `<div class="acts">${acts.replaceAll('ID', t.id)}</div>` : ''}`;
+}
+const opened = t => `<div class="open"><p class="from"><q>${esc(t.did)}</q>라고 시키신 일입니다.</p><div class="quote">${t.full}</div>${answerBox(t)}</div>`;
+
+/* 정할 것 한 대목. also: 바로 앞 채팅도 같은 것을 물었나 */
+function sentence(t, also) {
+  const T = name(t), is = also ? '도' : J(t.title, '은/는'), on = open.has(t.id), line = on ? '' : ` ${esc(t.line)}`;
+  if (t.state === 'merge') return `${T}${also ? '도' : J(t.title, '이/가')} 끝났습니다.${line} ${t.files ? `${on ? `${esc(t.branch)} 브랜치에서 ` : ''}파일 ${t.files}개를 바꿨고, ` : ''}${fold(t, '합쳐도 되는지 묻습니다.')}`;
+  if (t.state === 'allow') return `${T}${is} 허락을 받으려고 ${since(t.min)} 멈춰 있습니다.${line} ${fold(t, esc(t.need))}`;
+  if (t.state === 'ask') return `${T}${is} ${since(t.min)} 답을 기다립니다.${line} ${fold(t, esc(t.need))}`;
+  // 끝난 답
+  return `${T}${also ? '에도' : '에서'} ${t.seen ? '온 답은 보셨습니다.' : '답이 와 있습니다.'}${line} ${fold(t, on ? '접기' : t.seen ? '다시 읽기' : '답 읽기')}`;
+}
+const brief1 = t => t.state === 'merge' ? `${name(t)}, ${t.files ? `파일 ${t.files}개. ` : ''}${fold(t, '합쳐도 되는지 묻습니다.')}` : isDec(t) ? `${name(t)}. ${fold(t, esc(t.need))}` : sentence(t);
+const row = (t, body, cls = 'say') => `<div class="row ${cls === 'small' ? 'small-row' : ''}" id="t-${t.id}">${M(t, t.state === 'new')}<div><p class="${cls}">${body}</p>${open.has(t.id) && !t.rec ? opened(t) : ''}</div></div>`;
+const GROUP = { ask: '답을 기다리는', merge: '합쳐도 되는지 묻는', allow: '허락을 기다리는', new: '답이 와 있는', seen: '답을 보신' };
+
+function slotRows(list) {
+  if (list.length <= 2) return list.map((t, i) => t.rec ? row(t, t.rec, 'say done') : row(t, sentence(t, i && list[i - 1].state === t.state && !list[i - 1].rec))).join('');
+  if (list.length <= 5) return list.map(t => t.rec ? row(t, t.rec, 'small') : row(t, brief1(t), 'say')).join('');
+  let h = '';
+  for (const g of Object.keys(GROUP)) {
+    const xs = list.filter(t => !t.rec && (t.seen ? 'seen' : t.state) === g); if (!xs.length) continue;
+    const old = xs.reduce((a, b) => b.min > a.min ? b : a);
+    h += `<div class="row"><div><p class="say">${GROUP[g]} 채팅이 ${xs.length > 1 ? `${xs.length}개입니다.` : '하나 있습니다.'}${isDec(old) && xs.length > 1 ? ` 가장 오래된 것은 ${since(old.min)}입니다.` : ''}</p>
+      <p class="run">${xs.map(t => `<span class="it"><span class="n">${no(t)}</span>${fold(t, esc(t.title))}</span>`).join(', ')}</p></div></div>`;
+    h += xs.filter(t => open.has(t.id)).map(t => row(t, sentence(t))).join('');
+  }
+  const recs = list.filter(t => t.rec);
+  return h + recs.map(t => row(t, t.rec, 'small')).join('');
+}
+/* 일하는 중이거나 쉬는 채팅. own: 앞에 붙일 프로젝트 이름 */
+function restRows(p, own) {
+  const rest = p.talks.filter(t => t.slot === 'rest'), work = rest.filter(t => t.state === 'working'), idle = rest.filter(t => t.state !== 'working');
+  const who = own ? `<a role="button" href="#" class="own" data-a="order" data-id="${p.n}" aria-expanded="${openP.has(p.n)}" aria-label="${esc(p.name)}에 시키기">${esc(p.name)}</a>` : '';
+  let used = false; const mine = w => { if (!own || used) return ''; used = true; return who + w + ' '; };
+  const num = `<div class="m"><b>${p.n}</b></div>`;
+  let h = '';
+  if (work.length <= 3) h += work.map(t => row(t, t.rec ? `${mine('의')}${t.rec}` : `${mine('의')}${name(t)}${J(t.title, '은/는')} ${esc(t.line)}입니다.`, 'small')).join('');
+  else h += `<div class="row small-row">${own ? num : ''}<div class="small"><p>${mine('에서는')}채팅 ${work.length}개가 일하고 있습니다.</p><p class="run">${work.map(t => `<span class="it"><span class="n">${no(t)}</span>${name(t)} ${t.rec ? '시키신 일을 하는 중' : esc(t.line)}</span>`).join(', ')}</p></div></div>`;
+  if (idle.length <= 2) h += idle.map(t => row(t, `${mine('의')}${name(t)}${J(t.title, '은/는')} 쉬고 있습니다. ${esc(t.line)}`, 'small')).join('');
+  else h += `<div class="row small-row"><div class="small">${mine('의')}${rest.length < p.talks.length || work.length ? '나머지 ' : ''}채팅 ${idle.length}개는 <a role="button" href="#" class="name" data-a="idle" data-id="${p.n}" aria-expanded="${openIdle.has(p.n)}">쉬고 있습니다.</a>${openIdle.has(p.n) ? `<p class="run">${idle.map(t => `<span class="it"><span class="n">${no(t)}</span>${name(t)}</span>`).join(', ')}</p>` : ''}</div></div>`;
+  return h;
+}
+const orderRow = p => openP.has(p.n) ? `<div class="row"><div>${box(`p${p.n}`, `${p.name}에 시킬 일`, 'give')}</div></div>` : '';
+
+function projBlock(p) {
+  return `<section class="proj" id="p-${p.n}"><div class="row head"><div class="m pn"><b>${p.n}</b></div><h2><button class="pn" data-a="order" data-id="${p.n}" aria-expanded="${openP.has(p.n)}" aria-label="${esc(p.name)}에 시키기">${esc(p.name)}</button>${servers(p)}</h2></div>
+    ${orderRow(p)}${slotRows(p.talks.filter(t => t.slot === 'decide'))}${slotRows(p.talks.filter(t => t.slot === 'new'))}${restRows(p)}</section>`;
+}
+function pager(key, total, cur, per = PER) {
+  const n = Math.ceil(total / per); if (n < 2) return '';
+  return `<nav class="pager" aria-label="쪽">${Array.from({ length: n }, (_, i) => `<button data-a="page" data-id="${key}" data-i="${i}" ${i === cur ? 'aria-current="page"' : ''} aria-label="${i + 1}쪽">${i + 1}</button>`).join('')}</nav>`;
+}
+const paged = k => tiers[k].slice(page[k] * PER, page[k] * PER + PER);
+const pageRow = k => { const h = pager(k, tiers[k].length, page[k]); return h && `<div class="row"><div>${h}</div></div>`; };
+
+/* ── 그리기 ── */
+const put = (sel, h) => { const e = $(sel); e.innerHTML = h; e.hidden = !h; e.querySelectorAll('textarea').forEach(grow); };
+function lead() {
+  const D = H.talks.filter(isDec), N = H.talks.filter(t => t.state === 'new').length, W = H.talks.filter(t => t.state === 'working').length;
+  const go = (k, s) => `<a role="button" href="#" class="jump" data-a="go" data-id="${k}">${s}</a>`;
+  let a = D.length > 1 ? `${go('dec', cnt(D.length, '가지'))}를 정해 주셔야 합니다.` : D.length ? `${go('dec', '한 가지')}만 정해 주시면 됩니다.`
+    : answered ? '정하실 것은 모두 끝났습니다.' : W || N ? '지금 정하실 것은 없습니다.' : '지금은 정하실 것도, 굴러가는 일도 없습니다.';
+  const nn = N ? go('new', N === 1 ? '하나' : cnt(N, '개')) : '';
+  if (W && N) a += ` 채팅 ${cnt(W, '개')}가 일하고 있고, 안 보신 답이 ${nn} 있습니다.`;
+  else if (W) a += ` 채팅 ${cnt(W, '개')}가 일하고 있습니다.`;
+  else if (N) a += ` 안 보신 답이 ${nn} 있습니다.`;
+  let b = '';
+  if (D.length > 3) {
+    const by = [['ask', '물어본 것이'], ['merge', '합쳐도 되는지가'], ['allow', '허락을 기다리는 것이']].map(([k, s]) => [k, s, D.filter(t => t.state === k).length]).filter(x => x[2]);
+    if (by.length > 1) b += by.map(([k, s, n]) => `${s} ${go(k, `${n}개`)}`).join(', ') + '입니다. ';
+  }
+  if (D.length > 1) { const o = D.reduce((x, y) => y.min > x.min ? y : x); b += `가장 오래 기다린 것은 ${esc(o.p.name)}의 ${go(`id:${o.id}`, esc(o.title))}${J(o.title, '으로/로')}, ${since(o.min)}입니다.`; }
+  let c = '';
+  if (briefed) { const xs = briefed.slice(briefed.at * 8, briefed.at * 8 + 8); c = `<div class="under">${xs.map(t => `${esc(t.p.name)}의 ${name(t)}: ${esc(t.line)}`).join(' ')}${pager('brief', briefed.length, briefed.at, 8)}</div>`; }
+  put('#lead', `<div class="row"><div><h1>${a}</h1>${b ? `<p class="under">${b}</p>` : ''}${c}</div></div>`);
+}
+function secs(...ks) {
+  for (const k of ks) {
+    if (k === 'decide' || k === 'new') put(`#s-${k}`, tiers[k].length ? paged(k).map(projBlock).join('') + pageRow(k) : '');
+    if (k === 'run') put('#s-run', tiers.run.length ? paged('run').map(p => `<div class="row small-row" id="p-${p.n}"></div>${restRows(p, true)}${p.servers.length ? `<div class="row"><p class="small">${esc(p.name)}의 개발 서버가 ${ports(p)}에서 돌고 있습니다.</p></div>` : ''}${orderRow(p)}`).join('') + pageRow('run') : '');
+    if (k === 'quiet') quiet();
+  }
+}
+const ports = p => p.servers.map(s => `<a class="name" href="http://localhost:${s}" target="_blank" rel="noreferrer">${s}</a>`).join(', ');
+function quiet() {
+  const q = tiers.quiet; if (!q.length) return put('#s-quiet', '');
+  const names = q.map(p => `<span id="p-${p.n}"><span class="n">${p.n}</span><a role="button" href="#" class="name" data-a="order" data-id="${p.n}" aria-expanded="${openP.has(p.n)}" aria-label="${p.n} ${esc(p.name)}에 시키기">${esc(p.name)}</a></span>`).join(', ');
+  const on = q.filter(p => p.servers.length), last = q.at(-1).name;
+  let h = `<div class="row"><p class="small ${q.length > 8 ? 'run' : ''}">${names}${J(last, '은/는')} 조용합니다.${on.length ? ` ${on.map(p => `${esc(p.name)}(${ports(p)})`).join(', ')}${J(on.at(-1).name, '은/는')} 개발 서버만 켜져 있습니다.` : ''}</p></div>`;
+  for (const p of q) if (openP.has(p.n)) h += orderRow(p) + (p.talks.length ? restRows(p, true) : '');
+  put('#s-quiet', h);
+}
+function close() {
+  const T = id => H.talk(id); let h = '';
+  for (const [i, w] of H.waits.entries()) {
+    const a = T(w.when), b = T(w.then); if (!a || !b) continue;
+    h += `<div class="row"><div class="m"><b>${no(a)}</b></div><p class="small">${name(a)}${J(a.title, '이/가')} 끝나면 ${name(b)}에 <q>${esc(w.task)}</q>${J(w.task, '을/를')} ${w.off ? '시키려던 것은 취소하셨습니다.' : '시킵니다.'} <button class="word inl" data-a="wait" data-id="${i}">${w.off ? '되돌리기' : '취소'}</button></p></div>`;
+  }
+  for (const d of H.manager.did) {
+    const t = T(d.talk), s = esc(d.text), x = t && esc(t.title);
+    h += `<div class="row">${t ? `<div class="m"><b>${no(t)}</b></div>` : ''}<p class="small">${ago(d.min)}에 감독이 ${t && s.startsWith(x) ? name(t) + s.slice(x.length) : s}.</p></div>`;
+  }
+  h += log.map(l => `<div class="row"><div class="m">${ago(0)}</div><p class="small"><q>${esc(l.text)}</q>라고 답장하셨고, ${l.done}</p></div>`).join('');
+  const N = H.talks.filter(t => t.state === 'new').length;
+  h += `<div class="row"><p class="small">시키지 않아도 스스로 답하는 자율 감독은 ${H.manager.modes.map(m => `<button class="pick" data-a="mode" data-id="${m}" aria-pressed="${m === H.manager.mode}">${m}</button>`).join('')}</p></div>
+    <div class="row"><p class="small">안 보신 답을 AI가 한 줄로 줄이는 브리핑은 <button class="pick" data-a="brief" data-id="" aria-pressed="${!brief}">꺼짐</button><button class="pick" data-a="brief" data-id="1" aria-pressed="${brief}">켜짐</button>${brief && N ? ` <button class="word inl" data-a="briefnow">토큰을 써서 ${N}개 받기</button>` : ''}</p></div>`;
+  put('#s-close', h);
+}
+let hits = [];
+function index() {
+  const q = $('#find').value.trim().toLowerCase(), e = $('#idx');
+  if (q) {
+    const num = /^\d+(-\d*)?$/.test(q);
+    hits = H.projects.filter(p => num ? String(p.n) === q : p.name.toLowerCase().includes(q)).map(p => ({ p }))
+      .concat(H.talks.filter(t => num ? (q.includes('-') ? no(t).startsWith(q) : String(t.p.n) === q) : t.title.toLowerCase().includes(q)).map(t => ({ t })));
+    e.className = 'idx';
+    e.innerHTML = hits.length ? hits.slice(resPage * 14, resPage * 14 + 14).map(x => x.p ? `<button class="res" data-a="proj" data-id="${x.p.n}"><i>${x.p.n}</i><span>${esc(x.p.name)}</span></button>`
+      : `<button class="res ${isDec(x.t) ? 'on' : ''}" data-a="hit" data-id="${x.t.id}"><i>${no(x.t)}</i><span>${esc(x.t.title)}</span></button>`).join('') + (hits.length > 14 ? `<div class="pager"><button data-a="res" data-id="-1" ${resPage ? '' : 'disabled'}>이전</button><span style="align-self:center">${resPage + 1} / ${Math.ceil(hits.length / 14)}</span><button data-a="res" data-id="1" ${(resPage + 1) * 14 < hits.length ? '' : 'disabled'}>다음</button></div>` : '') : '<p>없습니다.</p>';
+    return;
+  }
+  const nums = H.projects.length > 20; e.className = `idx ${nums ? 'nums' : ''}`;
+  e.innerHTML = H.projects.map(p => { const d = p.talks.filter(isDec).length; return `<button data-a="proj" data-id="${p.n}" class="${d ? 'on' : ''}" title="${esc(p.name)}" aria-label="${p.n} ${esc(p.name)}${d ? `, 정할 것 ${d}개` : ''}"><i>${p.n}</i>${nums ? '' : esc(p.name)}</button>`; }).join('');
+}
+
+/* ── 답장 ── */
+const EG = ['1-2 끝나면 상점에 새 작물 넣고, 별자리지도는 합쳐 줘', '1/ 커밋해 3/ 테스트 돌려'];
+function reply() {
+  let h = '';
+  if (mgr?.items) {
+    const send = mgr.items.filter(x => !x.note);
+    h = `<p><q>${esc(mgr.text)}</q>라고 하셨습니다. ${send.length ? `${send.length > 1 ? `이렇게 ${cnt(send.length, '가지')}를` : '이렇게'} 보내겠습니다.` : '새로 보낼 것이 없습니다.'}</p>
+      ${mgr.items.map((x, i) => `<div class="row"><div class="m">${x.no ?? ''}</div><p>${x.html}${x.note ? '' : ` <button class="word inl quietly" data-a="drop" data-id="${i}">빼기</button>`}</p></div>`).join('')}
+      <div class="acts">${send.length ? '<button class="word main" data-a="sendall">이대로 보내기</button>' : ''}<button class="word quietly" data-a="nosend">${send.length ? '보내지 않기' : '닫기'}</button></div>`;
+  } else if (mgr) h = `<p>${mgr.msg}</p>`;
+  const eg = replyOn && !mgr?.items ? `<div class="egs">${EG.map((s, i) => `<button data-a="eg" data-id="${i}">${esc(s)}</button>`).join('')}</div>` : '';
+  if (!$('#reply textarea')) { $('#reply').innerHTML = `<div class="row"><div class="m">감독에게</div><button class="finder" data-a="finder" aria-expanded="false">찾기</button><div class="body"><div id="panel"></div>${box('mgr', '감독에게 답장', 'tell')}</div></div>`; }
+  $('#panel').className = h || eg ? 'panel' : ''; $('#panel').innerHTML = h + eg;
+}
+function understand(s) {
+  s = s.replace(/\s+/g, ' ').trim(); const items = [];
+  if (s === EG[0]) {
+    const a = H.talk('t2'), b = H.talk('t3'), c = H.talk('t4');
+    if (a && b) {
+      const words = `${esc(a.title)}${J(a.title, '이/가')} 끝나면 ${no(b)} ${esc(b.title)}에 <q>새 작물을 상점에 넣기</q>를 시킵니다.`;
+      items.push(H.waits.some(w => !w.off && w.when === 't2' && w.then === 't3') ? { no: no(a), html: `${words} 이미 맡겨 두신 일이라 그대로 둡니다.`, note: 1 } : { no: no(a), html: words, run: () => { const w = H.waits.find(w => w.when === 't2' && w.then === 't3'); if (w) w.off = false; else H.waits.push({ when: 't2', then: 't3', task: '새 작물을 상점에 넣기' }); } });
+    } else items.push({ html: '1-2 채팅이 없어 맡겨 둘 수 없습니다.', note: 1 });
+    if (c?.state === 'merge') items.push({ no: no(c), html: `${esc(c.p.name)}의 ${esc(c.title)}에 합치라고 답합니다. 파일 ${c.files}개가 바뀝니다.`, run: () => settle(c, 'merge', '') });
+    else items.push({ no: c && no(c), html: c ? `${esc(c.title)}${J(c.title, '은/는')} 이미 답하셨습니다.` : '별자리지도에 합칠 것이 없습니다.', note: 1 });
+    return items;
+  }
+  if (s === EG[1]) return [[1, '커밋해'], [3, '테스트 돌려']].map(([n, task]) => { const p = H.projects.find(x => x.n === n); return p ? { no: n, html: `${esc(p.name)}에 새 채팅을 열어 <q>${task}</q>라고 시킵니다.`, run: () => give(p, task) } : { no: n, html: `${n}번 프로젝트가 없습니다.`, note: 1 }; });
+  return null;
+}
+
+/* ── 하는 일 ── */
+function settle(t, how, text) {
+  const was = isDec(t), q = text && `<q>${esc(text)}</q>`, T = name(t), is = J(t.title, '은/는'), tail = was ? '다시 일하고 있습니다.' : '일하고 있습니다.';
+  const verb = { merge: '합치라고', allow: '허락한다고', deny: '하지 말라고' }[how];
+  t.rec = verb ? `${T}${is} ${verb} ${q ? `하시며 ${q}라고 덧붙이셨고` : '답하셨고'}, ${tail}` : `${T}에는 ${q}라고 ${was ? '답하셨고' : '시키셨고'}, ${tail}`;
+  if (was) answered++;
+  t.state = 'working'; t.min = 0; t.line = '답을 받고 이어서 일하는 중'; t.need = t.cmd = null; t.lastSaid = text || { merge: '합치기', allow: '허락', deny: '거절' }[how];
+  open.delete(t.id); draft.delete(t.id);
+  if (t.slot === 'rest') wake(t.p);
+}
+function wake(p) { if (p.tier !== 'quiet') return; tiers.quiet.splice(tiers.quiet.indexOf(p), 1); p.tier = 'run'; tiers.run.push(p); page.run = Math.ceil(tiers.run.length / PER) - 1; }
+function give(p, task) {
+  const t = { id: `n${++seq}`, k: Math.max(0, ...p.talks.map(x => x.k)) + 1, title: task, ai: p.talks[0]?.ai ?? 'claude', state: 'working', slot: 'rest', min: 0, did: task, line: '시키신 일을 하는 중', branch: 'main', full: '', files: 0, cmd: null, need: null, p };
+  t.rec = `새 채팅에 <a href="#chat/${t.id}" class="name" data-a="chat" data-id="${t.id}">“${esc(task)}”</a>라고 시키셨고, 일하고 있습니다.`;
+  p.talks.push(t); H.talks.push(t); wake(p); openP.delete(p.n); draft.delete(`p${p.n}`); return t;
+}
+const all = () => { lead(); secs('decide', 'new', 'run', 'quiet'); close(); index(); };
+const after = p => { lead(); secs(p.tier); if (p.tier === 'run') secs('quiet'); close(); index(); };
+const say = s => { $('#live').textContent = s; };
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function show(el, force) { if (!el) return; const r = el.getBoundingClientRect(); if (force || r.top < 24 || r.top > innerHeight * .62) scrollTo({ top: scrollY + r.top - 40, behavior: calm || Math.abs(r.top) > innerHeight * 3 ? 'auto' : 'smooth' }); }
+const byAct = (a, id) => document.querySelector(`main [data-a="${a}"][data-id="${id}"]`);
+
+function decide(t, how) {
+  const text = (draft.get(t.id) ?? '').trim();
+  if (how === 'say' && !text) return field(t.id)?.focus();
+  const was = isDec(t); settle(t, how, text);
+  say('보냈습니다.');
+  if (!$('#chat').hidden) { chat(t); return $('#chat .back').focus(); }
+  const on = paged('decide').flatMap(p => p.talks.filter(x => x.slot === 'decide')), next = was && (on.slice(on.indexOf(t) + 1).find(isDec) ?? on.find(isDec));
+  if (next) open.add(next.id);
+  after(t.p); if (next && next.p !== t.p) secs('decide');
+  const rec = $(`#t-${t.id}`);
+  if (next) { byAct('fold', next.id)?.focus({ preventScroll: true }); if (rec && rec.getBoundingClientRect().top < 24) show(rec); else { const n = $(`#t-${next.id}`); show(n); if (rec && n.getBoundingClientRect().bottom > innerHeight - 90) show(rec, true); } }
+  else { rec?.querySelector('button')?.focus({ preventScroll: true }); show(rec); }
+}
+const field = key => document.querySelector(`textarea[data-key="${key}"]`);
+function look(t) { if (t.state === 'new') { t.state = 'idle'; t.seen = true; } }
+function turn(p) { if (page[p.tier] !== undefined) page[p.tier] = Math.floor(tiers[p.tier].indexOf(p) / PER); }
+function reveal(t) { turn(t.p); open.add(t.id); look(t); after(t.p); show($(`#t-${t.id}`), true); byAct('fold', t.id)?.focus({ preventScroll: true }); }
+function tell() {
+  const text = (draft.get('mgr') ?? '').trim(); if (!text) return field('mgr').focus();
+  const items = understand(text); mgr = items ? { text, items } : { msg: '시안이라 예시 문장에만 답합니다.' };
+  if (items) { draft.delete('mgr'); field('mgr').value = ''; grow(field('mgr')); }
+  reply(); if (items) $('#panel .acts button').focus();
+}
+let back = 0;
+function chat(t) {
+  const el = $('#chat'), w = t.state === 'working';
+  el.innerHTML = `<div class="in"><div class="row"><div><button class="word quietly back" data-a="back">보고로 돌아가기</button></div></div>
+    <div class="row head"><div class="m pn"><b>${no(t)}</b></div><h2>${esc(t.title)}<span class="srv">${esc(t.p.name)}, ${esc(H.aiName[t.ai] ?? t.ai)}, ${esc(t.branch)}</span></h2></div>
+    <div class="row"><div><p class="say"><q>${esc(t.did)}</q></p></div></div>
+    ${t.full && !(w && !t.rec) ? `<div class="row"><div class="quote" style="padding:0">${t.full}</div></div>` : ''}
+    ${t.lastSaid ? `<div class="row"><p class="say"><q>${esc(t.lastSaid)}</q></p></div>` : ''}
+    <div class="row"><div>${w ? `<p class="small">${esc(t.line)}입니다.</p>` : ''}${answerBox(t)}</div></div></div>`;
+  el.querySelectorAll('textarea').forEach(grow);
+}
+function route() {
+  const t = H.talk(location.hash.slice(6)), on = location.hash.startsWith('#chat/') && t;
+  if (on) { if ($('#chat').hidden) back = scrollY; look(t); }
+  const was = !$('#chat').hidden; $('#chat').hidden = !on; $('#sheet').hidden = !!on;
+  if (on) { chat(t); scrollTo(0, 0); $('#chat .back').focus({ preventScroll: true }); } else if (was) { all(); scrollTo(0, back); if (route.id) byAct('chat', route.id)?.focus({ preventScroll: true }); }
+  route.id = on ? t.id : null;
+}
+function grow(e) { e.style.height = 'auto'; e.style.height = `${e.scrollHeight}px`; }
+const finder = on => { $('#side').classList.toggle('show', on); $('.finder').setAttribute('aria-expanded', on); if (on) $('#find').focus(); };
+const setReply = on => { if (replyOn !== on) { replyOn = on; if (!on && mgr?.msg) mgr = null; reply(); } };
+
+let lastGo = {};
+const A = {
+  fold(id) { const t = H.talk(id); if (open.has(id)) open.delete(id); else { open.add(id); look(t); } after(t.p); byAct('fold', id)?.focus({ preventScroll: true }); if (open.has(id) && t.p.talks.filter(x => x.slot === t.slot).length > 5) show($(`#t-${id}`)); },
+  say: id => decide(H.talk(id), 'say'), merge: id => decide(H.talk(id), 'merge'), allow: id => decide(H.talk(id), 'allow'), deny: id => decide(H.talk(id), 'deny'),
+  chat(id) { location.hash = `chat/${id}`; },
+  back() { history.length > 1 ? history.back() : (location.hash = ''); },
+  order(id) { const p = H.projects.find(x => x.n === +id), on = !openP.has(p.n); on ? openP.add(p.n) : openP.delete(p.n); secs(p.tier); on ? field(`p${id}`).focus() : byAct('order', id)?.focus(); },
+  give(key) { const p = H.projects.find(x => `p${x.n}` === key), text = (draft.get(key) ?? '').trim(); if (!text) return field(key).focus(); const t = give(p, text); after(p); show($(`#t-${t.id}`)); $(`#t-${t.id} button`)?.focus({ preventScroll: true }); say('보냈습니다.'); },
+  idle(id) { const p = H.projects.find(x => x.n === +id); openIdle.has(p.n) ? openIdle.delete(p.n) : openIdle.add(p.n); secs(p.tier); byAct('idle', id)?.focus({ preventScroll: true }); },
+  page(k, b) { const i = +b.dataset.i; if (k === 'brief') { briefed.at = i; return lead(); } page[k] = i; if (k === 'decide') { const t = paged(k).flatMap(p => p.talks).find(isDec); if (t) open.add(t.id); } secs(k); show($(`#s-${k}`), true); document.querySelector(`#s-${k} [aria-current]`)?.focus({ preventScroll: true }); },
+  go(k) { if (k.startsWith('id:')) return reveal(H.talk(k.slice(3)));
+    const xs = (k === 'new' ? ['decide', 'new'].flatMap(x => tiers[x]).flatMap(p => p.talks) : order).filter(t => k === 'dec' ? isDec(t) : t.state === k); if (!xs.length) return;
+    const t = xs[(xs.findIndex(x => x.id === lastGo[k]) + 1) % xs.length]; lastGo[k] = t.id; reveal(t); },
+  proj(n) { const p = H.projects.find(x => x.n === +n); finder(false); if (p.tier === 'quiet') openP.add(p.n); turn(p); secs(p.tier); const e = $(`#p-${n}`); show(e, true); (p.tier === 'quiet' ? field(`p${n}`) : byAct('order', n))?.focus({ preventScroll: true }); },
+  hit(id) { const t = H.talk(id); finder(false); t.slot !== 'rest' && !t.rec ? reveal(t) : A.chat(id); },
+  res(d) { resPage += +d; index(); },
+  wait(i) { const w = H.waits[i]; w.off = !w.off; close(); byAct('wait', i).focus(); },
+  mode(m) { H.manager.mode = m; close(); byAct('mode', m).focus(); },
+  brief(v) { brief = !!v; if (!brief) briefed = null; lead(); close(); byAct('brief', v).focus(); },
+  briefnow() { briefed = H.talks.filter(t => t.state === 'new'); briefed.at = 0; lead(); show($('#lead'), true); },
+  tell, eg(i) { draft.set('mgr', EG[i]); const f = field('mgr'); f.value = EG[i]; grow(f); mgr = null; reply(); f.focus(); },
+  drop(i) { mgr.items.splice(i, 1); if (!mgr.items.length) mgr = null; reply(); ($('#panel .acts button') ?? field('mgr')).focus(); },
+  nosend() { if (mgr.items.some(x => !x.note)) { draft.set('mgr', mgr.text); field('mgr').value = mgr.text; grow(field('mgr')); } mgr = null; reply(); field('mgr').focus(); },
+  sendall() { const xs = mgr.items.filter(x => !x.note), done = `감독이 ${cnt(xs.length, '가지')}를 보냈습니다.`; xs.forEach(x => x.run()); log.push({ text: mgr.text, done }); mgr = { msg: done }; const nx = paged('decide').flatMap(p => p.talks).find(isDec); if (nx && !order.some(t => isDec(t) && open.has(t.id))) open.add(nx.id); const y = scrollY; all(); scrollTo(0, y); reply(); say(done); field('mgr').focus({ preventScroll: true }); },
+  finder() { finder(!$('#side').classList.contains('show')); },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  const inReply = e.target.closest('#reply');
+  if (b) { if (b.tagName === 'A') { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); } A[b.dataset.a](b.dataset.id, b); if (!inReply) setReply(false); return; }
+  if (!inReply) setReply(false);
+  if (!e.target.closest('#side')) finder(false);
+});
+document.addEventListener('focusin', e => { if (e.target.matches('#reply textarea')) { finder(false); setReply(true); } else if (tabbed && !e.target.closest('#reply')) setReply(false); });
+let tabbed = false; // 마우스를 누르는 동안 줄이 움직이지 않게, 접는 것은 탭 이동과 클릭 뒤에만 한다
+document.addEventListener('pointerdown', () => { tabbed = false; }, true);
+document.addEventListener('keydown', e => { tabbed = e.key === 'Tab'; if (e.key === ' ' && e.target.matches('a[role=button]')) { e.preventDefault(); e.target.click(); } }, true);
+document.addEventListener('input', e => { if (e.target.id === 'find') { resPage = 0; return index(); } if (e.target.dataset.key) { draft.set(e.target.dataset.key, e.target.value); grow(e.target); } });
+document.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Escape') { if (e.target.id === 'find') { e.target.value = ''; index(); } finder(false); if (e.target.closest('#reply')) { e.target.blur(); setReply(false); } }
+  if (e.key !== 'Enter' || e.shiftKey) return;
+  if (e.target.id === 'find' && hits.length && e.target.value.trim()) { e.preventDefault(); $('#idx .res')?.click(); }
+  if (e.target.matches('textarea')) { e.preventDefault(); e.target.parentElement.querySelector('.send').click(); }
+});
+addEventListener('hashchange', route);
+all(); reply(); route();
+</script>
+</html>

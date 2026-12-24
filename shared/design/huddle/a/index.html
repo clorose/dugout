@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>허들 시안</title>
+<!-- 허들을 눌렀을 때의 화면. 대화와 이름은 모두 지어낸 것이다 -->
+<style>
+  :root {
+    --t1: var(--text, #17181c); --t2: var(--tx-2, #55575f); --t3: var(--muted, #6b6d77); --b0: var(--bg, #fff); --b1: var(--raise, #fff); --b2: var(--soft, #f1f1f3);
+    --ln: var(--line-2, rgba(15,15,25,.14)); --ac: var(--accent, #5b5de0); --acb: var(--accent-bg, rgba(91,93,224,.1)); --gr: var(--green, #1d9560); --rd: var(--red, #d6403a); --am: var(--amber, #b57614);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: var(--t1); background: var(--b0); }
+  button, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ac); outline-offset: -2px; }
+  svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .app { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; height: 100vh; height: 100dvh; }
+  .left { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--ln); }
+  .right { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+  /* 왼쪽: 프로젝트 이름, 코치, 탭 */
+  .top { display: flex; align-items: center; height: 52px; padding: 0 14px; }
+  .top b { font-size: 16px; } .top button { margin-left: auto; padding: 5px 11px; border: 1px solid var(--ln); border-radius: 6px; font-size: 13px; font-weight: 600; }
+  .row { display: grid; grid-template-columns: 38px 1fr; column-gap: 11px; width: calc(100% - 12px); margin: 0 6px 2px; padding: 9px 8px; border-radius: 8px; }
+  .row:hover { background: var(--b2); } .row.on { background: var(--acb); }
+  .face { width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--ln); background: #fff; display: grid; place-items: center; }
+  .face img { width: 26px; height: 26px; object-fit: contain; }
+  .face.coach { background: var(--ac); border-color: transparent; color: #fff; } .face.coach svg { width: 21px; height: 21px; }
+  .l1 { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+  .l1 b { flex: 0 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .no { color: var(--t3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .tm { margin-left: auto; flex: none; font-size: 12px; color: var(--t3); }
+  .tm.new { color: var(--rd); font-weight: 600; } .tm.work { color: var(--am); font-weight: 600; }
+  .l2 { font-size: 13px; color: var(--t2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs { display: flex; gap: 18px; margin: 8px 14px 6px; border-bottom: 1px solid var(--ln); }
+  .tabs button { padding: 7px 0 8px; margin-bottom: -1px; font-size: 13px; color: var(--t3); border-bottom: 2px solid transparent; }
+  .tabs button[aria-selected="true"] { color: var(--t1); font-weight: 600; border-color: var(--t1); }
+  .tabs span { font-weight: 400; color: var(--t3); margin-left: 3px; }
+  .list { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
+
+  /* 오른쪽 */
+  .head { display: flex; align-items: center; gap: 9px; height: 52px; flex: none; padding: 0 18px; border-bottom: 1px solid var(--ln); }
+  .head b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .head small { color: var(--t3); font-size: 13px; white-space: nowrap; }
+  .back { display: none; padding: 6px; margin-left: -8px; }
+  .log { flex: 1; min-height: 0; overflow: auto; padding: 16px 18px 6px; }
+  .me { display: flex; justify-content: flex-end; margin: 14px 0; } .me p { margin: 0; max-width: 82%; padding: 8px 13px; border-radius: 14px 14px 4px 14px; background: var(--acb); }
+  .ai { margin: 14px 0; max-width: 60ch; } .ai p { margin: 0 0 7px; }
+  .go { color: var(--ac); font-weight: 600; } .go:hover { text-decoration: underline; }
+  .note { margin: 14px 0; text-align: center; font-size: 12.5px; color: var(--t3); }
+
+  .in { flex: none; display: flex; align-items: flex-end; gap: 8px; margin: 4px 18px 16px; padding: 9px 9px 9px 13px; border: 1px solid var(--ln); border-radius: 10px; background: var(--b1); }
+  .in:focus-within { border-color: var(--ac); }
+  .in textarea { flex: 1; min-width: 0; height: 24px; padding: 0; border: 0; outline: 0; resize: none; background: none; line-height: 24px; } .in textarea::placeholder { color: var(--t3); }
+  .in button { width: 30px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: var(--ac); color: #fff; } .in button:disabled { background: var(--b2); color: var(--t3); cursor: default; }
+
+  .face.mgr { background: var(--t1); border-color: transparent; color: var(--b0); } .face.mgr svg { width: 21px; height: 21px; }
+  .find { width: 34px; height: 32px; margin-left: auto !important; border: 0 !important; display: grid; place-items: center; color: var(--t3); }
+  .q { margin: 0 14px 8px; padding: 7px 11px; width: calc(100% - 28px); border: 1px solid var(--ln); border-radius: 7px; background: var(--b1); color: inherit; font: inherit; font-size: 13.5px; } .q:focus { outline: 0; border-color: var(--ac); }
+
+  /* 왼쪽: 프로젝트는 글자 한 줄, 채팅은 프로젝트 화면과 같은 줄 */
+  .pj { display: flex; align-items: center; gap: 7px; width: calc(100% - 28px); margin: 14px 14px 3px; font-size: 12.5px; font-weight: 600; color: var(--t2); } .list .pj:first-child { margin-top: 8px; }
+  .pj:hover { color: var(--t1); } .pj .no { font-weight: 400; } .pj svg { width: 13px; height: 13px; color: var(--gr); }
+  .tm.ask { color: var(--ac); font-weight: 600; }
+  .rest { margin: 18px 14px 6px; padding-top: 11px; border-top: 1px solid var(--ln); font-size: 13px; line-height: 1.9; color: var(--t3); } .rest button { margin-right: 13px; color: var(--t2); white-space: nowrap; } .rest button:hover { color: var(--t1); text-decoration: underline; }
+
+  /* 오른쪽 위: 내가 정할 것. AI를 부르지 않고 채팅에서 모은다 */
+  .head .sp { flex: 1; } .head .act { flex: none; padding: 5px 10px; border-radius: 6px; font-size: 13px; color: var(--t2); } .head .act:hover { background: var(--b2); color: var(--t1); }
+  .need { flex: none; max-height: 62%; overflow: auto; padding: 12px 18px 4px; border-bottom: 1px solid var(--ln); }
+  .need h2 { margin: 0 0 2px; font-size: 12.5px; font-weight: 600; color: var(--t3); }
+  .it + .it { border-top: 1px solid var(--ln); }
+  .ih { display: block; width: 100%; padding: 9px 0; } .ih b { display: block; font-weight: 600; } .ih:hover b { color: var(--ac); } .ih small { display: block; font-size: 12.5px; color: var(--t3); }
+  .an { padding: 0 0 13px; max-width: 64ch; } .an p { margin: 0 0 7px; } .an ul { margin: 0 0 8px; padding-left: 19px; } .an .go { font-size: 13px; }
+  .bt { padding: 6px 12px; border: 1px solid var(--ln); border-radius: 7px; font-size: 13px; font-weight: 600; white-space: nowrap; } .bt:hover { background: var(--b2); } .bt.pri { background: var(--ac); border-color: transparent; color: #fff; }
+  .rp { display: flex; gap: 7px; margin-top: 10px; } .rp input { flex: 1; min-width: 0; padding: 6px 11px; border: 1px solid var(--ln); border-radius: 7px; background: var(--b1); color: inherit; font: inherit; } .rp input:focus { outline: 0; border-color: var(--ac); }
+
+  /* 감독이 보낼 말을 먼저 보인다 */
+  .send { margin: 2px 0 8px; border-left: 2px solid var(--ln); padding-left: 13px; } .send div { padding: 3px 0; } .send i { font-style: normal; color: var(--t3); }
+  .an pre { margin: 0 0 8px; padding: 8px 11px; border-radius: 6px; background: var(--b2); font: 12.5px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; } .more { padding: 9px 0; }
+  .wait { flex: none; max-height: 24%; overflow: auto; margin: 0 18px; padding: 9px 0; border-top: 1px solid var(--ln); font-size: 13.5px; } .wait h2 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--t3); } .wait div { padding: 3px 0; } .wait i { font-style: normal; color: var(--t3); } .wait div > button:last-child { margin-left: 9px; padding: 3px 6px; color: var(--t3); }
+  .head { position: relative; } .menu { position: absolute; right: 14px; top: 44px; z-index: 2; padding: 5px; border: 1px solid var(--ln); border-radius: 9px; background: var(--b1); box-shadow: 0 6px 20px rgba(0,0,0,.13); } .menu button { display: block; width: 110px; padding: 8px 10px; border-radius: 6px; } .menu button:hover { background: var(--b2); } .menu [aria-pressed="true"] { font-weight: 600; color: var(--ac); }
+  .pg { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 16px 0 6px; color: var(--t3); font-size: 13px; } .pg button { padding: 7px 11px; border-radius: 6px; color: var(--t1); } .pg button:hover { background: var(--b2); } .pg button:disabled { color: var(--t3); opacity: .5; } .none { margin: 40px 0; text-align: center; color: var(--t3); } .rest svg { width: 12px; height: 12px; margin-left: 4px; vertical-align: -1px; color: var(--gr); }
+  .hello { margin: 26px 0 0; color: var(--t2); } .hello p { margin: 0 0 10px; } .hello button { margin: 0 7px 7px 0; padding: 7px 12px; border: 1px solid var(--ln); border-radius: 7px; font-size: 13.5px; } .hello button:hover { background: var(--b2); }
+  .demo { padding: 12px 14px 2px; border-top: 1px solid var(--ln); font-size: 13px; color: var(--t3); }
+  .demo button { font-weight: 600; color: var(--ac); } .demo button:disabled { color: var(--t3); cursor: default; }
+
+  @media (max-width: 660px) {
+    .app { grid-template-columns: 1fr; } .left { border-right: 0; } .right { display: none; }
+    .app.open .left { display: none; } .app.open .right { display: flex; } .back { display: block; }
+    .tabs button { padding: 11px 0; } .bt { padding: 9px 13px; } .pj { min-height: 32px; } .rest { line-height: 2.5; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <section class="left" aria-label="허들">
+    <div class="top"><b>허들</b><button type="button" class="find" data-find aria-label="찾기" title="찾기 (/)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button></div>
+    <input class="q" id="q" type="search" placeholder="번호, 프로젝트, 대화 찾기" aria-label="찾기" hidden>
+    <div id="mgrRow"></div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="list" id="list" role="tabpanel"></div>
+  </section>
+  <section class="right" id="right"></section>
+</div>
+
+<script src="../data.js"></script>
+<script>
+const $ = s => document.querySelector(s), esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = { mgr: I('<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5a3 3 0 0 1 6 0V6H9z"/><path d="M8.8 12.2l2 2 4.4-4.4"/>'), plug: I('<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>'), send: I('<path d="M12 19V5M6 11l6-6 6 6"/>'), prev: I('<path d="M15 5l-7 7 7 7"/>') };
+const H = window.HUDDLE, logo = a => `<img src="${H.logo(a)}" alt="${H.aiName[a]}" loading="lazy">`, PAGE = 12;
+const TRY = ['1-2 끝나면 상점에 새 작물 넣고, 별자리지도는 합쳐 줘', '1/ 커밋해 3/ 테스트 돌려'], ORDER = ['allow', 'ask', 'merge', 'new', 'working', 'idle'], isNeed = t => ['ask', 'merge', 'allow'].includes(t.state), live = t => t.state !== 'idle';
+const ago = m => m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`, no = t => `${t.p.n}-${t.k}`, WORD = { ask: ['질문', 'ask'], merge: ['합칠 것', 'ask'], allow: ['허락 대기', 'new'], new: ['새 답', 'new'], working: ['일하는 중', 'work'] };
+const link = t => `<button type="button" class="go" data-chat="${t.id}">${esc(t.title)}</button>`, needs = () => H.talks.filter(isNeed).sort((a, b) => b.min - a.min), topOf = p => [...p.talks].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || a.min - b.min)[0];
+let tab = 'all', cur = 'mgr', open1 = needs()[0]?.id ?? null, page = 0, needAll = false, plan = null, mode = H.manager.mode, modeOpen = false; const said = [], logs = {};
+const logOf = t => logs[t.id] ??= [['me', t.did], ['ai', t.full]];
+
+function left() {
+  const work = H.talks.filter(t => t.state === 'working').length, n = needs().length, q = $('#q').hidden ? '' : $('#q').value.trim().toLowerCase();
+  $('#mgrRow').innerHTML = `<button type="button" class="row ${cur === 'mgr' ? 'on' : ''}" data-mgr><span class="face mgr">${ICON.mgr}</span><span style="min-width:0"><span class="l1"><b>감독</b></span><span class="l2" style="display:block">${n ? `정하실 것 ${n}개` : '정하실 것이 없습니다'}${work ? ` · 일하는 AI ${work}개` : ''}</span></span></button>`;
+  const inTab = (t, k) => k === 'all' || live(t) === (k === 'live');
+  $('#tabs').innerHTML = [['all', '전체'], ['live', '활동 중'], ['wait', '대기 중']].map(([k, w]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-tab="${k}">${w}<span>${H.talks.filter(t => inTab(t, k)).length}</span></button>`).join('');
+  const show = t => inTab(t, tab) && (!q || [no(t), t.title, t.p.name].some(x => x.toLowerCase().includes(q)));
+  const line = t => `<button type="button" class="row ${cur === t.id ? 'on' : ''}" data-chat="${t.id}"><span class="face">${logo(t.ai)}</span><span style="min-width:0"><span class="l1"><span class="no">${no(t)}</span><b>${esc(t.title)}</b><span class="tm ${WORD[t.state]?.[1] ?? ''}">${WORD[t.state]?.[0] ?? ago(t.min)}</span></span><span class="l2" style="display:block">${esc(t.need ?? t.line)}</span></span></button>`;
+  const busy = H.projects.map(p => [p, p.talks.filter(show)]).filter(x => x[1].length), rest = H.projects.filter(p => !p.talks.length && tab === 'all' && (!q || p.name.toLowerCase().includes(q) || String(p.n) === q));
+  const pages = Math.max(1, Math.ceil(busy.length / PAGE)); page = Math.min(page, pages - 1);
+  $('#list').innerHTML = (busy.slice(page * PAGE, (page + 1) * PAGE).map(([p, l]) => `<button type="button" class="pj" title="프로젝트 열기"><span class="no">${p.n}</span>${esc(p.name)}${p.servers.length ? ICON.plug : ''}</button>${l.map(line).join('')}`).join('') || (q ? '<p class="none">찾는 것이 없습니다</p>' : ''))
+    + (pages > 1 ? `<div class="pg"><button type="button" data-pg="-1" ${page ? '' : 'disabled'}>이전</button><span>${page + 1} / ${pages}</span><button type="button" data-pg="1" ${page < pages - 1 ? '' : 'disabled'}>다음</button></div>` : '')
+    + (rest.length ? `<div class="rest">${rest.map(p => `<button type="button" data-n="${p.n}"><span class="no">${p.n}</span> ${esc(p.name)}${p.servers.length ? ICON.plug : ''}</button>`).join('')}</div>` : '');
+}
+const msg = ([who, t]) => who === 'me' ? `<div class="me"><p>${esc(t)}</p></div>` : who === 'note' ? `<div class="note">${t}</div>` : `<div class="ai">${t}</div>`;
+function item(t) {
+  const on = open1 === t.id, act = { merge: `<button type="button" class="bt pri" data-do="merge" data-id="${t.id}">합치기</button>`, allow: `<button type="button" class="bt" data-do="deny" data-id="${t.id}">거절</button><button type="button" class="bt pri" data-do="allow" data-id="${t.id}">허락</button>` }[t.state] ?? '';
+  return `<div class="it"><button type="button" class="ih" data-open="${t.id}" aria-expanded="${on}"><b>${esc(t.need)}</b><small>${no(t)} ${esc(t.p.name)} · ${esc(t.title)}${t.files ? ` · 파일 ${t.files}개` : ''}</small></button>${on ? `<div class="an">${t.full}${t.cmd ? `<pre>${esc(t.cmd)}</pre>` : ''}<button type="button" class="go" data-chat="${t.id}">앞의 대화까지 보기</button><form class="rp" data-rp="${t.id}"><input aria-label="답" placeholder="답하기"><button class="bt ${act ? '' : 'pri'}">보내기</button>${act}</form></div>` : ''}</div>`;
+}
+function right() {
+  const t = cur === 'mgr' ? null : H.talk(cur), need = needs(), draft = $('#ta')?.value ?? '', back = `<button type="button" class="back" data-back aria-label="목록으로">${ICON.prev}</button>`, shown = needAll ? need : need.slice(0, 3);
+  $('#right').innerHTML = (t ? `<div class="head">${back}<b>${esc(t.title)}</b><small>${esc(t.p.name)}${t.branch !== 'main' ? ` · ${esc(t.branch)}` : ''}</small></div>` : `<div class="head">${back}<b>감독</b><span class="sp"></span><button type="button" class="act" data-brief>브리핑</button><button type="button" class="act" data-mode aria-expanded="${modeOpen}">자율: ${mode}</button>${modeOpen ? `<div class="menu">${H.manager.modes.map(m => `<button type="button" data-setmode="${m}" aria-pressed="${m === mode}">${m}</button>`).join('')}</div>` : ''}</div>`)
+    + (!t && need.length ? `<div class="need"><h2>정하실 것 ${need.length}</h2>${shown.map(item).join('')}${need.length > 3 ? `<button type="button" class="go more" data-needall>${needAll ? '접기' : `${need.length - 3}개 더 보기`}</button>` : ''}</div>` : '')
+    + `<div class="log" id="log">${t ? logOf(t).map(msg).join('') : (H.manager.did.map(d => `<div class="note">${ago(d.min)} · ${esc(d.text)}</div>`).join('') + (said.map(msg).join('') || `<div class="hello"><p>여러 프로젝트에 시킬 일을 한 번에 말씀하세요.</p>${TRY.map(x => `<button type="button" data-try="${esc(x)}">${esc(x)}</button>`).join('')}</div>`) + (plan ? `<div class="ai"><p>이렇게 보내겠습니다.</p><div class="send">${plan.map(x => `<div>${x.when ? `${link(x.when)} <i>끝나면</i> ` : ''}${x.to ? link(x.to) : `<b>${esc(x.p.name)}</b> <i>새 채팅</i>`}: ${esc(x.text)}</div>`).join('')}</div><button type="button" class="bt pri" data-ok>보내기</button> <button type="button" class="bt" data-no>그만두기</button></div>` : ''))}</div>`
+    + (!t && H.waits.length ? `<div class="wait"><h2>맡겨 둔 일</h2>${H.waits.map((w, i) => `<div>${link(H.talk(w.when))} <i>끝나면</i> ${link(H.talk(w.then))}: ${esc(w.task)}<button type="button" data-unwait="${i}">취소</button></div>`).join('')}</div>` : '')
+    + `<form class="in" id="form"><textarea id="ta" rows="1" aria-label="메시지" placeholder="${t ? '메시지 보내기' : '감독에게 말하기'}"></textarea><button type="submit" aria-label="보내기">${ICON.send}</button></form>`;
+  $('#ta').value = draft; $('#log').scrollTop = 1e6;
+}
+const draw = () => { left(); right(); };
+const go = who => { cur = who; const t = who !== 'mgr' && H.talk(who); if (t?.state === 'new') t.state = 'idle'; if ($('#ta')) $('#ta').value = ''; $('#app').classList.add('open'); draw(); };
+const work = (t, text) => { logOf(t).push(['me', text]); Object.assign(t, { state: 'working', need: null, line: text, min: 0 }); }, next = id => { if (open1 === id) open1 = needs()[0]?.id ?? null; };
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.tab) { tab = d.tab; page = 0; left(); } else if (d.pg) { page += Number(d.pg); left(); $('#list').scrollTop = 0; }
+  else if (d.chat) go(d.chat); else if ('mgr' in d) go('mgr'); else if ('back' in d) $('#app').classList.remove('open');
+  else if ('find' in d) { $('#q').hidden = !$('#q').hidden; if (!$('#q').hidden) $('#q').focus(); left(); }
+  else if (d.n) { go('mgr'); $('#ta').value = `${d.n}/ `; $('#ta').focus(); } else if (d.try) { $('#ta').value = d.try; $('#ta').focus(); }
+  else if (d.open) { open1 = open1 === d.open ? null : d.open; right(); } else if ('needall' in d) { needAll = !needAll; right(); }
+  else if (d.do) { const t = H.talk(d.id); if (d.do === 'merge') { logOf(t).push(['note', 'main에 합쳤습니다']); Object.assign(t, { state: 'idle', need: null, line: 'main에 합쳤습니다.', min: 0 }); } else work(t, d.do === 'allow' ? '허락합니다' : '하지 마세요'); next(t.id); draw(); }
+  else if ('mode' in d) { modeOpen = !modeOpen; right(); } else if (d.setmode) { mode = d.setmode; modeOpen = false; right(); }
+  else if ('brief' in d) { said.push(['note', '시안이라 브리핑은 부르지 않습니다']); right(); }
+  else if (d.unwait) { H.waits.splice(Number(d.unwait), 1); right(); }
+  else if ('ok' in d) { for (const x of plan) { if (x.when) H.waits.push({ when: x.when.id, then: x.to.id, task: x.text }); else if (x.merge) { logOf(x.to).push(['note', 'main에 합쳤습니다']); Object.assign(x.to, { state: 'idle', need: null, line: 'main에 합쳤습니다.', min: 0 }); } else if (x.to) work(x.to, x.text); if (x.to) next(x.to.id); } plan = null; said.push(['ai', '<p>보냈습니다.</p>']); draw(); }
+  else if ('no' in d) { plan = null; said.push(['note', '보내지 않았습니다']); draw(); }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault(); const rp = e.target.dataset.rp;
+  if (rp) { const v = e.target.querySelector('input').value.trim(); if (!v) return; work(H.talk(rp), v); next(rp); return draw(); }
+  const ta = $('#ta'), v = ta.value.trim(); if (!v) return; ta.value = '';
+  if (cur !== 'mgr') { work(H.talk(cur), v); return draw(); }
+  said.push(['me', v]); plan = null; const by = [...v.matchAll(/(\d+)(?:-(\d+))?\/\s*([^]*?)(?=\s*\d+(?:-\d+)?\/|$)/g)].map(([, n, k, text]) => { const p = H.projects.find(p => p.n === Number(n)); return p && text && { p, to: k ? p.talks.find(t => t.k === Number(k)) : p.talks.length ? topOf(p) : null, text }; }).filter(Boolean);
+  if (v === TRY[0] && H.talk('t2') && H.talk('t3') && H.talk('t4')) plan = [...(H.waits.some(w => w.when === 't2') ? [] : [{ when: H.talk('t2'), to: H.talk('t3'), text: '새 작물을 상점에 넣기' }]), { to: H.talk('t4'), text: 'main에 합치기', merge: true }];
+  else if (by.length) plan = by; else said.push(['ai', '<p>시안이라 예시 문장에만 답합니다.</p>']);
+  draw(); $('#ta').focus();
+});
+document.addEventListener('input', e => { if (e.target.id === 'q') { page = 0; left(); } });
+document.addEventListener('keydown', e => { if (e.target.id === 'ta' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#form').requestSubmit(); } else if (e.key === '/' && !/INPUT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); $('[data-find]').click(); } });
+draw();
+</script>
+</body>
+</html>
