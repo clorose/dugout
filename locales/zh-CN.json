@@ -1462,6 +1462,8 @@
   "ask.inOrca": "Orca 只在自己的应用中接受选项回答。在这里可以先点停止，再用文字回答。",
   "bg.running": "后台命令运行中",
   "bg.count": "{n} 个后台命令",
+  "bg.agents": "{n} 个子代理",
+  "bg.tokens": "{n} 个 token",
   "bg.stop": "停止",
   "bg.stopAria": "停止{what}",
   "err.taskGone": "该命令已经结束。",

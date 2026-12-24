@@ -74,6 +74,7 @@ const membersWord = r => (r.members ?? []).map(m => m.label).join(' · ');
 const WH_SVG = d => `<svg class="wi" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const WH = {
   branch: WH_SVG('<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 4-4 4.5-7 5s-5 1.5-5 3"/>'),
+  agent: WH_SVG('<circle cx="6" cy="6" r="2.5"/><rect x="13" y="8.5" width="8" height="5" rx="1.5"/><rect x="13" y="16" width="8" height="5" rx="1.5"/><path d="M6 8.5v8a2 2 0 002 2h5M6 11h7"/>'),
   term: WH_SVG('<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15H16"/>'),
   duggle: () => `<img class="wi" src="${document.querySelector('link[rel="icon"]').href}" alt="duggle">`,
   orca: () => `<img class="wi app" src="${apiUrl('/avatars/orca.png')}" alt="Orca">`,

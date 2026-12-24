@@ -426,7 +426,8 @@ async function liveFor(me) {
   if (live?.member === me && live.s.alive) return live.s;
   await closeLive();
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
-  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onStep: watched, onCompact: packed });
+  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onSession: id => { state.session = id; save(); }, // session = 지금 켜 둔 대화. 답하는 동안에도 서브에이전트의 기록을 찾는다 (lib/subagents.mjs)
+    onStep: watched, onCompact: packed });
   live = { s, member: me, model: me.model ?? null, perm };
   return s;
 }
@@ -836,7 +837,7 @@ function endRound(status, extra = '', take = null) {
   if (status === 'consensus' || status === 'max-rounds') offerFiles(take);
 }
 
-state.pid = process.pid; state.tasks = []; state.compacting = false; state.feed = true; // feed = 번호와 지금 보내기를 아는 프로세스. duggle을 올리기 전에 켜진 것은 몰라서 화면이 그 버튼을 감춘다
+state.pid = process.pid; state.tasks = []; state.session = null; state.compacting = false; state.feed = true; // feed = 번호와 지금 보내기를 아는 프로세스. duggle을 올리기 전에 켜진 것은 몰라서 화면이 그 버튼을 감춘다
 try {
   rounds: while (!aborted) {
     control();

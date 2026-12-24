@@ -69,6 +69,7 @@
     "lib/codex-live.mjs",
     "lib/live-core.mjs",
     "lib/steps.mjs",
+    "lib/subagents.mjs",
     "lib/effort.mjs",
     "lib/perm.mjs",
     "lib/engine.mjs",

@@ -1462,6 +1462,8 @@
   "ask.inOrca": "Orca only accepts choices in its own app. Here, press Stop and answer in your own words.",
   "bg.running": "Background command running",
   "bg.count": "Background commands: {n}",
+  "bg.agents": "Subagents: {n}",
+  "bg.tokens": "{n} tokens",
   "bg.stop": "Stop",
   "bg.stopAria": "Stop {what}",
   "err.taskGone": "That command has already finished.",

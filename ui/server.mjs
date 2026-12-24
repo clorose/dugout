@@ -41,6 +41,7 @@ import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
 import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom } from '../lib/watch.mjs';
 import { adopt, pastChats, earlier } from '../lib/adopt.mjs';
 import { rotOf } from '../lib/rot.mjs';
+import { withAgents } from '../lib/subagents.mjs';
 import { roomRing, ringOf, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
 import { orcaLinkOn, setOrcaLink, chatVisual } from '../lib/orca-chat.mjs';
 import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSessionTask, setSessionOptions, hideSession, hiddenSessions, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
@@ -78,7 +79,9 @@ const uiFiles = () => ['index.html', 'app.css', ...readdirSync(join(here, 'app')
 let UI = { at: '', v: '' };
 const uiVersion = () => { try { const fs = uiFiles(), at = fs.map(f => `${f}:${statSync(f).mtimeMs}`).join(); if (at !== UI.at) { clearI18nCache(); const h = createHash('sha1'); for (const f of fs) h.update(readFileSync(f)); UI = { at, v: h.digest('hex').slice(0, 12) }; } } catch {} return UI.v; };
 const readBody = req => new Promise(r => { let b = ''; req.on('data', d => b += d); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
-const publicState = st => st && ({ ...st, members: st.members.map(({ sessionId, ...m }) => m) });
+const publicState = st => st && (({ session, ...st }) => ({ ...st, members: st.members.map(({ sessionId, ...m }) => m) }))(st);
+// 1:1 채널에서 뒤에서 도는 것과 서브에이전트 (lib/subagents.mjs)
+const tasksFor = (dir, st) => { const m = st?.mode === 'solo' ? st.members?.[0] : null, l = st?.tasks ?? []; return m && cliOf(m) === 'claude' && lockHolder(dir) ? withAgents(fileOf('claude', st.session ?? m.sessionId, st.cwd), l, st.status === 'running') : l; };
 
 // 토론 프로세스가 끝나는 순간 들어온 메시지·작업이 남지 않게 주기적으로 확인.
 // 메시지·작업을 넣으면 최근 바뀐 방 표시(.index)가 남으니 그것만 본다 (전체 방을 훑지 않는다)
@@ -564,11 +567,12 @@ async function roomRoute(req, res, url) {
       const put = t => { if (gz) { gz.write(t); gz.flush(constants.Z_SYNC_FLUSH); } else res.write(t); };
       let sent = [];
       const files = [join(dir, 'history.jsonl'), join(dir, 'state.json'), join(dir, 'inbox'), join(ROOT, 'watches.json')];
-      let ring = 'null';
+      let ring = 'null', tasks = '';
       const send = () => {
         const st = loadState(dir), r = roomRing(st), history = loadHistory(dir), lines = history.map(e => JSON.stringify(e)); ring = JSON.stringify(r);
+        const bg = tasksFor(dir, st); tasks = JSON.stringify(bg);
         let from = 0; if (tail) while (from < sent.length && from < lines.length && sent[from] === lines[from]) from++; sent = lines;
-        put(`data: ${JSON.stringify({ ring: r, ...(from && { from }), state: publicState(st), named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchesOf(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        put(`data: ${JSON.stringify({ ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchesOf(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();
@@ -577,8 +581,10 @@ async function roomRoute(req, res, url) {
       const prog = join(dir, 'progress.json');
       const sendProgress = () => { let d = 'null'; try { d = readFileSync(prog, 'utf8'); } catch {} put(`event: progress\ndata: ${d}\n\n`); const r = JSON.stringify(roomRing(loadState(dir))); if (r !== ring) put(`event: ring\ndata: ${ring = r}\n\n`); };
       sendProgress(); watchFile(prog, { interval: 200 }, sendProgress);
+      // 서브에이전트가 하는 일은 방의 파일이 아니라 Claude의 기록에서 바뀐다
+      const agents = setInterval(() => { const t = JSON.stringify(tasksFor(dir, loadState(dir))); if (t !== tasks) put(`event: tasks\ndata: ${tasks = t}\n\n`); }, 2000);
       const ping = setInterval(() => put(': ping\n\n'), 15000);
-      req.on('close', () => { gz?.destroy(); for (const f of files) unwatchFile(f, listener); unwatchFile(prog, sendProgress); clearInterval(ping); });
+      req.on('close', () => { gz?.destroy(); for (const f of files) unwatchFile(f, listener); unwatchFile(prog, sendProgress); clearInterval(agents); clearInterval(ping); });
       return;
     }
 

@@ -188,6 +188,18 @@ test('열린 세션의 백그라운드 명령: 이름과 시간이 보이고, �
   await bg.locator('[data-bgstop]').click(); await expect.poll(() => asked).toEqual([`/api/sessions/${encodeURIComponent(`tmux:${S.reply.pane}`)}/stop-task`, { task: 'b1' }]); await expect(bg).toBeHidden();
 });
 
+test('서브에이전트: 모델·하는 일·시간·토큰이 처음부터 보이고, 명령과 따로 묶이고, 알약을 누르면 접힌다', async ({ page }) => {
+  const agent = (o = {}) => ({ model: 'claude-opus-5-6', step: { tool: 'edit', what: '<i>index</i>.html' }, tokens: 82_300, ...o });
+  const tasks = [{ id: 'a1', what: '<b>시안</b> B 만들기', at: Date.now() - 245_000, agent: agent() }, { what: '별 이름 데이터를 모아서 빠진 것을 찾고 표로 정리하기', at: Date.now() - 65_000, agent: agent({ model: 'claude-haiku-5-5', step: { tool: 'search', what: '아주 긴 검색어를 넣어도 한 줄을 넘기지 않고 끝이 잘려야 한다' } }) }, { id: 'b1', what: '빌드 기다리기', at: Date.now() - 5000 }];
+  await page.route(/api\/sessions\/[^/]+$/, async r => { const res = await r.fetch(); return r.fulfill({ response: res, json: { ...await res.json(), tasks } }); });
+  await openSession(page, S.reply); const bg = page.locator('#agentBg'), rows = bg.locator('.bgt');
+  await expect(rows).toHaveCount(3); await expect(rows.nth(1)).toContainText('<b>시안</b> B 만들기'); await expect(rows.nth(1)).toContainText('Opus 5.6 · 수정 <i>index</i>.html'); await expect(rows.nth(1)).toContainText(/4:\d\d · 82\.3k/); await expect(rows.nth(2)).toContainText('Haiku 5.5 · 검색');
+  await expect(bg.locator('.bgps')).toHaveText('서브에이전트 2개'); await expect(rows.nth(2).locator('[data-bgstop]')).toHaveCount(0); // 부모가 기다리는 것은 하나만 끌 수 없다
+  await page.screenshot({ path: test.info().outputPath('sub.png') });
+  await page.setViewportSize({ width: 390, height: 844 }); await expect(rows.nth(1).locator('[data-bgstop]')).toBeInViewport(); expect(await bg.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true); await page.screenshot({ path: test.info().outputPath('sub-390.png') });
+  await bg.locator('[data-bg="agent"]').click(); await expect(rows).toHaveCount(1); await expect(rows).toContainText('빌드 기다리기'); await page.waitForTimeout(1200); await expect(bg.locator('[data-bg="agent"]')).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('빈 글은 보낼 수 없다', async ({ page }) => {
   // [L2·BV] 빈칸·공백만
   await openSession(page, S.close);
