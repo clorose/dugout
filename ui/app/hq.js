@@ -53,7 +53,7 @@ const hqRows = () => {
 };
 const seatsNow = () => { const rows = hqRows().filter(r => r.n); return { n: new Map(rows.map(r => [r.name, r.n])), k: new Map(rows.flatMap(r => r.talks.filter(t => t.k).map(t => [t.id, { name: r.name, k: t.k }]))) }; };
 const syncSeats = () => { const busy = !!cmdIn.value.trim() || !!PLAN; if (busy && !SEATS) SEATS = seatsNow(); else if (!busy && SEATS) { SEATS = null; renderHq(); } };
-const talkWord = (t, x) => t.status === 'blocked' ? t.form || t.kind === 'session' ? [tr('status.askYou'), 'waiting', 'ask'] : [tr('status.blocked'), 'waiting', 'lock'] : t.ask ? [tr('status.ask'), 'waiting', 'ask'] : t.status === 'merge' ? [tr('status.mergeFiles', { n: t.files }), 'merge', 'merge'] : t.status === 'waiting' ? waitPill(x) : t.status === 'working' ? [tr('status.working'), 'working', 'work'] : ['', ''];
+const talkWord = (t, x) => t.status === 'blocked' ? t.form || t.kind === 'session' ? [tr('status.askYou'), 'waiting', 'ask'] : [tr('status.blocked'), 'waiting', 'lock'] : t.ask ? [tr('status.ask'), 'waiting', 'ask'] : t.status === 'merge' ? [`${tr('act.take')} · ${t.files}`, 'merge', 'merge'] : t.status === 'waiting' ? waitPill(x) : t.status === 'working' ? [tr('status.working'), 'working', 'work'] : ['', ''];
 // 감독이 맡은 일: 보는 중 → 보냄(보고) | 보류(사용자가 정함) | 못 함
 // 입력칸 아래에서 고른 것: '' = 원문 그대로(AI 안 씀), 등록한 모델의 id = 그 AI가 판단해서. 처음은 그대로
 // 0.4까지는 'sonnet'처럼 저장했다

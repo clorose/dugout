@@ -10,7 +10,7 @@ import { once } from 'node:events';
 const tmp = mkdtempSync(join(tmpdir(), 'duggle-engine-room-')), root = join(tmp, 'root'), work = join(tmp, 'work');
 for (const d of [root, work, join(tmp, 'home')]) mkdirSync(d, { recursive: true });
 // 진짜 데이터 폴더·홈·git 설정을 읽지 않게 한다
-Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
+Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', PATH: '/usr/bin:/bin' }); // 커밋 제목을 지으려고 진짜 AI를 부르지 않게 한다
 const E = await import('../lib/engine.mjs');
 const R = await import('../lib/room.mjs');
 const { adapters } = await import('../adapters/index.mjs');
@@ -342,7 +342,7 @@ test('!코드리뷰: 처음부터 작업으로 연 방에서도 그 작업을 �
 const task = (more = {}) => { const src = repo(), o = open({ task: true, seats: [SEATS.duo[0]], cwd: src, title: `환불 고치기 ${++seq}`, ...more }); return { ...o, src }; };
 
 test('작업 방의 !머지: 바뀐 파일을 커밋해 원래 폴더의 지금 브랜치에 합치고 워크트리와 브랜치를 지운다', async () => {
-  // [L1·EP] README "`!머지`: 바뀐 파일을 커밋하고(`chore: 작업 제목`) 원래 폴더에서 지금 체크아웃된 브랜치에 합친 뒤 워크트리와 브랜치를 지운다"
+  // [L1·EP] README "`!머지`: 바뀐 파일을 커밋하고 원래 폴더에서 지금 체크아웃된 브랜치에 합친 뒤 워크트리와 브랜치를 지운다"
   const { dir, src, state } = task();
   writeFileSync(join(state.cwd, 'pay.ts'), 'export const fee = 200;\n');
   writeFileSync(join(state.cwd, 'refund.ts'), 'export const refund = true;\n');
@@ -351,7 +351,7 @@ test('작업 방의 !머지: 바뀐 파일을 커밋해 원래 폴더의 지금 
   assert.match(r.text, /`main` 브랜치에 합쳤습니다 \(커밋 1개\)/);
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 200;\n');
   assert.equal(readFileSync(join(src, 'refund.ts'), 'utf8'), 'export const refund = true;\n');
-  assert.equal(git(src, 'log', '-1', '--format=%s'), `chore: ${state.title}`);
+  assert.equal(git(src, 'log', '-1', '--format=%s'), 'chore: pay.ts 외 1개 수정'); // 대화 제목이 아니다. AI가 없으면 파일 이름을 쓴다
   assert.equal(git(src, 'status', '--porcelain'), '');
   assert.deepEqual(made(src), []);
   assert.ok(!existsSync(state.worktree.path));
@@ -365,7 +365,7 @@ test('작업 방의 !버리기: 워크트리와 브랜치를 지우고 원래 �
   const head = git(src, 'rev-parse', 'HEAD');
   const r = await run(dir, '!버리기');
   assert.equal(r.closed, true);
-  assert.match(r.text, /^🗑️ 작업을 버렸습니다/);
+  assert.match(r.text, /^↩️ 바꾼 파일을 되돌렸습니다/);
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 100;\n');
   assert.deepEqual([git(src, 'rev-parse', 'HEAD'), git(src, 'status', '--porcelain'), made(src).join()], [head, '', '']);
   assert.ok(!existsSync(state.worktree.path));

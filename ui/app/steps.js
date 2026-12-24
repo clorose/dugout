@@ -4,19 +4,20 @@
 const STEP_WORD = ['run', 'read', 'search', 'edit', 'web', 'agent', 'plan', 'ask'];
 const stepWord = t => STEP_WORD.includes(t) ? tr(`step.${t}`) : t;
 const stepLine = s => `<div class="st${s.failed ? ' bad' : ''}"><span class="k">${esc(stepWord(s.tool))}</span><code>${esc(s.what ?? '')}</code>${s.failed ? `<span class="x">${esc(tr('step.failed'))}</span>` : ''}</div>`;
-const RUN = 6; // 한 일이 이보다 길게 이어지면 앞의 것은 접는다
-// 단계들을 화면에 놓을 덩어리로: [열쇠, html]. fold = 길게 이어진 앞의 일은 접는다
+// 단계들을 화면에 놓을 덩어리로: html 목록
 //   key = 기록에 있는 것. 펼친 생각을 다시 그려도 펼쳐 둔다 (openPatch)
-const thought = (text, k) => `<details class="tho"${k ? ` data-patch="${k}"${openPatch.has(k) ? ' open' : ''}` : ''}><summary><b>${esc(tr('agent.think'))}</b><span>${esc(text.trim().split('\n').findLast(l => l.trim()) ?? '')}</span></summary><p>${esc(text.trim())}</p></details>`;
-function stepBlocks(steps, fold = false, key = '') {
-  const out = []; let run = [];
-  const flush = () => {
-    const old = fold && run.length > RUN ? run.splice(0, run.length - RUN + 1) : [];
-    if (old.length) out.push([`o${old[0][0]}`, `<details><summary>${esc(tr('step.more', { n: old.length }))}</summary>${old.map(([, s]) => stepLine(s)).join('')}</details>`]);
-    for (const [i, s] of run) out.push([`s${i}`, stepLine(s)]);
-    run = [];
-  };
-  steps.forEach((s, i) => { if (s.tool) return run.push([i, s]); flush(); if (s.think != null) return out.push([`h${i}`, thought(s.think, key && `${key}-${i}`)]); out.push([`t${i}`, `<div class="text">${md(s.text)}</div>`]); });
+const thought = (text, k) => `<details class="tho"${k ? ` data-patch="${k}"${openPatch.has(k) ? ' open' : ''}` : ''}><summary><b>${esc(tr('agent.think'))}</b><span>${esc(lastLine(text))}</span></summary><p>${esc(text.trim())}</p></details>`;
+const lastLine = t => t.trim().split('\n').findLast(l => l.trim()) ?? '';
+const stepBlocks = (steps, key = '') => steps.map((s, i) => s.tool ? stepLine(s) : thought(s.think, key && `${key}-${i}`));
+const runWord = (run, cut = 0) => { const n = run.filter(s => s.tool).length + cut, h = run.filter(s => s.think != null).length; return [n && tr('step.did', { n }), h && tr('agent.thinkCount', { n: h })].filter(Boolean).join(' · '); };
+// AI가 합치자고 적은 줄(lib/merge.mjs)은 답이 끝나면 물음으로 바뀐다. 쓰는 동안에도 보이지 않게 한다
+const stepText = s => md(s.text.replace(/\n?[ \t]*\[\[merge:[^\n]*\s*$/i, ''));
+// 일하는 동안: 끝난 뒤와 같은 모양으로 보인다. 한 일은 처음부터 한 줄로 접고, 그 줄의 글자(몇 개째, 지금 하는 일)만 바뀐다
+//   한 일을 한 줄씩 늘려 보이면 화면이 계속 밀려 올라가고, 접히거나 답이 끝날 때 도로 내려앉는다
+function liveBlocks(steps) {
+  const out = []; let run = [], at = 0;
+  const flush = () => { if (!run.length) return; const l = run.at(-1); out.push([`r${at}`, `<details class="did"><summary>${esc(runWord(run))}<span>${esc(l.tool ? `${stepWord(l.tool)} ${l.what ?? ''}` : lastLine(l.think))}</span></summary><div class="steps">${stepBlocks(run).join('')}</div></details>`]); run = []; };
+  steps.forEach((s, i) => { if (s.text == null) { if (!run.length) at = i; return run.push(s); } flush(); out.push([`t${i}`, `<div class="text">${stepText(s)}</div>`]); });
   flush();
   return out;
 }
@@ -25,12 +26,11 @@ function stepsFold(e) {
   const out = []; let run = [], cut = e.stepsCut ?? 0;
   const flush = i => {
     if (!run.length && !cut) return;
-    const k = `s${e.ts}${out.length ? `-${i}` : ''}`, n = run.filter(s => s.tool).length + cut, h = run.filter(s => s.think != null).length;
-    const word = [n && tr('step.did', { n }), h && tr('agent.thinkCount', { n: h })].filter(Boolean).join(' · ');
-    out.push(`<details class="did" data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary>${esc(word)}</summary><div class="steps">${cut ? `<div class="st"><span class="k">${esc(tr('step.cut', { n: cut }))}</span></div>` : ''}${stepBlocks(run, false, k).map(b => b[1]).join('')}</div></details>`);
+    const k = `s${e.ts}${out.length ? `-${i}` : ''}`;
+    out.push(`<details class="did" data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary>${esc(runWord(run, cut))}</summary><div class="steps">${cut ? `<div class="st"><span class="k">${esc(tr('step.cut', { n: cut }))}</span></div>` : ''}${stepBlocks(run, k).join('')}</div></details>`);
     run = []; cut = 0;
   };
-  (e.steps ?? []).forEach((s, i) => { if (s.text == null) return run.push(s); flush(i); out.push(`<div class="steps said"><div class="text">${md(s.text)}</div></div>`); });
+  (e.steps ?? []).forEach((s, i) => { if (s.text == null) return run.push(s); flush(i); out.push(`<div class="steps said"><div class="text">${stepText(s)}</div></div>`); });
   flush('end');
   return out.join('');
 }
@@ -46,12 +46,12 @@ function drawLive() {
     liveEl = document.createElement('div'); liveEl.className = 'm live';
     liveEl.innerHTML = `<div class="gut">${av(PROG.who, labelOf(PROG.who))}</div><div class="body"><div class="head"><span class="name">${esc(labelOf(PROG.who))}</span></div><div class="steps"></div><div class="now"><i></i><span></span></div></div>`;
   }
-  const box = liveEl.querySelector('.steps'), blocks = stepBlocks(PROG.steps, true);
+  const box = liveEl.querySelector('.steps'), blocks = liveBlocks(PROG.steps);
   blocks.forEach(([k, html], i) => {
     const old = box.children[i]; if (old?.dataset.k === k && old._html === html) return;
     const t = document.createElement('template'); t.innerHTML = html; const el = t.content.firstElementChild;
     el.dataset.k = k; el._html = html;
-    if (old?.dataset.k === k && old.open) el.open = true;
+    if (old?.dataset.k === k) { syncKids(old, el); old._html = html; return; } // 펼쳐 둔 것과 누르는 중인 줄이 그대로 있게 속만 고친다
     old ? old.replaceWith(el) : box.append(el);
   });
   while (box.children.length > blocks.length) box.lastElementChild.remove();

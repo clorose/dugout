@@ -114,6 +114,31 @@ test('일하는 중에 한 말은 접지 않고 순서대로 보이고, 새 말�
   await m.nth(3).hover(); await m.nth(3).locator('[data-quote]').click(); await expect(page.locator('#roomQuote')).toContainText('마지막 답'); await expect(page.locator('#roomQuote')).not.toContainText('알겠습니다');
 });
 
+test('맨 아래를 보고 있으면 입력칸이 길어져도 마지막 말이 가려지지 않고, 위를 읽고 있으면 그 줄이 그대로 있다', async ({ page }) => {
+  // [Inv] 높이를 재려고 입력칸을 잠깐 줄일 때 밀린 스크롤을 사용자가 올린 것으로 알면 안 된다
+  app.seedRoom('room-long', { title: '긴 대화', cwd: app.proj('beta-api'), seen: Date.now(), history: Array.from({ length: 40 }, (_, i) => ({ kind: i % 2 ? 'ai' : 'user', ...(i % 2 && { id: 'claude', label: 'Claude', turn: i }), ts: ago(9e6 - i * 1000), text: `${i}번째 말` })) });
+  await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, '긴 대화'); await expect(page.locator('#log')).toContainText('39번째 말');
+  const gap = () => page.locator('#log').evaluate(l => Math.round(l.scrollHeight - l.scrollTop - l.clientHeight)), input = page.locator('#input');
+  await expect.poll(gap).toBeLessThan(2); await input.click();
+  for (let i = 0; i < 12; i++) { await input.pressSequentially(`줄${i}`); await input.press('Shift+Enter'); await page.waitForTimeout(30); expect(await gap(), `${i}번째 줄`).toBeLessThan(2); }
+  await input.fill(''); await expect.poll(gap).toBeLessThan(2);
+  await page.locator('#log').evaluate(l => { l.scrollTop = 200; }); await page.waitForTimeout(100);
+  for (let i = 0; i < 6; i++) { await input.press('Shift+Enter'); await page.waitForTimeout(30); } expect(await page.locator('#log').evaluate(l => l.scrollTop)).toBe(200);
+});
+
+test('일하는 동안 한 일이 늘어도 높이가 그대로이고, 끝난 뒤에도 같은 모양이다', async ({ page }) => {
+  // [Inv] 한 줄씩 늘었다가 접히면 화면이 위아래로 튄다
+  app.rules([{ tool: 'claude', match: '튀지 않기', hold: 'hold-jump', reply: '끝' }]); app.hold('hold-jump');
+  await newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title: '튀지 않기', seats: [{ cli: 'claude' }] });
+  await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '튀지 않기'); await page.locator('#input').fill('튀지 않기'); await page.locator('#input').press('Enter');
+  await expect(page.locator('#log .live .now')).toBeVisible();
+  const draw = n => page.evaluate(n => { onProgress({ ...PROG, steps: [{ text: '먼저 볼게요.' }, ...Array.from({ length: n }, (_, i) => i % 4 === 3 ? { think: `생각 ${i}\n둘째 줄` } : { tool: 'run', what: `명령 ${i}` })] }); return document.querySelector('#log .live').offsetHeight; }, n);
+  const first = await draw(1), all = []; for (let n = 2; n <= 20; n++) all.push(await draw(n)); expect(new Set(all)).toEqual(new Set([first]));
+  const did = page.locator('#log .live .did'); await expect(did).toHaveCount(1); await expect(did.locator('> summary')).toContainText('한 일 15개 · 생각 5개'); await expect(did.locator('> summary span')).toContainText('둘째 줄');
+  await did.locator('> summary').click(); await draw(21); await expect(did).toHaveAttribute('open', ''); await expect(did.locator('.st')).toHaveCount(16); // 펼쳐 두면 새 일이 와도 펼친 채로 있다
+  app.release('hold-jump'); await expect(page.locator('#log .live')).toHaveCount(0);
+});
+
 test('새 말이 와도 앞의 말은 다시 만들지 않고, 복사하면 체크와 말풍선이 잠깐 나온다', async ({ page }) => {
   // [Inv] 대화 전체를 다시 그리면 대화가 길수록 화면이 멈춘다. 바뀐 말만 갈아 끼운다
   app.rules([{ tool: 'claude', match: '다음 말', reply: '다음 답입니다.' }, { tool: 'claude', match: '먼저 한 말', reply: '먼저 온 답입니다.' }]);

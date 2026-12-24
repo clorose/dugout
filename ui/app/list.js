@@ -50,7 +50,7 @@ const waitPill = x => [tr(actGroupOf(x) === 'new' ? 'wait.new' : 'wait.rest'), '
 // 줄의 상태 → [글, 색, 그림]. 답할 차례는 무엇을 기다리는지(물어봄·허락·머지·답)로 나눈다
 const stateOf = x => x.archived ? [tr('tag.gray'), 'kept', 'box']
   : x.source ? (x.status === 'working' ? inActive() || inHq() ? [tr('status.working'), 'working', 'work'] : ['', ''] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.askYou'), 'waiting', 'ask'] : /* 허락인지 물음인지는 열린 세션이 알려 주지 않는다 */ x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''])
-  : x.status === 'merge' ? [`${x.copy ? tr('act.take') : tr('act.merge')} · ${x.files}${x.commits ? ` · ${x.commits}` : ''}`, 'merge', 'merge']
+  : x.status === 'merge' ? [`${tr('act.take')} · ${x.files}`, 'merge', 'merge'] /* 토론에서 바꾼 파일. 1:1에서 합칠 것이 있는 것은 목록에 띄우지 않는다 (merge.js) */
   : x.asking ? ['choice', 'plan'].includes(x.asking) ? [tr('status.askYou'), 'waiting', 'ask'] : [tr('status.blocked'), 'waiting', 'lock'] // 골라 달라거나 계획을 봐 달라는 것과, 도구를 써도 되는지 묻는 것
   : x.status === 'working' ? [x.speaking && x.mode !== 'solo' ? tr('status.turn', { name: x.speaking }) : tr('status.working'), 'working', 'work']
   : x.status === 'waiting' ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''];
@@ -93,10 +93,9 @@ function dashRow(r) {
   const tm = r.status === 'working' ? `${r.since ? dur(r.since) : tr('status.working')}` : ago(r.reply?.ts ?? r.mtime);
   const st = pill(stateOf(r));
   const line2 = r.reply?.text ? `<div class="l2">${said(r)}${esc(r.reply.text)}</div>` : '';
-  const acts = r.status === 'merge' ? `<div class="acts"><button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(r)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button><span class="aerr" role="alert"></span></div>` : '';
   return `<div class="dr ${r.archived ? 'kept' : r.status} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null, r.mode === 'solo')}
     <div class="l0"><span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
-    ${line2}${whLine(r, whItem(WH.duggle(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r), bgItem(r))}${acts}</div>`;
+    ${line2}${whLine(r, whItem(WH.duggle(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r), bgItem(r))}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };

@@ -116,19 +116,17 @@ function showPane(id) {
 }
 const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentArch && r.dataset.arch === currentArch) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
 
-// 머지 대기 방의 버튼 (목록 줄 · 채널 화면 위쪽). 버리기는 한 번 더 눌러야 실행한다 (되돌릴 수 없어서)
-const takeWord = r => r?.copy ? tr('act.take') : tr('act.merge'); // 파일만 복사해 놓고 한 토론은 머지가 아니라 파일을 옮긴다
+// 토론에서 바꾼 파일을 원래 폴더로 옮기거나 두고 가는 버튼 (채널 화면 위쪽). 옮기지 않으면 지워지므로 먼저 묻는다. 1:1의 머지는 merge.js
 async function rowAct(b) {
-  const box = b.closest('[data-id]'), act = b.dataset.act, err = box.querySelector('.aerr'), word = takeWord(DASHDATA?.merge.find(r => r.id === box.dataset.id));
-  if (act === 'discard' && !b.classList.contains('armed')) { b.classList.add('armed'); b.lastChild.textContent = tr('act.confirmDiscard'); setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.lastChild.textContent = tr('common.discard'); } }, 4000); return; }
+  const box = b.closest('[data-id]'), act = b.dataset.act, err = box.querySelector('.aerr'), id = box.dataset.id, was = b.lastChild.textContent;
+  if (act === 'discard' && !await popup(tr('undo.confirmTake', { n: itemOf(id)?.files ?? 0 }), { ok: tr('act.noTake'), danger: true })) return;
+  if (!b.isConnected || box.dataset.id !== id) return;
   box.querySelectorAll('[data-act]').forEach(x => x.disabled = true);
-  b.lastChild.textContent = act === 'merge' ? (word === tr('act.merge') ? tr('act.merging') : tr('act.taking')) : tr('act.discarding'); err.textContent = '';
-  const r = await (await api(`/api/rooms/${encodeURIComponent(box.dataset.id)}/${act}`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
+  b.lastChild.textContent = act === 'merge' ? tr('act.taking') : tr('act.undoing'); err.textContent = '';
+  const r = await mergeCall(id, act, {});
   if (r.error) {
-    err.textContent = r.error;
+    err.textContent = r.error; b.lastChild.textContent = was;
     box.querySelectorAll('[data-act]').forEach(x => x.disabled = false);
-    box.querySelector('[data-act="merge"]').lastChild.textContent = word;
-    const d = box.querySelector('[data-act="discard"]'); d.lastChild.textContent = tr('common.discard'); d.classList.remove('armed');
     return;
   }
   box.querySelectorAll('[data-act]').forEach(x => x.remove());
@@ -136,13 +134,13 @@ async function rowAct(b) {
 }
 function renderRoomActs() {
   const box = $('#roomActs');
-  if (box.querySelector('.armed, button:disabled, .pop') || box.querySelector('.aerr:not(:empty)')) return;
+  if (box.querySelector('button:disabled, .pop') || box.querySelector('.aerr:not(:empty)')) return;
   const m = DASHDATA?.merge.find(r => r.id === current);
   const canSwitch = curState && !lastView?.running && !curState.worktree?.done && (curState.mode === 'solo' || !lastView?.noCwd);
   const swBtn = canSwitch ? `<button type="button" class="btn ghost sm" data-switch="${curState.mode === 'solo' ? 'debate' : 'solo'}">${esc(curState.mode === 'solo' ? tr('act.reviewDebate') : tr('act.switchTask'))}</button>` : '';
   box.dataset.id = current ?? '';
   const html = (m || swBtn ? '<span class="aerr" role="alert"></span>' : '') + swBtn
-    + (m ? `<button type="button" class="btn sm" data-act="merge">${ICON.merge}${takeWord(m)}</button><button type="button" class="btn ghost sm danger" data-act="discard">${ICON.trash}${esc(tr('common.discard'))}</button>` : '') + (current ? dotsBtn('roomMore') : '');
+    + (m ? `<button type="button" class="btn sm" data-act="merge">${ICON.merge}${esc(tr('act.take'))}</button><button type="button" class="btn ghost sm" data-act="discard">${esc(tr('act.noTake'))}</button>` : '') + (current ? dotsBtn('roomMore') : '');
   if (box.drawn === html && box.innerHTML === box.now) return; // 그대로면 두어 ⋯에 둔 초점이 안 풀리게
   box.innerHTML = html; box.drawn = html; box.now = box.innerHTML;
 }
@@ -152,7 +150,7 @@ $('#roomActs').addEventListener('mousedown', e => { moreWas = !!(e.target.closes
 function roomMenu(b) { // 막 열어서 대화를 아직 못 읽었을 수 있어 목록의 것을 먼저 본다
   const id = current, was = moreWas; moreWas = false; closeAgentMenu(); if (was) return;
   const r = b.getBoundingClientRect();
-  showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, (itemOf(id) ?? curState)?.mode === 'solo' && { label: tr('act.watch'), sub: tr('watch.sub'), run: () => { const m = $('#roomMore'); m.insertAdjacentHTML('afterend', watchMenu(id)); m.setAttribute('aria-expanded', 'true'); $('#roomActs .pop button')?.focus({ preventScroll: true }); } });
+  showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, (itemOf(id) ?? curState)?.mode === 'solo' ? [{ label: tr('act.watch'), sub: tr('watch.sub'), run: () => { const m = $('#roomMore'); m.insertAdjacentHTML('afterend', watchMenu(id)); m.setAttribute('aria-expanded', 'true'); $('#roomActs .pop button')?.focus({ preventScroll: true }); } }, ...(mergeable(itemOf(id)) ? [{ label: tr('merge.open'), sub: tr('merge.menuSub', { files: itemOf(id).files, commits: itemOf(id).commits }), run: () => openMerge(id) }] : [])] : []);
   ctxMenu.style.left = Math.max(8, r.right - ctxMenu.offsetWidth) + 'px';
   ctxMenu.from = b; b.setAttribute('aria-expanded', 'true');
 }
@@ -191,8 +189,6 @@ $('#dashBody').onclick = e => {
   const trD = e.target.closest('[data-tr-del]'); if (trD) return deleteTrashRow(trD, trD.dataset.trDel);
   const trE = e.target.closest('[data-tr-empty]'); if (trE) return emptyTrashAll(trE);
   const go = e.target.closest('[data-gop]'); if (go) return pickFilter(null, go.dataset.gop);
-  const b = e.target.closest('[data-act]');
-  if (b) { if (!b.disabled) rowAct(b); return; }
   if (e.target.closest('[data-addsrv]')) return togglePick();
   const sec = e.target.closest('[data-sec]'); if (sec) return toggleSec(sec.dataset.sec);
   const pk = e.target.closest('[data-pick]'); if (pk) return addPick(pk.dataset.pick);

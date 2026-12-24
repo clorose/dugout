@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-dispatch-'));
 process.env.HOME = tmp; // 프로젝트 후보를 실제 홈에서 찾지 않게 (홈 아래 3단계까지의 git 저장소를 훑는다)
+process.env.PATH = '/usr/bin:/bin'; // 커밋 제목을 지으려고 진짜 AI를 부르지 않게 한다
 process.env.DUGOUT_LSOF = '/nonexistent'; // 실제로 켜진 서버를 읽지 않게
 for (const k of ['AUTHOR', 'COMMITTER']) { process.env[`GIT_${k}_NAME`] = 't'; process.env[`GIT_${k}_EMAIL`] = 't@t'; } // 머지 커밋에 쓸 이름
 process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');

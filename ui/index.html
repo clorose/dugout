@@ -291,6 +291,18 @@
   <div id="visBody"></div>
 </dialog>
 
+<dialog id="mergeDlg" aria-labelledby="mergeH">
+  <div class="fhead"><b id="mergeH"></b><button type="button" id="mergeClose" data-i18n="common.close">닫기</button></div>
+  <form id="mergeForm">
+    <div class="mb">
+      <label class="mt" id="mergeTitleBox"><b data-i18n="merge.titleLabel">커밋 제목</b><input id="mergeTitle" maxlength="100" autocomplete="off" spellcheck="false"></label>
+      <div id="mergeFilesBox"><div class="mh"><b data-i18n="merge.files">커밋할 파일</b><small id="mergeCount"></small></div><div id="mergeFiles"></div><p id="mergeLeft" class="mn" data-i18n="merge.left" hidden>뺀 파일은 이 대화에 그대로 남습니다.</p></div>
+      <div id="mergeCommitsBox"><div class="mh"><b data-i18n="merge.commits">이미 커밋된 것</b></div><ul id="mergeCommits"></ul></div>
+    </div>
+    <div class="ma"><p class="err-text" id="mergeErr" role="alert"></p><button type="button" class="lnk" id="mergeUndo"></button><button type="submit" class="btn" id="mergeGo"></button></div>
+  </form>
+</dialog>
+
 <dialog id="adoptDlg" aria-labelledby="adHead">
   <div class="fhead"><b id="adHead" data-i18n="adopt.head">하던 대화 가져오기</b><button type="button" id="adClose" data-i18n="common.close">닫기</button></div>
   <p class="ad-lead" data-i18n="adopt.lead">고른 대화를 duggle에서 이어서 합니다. 원래 대화는 그대로 남습니다.</p>
@@ -370,6 +382,7 @@
 <script src="/app/hq.js"></script>
 <script src="/app/dispatch.js"></script>
 <script src="/app/search.js"></script>
+<script src="/app/merge.js"></script>
 <script src="/app/session.js"></script>
 <script src="/app/adopt.js"></script>
 <script src="/app/input.js"></script>

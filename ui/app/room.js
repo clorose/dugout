@@ -148,6 +148,7 @@ function renderRoom(view) {
   const { state, history } = view;
   $('#log').classList.toggle('dm', !view.kind);
   const html = [], asks = []; // asks = 답을 기다리는 허락 요청. 진행 상황보다 아래(맨 끝)에 둔다
+  const askAt = mergeAskAt(view);
   for (let i = 0; i < history.length; i++) {
     const e = history[i], prev = history[i - 1];
     if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
@@ -156,7 +157,7 @@ function renderRoom(view) {
       html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:md(e.text), cont, me:true }));
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
-      html.push(msg({ id:e.id, label:e.label, role:e.role, model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, before:stepsFold(e), html:bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis }), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn, sec: e.took })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+      html.push(msg({ id:e.id, label:e.label, role:e.role, after: i === askAt ? mergeAsk(e) : '', model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, before:stepsFold(e), html:bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis }), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn, sec: e.took })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
     } else if (e.kind === 'chair') {
       // 의장: 경고는 눈에 띄게, 지목·계속은 작은 한 줄로
       html.push(`<div class="chairln ${e.warn ? 'warn' : ''}" title="${esc(e.took != null ? tr('time.sec', { n: e.took }) : '')}${e.usage ? ` · ${esc(usageText(e.usage))}` : ''}"><b>${esc(tr('common.chair'))}</b> ${esc(e.text)}</div>`);
@@ -175,7 +176,7 @@ function renderRoom(view) {
       if (e.form) { (open ? asks : html).push(`<div class="att ask form${open ? ' open' : ''}" data-form="${esc(e.ask)}">${e.form === 'plan' ? planHtml(e, open) : choiceHtml(e, open, history)}</div>`); continue; }
       (open ? asks : html).push(`<div class="att ask${open ? ' open' : ''}"><div class="ah">${esc(open ? e.text : e.tool)}</div>${e.what ? `<pre>${esc(e.what)}</pre>` : ''}${!e.patch ? '' : open ? `<div class="pt">${patchHtml(e.patch)}</div>` : `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>`}${open ? `<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.allow'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.deny'))}</button></div>` : ''}</div>`);
     } else if (e.event === 'answer' && e.picks) { // 고른 답은 물음 옆에 있다
-    } else if (e.event === 'changes') { // Discord에서 부르는 알림. 웹에서는 답이 온 것과 목록의 머지 표시로 안다
+    } else if (e.event === 'changes') { // Discord에서 부르는 알림. 웹에서는 답이 온 것으로 안다
     } else if (e.event === 'did') { // 일하는 중에 새 말을 읽기 전까지 한 일과 말
       html.push(msg({ id:e.id, label:e.label, ts:e.ts, before:stepsFold(e), cont }));
     } else if (e.event === 'compacted') {

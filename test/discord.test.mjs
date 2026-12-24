@@ -170,7 +170,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user(tk, '!참가자'); await said(tk, '이 작업은 **Codex**가 맡고 있습니다');
   d.user(tk, '!merge'); await said(tk, '`main` 브랜치에 합쳤습니다 (커밋 1개)');
   assert.ok(existsSync(join(WIZORD, 'codex-made.txt')));
-  assert.equal(git('log', '-1', '--format=%s'), 'chore: 파일 만들어');
+  assert.equal(git('log', '-1', '--format=%s'), 'chore: codex-made.txt 수정'); // 대화 제목을 쓰지 않는다. 가짜 AI가 제목을 못 지어 파일 이름을 쓴다
   assert.equal(git('branch', '--format=%(refname:short)'), 'main');
   assert.deepEqual(readdirSync(join(root, '.worktrees')), []);
 
@@ -180,7 +180,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   await changed(tk2);
   assert.match(inThread(tk2)[0].content, /^-# \*\*Claude\*\* 🔒가 맡았습니다/);
   assert.match(spoke(tk2, 'Claude'), /claude 작업함\n비밀 파일 막힘/);
-  d.user(tk2, '!버리기'); await said(tk2, '작업을 버렸습니다');
+  d.user(tk2, '!버리기'); await said(tk2, '바꾼 파일을 되돌렸습니다');
   assert.ok(!existsSync(join(WIZORD, 'claude-made.txt')));
   assert.equal(git('branch', '--format=%(refname:short)'), 'main');
 
@@ -202,7 +202,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user(th5, '!폴더'); await said(th5, '(브랜치 `');
   d.user(th5, '!머지'); await said(th5, '`main` 브랜치에 합쳤습니다');
   assert.ok(existsSync(join(WIZORD, 'claude-made.txt')));
-  assert.equal(git('status', '--porcelain'), '');
+  assert.equal(git('status', '--porcelain'), '?? dirty.txt'); // 사용자가 하던 변경은 커밋하지 않는다
   assert.equal(git('stash', 'list'), '');
   assert.equal(d.threads.length, 7);
 

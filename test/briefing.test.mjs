@@ -9,6 +9,7 @@ import { join } from 'node:path';
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-brief-'));
 process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude');
+process.env.PATH = '/usr/bin:/bin'; // 커밋 제목을 지으려고 진짜 AI를 부르지 않게 한다
 process.env.DUGOUT_ORCA = process.env.DUGOUT_TMUX = '/nonexistent';
 mkdirSync(join(process.env.DUGOUT_ROOT, '.index'), { recursive: true });
 const { ROOT, createRoom, appendHistory, loadHistory, loadState, saveState, markSeen, seenAt, hasInbox } = await import('../lib/room.mjs');

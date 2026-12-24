@@ -20,6 +20,7 @@ import {
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
+import { mergeView, writeTitle, openTree } from '../lib/merge.mjs';
 import { makeWorktree, workDir, discardWorktree, idleWorktrees } from '../lib/worktree.mjs';
 import { homeOf } from '../lib/branch.mjs';
 import { modelSettings, editModels } from '../lib/models.mjs';
@@ -662,11 +663,17 @@ async function handle(req, res) {
       if (r.send) { postToInbox(dir, r.send); ensureRunner(dir); return json(res, 200, { ok: true, text: r.text ?? null }); }
       return json(res, 400, { error: r.text ?? tt('err.cannotSwitch') });
     }
-    // 작업 브랜치 합치기·버리기 (Discord의 !머지 · !버리기와 같은 엔진 명령). 결과는 방 기록에도 남긴다
+    // 머지 화면: 합칠 곳, 커밋할 파일, AI가 적어 둔 제목. 적어 둔 제목이 없으면 화면이 ?title로 따로 받는다 (AI가 짓는 동안 기다리게 하지 않는다)
+    if (req.method === 'GET' && action === 'merge') {
+      const st = loadState(dir);
+      try { return json(res, 200, url.searchParams.has('title') ? { title: openTree(st) ? await writeTitle(st, openTree(st)) : '' } : mergeView(dir, st)); } catch (e) { return json(res, 400, { error: e.message }); }
+    }
+    // 작업 브랜치 합치기·되돌리기 (Discord의 !머지 · !버리기와 같은 엔진 명령). 결과는 방 기록에도 남긴다
     if (req.method === 'POST' && (action === 'merge' || action === 'discard')) {
-      const r = await roomCommand(dir, { name: action === 'merge' ? '머지' : '버리기', args: '' });
+      const b = action === 'merge' ? await readBody(req) : null;
+      const r = await roomCommand(dir, { name: b ? '머지' : '버리기', args: '', ...(typeof b?.title === 'string' && { title: b.title }), ...(Array.isArray(b?.skip) && { skip: b.skip.map(String) }) });
       if (!r.closed && !r.done) return json(res, 400, { error: r.text ?? tt('err.cannotDo') });
-      const text = r.text.split('\n')[0].replace(/^(✅|🗑️)\s*/u, '');
+      const text = r.text.split('\n')[0].replace(/^(✅|↩️)\s*/u, '');
       appendHistory(dir, loadHistory(dir), { kind: 'system', event: action, text });
       return json(res, 200, { ok: true, text });
     }

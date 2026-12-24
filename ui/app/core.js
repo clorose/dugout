@@ -270,8 +270,8 @@ function syncKids(box, from) {
 // 마지막 말의 버튼은 늘 보인다
 function markLast(box) { const l = [...box.children].findLast(x => x.matches('.turn, .m:not(.live)')); for (const x of box.querySelectorAll(':scope > .last')) if (x !== l) x.classList.remove('last'); l?.classList.add('last'); }
 // html이 없으면 before만 (답이 아니라 거기까지 한 일)
-function msg({ id, label, role, model, ts, html = null, vote, cont, me, title, before = '' }) {
-  const acts = `<span class="macts"><button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button><button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${title ? `<small>${title}</small>` : ''}</span>`, main = html == null ? before : `${before}<div class="text">${html}</div>${chip(vote)}${acts}`;
+function msg({ id, label, role, model, ts, html = null, vote, cont, me, title, before = '', after = '' }) {
+  const acts = `<span class="macts"><button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button><button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${title ? `<small>${title}</small>` : ''}</span>`, main = html == null ? before : `${before}<div class="text">${html}</div>${chip(vote)}${after}${acts}`;
   return cont
     ? `<div class="m cont ${me ? 'me' : ''}"><div class="gut"${ts ? ` title="${esc(hm(ts))}"` : ''}>${ts ? hmShort(ts) : ''}</div><div class="body">${main}</div></div>`
     : `<div class="m ${me ? 'me' : ''}"><div class="gut"${me ? '' : ` data-who="${esc(id)}"`}>${av(id, label)}</div><div class="body">

@@ -12,7 +12,7 @@ process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열�
 mkdirSync(join(process.env.DUGOUT_ROOT, '.index'), { recursive: true }); // 처음 실행이 아닌 상태로 시작
 const { ROOT, INDEX, createRoom, loadState, saveState, appendHistory, markSeen, seenAt, postToInbox, postTask } = await import('../lib/room.mjs');
 const { makeWorktree } = await import('../lib/worktree.mjs');
-const { dashboard, searchRooms, roomInfo, indexedRooms, touchSeen } = await import('../lib/dashboard.mjs');
+const { dashboard, searchRooms, roomInfo, indexedRooms, touchSeen, canMerge } = await import('../lib/dashboard.mjs');
 const { setTag } = await import('../lib/tags.mjs');
 const { tilde } = await import('../lib/folders.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -91,28 +91,28 @@ test('토론을 돌리는 프로세스가 살아 있는 방은 일하는 중이�
   assert.deepEqual([d.working[0].speaking, d.working[0].reply.label, d.working[0].reply.text], ['Claude', null, '고쳐줘']);
   assert.equal(d.working[0].since, d.working[0].reply.ts, '일한 시간은 마지막 지시부터 센다');
 });
-test('작업 브랜치에 바뀐 파일이 남은 작업 방은 봤어도 머지 대기다', () => {
-  // [L1·EP] [Prio] AI가 마지막에 말한 1:1 방이지만 입력 대기보다 머지 대기가 먼저다
+test('작업 브랜치에 바뀐 파일이 남아도 목록에서는 다른 대화와 같다. 합칠 수 있다는 것만 안다', () => {
+  // [L1·EP] CHANGELOG "파일이 바뀐 것만으로는 머지를 띄우지 않는다"
   const { dir: t, wt } = taskRoom('m1', repo());
   writeFileSync(join(wt.path, 'b.txt'), 'new\n');
-  markSeen(t); // 봤어도 머지할 게 남았으면 머지 대기
+  markSeen(t);
   const d = dashboard();
-  assert.deepEqual(ids(d.merge), ['m1']);
-  assert.deepEqual(ids(d.waiting), []);
-  assert.equal(d.merge[0].files, 1);
-  assert.equal(d.merge[0].unseen, false);
-  assert.equal(d.merge[0].projectName, 'my-app', '워크트리에서 돌아도 프로젝트는 원래 레포다');
-  markSeen(t, 1); // 안 봤으면 머지 대기여도 안 본 답이다 (배지로 센다)
-  assert.equal(dashboard().merge[0].unseen, true);
+  assert.deepEqual(ids(d.merge), []);
+  assert.deepEqual(ids(d.waiting), ['m1']);
+  assert.deepEqual([d.waiting[0].files, canMerge(d.waiting[0])], [1, true]);
+  assert.equal(d.waiting[0].unseen, false);
+  assert.equal(d.waiting[0].projectName, 'my-app', '워크트리에서 돌아도 프로젝트는 원래 레포다');
+  markSeen(t, 1);
+  assert.equal(dashboard().waiting[0].unseen, true);
 });
-test('바뀐 파일 없이 커밋만 남은 작업 방도 머지 대기다', () => {
+test('바뀐 파일 없이 커밋만 남은 작업 방도 합칠 수 있다', () => {
   // [DT] 파일 0 · 커밋 1
   const { wt } = taskRoom('m2', repo());
   writeFileSync(join(wt.path, 'c.txt'), 'new\n'); git(wt.path, 'add', '-A'); git(wt.path, 'commit', '-qm', '추가');
   const r = roomInfo('m2');
-  assert.deepEqual([r.status, r.commits], ['merge', 1]);
+  assert.deepEqual([r.status, r.commits, canMerge(r)], ['waiting', 1, true]);
 });
-test('바뀐 것이 없는 작업 방은 머지 대기가 아니라 입력 대기다', () => {
+test('바뀐 것이 없는 작업 방은 합칠 것이 없다', () => {
   // [L3·Neg] 파일 0 · 커밋 0
   taskRoom('m3', repo());
   const r = roomInfo('m3');
@@ -150,14 +150,14 @@ for (const [name, make] of [
   const d = dashboard();
   assert.deepEqual([ids(d.working), ids(d.waiting)], [['busy'], []]);
 });
-test('머지할 것이 남은 방에 내가 또 말하면 머지 대기보다 일하는 중이 먼저다', () => {
-  // [Prio] 일하는 중 > 머지 대기 > 입력 대기
+test('합칠 것이 남은 방에 내가 또 말하면 일하는 중이고, 그동안은 합칠 수 없다', () => {
+  // [Prio] 일하는 중 > 입력 대기
   const { dir, wt } = taskRoom('both', repo());
   writeFileSync(join(wt.path, 'b.txt'), 'new\n');
-  assert.equal(roomInfo('both').status, 'merge');
+  assert.equal(canMerge(roomInfo('both')), true);
   postToInbox(dir, '테스트도 붙여 줘');
   const d = dashboard();
-  assert.deepEqual([ids(d.working), ids(d.merge), ids(d.waiting)], [['both'], [], []]);
+  assert.deepEqual([ids(d.working), ids(d.merge), ids(d.waiting)], [['both'], [], []]); assert.equal(canMerge(d.working[0]), false);
 });
 test('죽은 프로세스의 잠금이 남아 있는 방은 일하는 중이 아니다', () => {
   // [L3·Neg] 토론 프로세스가 죽으면서 잠금 파일과 running 상태만 남은 방
@@ -319,7 +319,7 @@ test('열린 세션에도 태그와 입력 대기, 보관을 붙여 돌려준다
 
 // ---------- 최근에 바뀐 방 표시 ----------
 test('오래 조용한 표시는 지우되 손댈 것은 남긴다', () => {
-  // [L1·EP] [L3·Neg] 8일 조용한 방: 끝난 방의 표시는 지우고, 입력 대기·머지 대기는 남긴다
+  // [L1·EP] [L3·Neg] 8일 조용한 방: 끝난 방의 표시는 지우고, 입력 대기와 합칠 것이 남은 방은 남긴다
   const app = repo();
   room('w1', { title: '안 본 답', cwd: app, ...solo }, [ask, answer]);
   room('r1', { title: '내가 이어 말함', cwd: app }, [answer, { kind: 'user', text: '다음' }]);
@@ -329,8 +329,7 @@ test('오래 조용한 표시는 지우되 손댈 것은 남긴다', () => {
   const d = dashboard();
   assert.ok(!existsSync(join(INDEX, 'r1')), '손댈 것 없이 오래 조용한 방은 표시를 지운다');
   assert.ok(!ids(d.recent).includes('r1'));
-  assert.deepEqual(ids(d.merge), ['m1']);
-  assert.ok(ids(d.waiting).includes('w1'));
+  assert.ok(['m1', 'w1'].every(id => ids(d.waiting).includes(id)));
   assert.ok(existsSync(join(INDEX, 'm1')) && existsSync(join(INDEX, 'w1')), '손댈 것의 표시는 남는다');
   // 지운 방도 검색으로는 찾는다
   assert.deepEqual(ids(searchRooms('내가 이어 말함').rooms), ['r1']);

@@ -1,4 +1,4 @@
-// 새 채널 만들기와 1:1 작업의 워크트리: 만들기, 파일을 고치면 머지 대기, 머지, 버리기.
+// 새 채널 만들기와 1:1 작업의 워크트리: 만들기, 합칠지 묻기, 머지 화면, 되돌리기.
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { launch, gotoApp, openProject, refreshNow, ago } from './_server.mjs';
@@ -58,57 +58,56 @@ test('프로젝트 줄의 +: 글 없이 만들면 AI를 부르지 않고, git �
   expect(app.aiCalls()).toEqual([]);
 });
 
-test('1:1 작업: AI가 파일을 고치면 머지 대기가 되고, 머지하면 원래 폴더에 들어가며 워크트리와 브랜치는 사라진다', async ({ page }) => {
-  // [ST] 새 채널 → 일하는 중 → 머지 대기 → 머지(끝남). 머지 전에는 원래 폴더가 그대로다
-  app.rules([{ tool: 'claude', match: '변경 기록 파일을 만들어줘', reply: 'CHANGES.md를 만들었습니다.', write: { file: 'CHANGES.md', text: '# 변경 기록\n- 첫 줄\n' } }]);
+test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI가 끝났다고 하면 답 아래에서 물어 머지 화면을 연다', async ({ page }) => {
+  // [ST] 새 채널 → 고침(아무것도 안 뜬다) → 다 끝났다(묻는다) → 머지 화면 → 합침(끝남). 합치기 전에는 원래 폴더가 그대로다
+  app.rules([
+    { tool: 'claude', match: '마무리해줘', reply: '다 만들고 확인했습니다.\n\n[[merge: 📝 Docs: 변경 기록 추가]]', write: { file: 'SKIP.md', text: '아직\n' } },
+    { tool: 'claude', match: '변경 기록 파일을 만들어줘', reply: 'CHANGES.md를 만들었습니다.', write: { file: 'CHANGES.md', text: '# 변경 기록\n- 첫 줄\n' } }]);
   await gotoApp(page, app);
-  const id = await makeSolo(page);
+  const id = await makeSolo(page), repo = app.proj('repo-one'), log = page.locator('#log');
   await say(page, '변경 기록 파일을 만들어줘');
-  await expect(page.locator('#log .m:not(.me)').last()).toContainText('CHANGES.md를 만들었습니다.');
+  await expect(log.locator('.m:not(.me)').last()).toContainText('CHANGES.md를 만들었습니다.');
   await expect.poll(() => app.history(id).some(e => e.event === 'changes')).toBe(true); // Discord에 알리려고 기록에는 남긴다
-  await refreshNow(page);
-  const merge = page.locator('#roomActs [data-act="merge"]');
-  await expect(merge).toBeVisible();
-  await expect(page.locator('#log')).not.toContainText('답변 완료'); // 웹 채팅에는 안 나온다
-  expect(existsSync(`${app.proj('repo-one')}/CHANGES.md`)).toBe(false); // 아직 원래 폴더에는 없다
-  expect(existsSync(`${app.root}/.worktrees/${id}/CHANGES.md`)).toBe(true);
+  await openProject(page, 'repo-one'); await refreshNow(page);
+  await expect(page.locator(`#dashList .dr[data-id="${id}"]`)).toBeVisible();
+  await expect(page.locator(`#dashList .dr[data-id="${id}"] [data-act], #dashList .dr[data-id="${id}"] .pill-st.merge, #roomActs [data-act], #log .mask`)).toHaveCount(0);
 
-  await merge.click();
-  await expect(page.locator('#roomActs [data-act="merge"]')).toHaveCount(0);
-  await expect.poll(() => existsSync(`${app.proj('repo-one')}/CHANGES.md`)).toBe(true);
-  expect(readFileSync(`${app.proj('repo-one')}/CHANGES.md`, 'utf8')).toBe('# 변경 기록\n- 첫 줄\n');
-  expect(app.git(app.proj('repo-one'), 'status', '--porcelain')).toBe(''); // 커밋으로 들어갔다
-  expect(app.git(app.proj('repo-one'), 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('main');
-  expect(existsSync(`${app.root}/.worktrees/${id}`)).toBe(false);
-  expect(branches()).not.toContain(app.state(id).worktree.branch);
-  expect(app.state(id).worktree.done).toBeTruthy();
+  await say(page, '마무리해줘');
+  const ask = log.locator('.mask'); await expect(ask).toContainText('합칠까요?'); await expect(ask).toContainText('📝 Docs: 변경 기록 추가'); await expect(log).not.toContainText('[[merge');
+  expect(existsSync(`${repo}/CHANGES.md`)).toBe(false); // 묻기만 했다
+  await ask.locator('button').click();
+  const dlg = page.locator('#mergeDlg'); await expect(dlg).toBeVisible(); await expect(page.locator('#mergeH')).toHaveText('main에 합치기'); await expect(page.locator('#mergeTitle')).toHaveValue('📝 Docs: 변경 기록 추가');
+  await expect(dlg.locator('.mf .n')).toHaveText(['CHANGES.md', 'SKIP.md']);
+  await dlg.locator('.mf', { hasText: 'SKIP.md' }).click(); await expect(page.locator('#mergeCount')).toHaveText('1/2'); await expect(page.locator('#mergeLeft')).toBeVisible();
+  await refreshNow(page); await expect(dlg.locator('.mf', { hasText: 'SKIP.md' }).locator('input')).not.toBeChecked(); // 갱신이 지나가도 고른 것이 그대로다
+  await page.locator('#mergeTitle').fill('📝 Docs: 변경 기록'); await page.locator('#mergeGo').click();
+  await expect(dlg).toBeHidden(); await expect(ask).toHaveCount(0); await expect(log).toContainText('합쳤습니다');
+  expect(app.git(repo, 'log', '-1', '--format=%s').trim()).toBe('📝 Docs: 변경 기록'); expect(readFileSync(`${repo}/CHANGES.md`, 'utf8')).toBe('# 변경 기록\n- 첫 줄\n'); expect(existsSync(`${repo}/SKIP.md`)).toBe(false);
+  expect(existsSync(`${app.root}/.worktrees/${id}/SKIP.md`)).toBe(true); // 뺀 파일은 이 대화에 남는다
+
+  // 사용자가 먼저 합칠 때는 ⋯ 메뉴에서 연다. 적어 둔 제목이 없으면 AI가 짓고, 못 지으면 파일 이름으로 채운다
+  await refreshNow(page); await page.locator('#roomMore').click(); await page.locator('.ctx [data-x="1"]').click();
+  await expect(dlg).toBeVisible(); await expect(page.locator('#mergeTitle')).toHaveValue('chore: SKIP.md 수정', { timeout: 10_000 });
+  await page.locator('#mergeGo').click(); await expect(dlg).toBeHidden();
+  await expect.poll(() => existsSync(`${repo}/SKIP.md`)).toBe(true); expect(app.git(repo, 'status', '--porcelain')).toBe('');
+  expect(existsSync(`${app.root}/.worktrees/${id}`)).toBe(false); expect(branches()).not.toContain(app.state(id).worktree.branch); expect(app.state(id).worktree.done).toBeTruthy();
 });
 
-test('버리기: 한 번 더 눌러야 실행되고(갱신이 지나가도 확인 대기 그대로), 버리면 원래 폴더는 바뀌지 않는다', async ({ page }) => {
-  // [ST] 머지 대기 → 버리기 → 정말 버리기(확인 대기) → 버림. [Inv] AGENTS.md: 갱신해도 누르는 중인 버튼이 바뀌지 않는다
-  app.rules([{ tool: 'claude', match: '실험 파일을 만들어줘', reply: '실험 파일을 만들었습니다.', write: { file: 'EXPERIMENT.md', text: '버릴 내용\n' } }]);
+test('바꾼 파일 되돌리기: 무엇이 되돌아가는지 먼저 묻고, 그만두면 그대로다. 되돌려도 원래 폴더는 바뀌지 않는다', async ({ page }) => {
+  app.rules([{ tool: 'claude', match: '실험 파일을 만들어줘', reply: '실험 파일을 만들었습니다.', write: { file: 'EXPERIMENT.md', text: '되돌릴 내용\n' } }]);
   await gotoApp(page, app);
-  const id = await makeSolo(page);
+  const id = await makeSolo(page), file = `${app.root}/.worktrees/${id}/EXPERIMENT.md`;
   await say(page, '실험 파일을 만들어줘');
   await expect(page.locator('#log .m:not(.me)').last()).toContainText('실험 파일을 만들었습니다.');
   const head = app.git(app.proj('repo-one'), 'rev-parse', 'HEAD');
-  await openProject(page, 'repo-one');
-  await refreshNow(page);
-  const discard = page.locator(`#dashList .dr[data-id="${id}"] [data-act="discard"]`);
-  await expect(discard).toContainText('버리기');
-  await discard.click();
-  await expect(discard).toContainText('정말 버리기');
-  await refreshNow(page); await refreshNow(page);
-  await expect(discard).toContainText('정말 버리기');
-  expect(existsSync(`${app.root}/.worktrees/${id}/EXPERIMENT.md`)).toBe(true); // 아직 버리지 않았다
-
-  await discard.click();
-  await expect(page.locator(`#dashList .dr[data-id="${id}"] [data-act]`)).toHaveCount(0);
-  await expect.poll(() => existsSync(`${app.root}/.worktrees/${id}`)).toBe(false);
-  expect(branches()).not.toContain(app.state(id).worktree.branch);
-  expect(existsSync(`${app.proj('repo-one')}/EXPERIMENT.md`)).toBe(false);
-  expect(app.git(app.proj('repo-one'), 'rev-parse', 'HEAD')).toBe(head);
-  expect(app.git(app.proj('repo-one'), 'status', '--porcelain')).toBe('');
+  await refreshNow(page); await page.locator('#roomMore').click(); await page.locator('.ctx [data-x="1"]').click();
+  await expect(page.locator('#mergeUndo')).toHaveText('바꾼 파일 되돌리기'); await page.locator('#mergeUndo').click();
+  const box = page.locator('.askbox'); await expect(box).toContainText('파일 1개를 바꾸기 전으로 되돌립니다'); await expect(box).toContainText('대화와 원래 폴더(repo-one)는 그대로');
+  await box.locator('[data-no]').click(); expect(existsSync(file)).toBe(true); await expect(page.locator('#mergeDlg')).toBeVisible();
+  await page.locator('#mergeUndo').click(); await box.locator('[value=ok]').click();
+  await expect(page.locator('#mergeDlg')).toBeHidden(); await expect(page.locator('#log')).toContainText('바꾼 파일을 되돌렸습니다');
+  expect(existsSync(file)).toBe(false); expect(branches()).not.toContain(app.state(id).worktree.branch);
+  expect(existsSync(`${app.proj('repo-one')}/EXPERIMENT.md`)).toBe(false); expect(app.git(app.proj('repo-one'), 'rev-parse', 'HEAD')).toBe(head); expect(app.git(app.proj('repo-one'), 'status', '--porcelain')).toBe('');
 });
 
 test('새 채널(토론): 참가자를 더하고 빼고, 글 없이 만들면 자리만 잡고 AI를 부르지 않는다', async ({ page }) => {

@@ -82,7 +82,14 @@ for (const b of document.querySelectorAll('[data-big]')) {
   }, true);
 }
 function syncSend() { $('#send').disabled = input.disabled || !input.value.trim(); }
-function grow() { hint(input); input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 200) + 'px'; }
+// 높이를 재려고 잠깐 줄이면 대화 칸이 그만큼 커지면서 스크롤이 밀린다. 사용자가 올린 것으로 알지 않게, 맨 아래였으면 맨 아래로, 아니면 보던 자리로 되돌린다
+function fitInput(ta, max, box, low, down) {
+  const end = low(), top = box.scrollTop;
+  ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, max) + 'px';
+  if (end) down(); else box.scrollTop = top;
+}
+const logDown = () => { const l = $('#log'); l.scrollTop = l.scrollHeight; logTop = l.scrollTop; }, agentDown = () => { const l = $('#agentBody'); l.scrollTop = l.scrollHeight; agentTop = l.scrollTop; };
+function grow() { hint(input); fitInput(input, 200, $('#log'), logLow, logDown); }
 input.oninput = () => { if (current) { DRAFTS[current] = input.value; if (!input.value.trim()) delete DRAFTS[slotKey(current)]; } grow(); syncSend(); };
 // 그림 붙여넣기·끌어다 놓기: 서버에 저장하고 입력칸에 "[<이미지 태그>: 경로]"를 넣는다. 보내면 AI가 그 경로의 그림을 열어 본다
 const insertAt = (ta, t) => { const a = ta.selectionStart ?? ta.value.length, pre = ta.value.slice(0, a), add = (pre && !/\s$/.test(pre) ? ' ' : '') + t + ' ';
@@ -187,7 +194,7 @@ const canUnread = x => x.id && !x.archived && !isNew(x) && x.status !== 'working
 // duggle이 지울 수 없는 채팅을 연 앱의 이름
 const appName = x => (x.source === 'peer' ? x.via : x.source) === 'orca' ? 'Orca' : x.term ? x.where : tr('ctx.otherApp');
 // extra = 맨 위에 더 넣을 것 { label, sub, run }. 채널 위쪽 ⋯ 메뉴가 쓴다 (search.js)
-function showCtx(ch, x, y, extra = null) {
+function showCtx(ch, x, y, extra = []) {
   closeCtx();
   const id = ch.dataset.id ?? ch.dataset.agent ?? ch.dataset.go, room = !!ch.dataset.id || ch.dataset.k === 'room', it = itemOf(id) ?? {};
   const closable = !room && canCloseAgent(it);
@@ -195,7 +202,7 @@ function showCtx(ch, x, y, extra = null) {
   const curVar = soloCli ? varOf(id) : 0;
   ctxMenu = document.createElement('div');
   ctxMenu.className = 'ctx';
-  ctxMenu.innerHTML = (extra ? `<button type="button" class="ex" data-act="extra">${esc(extra.label)}<small>${esc(extra.sub)}</small></button>` : '') + `<div class="tags" role="group" aria-label="${esc(tr('nav.tags'))}">${TAGS.map(([c]) => [c, tagWord(c)]).map(([c, w]) => `<button type="button" class="tg ${c}" data-tag="${c}" aria-pressed="${it.tag === c}" aria-label="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}" title="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}"></button>`).join('')}</div>`
+  ctxMenu.innerHTML = extra.map((x, i) => `<button type="button" class="ex" data-act="extra" data-x="${i}">${esc(x.label)}<small>${esc(x.sub)}</small></button>`).join('') + `<div class="tags" role="group" aria-label="${esc(tr('nav.tags'))}">${TAGS.map(([c]) => [c, tagWord(c)]).map(([c, w]) => `<button type="button" class="tg ${c}" data-tag="${c}" aria-pressed="${it.tag === c}" aria-label="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}" title="${esc(it.tag === c ? tr('tag.remove', { name: w }) : w)}"></button>`).join('')}</div>`
     + (soloCli ? `<div class="vars" role="group" aria-label="${esc(tr('ctx.iconColor'))}">${[0, 1, 2, 3].map(v => `<button type="button" data-avvar="${v}" aria-pressed="${curVar === v}" title="${esc(tr('ctx.iconN', { n: v + 1 }))}"><div class="av${v ? ` v${v}` : ''}" style="background:${faceOf(soloCli) ? `url(${apiUrl(`/avatars/${faceOf(soloCli)}.png`)}) center/cover` : colorOf(soloCli)}">${faceOf(soloCli) ? '' : esc(initial(AGENT_LABEL[soloCli] ?? soloCli))}</div></button>`).join('')}</div>` : '')
     + `<button type="button" data-act="pin">${esc(PINNED.has(id) ? tr('act.unpin') : tr('act.pin'))}</button>`
     + (canUnread(it) ? `<button type="button" data-act="unread">${esc(tr('act.markUnread'))}</button>` : '')
@@ -210,7 +217,7 @@ function showCtx(ch, x, y, extra = null) {
   ctxMenu.onclick = async e => {
     const b = e.target.closest('button'); if (!b || b.dataset.act === 'none') return;
     closeCtx();
-    if (b.dataset.act === 'extra') { e.stopPropagation(); return extra.run(); } // 여는 클릭이 바깥 클릭으로도 처리되어 바로 닫히지 않게
+    if (b.dataset.act === 'extra') { e.stopPropagation(); return extra[b.dataset.x].run(); } // 여는 클릭이 바깥 클릭으로도 처리되어 바로 닫히지 않게
     if (b.dataset.avvar != null) return setAvVar(id, Number(b.dataset.avvar));
     if (b.dataset.act === 'pin') return togglePin(id);
     if (b.dataset.act === 'unread') return markUnread(it);
@@ -406,7 +413,7 @@ const rolledUp = (l, top) => l.scrollTop < top - 1 && l.scrollHeight - l.scrollT
 let logTop = 0;
 const logLow = () => autoscroll && !rolledUp($('#log'), logTop);
 // 내린 자리를 바로 적는다. 진행 상황이 짧아지면 자리도 같이 올라가는데, 적지 않으면 곧이어 길어질 때 사용자가 올린 것으로 안다
-const followLog = () => { const l = $('#log'); if (logLow()) { l.scrollTop = l.scrollHeight; logTop = l.scrollTop; } };
+const followLog = () => { if (logLow()) logDown(); };
 $('#log').onscroll = () => { const l = $('#log'); if (rolledUp(l, logTop)) autoscroll = false; else if (l.scrollHeight - l.scrollTop - l.clientHeight < 60) autoscroll = true; logTop = l.scrollTop; syncEnd(l, $('#logEnd')); };
 let agentTop = 0, agentAtEnd = true;
 $('#agentBody').addEventListener('scroll', () => {
@@ -417,7 +424,7 @@ $('#agentBody').addEventListener('scroll', () => {
 }, { passive: true });
 // 맨 아래를 보고 있으면 그림이 늦게 뜨거나 입력칸이 커져도 맨 아래에 있는다. 위쪽을 읽고 있으면 그 줄이 그대로 있는다
 const agentLow = () => !rolledUp($('#agentBody'), agentTop) && (agentPin && agentPin.id === currentAgent ? agentPin.down : agentAtEnd);
-const followAgent = () => { const l = $('#agentBody'); if (agentLow()) { l.scrollTop = l.scrollHeight; agentTop = l.scrollTop; } };
+const followAgent = () => { if (agentLow()) agentDown(); };
 function stickEnd(box, low, down) {
   box.addEventListener('load', e => {
     const i = e.target; if (!i.dataset?.up || !i.naturalWidth) return;

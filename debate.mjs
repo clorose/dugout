@@ -42,6 +42,7 @@ import { isClear } from './lib/commands.mjs';
 import { tt } from './lib/i18n.mjs';
 import { prompt } from './lib/prompts.mjs';
 import { permOf } from './lib/perm.mjs';
+import { takeMerge, openTree, hasWork } from './lib/merge.mjs';
 import { keepVisuals, readyVisuals } from './lib/visuals.mjs';
 import { withEffort } from './lib/effort.mjs';
 import { ensureRunner } from './lib/runner.mjs';
@@ -127,8 +128,15 @@ ${lang === 'compact' ? (state.chair ? COMPACT_RULES.split('\n- 단,')[0] : COMPA
 }
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
-  const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true;
-  return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() });
+  const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true; delete me.mergeTold;
+  return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() }) + tellMerge(me);
+}
+// 한 단위의 일이 끝나면 합치자고 묻는 법 (lib/merge.mjs). 새 대화의 규칙에도, 이 기능이 생기기 전에 시작한 대화에도 한 번 알린다
+const tellMerge = me => { if (me.mergeTold || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = true; return `\n\n${prompt('merge-ask')}`; };
+// 답에서 합치자는 줄을 뗀다. 합칠 것이 없으면 묻지 않는다
+function saidBy(raw) {
+  const { text, title } = takeMerge(raw), wt = title && openTree(state);
+  return { text: text || (title ? tt('merge.ready') : text), ...(wt && hasWork(wt) && { merge: { title } }) };
 }
 const visualGuide = () => prompt('visuals', { dir: readyVisuals(dir) });
 // 이 기능이 생기기 전에 시작했거나 읽기만으로 시작한 대화에는 한 번 따로 알린다
@@ -188,7 +196,7 @@ if (o.end) {
   const r = await roomCommand(dir, { name: o.end, args: '' });
   console.log(r.text);
   if (!r.done && !r.closed) process.exit(1);
-  appendHistory(dir, loadHistory(dir), { kind: 'system', event: o.end === '버리기' ? 'discard' : 'merge', text: r.text.split('\n')[0].replace(/^(✅|🗑️)\s*/u, '') });
+  appendHistory(dir, loadHistory(dir), { kind: 'system', event: o.end === '버리기' ? 'discard' : 'merge', text: r.text.split('\n')[0].replace(/^(✅|↩️)\s*/u, '') });
   process.exit(0);
 }
 if (o.text) postToInbox(dir, o.text);
@@ -334,9 +342,9 @@ async function buildPrompt(me, others) {
     const brief = me.unbriefed ? `${soloBriefing(me)}\n\n` : ''; delete me.unbriefed; // 새 대화를 명령으로 시작했으면 규칙은 그다음 말에 알린다
     if (me.sessionId) {
       // 지난 답을 하는 도중에 바뀐 권한은 그 답보다 앞에 적혀 있어서 따로 알린다
-      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + history.map(fmtEntry).join('\n\n') + tellVisuals(me); // 첫 답을 하다가 끊겼다
+      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + history.map(fmtEntry).join('\n\n') + tellVisuals(me) + tellMerge(me); // 첫 답을 하다가 끊겼다
       const from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
-      return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n') + tellVisuals(me);
+      return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n') + tellVisuals(me) + tellMerge(me);
     }
     return `${soloBriefing(me)}\n\n지금까지의 대화:\n\n${recent(history.map(fmtEntry))}`;
   }
@@ -475,7 +483,7 @@ rmSync(PROGRESS, { force: true }); // 지난 프로세스가 갑자기 꺼지며
 // 시키지 않았는데 스스로 한 말 (뒤에서 돌리던 명령이 끝났을 때 등)
 function spoke(me, { text, usage = null }) {
   lastActive = Date.now(); if (!progress) state.turn++;
-  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text, took: 0, usage, ...doing.take(text) });
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...saidBy(text), took: 0, usage, ...doing.take(text) });
   if (progress) { progress.turn = ++state.turn; saveProgress(); } // 차례가 아직 안 끝났다. 남은 답은 다음 번호로 이어진다
   save();
 }
@@ -675,7 +683,7 @@ async function soloTurn() {
   state.turn++; const t0 = Date.now(), cmd = slashOf(me);
   const { res, done } = /^\/compact(\s|$)/.test(cmd ?? '') ? await packTurn(() => speak(me, []), { asked: true }) : { res: await speak(me, []) };
   me.sessionId = res.sessionId;
-  if (done) takeSteps(); else add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, text: res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')), took: Math.round((Date.now() - t0) / 1000), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
+  if (done) takeSteps(); else add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...saidBy(res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply'))), took: Math.round((Date.now() - t0) / 1000), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
   state.speaking = null; save();
   if (state.worktree) reportChanges();
 }
