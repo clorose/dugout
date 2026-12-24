@@ -467,6 +467,8 @@
   "act.pinned": "Pinned",
   "chat.pastedImage": "Attached image",
   "chat.imageTag": "Image",
+  "chat.picOpen": "Enlarge image #{n}",
+  "chat.picRemove": "Remove image #{n}",
   "act.reply": "Reply",
   "act.replyTo": "Reply to this message",
   "act.deleteTurn": "Delete this message",

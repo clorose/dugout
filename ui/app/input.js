@@ -92,14 +92,15 @@ const logDown = () => { const l = $('#log'); l.scrollTop = l.scrollHeight; logTo
 function grow() { hint(input); fitInput(input, 200, $('#log'), logLow, logDown); }
 input.oninput = () => { if (current) { DRAFTS[current] = input.value; if (!input.value.trim()) delete DRAFTS[slotKey(current)]; } grow(); syncSend(); };
 // 그림 붙여넣기·끌어다 놓기: 서버에 저장하고 입력칸에 "[<이미지 태그>: 경로]"를 넣는다. 보내면 AI가 그 경로의 그림을 열어 본다
-const insertAt = (ta, t) => { const a = ta.selectionStart ?? ta.value.length, pre = ta.value.slice(0, a), add = (pre && !/\s$/.test(pre) ? ' ' : '') + t + ' ';
-  ta.value = pre + add + ta.value.slice(ta.selectionEnd ?? a); ta.setSelectionRange((pre + add).length, (pre + add).length); ta.dispatchEvent(new Event('input')); };
+const insertAt = (ta, t) => { const a = ta.selectionStart, pre = ta.shown.slice(0, a); // 고른 자리에 넣는다. 사용자가 친 것처럼 넣어서 앞의 "[이미지 #1]"과 커서가 그대로다
+  ta.setRangeText(`${pre && !/\s$/.test(pre) ? ' ' : ''}${t} `, a, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); };
 async function addImages(ta, files) {
   for (const f of files) {
     const mark = `[${tr('chat.uploadingMark')} ${Math.random().toString(36).slice(2, 6)}]`; insertAt(ta, mark);
     const r = await api('/api/upload', { method: 'POST', headers: { 'content-type': f.type }, body: f }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
     const tag = r.path ? `[${tr('chat.imageTag')}: ${r.path}]` : '';
-    ta.value = ta.value.replace(mark + ' ', tag ? `${tag} ` : '').replace(mark, tag); ta.dispatchEvent(new Event('input'));
+    const tail = ta.shown.length - ta.selectionEnd; ta.value = ta.value.replace(mark + ' ', tag ? `${tag} ` : '').replace(mark, tag);
+    ta.setSelectionRange(ta.shown.length - tail, ta.shown.length - tail); ta.dispatchEvent(new Event('input'));
     if (r.error) popup(r.error);
   }
 }

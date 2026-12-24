@@ -180,6 +180,7 @@
     "ui/app/folders.js",
     "ui/app/hq.js",
     "ui/app/input.js",
+    "ui/app/pics.js",
     "ui/app/list.js",
     "ui/app/merge.js",
     "ui/app/brief.js",
