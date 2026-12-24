@@ -19,7 +19,7 @@ test.beforeAll(async () => {
     writeFileSync(join(a.root, 'peers.json'), JSON.stringify([{ name: 'win', url: `http://127.0.0.1:${at}`, secret: SECRET }]));
     a.seedRoom('near-solo', { title: '이쪽 대화', cwd: a.proj('alpha-web'), seen: Date.now(), state: { turn: 1 }, history: talk('이쪽', '이쪽 기기의 답입니다.') });
   } });
-  far.rules([{ match: '오래 걸리는 일', hold: 'far-hold', reply: '끝' }, { reply: '저쪽에서 받았습니다.' }]);
+  far.rules([{ tool: 'claude', match: '허락받을 일', ask: { tool: 'Bash', input: { command: 'echo hi' } }, reply: '허락받고 했습니다.', denied: '하지 않았습니다.' }, { match: '오래 걸리는 일', hold: 'far-hold', reply: '끝' }, { reply: '저쪽에서 받았습니다.' }]);
 });
 test.afterAll(async () => { for (const a of [near, far]) { const { left } = await a.stop(); expect(left).toEqual([]); } });
 const said = () => far.history('far-solo').filter(e => e.kind === 'user').map(e => e.text);
@@ -57,6 +57,13 @@ test('비밀 값이 틀리거나 1:1이 아닌 채널, 허락하지 않은 일�
   expect(existsSync(far.roomDir('far-solo'))).toBe(true);
 });
 
+test('그쪽 AI가 허락을 물으면 이쪽 폰에서 허락하거나 거절한다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await gotoApp(page, near); await page.evaluate(id => open(id), FAR);
+  const say = async t => { await page.locator('#input').fill(t); await page.locator('#send').click(); }, last = page.locator('#log .m:not(.me)').last(), ok = page.locator('#log [data-ask][data-allow]'), no = page.locator('#log [data-ask]:not([data-allow])');
+  await say('허락받을 일'); await expect(ok).toBeVisible(); await page.screenshot({ path: test.info().outputPath('ask.png') });
+  await ok.click(); await expect(last).toContainText('허락받고 했습니다.'); await expect(ok).toHaveCount(0);
+  await say('허락받을 일 한 번 더'); await expect(no).toBeVisible(); await no.click(); await expect(last).toContainText('하지 않았습니다.');
+});
 test('그쪽 기기가 꺼져 있으면 연결할 수 없다고 알리고, 이쪽 목록은 그대로 뜬다', async ({ page }) => {
   await gotoApp(page, near); await page.evaluate(id => open(id), FAR); await expect(page.locator('#log')).toContainText('저쪽 기기의 답입니다.');
   writeFileSync(join(near.root, 'peers.json'), JSON.stringify([{ name: 'win', url: `http://127.0.0.1:${await port()}`, secret: SECRET }]));
