@@ -110,7 +110,7 @@ test('없는 번호로는 보낼 수 없다', async ({ page }) => {
 test('글자로 쓰면 그 프로젝트의 새 채팅으로 간다', async ({ page }) => {
   await open(page); const l = await letter(page, 'alpha-web'); await page.locator('#dashList .hqh', { hasText: 'alpha-web' }).click(); await expect(page.locator('#cmdIn')).toHaveValue(`${l}/ `); await expect(page.locator('#cmdIn')).toBeFocused();
   await page.locator('#cmdIn').pressSequentially('할 일을 정리해 줘'); await expect(chips(page)).toContainText('alpha-web'); await page.keyboard.press('Enter'); await page.locator('#cmdPlan [data-send]').click();
-  await expect(page.locator('#hqLogs')).toContainText('할 일을 정리해 줘'); const id = await page.locator('#hqLogs [data-talk]').last().getAttribute('data-talk'); expect(['stale-a', 'pay', 'docs', 'music', 'notes']).not.toContain(id); expect(sent(id)).toEqual(['할 일을 정리해 줘']); expect(sent('stale-a')).toEqual(['해 줘']);
+  await expect(page.locator('#hqLogs')).toContainText('할 일을 정리해 줘'); const id = await page.locator('#hqLogs [data-talk]').last().getAttribute('data-talk'); expect(['stale-a', 'pay', 'docs', 'music', 'notes']).not.toContain(id); await expect.poll(() => sent(id)).toEqual(['할 일을 정리해 줘']); expect(sent('stale-a')).toEqual(['해 줘']);
   await refreshNow(page); expect(await no(page, id)).toBe(7); // 새 채팅은 다음 번호
 });
 

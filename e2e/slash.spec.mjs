@@ -61,3 +61,9 @@ test('쉬는 대화 압축은 켜져 있고, 설정에서 끄면 다시 열어�
   await go(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true'); await page.locator('#packSeg').scrollIntoViewIfNeeded(); await page.screenshot({ path: test.info().outputPath('set.png') });
   await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/times')), on(0).click()]); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await page.reload(); await go(); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await on(1).click(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('목록이 오기 전에 설정을 열어도, 목록이 오면 고른 값이 채워진다', async ({ page }) => {
+  let go; const wait = new Promise(r => { go = r; }); await page.route('**/api/dashboard', async r => { await wait; await r.continue(); });
+  await page.goto(app.url); await page.locator('#setBtn').click(); await page.locator('#setTab-look').click(); const on = page.locator('#packSeg [aria-pressed="true"]'); await expect(on).toHaveCount(0);
+  go(); await expect(on).toHaveCount(1); await expect(page.locator('[data-time="read"]')).toBeEnabled();
+});

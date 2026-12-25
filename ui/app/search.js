@@ -65,7 +65,7 @@ async function putBack(id) {
 let dashAt = 0; // 먼저 물은 답이 나중에 오면 버린다. 방금 바꾼 것이 옛 값으로 되돌아 보인다
 async function refresh() {
   const asked = performance.now(), at = Date.now(), d = await (await api('/api/dashboard')).json(); if (asked < dashAt) return; dashAt = asked;
-  const first = !DASHDATA; DASHDATA = dropGone(d, at); trackBusy(DASHDATA, first);
+  const first = !DASHDATA; DASHDATA = dropGone(d, at); trackBusy(DASHDATA, first); if (first) drawTimes(); // 목록이 오기 전에 설정을 열었으면 그때 채운다
   checkUi(DASHDATA.ui);
   syncAppVersion(DASHDATA.appVersion);
   renderDash();
