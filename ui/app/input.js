@@ -87,7 +87,7 @@ const saysSome = ta => ta.value.split('\n').some(l => l.trim() && !QUOTE_LINE.te
 function syncSend() { $('#send').disabled = input.disabled || !saysSome(input) || uploading(input); }
 // 높이를 재려고 잠깐 줄이면 대화 칸이 그만큼 커지면서 스크롤이 밀린다. 사용자가 올린 것으로 알지 않게, 맨 아래였으면 맨 아래로, 아니면 보던 자리로 되돌린다
 function fitInput(ta, max, box, low, down) {
-  if (hasQuote(ta.shown)) max = Math.max(max, Math.min(360, Math.round(innerHeight * .4))); // 답글을 여러 개 달면 한눈에 보이게 더 키운다
+  if (hasQuote(ta.value)) max = Math.max(max, Math.min(360, Math.round(innerHeight * .4))); // 답글을 여러 개 달면 한눈에 보이게 더 키운다
   const end = low(), top = box.scrollTop;
   ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, max) + 'px';
   if (end) down(); else box.scrollTop = top;
@@ -315,7 +315,7 @@ function userBubbleHtml(raw, images = 0) {
   return out.map((x, i) => x.q ? `<div class="mq${i ? ' nx' : ''}">${QUOTE_SVG}<span>${esc(x.t)}</span></div>` : withImgs(esc(x.t))).join('')
     + (images ? `${out.length && !out.at(-1).q ? '\n' : ''}${esc(tr('chat.photoCount', { n: images }))}` : '');
 }
-// 답글: 인용을 입력칸에 '> ' 줄로 넣고, 바로 아래에 답을 이어 쓴다. 여러 개면 인용과 답이 차례로 놓인다. 보기 좋게 칠하는 것은 picBox가 한다
+// 답글: 인용을 입력칸에 '> ' 줄로 넣고, 바로 아래에 답을 이어 쓴다. 여러 개면 인용과 답이 차례로 놓인다. 말풍선으로 보이는 것은 picBox가 한다
 function clipQuote(raw, exact) {
   const lines = String(raw ?? '').trim().split('\n').map(l => l.trimEnd()).filter((l, i, a) => l || (i > 0 && a[i - 1])), cap = exact ? 1000 : 100; // 답 전체에 다는 답글은 어느 답인지 알아볼 만큼만
   const text = exact ? lines.join('\n') : lines.filter(Boolean).slice(0, 2).join('\n');
@@ -323,9 +323,9 @@ function clipQuote(raw, exact) {
 }
 function insertQuote(raw, inChat, exact = false) {
   const ta = inChat ? input : $('#agentIn'), q = clipQuote(raw, exact); if (ta.disabled || !q) return;
-  const had = ta.shown.trimEnd(); ta.focus();
-  ta.setRangeText(`${had ? '\n\n' : ''}${q.split('\n').map(l => `> ${l}`).join('\n')}\n\n`, had.length, ta.shown.length, 'end');
-  ta.dispatchEvent(new Event('input')); ta.scrollTop = ta.scrollHeight;
+  const had = ta.value.trimEnd(); ta.focus();
+  ta.value = `${had ? `${had}\n\n` : ''}${q.split('\n').map(l => `> ${l}`).join('\n')}\n\n`;
+  ta.setSelectionRange(ta.shown.length, ta.shown.length); ta.dispatchEvent(new Event('input')); ta.scrollTop = ta.scrollHeight;
 }
 // 드래그로 선택한 대화 글 바로 위에 "채팅에 추가" 플로팅 버튼 표시
 let selPick = null;

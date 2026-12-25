@@ -111,7 +111,7 @@ test('일하는 중에 한 말은 접지 않고 순서대로 보이고, 새 말�
   const m = page.locator('#log .m'); await expect(m).toHaveCount(4);
   await expect(m.nth(1).locator('.said')).toBeVisible(); await expect(m.nth(1).locator('.did > summary')).toHaveText(['한 일 1개 · 생각 1개', '한 일 1개']); await expect(m.nth(1).locator('.macts')).toHaveCount(0);
   await expect(m.nth(2)).toContainText('끼어든 말'); await expect(m.nth(3).locator('.said')).toHaveText('알겠습니다');
-  await m.nth(3).hover(); await m.nth(3).locator('[data-quote]').click(); await expect(page.locator('#input')).toHaveValue(/^> [^]*마지막 답/); await expect(page.locator('#input')).not.toHaveValue(/알겠습니다/);
+  await m.nth(3).hover(); await m.nth(3).locator('[data-quote]').click(); await expect.poll(() => page.evaluate(() => document.querySelector('#input').value)).toMatch(/^> [^]*마지막 답/); expect(await page.evaluate(() => document.querySelector('#input').value)).not.toContain('알겠습니다');
 });
 
 test('맨 아래를 보고 있으면 입력칸이 길어져도 마지막 말이 가려지지 않고, 위를 읽고 있으면 그 줄이 그대로 있다', async ({ page }) => {
