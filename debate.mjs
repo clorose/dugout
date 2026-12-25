@@ -28,10 +28,10 @@ import { homedir } from 'node:os';
 import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
-import { changes, commitsOf, gitDirOf, reopenWorktree } from './lib/worktree.mjs';
+import { changes, commitsOf, gitDirOf, makeWorktree, reopenWorktree, workDir } from './lib/worktree.mjs';
 import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
 import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule, planRoles, STYLES, styleText } from './lib/roles.mjs';
-import { isStyle, pickedFiles, roomCommand, parseCommand, cmd } from './lib/engine.mjs';
+import { carriedNote, isStyle, pickedFiles, roomCommand, parseCommand, cmd } from './lib/engine.mjs';
 import { proposalLabel, sinceClear, packedEvent } from './lib/room.mjs';
 import {
   ROOT, newRoomId, isRoom, markOwn, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry,
@@ -39,7 +39,7 @@ import {
 } from './lib/room.mjs';
 import { nextOut } from './lib/queue-order.mjs';
 import { isClear } from './lib/commands.mjs';
-import { tt } from './lib/i18n.mjs';
+import { startsWithAny, tt } from './lib/i18n.mjs';
 import { prompt } from './lib/prompts.mjs';
 import { permOf } from './lib/perm.mjs';
 import { openTree, hasWork } from './lib/merge.mjs';
@@ -94,41 +94,13 @@ function usage() {
 }
 
 // ---------- 프롬프트 ----------
-// 의장 없는 토론: 참가자가 결론을 제안하고 찬반으로 끝낸다
-const VOTE_RULES = `- 발언 맨 끝에 아래 형식의 JSON 블록을 반드시 붙이세요. 제안과 찬반은 이 블록으로만 판단합니다.
-
-  \`\`\`json
-  {"proposal": null, "vote": null}
-  \`\`\`
-  - proposal: 결론을 낼 때가 됐다고 보면 합의 결론 문안(문자열). 문안을 고칠 때도 고친 전체 문안을 적습니다. 설득만 할 때는 null.
-  - vote: 현재 제안에 동의하면 "찬성", 동의하지 않으면 "반대", 아직 표시하지 않으려면 null. 찬반은 항상 현재 제안에 대한 것입니다. 이유는 본문에 쓰세요.
-- 새 제안이 나오면 이전 찬반은 모두 초기화됩니다.
-- 제안한 사람도 자동으로 찬성 처리되지 않습니다. 다른 참가자의 찬성 이유를 읽고, 서로 같은 내용에 동의한 게 맞으면 자기 차례에 찬성하세요. 이상하면 반대하거나 문안을 고치세요.
-- 현재 참가자 전원이 현재 제안에 찬성하면 토론이 끝납니다. 진심으로 동의하지 않으면 찬성하지 마세요.
-- 매 차례 [제안 현황]으로 현재 제안 문안과 찬반 상태를 알려드립니다.`;
-// 의장이 있는 토론: 의장이 진행하고 끝내며 결론을 쓴다. 토론자는 JSON 블록을 붙이지 않는다
-const CHAIR_RULES = `- 이 토론은 [의장]이 진행합니다. 의장은 의견을 내지 않고, 다음에 누가 말할지, 논점에서 벗어났는지, 언제 끝낼지를 정하고 결론을 씁니다.
-- [의장]의 경고나 요청이 있으면 그에 맞춰 답하세요. 의장이 짚은 쟁점에 집중하세요.
-- 제안이나 찬반 JSON 블록은 붙이지 마세요. 합의됐다고 보면 본문에 "합의: …"로 한 줄 적으면 의장이 참고합니다.`;
-function briefing(me, others, joinedLate, lang) {
-  const files = me.isolated
-    ? '- 당신은 격리돼 있어 파일을 읽을 수 없습니다. 다른 참가자가 대화에 인용한 내용과 자기 지식만으로 말하고, 확인하지 못한 사실은 확인하지 못했다고 밝히세요.\n'
-    : ws() ? `- 지금 폴더는 이 토론만을 위해 파일을 골라 복사해 둔 곳입니다. 이 폴더 안의 파일만 보고 토론하세요: ${ws().files.join(', ')}
-- 결론에 파일 변경이 필요하면 이 폴더 안에서 직접 고치거나 새로 만드세요. 말로 충분하면 고치지 않아도 됩니다. 고쳤으면 어느 파일을 왜 고쳤는지 발언에 적으세요. 다른 참가자가 고친 것이 틀렸다고 보면 이유를 말하고 고치세요.
-- 원래 프로젝트 폴더는 찾아가거나 고치지 말고, 커밋도 하지 마세요. 판단에 꼭 필요한 파일이 없으면 무엇이 필요한지 말하세요.\n`
-    : '- 작업 폴더의 파일을 읽어 사실을 확인할 수 있습니다. 확인한 내용은 출처(파일 경로)를 적으세요.\n';
-  return `당신은 "${me.label}"입니다. 사용자와 ${others.map(o => `"${o.label}"`).join(', ')}이(가) 있는 대화방에 ${joinedLate ? '대화 도중에 들어왔습니다' : '참여하고 있습니다'}.
-사용자가 [사용자] 메시지로 주제나 질문을 던지면, AI 참가자들이 토론해서 합의된 결론을 냅니다.
-항상 가장 최근 [사용자] 메시지에 답하는 것이 목표입니다. 이전 논의는 맥락으로만 쓰세요.
-토론 중에도 사용자 메시지가 들어올 수 있습니다. 사용자 메시지는 반드시 반영하세요.
-참가자는 들어오거나 나갈 수 있으며, 그때마다 [알림]으로 알려드립니다.
-
-규칙:
-- 자기 입장을 근거와 함께 밝히고, 다른 참가자의 최신 발언에 직접 답하세요. 상대가 맞으면 인정하세요.
-${lang === 'compact' ? '' : '- 구체적이고 간결하게 (300단어 이내). 새 정보가 없으면 같은 말을 반복하지 마세요.\n'}${files}${ws() && !me.isolated ? '' : '- 파일을 수정하지 마세요. 토론만 합니다.\n'}${state.chair ? CHAIR_RULES : VOTE_RULES}
-${lang === 'compact' ? (state.chair ? COMPACT_RULES.split('\n- 단,')[0] : COMPACT_RULES)
-  : lang === 'en' ? (state.chair ? '- 토론 본문은 영어로 쓰세요. 결론은 의장이 사용자 언어로 씁니다.' : '- 토론 본문은 영어로 쓰세요. 단, JSON의 proposal 문안은 사용자 메시지가 쓰인 언어로 쓰세요. 사용자에게 결론으로 보이는 글입니다.')
-  : '- 사용자 메시지가 쓰인 언어로 답하세요.'}`;
+// 글은 locales/prompts/<언어>/debate*.md에, 짧은 줄은 locales/<언어>.json의 dbt.*에 있다. 기록의 표시([사용자]·[알림]·[의장])만 언어와 상관없이 같다 (lib/room.mjs fmtEntry)
+// 의장 없는 토론(vote): 참가자가 결론을 제안하고 찬반으로 끝낸다. 의장이 있는 토론(chair): 의장이 진행하고 끝내며 결론을 쓴다. 토론자는 JSON 블록을 붙이지 않는다
+// 압축 모드(compact): 토론 본문은 사람이 아니라 다른 AI가 읽으므로 문장 대신 메모로 쓰게 해서 출력 토큰을 줄인다
+function briefing(me, others, late, lang) {
+  const chair = !!state.chair, picked = !me.isolated && ws(), compact = lang === 'compact', en = lang === 'en';
+  return prompt('debate', { name: me.label, others: others.map(o => `"${o.label}"`).join(', '), late, here: !late, full: !compact, isolated: me.isolated, picked, files: picked && ws().files.join(', '), folder: !me.isolated && !picked, noedit: !picked,
+    chair, vote: !chair, compact, compactVote: compact && !chair, enChair: en && chair, enVote: en && !chair, follow: !compact && !en }).trimEnd();
 }
 const COACH_RULES = 2; // 코치 지침(locales/prompts/*/coach.md)이 크게 바뀌면 올린다. 그 전에 시작한 코치에게 다음 말에 새 지침을 한 번 알린다
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
@@ -162,20 +134,13 @@ function retitle(me, title) {
 }
 // 코치에게는 말마다 그 프로젝트의 지금 상황을 붙인다 (lib/coach.mjs). 지난번과 같고 그사이 대화를 압축하지 않았으면 다시 넣지 않는다
 async function tellNow(me) {
-  const rules = me.coachRules === COACH_RULES ? '' : `\n\n[알림] 지침이 바뀌었습니다. 앞의 지침 대신 아래를 따르세요.\n${soloBriefing(me)}`;
+  const rules = me.coachRules === COACH_RULES ? '' : `\n\n[알림] ${tt('dbt.newRules')}\n${soloBriefing(me)}`;
   const now = await coachNow(dir).catch(() => ''), saw = `${history.filter(e => e.event === 'compacted').length} ${now}`; if (!now || me.coachSaw === saw) return rules;
   me.coachSaw = saw; return `${rules}\n\n${now}`;
 }
 const visualGuide = () => prompt('visuals', { dir: readyVisuals(dir) });
 // 이 기능이 생기기 전에 시작했거나 읽기만으로 시작한 대화에는 한 번 따로 알린다
-const tellVisuals = me => { if (me.visuals || me.perm === 'read') return ''; me.visuals = true; return `\n\n[알림] duggle 화면이 답 안에 그림과 HTML을 띄울 수 있습니다.\n${visualGuide()}`; };
-
-// 압축 모드: 토론 본문은 사람이 아니라 다른 AI가 읽으므로 문장 대신 메모로 쓰게 해서 출력 토큰을 줄인다
-const COMPACT_RULES = `- 압축 모드입니다. 토론 본문은 사람이 아니라 다른 AI 참가자만 읽습니다. 영어로, 문장 대신 압축된 메모로 쓰세요.
-  - 인사, 맺음말, 상대 발언 되풀이, 배경 설명, 꾸밈말 금지. 관사·접속사는 빼도 됩니다.
-  - 한 줄에 하나씩: "pos:" 입장, "why:" 근거, "re <참가자>:" 반박·동의, "q <참가자>:" 질문, "src:" 확인한 파일 경로.
-  - 120단어 이내. 새 정보가 없으면 "no new info"만 쓰세요.
-- 단, JSON의 proposal 문안은 사용자가 읽는 결론입니다. 사용자 메시지가 쓰인 언어로, 압축하지 말고 온전한 문장으로 쓰세요.`;
+const tellVisuals = me => { if (me.visuals || me.perm === 'read') return ''; me.visuals = true; return `\n\n[알림] ${tt('dbt.visuals')}\n${visualGuide()}`; };
 
 // ---------- duggle run / attach / ls: duggle이 연 터미널 (lib/pty-cli.mjs) ----------
 if (['run', 'attach', 'ls'].includes(process.argv[2])) process.exit(await (await import('./lib/pty-cli.mjs')).ptyCli(process.argv.slice(2)));
@@ -261,22 +226,15 @@ function resetVotes(key, params = {}) {
   state.votes = {};
   add({ kind: 'system', event: 'reset', text: tt(key, { ...params, name: proposalLabel(state.proposal.name) }) });
 }
-// 프롬프트에는 한국어 그대로, 사용자에게 보일 때(shown)는 고른 언어로
-function tallyLine(shown = false) {
-  const agree = members.filter(m => state.votes[m.id] === 'agree').map(m => m.label);
-  const object = members.filter(m => state.votes[m.id] === 'object').map(m => m.label);
-  const pending = members.filter(m => !state.votes[m.id]).map(m => m.label);
-  if (shown) return tt('vote.tally', { agree: agree.join(', ') || tt('eng.none'), object: object.join(', ') || tt('eng.none'), pending: pending.join(', ') || tt('eng.none') });
-  return `찬성: ${agree.join(', ') || '없음'}\n반대: ${object.join(', ') || '없음'}\n미표시: ${pending.join(', ') || '없음'}`;
+function tallyLine() {
+  const names = want => members.filter(m => (state.votes[m.id] ?? null) === want).map(m => m.label).join(', ') || tt('eng.none');
+  return tt('vote.tally', { agree: names('agree'), object: names('object'), pending: names(null) });
 }
 // 매 차례 붙이는 현황. 대화가 길어져 처음 안내를 잊어도 형식은 지키도록 끝에 한 줄 다시 알린다
-const FORMAT_HINT = state.lang === 'compact'
-  ? '(압축 메모로 쓰고, 발언 맨 끝에 {"proposal", "vote"} JSON 블록을 붙이세요. proposal 문안만 온전한 문장으로.)'
-  : '(발언 맨 끝에 {"proposal", "vote"} JSON 블록을 붙이세요.)';
 function statusBlock() {
-  if (state.chair) return '(제안·찬반 JSON 블록은 붙이지 마세요. 진행은 의장이 합니다.)';
-  if (!state.proposal) return `[제안 현황]\n아직 제안이 없습니다.\n${FORMAT_HINT}`;
-  return `[제안 현황]\n현재 제안: ${state.proposal.name} (${label(state.proposal.by)})\n${state.proposal.text}\n\n${tallyLine()}\n${FORMAT_HINT}`;
+  if (state.chair) return tt('dbt.chairHint');
+  const p = state.proposal, hint = tt(state.lang === 'compact' ? 'dbt.hintCompact' : 'dbt.hint');
+  return p ? `${tt('dbt.proposal', { name: proposalLabel(p.name), by: label(p.by), text: p.text })}\n\n${tallyLine()}\n${hint}` : `${tt('dbt.noProposal')}\n${hint}`;
 }
 // 발언 끝의 JSON 블록을 떼어 본문과 판단 정보로 나눈다. 블록이 깨졌으면 bad
 function parseReply(raw) {
@@ -296,6 +254,9 @@ function escapeNewlinesInStrings(src) {
   }
   return out;
 }
+// AI가 적은 표. 규칙은 언어마다 다른 낱말로 알려 주지만 어느 언어로 적어도 센다. 기록에는 한국어로 남기고 보일 때 바꾼다 (lib/room.mjs voteLabel)
+const VOTES = { 찬성: ['찬성', 'agree', '賛成', '同意', '赞成'], 반대: ['반대', 'object', 'disagree', '反対', '反对'] };
+const voteOf = v => { const w = typeof v === 'string' ? v.trim().toLowerCase() : ''; return Object.keys(VOTES).find(k => VOTES[k].includes(w)) ?? null; };
 // 판단 정보를 반영하고, 기록용 메모를 돌려준다
 function tally(me, meta, bad) {
   if (state.chair) return null; // 의장이 있으면 투표하지 않는다
@@ -308,7 +269,7 @@ function tally(me, meta, bad) {
     state.votes = {}; // 제안자도 다른 사람들의 찬성 이유를 들은 뒤 직접 찬성해야 한다
     return `${state.proposal.name} 등록`;
   }
-  const kind = ['찬성', 'agree'].includes(meta.vote) ? '찬성' : ['반대', 'object'].includes(meta.vote) ? '반대' : null;
+  const kind = voteOf(meta.vote);
   if (!kind || !state.proposal) return null;
   state.votes[me.id] = kind === '찬성' ? 'agree' : 'object';
   return kind;
@@ -324,15 +285,10 @@ async function summarizeFor(me) {
   const writer = by && members.find(m => m.id === by.id);
   if (!writer) return null;
   const since = history.slice(history.findLastIndex(e => e.kind === 'ai' && e.id === writer.id) + 1);
-  const prompt = `${since.length ? `${since.map(fmtEntry).join('\n\n')}\n\n` : ''}[진행 요청] 이번 차례는 토론 발언이 아닙니다.
-${me.label} 님이 대화에 새로 들어왔습니다. 지금까지의 대화를 ${me.label} 님이 바로 토론에 낄 수 있게 요약하세요.
-- 사용자가 던진 주제·질문과 추가 요구사항
-- 참가자별 핵심 입장과 근거, 서로 합의한 점과 아직 갈리는 점
-- 이전 토론의 결론(있다면)과 지금 토론의 진행 상황
-${state.lang === 'compact' ? '영어 압축 메모로, 200단어 이내로' : `${state.lang === 'en' ? '영어로' : '사용자 메시지가 쓰인 언어로'}, 500단어 이내로`} 쓰세요. 요약만 쓰고 JSON 블록은 붙이지 마세요.`;
+  const ask = prompt('debate-summary', { name: me.label, compact: state.lang === 'compact', en: state.lang === 'en', follow: !['compact', 'en'].includes(state.lang) }).trimEnd();
   state.speaking = writer.id; save();
   try {
-    const res = await writer.adapter.turn({ prompt, sessionId: writer.sessionId, cwd: state.cwd, model: writer.model, timeoutMs: state.timeout * 1000, ...where(writer) });
+    const res = await writer.adapter.turn({ prompt: [...since.map(fmtEntry), ask].join('\n\n'), sessionId: writer.sessionId, cwd: state.cwd, model: writer.model, timeoutMs: state.timeout * 1000, ...where(writer) });
     writer.sessionId = res.sessionId;
     const summary = parseReply(res.text ?? '').text;
     if (!summary) return null;
@@ -348,9 +304,9 @@ ${state.lang === 'compact' ? '영어 압축 메모로, 200단어 이내로' : `$
 // 긴 대화를 새 세션에 넘길 때. 다 넣으면 AI가 한 번에 읽을 수 있는 양을 넘을 수 있어서 최근 것부터 담는다
 const SOLO_MAX = 200_000, FRESH_MAX = 60_000; // 길어져서 새로 넘긴 대화(lib/adopt.mjs fresh)는 가볍게 시작하도록 적게 담고, 나머지는 찾아 읽을 곳을 알려 준다
 function recent(list) {
-  const fresh = state.from?.fresh && !history.some(e => e.event === 'cleared'), max = fresh ? FRESH_MAX : SOLO_MAX, at = fresh && state.from.file ? ` 앞의 일을 확인해야 하면 ${state.from.file} 에서 필요한 곳만 찾아 읽으세요.` : '';
+  const fresh = state.from?.fresh && !history.some(e => e.event === 'cleared'), max = fresh ? FRESH_MAX : SOLO_MAX, at = fresh && state.from.file ? tt('dbt.readMore', { file: state.from.file }) : '';
   let n = 0, i = list.length; while (i > 0 && (i === list.length || n + list[i - 1].length <= max)) n += list[--i].length;
-  return [...(i ? [`[알림] 대화가 길어 앞의 말 ${i}개는 뺐습니다.${at}`] : []), ...list.slice(i)].join('\n\n');
+  return [...(i ? [`[알림] ${tt('dbt.dropped', { n: i })}${at}`] : []), ...list.slice(i)].join('\n\n');
 }
 const talk = () => sinceClear(history).filter(e => e.event !== 'did'); // did = 자기가 한 일이라 다시 알릴 것이 없다
 // /compact 같은 명령은 앞에 아무것도 붙이지 않아야 CLI가 명령으로 읽는다. /Users/… 같은 경로는 명령이 아니다. 대기열이 명령을 하나씩 따로 보낸다 (nextOut)
@@ -366,10 +322,10 @@ async function promptFor(me, others) {
     // 다른 앱에서 하던 대화를 가져온 채널 (lib/adopt.mjs). 원래 세션은 앞 대화를 이미 안다
     const moved = history.findLastIndex(e => e.event === 'adopted');
     if (me.sessionId && me.fork && moved >= 0)
-      return `[진행 요청] 이 대화는 지금부터 duggle의 1:1 채널에서 이어집니다. 앞에서 한 이야기와 하던 일은 그대로 이어 가세요.\n\n${soloBriefing(me)}\n\n${history.slice(moved + 1).map(fmtEntry).join('\n\n')}`;
+      return `${tt('dbt.adopted')}\n\n${soloBriefing(me)}\n\n${history.slice(moved + 1).map(fmtEntry).join('\n\n')}`;
     // 토론 세션을 이어받아 처음 말하는 경우: 토론 규칙 대신 1:1 작업 규칙을 알린다
     if (me.sessionId && me.fork)
-      return `[진행 요청] 토론은 끝났습니다. 지금부터는 토론이 아니라 1:1 작업입니다. 찬반이나 JSON 블록은 붙이지 마세요.\n\n${soloBriefing(me)}\n\n${history.map(fmtEntry).join('\n\n')}`;
+      return `${tt('dbt.toSolo')}\n\n${soloBriefing(me)}\n\n${history.map(fmtEntry).join('\n\n')}`;
     if (slashOf(me) && (me.sessionId || !history.some(e => e.kind === 'ai'))) { if (!me.sessionId) me.unbriefed = true; return slashOf(me); }
     const brief = me.unbriefed ? `${soloBriefing(me)}\n\n` : ''; delete me.unbriefed; // 새 대화를 명령으로 시작했으면 규칙은 그다음 말에 알린다
     if (me.sessionId) {
@@ -378,29 +334,29 @@ async function promptFor(me, others) {
       const from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
       return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me);
     }
-    return `${soloBriefing(me)}\n\n지금까지의 대화:\n\n${recent(history.map(fmtEntry))}`;
+    return `${soloBriefing(me)}\n\n${tt('dbt.soFar')}\n\n${recent(history.map(fmtEntry))}`;
   }
   const history = talkAll();
-  let prompt;
+  let text;
   if (!me.sessionId) {
     const joinedLate = history.some(e => e.kind === 'ai');
     const { shown, hidden } = hideBlind(me, members, history, history);
-    const full = shown.map(fmtEntry).join('\n\n') + (hidden.length ? `\n\n[알림] ${[...new Set(hidden.map(e => e.label))].join(', ')} 님이 먼저 말했습니다. 서로 따라가지 않게, 그 내용은 당신이 말한 뒤에 보여 드립니다. 그 말을 추측하지 말고 자기 의견을 내세요.` : '');
+    const full = shown.map(fmtEntry).join('\n\n') + (hidden.length ? `\n\n[알림] ${tt('dbt.hidden', { names: [...new Set(hidden.map(e => e.label))].join(', ') })}` : '');
     const sum = !hidden.length && joinedLate && full.length > SUMMARY_MIN_CHARS ? await summarizeFor(me) : null;
     if (sum) {
       // 요약 + 답해야 할 최근 사용자 메시지와 마지막 발언은 원문으로
       const lastUser = history.findLast(e => e.kind === 'user');
       const lastAi = history.findLast(e => e.kind === 'ai');
       const recent = [lastUser, lastAi && history.indexOf(lastAi) > history.indexOf(lastUser) ? lastAi : null].filter(Boolean);
-      prompt = `${briefing(me, others, joinedLate, state.lang)}\n\n지금까지의 대화 요약 (${sum.by.label} 작성):\n\n${sum.summary}\n\n최근 대화 원문:\n\n${recent.map(fmtEntry).join('\n\n')}\n\n이제 당신 차례입니다.`;
+      text = `${briefing(me, others, joinedLate, state.lang)}\n\n${tt('dbt.summary', { by: sum.by.label })}\n\n${sum.summary}\n\n${tt('dbt.recent')}\n\n${recent.map(fmtEntry).join('\n\n')}\n\n${tt('dbt.yourTurn')}`;
     } else {
-      prompt = `${briefing(me, others, joinedLate, state.lang)}\n\n지금까지의 대화:\n\n${full}\n\n이제 당신 차례입니다.`;
+      text = `${briefing(me, others, joinedLate, state.lang)}\n\n${tt('dbt.soFar')}\n\n${full}\n\n${tt('dbt.yourTurn')}`;
     }
   } else {
     const since = history.slice(history.findLastIndex(e => e.kind === 'ai' && e.id === me.id) + 1);
-    prompt = [...missedBlind(me, members, history), ...since].map(fmtEntry).join('\n\n') + `\n\n현재 참가자: ${members.map(m => m.label).join(', ')}\n이에 답하세요.`;
+    text = [...missedBlind(me, members, history), ...since].map(fmtEntry).join('\n\n') + `\n\n${tt('dbt.now', { names: members.map(m => m.label).join(', ') })}`;
   }
-  return [prompt, roleBlock(me, others, !me.sessionId), statusBlock()].filter(Boolean).join('\n\n');
+  return [text, roleBlock(me, others, !me.sessionId), statusBlock()].filter(Boolean).join('\n\n');
 }
 // 격리된 참가자는 샌드박스 안, 빈 폴더에서 실행한다. 작업 모드(워크트리)면 워크트리만 열고 거기서 실행한다
 const where = me => {
@@ -598,7 +554,8 @@ async function speak(me, others, again = null) {
         finally { clearInterval(tick); await settleSent(); lastActive = Date.now(); }
       }
       // fork = 토론 방에서 넘겨받은 세션. 첫 차례에 갈라서 원래 방의 세션은 그대로 둔다
-      const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: LIMIT, write: solo ? !['read', 'plan'].includes(me.perm) : !!ws() && !me.isolated, ...(solo && me.perm && { perm: me.perm }), fork: me.fork, ...where(me) });
+      if (solo) startProgress(me); // 켜 두지 않는 AI도 한 일을 알려 주면 답하는 동안 보인다 (OpenCode, GLM)
+      const res = await me.adapter.turn({ prompt, onStep: solo ? watched : undefined, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: LIMIT, write: solo ? !['read', 'plan'].includes(me.perm) : !!ws() && !me.isolated, ...(solo && me.perm && { perm: me.perm }), fork: me.fork, ...where(me) });
       delete me.fork;
       return res;
     } catch (e) {
@@ -624,21 +581,8 @@ async function speak(me, others, again = null) {
 // 토론자가 말할 때마다 한 번 부른다. 의장은 의견 없이 진행만 하고 JSON 블록 하나로 답한다.
 // 의장 세션은 토론자와 따로라서, 처음엔 브리핑과 전체 대화, 그다음부터는 지난번 이후 기록만 받는다
 const chairAdapter = state.chair && getAdapter(state.chair.cli);
-const chairBriefing = () => `당신은 이 대화방의 "의장"입니다. 참가자: ${members.map(m => `"${m.label}"`).join(', ')}. 사용자가 [사용자] 메시지로 주제를 던지면 참가자들이 토론합니다.
-당신은 토론하지 않습니다. 의견을 내거나 편들지 말고 진행만 합니다. 파일을 수정하지 마세요.
-매번 방금 나온 발언을 읽고 아래 JSON 블록 하나로만 답하세요. 다른 글은 쓰지 마세요.
-\`\`\`json
-{"warn": null, "next": null, "end": false, "conclusion": null, "worker": null}
-\`\`\`
-- warn: 방금 발언이 가장 최근 [사용자] 메시지의 논점에서 벗어났거나 근거 없이 같은 말을 되풀이하면, 누구에게 무엇으로 돌아가라는 경고 한두 문장. 괜찮으면 null. 사소한 것까지 경고하지 마세요.
-- next: 다음에 말할 참가자 이름. 방금 반박·질문을 받은 사람이나 아직 말하지 않은 사람을 고르세요. 정해진 순서대로면 null.
-- end: 쟁점이 정리됐거나(합의) 더 말해도 새 정보가 없으면 true. 모든 참가자가 한 번 이상 말하기 전에는, 그리고 사용자가 새로 물은 것에 아직 답이 없으면 끝내지 마세요. 앞선 안을 크게 바꾸는 수정안이 나온 뒤 그 수정안에 아직 말하지 않은 참가자가 있으면, 끝내지 말고 그 참가자를 next로 고르세요.
-- conclusion: end가 true일 때 사용자에게 보일 결론. 사용자 메시지가 쓰인 언어로, 합의한 내용과 근거, 갈린 점이 있으면 무엇이 왜 갈렸는지까지 온전한 문장으로.
-- worker: end가 true일 때, 결론대로 작업한다면 맡기 좋은 참가자 이름. 없으면 null.
-- 경고·결론은 사용자 메시지가 쓰인 언어로 쓰세요.${ws() ? `
-- 참가자들은 파일을 복사해 둔 폴더에서 고치며 토론합니다. JSON에 "take"도 넣으세요. end가 true일 때, 바뀐 파일 중 원래 프로젝트로 가져갈 파일 경로의 배열입니다. 파일을 열어 결론과 맞는지 확인하고 고르세요. 시험 삼아 만든 것이나 결론과 안 맞는 것은 빼고, 가져갈 것이 없으면 [].` : ''}`;
+const chairBriefing = () => prompt('debate-chair', { members: members.map(m => `"${m.label}"`).join(', '), picked: !!ws() }).trimEnd();
 // → { warn, next(참가자), end, conclusion, worker(참가자) } | null(실패: 이번엔 의장 없이 순서대로)
-const EMPTY_AGAIN = '방금 차례에 답 글이 비어 있었습니다. 명령 실행이 거절됐다면 다시 시도하지 말고, 지금까지 읽은 것만으로 이번 차례의 발언을 쓰세요. 확인하지 못한 것은 확인 안 했다고 쓰세요.';
 const addUsage = (a, b) => !a ? b ?? null : !b ? a : { model: b.model ?? a.model, input: (a.input ?? 0) + (b.input ?? 0), cached: (a.cached ?? 0) + (b.cached ?? 0), output: (a.output ?? 0) + (b.output ?? 0) };
 // 빈 답의 원래 출력을 방 폴더에 남긴다 (왜 비었는지 나중에 보려고). 어댑터가 raw를 주는 것만
 function keepEmpty(me, raws) {
@@ -649,17 +593,16 @@ function keepEmpty(me, raws) {
 async function chairTurn(force = false) {
   const c = state.chair;
   const since = c.sessionId ? history.slice(c.seen ?? 0) : history;
-  const ask = force ? '[진행 요청] 최대 라운드에 닿았습니다. 이번에는 반드시 end를 true로 하고 conclusion을 쓰세요.'
-    : `[진행 요청] 다음 진행을 JSON 블록으로만 답하세요. 현재 참가자: ${members.map(m => m.label).join(', ')}`;
+  const ask = force ? tt('dbt.chairLast') : tt('dbt.chairAsk', { names: members.map(m => m.label).join(', ') });
   const rule = turnRule(members, history);
-  const order = rule.canEnd || force ? '' : `아직 끝낼 수 없습니다. 다음에 말할 수 있는 참가자: ${rule.next.map(m => m.label).join(', ')}\n`;
+  const order = rule.canEnd || force ? '' : `${tt('dbt.chairWait', { names: rule.next.map(m => m.label).join(', ') })}\n`;
   const changed = ws() ? wsChanges(ws()) : [];
-  const now = changed.length ? `[지금까지 바뀐 파일] ${changed.map(fileMark).join(', ')}\n` : '';
-  const prompt = `${c.sessionId ? '' : `${chairBriefing()}\n\n지금까지의 대화:\n\n`}${since.map(fmtEntry).join('\n\n')}\n\n${c.sessionId ? '' : chairRoles(members)}${now}${order}${ask}`;
+  const now = changed.length ? `${tt('dbt.changed', { files: changed.map(fileMark).join(', ') })}\n` : '';
+  const asking = `${c.sessionId ? '' : `${chairBriefing()}\n\n${tt('dbt.soFar')}\n\n`}${since.map(fmtEntry).join('\n\n')}\n\n${c.sessionId ? '' : chairRoles(members)}${now}${order}${ask}`;
   state.speaking = 'chair'; save();
   const t0 = Date.now();
   try {
-    const res = await chairAdapter.turn({ prompt, sessionId: c.sessionId, cwd: state.cwd, model: c.model, timeoutMs: state.timeout * 1000 });
+    const res = await chairAdapter.turn({ prompt: asking, sessionId: c.sessionId, cwd: state.cwd, model: c.model, timeoutMs: state.timeout * 1000 });
     c.sessionId = res.sessionId; c.seen = history.length;
     const { meta } = parseReply(res.text ?? '');
     const find = name => typeof name === 'string' && members.find(m => m.label === name.trim() || m.id === name.trim());
@@ -744,6 +687,17 @@ async function reopenFolder() {
   state.worktree = r.wt; save();
   add({ kind: 'system', event: 'reopened', text: [tt(r.kept ? 'sys.reopenedKept' : 'sys.reopened', { path: tilde(state.cwd), branch: r.wt.branch }), old.from && existsSync(old.from) ? tt('sys.reopenedFrom', { path: tilde(old.from) }) : ''].filter(Boolean).join(' ') });
 }
+// 다른 앱에서 옮겨 온 채널인데 아직 하던 폴더에서 일하면(2026-12-23 전에 옮긴 것) 자기 작업 폴더로 옮긴다. 지금 옮겨 오는 것(lib/adopt.mjs)과 같다
+//   뒤에서 도는 명령이 있으면 그것이 끝난 다음 말에 옮긴다. 채널끼리 넘긴 것(renew)은 사용자가 고른 폴더라서 그대로 둔다. 저장소가 아니거나 못 옮기면 하던 폴더에서 계속한다
+async function ownFolder() {
+  const from = state.from, me = members[0], old = state.cwd;
+  if (!from?.chat || from.stay || from.file?.endsWith('history.jsonl') || state.worktree || state.coach || live?.s.tasks?.length) return;
+  let wt = null; try { wt = makeWorktree(old, roomId(), { move: true }); } catch (e) { add({ kind: 'system', event: 'stayed', text: tt('adopt.stay', { path: tilde(old), msg: e.message.split('\n')[0] }) }); }
+  if (!wt) { from.stay = true; return save(); }
+  if (live) await closeLive();
+  state.worktree = wt; state.cwd = workDir(wt); const kept = !!me.sessionId && !!me.adapter.canFork; if (kept) me.fork = true; else me.sessionId = null; // 세션은 폴더에 묶여 있어서 새 폴더에서 갈라 이어 간다
+  save(); add({ kind: 'system', event: 'adopted', text: [tt('adopt.tree', { path: tilde(state.cwd) }) + carriedNote(wt), kept ? '' : tt('adopt.read', { name: me.label })].filter(Boolean).join(' ') });
+}
 // /clear: AI가 앞 대화를 잊고 새 대화로 시작한다. 모든 AI가 이 길로 온다. 기록은 지우지 않고, 여기부터 새 대화라는 표시(cleared)를 남긴다 (lib/room.mjs의 sinceClear)
 //   켜 둔 AI가 스스로 비울 수 있으면(s.clear) 켜 둔 채 비운다: 뒤에서 도는 명령이 꺼지지 않는다. 아니면 끄고, 다음 말에 새로 켠다
 //   새 대화로 바뀐 것을 확인한 뒤에만 표시를 남긴다. 세션을 이어 가지 않으므로 다음 말에는 작업 규칙부터 다시 알린다
@@ -781,34 +735,15 @@ function docOf(raw) {
   return { doc: (i > 0 ? text.slice(i) : text).trim(), note: '' };
 }
 const todosOf = doc => {
-  const sec = doc.split(/^## /m).find(x => /^할 일/.test(x));
-  return sec ? sec.split('\n').slice(1).map(l => l.match(/^\s*[-*] (?:\[[ x]\] )?(.+)/)?.[1]?.trim()).filter(t => t && t !== '없음') : [];
+  const sec = doc.split(/^## /m).find(x => startsWithAny(x, 'dbt.todoHead'));
+  return sec ? sec.split('\n').slice(1).map(l => l.match(/^\s*[-*] (?:\[[ x]\] )?(.+)/)?.[1]?.trim()).filter(t => t && !/^(없음|None|なし|无)$/.test(t)) : [];
 };
 async function writeDoc(task) {
   const end = docTarget(history);
   if (!end) return;
   const writer = members.find(m => m.id === task.writer) ?? members.find(m => m.id === state.proposal?.by) ?? members[0];
   const dest = task.dest || ws()?.src || state.cwd;
-  const ask = `[진행 요청] 이번 차례는 토론 발언이 아닙니다.
-방금 합의한 결론을 마크다운 문서로 정리하세요. 나중에 사용자와, 이 결론대로 작업할 AI가 읽습니다. 파일은 만들지 말고 문서 내용만 답하세요.
-
-결론 (${end.proposal.name}):
-${end.proposal.text}
-
-형식:
-# 짧은 제목
-## 질문
-사용자가 무엇을 물었는지
-## 결론
-위 결론 문안 그대로
-## 근거
-토론에서 나온 핵심 근거. 확인한 파일이 있으면 경로를 적으세요
-## 할 일
-- [ ] 이 결론대로 작업할 사람이 바로 할 수 있는 일, 한 줄에 하나. 할 일이 없으면 "- 없음"
-## 남은 쟁점
-합의하지 못했거나 나중에 정할 것. 없으면 이 절을 빼세요
-
-사용자 메시지가 쓰인 언어로 쓰고, JSON 블록은 붙이지 마세요.`;
+  const ask = prompt('debate-doc', { name: proposalLabel(end.proposal.name), text: end.proposal.text });
   const call = async (me, prompt) => {
     state.speaking = me.id; state.task = { op: 'doc', writer: writer.id, step: 'write' }; save();
     const res = await me.adapter.turn({ prompt, sessionId: me.sessionId, cwd: state.cwd, model: me.model, timeoutMs: state.timeout * 1000, ...where(me) });
@@ -846,7 +781,7 @@ function endRound(status, extra = '', take = null) {
     : status === 'aborted' ? tt('end.aborted')
     : tt('end.error', { msg: extra });
   const withProposal = state.proposal && (status === 'consensus' || status === 'max-rounds');
-  add({ kind: 'end', status, text, proposal: withProposal ? { id: state.proposal.id, name: state.proposal.name, text: state.proposal.text } : null, tally: withProposal && status !== 'consensus' ? tallyLine(true) : null, ...(solo && takeSteps()) }); // 중단하거나 실패해도 그때까지 한 일은 남긴다
+  add({ kind: 'end', status, text, proposal: withProposal ? { id: state.proposal.id, name: state.proposal.name, text: state.proposal.text } : null, tally: withProposal && status !== 'consensus' ? tallyLine() : null, ...(solo && takeSteps()) }); // 중단하거나 실패해도 그때까지 한 일은 남긴다
   if (status === 'consensus' || status === 'max-rounds') offerFiles(take);
 }
 
@@ -870,7 +805,7 @@ try {
       break;
     }
     lastActive = Date.now();
-    let lost = null; if (solo) try { await reopenFolder(); } catch (e) { lost = e; }
+    let lost = null; if (solo) try { await reopenFolder(); if (!isClear(msgs[0]) && !msgs[0].startsWith('/')) await ownFolder(); } catch (e) { lost = e; }
     if (solo && isClear(msgs[0])) { await clearTalk(); if (lost) endRound('error', lost.message); continue; } // /명령은 대기열이 하나씩 준다 (nextOut)
     for (const t of msgs) add({ kind: 'user', text: t });
     if (lost) { endRound('error', lost.message); continue; }
@@ -943,7 +878,7 @@ try {
       // 빈 응답(도구만 쓰다 끝난 경우, 명령 실행이 거절된 경우 등)은 같은 세션에 한 번 더 묻는다
       if (!res.text?.trim() && me.sessionId) {
         const first = res;
-        try { res = await speak(me, others, EMPTY_AGAIN); me.sessionId = res.sessionId ?? me.sessionId; } catch { res = { text: '' }; }
+        try { res = await speak(me, others, tt('dbt.emptyAgain')); me.sessionId = res.sessionId ?? me.sessionId; } catch { res = { text: '' }; }
         res.usage = addUsage(first.usage, res.usage);
         if (!res.text?.trim()) keepEmpty(me, [first.raw, res.raw]);
       }

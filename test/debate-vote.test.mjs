@@ -21,7 +21,7 @@ const FAKE = `#!/usr/bin/env node
 const fs = require('fs'), path = require('path');
 const p = fs.readFileSync(0, 'utf8'), name = path.basename(process.argv[1]), args = process.argv.slice(2);
 const resumed = name === 'claude' ? (args.includes('--resume') ? args[args.indexOf('--resume') + 1] : null) : (args[1] === 'resume' ? args[2] : null);
-const who = resumed ? resumed.replace(/^sess-/, '').replace(/_/g, ' ') : (p.match(/당신은 "([^"]+)"입니다/) || [])[1];
+const who = resumed ? resumed.replace(/^sess-/, '').replace(/_/g, ' ') : (p.match(/당신은 "([^"]+)"입니다|You are "([^"]+)"\\.|あなたは「([^」]+)」です|你是“([^”]+)”/) || []).slice(1).find(Boolean);
 const session = 'sess-' + who.replace(/ /g, '_');
 const counter = path.join(process.env.LOGDIR, 'n-' + session), n = fs.existsSync(counter) ? Number(fs.readFileSync(counter, 'utf8')) : 0;
 fs.writeFileSync(counter, String(n + 1));
@@ -40,11 +40,11 @@ if (step.sleep) setTimeout(done, step.sleep); else done();
 for (const name of ['claude', 'codex']) writeFileSync(join(bin, name), FAKE, { mode: 0o755 });
 
 let n = 0;
-function setup(script) {
+function setup(script, lang) {
   const base = join(tmp, `case-${++n}`), root = join(base, 'rooms'), logdir = join(base, 'log'), work = join(base, 'shop');
   for (const d of [root, logdir, work]) mkdirSync(d, { recursive: true });
   const env = { ...process.env, HOME: home, TMPDIR: scratch, PATH: `${bin}:${process.env.PATH}`, DUGGLE_ROOT: root, DUGOUT_ROOT: root, LOGDIR: logdir, SCRIPT: JSON.stringify(script) };
-  delete env.AI_DEBATE_ROOT;
+  delete env.AI_DEBATE_ROOT; delete env.DUGGLE_LANG; if (lang) env.DUGGLE_LANG = lang;
   // 첫 인자는 늘 메시지나 --room이다 (인자 없는 duggle은 웹 서버를 켜므로 부르지 않는다)
   const duggle = (first, ...rest) => new Promise(res => { let out = ''; const c = spawn(process.execPath, [DEBATE, first, ...rest], { cwd: work, env, stdio: ['ignore', 'pipe', 'pipe'] }); c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => res({ code, out })); });
   const calls = () => existsSync(join(logdir, 'calls.jsonl')) ? readFileSync(join(logdir, 'calls.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
@@ -231,4 +231,14 @@ test('나중에 초대된 참가자가 제한 시간을 넘기면 그 참가자�
   assert.equal(h.at(-1).status, 'consensus', '남은 둘이 찬성해 끝난다');
   assert.equal(s.calls().filter(c => c.who === 'Codex 2').length, 1, '나간 참가자를 다시 부르지 않는다');
   await until(() => s.calls().every(c => !alive(c.pid)), '시간이 넘은 AI 프로세스 종료');
+});
+
+// [L1·EP] TODO "토론 규칙·표결·의장 지침이 한국어로만 나간다": 고른 언어로 주고, 그 언어로 적은 표도 센다. 한글은 기록의 표시([사용자]·[알림]·[의장])만 남는다
+for (const [lang, yes, no] of [['en', 'agree', 'Object'], ['ja', '賛成', '反対'], ['zh-CN', '赞成', '反对']]) test(`${lang}: 토론 규칙이 그 언어로 나가고 그 언어로 적은 표로 합의한다`, { timeout: 20000 }, async () => {
+  const s = setup({ Claude: [{ proposal: 'Tax is 10%', say: 'x' }, { vote: yes, say: 'x' }], Codex: [{ vote: no, say: 'x' }, { vote: yes, say: 'x' }] }, lang);
+  assert.equal((await s.duggle('How much tax?', '--role', 'claude=Critic')).code, 0);
+  const h = s.history();
+  assert.deepEqual(ai(h).map(e => e.vote), ['제안 등록', '반대', '찬성', '찬성']);
+  assert.equal(h.at(-1).status, 'consensus');
+  for (const c of s.calls()) assert.doesNotMatch(c.p.replace(/\[(사용자|알림|의장)\]/g, ''), /[가-힣]/, c.who);
 });

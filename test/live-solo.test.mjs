@@ -366,6 +366,17 @@ test('1:1 작업: 작업 폴더가 없어지면 다시 만들어 이어 가고, 
   start(); await talk('셋', 3); rmSync(wt.path, { recursive: true }); rmSync(src, { recursive: true });
   postToInbox(dir, '넷'); await until(() => loadHistory(dir).at(-1).kind === 'end' && !lockHolder(dir), '실패'); assert.match(loadHistory(dir).at(-1).text, /작업 폴더가 없습니다/); assert.deepEqual([evs('retry').length, evs('session-reset').length, loadState(dir).members[0].sessionId], [0, 0, 'S1']);
 });
+// 0.7: 2026-12-23 전에 옮겨 온 채널은 하던 폴더에서 바로 일하고 있었다
+test('1:1 작업: 예전에 옮겨 온 채널은 다음 말에 자기 작업 폴더로 옮겨 이어 간다. 채널끼리 넘긴 것과 저장소가 아닌 것은 그대로 둔다', async () => {
+  const { saveState } = await import('../lib/room.mjs'), { execFileSync } = await import('node:child_process'), src = join(tmp, 'moved-old'); mkdirSync(src);
+  const git = (...a) => execFileSync('git', ['-C', src, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim(); git('init', '-q', '-b', 'main'); writeFileSync(join(src, 'a.txt'), 'a'); git('add', '-A'); git('commit', '-qm', 'i'); writeFileSync(join(src, '하던것.txt'), 'x');
+  const go = async (from, cwd, texts) => { const r = room(), st = loadState(r.dir); st.members[0].sessionId = 'S-old'; saveState(r.dir, { ...st, cwd, from }); let n = 0; for (const t of texts) { postToInbox(r.dir, t); if (!n) r.start(); await until(() => r.ais().length === n + 1 && r.idleNow(), t); n++; } return { ...r, st: loadState(r.dir), moved: loadHistory(r.dir).filter(e => e.event === 'adopted') }; };
+  const a = await go({ chat: 'claude:x', file: '/x/S-old.jsonl' }, src, ['하나', '둘']);
+  assert.equal(a.moved.length, 1); assert.equal(a.st.worktree.from, src); assert.equal(a.st.cwd, a.st.worktree.path); assert.ok(existsSync(join(a.st.cwd, '하던것.txt'))); assert.ok(existsSync(join(src, '하던것.txt')), '하던 폴더는 그대로');
+  const start = a.mine().filter(c => c.start).at(-1).start; assert.ok(start.includes('S-old') && start.includes('--fork-session')); assert.equal(a.mine().filter(c => c.start).length, 1, '둘째 말에는 다시 옮기지 않는다'); assert.match(a.mine().find(c => c.say).say, /앞에서 일하던 폴더/);
+  const b = await go({ chat: 'other-room', fresh: true, file: '/x/history.jsonl', start: 0 }, src, ['하나']); assert.deepEqual([b.moved.length, b.st.cwd, b.st.worktree ?? null], [0, src, null]);
+  const plain = join(tmp, 'moved-plain'); mkdirSync(plain); const c = await go({ chat: 'claude:y' }, plain, ['하나']); assert.deepEqual([c.moved.length, c.st.cwd, c.st.from.stay], [0, plain, true]);
+});
 test('1:1 작업: AI가 꺼져 있을 때의 /clear도 비우고, 다음 말은 앞 세션을 잇지 않는다', async () => {
   const { dir, start, ais, mine } = room({ idle: 0 }), run = () => new Promise(r => start().on('close', r));
   postToInbox(dir, '비밀은 파랑'); await run(); postToInbox(dir, '/clear'); await run(); assert.equal(mine().filter(c => c.start).length, 1);
