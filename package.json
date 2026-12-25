@@ -53,6 +53,7 @@
     "lib/context.mjs",
     "lib/rot.mjs",
     "lib/commander.mjs",
+    "lib/commit-ask.mjs",
     "lib/commands.mjs",
     "lib/dashboard.mjs",
     "lib/desktop.mjs",

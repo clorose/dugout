@@ -37,15 +37,18 @@ test('코치는 읽기만이어도 자기 프로젝트의 채팅에 시킬 수 �
   postRelay(id, { op: 'tell', to: 'model', text: 'git push 해' }); await run(); assert.equal(said.length, 1); assert.match(back[1], /시키지 않은 일/); // 시키지 않은 푸시는 코치도 못 시킨다
 });
 
-test('붙여 주는 상황: 화면의 번호 순서대로 적고, 그 프로젝트의 채팅만 들어간다', async () => {
+test('붙여 주는 상황: 화면의 번호 순서대로 제목과 일하는 중인지만 적고, 그 프로젝트의 채팅만 들어간다', async () => {
   chat('field', '밭'); chat('other', '남의 일', (mkdirSync(join(tmp, 'web'), { recursive: true }), join(tmp, 'web'))); for (const i of ['model', 'field', 'other']) R.touchRoom(join(root, i));
   const dir = join(root, C.openCoach('farm', farm)), at = s => s.match(/^\d+\. [^ ]+/gm);
-  C.noteShown(dir, ['field', 'model']); const a = await C.coachNow(dir); assert.deepEqual(at(a), ['1. 밭', '2. 모델']); assert.match(a, /ID: field/); assert.match(a, /모델 답/); assert.doesNotMatch(a, /남의 일/);
+  C.noteShown(dir, ['field', 'model']); const a = await C.coachNow(dir); assert.deepEqual(at(a), ['1. 밭', '2. 모델']); assert.match(a, /ID: field/); assert.doesNotMatch(a, /남의 일/);
+  assert.doesNotMatch(a, /답|커밋|워크트리|서버/); // 시킨 일과 상관없는 것은 싣지 않는다
   C.noteShown(dir, ['model', 'field']); assert.deepEqual(at(await C.coachNow(dir)), ['1. 모델', '2. 밭']);
-  assert.ok(existsSync(join(dir, 'shown.json')));
+  assert.ok(existsSync(join(dir, 'shown.json'))); assert.match(C.nowText({ talks: [] }), /채팅이 없습니다/);
 });
 
-test('상황 글: 긴 답은 끝부분만 싣는다', () => {
-  const t = C.nowText({ talks: [{ id: 'a', title: '가', ai: 'Claude', state: 'idle', at: 1, text: '앞'.repeat(5000) + '끝말' }] }); assert.ok(t.length < 1500); assert.match(t, /끝말/);
-  assert.match(C.nowText({ talks: [] }), /채팅이 없습니다/);
+test('꺼내 보기: 적은 것만 가져오고, 한 채팅만 보면 길게, 여러 채팅이면 끝부분만 싣는다. 다른 프로젝트의 채팅은 없다', async () => {
+  const dir = join(root, C.openCoach('farm', farm)), f = join(root, 'field'); R.appendHistory(f, R.loadHistory(f), { kind: 'ai', id: 'claude', label: 'Claude', text: '앞'.repeat(3000) + '끝말' }); R.touchRoom(f);
+  const all = await C.coachLook(dir, [{ what: 'replies', id: '' }]), one = await C.coachLook(dir, [{ what: 'replies', id: 'field' }]);
+  assert.match(all, /모델 답/); assert.match(all, /끝말/); assert.ok(all.length < 2500); assert.doesNotMatch(all, /남의 일|서버|git/); assert.ok(one.length > 3000); assert.doesNotMatch(one, /모델 답/);
+  assert.match(await C.coachLook(dir, [{ what: 'left', id: '' }]), /git 저장소가 아니/); assert.match(await C.coachLook(dir, [{ what: '__proto__', id: '' }]), /꺼내 볼 수 없습니다/);
 });

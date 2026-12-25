@@ -35,7 +35,7 @@ import { loadManager, saveManager, managerState, managerSettings, tickManager } 
 import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
-import { canCoach, coaches, noteShown, openCoach } from '../lib/coach.mjs';
+import { canCoach, coachLeft, coaches, noteShown, openCoach } from '../lib/coach.mjs';
 import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, stopHeld, deliver } from '../lib/queue.mjs';
 import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
 import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom } from '../lib/watch.mjs';
@@ -107,8 +107,8 @@ let watching = false;
 const tellTalk = async (id, t) => tellRoom(id, t) || say(id, t, { hold: true, keep: true });
 // AI가 이름으로 고를 수 있는 대화 (lib/relay.mjs). 다른 기기의 세션은 뺀다
 const talksNow = async () => [
-  ...indexedRooms().filter(r => r.archived !== 'tag').map(r => ({ id: r.id, title: r.title, project: r.projectName, cwd: loadState(dirOf(r.id))?.cwd, ai: r.members.map(m => m.label).join(', '), working: r.status === 'working', canTell: r.mode === 'solo' && !r.closed })),
-  ...(await collectSessions({ peers: false })).filter(s => s.source !== 'remote').map(s => ({ id: s.id, title: s.title, project: s.projectName, cwd: s.project, ai: s.agent, working: s.status === 'working', canTell: s.canReply !== false })),
+  ...indexedRooms().filter(r => r.archived !== 'tag').map(r => ({ id: r.id, title: r.title, project: r.projectName, cwd: loadState(dirOf(r.id))?.cwd, ai: r.members.map(m => m.label).join(', '), at: r.mtime, working: r.status === 'working', canTell: r.mode === 'solo' && !r.closed })),
+  ...(await collectSessions({ peers: false })).filter(s => s.source !== 'remote').map(s => ({ id: s.id, title: s.title, project: s.projectName, cwd: s.project, ai: s.agent, at: s.reply?.ts ?? s.since, working: s.status === 'working', canTell: s.canReply !== false })),
 ];
 setInterval(async () => { if (watching) return; watching = true; try {
   if (hasRelays()) await runRelays({ talks: talksNow, back: tellTalk, say: tellTalk });
@@ -555,7 +555,7 @@ async function roomRoute(req, res, url) {
     res.writeHead(200, shownHeaders(name)); return res.end(html ? framed(readFileSync(f, 'utf8'), readFileSync(join(here, 'app.css'), 'utf8')) : readFileSync(f));
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|commands|watch|before)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|commands|watch|before|left)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
@@ -596,6 +596,8 @@ async function roomRoute(req, res, url) {
       return json(res, 200, { ok: true });
     }
 
+    // 코치 화면의 남은 작업 (lib/coach.mjs). git을 여러 번 불러서 화면이 가끔만 묻는다
+    if (req.method === 'GET' && action === 'left') return loadState(dir)?.coach ? json(res, 200, await coachLeft(dir)) : json(res, 400, { error: tt('err.badRequest') });
     if (req.method === 'GET' && action === 'context') { const st = loadState(dir), m = st?.mode === 'solo' ? st.members?.[0] : null; return json(res, 200, await contextOf(m && fileOf(cliOf(m), m.sessionId, st.cwd), url)); }
     // 입력칸에 /를 치면 뜨는 목록. 토론에는 없다
     if (req.method === 'GET' && action === 'commands') { const st = loadState(dir), m = st?.mode === 'solo' ? st.members?.[0] : null; return json(res, 200, m && adapters[cliOf(m)] ? await commandsOf(adapters[cliOf(m)], st.cwd) : []); }

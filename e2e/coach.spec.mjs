@@ -46,13 +46,36 @@ test('맡겨 둔 일: 앞의 채팅이 끝나면 코치가 깨어나 다음 채�
     await expect(page.locator('.dr[data-id="r-model"]')).toContainText('일하는 중', { timeout: 10000 });
     await page.locator('#input').fill('모델 끝나면 수확 이어서 만들게 해'); await page.locator('#send').click();
     const step = page.locator('#roomW .step'); await expect(step).toContainText('작물 모델 깎기 끝나면 밭 심기와 수확에 수확 만들기를 시키기', { timeout: 15000 }); await expect(step).toContainText('기다리는 중');
-    const asked = app.aiCalls().find(c => c.prompt.includes('모델 끝나면')); expect(asked.prompt).toContain('[지금 상황]'); expect(asked.prompt).toMatch(/1\. 작물 모델 깎기 · Codex · 일하는 중[^\n]*\n {3}ID: r-model/); expect(asked.prompt).toContain('심기까지 됐습니다'); expect(asked.prompt).toContain('feat/fishing');
+    const asked = app.aiCalls().find(c => c.prompt.includes('모델 끝나면')); expect(asked.prompt).toContain('[지금 상황]'); expect(asked.prompt).toContain('[[commit: all]]'); expect(asked.prompt).not.toContain('지침이 바뀌었습니다'); expect(asked.prompt).toMatch(/1\. 작물 모델 깎기 · Codex · 일하는 중 \| ID: r-model/); expect(asked.prompt).not.toContain('심기까지 됐습니다'); expect(asked.prompt).not.toContain('feat/fishing');
     await expect(page.locator('.crow')).toContainText('답을 기다리는 채팅 1개');
     const n = app.aiCalls().length; await page.waitForTimeout(4000); expect(app.aiCalls()).toHaveLength(n); await expect(step).toHaveCount(1); await shot(page, 'waiting'); // 기다리는 동안 AI를 부르지 않는다
     rmSync(join(app.base, 'fake', 'hold'));
     await expect(page.locator('#log')).toContainText('에 시켰습니다', { timeout: 20000 }); await expect(page.locator('.cnote summary')).toContainText('작물 모델 깎기'); await expect(page.locator('#log .m.me')).toHaveCount(1); expect(app.aiCalls().some(c => c.prompt.includes('일을 마쳤습니다: 작물 모델 깎기') && c.prompt.includes('호박까지 만들었습니다.'))).toBe(true); await expect(step).toHaveCount(0);
     await expect.poll(() => app.aiCalls().filter(c => c.prompt.includes('수확을 만들어 주세요')).length, { timeout: 15000 }).toBeGreaterThan(0); await shot(page, 'done');
     await page.locator('#log .tlk', { hasText: '밭 심기와 수확' }).click(); await expect(page.locator('#title')).toContainText('밭 심기와 수확'); await expect(page.locator('#log')).toContainText('수확을 만들었습니다.', { timeout: 15000 });
+  } finally { await app.stop(); }
+});
+
+test('커밋 시키기: 남은 작업이 있는 채팅만 위에 나오고, 거기에만 시키고, 됐는지 duggle이 확인해 적는다', async ({ page }) => {
+  test.setTimeout(60000);
+  const app = await launch({ projects: ['moon-farm'], gitProjects: ['moon-farm'], seed(a) {
+    const cwd = a.proj('moon-farm'); a.git(cwd, 'commit', '-q', '--allow-empty', '-m', 'x');
+    for (const [id, title, dirty] of [['r-model', '작물 모델 깎기', 1], ['r-field', '밭 심기와 수확', 0]]) { const path = join(a.home, 'wt', id); a.git(cwd, 'worktree', 'add', '-q', '-b', id, path); if (dirty) writeFileSync(join(path, 'pumpkin.txt'), 'x'); a.seedRoom(id, { title, cwd: path, seen: Date.now(), state: { timeout: 60 }, history: talk('했습니다.', '해 줘') }); }
+  } }); try {
+    app.fakeState('rules.json', [
+      { match: '어디까지', reply: '[[look: replies]]' }, { match: '꺼내 본 정보입니다', reply: '둘 다 답을 마쳤습니다.' },
+      { match: '커밋시켜', reply: '남은 작업이 있는 채팅에 시킵니다.\n[[commit: all]]' }, { match: '지금까지 한 일을 커밋하고', reply: '덜 끝나서 그대로 두었습니다.' }, { match: '이제 해', reply: '합쳤습니다.' }]);
+    await page.setViewportSize({ width: 1440, height: 900 }); await go(page, app); const w = page.locator('#roomW'), rows = w.locator('.step');
+    await expect(w).toContainText('남은 작업'); await expect(rows).toHaveCount(1); await expect(rows).toContainText('작물 모델 깎기'); await expect(rows).toContainText('커밋 안 한 파일 1개'); expect(app.aiCalls()).toHaveLength(0); await shot(page, 'left');
+    const say = async t => { await page.locator('#input').fill(t); await page.locator('#send').click(); };
+    await say('어디까지 됐어?'); await expect(page.locator('#log')).toContainText('둘 다 답을 마쳤습니다', { timeout: 15000 }); await expect(page.locator('#log')).not.toContainText('look'); await expect(page.locator('#log')).not.toContainText('꺼내 본 정보');
+    await say('커밋 안 한 애들 커밋시켜'); await expect(page.locator('#log')).toContainText('커밋과 머지를 시켰습니다: "작물 모델 깎기"', { timeout: 15000 });
+    await expect(page.locator('#log .chk.no')).toContainText('작물 모델 깎기: 아직 남았습니다', { timeout: 20000 }); await expect(w).toContainText('커밋하고 머지하기'); await shot(page, 'still');
+    const wt = join(app.home, 'wt', 'r-model'), n = app.aiCalls().filter(c => c.prompt.includes('당신은 "moon-farm" 프로젝트의 코치')).length; app.git(wt, 'add', '-A'); app.git(wt, 'commit', '-q', '-m', 'feat: 호박'); app.git(app.proj('moon-farm'), 'merge', '-q', 'r-model');
+    await page.evaluate(() => api('/api/rooms/r-model/message', { json: { text: '이제 해' } }));
+    await expect(page.locator('#log .chk:not(.no)')).toContainText('main에 머지됐습니다', { timeout: 20000 }); await expect(w).toContainText('모두 main에 머지됨', { timeout: 8000 }); await expect(rows).toHaveCount(0); expect(app.aiCalls().filter(c => c.prompt.includes('당신은 "moon-farm" 프로젝트의 코치')).length).toBe(n); await shot(page, 'done');
+    expect(app.aiCalls().some(c => c.prompt.includes('지금까지 한 일을 커밋하고') && c.cwd?.includes('r-field'))).toBe(false);
+    await page.locator('#log .chk:not(.no)').click(); await expect(page.locator('#title')).toContainText('작물 모델 깎기');
   } finally { await app.stop(); }
 });
 

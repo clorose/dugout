@@ -185,6 +185,8 @@ function renderRoom(view, first = 0) {
       html.push(packHtml(e));
     } else if (e.event === 'cleared') {
       html.push(clearedHtml(e, PAST.has(current)));
+    } else if (e.event === 'checked' && e.talk) { // 시킨 커밋·머지가 됐는지 duggle이 확인한 것 (lib/commit-ask.mjs). 누르면 그 채팅이 열린다
+      html.push(`<div class="sys"><span><button type="button" class="tlk chk${e.ok ? '' : ' no'}" data-talk="${esc(e.talk)}">${esc(e.text)}</button></span></div>`);
     } else if (e.event === 'hook') {
       html.push(hookHtml(e.why, `h${e.ts}`, openPatch.has(`h${e.ts}`)));
     } else {

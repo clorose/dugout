@@ -81,8 +81,26 @@ $('#log').addEventListener('click', e => {
   const s = e.target.closest('[data-try]'); if (s) { input.value = s.dataset.try; input.dispatchEvent(new Event('input')); input.focus(); }
 });
 $('#roomW').addEventListener('click', e => { const t = e.target.closest('[data-talk]'); if (t) goTalk(t.dataset.talk); });
-// 맡겨 둔 일: 어느 채팅이 끝나면 무엇을 하는지. ×는 그만 기다리기 (search.js의 data-wx)
+// 입력칸 위에 있는 것: 남은 작업(아직 안 합친 것이 있는 채팅. 서버가 git으로 본다)과 맡겨 둔 일(어느 채팅이 끝나면 무엇을 하는지). ×는 그만 기다리기 (search.js의 data-wx)
+const LEFT = new Map(), LEFT_ROWS = 4; let leftAll = false; // LEFT = 코치 방 → { at, d }
+async function loadLeft(id, every = 15000) {
+  const had = LEFT.get(id); if (had && Date.now() - had.at < every) return; LEFT.set(id, { at: Date.now(), d: had?.d ?? null });
+  const d = await api(`/api/rooms/${encodeURIComponent(id)}/left`).then(r => r.ok ? r.json() : null).catch(() => null); if (!d) return;
+  LEFT.set(id, { at: Date.now(), d }); if (current === id && curState?.coach) drawPlan($('#roomW'), lastView?.watches ?? []);
+}
+setInterval(() => { if (curState?.coach && current && document.visibilityState === 'visible') loadLeft(current); }, 5000);
+function leftHtml(d) {
+  if (!d?.into) return '';
+  const push = d.ahead ? tr('coach.notPushed', { n: d.ahead }) : '';
+  if (!d.left.length) return `<p class="cdone${push ? ' some' : ''}">${esc([tr('coach.allIn', { into: d.into }), push].filter(Boolean).join(' · '))}</p>`;
+  const cut = leftAll ? d.left : d.left.slice(0, LEFT_ROWS), more = d.left.length - cut.length;
+  return `<h2>${esc(tr('coach.leftTitle'))}</h2>${cut.map(x => `<div class="step"><span>${rowNo(x.id)}<button type="button" class="tlk" data-talk="${esc(x.id)}">${esc(x.title)}</button></span><em>${esc([x.files && tr('wt.files', { n: x.files }), x.commits && tr('wt.commits', { n: x.commits, base: d.into })].filter(Boolean).join(' · '))}</em></div>`).join('')}${more ? `<button type="button" class="cmore" data-leftall>${esc(tr('coach.leftMore', { n: more }))}</button>` : ''}${push ? `<p class="cdone some">${esc(push)}</p>` : ''}`;
+}
+$('#roomW').addEventListener('click', e => { if (e.target.closest('[data-leftall]')) { leftAll = true; drawPlan($('#roomW'), lastView?.watches ?? []); } });
 function drawPlan(box, list) {
-  const html = list.length ? `<h2>${esc(tr('coach.plan'))}</h2>${list.map(w => `<div class="step" data-w="${esc(w.id)}"><span>${esc(tr('coach.when', { title: '\u0001' })).replace('\u0001', () => `<button type="button" class="tlk" data-talk="${esc(w.subject)}">${esc(itemOf(w.subject)?.title ?? w.title ?? w.subject)}</button>`)} ${esc(w.task ?? '')}</span><em>${esc(tr('coach.waiting'))}</em><button type="button" class="x" data-wx aria-label="${esc(tr('watch.cancel'))}" title="${esc(tr('watch.cancel'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`).join('')}` : '';
+  const last = `${current} ${lastView?.history?.at(-1)?.ts}`; if (box.last !== last) { box.last = last; loadLeft(current, 0); }
+  const talkBtn = w => `<button type="button" class="tlk" data-talk="${esc(w.subject)}">${esc(itemOf(w.subject)?.title ?? w.title ?? w.subject)}</button>`;
+  // check = 커밋·머지를 시켜 두고 duggle이 확인하는 것 (lib/commit-ask.mjs)
+  const html = leftHtml(LEFT.get(current)?.d) + (list.length ? `<h2>${esc(tr('coach.plan'))}</h2>${list.map(w => `<div class="step" data-w="${esc(w.id)}"><span>${w.check ? talkBtn(w) : esc(tr('coach.when', { title: '\u0001' })).replace('\u0001', () => talkBtn(w))} ${esc(w.task ?? '')}</span><em>${esc(tr(w.check ? 'coach.doing' : 'coach.waiting'))}</em><button type="button" class="x" data-wx aria-label="${esc(tr('watch.cancel'))}" title="${esc(tr('watch.cancel'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`).join('')}` : '');
   box.classList.add('cplan'); if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }

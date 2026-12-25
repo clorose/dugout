@@ -46,7 +46,7 @@ import { openTree, hasWork } from './lib/merge.mjs';
 import { takeMarks } from './lib/marks.mjs';
 import { loadTitles, setTitle } from './lib/titles.mjs';
 import { postRelay, tooMany } from './lib/relay.mjs';
-import { coachNow } from './lib/coach.mjs';
+import { coachLook, coachNow } from './lib/coach.mjs';
 import { keepVisuals, readyVisuals } from './lib/visuals.mjs';
 import { withEffort } from './lib/effort.mjs';
 import { ensureRunner } from './lib/runner.mjs';
@@ -130,9 +130,10 @@ ${lang === 'compact' ? (state.chair ? COMPACT_RULES.split('\n- 단,')[0] : COMPA
   : lang === 'en' ? (state.chair ? '- 토론 본문은 영어로 쓰세요. 결론은 의장이 사용자 언어로 씁니다.' : '- 토론 본문은 영어로 쓰세요. 단, JSON의 proposal 문안은 사용자 메시지가 쓰인 언어로 쓰세요. 사용자에게 결론으로 보이는 글입니다.')
   : '- 사용자 메시지가 쓰인 언어로 답하세요.'}`;
 }
+const COACH_RULES = 2; // 코치 지침(locales/prompts/*/coach.md)이 크게 바뀌면 올린다. 그 전에 시작한 코치에게 다음 말에 새 지침을 한 번 알린다
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
-  if (state.coach) { delete me.coachSaw; return prompt('coach', { project: state.coach, cwd: state.cwd }); }
+  if (state.coach) { delete me.coachSaw; me.coachRules = COACH_RULES; return prompt('coach', { project: state.coach, cwd: state.cwd }); }
   const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true; delete me.mergeTold; delete me.titleTold; delete me.relayTold;
   return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() }) + tellTitle(me) + tellMerge(me) + tellRelay(me);
 }
@@ -147,7 +148,7 @@ const titleNow = () => loadTitles()[roomId()]?.title || state.title || history.f
 const tellTitle = me => { const title = titleNow(), first = !!state.autoTitle && !loadTitles()[roomId()]?.title; if (state.coach || !title || (me.titleTold === title && !first)) return ''; me.titleTold = title; return `\n\n${prompt('title', { title, first, asked: !first })}`; };
 // 답 끝에 적은 줄(lib/marks.mjs)을 뗀다 → { said: 기록에 넣을 것, title: 새 제목, relays: 다른 대화에 할 것 }. 합칠 것이 없으면 합치자고 묻지 않는다
 function saidBy(raw) {
-  const { text, merge, title, relays } = takeMarks(raw), wt = merge && openTree(state);
+  const { text, merge, title, relays } = takeMarks(raw, { coach: !!state.coach }), wt = merge && openTree(state);
   return { title, relays, said: { text: text || (relays ? tt('relay.only') : merge ? tt('merge.ready') : title ? tt('sys.titled', { title }) : text), ...(wt && hasWork(wt) && { merge: { title: merge } }) } };
 }
 function relay(list = []) {
@@ -161,8 +162,9 @@ function retitle(me, title) {
 }
 // 코치에게는 말마다 그 프로젝트의 지금 상황을 붙인다 (lib/coach.mjs). 지난번과 같고 그사이 대화를 압축하지 않았으면 다시 넣지 않는다
 async function tellNow(me) {
-  const now = await coachNow(dir).catch(() => ''), saw = `${history.filter(e => e.event === 'compacted').length} ${now}`; if (!now || me.coachSaw === saw) return '';
-  me.coachSaw = saw; return `\n\n${now}`;
+  const rules = me.coachRules === COACH_RULES ? '' : `\n\n[알림] 지침이 바뀌었습니다. 앞의 지침 대신 아래를 따르세요.\n${soloBriefing(me)}`;
+  const now = await coachNow(dir).catch(() => ''), saw = `${history.filter(e => e.event === 'compacted').length} ${now}`; if (!now || me.coachSaw === saw) return rules;
+  me.coachSaw = saw; return `${rules}\n\n${now}`;
 }
 const visualGuide = () => prompt('visuals', { dir: readyVisuals(dir) });
 // 이 기능이 생기기 전에 시작했거나 읽기만으로 시작한 대화에는 한 번 따로 알린다
@@ -713,12 +715,20 @@ function control(onLeave, only) {
   // 반영했으면 바로 저장한다 (기록에는 들어왔다고 나오는데 참가자 목록에는 없는 틈이 생기지 않게)
   if (history.length !== before) save();
 }
+// 코치가 더 볼 것이 있다고 적었으면(lib/coach.mjs의 coachLook) 모아서 바로 이어 묻는다. 사용자에게는 마지막 답만 보인다
+async function lookUp(me, res) {
+  for (let i = 0; i < 3; i++) {
+    const { looks } = takeMarks(res.text, { coach: true }); if (!looks) return;
+    const next = await speak(me, [], await coachLook(dir, looks)); me.sessionId = next.sessionId;
+    Object.assign(res, next, { usage: addUsage(res.usage, next.usage) });
+  }
+}
 // 1:1 작업: 쌓인 사용자 메시지에 한 번 답한다. 그사이 온 메시지는 다음 차례에 받는다
 async function soloTurn() {
   const me = members[0];
   state.turn++; const t0 = Date.now(), cmd = slashOf(me);
   const { res, done } = /^\/compact(\s|$)/.test(cmd ?? '') ? await packTurn(() => speak(me, []), { asked: true }) : { res: await speak(me, []) };
-  me.sessionId = res.sessionId;
+  me.sessionId = res.sessionId; if (state.coach) await lookUp(me, res);
   const { said, title, relays } = saidBy(res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')));
   if (done) takeSteps(); else add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: tookFrom(t0), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
   if (!done) { retitle(me, title); relay(relays); }
