@@ -12,7 +12,7 @@ shell = shell.replace(/^\{ const q = new URLSearchParams.*$/m, ''); // 밝게·�
 // 답 안에서는 틀의 높이가 내용에 맞춰지므로 정해 준다. 크게 보면 창에 맞는다
 const FIT = '<style>html { overflow:hidden; } body { height:max(100dvh, 620px); }</style>';
 const head = `<style>${text('../../../ui/app.css')}</style>${FIT}`, frame = `<script>${data}</script>\n<script>${shell}</script>`;
-for (const d of ['b', 'c', 'd', 'e']) {
+for (const d of ['b2', 'c2', 'd2', 'e']) {
   let s = text(`${d}/index.html`); s = sub(s, '</head>', `${head}</head>`); s = sub(s, '<script src="../shell.js"></script>', '\u0000'); s = s.split('\u0000').join(frame);
   writeFileSync(join(out, `briefing-${d}.html`), s);
 }

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>브리핑 · 이어 적는 공책</title>
+</head>
+<body>
+<script src="../shell.js"></script>
+<style>
+  /* 배치만 정한다. 색·단추·표시·글자는 ui/app.css의 것이다. --mg = 왼쪽 여백(누구), 나머지 = 적는 곳 */
+  #stage { --mg:236px; --gap:20px; --pre:52px; position:relative; }
+  #pg { flex:1; min-height:0; overflow-y:auto; overflow-anchor:none; }
+  .in { max-width:1240px; padding:0 24px; }
+  #tools { position:sticky; top:0; z-index:3; background:var(--bg); }
+  #tools .in, .c, .hd2, #ft .r { display:grid; grid-template-columns:var(--mg) minmax(0,1fr); column-gap:calc(var(--gap) * 2); }
+  #tools .in { padding-block:12px 10px; align-items:center; }
+  #page { position:relative; display:flex; flex-direction:column; min-height:calc(100% - 56px); } #book { flex:1; width:100%; }
+  #page .in { position:relative; padding-bottom:40px; }
+  #page .in::before { content:''; position:absolute; top:0; bottom:0; left:calc(24px + var(--mg) + var(--gap)); border-left:1px solid var(--line-2); }
+
+  .pj[data-pj] { padding:10px 0 18px; content-visibility:auto; contain-intrinsic-size:auto 260px; }
+  .pj .hqh { padding:0; gap:8px; min-height:32px; min-width:0; } .pj .hqh b { min-width:0; font:700 15px/1.3 var(--sans); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hqh .no { display:inline-grid; place-items:center; min-width:34px; }
+  .hd2 { align-items:center; } .hd2 .sv .ki { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+  .hd2 .rt { display:flex; align-items:center; gap:12px; min-height:32px; } .hd2 .rt .fold { margin-left:auto; }
+
+  .c { padding:7px 0; }
+  .c .mg { display:flex; align-items:center; gap:8px; min-width:0; height:26px; }
+  .c .mg .kn, .plan-n { display:inline-grid; place-items:center; flex:none; margin:0; }
+  .c .fc, .hqh .fc { position:relative; left:auto; top:auto; flex:none; width:20px; height:20px; } .c .mg .fc .av { width:20px; height:20px; min-width:20px; border-radius:5px; }
+  .c .ttl { min-width:0; padding:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:600; text-align:left; } .c .ttl:hover { color:var(--accent); }
+  .c.st-idle .ttl { font-weight:500; color:var(--tx-2); }
+  .pn { display:none; }
+  .c .tx { min-width:0; }
+  .pr { display:flex; align-items:flex-start; gap:12px; min-height:26px; }
+  .pr .say { flex:1; min-width:0; padding:2px 0; text-align:left; color:var(--tx-2); font-size:14px; line-height:22px; overflow-wrap:anywhere; cursor:pointer; }
+  .c.st-idle .say { color:var(--muted); } .c.st-new .say, .pr .now { color:var(--text); }
+  .pr .was { color:var(--muted); margin-right:10px; } .pr .spin { display:inline-block; margin-right:7px; vertical-align:-1px; }
+  .pr .meta { flex:none; display:flex; align-items:center; gap:8px; height:26px; font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .ask { display:flex; align-items:center; gap:12px; min-height:30px; }
+  .ask .q { flex:1; min-width:0; padding:3px 0; text-align:left; font-size:15px; font-weight:700; line-height:24px; overflow-wrap:anywhere; } .ask .q:hover, .say:hover { color:var(--accent); }
+  .ask .q .text { display:inline; margin-left:8px; font-weight:400; } .ask .q small { margin-left:8px; font-size:12.5px; font-weight:400; color:var(--muted); }
+  .ask .do { flex:none; display:flex; gap:6px; }
+  .chev { display:inline-flex; align-items:center; gap:5px; margin-left:8px; font-size:12.5px; font-weight:400; color:var(--muted); white-space:nowrap; }
+  .chev svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .14s; } [aria-expanded="true"] .chev svg { transform:rotate(90deg); }
+  .chev kbd { display:none; } @media (pointer:fine) { .c:focus-within .chev kbd { display:inline-flex; } }
+  .full { padding:8px 0 14px; } .full .m { padding:0; } .full .m:hover { background:none; } .full .text { max-width:760px; line-height:1.6; } .full .btn { margin:10px 0 0 44px; }
+  .smy { font-size:14px; line-height:22px; padding:2px 0; } .smy b { margin-right:8px; font-size:12.5px; font-weight:600; color:var(--accent); }
+
+  /* 적는 줄 */
+  .ln { position:relative; display:grid; grid-template-columns:var(--pre) minmax(0,1fr) auto; align-items:start; min-height:36px; border-bottom:1px solid var(--line-3); cursor:text; }
+  .ln:hover { background:var(--hover); }
+  .ln:focus-within { background:var(--sel); border-color:var(--accent); box-shadow:0 1px 0 var(--accent); }
+  .ln > .pre { padding:8px 0 6px 2px; font-size:12.5px; line-height:22px; color:var(--muted); white-space:nowrap; } .ln:focus-within > .pre { color:var(--accent); font-weight:600; }
+  .gw { display:grid; min-width:0; } .gw::after, .gw textarea { grid-area:1/1; min-width:0; width:100%; margin:0; padding:7px 0 6px; border:0; font:inherit; letter-spacing:inherit; line-height:22px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .gw::after { content:attr(data-v) ' '; visibility:hidden; padding-right:8px !important; } .gw textarea { height:100%; resize:none; overflow:hidden; background:none; outline:0; } .gw textarea::placeholder { color:var(--muted); opacity:1; }
+  .ln .end { display:flex; align-items:center; gap:4px; height:35px; padding:0 4px 0 10px; }
+  .ln .go, .ln.has .tipb { display:none; } .ln.has .go { display:inline-flex; }
+  .ln:not(:focus-within) .tipb kbd { display:none; } @media (pointer:coarse) { .tipb kbd { display:none; } }
+  .ln .icon-btn { width:26px; height:26px; } .ln .icon-btn svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .ln .icon-btn:disabled { opacity:.3; }
+  .ln .cell { display:flex; align-items:flex-start; gap:8px; min-width:0; } .ln .cell .gw { flex:1; } .ln .cell .tochip { flex:none; margin-top:4px; max-width:45%; }
+  .ln select { height:26px; max-width:150px; padding:0 6px; border:1px solid var(--line-2); border-radius:6px; background:var(--bg); color:var(--tx-2); font-size:12.5px; }
+  .why { padding:5px 0 0 var(--pre); font-size:12.5px; line-height:18px; color:var(--muted); } .why b { font-weight:600; color:var(--tx-2); margin-right:6px; }
+  #who b { white-space:nowrap; } #who { width:max-content; position:absolute; right:calc(100% + var(--gap) + 1px); top:4px; max-width:calc(var(--mg) + 6px); border-radius:8px 0 0 8px; cursor:default; } #who small { color:var(--tx-2); }
+  .fold { padding:2px 0; font-size:12.5px; color:var(--muted); line-height:22px; } .fold:hover { color:var(--text); }
+
+  /* 정할 것만 볼 때: 물음과 답 줄만 남긴다 */
+  .only .hd2, .only .pr, .only .c:not(:focus-within) .why { display:none; } .only .pj[data-pj] { padding:0; contain-intrinsic-size:auto 90px; } .only .c { padding:2px 0 7px; } .only .ask { min-height:26px; } .only .ask .q { padding:1px 0; } .only .ln { min-height:32px; } .only .gw::after, .only .gw textarea, .only .ln > .pre { padding-block:5px 4px; } .only .ln .end { height:31px; } .only #who { top:2px; }
+  .only .c .mg { flex-wrap:wrap; height:auto; align-content:flex-start; padding-top:1px; row-gap:0; } .only .c .ttl { flex:1; } .only .pn { display:block; flex:0 0 100%; padding-left:42px; font-size:12.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .only .c:focus-within .pn { visibility:hidden; }
+  .only .ask .pill-st, .only .ask .tm { display:inline-flex; } .only .ask .do { min-width:88px; justify-content:flex-end; } .only .ask:not(:has(.do)) .tm { margin-right:100px; } .ask .tm, .ask > .pill-st { display:none; } .ask .tm { font-size:12.5px; color:var(--muted); min-width:62px; justify-content:flex-end; }
+
+  .quiet { padding:14px 0 6px; } .quiet .mg { height:30px; font-size:12.5px; color:var(--muted); } .quiet .hqq { padding:0; } .hqq .ki { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; } .hqq [aria-expanded="true"] { background:var(--accent-bg); color:var(--accent); }
+  .none { padding:14px 0 14px; color:var(--muted); font-size:14px; }
+
+  /* 맨 아랫줄: 감독 */
+  #ft { flex:none; border-top:1px solid var(--line-2); padding:8px 0 14px; max-height:60%; overflow-y:auto; }
+  #ft .lab { display:flex; align-items:center; gap:8px; min-height:36px; min-width:0; font-size:14px; font-weight:600; } #ft .lab small { font-size:12.5px; font-weight:400; color:var(--muted); } #ft .lab .tochip { font-weight:400; }
+  #ft .ln { grid-template-columns:minmax(0,1fr) auto; } #ft .ln .gw::after, #ft .ln textarea { padding-left:2px; }
+  #ft .sub { grid-column:2; display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 0 4px; font-size:13px; color:var(--tx-2); } #ft .sub select { margin-left:0; }
+  #ft .r + .r { margin-top:2px; } #ft .when { align-self:center; font-size:12.5px; color:var(--muted); white-space:nowrap; padding-right:6px; }
+  #ex .btn { height:auto; min-height:28px; padding:4px 10px; white-space:normal; text-align:left; line-height:18px; }
+
+  /* 제목 줄 단추가 여는 것 */
+  #opt { flex:none; border-bottom:1px solid var(--line-2); max-height:55%; overflow-y:auto; } #opt .in { display:grid; grid-template-columns:var(--mg) minmax(0,1fr); gap:0 calc(var(--gap) * 2); padding-block:14px 16px; }
+  #opt .lab { font-size:14px; font-weight:600; } #opt p { margin:0; font-size:13px; color:var(--tx-2); line-height:1.5; } #opt .mgr-seg { max-width:380px; margin-bottom:8px; } #opt .rowx { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .pk { display:flex; align-items:center; gap:9px; min-height:30px; font-size:14px; cursor:pointer; } .pk input { flex:none; width:16px; height:16px; margin:0; accent-color:var(--accent); } .pk .n { flex:none; min-width:38px; font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums; } .pk .t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .pk .t i { font-style:normal; color:var(--muted); margin-left:8px; }
+
+  /* 채팅 하나의 대화 */
+  #cv { flex:1; min-height:0; display:flex; flex-direction:column; } #cv > .top { flex:none; display:flex; align-items:center; gap:10px; padding:10px 24px; border-bottom:1px solid var(--line); min-width:0; } #cv #log { padding:12px 4px; } #cv #log .text { max-width:760px; } #cv .bot { flex:none; padding:0 24px 16px; } #cv .bot .ask { padding-bottom:8px; }
+  .vh { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+
+  @media (max-width:1000px) and (min-width:721px) { #stage { --mg:168px; --gap:12px; } #who small { display:none; } .only .ask > .pill-st, .only .ask .tm { display:none; } .only .ask .do { min-width:0; } }
+  @media (max-width:720px) {
+    #stage { --mg:0px; --gap:0px; --pre:46px; }
+    .in { padding:0 14px; } #page .in::before { display:none; } #page .in { padding-bottom:24px; }
+    #tools { position:static; } #tools .in, .c, .hd2, #ft .r, #opt .in { grid-template-columns:minmax(0,1fr); } #tools .in { gap:8px; padding-block:10px 4px; }
+    #tools .dsearch { height:40px; } #tools .dsearch input, .gw::after, .gw textarea, .ln select { font-size:16px; } #tools .hq-seg button { height:40px; flex:1; padding:0 4px; } #tools .hq-seg { display:flex; }
+    .pj[data-pj] { padding:12px 0 16px; } .hd2 { grid-template-columns:minmax(0,1fr) auto; } .c .btn, #ft .btn, #opt .btn, #cv .btn { height:40px; padding:0 14px; } #ex .btn { height:auto; min-height:40px; }
+    .c { padding:8px 0 10px; } .c .mg { height:40px; } .c .mg .kn { height:26px; } .c .ttl { flex:1; min-height:40px; } .only .ln { min-height:44px; } .only .gw::after, .only .gw textarea, .only .ln > .pre { padding-block:11px; } .only .ln .end { height:auto; } .only .c .mg { padding:0; } .only .c .ttl { flex:0 1 auto; } .only .pn { flex:1; padding:0; width:0; text-align:right; }
+    .pr .say { padding:9px 0; } .pr .meta { height:40px; } .ask { align-items:flex-start; gap:8px; } .ask .q { padding:8px 0; } .only .ask .do { min-width:0; }  .only .ask > .pill-st { display:none; } .only .ask .tm { display:none; }
+    .ln { grid-template-columns:var(--pre) minmax(0,1fr); min-height:44px; } .ln > .pre { padding-top:11px; } .gw::after, .gw textarea { padding:11px 0; } .gw textarea { padding-right:0; }
+    .ln .end { grid-column:1/-1; height:auto; padding:0 2px 6px; justify-content:flex-end; flex-wrap:wrap; } .ln .end:not(:has(.tipb, .icon-btn, select)):not(:has(#who)) { display:none; } .ln.has .end { display:flex !important; } .ln .icon-btn { width:40px; height:40px; } .ln .icon-btn svg { width:16px; height:16px; } .ln select { height:40px; margin-right:auto; }
+    .ln:not(.qd):not(:focus-within) { grid-template-columns:var(--pre) minmax(0,1fr) auto; } .ln:not(.qd):not(:focus-within) .end { grid-column:auto; padding:2px 0 2px 8px; }
+    #ft .pl .lab:empty { display:none; }
+    .ln.qd { grid-template-columns:var(--pre) minmax(0,1fr) auto; } .ln.qd:not(:focus-within) .end { grid-column:auto; padding:2px 0; } .ln.qd:not(:focus-within) :is([data-a="up"], [data-a="down"]) { display:none; } .ln.qd:focus-within .cell { grid-column:2/4; }
+ #who { position:static; width:auto; margin-right:auto; max-width:calc(100% - 118px); border-radius:8px; } .ln .cell { flex-wrap:wrap; gap:0 8px; } .ln .cell .tochip { max-width:100%; margin-top:8px; } .ln .cell .gw { flex:1 1 100%; }
+    .c .mg:empty { display:none; } .fold { min-height:40px; } .hqq button { min-height:40px; } .quiet .mg { height:26px; } .full .btn { margin-left:0; } .full .m .gut { display:none; }
+    #ft { padding:4px 0 8px; } #ft .r:not(.pl) { grid-template-columns:auto minmax(0,1fr); column-gap:10px; } #ft .r:not(.pl) .lab small { display:none; } #ft .r:not(.pl) .sub { grid-column:1/-1; } #ft .lab { min-height:44px; } #ft .pl .lab { min-height:36px; } #ft .ln { grid-template-columns:minmax(0,1fr) auto; } #ft .ln .end { grid-column:auto; padding:2px; } #ft .sub { grid-column:1; } #ft .when { white-space:normal; }
+    .pk { min-height:40px; } #opt .mgr-seg button { height:40px; } #opt .in { gap:8px; } #cv > .top { padding:8px 14px; } #cv .bot { padding:0 14px 12px; } #cv #log { padding:12px 0; } #hqView > header .btn { height:40px; }
+  }
+  @media (prefers-reduced-motion:reduce) { .chev svg { transition:none; } }
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const H = window.HUDDLE, { esc, no, ago, isNeed, face } = D, $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform), ALT = mac ? '⌥' : 'Alt', fine = matchMedia('(pointer:fine)').matches && innerWidth > 720;
+  const PILL = { ask: ['물어봄', 'waiting'], merge: ['합칠지', 'merge'], allow: ['허락 기다림', 'waiting'], new: ['새 답', 'waiting'], working: ['일하는 중', 'working'] };
+  const CHV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>', PLUG = '<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>';
+  const ico = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, UP = ico('M12 19V5M6 11l6-6 6 6'), DOWN = ico('M12 5v14M6 13l6 6 6-6'), X = ico('M6 6l12 12M18 6L6 18');
+  let uid = 0; const seq = w => (w.id ??= `w${++uid}`, w); H.waits.forEach(seq);
+  const S = { view: 'all', q: '', secs: [], quiet: [], open: new Set, idle: new Set, shown: new Set, fresh: new Set, draft: new Map, ai: new Map, sum: new Map, plan: null, reply: '', opt: null, pick: new Set, chat: null, foot: false };
+  const count = f => H.talks.filter(f).length, KIND = { all: () => true, need: isNeed, new: t => t.state === 'new', working: t => t.state === 'working' };
+  const rank = t => isNeed(t) ? 0 : t.state === 'new' ? 1 : t.state === 'working' ? 2 : 3, stir = t => t.state !== 'idle';
+  if (count(isNeed) > 6) S.view = 'need'; // 정할 것이 한 화면을 넘을 만큼 많으면 그것만 펴고 시작한다
+
+  $('#stage').innerHTML = `<div id="opt" hidden></div><div id="pg"><div id="tools"><div class="in"><label class="dsearch">${ico('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4').replace('<svg', '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"')}<input id="q" type="search" placeholder="번호, 프로젝트, 채팅 찾기" aria-label="번호, 프로젝트, 채팅 찾기"></label><div><div class="hq-seg" id="seg" role="group" aria-label="볼 것"></div></div></div></div><div id="page"><div class="in" id="book"></div></div></div><div id="ft"><div class="in" id="foot"></div></div><div id="cv" hidden></div><div class="vh" id="live" aria-live="polite"></div>`;
+  const who = document.createElement('span'); who.id = 'who'; who.className = 'tochip';
+  const tell = t => { $('#live').textContent = t; };
+  const chipIn = t => `<b>${no(t)}</b>${face(t.ai)}<span>${esc(t.title)}</span><small>${H.aiName[t.ai]}</small>`;
+
+  /* ---------- 공책 그리기. 순서는 열 때와 고를 때만 정한다 (쓰는 동안 줄이 옮겨 가지 않게) ---------- */
+  function arrange() {
+    const q = S.q.trim().toLowerCase(), hit = t => !q || no(t).startsWith(q) || t.title.toLowerCase().includes(q) || t.p.name.toLowerCase().includes(q), all = S.view === 'all';
+    const byUse = (a, b) => rank(a) - rank(b) || a.min - b.min, sec = (p, ts) => ({ p, ids: ts.sort(byUse).map(t => t.id) });
+    const got = H.projects.map(p => ({ p, ts: p.talks.filter(t => KIND[S.view](t) && hit(t)) }));
+    if (q || !all) { S.secs = got.filter(g => g.ts.length || (all && q && (g.p.name.toLowerCase().includes(q) || String(g.p.n) === q))).map(g => sec(g.p, g.ts)); S.quiet = []; }
+    else { S.secs = got.filter(g => g.ts.some(stir)).map(g => sec(g.p, g.ts)); S.quiet = got.filter(g => !g.ts.some(stir)).map(g => sec(g.p, g.ts)); }
+    if (!q) { const top = s => Math.min(3, ...s.ids.map(i => rank(H.talk(i)))); if (all) S.secs = S.secs.map(s => [top(s), s]).sort((a, b) => a[0] - b[0] || a[1].p.n - b[1].p.n).map(x => x[1]); }
+  }
+  const gw = (key, v, hint, label) => `<div class="gw" data-v="${esc(v || hint)}"><textarea rows="1" data-l="${key}" placeholder="${esc(hint)}" aria-label="${esc(label)}" enterkeyhint="send" spellcheck="false">${esc(v)}</textarea></div>`;
+  const queue = t => H.waits.filter(w => w.when === t.id);
+  function lineHtml(t) { // 이 채팅에 이어 적는 빈 줄
+    const v = S.draft.get(t.id) ?? '', nm = H.aiName[t.ai], n = isNeed(t), w = t.state === 'working', more = w && queue(t).length;
+    const hint = n && t.tip ? t.tip.say : n ? `${nm}에게 답 적기` : w ? (more ? '그다음에 할 일 적기' : `${nm}에게 이어서 시킬 일 적기`) : `${nm}에게 시킬 일 적기`;
+    const label = `${no(t)} ${t.title}, ${nm}에게 ${n ? '답' : w ? '끝나면 이어서 시킬 일' : '시킬 일'}${n && t.tip ? `. 감독 제안: ${t.tip.say}` : ''}`;
+    return `<div class="ln${v ? ' has' : ''}" data-w="${t.id}"><span class="pre">${n ? '답' : w ? (more ? '그다음' : '끝나면') : '다음'}</span>${gw(t.id, v, hint, label)}<div class="end">${n && t.tip ? '<button type="button" class="btn ghost sm tipb" data-a="tip"><kbd>Tab</kbd>그대로 쓰기</button>' : ''}<button type="button" class="btn sm go" data-a="send">${w ? '맡기기' : '보내기'}</button></div></div>${n && t.tip ? `<div class="why"><b>감독 제안</b>${esc(t.tip.why)}</div>` : ''}`;
+  }
+  const queueHtml = t => queue(t).map((w, i, a) => { const to = H.talk(w.then); return `<div class="ln qd" data-q="${w.id}" data-w="${t.id}"><span class="pre">${i ? '그다음' : '끝나면'}</span><div class="cell">${to && to !== t ? `<span class="tochip"><b>${no(to)}</b>${face(to.ai)}<span>${esc(to.title)}</span></span>` : ''}${gw(w.id, w.task, '비우면 지워집니다', `${no(t)} 끝나면 ${to ? no(to) : ''}에 맡긴 일 ${i + 1}`)}</div><div class="end">${a.length > 1 ? `<button type="button" class="icon-btn" data-a="up" aria-label="앞으로 옮기기" title="앞으로 옮기기 (${ALT} 위)"${i ? '' : ' disabled'}>${UP}</button><button type="button" class="icon-btn" data-a="down" aria-label="뒤로 옮기기" title="뒤로 옮기기 (${ALT} 아래)"${i < a.length - 1 ? '' : ' disabled'}>${DOWN}</button>` : ''}<button type="button" class="icon-btn" data-a="del" aria-label="맡긴 일 취소" title="취소">${X}</button></div></div>`; }).join('');
+  const doHtml = t => t.state === 'merge' ? `<div class="do"><button type="button" class="btn sm" data-a="merge" aria-label="${no(t)} ${esc(t.title)} 합치기">합치기</button></div>` : t.state === 'allow' ? `<div class="do"><button type="button" class="btn ghost sm" data-a="deny" aria-label="${no(t)} ${esc(t.title)} 거절">거절</button><button type="button" class="btn sm" data-a="allow" aria-label="${no(t)} ${esc(t.title)} 허락">허락</button></div>` : '';
+  const askHtml = t => `${esc(t.need)}${t.cmd ? `<span class="text"><code>${esc(t.cmd)}</code></span>` : ''}${t.files ? `<small>파일 ${t.files}개</small>` : ''}`;
+  function chatHtml(t) {
+    const n = isNeed(t), w = t.state === 'working', open = S.open.has(t.id), [pl, pc] = PILL[t.state] ?? [], pill = pl ? `<span class="pill-st ${pc}">${pl}</span>` : '', chev = `<span class="chev">${CHV}답 전문 <kbd>${ALT} Enter</kbd></span>`;
+    const say = w ? `<span class="was">${esc(t.did)}</span><span class="now"><span class="spin"></span>${esc(t.line)}</span>` : esc(t.line);
+    const pr = n ? (open ? '' : `<div class="pr"><div class="say" data-a="open">${say}</div><span class="meta">${pill}${ago(t.min)}</span></div>`) : `<div class="pr"><button type="button" class="say" data-a="open" aria-expanded="${open}">${say}${stir(t) || open ? chev : ''}</button><span class="meta">${pill}${ago(t.min)}</span></div>`;
+    return `<article class="c st-${t.state}${stir(t) ? ' unseen' : ''}" data-id="${t.id}" aria-label="${no(t)} ${esc(t.title)}"><div class="mg"><span class="kn">${no(t)}</span>${face(t.ai)}<button type="button" class="ttl" data-a="chat" title="${esc(t.title)}">${esc(t.title)}</button><span class="pn">${esc(t.p.name)}</span></div><div class="tx">${pr}${S.sum.has(t.id) ? `<div class="smy"><b>요약</b>${esc(S.sum.get(t.id))}</div>` : ''}${n ? `<div class="ask"><button type="button" class="q" data-a="open" aria-expanded="${open}">${askHtml(t)}${chev}</button>${pill}<span class="tm">${ago(t.min)}</span>${doHtml(t)}</div>` : ''}${open ? `<div class="full">${D.answer(t)}<button type="button" class="btn ghost sm" data-a="chat">앞의 대화 보기</button></div>` : ''}${queueHtml(t)}${stir(t) || open ? lineHtml(t) : ''}</div></article>`;
+  }
+  function newHtml(p) { // 새 채팅을 여는 줄
+    const key = `p${p.n}`, v = S.draft.get(key) ?? '', ai = S.ai.get(p.n) ?? 'claude';
+    return `<article class="c" data-p="${p.n}"><div class="mg"></div><div class="tx"><div class="ln${v ? ' has' : ''}" data-new="${p.n}"><span class="pre">새로</span>${gw(key, v, `${H.aiName[ai]}에게 시킬 일 적기`, `${p.n} ${p.name}, 새 채팅에 시킬 일`)}<div class="end"><select data-ai aria-label="새 채팅의 AI">${Object.entries(H.aiName).map(([k, l]) => `<option value="${k}"${k === ai ? ' selected' : ''}>${l}</option>`).join('')}</select><button type="button" class="btn sm go" data-a="send">보내기</button></div></div></div></article>`;
+  }
+  function secHtml({ p, ids }, quiet) {
+    const ts = ids.map(H.talk), live = ts.filter(stir), rest = ts.filter(t => !stir(t)), fold = rest.length > 3 && !S.q, out = !fold || S.idle.has(p.n);
+    const line = S.fresh.has(p.n) || quiet || !ts.length;
+    return `<section class="pj" data-pj="${p.n}" aria-label="${p.n} ${esc(p.name)}"><div class="hd2"><div class="hqh"><span class="no">${p.n}</span><b>${esc(p.name)}</b></div><div class="rt hqh">${p.servers.length ? `<span class="sv" title="켜진 서버">${PLUG}${p.servers.map(s => `:${s}`).join(' ')}</span>` : ''}${line ? '' : '<button type="button" class="fold" data-a="new">새 채팅</button>'}</div></div>${line ? newHtml(p) : ''}${live.map(chatHtml).join('')}${out ? rest.map(chatHtml).join('') : ''}${fold ? `<div class="c"><div class="mg"></div><div class="tx"><button type="button" class="fold" data-a="idle" aria-expanded="${out}"><span class="chev" style="margin:0">${CHV}쉬는 채팅 ${rest.length}개</span></button></div></div>` : ''}</section>`;
+  }
+  function draw() {
+    const page = $('#book'), need = count(isNeed);
+    $('#page').classList.toggle('only', S.view === 'need');
+    const quiet = S.quiet.length ? `<div class="quiet c"><div class="mg">할 일 없는 프로젝트</div><div class="tx hqq"><div>${S.quiet.map(({ p }) => `<button type="button" data-a="quiet" data-n="${p.n}" aria-expanded="${S.shown.has(p.n)}"><b>${p.n}</b>${esc(p.name)}${p.servers.length ? PLUG : ''}</button>`).join('')}</div></div></div>${S.quiet.filter(s => S.shown.has(s.p.n)).map(s => secHtml(s, true)).join('')}` : '';
+    const none = S.q && !S.secs.length ? `"${esc(S.q)}"에 맞는 채팅이 없습니다.` : S.view !== 'all' && !S.secs.length ? { need: '정할 것이 없습니다.', new: '안 본 답이 없습니다.', working: '일하는 AI가 없습니다.' }[S.view] : S.view === 'all' && !S.q && !need ? '정할 것이 없습니다.' : '';
+    page.innerHTML = (none ? `<div class="c"><div class="mg"></div><div class="tx none">${none}</div></div>` : '') + S.secs.map(s => secHtml(s)).join('') + quiet; seg();
+  }
+  function seg() { $('#seg').innerHTML = [['all', '전체'], ['need', '정할 것'], ['new', '안 본 답'], ['working', '일하는 중']].map(([k, l]) => `<button type="button" data-v="${k}" class="${S.view === k ? 'on' : ''}" aria-pressed="${S.view === k}">${l}${k === 'all' ? '' : `<i>${count(KIND[k])}</i>`}</button>`).join(''); }
+  function redraw(id) { // 한 채팅만 다시 그린다. 쓰던 자리는 그대로 둔다
+    const el = $(`.c[data-id="${id}"]`), a = document.activeElement, key = el?.contains(a) ? a.dataset.l : null, at = key ? [a.selectionStart, a.selectionEnd] : null;
+    if (el) el.outerHTML = chatHtml(H.talk(id));
+    if (key) { const n = $(`[data-l="${key}"]`); if (n) { n.focus({ preventScroll: true }); n.setSelectionRange(...at); } }
+    seg(); D.side(); mode();
+  }
+
+  /* ---------- 시키기 ---------- */
+  const work = (t, did, line) => { Object.assign(t, { state: 'working', did, line, min: 0, need: null, tip: null, cmd: null, files: 0, sent: true }); S.open.delete(t.id); S.sum.delete(t.id); };
+  function merge(t) { Object.assign(t, { state: 'idle', line: 'main에 합쳤습니다.', min: 0, need: null, tip: null, files: 0 }); S.open.delete(t.id); S.sum.delete(t.id); tell(`${no(t)} ${t.title}, 합쳤습니다.`); }
+  function send(t, say) {
+    if (t.state === 'working') { H.waits.push(seq({ when: t.id, then: t.id, task: say })); tell(`${no(t)}, 끝나면 이어서 하도록 적었습니다.`); }
+    else if (t.state === 'merge' && /^(네,? ?)?(합쳐|머지)(?!.*(말|마세요|지 마))/.test(say)) merge(t);
+    else { work(t, say, isNeed(t) ? '답을 읽고 이어 하는 중' : '시킨 일을 시작하는 중'); tell(`${no(t)} ${H.aiName[t.ai]}에게 보냈습니다.`); }
+  }
+  function start(p, say) {
+    const ai = S.ai.get(p.n) ?? 'claude', t = { id: `n${++uid}`, k: Math.max(0, ...p.talks.map(x => x.k)) + 1, title: say.split('\n')[0].slice(0, 24), ai, branch: 'main', full: '<p>아직 답이 없습니다.</p>', p };
+    work(t, say, '시킨 일을 시작하는 중'); p.talks.push(t); H.talks.push(t); for (const s of [...S.secs, ...S.quiet]) if (s.p === p) s.ids.unshift(t.id);
+    S.fresh.delete(p.n); tell(`${p.name}에 새 채팅을 열었습니다.`); return t;
+  }
+  const lines = () => [...$$('#book textarea'), $('#cmd')].filter(Boolean);
+  function go(el, end) { if (!el) return; el.focus({ preventScroll: true }); const n = end ? el.value.length : 0; el.setSelectionRange(end === undefined ? el.value.length : n, end === undefined ? el.value.length : n); const b = el.closest('.c') ?? el, r = b.getBoundingClientRect(), v = $('#pg').getBoundingClientRect(); if (el.id !== 'cmd' && (r.top < v.top + 56 || r.bottom > v.bottom - 8)) b.scrollIntoView({ block: r.height > v.height - 80 ? 'nearest' : 'center' }); }
+  function commit(ta) { // 적은 줄을 보낸다
+    const say = ta.value.trim(), ln = ta.closest('.ln'), all = lines(), i = all.indexOf(ta);
+    if (ln.dataset.q) { S.draft.delete(ln.dataset.q); return go(all[i + 1]); }
+    if (!say) return go(all[i + 1]);
+    if (ln.dataset.new) { const t = start(H.projects.find(p => p.n === +ln.dataset.new), say); S.draft.delete(ta.dataset.l); draw(); D.side(); return go($(`[data-l="${t.id}"]`)); }
+    const t = H.talk(ln.dataset.w), was = t.state, needs = isNeed(t);
+    // 답한 뒤에는 다음 물음으로, 물음이 더 없으면 바로 아래 채팅의 줄로 간다. 맡기는 줄은 그대로 있어 이어 적는다
+    const mine = ta.closest('.c'), after = all.filter(x => x !== $('#cmd') && !mine.contains(x)), later = x => mine.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING, isQ = x => isNeed(H.talk(x.dataset.l) ?? { state: '' });
+    const next = was === 'working' ? null : (needs && (after.find(x => later(x) && isQ(x)) ?? after.find(isQ))) || after.find(later);
+    S.draft.delete(t.id); send(t, say); ta.value = ''; redraw(t.id); go(next ?? $(`[data-l="${t.id}"]`) ?? $('#cmd'));
+  }
+  function useTip(id) { const t = H.talk(id); if (!t?.tip) return; S.draft.set(id, t.tip.say); const ta = $(`[data-l="${id}"]`); ta.value = t.tip.say; sync(ta); go(ta); }
+  function unfold(id) { const t = H.talk(id), on = !S.open.has(id); on ? S.open.add(id) : S.open.delete(id); if (on && t.state === 'new') t.state = 'idle'; const rest = t.state === 'idle', el = document.activeElement?.closest?.('.c'), inLine = el?.dataset.id === id && document.activeElement.dataset.l; redraw(id); if (!inLine) (rest && on && fine ? $(`[data-l="${id}"]`) : $(`.c[data-id="${id}"] [aria-expanded]`))?.focus({ preventScroll: true }); const c = $(`.c[data-id="${id}"]`); if (on && c) { const r = c.getBoundingClientRect(), v = $('#pg').getBoundingClientRect(); if (r.bottom > v.bottom) $('#pg').scrollTop += Math.min(r.bottom - v.bottom + 12, r.top - v.top - 60); } }
+  function shift(id, d) { const w = H.waits.find(x => x.id === id), a = H.waits.filter(x => x.when === w.when), o = a[a.indexOf(w) + d]; if (!o) return; const i = H.waits.indexOf(w), j = H.waits.indexOf(o); [H.waits[i], H.waits[j]] = [o, w]; redraw(w.when); }
+  function drop(id) { const i = H.waits.findIndex(x => x.id === id); if (i < 0) return; const [w] = H.waits.splice(i, 1); tell('맡긴 일을 취소했습니다.'); return w.when; }
+
+  /* ---------- 줄에서 쓰는 자판 ---------- */
+  function sync(ta) { ta.parentElement.dataset.v = ta.value || ta.placeholder; ta.closest('.ln').classList.toggle('has', !!ta.value.trim()); }
+  $('#stage').addEventListener('input', e => {
+    const ta = e.target; if (ta.id === 'q') { S.q = ta.value; if (S.q && S.view !== 'all') S.view = 'all'; arrange(); return draw(); }
+    const ln = ta.closest('.ln'); if (!ln || ta.tagName !== 'TEXTAREA') return; sync(ta);
+    if (ln.dataset.q) { const w = H.waits.find(x => x.id === ln.dataset.q); if (w && ta.value.trim()) w.task = ta.value; } else if (ta.id === 'cmd') { if (S.reply) { S.reply = ''; extra(); } } else if (ln.dataset.i) S.plan[ln.dataset.i].say = ta.value; else S.draft.set(ta.dataset.l, ta.value);
+  });
+  $('#stage').addEventListener('focusin', e => {
+    const ta = e.target, ln = ta.closest('.ln'); if (ta.tagName === 'TEXTAREA') { const f = !!ta.closest('#ft'); if (S.foot !== f) { S.foot = f; extra(); } }
+    if (!ln || ln.closest('#ft')) return; const t = ln.dataset.w && H.talk(ln.dataset.w), p = ln.dataset.new && H.projects.find(x => x.n === +ln.dataset.new), ai = p && (S.ai.get(p.n) ?? 'claude');
+    who.innerHTML = t ? chipIn(ln.dataset.q ? H.talk(H.waits.find(w => w.id === ln.dataset.q)?.then) ?? t : t) : `<b>${p.n}</b>${face(ai)}<span>새 채팅</span><small>${H.aiName[ai]}</small>`; const box = innerWidth <= 720 ? $('.end', ln) : ln; if (who.parentElement !== box) box.prepend(who);
+    if (innerWidth > 720) ln.append(who);
+  });
+  $('#stage').addEventListener('focusout', e => { if (e.target.tagName === 'TEXTAREA' && !e.relatedTarget?.closest?.('.ln')?.contains(who)) setTimeout(() => { if (document.hasFocus() && !who.closest('.ln')?.contains(document.activeElement)) who.remove(); }); const ln = e.target.closest('.ln[data-q]'); if (ln && !e.target.value?.trim() && e.target.tagName === 'TEXTAREA') setTimeout(() => { if (!ln.isConnected || ln.contains(document.activeElement)) return; const w = drop(ln.dataset.q); if (w) redraw(w); }); });
+  $('#stage').addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode === 229) return; // 한글을 조합하는 중에는 아무 글쇠도 가로채지 않는다
+    const ta = e.target;
+    if (ta.id === 'q') { if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); go(lines()[0]); } else if (e.key === 'Escape' && ta.value) { ta.value = S.q = ''; arrange(); draw(); } return; }
+    if (S.chat && e.key === 'Escape') return back();
+    if (S.chat && ta.id === 'input' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); return chatSend(); }
+    const ln = ta.closest('.ln'); if (!ln || ta.tagName !== 'TEXTAREA') return;
+    const { q, w } = ln.dataset, all = lines(), i = all.indexOf(ta);
+    if (e.key === 'Enter' && e.altKey) { e.preventDefault(); if (w) unfold(w); return; }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (e.repeat) return; if (ta.id === 'cmd') return think(); if (ln.dataset.i) return ($(`#ft [data-i="${+ln.dataset.i + 1}"] textarea`) ?? $('[data-a="fire"]')).focus(); return commit(ta); }
+    if (e.key === 'Tab' && !e.shiftKey && !ta.value && w && !q && isNeed(H.talk(w)) && H.talk(w).tip && !ln.dataset.skip) { e.preventDefault(); return useTip(w); }
+    if (e.key === 'Escape') { if (ta.id === 'cmd' || ln.dataset.i) { S.plan = null; S.reply = ''; foot(); return $('#cmd').focus(); } ln.dataset.skip = 1; return; }
+    if (q && e.key === 'Backspace' && !ta.value) { e.preventDefault(); const t = drop(q); redraw(t); return go(lines()[Math.max(0, i - 1)]); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      const up = e.key === 'ArrowUp'; if (q && e.altKey) { e.preventDefault(); return shift(q, up ? -1 : 1); } if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || i < 0) return;
+      const one = ta.clientHeight < 60 && !ta.value.includes('\n'); if (!ta.value || one || (up ? ta.selectionEnd === 0 : ta.selectionStart === ta.value.length)) { const n = all[i + (up ? -1 : 1)]; if (n) { e.preventDefault(); go(n); } }
+    }
+  });
+  $('#stage').addEventListener('change', e => {
+    if (e.target.matches('[data-ai]')) { const n = +e.target.closest('.ln').dataset.new, ln = e.target.closest('.ln'), ta = $('textarea', ln); S.ai.set(n, e.target.value); ta.placeholder = `${H.aiName[e.target.value]}에게 시킬 일 적기`; sync(ta); go(ta); }
+    if (e.target.matches('[data-to]')) { const it = S.plan[e.target.dataset.to], t = H.talk(e.target.value); it.t = t; foot(); }
+    if (e.target.matches('[data-pick]')) { const id = e.target.dataset.pick; e.target.checked ? S.pick.add(id) : S.pick.delete(id); $('[data-a="sum"]').disabled = !S.pick.size; $('[data-a="sum"]').textContent = S.pick.size ? `${S.pick.size}개 요약` : '요약'; }
+  });
+  $('#stage').addEventListener('mousedown', e => { if (e.target.closest('[data-a="ex"], .ln .end button')) e.preventDefault(); }); // 누르는 순간 초점이 옮겨 가 단추 자리가 바뀌지 않게
+  $('#stage').addEventListener('click', e => {
+    const v = e.target.closest('[data-v][aria-pressed]'); if (v) { S.view = v.dataset.v; S.q = $('#q').value = ''; arrange(); draw(); $('#pg').scrollTop = 0; $(`#seg [data-v="${S.view}"]`).focus(); return; }
+    const b = e.target.closest('[data-a]'), ln = e.target.closest('.ln'), id = e.target.closest('.c')?.dataset.id;
+    if (!b) { if (ln && !e.target.closest('textarea, select, button')) $('textarea', ln).focus(); return; }
+    const a = b.dataset.a, t = id && H.talk(id), p = +e.target.closest('.pj')?.dataset.pj, step = f => { const mine = b.closest('.c'), n = $$('#book textarea').find(x => mine && (mine.compareDocumentPosition(x) & 4) && !mine.contains(x)); f(); redraw(id); if (fine) go(n ?? lines()[0]); };
+    if (a === 'open') { if (!getSelection().toString()) unfold(id); }
+    else if (a === 'tip') useTip(id);
+    else if (a === 'send') ln.closest('#ft') ? think() : commit($('textarea', ln));
+    else if (a === 'merge') S.chat ? (merge(S.chat), chat(S.chat)) : step(() => merge(t));
+    else if (a === 'allow' || a === 'deny') { const x = S.chat ?? t, f = () => { const c = x.cmd; work(x, a === 'allow' ? '허락했습니다.' : '거절했습니다.', a === 'allow' ? `${c} 실행하는 중` : '그 명령 없이 이어 하는 중'); tell(`${no(x)}, ${x.did}`); }; S.chat ? (f(), chat(x)) : step(f); }
+    else if (a === 'chat') chat(t);
+    else if (a === 'back') back();
+    else if (a === 'up' || a === 'down') { shift(ln.dataset.q, a === 'up' ? -1 : 1); $(`[data-q="${ln.dataset.q}"] textarea`)?.focus(); }
+    else if (a === 'del') { const w = drop(ln.dataset.q); redraw(w); go($(`[data-l="${w}"]`)); }
+    else if (a === 'new') { S.fresh.add(p); draw(); go($(`[data-l="p${p}"]`)); }
+    else if (a === 'idle') { S.idle.has(p) ? S.idle.delete(p) : S.idle.add(p); draw(); $(`.pj[data-pj="${p}"] [data-a="idle"]`).focus({ preventScroll: true }); }
+    else if (a === 'quiet') { const n = +b.dataset.n, on = !S.shown.has(n); on ? S.shown.add(n) : S.shown.delete(n); draw(); on ? go($(`[data-l="p${n}"]`)) : $(`[data-n="${n}"]`).focus({ preventScroll: true }); }
+    else if (a === 'ex') { const c = $('#cmd'); c.value = b.textContent; sync(c); go(c); }
+    else if (a === 'fire') fire();
+    else if (a === 'cancel') { S.plan = null; foot(); $('#cmd').focus(); }
+    else if (a === 'cut') { S.plan.splice(+ln.dataset.i, 1); if (!S.plan.length) S.plan = null; foot(); S.plan ? $('[data-a="fire"]').focus() : $('#cmd').focus(); }
+    else if (a === 'mode') { H.manager.mode = b.dataset.m; opt(); mode(); $(`[data-m="${b.dataset.m}"]`).focus(); }
+    else if (a === 'shut') { S.opt = null; opt(); }
+    else if (a === 'all') { const all = unread(); S.pick = S.pick.size === all.length ? new Set : new Set(all.map(x => x.id)); opt(); }
+    else if (a === 'sum') sum(b);
+  });
+
+  /* ---------- 맨 아랫줄: 감독에게 ---------- */
+  const EX = ['1-2 끝나면 상점에 새 작물 넣고, 별자리지도는 합쳐 줘', '1/ 커밋해 3/ 테스트 돌려'];
+  function foot() {
+    const keep = $('#cmd')?.value ?? '', P = S.plan;
+    $('#foot').innerHTML = (P ? P.map((it, i) => `<div class="r pl"><div class="lab"><span class="tochip${it.t || it.p ? '' : ' no'}">${it.t ? chipIn(it.t) : it.p ? `<b>${it.p.n}</b><span>${esc(it.p.name)}</span><small>새 채팅</small>` : `<b>${esc(it.key)}</b><span>없는 번호</span>`}</span></div><div class="ln" data-i="${i}">${gw(`f${i}`, it.say, '보낼 말', '보낼 말')}<div class="end"><span class="when">${when(it)}</span>${it.pick && it.p?.talks.length > 1 ? `<select data-to="${i}" aria-label="받는 채팅">${it.p.talks.map(t => `<option value="${t.id}"${t === it.t ? ' selected' : ''}>${no(t)} ${esc(t.title)}</option>`).join('')}</select>` : ''}<button type="button" class="icon-btn" data-a="cut" aria-label="빼기" title="빼기">${X}</button></div></div></div>`).join('') + `<div class="r pl"><div class="lab"></div><div class="sub"><button type="button" class="btn sm" data-a="fire"${P.some(ok) ? '' : ' disabled'}>${P.filter(ok).length}곳에 보내기</button><button type="button" class="btn ghost sm" data-a="cancel">취소</button></div></div>` : '')
+      + `<div class="r"><div class="lab">감독 <small>여러 프로젝트에 한 번에</small></div><div class="ln${keep ? ' has' : ''}">${gw('cmd', keep, '감독에게 시킬 일 적기', '감독에게, 여러 프로젝트에 시킬 일').replace('<textarea', '<textarea id="cmd"')}<div class="end"><button type="button" class="btn sm go" data-a="send">확인</button></div></div><div class="sub" id="ex" hidden></div></div>`;
+    extra();
+  }
+  function extra() { const x = $('#ex'); if (!x) return; x.hidden = !(S.reply || (S.foot && !S.plan)); x.innerHTML = S.reply ? esc(S.reply) : EX.map(t => `<button type="button" class="btn ghost sm" data-a="ex">${esc(t)}</button>`).join(''); }
+  const ok = it => it.t || it.p, dup = it => it.after && H.waits.find(w => w.when === it.after.id && w.then === it.t?.id);
+  const when = it => !ok(it) ? '보내지 않습니다' : it.after ? `${no(it.after)} 끝나면${dup(it) ? ', 적어 둔 것과 바꿈' : ''}` : it.t?.state === 'working' ? '하던 일이 끝나면' : it.merge ? '바로 합치기' : it.t && isNeed(it.t) ? '물음의 답으로' : '바로';
+  function think() {
+    const s = $('#cmd').value.trim(); if (!s) return; S.reply = ''; S.plan = null;
+    const nums = [...s.matchAll(/(\d+(?:-\d+)?)\/\s*([\s\S]*?)(?=\s*\d+(?:-\d+)?\/|$)/g)].filter(m => m[2].trim());
+    if (nums.length) S.plan = nums.map(([, key, say]) => { const [n, k] = key.split('-'), p = H.projects.find(x => x.n === +n), t = k ? p?.talks.find(x => x.k === +k) : p && [...p.talks].sort((a, b) => isNeed(a) - isNeed(b) || a.min - b.min)[0]; return { key, say: say.trim(), p: k && !t ? null : p, t, pick: !k }; });
+    else if (s === EX[0]) {
+      const t2 = H.talk('t2'), t3 = H.talk('t3'), t4 = H.talk('t4'), P = [];
+      if (t3) P.push({ t: t3, p: t3.p, say: '새 작물을 상점에 넣어 주세요.', after: t2?.state === 'working' ? t2 : null }); if (t4?.state === 'merge') P.push({ t: t4, p: t4.p, say: '합쳐 주세요.', merge: true });
+      if (P.length) S.plan = P; else S.reply = '1-2와 별자리지도에 해당하는 채팅이 없습니다.';
+    } else S.reply = '시안이라 예시 문장에만 답합니다.';
+    foot(); if (S.plan) { tell(`${S.plan.filter(ok).length}곳에 보낼 말을 적었습니다.`); $('[data-a="fire"]').focus(); } else $('#cmd').focus();
+  }
+  function fire() {
+    const done = S.plan.filter(it => ok(it) && it.say.trim()), said = [];
+    for (const it of done) {
+      const say = it.say.trim(), d = dup(it); if (!it.t) { const t = start(it.p, say); said.push(`${no(t)} 새 채팅`); S.shown.add(it.p.n); continue; }
+      if (it.after) { d ? d.task = say : H.waits.push(seq({ when: it.after.id, then: it.t.id, task: say })); said.push(`${no(it.t)} 맡겨 둠`); } else { const w = it.t.state === 'working', m = it.t.state === 'merge'; send(it.t, say); said.push(`${no(it.t)} ${w ? '맡겨 둠' : m && it.t.state === 'idle' ? '합침' : '보냄'}`); }
+    }
+    S.plan = null; $('#cmd').value = ''; S.reply = said.join(' · '); draw(); foot(); D.side(); mode(); tell(S.reply); $('#cmd').focus();
+  }
+
+  /* ---------- 제목 줄의 감독·요약 ---------- */
+  const MODE = { 꺼짐: ['off', '시키지 않으면 스스로 답하지 않습니다.'], 승인받고: ['approve', '답을 지어 두고, 보내기 전에 물어봅니다.'], 반자동: ['semi', '위험하지 않은 답은 스스로 보내고 나머지는 물어봅니다.'], 자동: ['full', '합치기, 삭제, 배포만 물어보고 나머지는 스스로 답합니다.'] };
+  const unread = () => H.talks.filter(t => t.state === 'new' || isNeed(t)).sort((a, b) => rank(b) - rank(a) || a.min - b.min);
+  function mode() { $('#mgrShow').textContent = `감독 ${H.manager.mode}`; $('#mgrShow').setAttribute('aria-expanded', S.opt === 'mgr'); $('#hqBrief').setAttribute('aria-expanded', S.opt === 'sum'); }
+  function opt() {
+    const el = $('#opt'), m = H.manager; el.hidden = !S.opt; mode(); if (!S.opt) return;
+    const shut = '<button type="button" class="btn ghost sm" data-a="shut">닫기</button>';
+    if (S.opt === 'mgr') el.innerHTML = `<div class="in"><div class="lab">자율 감독</div><div><div class="mgr-seg" role="group" aria-label="자율 감독">${m.modes.map(x => `<button type="button" data-a="mode" data-m="${x}" data-mode="${MODE[x][0]}" aria-pressed="${x === m.mode}">${x}</button>`).join('')}</div><p>${MODE[m.mode][1]}</p>${m.did.map(d => { const t = H.talk(d.talk); return `<p>${ago(d.min)} · ${t ? `${no(t)} ` : ''}${esc(d.text)}</p>`; }).join('')}<div class="rowx">${shut}</div></div></div>`;
+    else { const u = unread(); el.innerHTML = `<div class="in"><div class="lab">요약할 답 고르기</div><div>${u.length ? u.map(t => `<label class="pk"><input type="checkbox" data-pick="${t.id}"${S.pick.has(t.id) ? ' checked' : ''}><span class="n">${no(t)}</span><span class="t">${esc(t.title)}<i>${esc(t.line)}</i></span></label>`).join('') : '<p>안 본 답이 없습니다.</p>'}<div class="rowx" style="position:sticky;bottom:0;background:var(--bg);padding:6px 0">${u.length ? `<button type="button" class="btn sm" data-a="sum"${S.pick.size ? '' : ' disabled'}>${S.pick.size ? `${S.pick.size}개 요약` : '요약'}</button><button type="button" class="btn ghost sm" data-a="all">${S.pick.size === u.length ? '모두 빼기' : '모두 고르기'}</button>` : ''}${shut}<p>고른 답만 AI에게 보냅니다.</p></div></div></div>`; }
+  }
+  function sum(b) { b.disabled = true; b.textContent = '요약하는 중'; const ids = [...S.pick]; setTimeout(() => { for (const id of ids) { const x = document.createElement('div'), t = H.talk(id); x.innerHTML = t.full.replace(/<\/(p|li)>/g, ' '); const s = x.textContent.replace(t.line, '').replace(/\s+/g, ' ').trim().split(/(?<=[.?])\s/).filter(z => !z.endsWith('?')); S.sum.set(id, s.slice(-2).join(' ') || t.line); } S.pick.clear(); S.opt = null; opt(); if (S.view === 'need') { S.view = 'all'; arrange(); } draw(); tell(`${ids.length}개를 요약했습니다.`); }, 700); }
+  D.onManager = () => { S.opt = S.opt === 'mgr' ? null : 'mgr'; opt(); }; D.onSum = () => { S.opt = S.opt === 'sum' ? null : 'sum'; opt(); };
+
+  /* ---------- 채팅 하나의 대화 ---------- */
+  function chat(t) {
+    const first = !S.chat; S.chat = t; if (first) S.top = $('#pg').scrollTop; for (const x of ['#pg', '#ft', '#opt']) $(x).hidden = true; const cv = $('#cv'); cv.hidden = false; if (t.state === 'new') t.state = 'idle';
+    const n = isNeed(t), me = D.bubble(t.did), ai = D.answer(t);
+    cv.innerHTML = `<div class="top"><button type="button" class="btn ghost sm" data-a="back">브리핑으로</button><span class="tochip">${chipIn(t)}</span></div><div id="log" class="dm">${t.sent ? ai + me : me + ai}${t.state === 'working' ? `<div class="sys"><span>${esc(t.line)}</span></div>` : ''}</div><div class="bot">${n ? `<div class="ask"><span class="q">${askHtml(t)}</span>${doHtml(t)}</div>` : ''}${D.composer({ id: 'input', hint: `${no(t)} ${H.aiName[t.ai]}에게 ${t.state === 'working' ? '이어서 시킬 일' : '메시지'} 보내기`, send: t.state === 'working' ? '맡기기' : '보내기' })}</div>`;
+    $('[data-send]', cv).onclick = chatSend; if (fine) $('#input').focus(); D.side(); mode();
+  }
+  function chatSend() { const v = $('#input').value.trim(); if (!v) return; const t = S.chat, w = t.state === 'working'; send(t, v); if (w) back(); else chat(t); }
+  function back() { const t = S.chat; S.chat = null; $('#cv').hidden = true; $('#cv').innerHTML = ''; $('#pg').hidden = $('#ft').hidden = false; $('#opt').hidden = !S.opt; redraw(t.id); $('#pg').scrollTop = S.top; (fine ? $(`[data-l="${t.id}"]`) ?? $(`.c[data-id="${t.id}"] .ttl`) : null)?.focus({ preventScroll: true }); }
+
+  arrange(); draw(); foot(); mode();
+  if (fine) { const f = $$('#book textarea').find(x => H.talk(x.dataset.l)); f?.focus({ preventScroll: true }); }
+});
+</script>
+</body>
+</html>

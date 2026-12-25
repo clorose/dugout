@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>브리핑 · 운행표</title>
+</head>
+<body>
+<script src="../shell.js"></script>
+<style>
+  /* 배치만 정한다. 글자·색·단추·입력칸은 ui/app.css의 것을 쓴다 */
+  #stage { container-type:inline-size; --pj:142px; --nm:206px; --nx:308px; }
+  #bf, #tv { flex:1; min-height:0; display:flex; flex-direction:column; }
+  .tb { flex:none; margin:0; padding:10px 24px; }
+  .tb #hqQ { flex:0 1 240px; margin-left:auto; }
+  .tb .hop { display:flex; align-items:center; gap:4px; }
+  .sc { flex:1; min-height:0; overflow-y:auto; padding:0 24px 20px; }
+  .tbl { position:relative; min-height:100%; }
+  .nowl { position:absolute; top:26px; bottom:0; right:var(--nx); border-left:1px solid var(--line-3); }
+  #wire { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #wire path { fill:none; stroke:var(--tx-2); stroke-width:1.5; stroke-dasharray:4 4; } #wire circle { fill:var(--tx-2); }
+
+  /* 시간 눈금 */
+  .ax { position:sticky; top:0; z-index:3; height:26px; margin-left:calc(var(--pj) + var(--nm)); display:grid; grid-template-columns:minmax(0,1fr) var(--nx); background:var(--bg); font-size:12px; line-height:26px; color:var(--muted); }
+  .ax::before { content:''; position:absolute; inset:0 100% 0 -400px; background:var(--bg); }
+  .ax div { position:relative; } .ax span { position:absolute; transform:translateX(-50%); white-space:nowrap; } .ax .n { left:100%; font-weight:700; color:var(--text); }
+
+  /* 노선 하나 */
+  .rt { position:relative; display:grid; grid-template-columns:var(--pj) minmax(0,1fr); border-top:1px solid var(--line); padding:5px 0; }
+  .rt > .hqh { display:block; padding:9px 10px 0 0; } .rt .hd { min-height:26px; gap:8px; position:sticky; top:35px; } .rt .hd b { min-width:0; font:700 15px/1.3 var(--sans); overflow-wrap:anywhere; }
+  .rt .sv { flex-wrap:wrap; margin:4px 0 0 36px; white-space:normal; } .rt .sv .ki { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+  .hop:empty { display:none; }
+  .rt .hd .no { flex:none; min-width:28px; padding:0 6px; position:relative; }
+  .strip { display:none; }
+  .ln { position:relative; display:grid; grid-template-columns:minmax(0,1fr) var(--nx); }
+  .ln > .hqt { width:100%; margin:0; padding:6px 0; border-radius:8px 0 0 8px; display:grid; grid-template-columns:var(--nm) minmax(0,1fr); align-items:center; }
+  .ln .a { padding:0 12px 0 0; } .ln .a .t { white-space:normal; overflow-wrap:anywhere; line-height:1.35; } .ln .kn { flex:none; display:inline-grid; place-items:center; margin:0; }
+  .ln .tx { padding-right:max(10px, calc((1 - var(--e)) * 100% - 10px)); text-align:right; line-height:1.45; } .ln .tx.l { padding-right:8px; padding-left:max(0px, calc(var(--e) * 100% - 10px)); text-align:left; }
+  .ln .tx .b { display:inline; margin:0; } .ln .tx .q { font-size:14px; font-weight:600; overflow-wrap:anywhere; } .ln .tx .pill-st { margin-right:6px; vertical-align:1px; } .ln .tx :is(.q, .b) { margin-right:6px; } .ln .tx .tm { font-size:12.5px; color:var(--muted); white-space:nowrap; }
+  .ln .tx .su { display:block; font-size:13px; color:var(--tx-2); }
+
+  /* 달린 줄. 시킨 때는 모르므로 왼쪽 끝은 흐려진다 */
+  .tk { position:relative; display:block; height:20px; color:var(--line-3); }
+  .tk > * { position:absolute; top:50%; }
+  .tk .tail { right:calc((1 - var(--x)) * 100%); width:min(130px, var(--x) * 100%); height:3px; margin-top:-1.5px; background:linear-gradient(to left, currentColor, transparent); }
+  .tk .on { left:calc(var(--x) * 100%); right:0; height:3px; margin-top:-1.5px; background:currentColor; transform-origin:left; overflow:hidden; }
+  .tk .gap { left:calc(var(--x) * 100%); right:0; border-top:2px dotted currentColor; margin-top:-1px; opacity:.55; }
+  .tk .mk { left:calc(var(--x) * 100%); width:20px; height:20px; margin:-10px 0 0 -10px; border-radius:6px; display:grid; place-items:center; background:currentColor; box-shadow:0 0 0 3px var(--bg); }
+  .tk .mk svg { width:13px; height:13px; fill:none; stroke:var(--bg); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+  .idle:not(.merged) .tk .pt { background:var(--muted); } .tk .pt { z-index:1; left:calc(var(--p, var(--x)) * 100%); width:9px; height:9px; margin:-4.5px 0 0 -4.5px; border-radius:50%; background:currentColor; box-shadow:0 0 0 2px var(--bg); }
+  .tk .end { left:100%; }
+  .ask .tk, .allow .tk { color:var(--red); } .merge .tk { color:var(--accent); } .new .tk .pt { background:var(--red); } .working .tk { color:var(--amber); } .merged .tk { color:var(--green); }
+  .working .tk .on::after { content:''; position:absolute; inset:0; width:46px; background:linear-gradient(to right, transparent, var(--bg), transparent); animation:ride 2.4s linear infinite; }
+  @keyframes ride { from { left:-46px; } to { left:100%; } }
+  .just .tk .on { animation:depart .9s cubic-bezier(.2,.8,.2,1); } @keyframes depart { from { transform:scaleX(0); } }
+  .just .tk .end { animation:arrive .9s ease-out; } @keyframes arrive { 0%, 80% { opacity:0; } }
+
+  /* 지금 뒤: 갈 길 */
+  .nx { position:relative; align-self:center; padding:4px 0 4px 30px; min-width:0; font-size:13px; line-height:1.45; color:var(--tx-2); }
+  .nx small { display:block; font-size:12px; color:var(--muted); }
+  .nx .slot { width:100%; min-height:26px; padding:0 8px; margin-left:-8px; border-radius:6px; text-align:left; color:var(--muted); } .nx .slot:hover, .nx .slot:focus-visible { background:var(--hover); color:var(--text); }
+  .nx .slot.tp { color:var(--tx-2); padding:3px 8px; }
+  .nx .wt { display:flex; align-items:center; gap:8px; } .nx .wt span { flex:0 1 auto; min-width:0; color:var(--text); overflow-wrap:anywhere; } .nx .wt .btn { flex:none; } .nx .wt + .wt { margin-top:6px; }
+  .nx .pre { color:var(--accent); overflow-wrap:anywhere; }
+
+  .thin { padding:1px 0; } .thin > .hqh { padding-top:2px; display:flex; align-items:center; margin-right:calc(-1 * var(--nm)); white-space:nowrap; } .thin .hd b { font-weight:500; font-size:14px; color:var(--tx-2); } .thin .hqh .no { background:none; font-weight:500; color:var(--muted); } .thin .sv { margin:0 0 0 8px; }
+  .thin .rail { align-self:center; margin-left:var(--nm); border-top:1px solid var(--line-2); } .thin .nx { padding-block:2px; }
+  .thin:has(.cp) > .hqh { align-items:flex-start; padding-top:4px; } .thin:has(.cp) .rail { align-self:start; margin-top:17px; }
+  .ln.fold .hqt { padding-block:2px; } .fold .a .t { font-weight:500; color:var(--tx-2); font-size:13px; } .fold .chv { flex:none; width:34px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .fold [aria-expanded=true] .chv { transform:rotate(90deg); }
+
+  /* 멈춘 자리를 벌린 곳: 지금 선 왼쪽은 읽는 자리, 오른쪽은 답하는 자리 */
+  .open > .hqt { background:var(--hover); }
+  .pn2 { position:relative; display:grid; grid-template-columns:minmax(0,1fr) var(--nx); padding:4px 0 18px; animation:opn .18s ease-out; } @keyframes opn { from { opacity:0; transform:translateY(-5px); } }
+  .pn2 .rd { padding:0 28px 0 0; min-width:0; } .pn2 #log { overflow:visible; padding:0; } .pn2 #log .m { padding-inline:0; } .pn2 #log .m:hover, #tv #log .m:hover { background:none; } .pn2 .text, #tv .text { line-height:1.6; max-width:760px; }
+  .rd .ft { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin:10px 0 0 44px; font-size:12.5px; color:var(--muted); }
+  .rd pre.text, .cmdl { margin:8px 0 0 44px; } .cmdl code { display:inline-block; }
+  .pn2 .rp { min-width:0; padding-left:22px; align-self:start; position:sticky; top:32px; }
+  .to2 { display:flex; align-items:center; gap:4px 7px; margin:4px 0 8px; font-size:13px; color:var(--tx-2); } .to2 b { color:var(--text); } .to2 > span:not(.kn, .fc) { min-width:0; overflow-wrap:anywhere; } .to2 .kn { flex:none; display:inline-grid; place-items:center; margin:0; }
+  :is(.to2, .sumr) .fc { position:relative; left:auto; top:auto; flex:none; width:20px; height:20px; } :is(.to2, .sumr) .fc .av { width:20px; height:20px; min-width:20px; border-radius:5px; }
+  .acts { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+  .rp .prop { margin:0 0 10px; font-size:14px; } .rp .prop p { margin:0; } .rp .prop small { display:block; margin:3px 0 8px; font-size:12.5px; line-height:1.5; color:var(--tx-2); } .rp .prop .acts { margin:0 0 4px; }
+  #stage .cmd.cp { margin:0; padding:0; border:0; max-height:none; overflow:visible; } #stage .cp .bar { gap:6px; }
+  .nx .hq-seg { margin-bottom:8px; }
+
+  #pg { flex:none; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px; padding:6px 24px; border-top:1px solid var(--line); font-size:12.5px; color:var(--muted); } #pg .btn[aria-current] { border-color:var(--accent); color:var(--accent); } #pg span { margin-right:10px; }
+  #hqView #cmd { padding:10px 24px 14px; } #cmd .bar { gap:6px; } #cmd textarea { min-height:44px; } #cmd .hint { margin:0 auto 0 0; display:flex; flex-wrap:wrap; gap:6px; padding-left:0; }
+  #cmdPlan .res { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; } #cmdPlan .pi select { min-width:0; } #cmd .plan .pi { grid-template-columns:minmax(150px,270px) 1fr auto; }
+
+  #draw { flex:none; max-height:46%; overflow-y:auto; padding:12px 24px 14px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); font-size:13px; } #draw > div { max-width:760px; }
+  #draw .mgr-seg { max-width:420px; } #draw p { margin:8px 0; color:var(--tx-2); } .sumr { display:flex; align-items:center; gap:8px; min-height:32px; cursor:pointer; } .sumr input { accent-color:var(--accent); width:16px; height:16px; margin:0; flex:none; } .sumr .kn { display:inline-grid; place-items:center; margin:0; } .sumr span.g { min-width:0; overflow-wrap:anywhere; } .sumr small { margin-left:auto; white-space:nowrap; color:var(--muted); font-size:12.5px; }
+  #draw .hh { display:flex; align-items:center; gap:8px; margin-bottom:8px; } #draw .hh b { margin-right:auto; font-size:14px; }
+
+  #tv > .to2 { flex:none; margin:0; padding:10px 24px; border-bottom:1px solid var(--line); } #tv > .rp { flex:none; padding:10px 24px 16px; border-top:1px solid var(--line); } #tv .rp > * { max-width:800px; }
+  #tv .cmdl { margin-left:64px; padding:0; } #tv > .to2 { flex-wrap:wrap; }
+  #cmd.ask2 .bar { display:none; }
+  .none2 { padding:28px 0; color:var(--muted); font-size:14px; }
+
+  /* 좁은 창: 이름이 줄 위로 올라가고, 벌린 곳은 위아래로 쌓인다 */
+  @container (max-width:1040px) {
+    .tbl { --nm:0px; --nx:230px; } .ln > .hqt { grid-template-columns:minmax(0,1fr); gap:2px; } .pn2 { grid-template-columns:minmax(0,1fr); background:var(--bg); z-index:1; gap:12px; } .pn2 .rp { position:static; padding:0; max-width:760px; }
+  }
+  /* 폰: 노선은 프로젝트마다 띠 하나로 줄고, 물음이 글로 먼저 나온다 */
+  @container (max-width:720px) {
+    .tbl { --pj:0px; --nx:0px; } .tb, .sc, #draw { padding-inline:14px; } .nowl, #wire { display:none; }
+    .tb .hq-seg { width:100%; display:grid; grid-template-columns:repeat(5,1fr); } .tb .hq-seg button { height:40px; padding:0; line-height:1.3; } .tb .hq-seg i { display:block; margin:0; } .tb #hqQ { flex:1 1 120px; height:40px; font-size:16px; margin:0; }
+    .ax { margin:0 10px 0 0; } .ax .n { transform:translateX(-60%); }
+    .rt { grid-template-columns:minmax(0,1fr); padding:8px 0 6px; } .rt > .hqh { display:flex; flex-wrap:wrap; align-items:center; padding:0; gap:0 10px; } .rt .sv { margin:0; } .hqh .no::after { content:''; position:absolute; inset:-7px -6px; }
+    .strip { display:block; flex:0 0 calc(100% - 10px); position:relative; } .strip .tk { height:16px; } .strip .tk > * { --x:var(--p); } .strip .rl { left:0; right:0; border-top:2px solid var(--line-2); margin-top:-1px; } .strip .mk { width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:4px; } .strip .mk svg { width:9px; height:9px; } .strip .on::after { display:none; }
+    .strip .ask, .strip .allow { color:var(--red); } .strip .merge { color:var(--accent); } .strip .working { color:var(--amber); } .strip .new { color:var(--red); } .strip .idle { color:var(--line-3); }
+    .ln { grid-template-columns:minmax(0,1fr); } .ln > .hqt { min-height:44px; padding:6px 0; gap:3px; border-radius:8px; } .ln .tk { display:none; } .ln .tx, .ln .tx.l { padding:0 0 0 46px; text-align:left; }
+    .ln .kn { height:24px; } .ln .a { padding:0; } .ln .tx .q { margin-right:4px; } .ln .tx .pill-st { margin-right:4px; padding:0 5px; } .ln .wt .btn { margin:-6px 0; } .ln .nx { padding:0 0 6px 46px; } .ln .nx .slot, .ln .nx.t0, .nx:has(> .tp) { display:none; }
+    .thin { padding:2px 0; display:flex; align-items:center; } .thin .strip { display:none; } .thin .ln { flex:1; display:block; min-width:0; } .thin .rail { display:none; } .thin .nx { padding:0; } .thin .nx .slot { display:block; min-height:40px; margin:0; text-align:right; } .thin:has(.cp) { display:block; }
+    .fold .chv { width:38px; }
+    .rd .ft, .cmdl { margin-left:0; } .pn2 .rd { padding:0; }
+    .reading > #cmd { display:none; } #pg { padding-inline:10px; } #hqView #cmd { padding:8px 12px 10px; } #cmd:not(.on) .bar { display:none; } #cmd .hint .btn { white-space:normal; height:auto; padding-block:8px; text-align:left; line-height:1.35; } #cmd .hint { flex:1 1 100%; } #cmd .bar { flex-wrap:wrap; }
+    #cmd .plan .pi { grid-template-columns:minmax(0,1fr) auto; } #tv > * { padding-inline:14px !important; } #tv .cmdl { margin-left:56px; padding:0 !important; } #tv #log .m { padding-inline:0; } .rt .hd { position:static; }
+    #stage :is(.btn, .lnk) { min-height:40px; } #stage .icon-btn { width:40px; height:40px; } #stage .nx .hq-seg button { height:40px; } .sumr { min-height:44px; } #stage textarea { font-size:16px; } .mgr-seg button { height:40px; } .plan .rm { width:40px; height:40px; } #cmd .plan select { height:40px; }
+  }
+  @media (prefers-reduced-motion:reduce) { .working .tk .on::after { display:none; } .just .tk *, .pn2 { animation:none; } }
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const H = window.HUDDLE, E = D.esc, $ = s => document.querySelector(s), stage = $('#stage'), PAGE = 60;
+  const ICON = {
+    ask: '<svg viewBox="0 0 24 24"><path d="M8 9a4 4 0 1 1 5.6 3.6c-1 .5-1.6 1.2-1.6 2.4M12 19.5v.1"/></svg>',
+    merge: '<svg viewBox="0 0 24 24"><path d="M7 4v16M17 4v3c0 4-10 4-10 9"/></svg>',
+    allow: '<svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M13 19h6"/></svg>',
+  };
+  const PLUG = '<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>', CHV = '<svg class="chv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>', X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const PILL = { ask: ['waiting', '물어봄'], merge: ['merge', '합칠까요'], allow: ['waiting', '허락 기다림'] };
+  const EX = ['1-2 끝나면 상점에 새 작물 넣고, 별자리지도는 합쳐 줘', '1/ 커밋해 3/ 테스트 돌려'];
+  const MODE = { 꺼짐: '스스로 답하지 않습니다.', 승인받고: '답을 먼저 써 두고, 승인하신 것만 보냅니다.', 반자동: '묻는 말에는 스스로 답하고, 합치기와 명령은 여쭙니다.', 자동: '묻는 말, 합치기, 명령을 스스로 정합니다.' };
+
+  // open 벌려 놓은 채팅 { id, mode: read 답 읽기 | next 다음 일 적기 }. id가 p5면 5번 프로젝트의 새 채팅
+  let f = 'all', q = '', page = 0, open = null, last = null, plan = null, draw = null, note = '', just = null, newAi = 'claude', view = null;
+  const keep = new Set(), unfold = new Set(), drafts = {}, picked = new Set();
+
+  // ── 시간 자리: 최근일수록 넓게. 마지막 말의 시각(min)만 쓴다
+  const MAX = Math.max(60, ...H.talks.map(t => t.min)) * 1.25, pos = m => 1 - Math.log(1 + m / 6) / Math.log(1 + MAX / 6);
+  const TICKS = [5, 15, 30, 60, 180, 720, 1440, 4320, 10080].reduce((a, m) => { const x = pos(m); return x > .03 && x < (a.at(-1)?.x ?? 1) - .13 ? [...a, { m, x }] : a; }, []);
+
+  const ai = t => H.aiName[t.ai], who = t => `${D.no(t)} ${ai(t)}`, stops = () => H.talks.filter(D.isNeed), waitsTo = t => H.waits.filter(w => w.then === t.id);
+  const tied = t => H.waits.some(w => w.then === t.id || w.when === t.id);
+  const IS = { all: () => true, stop: D.isNeed, work: t => t.state === 'working', new: t => t.state === 'new', wait: tied };
+  const hit = t => { const s = q.trim().toLowerCase(); return !s || (/^\d+-?\d*$/.test(s) ? (s.includes('-') ? D.no(t).startsWith(s) : String(t.p.n) === s) : t.p.name.toLowerCase().includes(s) || t.title.toLowerCase().includes(s)); };
+  const hitP = p => { const s = q.trim().toLowerCase(); return !s || String(p.n) === s || p.name.toLowerCase().includes(s); };
+
+  function rows() {
+    const out = [];
+    for (const p of H.projects) {
+      const list = p.talks.filter(t => (IS[f](t) && hit(t)) || keep.has(t.id) && f !== 'all');
+      const rest = f === 'all' && !q ? list.filter(t => t.state === 'idle' && !keep.has(t.id) && !tied(t)) : [], fold = rest.length > 2;
+      for (const t of list) if (!fold || !rest.includes(t)) out.push({ p, t });
+      if (fold) { out.push({ p, rest }); if (unfold.has(p.n)) for (const t of rest) out.push({ p, t }); }
+      if (!p.talks.length && f === 'all' && hitP(p)) out.push({ p });
+    }
+    return out;
+  }
+
+  // ── 그리기
+  const composer = (id, hint, extra = '', quiet) => { const h = D.composer({ id: `c-${id}`, hint }); return `<div class="cmd cp">${extra ? h.replace('<span class="sp"', `${''}<span class="sp"`).replace(`<button type="button" class="btn sm" data-send="c-${id}">`, `${extra}<button type="button" class="btn sm${quiet ? ' ghost' : ''}" data-send="c-${id}">`) : quiet ? h.replace('class="btn sm"', 'class="btn ghost sm"') : h}</div>`; };
+  const toWhom = t => `<div class="to2"><span class="kn">${D.no(t)}</span>${D.face(t.ai)}<span>${E(t.title)}의 <b>${ai(t)}</b>에게</span></div>`;
+
+  function track(t) {
+    const S = t.state, from = t.from ?? t.min, moving = S === 'working' || t.from != null;
+    return `<span class="tk" aria-hidden="true"><i class="tail"></i>${moving ? '<i class="on"></i>' : ''}${D.isNeed(t) ? `<i class="gap"></i><i class="mk">${ICON[S]}</i>` : t.from != null ? '<i class="pt"></i><i class="pt end"></i>' : S === 'working' ? '<i class="pt end"></i>' : '<i class="pt"></i>'}</span>`;
+  }
+  function says(t) {
+    const e = t.state === 'working' || t.from != null ? 1 : pos(t.min), l = e < .5 ? ' l' : '', su = t.sum ? `<span class="su">요약: ${E(t.sum)}</span>` : '';
+    const body = D.isNeed(t) ? `<span class="pill-st ${PILL[t.state][0]}">${PILL[t.state][1]}</span><span class="q">${E(t.need)}</span><span class="tm">${D.ago(t.min)}</span>`
+      : `<span class="${t.state === 'new' ? 'q' : 'b'}">${E(t.line)}</span><span class="tm">${t.state === 'working' ? '일하는 중' : t.state === 'new' ? `새 답 · ${D.ago(t.min)}` : D.ago(t.min)}</span>`;
+    return `<span class="tx${l}" style="--e:${e.toFixed(4)};display:block">${body}${su}</span>`;
+  }
+  function next(t) {
+    const pre = plan?.find(x => x.to === t.id && !x.dup);
+    if (pre) return `<div class="nx"><div class="pre"><small>보내기 전</small>${E(pre.merge ? 'main에 합치기' : pre.say)}</div></div>`;
+    if (open?.id === t.id && open.mode === 'next') return `<div class="nx">${toWhom(t)}${composer(t.id, `${ai(t)}에게 다음 일 적기`, '<button type="button" class="btn ghost sm" data-do="close">닫기</button>' + (t.state === 'working' ? `<button type="button" class="btn ghost sm" data-do="after" data-id="${t.id}">끝나면 보내기</button>` : ''))}</div>`;
+    const w = waitsTo(t);
+    if (w.length) return `<div class="nx">${w.map(x => `<div class="wt" data-wire="${x.when}"><span><small>${D.no(H.talk(x.when))} 끝나면</small>${E(x.task)}</span><button type="button" class="btn ghost sm" data-do="unwait" data-i="${H.waits.indexOf(x)}" aria-label="맡겨 둔 일 취소: ${E(x.task)}">취소</button></div>`).join('')}</div>`;
+    if (open?.id === t.id) return '<div class="nx t0"></div>';
+    if (t.tip) return `<div class="nx"><button type="button" class="slot tp" data-do="read" data-id="${t.id}"><small>감독 제안</small>${E(t.tip.say)}</button></div>`;
+    return `<div class="nx t0"><button type="button" class="slot" data-do="next" data-id="${t.id}" aria-label="${who(t)}에게 다음 일 적기">다음 일 적기</button></div>`;
+  }
+  function reply(t) {
+    const need = D.isNeed(t);
+    return `<div class="rp">${toWhom(t)}
+      ${t.state === 'merge' ? '<div class="acts"><button type="button" class="btn" data-do="merge">main에 합치기</button></div>' : ''}${t.state === 'allow' ? '<div class="acts"><button type="button" class="btn" data-do="allow">허락</button><button type="button" class="btn ghost" data-do="deny">거절</button></div>' : ''}
+      ${t.tip ? `<div class="prop"><div class="pl">감독 제안</div><p>${E(t.tip.say)}</p><small>${E(t.tip.why)}</small><div class="acts"><button type="button" class="btn ghost sm" data-do="tip">그대로 보내기</button><button type="button" class="btn ghost sm" data-do="edit">고쳐 쓰기</button></div></div>` : ''}
+      ${composer(t.id, need ? `${ai(t)}에게 답하기` : `${ai(t)}에게 다음 일 적기`, t.state === 'working' ? `<button type="button" class="btn ghost sm" data-do="after" data-id="${t.id}">끝나면 보내기</button>` : '', t.state === 'merge' || t.state === 'allow')}</div>`;
+  }
+  const meta = t => [E(t.branch), t.files ? `바꾼 파일 ${t.files}개` : ''].filter(Boolean).join(' · ');
+  const cmdl = t => t.cmd ? `<div class="cmdl text">하려는 명령 <code>${E(t.cmd)}</code></div>` : '';
+  function panel(t) {
+    const n = nextStop(1, t);
+    return `<div class="pn2" id="pn2"><div class="rd"><div id="log" class="dm">${D.bubble(t.did)}${D.answer(t)}</div>${cmdl(t)}<div class="ft"><span>${meta(t)}</span><button type="button" class="btn ghost sm" data-do="talk">대화로 가기</button>${n && n !== t ? `<button type="button" class="btn ghost sm" data-do="step" data-d="1">다음 멈춘 곳 ${D.no(n)}</button>` : ''}<button type="button" class="btn ghost sm" data-do="close">닫기</button></div></div>${reply(t)}</div>`;
+  }
+  function lane(t) {
+    const on = open?.id === t.id, read = on && open.mode === 'read';
+    return `<div class="ln ${t.state}${read ? ' open' : ''}${just === t.id ? ' just' : ''}${t.merged ? ' merged' : ''}" data-ln="${t.id}" style="--x:${pos(t.from ?? t.min).toFixed(4)}"><button type="button" class="hqt${t.state === 'new' || t.state === 'ask' || t.state === 'allow' ? ' unseen' : ''}" data-do="toggle" data-id="${t.id}" aria-expanded="${read}"><span class="a"><span class="kn">${D.no(t)}</span>${D.face(t.ai)}<span class="t">${E(t.title)}</span></span><span>${says(t)}${track(t)}</span></button>${next(t)}</div>${read ? panel(t) : ''}`;
+  }
+  function foldRow({ p, rest }) {
+    return `<div class="ln fold idle"><button type="button" class="hqt" data-do="fold" data-n="${p.n}" aria-expanded="${unfold.has(p.n)}"><span class="a">${CHV}<span class="t">쉬는 채팅 ${rest.length}개</span></span><span class="tk" aria-hidden="true">${rest.map(t => `<i class="pt" style="--p:${pos(t.min).toFixed(4)}"></i>`).join('')}</span></button></div>`;
+  }
+  function strip(p) {
+    const o = { idle: 0, new: 1, working: 2 }, l = [...p.talks].sort((a, b) => (o[a.state] ?? 3) - (o[b.state] ?? 3));
+    return `<div class="strip" aria-hidden="true"><div class="tk"><i class="rl"></i>${l.map(t => { const s = `style="--p:${pos(t.from ?? t.min).toFixed(4)}"`; return t.state === 'working' ? `<i class="on working" ${s}></i><i class="pt working" style="--p:1"></i>` : D.isNeed(t) ? `<i class="${t.state}" ${s.replace('style="', 'style="position:static;')}><i class="mk" style="position:absolute;top:50%">${ICON[t.state]}</i></i>` : `<i class="pt ${t.state}" style="--p:${pos(t.min).toFixed(4)}"></i>`; }).join('')}</div></div>`;
+  }
+  function route(p, list) {
+    const sv = p.servers.length ? `<span class="sv" title="켜진 서버">${PLUG}${p.servers.map(s => `:${s}`).join(' ')}</span>` : '';
+    const head = `<div class="hqh"><div class="hd"><button type="button" class="no" data-do="num" data-n="${p.n}" aria-label="${p.n}번 ${E(p.name)}에 시키기" title="${p.n}번에 시키기">${p.n}</button><b>${E(p.name)}</b></div>${sv}${p.talks.length ? strip(p) : ''}</div>`;
+    if (p.talks.length) return `<section class="rt" aria-label="${E(p.name)}">${head}<div>${list.map(r => r.rest ? foldRow(r) : lane(r.t)).join('')}</div></section>`;
+    const id = `p${p.n}`, pre = plan?.find(x => x.to === id);
+    return `<section class="rt thin" aria-label="${E(p.name)}">${head}<div class="ln"><div class="rail"></div><div class="nx">${pre ? `<div class="pre"><small>보내기 전</small>${E(pre.say)}</div>` : open?.id === id ? `<div class="to2"><span class="kn">${p.n}-1</span><span>새 채팅, <b>${H.aiName[newAi]}</b>에게</span></div><div class="hq-seg" role="group" aria-label="일할 AI">${Object.entries(H.aiName).map(([k, v]) => `<button type="button" data-do="ai" data-ai="${k}" class="${k === newAi ? 'on' : ''}" aria-pressed="${k === newAi}">${v}</button>`).join('')}</div>${composer(id, `${H.aiName[newAi]}에게 첫 일 적기`, '<button type="button" class="btn ghost sm" data-do="close">닫기</button>')}` : `<button type="button" class="slot" data-do="next" data-id="${id}" aria-label="${E(p.name)}에 첫 일 적기">첫 일 적기</button>`}</div></div></section>`;
+  }
+
+  stage.innerHTML = `<div id="bf"><div class="hq-tools tb"><div class="hq-seg" id="seg" role="group" aria-label="골라 보기"></div><div class="hop" id="go"></div><input type="search" id="hqQ" placeholder="번호, 프로젝트, 채팅 찾기" aria-label="번호, 프로젝트, 채팅 찾기"></div><section id="draw" hidden></section><div class="sc" id="sc"><div class="tbl" id="bd"></div></div><nav id="pg" aria-label="쪽" hidden></nav>
+    <div class="cmd" id="cmd"><div id="cmdPlan" aria-live="polite"></div><div class="composer"><textarea id="cmdIn" rows="1" placeholder="감독에게 여러 프로젝트 일 시키기" aria-label="감독에게 여러 프로젝트 일 시키기"></textarea><div class="bar"><span class="hint">${EX.map((x, i) => `<button type="button" class="btn ghost sm" data-do="ex" data-i="${i}">${x}</button>`).join('')}</span><button type="button" class="btn sm" data-do="ask">감독에게 보내기</button></div></div></div></div><div id="tv" hidden></div>`;
+  $('#mgrShow').setAttribute('aria-expanded', 'false'); $('#hqBrief').setAttribute('aria-expanded', 'false');
+
+  function board() {
+    const all = rows(), pages = Math.max(1, Math.ceil(all.length / PAGE)); page = Math.min(page, pages - 1);
+    const now = all.slice(page * PAGE, page * PAGE + PAGE), by = new Map(); for (const r of now) by.has(r.p) ? by.get(r.p).push(r) : by.set(r.p, [r]);
+    const none = { stop: '멈춘 곳이 없습니다.', work: '일하는 AI가 없습니다.', new: '안 본 답이 없습니다.', wait: '맡겨 둔 일이 없습니다.' };
+    $('#bd').innerHTML = now.length ? `<div class="nowl"></div><div class="ax" aria-hidden="true"><div>${TICKS.map(t => `<span style="left:${t.x * 100}%">${D.ago(t.m)}</span>`).join('')}<span class="n">지금</span></div></div>${[...by].map(([p, l]) => route(p, l)).join('')}<svg id="wire" aria-hidden="true"></svg>` : `<div class="none2">${q ? '찾는 채팅이 없습니다.' : none[f]}</div>`;
+    const c = { all: H.talks.length, stop: stops().length, work: H.talks.filter(IS.work).length, new: H.talks.filter(IS.new).length, wait: H.waits.length }, L = { all: '전체', stop: '멈춘 곳', work: '일하는 중', new: '안 본 답', wait: '맡겨 둔 일' };
+    $('#seg').innerHTML = Object.keys(L).map(k => `<button type="button" data-do="filter" data-f="${k}" class="${f === k ? 'on' : ''}" aria-pressed="${f === k}">${L[k]}<i>${c[k]}</i></button>`).join('');
+    $('#go').innerHTML = c.stop ? '<button type="button" class="btn ghost sm" data-do="step" data-d="-1">이전 멈춘 곳</button><button type="button" class="btn ghost sm" data-do="step" data-d="1">다음 멈춘 곳</button>' : '';
+    const pg = $('#pg'); pg.hidden = pages < 2;
+    if (pages > 1) { const show = [...Array(pages).keys()].filter(i => !i || i === pages - 1 || Math.abs(i - page) < 3); pg.innerHTML = `<span>프로젝트 ${now[0].p.n}~${now.at(-1).p.n}번</span>` + show.map((i, k) => `${k && i - show[k - 1] > 1 ? '…' : ''}<button type="button" class="btn ghost sm" data-do="page" data-i="${i}" ${i === page ? 'aria-current="page"' : ''} aria-label="${i + 1}쪽">${i + 1}</button>`).join(''); }
+    for (const a of $('#bd').querySelectorAll('textarea')) { a.value = drafts[a.id] ?? ''; grow(a); }
+    just = null; wires();
+  }
+  // 맡겨 둔 일: 앞 채팅의 줄 끝에서 뒤 채팅의 앞길로 잇는다
+  function wires() {
+    const s = $('#wire'); if (!s || !s.getBoundingClientRect().width) return;
+    const o = s.getBoundingClientRect(); s.innerHTML = [...$('#bd').querySelectorAll('[data-wire]')].map((w, i) => {
+      const a = $(`[data-ln="${w.dataset.wire}"] .tk`)?.getBoundingClientRect(), b = w.getBoundingClientRect(); if (!a) return '';
+      const x = a.right - o.left, y = a.top + a.height / 2 - o.top, x2 = b.left - o.left - 7, y2 = b.top + b.height / 2 - o.top, g = x + 11 + i % 2 * 5, d = Math.sign(y2 - y), r = Math.min(5, Math.abs(y2 - y) / 2);
+      return `<path d="M${x + 6} ${y}H${g - r}Q${g} ${y} ${g} ${y + d * r}V${y2 - d * r}Q${g} ${y2} ${g + r} ${y2}H${x2}"/><circle cx="${x2}" cy="${y2}" r="2.5"/>`;
+    }).join('');
+  }
+  const grow = a => { a.style.height = 'auto'; a.style.height = `${Math.max(a.scrollHeight, 44)}px`; };
+
+  function cmdBar() {
+    const box = $('#cmdPlan');
+    if (plan) box.innerHTML = `<div class="plan">${plan.map((x, i) => {
+      const t = H.talk(x.to), sel = x.p.talks.length ? `<select class="pn" data-to="${i}" aria-label="받는 채팅"${x.merge || x.when ? ' disabled' : ''}>${x.p.talks.map(k => `<option value="${k.id}" ${k.id === x.to ? 'selected' : ''}>${E(`${who(k)} · ${k.title}`)}</option>`).join('')}</select>` : `<span class="pn">${x.p.n}-1 ${H.aiName.claude} · 새 채팅</span>`;
+      const to = x.dup ? '이미 맡겨 둔 일이라 그대로 둡니다.' : x.when ? `${who(H.talk(x.when))}의 일이 끝나면 ${ai(t)}에게 보냅니다.` : x.merge ? `${E(x.p.name)}의 ${E(t.branch)}을 main에 합칩니다.` : t && D.isNeed(t) ? `${E(x.p.name)}. 멈춘 곳의 답으로 들어갑니다: ${E(t.need)}` : E(x.p.name);
+      return `<div class="pi">${sel}${x.merge ? '<span>main에 합치기</span>' : `<input data-say="${i}" value="${E(x.say)}" aria-label="보낼 말"${x.dup ? ' disabled' : ''}>`}<button type="button" class="rm" data-do="drop" data-i="${i}" aria-label="빼기">${X}</button><div class="to">${to}</div></div>`;
+    }).join('')}<div class="pf"><span class="msg">${plan.filter(x => !x.dup).length}곳에 보냅니다</span><button type="button" class="btn ghost sm" data-do="noplan">취소</button><button type="button" class="btn sm" data-do="send">보내기</button></div></div>`;
+    else box.innerHTML = note ? `<div class="res">${note}</div>` : '';
+    $('#cmd').classList.toggle('ask2', !!plan); $('#bf').classList.toggle('reading', !!open); $('#cmd').classList.toggle('on', !!plan || !!$('#cmdIn').value || document.activeElement === $('#cmdIn'));
+  }
+  function render(focus) { board(); cmdBar(); D.side(); $('#mgrShow').textContent = `감독 ${H.manager.mode}`; if (focus) (typeof focus === 'string' ? $(focus) : focus)?.focus({ preventScroll: true }); }
+
+  // ── 열고 옮겨 다니기
+  const wide = () => matchMedia('(hover:hover) and (min-width:721px)').matches;
+  function show(id, mode = 'read') {
+    note = '';
+    const t = H.talk(id); if (t) { last = id; keep.add(id); if (mode === 'read' && t.state === 'new') t.state = 'idle'; }
+    open = { id, mode };
+    let r = rows(), i = r.findIndex(x => x.t?.id === id || !x.t && !x.rest && `p${x.p.n}` === id);
+    if (i < 0) { f = 'all'; q = $('#hqQ').value = ''; r = rows(); i = r.findIndex(x => x.t?.id === id); }
+    if (i >= 0) page = Math.floor(i / PAGE);
+    render(wide() || mode === 'next' ? `#c-${id}` : `[data-ln="${id}"] > .hqt`); reveal(id);
+  }
+  function reveal(id) {
+    const a = id[0] === 'p' ? $(`#c-${id}`)?.closest('.rt') : $(`[data-ln="${id}"]`), s = $('#sc'); if (!a) return;
+    const b = (open?.mode === 'read' && $('#pn2')) || a, o = s.getBoundingClientRect(), top = a.getBoundingClientRect().top - o.top - 34, over = b.getBoundingClientRect().bottom - o.bottom + 8;
+    if (top < 0) s.scrollTop += top; else if (over > 0) s.scrollTop += Math.min(over, top);
+  }
+  function nextStop(d, from = H.talk(last)) {
+    const l = stops(); if (!l.length) return null; if (!from) return d > 0 ? l[0] : l.at(-1);
+    const at = H.talks.indexOf(from), g = d > 0 ? l.find(t => H.talks.indexOf(t) > at) ?? l[0] : l.findLast(t => H.talks.indexOf(t) < at) ?? l.at(-1); return g;
+  }
+  const shut = () => { const id = open?.id; open = null; render(id && (id[0] === 'p' ? `[data-do="next"][data-id="${id}"]` : `[data-ln="${id}"] > .hqt`)); };
+
+  // ── 시키기: 데이터를 바꾼다. 멈췄던 자리(from)에서 다시 달린다
+  function go(t, say, line = '보내신 말을 읽는 중') {
+    (t.past ??= []).push({ did: t.did, full: t.full, min: t.min });
+    Object.assign(t, { from: t.state === 'working' ? t.from ?? t.min : t.min, state: 'working', min: 0, did: say, line, full: `<p>${E(line)}</p>`, need: null, tip: null, cmd: null, files: 0, sum: null, merged: false }); keep.add(t.id); delete drafts[`c-${t.id}`]; just = t.id; last = t.id;
+  }
+  function merge(t) {
+    (t.past ??= []).push({ did: t.did, full: t.full, min: t.min });
+    Object.assign(t, { from: t.min, state: 'idle', min: 0, did: '합쳐 주세요.', line: 'main에 합쳤습니다.', full: '<p>main에 합쳤습니다.</p>', branch: 'main', need: null, tip: null, files: 0, sum: null, merged: true }); keep.add(t.id); just = t.id; last = t.id;
+  }
+  const answer = (t, say) => t.state === 'merge' && /^합쳐 ?(줘|주세요)\.?$/.test(say) ? merge(t) : go(t, say);
+  function start(p, say, by) { const t = { id: `n${p.n}-${Date.now()}`, k: p.talks.length + 1, title: say.length > 24 ? `${say.slice(0, 24)}…` : say, ai: by, state: 'working', min: 0, did: say, line: '보내신 말을 읽는 중', full: '<p>보내신 말을 읽는 중</p>', branch: 'main', need: null, tip: null, cmd: null, files: 0, p }; p.talks.push(t); H.talks.splice(0, H.talks.length, ...H.projects.flatMap(x => x.talks)); keep.add(t.id); just = last = t.id; return t; }
+  function told(text) { const n = nextStop(1); note = `<span>${text}</span>${n ? `<button type="button" class="btn ghost sm" data-do="step" data-d="1">다음 멈춘 곳 ${D.no(n)}</button>` : ''}`; }
+  function done(t, text) { told(text); open = null; if (view) { view = null; $('#tv').hidden = true; $('#bf').hidden = false; } render(`[data-ln="${t.id}"] > .hqt`); reveal(t.id); }
+
+  // ── 감독: 번호로 쓴 것은 그대로 나누고, 말로 쓴 것은 예시만 안다
+  function read(text) {
+    const P = n => H.projects.find(p => p.n === n), s = text.trim(), miss = n => (note = `<span class="no">${n}을 찾지 못했습니다.</span>`, null);
+    if (s === EX[0]) {
+      const a = P(1)?.talks.find(t => t.k === 2), b = P(1)?.talks.find(t => t.k === 3), c = P(2)?.talks.find(t => t.state === 'merge'), out = [];
+      if (a && b) { const say = '새 작물을 상점에 넣기'; out.push({ p: b.p, to: b.id, when: a.id, say, dup: H.waits.some(w => w.when === a.id && w.then === b.id && w.task === say) }); }
+      if (c) out.push({ p: c.p, to: c.id, merge: true, say: '합쳐 주세요.' });
+      return out.length ? out : (note = '<span class="no">1-2와 합칠 채팅을 찾지 못했습니다.</span>', null);
+    }
+    const m = [...s.matchAll(/(\d+)(?:-(\d+))?\/\s*([^]*?)(?=\s*\d+(?:-\d+)?\/|$)/g)];
+    if (!m.length || m[0].index) { note = '<span>시안이라 예시 문장에만 답합니다.</span>'; return null; }
+    const out = []; for (const [, n, k, say] of m) { const p = P(+n), t = k ? p?.talks.find(x => x.k === +k) : p?.talks[0]; if (!p || k && !t) return miss(k ? `${n}-${k}` : `${n}번`); if (say.trim()) out.push({ p, to: t?.id ?? `p${p.n}`, say: say.trim() }); }
+    return out.length ? out : (note = '<span class="no">보낼 말이 비었습니다.</span>', null);
+  }
+  function ask() { const v = $('#cmdIn').value; if (!v.trim()) return $('#cmdIn').focus(); note = ''; open = null; plan = read(v); render(plan ? '[data-do="send"]' : '#cmdIn'); if (plan) reveal(plan[0].to); }
+  function send() {
+    const l = plan.filter(x => !x.dup), names = []; plan = null; let first;
+    for (const x of l) { const t = H.talk(x.to); if (x.when) { H.waits.push({ when: x.when, then: x.to, task: x.say }); names.push(`${D.no(t)}에 맡김`); } else if (x.merge) { merge(t); names.push(`${D.no(t)} 합침`); } else if (t) { answer(t, x.say); names.push(who(t)); } else names.push(who(start(x.p, x.say, 'claude'))); first ??= x.to; }
+    $('#cmdIn').value = ''; grow($('#cmdIn')); just = null; told(l.length ? `보냈습니다: ${names.join(', ')}` : '새로 보낸 것이 없습니다.'); const ids = l.filter(x => !x.when).map(x => x.to); render('#cmdIn'); for (const id of ids) $(`[data-ln="${id}"]`)?.classList.add('just');
+  }
+
+  // ── 요약과 감독 켜기
+  const plain = t => { const d = document.createElement('div'); d.innerHTML = t.full; return d; };
+  const sumUp = t => { const p = [...plain(t).querySelectorAll('p')].slice(1).at(-1)?.textContent ?? '', rest = p.split(/(?<=[.?])\s+/).filter(s => !s.endsWith('?')).join(' '); return `${t.line} ${rest}`.trim(); };
+  function drawer() {
+    const d = $('#draw'), set = (id, on) => $(id).setAttribute('aria-expanded', on); d.hidden = !draw; set('#hqBrief', draw === 'sum'); set('#mgrShow', draw === 'mgr'); if (!draw) return;
+    const x = '<button type="button" class="btn ghost sm" data-do="undraw">닫기</button>';
+    if (draw === 'mgr') { d.innerHTML = `<div><div class="hh"><b>자율 감독</b>${x}</div><div class="mgr-seg" role="group" aria-label="자율 감독">${H.manager.modes.map(m => `<button type="button" data-do="mode" data-m="${m}" aria-pressed="${m === H.manager.mode}">${m}</button>`).join('')}</div><p>${MODE[H.manager.mode]}</p>${H.manager.did.map(v => `<p>${E(D.no(H.talk(v.talk)))} ${E(v.text)} · ${D.ago(v.min)}</p>`).join('')}</div>`; return; }
+    const l = H.talks.filter(t => (D.isNeed(t) || t.state === 'new') && !t.sum);
+    d.innerHTML = l.length ? `<div><div class="hh"><b>요약할 답 고르기</b><button type="button" class="btn ghost sm" data-do="allsum">${picked.size === l.length ? '모두 빼기' : '모두 고르기'}</button><button type="button" class="btn sm" data-do="sum" ${picked.size ? '' : 'disabled'}>${picked.size}개 요약 받기</button>${x}</div>${l.map(t => `<label class="sumr"><input type="checkbox" data-pick="${t.id}" ${picked.has(t.id) ? 'checked' : ''}><span class="kn">${D.no(t)}</span>${D.face(t.ai)}<span class="g">${E(t.title)}</span><small>${plain(t).textContent.length}자</small></label>`).join('')}</div>` : `<div><div class="hh"><b>요약할 답이 없습니다</b>${x}</div></div>`;
+  }
+  const flip = k => { draw = draw === k ? null : k; picked.clear(); drawer(); wires(); if (draw) $('#draw button')?.focus(); };
+  D.onSum = () => { if (view) back(); flip('sum'); }; D.onManager = () => { if (view) back(); flip('mgr'); };
+
+  // ── 그 채팅의 대화
+  function talk(t) {
+    view = t.id; open = null; render(); $('#bf').hidden = true; const v = $('#tv'); v.hidden = false;
+    v.innerHTML = `<div class="to2"><button type="button" class="btn ghost sm" data-do="back">브리핑으로</button><span class="kn">${D.no(t)}</span>${D.face(t.ai)}<b>${E(t.title)}</b><span>${E(t.p.name)} · ${meta(t)}</span></div><div id="log" class="dm">${(t.past ?? []).map(p => D.bubble(p.did) + D.answer({ ...t, ...p })).join('')}${D.bubble(t.did)}${D.answer(t)}${cmdl(t)}</div>${reply(t)}`;
+    const a = $(`#c-${t.id}`); a.value = drafts[a.id] ?? ''; grow(a); if (wide()) a.focus(); else $('[data-do=back]').focus();
+  }
+  function back() { const id = view; view = null; $('#tv').hidden = true; $('#tv').innerHTML = ''; $('#bf').hidden = false; show(id); }
+
+  const text = id => { const a = $(`#c-${id}`), v = a?.value.trim(); if (!v) a?.focus(); return v; };
+  function submit(id) {
+    const v = text(id); if (!v) return;
+    if (id[0] === 'p') { delete drafts[`c-${id}`]; const t = start(H.projects.find(p => `p${p.n}` === id), v, newAi); return done(t, `${who(t)}에게 보냈습니다.`); }
+    const t = H.talk(id); answer(t, v); done(t, `${who(t)}에게 보냈습니다.`);
+  }
+  const DO = {
+    toggle: b => open?.id === b.dataset.id && open.mode === 'read' ? shut() : show(b.dataset.id), read: b => show(b.dataset.id), next: b => show(b.dataset.id, 'next'), close: shut,
+    step: b => { const t = nextStop(+b.dataset.d); if (t) { note = ''; show(t.id); } },
+    fold: b => { const n = +b.dataset.n; unfold.has(n) ? unfold.delete(n) : unfold.add(n); render(`[data-do="fold"][data-n="${n}"]`); },
+    filter: b => { f = b.dataset.f; page = 0; open = null; keep.clear(); render(`[data-f="${f}"]`); $('#sc').scrollTop = 0; }, page: b => { page = +b.dataset.i; open = null; render('#pg [aria-current]'); $('#sc').scrollTop = 0; },
+    merge: () => { const t = cur(); merge(t); done(t, `${D.no(t)} ${E(t.title)}을 main에 합쳤습니다.`.replace(/을 main/, ', main')); }, allow: () => { const t = cur(); go(t, '허락합니다.', '허락하신 명령을 실행하는 중'); done(t, `${who(t)}에게 허락했습니다.`); },
+    deny: () => { const t = cur(), v = $(`#c-${t.id}`).value.trim(); go(t, v ? `거절합니다. ${v}` : '거절합니다.', '거절하신 까닭을 읽는 중'); if (!v) { t.line = '명령을 하지 않고 다른 방법을 찾는 중'; t.full = `<p>${t.line}</p>`; } done(t, `${who(t)}에게 거절했습니다.`); },
+    tip: () => { const t = cur(); answer(t, t.tip.say); done(t, t.merged ? `${D.no(t)}, main에 합쳤습니다.` : `${who(t)}에게 보냈습니다.`); }, edit: () => { const t = cur(), a = $(`#c-${t.id}`); a.value = drafts[a.id] = t.tip.say; grow(a); a.focus(); },
+    after: b => { const t = H.talk(b.dataset.id), v = text(t.id); if (!v) return; H.waits.push({ when: t.id, then: t.id, task: v }); delete drafts[`c-${t.id}`]; done(t, `${who(t)}의 일이 끝나면 보냅니다.`); },
+    unwait: b => { const i = +b.dataset.i; undo = [i, H.waits.splice(i, 1)[0]]; note = '<span>맡겨 둔 일을 취소했습니다.</span><button type="button" class="btn ghost sm" data-do="rewait">되돌리기</button>'; render('[data-do="rewait"]'); }, rewait: () => { H.waits.splice(undo[0], 0, undo[1]); note = ''; render('[data-do="unwait"]'); },
+    talk: () => talk(cur()), back, num: b => { const a = $('#cmdIn'); a.value = `${a.value.trim()} ${b.dataset.n}/ `.trimStart(); grow(a); a.focus(); cmdBar(); }, ai: b => { newAi = b.dataset.ai; render(`[data-ai="${newAi}"]`); },
+    ex: b => { const a = $('#cmdIn'); a.value = EX[b.dataset.i]; grow(a); a.focus(); plan = null; note = ''; cmdBar(); }, ask, send, noplan: () => { plan = null; render('#cmdIn'); }, drop: b => { plan.splice(+b.dataset.i, 1); if (!plan.length) plan = null; render(plan ? '[data-do="send"]' : '#cmdIn'); },
+    undraw: () => { const k = draw; flip(k); $(k === 'sum' ? '#hqBrief' : '#mgrShow').focus(); }, mode: b => { H.manager.mode = b.dataset.m; $('#mgrShow').textContent = `감독 ${H.manager.mode}`; drawer(); $('#draw [aria-pressed=true]').focus(); },
+    allsum: () => { const l = [...$('#draw').querySelectorAll('[data-pick]')]; if (picked.size === l.length) picked.clear(); else l.forEach(x => picked.add(x.dataset.pick)); drawer(); $('[data-do=allsum]').focus(); }, sum: () => { const n = picked.size; for (const id of picked) { const t = H.talk(id); t.sum = sumUp(t); } picked.clear(); draw = null; drawer(); note = `<span>${n}개를 요약했습니다.</span>`; render('#hqBrief'); },
+  };
+  let undo; const cur = () => H.talk(view ?? open.id);
+
+  document.addEventListener('click', e => { const s = e.target.closest('[data-send]'); if (s) return submit(s.dataset.send.slice(2)); const b = e.target.closest('#stage [data-do]'); if (b) DO[b.dataset.do](b); });
+  document.addEventListener('input', e => {
+    const a = e.target; if (a.id === 'hqQ') { q = a.value; page = 0; open = null; board(); } else if (a.tagName === 'TEXTAREA') { grow(a); if (a.id === 'cmdIn') { if (plan || note) { plan = null; note = ''; board(); cmdBar(); } } else drafts[a.id] = a.value; }
+    else if (a.dataset.say) { plan[a.dataset.say].say = a.value; board(); }
+  });
+  document.addEventListener('change', e => { const a = e.target; if (a.dataset.to) { plan[a.dataset.to].to = a.value; render(`[data-to="${a.dataset.to}"]`); } else if (a.dataset.pick) { a.checked ? picked.add(a.dataset.pick) : picked.delete(a.dataset.pick); const b = $('[data-do=sum]'); b.disabled = !picked.size; b.textContent = `${picked.size}개 요약 받기`; } });
+  document.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && !e.shiftKey && e.target.tagName === 'TEXTAREA') { e.preventDefault(); e.target.id === 'cmdIn' ? ask() : submit(e.target.id.slice(2)); }
+    if (e.key === 'Escape') { if (view) back(); else if (draw) DO.undraw(); else if (plan) DO.noplan(); else if (open) shut(); }
+  });
+  $('#cmd').addEventListener('focusin', e => e.target.id === 'cmdIn' && $('#cmd').classList.add('on')); $('#cmd .bar').addEventListener('mousedown', e => e.preventDefault()); $('#cmd').addEventListener('focusout', () => setTimeout(() => { if (!$('#cmd').contains(document.activeElement) && !plan && !$('#cmdIn').value) $('#cmd').classList.remove('on'); }, 150));
+  new ResizeObserver(wires).observe($('#bd'));
+  render();
+});
+</script>
+</body>
+</html>
