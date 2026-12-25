@@ -13,8 +13,10 @@ const itemsById = () => new Map([...rooms(DASHDATA), ...(DASHDATA.sessions ?? []
 const staleOpen = new Set((() => { try { const a = JSON.parse(localStorage.getItem('dugout:hqstale') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })());
 function toggleHqStale(name) { staleOpen.has(name) ? staleOpen.delete(name) : staleOpen.add(name); try { localStorage.setItem('dugout:hqstale', JSON.stringify([...staleOpen].slice(-200))); } catch {} renderDash(); document.querySelector(`[data-hqstale="${CSS.escape(name)}"]`)?.focus({ preventScroll: true }); }
 const talkGroup = (t, by) => { const x = by.get(t.id); return x ? actGroupOf(x) : t.status === 'working' ? 'working' : 'waiting'; };
-function splitTalks(r, by) {
-  const l = r.talks.filter(t => inView(hqFilter, talkGroup(t, by))), old = t => talkGroup(t, by) === 'stale'; // 순서는 hqRows가 정했다
+// 브리핑에는 활동 중인 채팅만 나온다(live는 서버가 정한다. lib/hq.mjs). 대기 중인 것까지 볼지는 설정에서 고르고, 켰을 때만 골라 보는 칸이 나온다. 찾을 때는 대기 중인 것도 찾는다
+const restOn = () => !!TIMES().rest, inBrief = t => restOn() || t.live;
+function splitTalks(r, by, find) {
+  const l = r.talks.filter(t => restOn() ? inView(hqFilter, talkGroup(t, by)) : find || t.live), old = t => talkGroup(t, by) === 'stale'; // 순서는 hqRows가 정했다
   return { live: l.filter(t => !old(t)), stale: l.filter(old) };
 }
 const talkRank = by => t => ACT_ORDER.indexOf(talkGroup(t, by));
@@ -27,13 +29,13 @@ const hqRows = () => {
   return rows.map(r => ({ ...r, n: r.n && SEATS ? SEATS.get(r.name) : r.n, talks: [...r.talks].sort((a, b) => rank(a) - rank(b)) })).sort((a, b) => (a.n ?? 1e9) - (b.n ?? 1e9)); // 칸 안에서는 서버가 정한 순서(허락 → 질문 → 머지 → 나머지) 그대로다
 };
 const syncSeats = () => { const busy = !!cmdIn.value.trim() || !!PLAN; if (busy && !SEATS) SEATS = new Map(hqRows().filter(r => r.n).map(r => [r.name, r.n])); else if (!busy && SEATS) { SEATS = null; renderHq(); } };
-// 정하실 것: AI가 허락·답·머지를 기다리는 채팅과, 감독이 보내기 전에 물어 둔 것. 한참 답장하지 않은 채팅은 왼쪽에 접어 두고 여기 넣지 않는다
+// 정하실 것: AI가 허락·답·머지를 기다리는 채팅과, 감독이 보내기 전에 물어 둔 것. 왼쪽에 나오는 채팅만 넣고, 한참 답장하지 않아 접어 둔 것은 뺀다. 답을 쓰고 있는 채팅은 그사이 대기 중이 돼도 남긴다
 const SETTLED = new Set(); // 방금 답한 것. 그 AI가 일을 시작하기 전까지 다시 묻지 않게
 function decisions(by = itemsById()) {
   // 제안한 뒤에 그 채팅에 새 말이 왔으면 지난 제안이다 (보내려 해도 서버가 막는다)
   const last = new Map((DASHDATA?.hq ?? []).flatMap(r => r.talks.map(t => [t.id, t.at]))), held = (DASHDATA?.jobs ?? []).filter(j => j.status === 'held' && !(last.get(j.target.id) > j.at)), left = new Map(held.map(j => [j.target.id, j]));
   const keyOf = t => `t:${t.id}:${t.perm?.id ?? t.at}`, answered = t => SETTLED.has(keyOf(t)) || t.status !== 'blocked' && (DASHDATA?.hqLog ?? []).some(e => e.id === t.id && e.at > t.at);
-  const asks = (DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => by.has(t.id) && !answered(t) && (t.status === 'blocked' || left.has(t.id) || t.status !== 'working' && (t.ask || t.mergeAsk || t.draft || t.status === 'merge') && talkGroup(t, by) !== 'stale')).map(t => { const job = left.get(t.id); left.delete(t.id); return { key: keyOf(t), at: t.at, t, x: by.get(t.id), project: r.name, job }; }));
+  const asks = (DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => by.has(t.id) && !answered(t) && (t.status === 'blocked' || left.has(t.id) || t.status !== 'working' && (t.ask || t.mergeAsk || t.draft || t.status === 'merge') && (PICKED === t.id || (inBrief(t) || left.has(t.id)) && talkGroup(t, by) !== 'stale'))).map(t => { const job = left.get(t.id); left.delete(t.id); return { key: keyOf(t), at: t.at, t, x: by.get(t.id), project: r.name, job }; }));
   return [...asks, ...[...left.values()].map(j => ({ key: `h:${j.id}`, at: j.at, t: { id: j.target.id, kind: j.target.kind, title: j.target.title, agents: [], canReply: false }, x: by.get(j.target.id), project: j.project, job: j }))].sort((a, b) => a.at - b.at);
 }
 const hqTodo = () => DASHDATA ? decisions().length : 0; // 왼쪽 메뉴의 수
@@ -155,9 +157,10 @@ function renderHq() {
   const allRows = hqRows(), by = itemsById(), asks = decisions(by); renderMgr();
   const q = hqQuery.trim().toLowerCase(), has = v => String(v ?? '').toLowerCase().includes(q), isNo = /^(\d+|[a-z]{1,2})$/.test(q), hit = t => /^\d+$/.test(q) && noOf(t.id) === Number(q);
   // 번호만 쓰면 그 채팅, 글자면 그 프로젝트가 나온다. 이름에 든 것도 함께 찾는다
-  const rows = allRows.map(r => { const s = splitTalks(r, by), all = !q || has(r.name) || isNo && r.n && letterOf(r.n).toLowerCase() === q, keep = t => all || hit(t) || has(t.title) || has(t.line); return { ...r, live: s.live.filter(keep), stale: s.stale.filter(keep), all }; });
-  const busy = [...rows.filter(r => r.live.length), ...rows.filter(r => !r.live.length && r.stale.length)], quiet = hqFilter === 'all' ? rows.filter(r => r.n && r.all && !r.live.length && !r.stale.length) : [];
+  const rows = allRows.map(r => { const s = splitTalks(r, by, q), all = !q || has(r.name) || isNo && r.n && letterOf(r.n).toLowerCase() === q, keep = t => all || hit(t) || has(t.title) || has(t.line); return { ...r, live: s.live.filter(keep), stale: s.stale.filter(keep), all }; });
+  const busy = [...rows.filter(r => r.live.length), ...rows.filter(r => !r.live.length && r.stale.length)], quiet = hqFilter === 'all' || !restOn() ? rows.filter(r => r.n && r.all && !r.live.length && !r.stale.length) : [];
   const all = allRows.flatMap(r => r.talks).map(t => by.get(t.id)).filter(Boolean), count = k => all.filter(x => inView(k, actGroupOf(x))).length;
+  $('#hqFilter').hidden = !restOn();
   for (const b of $('#hqFilter').children) { const k = b.dataset.hf, n = String(count(k)); b.setAttribute('aria-selected', k === hqFilter); b.tabIndex = k === hqFilter ? 0 : -1; if (b.lastChild.textContent !== n) b.lastChild.textContent = n; }
   const nw = all.filter(x => x.status === 'working').length, sum = asks.length ? tr('hq.sumNeed', { n: asks.length }) : tr('hq.sumNone');
   $('#hqSum').textContent = asks.length ? sum : ''; $('#hqBrief').disabled = !allRows.some(r => r.talks.length);
@@ -168,7 +171,7 @@ function renderHq() {
   const old = r => { const open = staleOpen.has(r.name ?? '') || !!q; return r.stale.length ? `<div class="dsec stale${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-hqstale="${esc(r.name ?? '')}" aria-expanded="${open}" title="${esc(tr('wait.staleNote', { n: TIMES().stale }))}">${CHV}<span>${esc(tr('wait.stale'))} · ${r.stale.length}</span></button></h3>${open ? r.stale.map(row).join('') : ''}</div>` : ''; };
   const plug = r => r.servers.length ? `<span class="sv" title="${esc(`${tr('srv.isOn')} · ${r.servers.join(', ')}`)}">${ICON.plug(true)}</span>` : '';
   const name = r => r.n ? `<button type="button" class="hqh" data-n="${letterOf(r.n)}" title="${esc(tr('hq.newIn', { name: r.name }))}"><b>${letterOf(r.n)}</b><span>${esc(r.name)}</span>${plug(r)}</button>` : `<div class="hqh"><span>${esc(tr('hq.noProject'))}</span></div>`;
-  const html = (busy.map(r => `<section class="hqg">${name(r)}${r.live.map(row).join('')}${old(r)}</section>`).join('') || (q ? `<div class="dempty"><b>${esc(tr('list.notFoundTitle'))}</b></div>` : quiet.length ? '' : `<div class="dempty"><b>${esc(tr('hq.emptyTitle'))}</b>${esc(tr('hq.emptyDesc'))}</div>`))
+  const html = (busy.map(r => `<section class="hqg">${name(r)}${r.live.map(row).join('')}${old(r)}</section>`).join('') || (q ? `<div class="dempty"><b>${esc(tr('list.notFoundTitle'))}</b></div>` : all.length && !restOn() ? `<div class="dempty"><b>${esc(tr('hq.emptyLive'))}</b>${esc(tr('hq.emptyLiveDesc'))}</div>` : quiet.length ? '' : `<div class="dempty"><b>${esc(tr('hq.emptyTitle'))}</b>${esc(tr('hq.emptyDesc'))}</div>`))
     + (quiet.length ? `<div class="hqq"><div>${quiet.slice(0, quietAll ? 1e9 : 24).map(r => `<button type="button" data-n="${letterOf(r.n)}" title="${esc(tr('hq.newIn', { name: r.name }))}"><b>${letterOf(r.n)}</b>${esc(r.name)}${r.servers.length ? ICON.plug(true) : ''}</button>`).join('')}${quiet.length > 24 && !quietAll ? `<button type="button" data-quiet>${esc(tr('hq.quietMore', { n: quiet.length - 24 }))}</button>` : ''}</div></div>` : '');
   const list = $('#dashList'), first = !lastDashHtml, top = $('#dashBody').scrollTop;
   if (html !== lastDashHtml && !list.querySelector('.armed, .aerr:not(:empty), .acts button:disabled')) { syncHtml(list, lastDashHtml = html); $('#dashBody').scrollTop = top; if (first) list.querySelector('.dr.sel')?.scrollIntoView({ block: 'center' }); }
@@ -198,7 +201,7 @@ const sentRow = x => `<div${x.ok ? '' : ' class="no"'}>${x.after ? `${esc(tr('hq
 const logHtml = e => e.to ? `<div data-id="l:${e.at}">${mine(e.me ?? '')}${mgrMsg(`s:${e.at}`, ago(e.at), `<div class="text"><p>${esc(tr(e.to.every(x => x.ok) ? 'hq.sentAll' : 'hq.sentSome'))}</p>${e.to.map(sentRow).join('')}</div>`)}</div>`
   : `<div data-id="l:${e.at}">${e.q ? feedMsg(`q:${e.at}`, faceOfTalk(e.agent ? [e.agent] : []), talkLink(e.id, e.title, 'hft'), [e.project, ago(e.at)].filter(Boolean).join(' · '), `<div class="text past"><p>${esc(e.q)}</p></div>`) : ''}${e.me ? mine(e.me) : done(e.note)}</div>`;
 function tipHtml(n) {
-  const t = hqRows().flatMap(r => r.talks).filter(t => t.canReply && !t.debate && t.no && t.status !== 'blocked').slice(0, 2), p = hqRows().find(r => r.n), tries = [t[0] && tr('hq.try1', { a: t[0].no }), t[1] && tr('hq.try2', { a: t[0].no, b: t[1].no }), p && tr('hq.try3', { p: letterOf(p.n) })].filter(Boolean);
+  const t = hqRows().flatMap(r => r.talks).filter(t => t.canReply && !t.debate && t.no && inBrief(t) && t.status !== 'blocked').slice(0, 2), p = hqRows().find(r => r.n), tries = [t[0] && tr('hq.try1', { a: t[0].no }), t[1] && tr('hq.try2', { a: t[0].no, b: t[1].no }), p && tr('hq.try3', { p: letterOf(p.n) })].filter(Boolean);
   return mgrMsg('tip', '', `<div class="text"><p>${esc(tr(n ? 'hq.sayMany' : 'hq.sayNone'))}</p></div><div class="hfa">${tries.map(x => `<button type="button" class="btn ghost sm" data-try="${esc(x)}">${esc(x)}</button>`).join('')}</div>`);
 }
 let feedHtml = '';

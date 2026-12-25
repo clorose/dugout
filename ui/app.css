@@ -1056,7 +1056,7 @@
 
   /* 브리핑: 왼쪽은 프로젝트로 묶은 채팅(#list), 오른쪽은 감독과의 대화 하나 (ui/app/hq.js) */
   body:not([data-hq]) .hq-only, body[data-hq] .dsearch:not(.hq-only) { display:none; } body[data-hq] #list > header { padding-bottom:0; gap:6px; } body[data-hq] #list .lh { margin-bottom:4px; } body[data-hq] #listCount:empty { display:none; }
-  #hqFilter { margin:0 4px; } #hqFilter b { font-weight:inherit; }
+  #hqFilter { margin:0 4px; } #hqFilter b { font-weight:inherit; } #mgrRow:has(+ #hqFilter[hidden]) { padding-bottom:10px; }
   .cface.mgr { background:var(--text); color:var(--bg); }
   .hqg { padding-bottom:4px; } .hqh { display:flex; align-items:center; gap:7px; width:100%; min-height:32px; padding:12px 12px 2px; text-align:left; font:600 13px/1.4 var(--sans); color:var(--tx-2); } .hqh b { color:var(--text); font-weight:700; } .hqh > span:not(.sv) { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } button.hqh:hover { color:var(--accent); }
   .hqh .sv, .hqq .ki { flex:none; display:inline-flex; color:var(--green); } .hqh .sv .ki, .hqq .ki { width:13px; height:13px; }

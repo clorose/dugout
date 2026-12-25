@@ -128,7 +128,8 @@ test('진행 중: 활동 중(새 답 먼저, 그다음 일하는 중)과 대기 
   await expect(row(page, 'room-old')).toBeVisible();
   await gotoApp(page, app); await nav.click();
   await expect(stale).toHaveAttribute('aria-expanded', 'true');
-  // 브리핑에서도 로고가 제목을 덮지 않는다
+  // 브리핑에서도 로고가 제목을 덮지 않는다 (대기 중인 것은 설정에서 켜야 나온다)
+  await page.evaluate(() => saveTime('rest', 1));
   await page.locator('#filters [data-f="hq"]').click(); await page.locator('#dashList [data-hqstale="delta-docs"]').click();
   const old = row(page, 'room-old'), box = q => old.locator(q).first().evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.right, (r.top + r.bottom) / 2]; });
   await expect(old).toBeVisible(); const [logo, title] = [await box('.fc .av'), await box('.tt')]; expect(logo[1]).toBeLessThanOrEqual(title[0]); expect(Math.abs(logo[2] - title[2])).toBeLessThan(3);

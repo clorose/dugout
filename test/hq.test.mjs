@@ -236,6 +236,17 @@ function talkRoom(id, text, mode = 'solo') {
   appendHistory(dir, loadHistory(dir), { kind: 'ai', id: 'claude', label: 'Claude', text });
   return dir;
 }
+test('번호는 브리핑에 나오는 채팅에만 붙는다. 대기 중인 것은 설정에서 켰을 때만, 한참 멈춘 것과 보관한 것은 늘 뺀다', () => {
+  rmSync(join(ROOT, 'numbers.json'), { force: true }); const M = 60_000, H = 60 * M, times = { read: 30, stale: 24, rest: 0 };
+  const l = [s('fresh', 'app', { unseen: true }), s('work', 'app', { status: 'working', state: 'working' }), s('read', 'app', { readAt: now - 10 * M }), s('perm', 'app', { state: 'blocked', since: now - 50 * H }), s('rest', 'app', { since: now - 3 * H, readAt: now - 2 * H }), s('stale', 'app', { since: now - 30 * H, readAt: now - 29 * H }), s('kept', 'app', { archived: 'auto', readAt: now - 90 * H }), s('gone', 'app', { archived: 'tag' })];
+  const at = (t, list = l, when = now) => Object.fromEntries(headquarters({ rooms: [], sessions: list, servers: [], order: ['app'] }, { ...times, ...t }, when)[0].talks.map(t => [t.id, [!!t.live, t.no ?? null]]));
+  const off = at({}); assert.deepEqual(['fresh', 'work', 'read', 'perm'].map(id => off[id][0]), [true, true, true, true]); assert.deepEqual(['fresh', 'work', 'read', 'perm'].map(id => off[id][1]).sort(), [1, 2, 3, 4]);
+  assert.deepEqual([off.rest, off.stale], [[false, null], [false, null]]); assert.equal(numbers().size, 4);
+  const on = at({ rest: 1 }); assert.deepEqual([on.rest, on.stale], [[false, 5], [false, null]]); assert.equal(numbers().size, 5);
+  // 대기 중이 돼도 하루 동안은 쓰던 번호다. 하루가 지나면 없어지고 다른 채팅이 받는다
+  const no = off.read[1], later = l.map(x => x.id === 'read' ? { ...x, readAt: now - 40 * M } : x); assert.deepEqual(at({}, later).read, [false, no]);
+  at({}, later, now + 25 * H); assert.equal(numbers().has('read'), false); rmSync(join(ROOT, 'numbers.json'), { force: true });
+});
 const hq = rooms => headquarters({ rooms, sessions: [], servers: [], order: ['app'] });
 
 test('허들을 열면 작업 방의 답 끝 질문을 뒤에서 읽어 두고, 묻는 대화가 먼저 지시를 받는다', async () => {

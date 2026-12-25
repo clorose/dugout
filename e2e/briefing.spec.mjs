@@ -37,15 +37,26 @@ const ask = (page, title) => page.locator('#hqLogs > .m', { hasText: title }).la
 const no = async (page, id) => Number(await row(page, id).locator('.no').first().innerText()), letter = (page, name) => page.locator('#dashList .hqh', { hasText: name }).locator('b').innerText();
 const shot = (page, name) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
 
+test('활동 중인 채팅만 나오고 번호도 거기에만 붙는다. 대기 중인 것은 설정에서 켜야 나오고, 찾으면 나온다', async ({ page }) => {
+  await open(page); const live = ['pay', 'music', 'notes', permId, mergeId], tabs = page.locator('#hqFilter');
+  await expect(page.locator('#dashList .dr')).toHaveCount(5); for (const id of ['docs', 'stale-a']) await expect(row(page, id)).toHaveCount(0); await expect(tabs).toBeHidden(); await expect(page.locator('[data-hqstale]')).toHaveCount(0);
+  expect((await Promise.all(live.map(id => no(page, id)))).sort()).toEqual([1, 2, 3, 4, 5]); expect(await page.evaluate(() => Object.keys(DASHDATA.nos).length)).toBe(5); await shot(page, 'live');
+  await expect(page.locator('#dashList .hqq [data-n]')).toContainText('alpha-web'); // 활동 중인 채팅이 없는 프로젝트도 새 채팅은 시킬 수 있다
+  await page.locator('#hqQ').fill('문서 정리'); await expect(row(page, 'docs')).toBeVisible(); await page.locator('#hqQ').fill('');
+  await page.locator('#setBtn').click(); await page.locator('#setTab-look').click(); const on = n => page.locator(`#restSeg [data-rest="${n}"]`); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await on(1).scrollIntoViewIfNeeded(); await shot(page, 'set');
+  await on(1).click(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true'); await page.keyboard.press('Escape'); await expect(row(page, 'docs')).toBeVisible(); await expect(tabs).toBeVisible(); await expect(row(page, 'docs').locator('.no')).toHaveText('6');
+  await page.reload(); await expect(row(page, 'docs')).toBeVisible(); // 뒤의 시험은 켠 채로 본다
+});
+
 test('번호는 프로젝트와 상관없이 하나로 이어지고, 순서가 바뀌거나 새로고침해도 그대로다', async ({ page }) => {
   const errs = watchErrors(page); await open(page);
   await expect(page.locator('#dashList .hqh > b')).toHaveText(['B', 'C', 'D', 'A']); /* 멈춘 것만 있는 프로젝트는 아래로 가도 글자는 그대로다 */ await expect(page.locator('#dashList')).not.toContainText(/\d-\d/);
-  await page.locator('[data-hqstale]').click(); await expect(row(page, 'stale-a')).toBeVisible();
-  const ids = ['stale-a', 'pay', 'docs', 'music', 'notes', permId, mergeId], nos = () => Promise.all(ids.map(id => no(page, id))), was = await nos();
-  expect([...was].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  await page.locator('[data-hqstale]').click(); await expect(row(page, 'stale-a')).toBeVisible(); await expect(row(page, 'stale-a').locator('.no')).toHaveCount(0); // 접힌 것에는 번호가 없다
+  const ids = ['pay', 'docs', 'music', 'notes', permId, mergeId], nos = () => Promise.all(ids.map(id => no(page, id))), was = await nos();
+  expect([...was].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
   app.appendHistory('docs', { kind: 'ai', id: 'codex', label: 'codex', turn: 2, ts: Date.now(), text: '한 줄 더 고쳤습니다.' }); await refreshNow(page); await expect(row(page, 'docs')).toContainText('한 줄 더 고쳤습니다.');
   expect(await nos()).toEqual(was); await page.reload(); await expect(row(page, 'stale-a')).toBeVisible(); expect(await nos()).toEqual(was); // 펼친 것도 그대로다
-  await page.locator('#hqQ').fill(String(was[1])); await expect(page.locator('#dashList .dr')).toHaveCount(1); await expect(row(page, 'pay')).toBeVisible();
+  await page.locator('#hqQ').fill(String(was[0])); await expect(page.locator('#dashList .dr')).toHaveCount(1); await expect(row(page, 'pay')).toBeVisible();
   await page.locator('#hqQ').fill('없는 채팅'); await expect(page.locator('#dashList')).toContainText('찾은 것이 없습니다'); await page.locator('#hqQ').fill('');
   await expect(page.locator('#dashList .hqh', { hasText: 'beta-api' }).locator('.sv')).toHaveAttribute('title', /5173/); await shot(page, 'briefing'); expect(errs).toEqual([]);
 });
@@ -100,7 +111,7 @@ test('글자로 쓰면 그 프로젝트의 새 채팅으로 간다', async ({ pa
   await open(page); const l = await letter(page, 'alpha-web'); await page.locator('#dashList .hqh', { hasText: 'alpha-web' }).click(); await expect(page.locator('#cmdIn')).toHaveValue(`${l}/ `); await expect(page.locator('#cmdIn')).toBeFocused();
   await page.locator('#cmdIn').pressSequentially('할 일을 정리해 줘'); await expect(chips(page)).toContainText('alpha-web'); await page.keyboard.press('Enter'); await page.locator('#cmdPlan [data-send]').click();
   await expect(page.locator('#hqLogs')).toContainText('할 일을 정리해 줘'); const id = await page.locator('#hqLogs [data-talk]').last().getAttribute('data-talk'); expect(['stale-a', 'pay', 'docs', 'music', 'notes']).not.toContain(id); expect(sent(id)).toEqual(['할 일을 정리해 줘']); expect(sent('stale-a')).toEqual(['해 줘']);
-  await refreshNow(page); expect(await no(page, id)).toBe(8); // 새 채팅은 다음 번호
+  await refreshNow(page); expect(await no(page, id)).toBe(7); // 새 채팅은 다음 번호
 });
 
 test('"3번 끝나면 4번에 …"는 맡겨 둔 일로 남고, 취소할 수 있고, 끝나면 간다', async ({ page }) => {
