@@ -624,6 +624,7 @@
   "nav.projRestored": "已恢复 {name}",
   "chat.photoCount": "[{n} 张照片]",
   "act.cancelQuote": "取消引用",
+  "act.editReply": "修改这条回复",
   "srv.renamePrompt": "“{name}”服务的别名（留空则恢复原名）",
   "style.roles.title": "分角色讨论",
   "style.roles.what": "按主题分配角色后讨论",

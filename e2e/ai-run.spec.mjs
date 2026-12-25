@@ -165,7 +165,7 @@ test('Hook 앞뒤의 답이 다 보이고, 맨 아래로 버튼은 가운데에�
   await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, 'Hook 걸린 대화');
   await expect(page.locator('#log .m:not(.me)').first()).toContainText('진짜 답입니다.'); await expect(page.locator('#log .m:not(.me)').last()).toContainText('이상 없습니다.');
   const hook = page.locator('#log .hookln'); await expect(hook).toHaveText('Stop hook feedback: 다시 <b>보기</b>'); await expect(hook.locator('details')).toHaveCount(0);
-  await page.evaluate(() => { document.querySelector('#log').scrollTop = 0; setQuote(true, '인용한 말'); }); await page.locator('#input').fill('가\n나\n다\n라');
+  await page.evaluate(() => { document.querySelector('#log').scrollTop = 0; insertQuote('인용한 말', true); }); await page.locator('#input').fill('가\n나\n다\n라');
   await expect(page.locator('#logEnd')).toBeVisible(); // 스크롤을 알아챈 뒤에 나온다
   const end = await page.locator('#logEnd').boundingBox(), foot = await page.locator('#chat > footer').boundingBox(), log = await page.locator('#log').boundingBox();
   expect(end.y + end.height).toBeLessThanOrEqual(foot.y); expect(Math.abs(end.x + end.width / 2 - log.x - log.width / 2)).toBeLessThan(2);

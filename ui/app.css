@@ -1013,14 +1013,19 @@
   .sel-quote svg { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .sel-quote[hidden] { display:none; }
   /* 입력창 상단 인용 카드 & 내 말 말풍선 인용 박스 */
-  .qbar { display:flex; align-items:flex-start; gap:8px; margin:8px 8px 0; padding:8px 10px; border-radius:10px; background:var(--soft); border:1px solid var(--line); color:var(--tx-2); font-size:12.5px; line-height:1.45; }
-  .qbar[hidden] { display:none; }
+  .qbars { display:grid; gap:10px; margin:10px 8px 0 12px; max-height:min(260px, 32dvh); overflow-y:auto; }
+  .qbars[hidden] { display:none; }
+  .qbar { display:flex; align-items:flex-start; gap:8px; padding:3px 6px 3px 10px; border-left:3px solid var(--line-2); color:var(--tx-2); font-size:12.5px; line-height:1.45; }
+  .qbar.on { border-left-color:var(--accent); } /* 답글이 여럿일 때 지금 입력칸에서 답을 쓰는 것 */
+  .qbar .qc { flex:1; min-width:0; display:grid; gap:2px; padding:0; text-align:left; font:inherit; color:inherit; } .qbar button.qc { cursor:pointer; } .qbar button.qc:hover .qt { color:var(--text); }
+  .qbar .qa { color:var(--text); font-size:13.5px; white-space:pre-wrap; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .qbar .qi { width:15px; height:15px; flex:none; margin-top:2px; color:var(--muted); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .qbar .qt { flex:1; min-width:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .qbar .qt { min-width:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-wrap; overflow-wrap:anywhere; }
   .qbar .qx { flex:none; width:22px; height:22px; margin:-2px -4px -2px 0; border-radius:6px; display:grid; place-items:center; color:var(--muted); cursor:pointer; }
   .qbar .qx:hover { background:var(--hover); color:var(--text); }
   .qbar .qx svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
   .mq { display:flex; align-items:flex-start; gap:7px; padding:7px 10px; margin-bottom:8px; border-radius:8px; background:color-mix(in srgb, var(--text) 6%, transparent); border-left:2.5px solid var(--muted); font-size:12.5px; line-height:1.45; color:var(--tx-2); text-align:left; }
+  .mq.nx { margin-top:10px; }
   .mq .qi { width:14px; height:14px; flex:none; margin-top:2px; color:var(--muted); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .mq span { flex:1; min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .paneX { flex:none; margin-left:2px; }

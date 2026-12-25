@@ -624,6 +624,7 @@
   "nav.projRestored": "Restored {name}",
   "chat.photoCount": "[{n} photos]",
   "act.cancelQuote": "Cancel quote",
+  "act.editReply": "Edit this reply",
   "srv.renamePrompt": "Nickname for the \"{name}\" server (leave empty to restore the original name)",
   "style.roles.title": "Debate with roles",
   "style.roles.what": "Assigns roles that fit the topic, then debates",

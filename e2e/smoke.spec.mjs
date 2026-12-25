@@ -132,6 +132,26 @@ test('채팅 인용: 메시지 인용 버튼과 텍스트 드래그 선택 인�
   await expect(page.locator('#input')).toBeFocused();
 });
 
+test('답글 여러 개: 글마다 답을 따로 쓰고, 고치고, 하나만 빼고, 다른 대화에 갔다 와도 남으며, 인용과 답이 번갈아 간다', async ({ page }) => {
+  await page.goto(baseUrl); await page.waitForFunction(() => DASHDATA);
+  await page.locator('#projects [data-p="alpha-web"]').click({ position: { x: 22, y: 16 } }); await page.locator('#dashList .dr', { hasText: '결제 재시도 로직 정리' }).click();
+  await expect(page.locator('#log .m:not(.me)').first()).toContainText('지수 백오프 재시도');
+  const input = page.locator('#input'), cards = page.locator('#roomQuote .qbar'), reply = q => page.evaluate(q => insertQuote(q, true), q);
+  await input.fill('첫 답'); await page.locator('#log .m:not(.me)').first().hover(); await page.locator('#log .m:not(.me) [data-quote]').first().click(); await expect(input).toHaveValue('첫 답'); // 쓰던 글이 첫 답글의 답이 된다
+  await reply('둘째 글\n이어지는 줄'); await expect(input).toHaveValue(''); await expect(cards).toHaveCount(2); await expect(cards.first().locator('.qa')).toHaveText('첫 답'); await input.fill('둘째 답');
+  await reply('셋째 글'); await input.fill('셋째 답'); await page.screenshot({ path: test.info().outputPath('quotes.png') });
+  await cards.first().locator('[data-qpick]').click(); await expect(input).toHaveValue('첫 답'); await input.fill('고친 답'); // 앞 답글을 눌러 고친다
+  const id = await page.evaluate(() => current); await page.reload(); await page.waitForFunction(() => DASHDATA); await page.evaluate(id => open(id), id); // 새로고침해도 남는다
+  await expect(cards).toHaveCount(3); await expect(input).toHaveValue('고친 답'); await expect(cards.nth(1).locator('.qa')).toHaveText('둘째 답');
+  await cards.nth(2).locator('.qx').click(); await expect(cards).toHaveCount(2); await expect(input).toHaveValue('고친 답');
+  let sent; await page.route('**/message', r => { sent = r.request().postDataJSON().text; return r.fulfill({ status: 400, json: { error: '못 보냈습니다' } }); });
+  await page.locator('#send').click(); await expect(page.locator('#log')).toContainText('못 보냈습니다');
+  expect(sent).toMatch(/^> [^]*지수 백오프[^]*\n\n고친 답\n\n> 둘째 글\n> 이어지는 줄\n\n둘째 답$/); await expect(cards).toHaveCount(2); await expect(input).toHaveValue('고친 답'); // 실패하면 그대로 돌아온다
+  await page.route('**/message', r => r.fulfill({ json: {} })); await page.locator('#send').click(); await expect(cards).toHaveCount(0); await expect(input).toHaveValue('');
+  const shown = await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = userBubbleHtml('> 하나\n\n답 1\n\n> 둘\n> 이어서\n\n답 <b>2</b>\n```\n> 코드\n```\n>>> 파이썬'); return { q: [...d.querySelectorAll('.mq')].map(x => x.innerText.trim() || x.textContent), t: d.textContent, b: d.querySelectorAll('b').length }; });
+  expect(shown).toEqual({ q: ['하나', '둘\n이어서'], t: '하나답 1둘\n이어서답 <b>2</b>\n```\n> 코드\n```\n>>> 파이썬', b: 0 });
+});
+
 test('프로젝트 순서 이동: Alt+ArrowDown/Up으로 순서를 바꿀 수 있다', async ({ page }) => {
   await page.goto(baseUrl);
   await expect(page.locator('#projects > .fl[data-p]').first()).toBeVisible();
