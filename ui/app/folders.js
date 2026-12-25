@@ -57,7 +57,7 @@ function frow(f, { id = '', sub = '', at = '', hideBtn = true, open = false, onP
     ${fmark(f)}<span class="nm">${hlName(f.name)}</span>
     <span class="meta">${sub ? `<span>${esc(sub)}</span>` : ''}${d ? `<span class="d">${esc(tr('cwd.dirty', { n: d }))}</span>` : ''}${f.guide ? `<span class="g">${f.guide}</span>` : ''}</span>${at ? `<span class="at">${esc(at)}</span>` : ''}
     ${regHome ? '' : `<button type="button" class="ic ${fav ? 'fav' : ''}" data-fav="${esc(f.path)}" title="${esc(fav ? tr('cwd.unfav') : tr('cwd.fav'))}">${ICON_STAR}</button>`}
-    ${hideBtn && !regHome ? `<button type="button" class="ic" data-hide="${esc(f.path)}" title="${esc(hid ? tr('cwd.unhide') : tr('act.hide'))}">${hid ? ICON_EYE : ICON_EYE_OFF}</button>` : ''}
+    ${hideBtn && !regHome ? `<button type="button" class="ic" data-hide="${esc(f.path)}" title="${esc(hid ? tr('act.unhide') : tr('act.hide'))}">${hid ? ICON_EYE : ICON_EYE_OFF}</button>` : ''}
     ${open && f.kids ? `<span class="chev">${ICON_CHEV}</span>` : ''}</div>`;
 }
 // 커밋 안 한 변경 수는 보이는 git 폴더만, 여섯 개씩 나눠 받는다

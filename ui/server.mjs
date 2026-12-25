@@ -281,11 +281,11 @@ async function handle(req, res) {
   // 열린 세션 = Orca 채팅·터미널 + tmux 칸 + 그 밖의 Claude Code 세션 (lib/live.mjs)
   if (req.method === 'GET' && p === '/api/dashboard') {
     // 삭제한 프로젝트는 처음부터 뺀다 → 왼쪽 메뉴·입력 대기·허들 어디에도 안 보인다
-    const off = new Set(removedProjects()), [sessions, servers] = (await Promise.all([liveSessions(), allRunning()])).map(l => withoutRemoved(l, off));
-    const hidden = new Set(hiddenSessions()), rooms = withoutRemoved([...indexedRooms(), ...(await peerRooms()).filter(r => !hidden.has(r.id))], off).sort((a, b) => b.mtime - a.mtime), d = dashboard(rooms, sessions);
+    const off = new Set(removedProjects()), away = [], [sessions, servers] = (await Promise.all([liveSessions(away), allRunning()])).map(l => withoutRemoved(l, off));
+    const hidden = new Set(hiddenSessions()), rooms = withoutRemoved([...indexedRooms(), ...(await peerRooms()).filter(r => !hidden.has(r.id) || !away.push(r))], off).sort((a, b) => b.mtime - a.mtime), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
-    return json(res, 200, { ...d, coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, orders: loadTags().orders, times: timesOf(), jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
+    return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, orders: loadTags().orders, times: timesOf(), jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
   if (req.method === 'POST' && p === '/api/upload') {

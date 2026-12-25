@@ -119,6 +119,11 @@ function sessionRow(x) {
     ${x.reply?.text ? `<div class="l2">${said(x)}${esc(x.reply.text)}</div>` : ''}
     ${whLine(x, whereItems(x), brItem(x))}</div>`;
 }
+// 숨긴 채팅: 열린 세션 맨 아래에 늘 접어 둔다. 펼친 것은 저장하지 않고, 다른 화면에 갔다 오면 다시 접힌다
+let hidOpen = false;
+const hiddenRow = x => `<div class="dr idle" title="${esc(x.title ?? '')}">${face(x.members?.map(m => m.cli) ?? [x.agent], false, rowSeed(x.id), true)}
+    <div class="l0"><span class="tt">${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span><button type="button" class="btn ghost sm" data-unhide="${esc(x.id)}">${esc(tr('act.unhide'))}</button></div></div>`;
+const hiddenHtml = (l = []) => l.length ? `<section class="dsec stale hid${hidOpen ? '' : ' folded'}"><h3><button type="button" class="sectog" data-hidden aria-expanded="${hidOpen}">${CHV}<span>${esc(tr('list.hidden'))} · ${l.length}</span></button></h3>${hidOpen ? l.map(hiddenRow).join('') : ''}</section>` : '';
 // 목록 줄에 넣을 것. 앱 아이콘이 있는 곳은 이름 대신 아이콘을 쓴다 (글로만 적는 곳은 whereOf)
 function whereItems(x) {
   const app = x.source === 'peer' ? x.via : x.source, ro = x.canReply ? '' : ` · ${tr('common.readOnly')}`, far = ['peer', 'remote'].includes(x.source) ? x.host : '';

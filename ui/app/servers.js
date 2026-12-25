@@ -261,7 +261,7 @@ function renderDash() {
   const armed = list.querySelector('[data-archdel].armed'); if (armed && FILTER === 'archive') return; // 지우기를 확인하는 동안에는 다시 그리지 않는다
   if (FILTER === 'archive' && !PROJECT && !searchQ) html = archBar() + (html || `<div class="dempty"><div class="ico">${ICON.chat}</div><b>${empty[0]}</b>${empty[1]}</div>`);
   if (FILTER === 'trash' && !PROJECT && !searchQ) html = trashBar() + (html || `<div class="dempty"><div class="ico">${ICON.trash}</div><b>${empty[0]}</b>${empty[1]}</div>`);
-  const out = html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>${empty[0]}</b>${empty[1]}</div>`;
+  const out = (html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>${empty[0]}</b>${empty[1]}</div>`) + (FILTER === 'agents' && !PROJECT ? hiddenHtml(d.hidden) : '');
   if (out !== lastDashHtml) {
     syncHtml(list, lastDashHtml = out); dragTalks();
     $('#dashBody').scrollTop = top;
@@ -269,7 +269,7 @@ function renderDash() {
 }
 function pickFilter(f, p = null) {
   if (p !== PROJECT) PTAB = 'chat';
-  FILTER = p ? null : f; PROJECT = p; ACT = 'all'; picked = true; shown = PAGE;
+  FILTER = p ? null : f; PROJECT = p; ACT = 'all'; picked = true; shown = PAGE; hidOpen = false;
   if (searchQ) { searchQ = ''; $('#dashQ').value = ''; }
   $('#dashBody').scrollTop = 0;
   if (inHq()) showDash(); else { if (!$('#hqView').hidden) showPane('emptyView'); renderDash(); }

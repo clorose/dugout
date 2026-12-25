@@ -42,7 +42,7 @@ const GONE = new Map();
 function dropGone(d, asked = 0) {
   if (!GONE.size) return d;
   const left = l => l.filter(x => !(asked <= GONE.get(x?.id)));
-  for (const k in d) if (Array.isArray(d[k])) d[k] = left(d[k]);
+  for (const k in d) if (Array.isArray(d[k]) && k !== 'hidden') d[k] = left(d[k]); // 숨긴 채팅은 뺀 것이 가 있는 곳이라 거르지 않는다
   if (d.hq) d.hq = d.hq.map(r => ({ ...r, talks: left(r.talks) }));
   return d;
 }
@@ -54,6 +54,13 @@ async function takeOut(id, path, body) {
   if (IDLE.has(PROJECT)) IDLE.get(PROJECT).at = 0; // 그 채팅의 워크트리가 '숨겨진 워크트리'에 바로 나오게
   refresh(); if (r.error) popup(r.error);
   return !r.error;
+}
+async function putBack(id) {
+  GONE.delete(id); DASHDATA.hidden = DASHDATA.hidden.filter(x => x.id !== id); renderDash();
+  const r = await api(`/api/sessions/${encodeURIComponent(id)}/hide`, { json: { on: false } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+  dashAt = performance.now(); // 풀기 전에 물은 목록에는 아직 숨겨져 있다
+  if (IDLE.has(PROJECT)) IDLE.get(PROJECT).at = 0;
+  await refresh(); if (r.error) popup(r.error);
 }
 let dashAt = 0; // 먼저 물은 답이 나중에 오면 버린다. 방금 바꾼 것이 옛 값으로 되돌아 보인다
 async function refresh() {
@@ -187,6 +194,8 @@ $('#dashBody').onclick = e => {
   if (e.target.closest('[data-more]')) return runSearch(true);
   const hb = e.target.closest('button'); if (hb && inHq() && hqPress(hb.dataset)) return;
   if (e.target.closest('[data-stale]')) { try { localStorage.getItem('dugout:staleopen') ? localStorage.removeItem('dugout:staleopen') : localStorage.setItem('dugout:staleopen', '1'); } catch {} renderDash(); return $('#dashList [data-stale]')?.focus({ preventScroll: true }); }
+  if (e.target.closest('[data-hidden]')) { hidOpen = !hidOpen; renderDash(); return $('#dashList [data-hidden]')?.focus({ preventScroll: true }); }
+  const uh = e.target.closest('[data-unhide]'); if (uh) return putBack(uh.dataset.unhide);
   if (e.target.closest('[data-morerows]')) { shown += PAGE; return FILTER === 'debates' ? loadDebates() : FILTER === 'archive' ? loadArchive() : renderDash(); }
   if (e.target.closest('[data-archset]')) return openSet('arch');
   const ap = e.target.closest('[data-archp]'); if (ap) { archProject = ap.dataset.archp || null; shown = PAGE; return loadArchive(); }

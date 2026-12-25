@@ -135,7 +135,9 @@ T('레포의 하위 폴더에서 켠 세션은 레포 이름으로 묶인다', a
 T('숨긴 세션은 모은 목록에 나오지 않고, 풀면 다시 나온다', async () => {
   reset({ agents: [chat('o-keep', dir('wizord'), { updatedAt: 2 }), chat('o-hide', dir('wizord'), { updatedAt: 1 })] });
   hideSession('o-hide');
-  assert.deepEqual((await collectSessions()).map(x => x.id), ['o-keep']);
+  const away = [];
+  assert.deepEqual((await collectSessions({ away })).map(x => x.id), ['o-keep']);
+  assert.deepEqual(away.map(x => x.id), ['o-hide']);
   hideSession('o-hide', false);
   assert.deepEqual((await collectSessions()).map(x => x.id), ['o-keep', 'o-hide']);
 });
