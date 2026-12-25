@@ -1,9 +1,9 @@
 // ---------- 붙인 그림 ----------
-// 입력칸에는 "[이미지 #1]"로 짧게 적고, 그 글자 위에 뱃지를 덮고, 입력칸 위에 작은 그림이 뜬다. 코드가 읽는 ta.value는 늘 경로가 든 원래 글이다 (보내기·쓰던 글 저장·지시 나누기가 그대로 쓴다)
+// 입력칸에는 보이지 않는 칸만 넣고, 그 위에 뱃지를 덮고, 입력칸 위에 작은 그림이 뜬다. 코드가 읽는 ta.value는 늘 경로가 든 원래 글이다 (보내기·쓰던 글 저장·지시 나누기가 그대로 쓴다)
 //   그래서 화면에 보이는 글의 자리(selectionStart)는 ta.value가 아니라 ta.shown에 맞춘다
 const PIC_TAG = /\[(?:이미지|Image|画像|图片): [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g;
-// 글자 사이에 보이지 않는 이음표를, #앞에 붙는 칸을 넣어 줄 끝에서 갈라지지 않게 한다. 그래서 사용자가 손으로 친 "[이미지 #1]"과도 섞이지 않는다
-const picMark = (word, n) => `[${[...word].join('\u2060')}\u00a0#${n}]`, PIC_NO = new RegExp(['이미지', 'Image', '画像', '图片'].map(w => picMark(w, '(\\d+)').replace('[', '\\[')).join('|'), 'g'), picNo = m => Number(m.slice(1).find(Boolean));
+// 그림 자리: 보이지 않는 글자로 번호를 적고 빈칸(줄이 안 갈라지는 칸)으로 뱃지 너비를 채운다. 뱃지가 조금 어긋나도 밑에서 새어 나올 글자가 없다
+const PIC_MARK = (n, gaps) => `\u2064${n.toString(2).replace(/0/g, '\u2060').replace(/1/g, '\u200c')}${'\u00a0'.repeat(gaps)}\u2064`, PIC_NO = /\u2064([\u2060\u200c]+)\u00a0+\u2064/g, picNo = m => parseInt(m[1].replace(/\u2060/g, '0').replace(/\u200c/g, '1'), 2);
 const QUOTE_LINE = /^>(?!>)/, hasQuote = t => t.split('\n').some(l => QUOTE_LINE.test(l)); // 인용한 줄. '>>>'(파이썬)는 아니다
 // 글을 인용 묶음과 나머지로 나눈다 → [{ q, a, b }] (a~b는 글 속의 자리, 줄 끝의 줄바꿈은 뺀다). 코드블록 안은 인용이 아니다
 function quoteParts(t) {
@@ -23,11 +23,13 @@ function picBox(ta, keep) {
   // 뱃지: 글자와 똑같은 글을 투명하게 겹쳐 놓고, 그림 자리에만 뱃지를 칠한다. 입력칸(textarea)에는 글자만 들어가서다
   const wrap = document.createElement('div'), over = document.createElement('div'); wrap.className = 'picin'; over.className = 'picov'; over.hidden = true; over.setAttribute('aria-hidden', 'true'); ta.before(wrap); wrap.append(ta, over);
   const shown = () => TA_VALUE.get.call(ta);
+  // 뱃지(.picb i: 글자 .82배, 아이콘 1em, 사이 .28em)가 들어갈 만큼의 칸 수
+  const gaps = n => { const s = getComputedStyle(ta), size = parseFloat(s.fontSize) || 14, w = (font, t) => { Q_PEN.font = `${font} ${s.fontFamily}`; return Q_PEN.measureText(t).width; }; return Math.ceil((w(`600 ${size * .82}px`, `${tr('chat.imageTag')} ${n}`) + size * 1.75) / w(`${s.fontWeight} ${size}px`, '\u00a0')); };
   // 이미 붙은 그림은 번호가 그대로고, 새 그림은 다음 번호를 받는다
   const shorten = text => {
     const next = new Map(), no = new Map(); let max = Math.max(0, ...[...text.matchAll(PIC_NO)].map(picNo));
     for (const [tag, name] of text.matchAll(PIC_TAG)) for (const [n, p] of pics) if (p.name === name) { no.set(name, n); next.set(n, { tag, name }); max = Math.max(max, n); }
-    const out = text.replace(PIC_TAG, (tag, name) => { if (!no.has(name)) { no.set(name, ++max); next.set(max, { tag, name }); } return picMark(tr('chat.imageTag'), no.get(name)); });
+    const out = text.replace(PIC_TAG, (tag, name) => { if (!no.has(name)) { no.set(name, ++max); next.set(max, { tag, name }); } return PIC_MARK(no.get(name), gaps(no.get(name))); });
     pics = next; return out;
   };
   const picsIn = t => pics.size ? [...t.matchAll(PIC_NO)].map(m => ({ a: m.index, b: m.index + m[0].length, n: picNo(m) })).filter(m => pics.has(m.n)) : []; // 붙인 그림의 자리
@@ -47,7 +49,7 @@ function picBox(ta, keep) {
   // 입력칸의 글 → 원래 글
   const full = t => {
     let out = '', at = 0; for (const m of quotesIn(t)) { const say = t.slice(at, m.a).replace(/\n$/, ''); out += `${at || say ? `${say}\n\n` : ''}${quotes.get(m.n)}\n\n`; at = m.b; }
-    return (out + t.slice(at)).replace(PIC_NO, (...m) => pics.get(picNo(m.slice(0, 5)))?.tag ?? m[0]);
+    return (out + t.slice(at)).replace(PIC_NO, (...m) => pics.get(picNo(m))?.tag ?? m[0]);
   };
   // 너비는 소수점까지 맞춘다. clientWidth는 반올림한 값이라 폰에서 입력칸보다 넓어지고, 줄 끝에 걸리는 글자가 다른 줄로 가서 뱃지가 밀린다
   const fit = () => {
@@ -124,7 +126,7 @@ function picBox(ta, keep) {
   // 누르기 직전의 자리. WebKit은 코드로 옮긴 커서를 selectionchange로 늦게 알린다. 마우스로 누르면 방향이 없어 말풍선 아랫줄로 간다
   ta.addEventListener('keydown', () => { snap(); last = ta.selectionStart; }); // 화살표 바로 뒤에 글자를 쳐도 말풍선 속에 들어가지 않게 먼저 바로잡는다
   ta.addEventListener('pointerdown', () => { last = -1; });
-  // "[이미지 #1]"은 한 번에 지운다. 한 글자씩 지우면 남은 조각이 AI에게 간다
+  // 그림 자리는 한 번에 지운다. 한 글자씩 지우면 남은 조각이 AI에게 간다
   ta.addEventListener('keydown', e => {
     const a = ta.selectionStart; if (!['Backspace', 'Delete'].includes(e.key) || e.isComposing || a !== ta.selectionEnd) return;
     const m = marks().find(m => a === (e.key === 'Delete' ? m.a : m.b)); if (m) ta.setSelectionRange(m.a, m.b);

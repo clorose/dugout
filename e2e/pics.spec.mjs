@@ -14,18 +14,19 @@ const paste = (page, sel, w, h, color) => page.evaluate(async ([sel, w, h, color
   const d = new DataTransfer(); d.items.add(new File([await new Promise(r => c.toBlob(r))], 's.png', { type: 'image/png' }));
   document.querySelector(sel).dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
 }, [sel, w, h, color]);
-// 입력칸에 적히는 표시. 글자 사이에 보이지 않는 이음표가 있어 손으로 친 '[이미지 #1]'과 다르다
-const P = n => `[이\u2060미\u2060지\u00a0#${n}]`;
+// 입력칸에 든 글. 그림 자리는 보이지 않는 글자라 [#번호]로 바꿔 읽는다
+const read = ta => ta.evaluate(e => e.shown.replace(PIC_NO, (...m) => `[#${picNo(m)}]`)), shows = (ta, text) => expect.poll(() => read(ta)).toBe(text);
+const seatOf = (ta, n) => ta.evaluate((e, n) => { const m = [...e.shown.matchAll(PIC_NO)].find(m => picNo(m) === n); return [m.index, m.index + m[0].length]; }, n);
 const thumbs = page => page.locator('#chat .thumbs .th');
 
 test('붙이면 입력칸 위에 작은 그림이 뜨고, 다른 채널에 갔다 와도 있고, 보내면 AI에게 경로가 간다', async ({ page }) => {
   await gotoApp(page, app); await page.evaluate(() => open('pic-a')); const ta = page.locator('#input'); await ta.fill('이거 봐 끝');
-  await ta.evaluate(e => e.setSelectionRange(4, 4)); await paste(page, '#input', 2000, 900, 'teal'); await expect(ta).toHaveValue(`이거 봐 ${P(1)}  끝`); await expect(thumbs(page)).toHaveCount(1);
-  await page.keyboard.type('그리고 '); await expect(ta).toHaveValue(`이거 봐 ${P(1)} 그리고  끝`); // 커서는 그림 바로 뒤다
+  await ta.evaluate(e => e.setSelectionRange(4, 4)); await paste(page, '#input', 2000, 900, 'teal'); await shows(ta, '이거 봐 [#1]  끝'); await expect(thumbs(page)).toHaveCount(1);
+  await page.keyboard.type('그리고 '); await shows(ta, '이거 봐 [#1] 그리고  끝'); // 커서는 그림 바로 뒤다
   await paste(page, '#input', 300, 200, 'tomato'); await expect(thumbs(page).locator('b')).toHaveText(['#1', '#2']); await expect.poll(() => thumbs(page).locator('img').evaluateAll(l => l.every(i => i.naturalWidth > 0))).toBe(true);
   await page.screenshot({ path: test.info().outputPath('typing.png') });
   await page.evaluate(() => open('pic-b')); await expect(thumbs(page)).toHaveCount(0); await expect(ta).toHaveValue('');
-  await page.evaluate(() => open('pic-a')); await expect(thumbs(page)).toHaveCount(2); await expect(ta).toHaveValue(`이거 봐 ${P(1)} 그리고 ${P(2)}  끝`);
+  await page.evaluate(() => open('pic-a')); await expect(thumbs(page)).toHaveCount(2); await shows(ta, '이거 봐 [#1] 그리고 [#2]  끝');
   await page.locator('#send').click(); await expect(thumbs(page)).toHaveCount(0); await expect(ta).toHaveValue('');
   await expect.poll(() => sent('pic-a').at(-1)).toMatch(/^이거 봐 \[이미지: \/\S+\/uploads\/\S+\.png\] 그리고 \[이미지: \/\S+\/uploads\/\S+\.png\] {2}끝$/); await expect(page.locator('#log .upimg img')).toHaveCount(2);
 });
@@ -33,8 +34,8 @@ test('붙이면 입력칸 위에 작은 그림이 뜨고, 다른 채널에 갔�
 test('빼기와 지우기: ×를 누르거나 바로 뒤에서 지우면 그림 하나가 통째로 빠지고, 남은 번호는 그대로다', async ({ page }) => {
   await gotoApp(page, app); await page.evaluate(() => open('pic-b')); const ta = page.locator('#input'); await ta.focus();
   for (const c of ['red', 'green', 'blue']) { const n = await thumbs(page).count(); await paste(page, '#input', 40, 40, c); await expect(thumbs(page)).toHaveCount(n + 1); }
-  await page.getByRole('button', { name: '이미지 #1 빼기' }).click(); await expect(ta).toHaveValue(`${P(2)} ${P(3)} `);
-  await page.keyboard.press('End'); await page.keyboard.press('Backspace'); await expect(thumbs(page)).toHaveCount(2); await page.keyboard.press('Backspace'); await expect(ta).toHaveValue(`${P(2)} `); await expect(thumbs(page).locator('b')).toHaveText(['#2']);
+  await page.getByRole('button', { name: '이미지 #1 빼기' }).click(); await shows(ta, '[#2] [#3] ');
+  await page.keyboard.press('End'); await page.keyboard.press('Backspace'); await expect(thumbs(page)).toHaveCount(2); await page.keyboard.press('Backspace'); await shows(ta, '[#2] '); await expect(thumbs(page).locator('b')).toHaveText(['#2']);
   await ta.fill('[이미지 #7] 은 내가 쓴 글'); await expect(thumbs(page)).toHaveCount(0); expect(await page.evaluate(() => $('#input').value)).toBe('[이미지 #7] 은 내가 쓴 글'); await ta.fill('');
 });
 
@@ -47,11 +48,11 @@ test('뱃지: 붙인 그림의 글자에만 딱 맞게 덮이고, 줄이 바뀌�
   expect(await same()).toEqual([true, true, true]); await page.screenshot({ path: test.info().outputPath('badge.png') });
   for (let w = 300; w < 420; w += 7) { await page.setViewportSize({ width: w, height: 844 }); await expect.poll(same, { message: `너비 ${w}`, timeout: 1500 }).toEqual([true, true, true]); }
   // 커서: 화살표는 뱃지를 건너뛰고, 속을 누르면 가까운 끝으로 간다
-  const [a1, b1] = await ta.evaluate((e, p) => [e.shown.indexOf(p), e.shown.indexOf(p) + p.length], P(1)); await ta.evaluate((e, n) => e.setSelectionRange(n, n), b1); await page.waitForTimeout(50);
+  const [a1, b1] = await seatOf(ta, 1); await ta.evaluate((e, n) => e.setSelectionRange(n, n), b1); await page.waitForTimeout(50);
   await page.keyboard.press('ArrowLeft'); await expect.poll(at).toBe(a1); await page.keyboard.press('ArrowRight'); await expect.poll(at).toBe(b1); await ta.evaluate(e => e.setSelectionRange(0, 0)); await page.waitForTimeout(50); await ta.evaluate((e, n) => e.setSelectionRange(n, n), a1 + 2); await expect.poll(at).toBe(a1);
   await page.keyboard.press('Delete'); await expect(b).toHaveText(['이미지 2']); await expect(ta).toHaveValue(new RegExp('^손으로 친 \\[이미지 #1\\] 은 글자다 {2}그리고'));
   // 폰 자판처럼 한 글자만 지워진 때
-  await ta.evaluate((e, p) => { const i = e.shown.indexOf(p) + p.length; e.setRangeText('', i - 1, i, 'end'); e.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward' })); }, P(2)); await expect(b).toHaveCount(0); await expect(ta).toHaveValue(/하고 {1,2}끝$/); await expect(thumbs(page)).toHaveCount(0); expect(await page.evaluate(() => DRAFTS['pic-b'])).not.toContain('이\u2060');
+  await ta.evaluate((e, i) => { e.setRangeText('', i - 1, i, 'end'); e.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward' })); }, (await seatOf(ta, 2))[1]); await expect(b).toHaveCount(0); await expect(ta).toHaveValue(/하고 {1,2}끝$/); await expect(thumbs(page)).toHaveCount(0); expect(await page.evaluate(() => DRAFTS['pic-b'])).not.toMatch(/[\u2060\u2064]/);
   // 뱃지를 고른 채 "["로 시작하는 글을 써도 친 글이 남는다
   await ta.fill(''); await paste(page, '#input', 90, 60, 'gold'); await expect(b).toHaveCount(1); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('[이'); await expect(ta).toHaveValue('[이'); await expect(b).toHaveCount(0);
   await ta.fill('줄\n'.repeat(20)); await page.keyboard.press('ControlOrMeta+End'); await paste(page, '#input', 90, 60, 'navy'); await expect(b).toHaveCount(1); await ta.evaluate(e => { e.scrollTop = 1e6; });
@@ -63,6 +64,13 @@ test('뱃지: 입력칸 너비가 소수점이어도 덮는 글의 너비가 똑
   await page.setViewportSize({ width: 384, height: 700 }); await gotoApp(page, app); await page.evaluate(() => open('pic-b')); await page.addStyleTag({ content: '#chat .picin { margin-right:-.578px }' }); await paste(page, '#input', 60, 60, 'teal'); await expect(page.locator('#chat .picb')).toHaveCount(1);
   const w = await page.evaluate(() => [$('#input'), $('#chat .picov')].map(e => e.getBoundingClientRect().width)); expect(w[0] % 1).toBeGreaterThan(0); expect(w[1]).toBe(w[0]); await page.locator('#input').fill('');
 });
+// 안드로이드 크롬이 입력칸 글자만 키워 그려 뱃지 끝으로 ']'가 새어 나온 적이 있다. 밑에 보이는 글자가 없으면 어긋나도 새지 않는다
+test('뱃지: 밑에 보이는 글자가 없고, 뱃지 글이 다 들어가고, 입력칸의 글자 크기를 브라우저가 바꾸지 못한다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 }); await gotoApp(page, app); await page.evaluate(() => { for (const k of Object.keys(DRAFTS)) delete DRAFTS[k]; open('pic-b'); }); for (let i = 1; i <= 12; i++) { await paste(page, '#input', 60, 60, `hsl(${i * 30} 60% 50%)`); await expect(page.locator('#chat .picb')).toHaveCount(i); }
+  await page.locator('#input').pressSequentially('이부분 누르면'); await page.locator('#chat .composer').screenshot({ path: test.info().outputPath('ink.png') }); expect(await page.locator('#input').evaluate(e => e.shown.replace(/[\s\u00a0\u2060\u200c\u2064]/g, ''))).toBe('이부분누르면');
+  expect(await page.locator('#chat .picb i').evaluateAll(l => l.every(e => e.scrollWidth <= e.clientWidth && e.parentNode.getClientRects().length === 1))).toBe(true); expect(await page.evaluate(() => [$('#input'), $('#chat .picov')].map(e => getComputedStyle(e).textSizeAdjust))).toEqual(['100%', '100%']);
+  expect(await page.locator('#input').evaluate(e => (e.value.match(/\/uploads\//g) ?? []).length)).toBe(12); await page.locator('#input').fill('');
+});
 test('누르면 새 탭이 아니라 이 화면 위에 크게 뜨고, Esc는 창만 닫고 일하는 AI를 멈추지 않는다', async ({ page, context }) => {
   app.hold('hold-pic'); await gotoApp(page, app); await page.evaluate(() => open('pic-b')); const dlg = page.locator('#picDlg'), img = page.locator('#picImg');
   await page.locator('#input').fill('오래 걸리는 일 '); await page.keyboard.press('End'); await paste(page, '#input', 2400, 1800, 'purple'); await expect(thumbs(page)).toHaveCount(1);
@@ -72,12 +80,12 @@ test('누르면 새 탭이 아니라 이 화면 위에 크게 뜨고, Esc는 창
   await img.click(); expect(await w()).toBe(2400); await img.click({ position: { x: 700, y: 400 } }); expect(await w()).toBeLessThan(1440);
   await page.keyboard.press('Escape'); await expect(dlg).toBeHidden(); await expect(page.locator('#stop')).toBeVisible(); await expect(page.locator('#chat')).toBeVisible();
   await page.locator('#input').fill('다음 '); await page.keyboard.press('End'); await paste(page, '#input', 300, 200, 'orange'); await expect(thumbs(page)).toHaveCount(1); await page.locator('#send').click(); await expect(page.locator('#roomQ .upimg img')).toBeVisible(); await expect(page.locator('#roomQ')).not.toContainText('/uploads/'); await page.screenshot({ path: test.info().outputPath('queue.png') });
-  await page.locator('#roomQ [data-qop="edit"]').click(); await expect(page.locator('#input')).toHaveValue(`다음 ${P(1)}`); await expect(thumbs(page)).toHaveCount(1);
+  await page.locator('#roomQ [data-qop="edit"]').click(); await shows(page.locator('#input'), '다음 [#1]'); await expect(thumbs(page)).toHaveCount(1);
   app.release('hold-pic'); await expect(page.locator('#stop')).toBeHidden();
 });
 
 test('여러 곳에 지시하는 칸에서도 보이고, 나눌 때 경로가 그대로 간다', async ({ page }) => {
-  await gotoApp(page, app); await page.locator('#cmdIn').fill('1/ 이거 고쳐 '); await page.keyboard.press('End'); await paste(page, '#cmdIn', 80, 60, 'navy'); await expect(page.locator('#cmdForm .thumbs .th')).toHaveCount(1); await expect(page.locator('#cmdIn')).toHaveValue(`1/ 이거 고쳐 ${P(1)} `);
+  await gotoApp(page, app); await page.locator('#cmdIn').fill('1/ 이거 고쳐 '); await page.keyboard.press('End'); await paste(page, '#cmdIn', 80, 60, 'navy'); await expect(page.locator('#cmdForm .thumbs .th')).toHaveCount(1); await shows(page.locator('#cmdIn'), '1/ 이거 고쳐 [#1] ');
   await page.screenshot({ path: test.info().outputPath('cmd.png') }); await page.reload(); await expect(page.locator('#cmdForm .thumbs .th')).toHaveCount(1); await page.locator('#cmdGo').click(); await expect(page.locator('#cmdPlan .pi input[data-i="0"]')).toHaveValue(/^이거 고쳐 \[이미지: \/\S+\/uploads\/\S+\.png\]$/);
 });
 

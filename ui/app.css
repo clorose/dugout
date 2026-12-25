@@ -674,6 +674,8 @@
   .later svg { flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; } .later span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; color:var(--text); } .later small { flex:none; font-size:12.5px; color:var(--muted); }
   /* 입력칸에 붙인 그림과 크게 보기 (pics.js) */
   /* 입력칸에 붙인 그림의 뱃지. 글자 너비에 딱 맞아야 해서 안쪽 여백으로 늘리지 않는다 */
+  /* 안드로이드 크롬은 폰에서 textarea의 글자만 조금 키워 그린다(text autosizing). 덮는 글과 크기가 달라지므로 끈다 */
+  textarea, .picov { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   .picin { position:relative; } .picov { position:absolute; top:0; left:0; box-sizing:border-box; overflow:hidden; color:transparent; white-space:pre-wrap; pointer-events:none; user-select:none; } .picov[hidden] { display:none; }
   .picb { position:relative; } .picb > i { position:absolute; inset:-.1em 0; display:flex; align-items:center; justify-content:center; gap:.28em; border-radius:.45em; background:linear-gradient(var(--accent-bg),var(--accent-bg)),var(--pb,var(--raise)); color:var(--accent); font-size:.82em; font-style:normal; font-weight:600; line-height:1; white-space:nowrap; } .picb svg { flex:none; width:1em; height:1em; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
   /* 입력칸 속 인용 말풍선: 입력칸이 비워 둔 두세 줄 위에 덮는다 */
