@@ -25,6 +25,7 @@ export default {
   },
   perms: ['read', 'ask', 'edit', 'auto', 'full'], // edit는 파일만 고치고 명령은 묻는다 (turn으로 한 번씩 부를 때는 물어볼 수 없어서 거절된다)
   // 1:1 작업에서 켜 둔 채 쓴다 (lib/agy-live.mjs)
+  push: true, // 일하는 중에 말을 넣을 수 있다 (지금 보내기, 작업 중간에)
   live(o) { return openAgy({ bin: this.bin, ...o }); },
   slash: true,
   commands({ cwd }) { return acpCommands(this.bin, cwd); }, // 입력칸의 / 목록 (lib/commands.mjs)

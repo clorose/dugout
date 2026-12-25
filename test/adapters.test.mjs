@@ -497,6 +497,17 @@ test('opencode: 토론은 opencode run을 plan 에이전트로 부르고 프롬�
   assert.deepEqual([r.text, r.sessionId, r.usage.model], ['답', 'ses-1', null]);
 });
 
+test('opencode·glm: 답하는 동안 한 일과 생각을 받는 대로 알린다. 시키지 않으면 생각을 달라고 하지 않는다', async () => {
+  // 0.7. 줄 모양은 2026-12-26에 opencode 2.4.1로 확인
+  const more = [{ type: 'reasoning', sessionID: 'ses-1', part: { id: 'r1', text: '파일부터' } }, { type: 'tool_use', sessionID: 'ses-1', part: { callID: 'c1', tool: 'read', state: { status: 'completed', input: { filePath: '/w/a.js' } } } }, { type: 'tool_use', sessionID: 'ses-1', part: { callID: 'c2', tool: 'shell', state: { status: 'error', input: { command: 'pnpm test' } } } }];
+  for (const [ai, name] of [[opencode, 'opencode'], [glm, 'glm']]) {
+    plan({ opencode: { out: ocOut('답', more) } }); const got = [];
+    assert.equal((await ai.turn({ prompt: 'p', model: 'zai-coding-plan/glm-5.4', timeoutMs: 5000, onStep: s => got.push(s) })).text, '답', name); assert.ok(last().argv.includes('--thinking'));
+    assert.deepEqual(got.slice(1).map(s => [s.think ?? s.tool, s.input?.file_path ?? s.input?.command, s.failed]), [['파일부터', undefined, undefined], ['Read', '/w/a.js', false], ['Bash', 'pnpm test', true]], name);
+  }
+  plan({ opencode: { out: ocOut() } }); await opencode.turn({ prompt: 'p', timeoutMs: 5000 }); assert.ok(!last().argv.includes('--thinking'));
+});
+
 const OC_ARGS = [
   ['1:1 작업은 build 에이전트', { write: true }, a => assert.equal(after(a, '--agent'), 'build')],
   ['격리하면 --standalone으로 이 프로세스 안에서 돌린다', { sandbox: SANDBOX }, a => assert.ok(a.includes('--standalone')) || assert.equal(after(a, '--agent'), 'plan')],

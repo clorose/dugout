@@ -5,6 +5,17 @@
 import { run } from './_spawn.mjs';
 import { tt } from '../lib/i18n.mjs';
 
+// JSON 한 줄 → 답하는 동안 한 말·생각·한 일 (lib/steps.mjs의 put에 넣는 모양). 도구는 끝난 뒤에 한 줄로 온다 (2026-12-26에 opencode 2.4.1로 확인)
+const TOOL = { shell: 'Bash', bash: 'Bash', read: 'Read', list: 'Read', grep: 'Grep', glob: 'Glob', edit: 'Edit', write: 'Write', patch: 'Edit', apply_patch: 'Edit', multiedit: 'Edit', webfetch: 'WebFetch', websearch: 'WebSearch', task: 'Task', todowrite: 'TodoWrite' };
+export function stepOf(e) {
+  const p = e?.part; if (!p) return null;
+  if (e.type === 'text' && p.text) return { id: p.id, text: p.text };
+  if (e.type === 'reasoning' && p.text) return { id: p.id, think: p.text };
+  if (e.type !== 'tool_use' || !p.tool) return null;
+  const i = p.state?.input ?? {}, st = p.state?.status;
+  return { id: p.callID ?? p.id ?? p.partID, tool: TOOL[p.tool] ?? p.tool, input: { ...i, file_path: i.file_path ?? i.filePath ?? undefined }, ...(/^(completed|error)$/.test(st) && { done: true, failed: st === 'error' }) };
+}
+
 const resolved = new Map();
 export async function resolveModel(spec) {
   if (!spec?.startsWith('latest:')) return spec;
@@ -52,7 +63,7 @@ export function makeOpencode({ name, label, defaultModel, authMatch = null }) {
       return out.split('\n').map(s => s.trim()).filter(s => s.includes('/') && (!provider || s.startsWith(provider + '/')))
         .map(id => ({ id, name: id.split('/').pop() }));
     },
-    async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs, write }) {
+    async turn({ sandbox, prompt, sessionId, cwd, model, timeoutMs, write, onStep }) {
       // plan 에이전트 = 파일 수정 불가 (읽기만), build = 수정 가능 (1:1 작업 방). 오류 원인을 받기 위해 ERROR 로그를 stderr로.
       const args = ['run', '--format', 'json', '--agent', write ? 'build' : 'plan', '--print-logs', '--log-level', 'error'];
       // 보통은 따로 떠 있는 OpenCode 서버가 일을 해서 샌드박스 밖이다 → 격리할 때는 이 프로세스 안에서 돌린다
@@ -60,7 +71,9 @@ export function makeOpencode({ name, label, defaultModel, authMatch = null }) {
       if (sessionId) args.push('-s', sessionId);
       const m = await resolveModel(model || defaultModel);
       if (m) args.push('-m', m);
-      const { code, out, err } = await run(this.bin, args, { cwd, stdin: prompt, timeoutMs, sandbox });
+      if (onStep) args.push('--thinking'); // 없으면 생각을 빼고 준다
+      const onLine = onStep && (l => { let s; try { s = stepOf(JSON.parse(l)); } catch {} if (s) onStep(s); });
+      const { code, out, err } = await run(this.bin, args, { cwd, stdin: prompt, timeoutMs, sandbox, onLine });
       const cause = () => err.match(/error="([^"]+)"/)?.[1] ?? '';
       let sid = sessionId, lastMsg = null; const texts = new Map();
       const usage = { model: m ?? null, input: 0, cached: 0, output: 0 };

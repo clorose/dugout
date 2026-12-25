@@ -29,6 +29,23 @@ test('Codex: 권한과 모델을 차례마다 넘기고, 기본 모델로 돌아
   assert.deepEqual(notes().filter(n => /^thread/.test(n.method)).map(n => n.method), ['thread/resume'], '스레드는 하나'); await s.close();
 });
 
+// 근거: 2026-12-24·26에 agy 1.6.3과 주고받은 줄. 일하는 중에 말을 하나 더 보내면 앞의 것이 거기서 끝나고 뒤의 것이 이어받는다
+test('Antigravity: 생각이 한 일에 오고, 일하는 중에 넣은 말을 읽고 답한다. 쓴 양은 둘을 더한다', async () => {
+  const agy = join(tmp, 'agy-push'); writeFileSync(agy, `#!/usr/bin/env node
+const out = o => console.log(JSON.stringify({ jsonrpc: '2.0', ...o })), up = (sessionUpdate, text) => out({ method: 'session/update', params: { sessionId: 'S', update: { sessionUpdate, content: { type: 'text', text } } } }); let first = null;
+const end = id => out({ id, result: { stopReason: 'end_turn', usage: { inputTokens: 100, outputTokens: 10 } } });
+require('readline').createInterface({ input: process.stdin }).on('line', l => { const e = JSON.parse(l);
+  if (e.method === 'session/new') return out({ id: e.id, result: { sessionId: 'S', configOptions: [{ id: 'model', currentValue: 'g' }] } });
+  if (e.method !== 'session/prompt') return e.id != null && out({ id: e.id, result: {} });
+  if (first == null) { first = e.id; up('agent_thought_chunk', '먼저 '); up('agent_thought_chunk', '셈한다'); return up('agent_message_chunk', '세는 중'); }
+  end(first); up('agent_message_chunk', '들었다: ' + e.params.prompt[0].text); end(e.id); });
+`, { mode: 0o755 });
+  const steps = []; let read = 0, go; const s = openAgy({ bin: agy, cwd: tmp, perm: 'read', onStep: x => { steps.push(x); if (x.text) go?.(); } });
+  const begun = new Promise(r => { go = r; }), turn = s.turn('세어 줘', 5000); await begun; await s.push('바나나도', () => read++);
+  const r = await turn; assert.deepEqual([r.text, r.usage.input, r.usage.output, read], ['들었다: 바나나도', 200, 20, 1]);
+  assert.equal(steps.findLast(x => x.think)?.think, '먼저 셈한다'); await s.close();
+});
+
 test('Antigravity: 모드와 모델을 신호로 바꾸고, 기본 모델로 돌아가면 처음 모델을 넘긴다', async () => {
   start();
   const s = openAgy({ bin, cwd: tmp, perm: 'read', model: 'gemini-x' });
