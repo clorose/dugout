@@ -29,7 +29,7 @@
    - `DUGOUT_ORCA`, `DUGOUT_TMUX`, `DUGOUT_CLAUDE_DIR`를 빼면 실제 세션이 뜨고 거기 답장하면 사용자 실제 채팅으로 들어간다. 보내기·머지 시험은 버려도 되는 저장소 방에서만 한다.
    - 열린 세션 전송 시험은 테스트용 채팅을 따로 띄워 한다: `orca agent launch --agent claude --model haiku --surface chat --json` → 첫 글은 `orca agent send orca_session_id:<sessionId> "…"`로 보낸다. 끝나면 탭을 닫아 달라고 사용자에게 알린다.
    - 화면은 Impeccable로 찍고 검사한다: `~/.claude/skills/impeccable/scripts/impeccable shot <url>`(1440px, 390px), `detect --json ui/index.html`. 여러 화면을 찍을 때는 `--out <폴더>`를 화면마다 다르게 준다.
-6. `TODO.md`에서 끝낸 줄을 지우고, 사용자 눈에 보이는 변경이면 `CHANGELOG.md`의 `[Unreleased]`에 적는다. 구조나 모듈이 바뀌었으면 `ARCHITECTURE.md`와 `README.md`도 갱신한다.
+6. 사용자가 시킨 일은 받는 즉시 `TODO.md`에 적는다. 바로 할 일, 나중으로 미룬 일, 하겠다고 말한 일을 모두 적는다. 대화가 압축되거나 세션이 바뀌면 적지 않은 일은 사라지기 때문이다. 남은 일을 물으면 기억이 아니라 `TODO.md`를 보고 답한다. 끝낸 줄은 지우고, 사용자 눈에 보이는 변경이면 `CHANGELOG.md`의 `[Unreleased]`에 적는다. 구조나 모듈이 바뀌었으면 `ARCHITECTURE.md`와 `README.md`도 갱신한다.
 7. 작업 브랜치에 **사용자가 따로 말하지 않아도 바로 커밋**한다. 커밋 메시지는 `~/.config/git/commit-template.txt` 형식(`<이모지> <Type>: <제목>`, 50자 이내, 마침표 금지. 예: `✨ Feat:`, `🐛 Fix:`, `📝 Docs:`, `♻️ Refactor:`, `✅ Test:`, `📦 Build:`, `🧹 Chore:`)을 따른다.
 8. main에 fast-forward 머지한다(원격 푸시와 브랜치 삭제는 요청·승인 시에만). main은 `~/20_Dev/dugout`에 체크아웃돼 있어서 워크트리에서는 이렇게 한다.
    ```bash
