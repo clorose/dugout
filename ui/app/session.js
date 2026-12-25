@@ -39,15 +39,16 @@ async function openAgent(id) {
 // HIST = { id, key, items, start }  key = 기록 파일(대화)마다 다르다. start = 더 읽을 위치, 0이면 처음까지 다 읽었다
 let HIST = null, histBusy = false;
 // AI의 말은 더글 채팅(core.js의 msg)과 같은 모양이다: 로고, 이름과 시각, 그 아래에 생각과 답. 한 번에 이어서 한 말은 처음에만 로고와 이름을 붙인다
-const aiRow = (inner, { cont, who, ts, note = '', attrs = '' }) => `<div class="turn m ${cont ? 'cont' : ''}" ${attrs}><div class="gut">${cont ? ts ? hmShort(ts) : '' : av(HIST?.cli ?? who, who)}</div><div class="body">${cont ? '' : `<div class="head"><span class="name">${esc(who)}</span>${ts ? `<span class="time">${hm(ts)}</span>` : ''}${note ? `<span class="time">${esc(note)}</span>` : ''}</div>`}${inner}</div></div>`;
+//   took = 그 차례에 걸린 초. 채널처럼 이름 옆에 적는다
+const aiRow = (inner, { cont, who, ts, took, note = '', attrs = '' }) => `<div class="turn m ${cont ? 'cont' : ''}" ${attrs}><div class="gut">${cont ? ts ? hmShort(ts) : '' : av(HIST?.cli ?? who, who)}</div><div class="body">${cont ? '' : `<div class="head"><span class="name">${esc(who)}</span>${ts ? `<span class="time">${hm(ts)}</span>` : ''}${took ? `<span class="time took" title="${esc(tr('room.took'))}">${esc(tookText(took))}</span>` : ''}${note ? `<span class="time">${esc(note)}</span>` : ''}</div>`}${inner}</div></div>`;
 const dayRow = (t, p) => t.ts && (!p?.ts || !sameDay(t.ts, p.ts)) ? `<div class="tday">${dayLabel(t.ts)}</div>` : '';
-const turnHtml = (t, p, who) => {
+const turnHtml = (t, p, who, took) => {
   const day = dayRow(t, p), mine = t.role === 'user';
-  const same = p && !day && (p.role === 'user') === mine, branch = t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? t.branch : '';
+  const same = p && !day && !p.took && (p.role === 'user') === mine, branch = t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? t.branch : '';
   const canQ = !t.uuid && !$('#agentIn').disabled && !$('#agentView > footer').hidden;
   const acts = `<span class="macts">${canQ ? `<button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button>` : ''}<button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${t.uuid ? `<button type="button" class="tdel" aria-label="${esc(tr('act.deleteTurn'))}" title="${esc(tr('act.deleteTurn'))}">${ICON.trash}</button>` : ''}${t.usage ? `<small>${esc(usageText(t.usage))}</small>` : ''}</span>`;
   const attrs = t.uuid ? `data-uuid="${esc(t.uuid)}"` : '';
-  if (!mine) return day + aiRow(`<div class="text">${md(t.text, HIST?.orca ? { orca: HIST.orca } : undefined)}</div>${acts}`, { cont: same, who, ts: t.ts, note: branch, attrs });
+  if (!mine) return day + aiRow(`<div class="text">${md(t.text, HIST?.orca ? { orca: HIST.orca } : undefined)}</div>${acts}`, { cont: same, who, ts: t.ts, took, note: branch, attrs });
   return `${day}<div class="turn mine ${same ? 'cont' : ''}" ${attrs}>${same ? '' : `<div class="lbl">${[t.ts ? hm(t.ts) : '', esc(branch)].filter(Boolean).join(' · ')}</div>`}<div class="text">${userBubbleHtml(t.text, t.images)}</div>${acts}</div>`;
 };
 // 답장을 보낸 뒤 AI가 답하는 동안 맨 아래에 "답하는 중…"을 띄운다 (보낸 직후는 세션 상태가 늦게 바뀌어서 보낸 시각도 본다)
@@ -57,20 +58,24 @@ const replyWord = () => { const el = $('#agentBody .replying'), t = el && (REPLY
 const REPLYING = {}; // 세션 id → { t: 보낸 시각, last: 그때의 마지막 말 }
 const lastMark = () => { const x = HIST?.items.at(-1); return x && `${x.role}:${x.at}:${x.text?.length}`; };
 const replying = (id, r) => { const p = REPLYING[id], last = HIST?.items.at(-1); if (p && (last?.role === 'ai' && (last.ts ? last.ts > p.t : lastMark() !== p.last) || (!r.working && Date.now() - p.t > 20_000))) delete REPLYING[id]; return r.working || !!REPLYING[id]; };
-// 생각: 말풍선 대신 가운데에 흐리게. 연달아 나온 생각은 한 덩어리로 묶어 접어 두고, 마지막 생각 한 줄만 보인다
+// 생각과 한 일: 말풍선 대신 가운데에 흐리게. 연달아 나온 것은 한 덩어리로 묶어 접어 두고, 마지막 한 줄만 보인다
 //   펼친 덩어리는 다시 그려도 펼친 채로 둔다 (THINK_OPEN = 덩어리 첫 생각의 기록 위치)
 const THINK_OPEN = new Set();
-const thinkHtml = run => { const k = String(run[0].at), last = run.at(-1).text.split('\n').find(l => l.trim()) ?? '';
-  return `<details class="think" data-k="${esc(k)}" ${THINK_OPEN.has(k) ? 'open' : ''}><summary><span class="tk">${esc(run.length > 1 ? tr('agent.thinkCount', { n: run.length }) : tr('agent.think'))}</span><span class="tl">${esc(last)}</span></summary>${run.map(t => `<p>${esc(t.text)}</p>`).join('')}</details>`; };
+const thinkHtml = run => { const k = String(run[0].at), l = run.at(-1), tools = run.some(x => x.tool), last = l.tool ? `${stepWord(l.tool)} ${l.what}` : l.text.split('\n').find(l => l.trim()) ?? '';
+  const steps = tools && run.map(x => x.tool ? x : { think: x.text });
+  return `<details class="think" data-k="${esc(k)}" ${THINK_OPEN.has(k) ? 'open' : ''}><summary><span class="tk">${esc(tools ? runWord(steps) : run.length > 1 ? tr('agent.thinkCount', { n: run.length }) : tr('agent.think'))}</span><span class="tl">${esc(last)}</span></summary>${tools ? `<div class="steps">${stepBlocks(steps, `t${k}`).join('')}</div>` : run.map(t => `<p>${esc(t.text)}</p>`).join('')}</details>`; };
+const isWork = x => x?.role === 'think' || x?.role === 'tool';
 function turnsHtml(items, who) {
+  // 이 차례의 걸린 시간은 마지막 답에 적혀 있다. 이름이 붙는 첫 줄에서 앞질러 찾는다
+  const tookAt = i => { for (; i < items.length && !['user', 'compact'].includes(items[i].role); i++) if (items[i].took) return items[i].took; };
   const out = [];
   for (let i = 0; i < items.length; i++) {
     if (items[i].role === 'hook') { const k = `h${items[i].at}`; out.push(hookHtml(items[i].text, k, openPatch.has(k))); continue; }
     if (items[i].role === 'compact') { out.push(packHtml(items[i])); continue; }
     const prev = items.slice(0, i).findLast(x => x.role !== 'hook'); // 생각도 AI가 한 말로 친다. 생각이 먼저면 로고와 이름이 생각 위에 붙는다
-    if (items[i].role !== 'think') { out.push(turnHtml(items[i], prev?.role === 'compact' ? null : prev, who)); continue; }
-    const run = [items[i]]; while (items[i + 1]?.role === 'think') run.push(items[++i]);
-    const day = dayRow(run[0], prev); out.push(day + aiRow(thinkHtml(run), { cont: !day && !!prev && !['user', 'compact'].includes(prev.role), who, ts: run[0].ts }));
+    if (!isWork(items[i])) { out.push(turnHtml(items[i], prev?.role === 'compact' ? null : prev, who, tookAt(i))); continue; }
+    const at = i, run = [items[i]]; while (isWork(items[i + 1])) run.push(items[++i]);
+    const day = dayRow(run[0], prev); out.push(day + aiRow(thinkHtml(run), { cont: !day && !!prev && !prev.took && !['user', 'compact'].includes(prev.role), who, ts: run[0].ts, took: tookAt(at) }));
   }
   return out;
 }
@@ -103,7 +108,7 @@ async function loadAgent(id, quiet) {
     // 그사이 한 쪽보다 많이 늘어 이어지지 않으면 새로 읽은 것부터 다시 그린다
     const joins = old && first != null && (old.items.at(-1)?.at ?? -1) >= first;
     const next = { id, who, cli: r.agent, orca: r.source === 'orca' && r.options ? id : null, ...t, ...(joins && { items: [...old.items.filter(x => x.at < first), ...t.items], start: Math.min(old.start, t.start), err: old.err }) };
-    const sign = h => h && [h.orca, h.key, h.start, h.items.length, h.items.at(-1)?.at, h.items.at(-1)?.text.length].join();
+    const sign = h => h && [h.orca, h.key, h.start, h.items.length, h.items.at(-1)?.at, h.items.at(-1)?.text.length, h.items.findLast(x => x.took)?.at].join();
     const changed = sign(next) !== sign(HIST); HIST = next;
     if (changed) drawTurns(who);
   } else HIST = null;

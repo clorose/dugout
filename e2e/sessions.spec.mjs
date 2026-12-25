@@ -43,7 +43,8 @@ test.beforeAll(async () => {
       { role: 'user', text: '린트 돌려줘', ts: ago(900_000) }, { role: 'ai', text: '린트 통과했습니다.', ts: ago(890_000) },
     ]);
     add('view', 'sess-view-0004', '터미널 밖에서 켠 세션', null, 'idle', [
-      { role: 'user', text: '의존성 버전 알려줘', ts: ago(300_000) }, { role: 'ai', text: '의존성은 모두 최신입니다.', ts: ago(290_000) },
+      { role: 'user', text: '의존성 버전 알려줘', ts: ago(300_000) }, { role: 'tool', name: 'Read', input: { file_path: '/w/package.json' }, ts: ago(299_000) }, { role: 'think', text: '목록을 확인한다.', ts: ago(298_000) },
+      { role: 'tool', name: 'Bash', input: { command: 'pnpm outdated' }, ts: ago(296_000) }, { role: 'ai', text: '의존성은 모두 최신입니다.', ts: ago(235_000), end: true },
     ]);
     app.fakeState('tmux.json', { panes: panes() });
   } });
@@ -97,6 +98,14 @@ test('AI의 생각은 접혀 있고, 펼친 것은 갱신해도 펼쳐진 채다
   await refreshNow(page);
   await expect(page.locator('#agentBody .turn.mine').last()).toContainText('터미널에서 직접 친 말');
   await expect(page.locator('#agentBody details.think')).toHaveAttribute('open', '');
+});
+
+test('한 일과 걸린 시간: 채널처럼 접혀 있고, 이름 옆에 그 차례에 걸린 시간이 적힌다', async ({ page }) => {
+  await openSession(page, S.view); const f = page.locator('#agentBody details.think');
+  await expect(f).toHaveCount(1); await expect(f.locator('> summary')).toContainText('한 일 2개 · 생각 1개'); await expect(f.locator('> summary')).toContainText('실행 pnpm outdated');
+  await expect(page.locator('#turns .took')).toHaveText(['1분 5초']);
+  await f.locator('> summary').click(); await expect(f.locator('.st')).toHaveText([/package\.json/, /pnpm outdated/]);
+  await page.screenshot({ path: test.info().outputPath('did.png') });
 });
 
 test('답장: 쉬는 세션에는 그 tmux 칸에 붙여 넣고 Enter를 보낸다', async ({ page }) => {

@@ -312,3 +312,15 @@ test('packingOf: AI를 부르지 않고 있는 동안만 압축으로 본다. �
   assert.equal(packingOf(save('pk6', [user(0), said(5, 'end_turn', 365_000), user(60)]), 400_000, at(90)), null, 'api-request를 남기지 않는 옛 Claude는 모른다');
   assert.equal(packingOf(join(tmp, '없음')), null);
 });
+
+// 0.7: 터미널·Orca 대화에서도 한 일과 걸린 시간이 보인다
+test('대화 화면으로 읽으면 도구를 쓴 것과 차례에 걸린 초를 준다. 도구가 많아도 대화가 밀려나지 않는다', () => {
+  const at = s => new Date(Date.parse('2026-12-10T08:00:00Z') + s * 1000).toISOString(), row = (type, s, content, o = {}, top = {}) => ({ type, timestamp: at(s), message: { role: type, content, ...o }, ...top });
+  const use = (s, name, input) => row('assistant', s, [{ type: 'tool_use', id: `t${s}`, name, input }], { stop_reason: 'tool_use' }), end = (s, text) => row('assistant', s, [{ type: 'text', text }], { stop_reason: 'end_turn' });
+  const file = save('did', [row('user', 0, '고쳐줘'), use(5, 'Bash', { command: 'cd /w && pnpm test' }), row('user', 6, [{ type: 'tool_result', tool_use_id: 't5', content: 'ok' }]), use(8, 'Edit', { file_path: '/w/a.js' }), end(65, '고쳤어'),
+    row('user', 300, '<task-notification>끝</task-notification>', {}, { origin: { kind: 'task-notification' } }), end(310, '백그라운드도 끝났어')]);
+  assert.deepEqual(readTurns(file, { think: true }).items.map(x => [x.role, x.tool ?? x.text, x.what ?? x.took]), [['user', '고쳐줘', undefined], ['tool', 'run', 'pnpm test'], ['tool', 'edit', 'a.js'], ['ai', '고쳤어', 65], ['ai', '백그라운드도 끝났어', 10]]);
+  assert.deepEqual(readTurns(file).items.map(x => x.role), ['user', 'ai', 'ai'], '대화 화면이 아니면 말만 준다');
+  const many = save('did-many', [row('user', 0, '앞'), end(1, '답'), row('user', 2, '뒤'), ...Array.from({ length: 40 }, (_, i) => use(3 + i, 'Read', { file_path: `/w/${i}` })), end(60, '끝')]);
+  const { items } = readTurns(many, { think: true, limit: 10 }); assert.equal(items.filter(x => x.role === 'tool').length, 40); assert.equal(items[0].text, '뒤'); assert.equal(items.at(-1).took, 58);
+});

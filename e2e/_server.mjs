@@ -182,12 +182,13 @@ export async function launch({ projects = [], gitProjects = [], sessions = false
       return file;
     },
     claudeStatus({ pid, id, cwd, name }, status) { app.claudeSession({ pid, id, cwd, name, status, at: Date.now() }); },
-    // 기록 한 줄: { role: 'user' | 'ai' | 'think', text, ts }
-    claudeTurn({ id, cwd }, { role, text, perm, ts = Date.now() }) {
+    // 기록 한 줄: { role: 'user' | 'ai' | 'think', text, ts, end: 차례의 마지막 답 } | { role: 'tool', name, input, ts }
+    claudeTurn({ id, cwd }, { role, text, perm, end, name, input, ts = Date.now() }) {
       const file = join(dir.claude, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${id}.jsonl`), timestamp = new Date(ts).toISOString();
       const e = role === 'user' ? { type: 'user', message: { role: 'user', content: text }, ...(perm && { permissionMode: perm }), timestamp }
         : role === 'think' ? { type: 'assistant', message: { role: 'assistant', content: [{ type: 'thinking', thinking: text }] }, timestamp }
-        : { type: 'assistant', message: { role: 'assistant', model: 'claude-sonnet-4-5', content: [{ type: 'text', text }], usage: { input_tokens: 2100, output_tokens: 150 } }, timestamp };
+        : role === 'tool' ? { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: `t${ts}`, name, input }] }, timestamp }
+        : { type: 'assistant', message: { role: 'assistant', model: 'claude-sonnet-4-5', ...(end && { stop_reason: 'end_turn' }), content: [{ type: 'text', text }], usage: { input_tokens: 2100, output_tokens: 150 } }, timestamp };
       appendFileSync(file, JSON.stringify(e) + '\n');
     },
     async stop() {

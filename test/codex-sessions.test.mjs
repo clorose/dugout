@@ -252,3 +252,12 @@ test('codexUsageOf: 마지막 턴의 권한을 준다', () => {
   assert.equal(at('read', { ...box('read-only'), approval_policy: 'never' }), 'read');
   assert.equal(at('none', {}), undefined);
 });
+
+// 0.7: 터미널·Orca 대화에서도 한 일과 걸린 시간이 보인다
+test('대화 화면으로 읽으면 Codex가 한 일과 걸린 초를 준다', () => {
+  const item = (s, i) => event('item_completed', s, { item: i });
+  const f = writeRollout('rollout-did.jsonl', [event('task_started', 1), user('고쳐줘', 1), item(2, { type: 'CommandExecution', command: ['/bin/zsh', '-lc', 'cat a.js'], parsed_cmd: [{ type: 'read', cmd: 'cat a.js' }] }),
+    item(3, { type: 'CommandExecution', command: ['/bin/zsh', '-lc', 'pnpm test'], parsed_cmd: [] }), item(4, { type: 'FileChange', changes: { '/w/a.js': {}, '/w/b.js': {} } }), item(4, { type: 'Extension', kind: 'web.search', query: 'node test' }), item(4, { type: 'AgentMessage' }), answer('고쳤어', 5), event('task_complete', 6, { duration_ms: 4400 })]);
+  assert.deepEqual(readCodexTurns(f, { think: true }).items.map(x => [x.role, x.tool ?? x.text, x.what ?? x.took]), [['user', '고쳐줘', undefined], ['tool', 'read', 'cat a.js'], ['tool', 'run', 'pnpm test'], ['tool', 'edit', 'a.js b.js'], ['tool', 'web', 'node test'], ['ai', '고쳤어', 4]]);
+  assert.deepEqual(readCodexTurns(f).items.map(x => x.role), ['user', 'ai']);
+});
