@@ -158,8 +158,8 @@ function closeProfile() { if (MP && profile?.contains(MP.btn)) closePick(); prof
 function showProfile(who, anchor) {
   closeProfile();
   const m = curState?.members.find(x => x.id === who);
-  // 기준은 그 메시지의 아바타 (아바타 칸은 메시지 높이만큼 늘어나서 칸 자체를 기준으로 하면 긴 메시지 아래로 밀린다)
-  const r = (anchor.closest('.m')?.querySelector('.gut .av') ?? anchor).getBoundingClientRect();
+  // 기준은 그 메시지의 아바타
+  const r = (anchor.closest('.m')?.querySelector('.gut .who') ?? anchor).getBoundingClientRect();
   profile = document.createElement('div');
   profile.className = 'profile';
   profile.innerHTML = `<div class="top">${av(who, labelOf(who))}<div><b>${esc(labelOf(who))}</b><small>${esc(m ? (curState.mode === 'solo' ? tr('new.modeSolo') : m.base ? tr('chat.memberBase') : tr('chat.memberInvited')) : tr('chat.memberLeft'))}</small></div></div>`
@@ -468,7 +468,7 @@ stickEnd($('#log'), logLow, followLog); stickEnd($('#agentBody'), agentLow, foll
 $('#logEnd').onclick = () => { autoscroll = true; logTop = 0; $('#log').scrollTo({ top: $('#log').scrollHeight, behavior: 'smooth' }); };
 $('#agentEnd').onclick = () => { agentPin = null; agentAtEnd = true; agentTop = 0; $('#agentBody').scrollTo({ top: $('#agentBody').scrollHeight, behavior: 'smooth' }); };
 $('#tokOpen').onclick = () => $('#people').classList.toggle('open');
-$('#tokEye').onclick = () => { try { localStorage.setItem('dugout:toksum', tokSumOn() ? '0' : '1'); } catch {} drawTok(lastView); };
+$('#tokEye').onclick = () => { try { localStorage.setItem('dugout:toksum', tokSumOn() ? '0' : '1'); } catch {} drawTok(lastView); drawUsage(lastView); };
 $('#peopleBtn').onclick = () => $('#people').classList.toggle('open');
 $('#closePeople').onclick = () => $('#people').classList.remove('open');
 $('#people').onclick = async e => {

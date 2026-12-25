@@ -87,7 +87,7 @@ const whItem = (icon, text, cls = '') => `<span class="w ${cls}">${icon}${text ?
 // 브랜치는 기본 브랜치(main)도 적는다. 원래 폴더에서 일하는 대화는 브랜치 모양 대신 M을 붙인다 (서버의 lib/branch.mjs가 폴더를 보고 정한다. 토론은 파일을 고치지 않아서 붙이지 않는다). 프로젝트 이름과 같으면 적지 않는다. 폴더 위치는 마우스를 올리면 나온다
 const brOf = x => x.branch && x.branch !== x.projectName ? x.branch : '';
 const inMain = x => !!x.main && x.mode !== 'debate';
-const brItem = x => inMain(x) ? whItem(`<b class="wm" role="img" aria-label="${esc(tr('row.main'))}" title="${esc(tr('row.main'))}">M</b>`, brOf(x), 'br main') : brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
+const brItem = x => x.gone ? whItem('', tr('row.gone'), 'gone') : inMain(x) ? whItem(`<b class="wm" role="img" aria-label="${esc(tr('row.main'))}" title="${esc(tr('row.main'))}">M</b>`, brOf(x), 'br main') : brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
 const placeOf = x => [x.at ?? x.project, x.branch].filter(Boolean).join(' · ');
 const whLine = (x, ...items) => !items.some(Boolean) ? '' : `<div class="wh"${placeOf(x) ? ` title="${esc(placeOf(x))}"` : ''}>${items.join('')}</div>`;
 const inActive = () => FILTER === 'active' && !PROJECT && !searchQ;

@@ -307,4 +307,5 @@ test('목록 한 줄: 붙인 그림의 경로 대신 "그림"과 뒤에 쓴 말�
   assert.equal(firstLine(`${img} ${img}`), '그림 2장');
   assert.equal(firstLine('::orca-visual{file="a.html" title="지역별 지연"}\n설명'), '지역별 지연');
   assert.equal(firstLine('[이미지: 설명만] 그대로'), '[이미지: 설명만] 그대로');
+  assert.equal(firstLine('[PR 12](https://x.y/a_(b)) 올렸습니다'), 'PR 12 올렸습니다'); assert.equal(firstLine('보세요: [문서](https://x.y/아주-긴-주'), '보세요: 문서', '받을 때 이미 잘린 주소'); assert.equal(firstLine('배열 [1] (둘째)'), '배열 [1] (둘째)');
 });

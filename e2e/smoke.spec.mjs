@@ -32,6 +32,8 @@ test.beforeAll(async () => {
           },
         ],
       });
+      app.seedRoom('room-gone-1', { title: '폴더가 없어진 대화', mode: 'solo', cwd: '/nonexistent/lost-app', status: 'done', members: [{ id: 'claude', cli: 'claude', label: 'Claude' }],
+        history: [{ kind: 'user', ts: now - 200_000, text: '봐줘' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: now - 190_000, text: '[PR 12](https://example.com/아주/긴/주소) 올렸습니다.' }] });
       app.seedRoom('room-debate-1', {
         title: '캐시 전략 비교 (Redis vs 메모리)',
         mode: 'debate',
@@ -99,6 +101,21 @@ test('프로젝트 추가: + 버튼으로 새 프로젝트를 추가하고 목�
   await expect(page.locator('#cwdDlg')).not.toBeVisible();
   await expect(page.locator('#projects')).toContainText('gamma-cli');
   await expect(page.locator('#listTitle')).toHaveText('gamma-cli');
+});
+
+test('목록: 폴더가 없어진 대화는 작업 폴더 없음으로 적히고, 미리 보기의 링크는 글자만 보인다', async ({ page }) => {
+  await page.goto(baseUrl); await page.evaluate(() => pickFilter('active')); const row = page.locator('#dashList .dr', { hasText: '폴더가 없어진 대화' });
+  await expect(row).toContainText('작업 폴더 없음'); await expect(row).toContainText('PR 12 올렸습니다.'); await expect(row).not.toContainText('example.com');
+  await expect(page.locator('#dashList .dr', { hasText: '결제 재시도 로직 정리' })).not.toContainText('작업 폴더 없음'); await page.screenshot({ path: test.info().outputPath('gone.png') });
+});
+
+test('대화 상대 칸의 토큰은 현재와 누적으로 나뉘고 누적을 끄면 같이 숨는다. 모델 창은 로고와 이름에서만 열린다', async ({ page }) => {
+  await page.goto(baseUrl); await page.evaluate(() => pickFilter('active')); await page.locator('#dashList .dr', { hasText: '결제 재시도 로직 정리' }).click(); await page.locator('#tokOpen').click(); const u = page.locator('#usage');
+  await expect(u.locator('tr')).toHaveText([/현재/, /누적.*1,200.*340/s]); await page.screenshot({ path: test.info().outputPath('tok.png') });
+  await page.locator('#tokEye').click(); await expect(u.locator('tr')).toHaveText([/현재/]); await expect(page.locator('#usageIO')).toBeHidden(); await page.locator('#tokEye').click(); await expect(u.locator('tr')).toHaveCount(2);
+  const gut = page.locator('#log .m:not(.me) .gut').first(), b = await gut.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height - 3); await expect(page.locator('.profile')).toHaveCount(0); // 로고 아래 빈 칸
+  await gut.locator('.who').click(); await expect(page.locator('.profile')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.locator('.profile')).toHaveCount(0);
+  await page.locator('#log .m:not(.me) .name').first().click(); await expect(page.locator('.profile')).toBeVisible();
 });
 
 const said = page => page.evaluate(() => document.querySelector('#input').value); // 보낼 글. Playwright의 toHaveValue는 말풍선 자리에 넣은 보이지 않는 글자를 읽는다

@@ -202,7 +202,7 @@ function renderRoom(view, first = 0) {
 }
 
 // ---------- 대화상대 패널 ----------
-function renderPeople(state, history = []) {
+function renderPeople(state) {
   const members = state?.members ?? [];
   const solo = state.mode === 'solo';
   $('#inRoom').innerHTML = members.map(m => `<div class="person">${av(m.id, m.label)}<div class="name" data-who="${esc(m.id)}">${esc(m.label)}${roleWord(m.id) ? `<small title="${esc(roleWord(m.id))}">${esc(roleWord(m.id))}</small>` : ''}${m.model ? `<small>${esc(modelText(m.model))}</small>` : ''}</div>
@@ -211,15 +211,22 @@ function renderPeople(state, history = []) {
   $('#invite').innerHTML = ADAPTERS.map(a => { const n = members.filter(m => (m.cli ?? m.id) === a.id).length; return `<div class="person">${av(a.id, a.label)}<div class="name">${esc(a.label)}<small>${esc(n ? tr('chat.inRoomCount', { n }) : adapterModel(a) ?? tr('common.defaultModel'))}</small></div>
       <button class="btn sm" data-join="${a.id}">${esc(tr('act.invite'))}</button></div>`; }).join('');
   $('#roomInfo').innerHTML = `${esc(tr('cwd.title'))}<br>${state.workspace && !state.workspace.done ? `${esc(state.workspace.src)}<br>${esc(tr('room.copiedFiles', { n: state.workspace.files.length }))}` : esc(state.cwd)}<br><br>${esc(solo ? tr('room.soloInfo') : `${tr('room.maxRounds', { n: state.maxRounds ?? 6 })}${state.lang === 'en' ? tr('room.langEn') : state.lang === 'compact' ? tr('room.langCompact') : ''}`)}`;
-  const used = Object.entries(Object.groupBy(history.filter(e => e.usage), e => e.id));
-  $('#usage').innerHTML = used.length ? `<table>${used.map(([id, es]) => {
-    const u = sumUsage(es), models = [...new Set(es.map(e => e.usage.model).filter(Boolean))].join(', ');
-    return `<tr><td>${esc(es[0].label)}${models ? `<small>${esc(models)}</small>` : ''}</td><td>${tok(u.input)}</td><td>${tok(u.output)}</td></tr>`;
-  }).join('')}<tr class="sum"><td>${esc(tr('common.total'))}</td>${(u => `<td>${tok(u.input)}</td><td>${tok(u.output)}</td>`)(sumUsage(history))}</tr></table>`
-    : `<div class="info" style="margin:4px 16px">${esc(tr('room.noHistory'))}</div>`;
   $('#peopleBtn').hidden = false;
   $('#peopleBtn .faces').innerHTML = members.slice(0, 3).map(m => av(m.id, m.label, 'sm')).join('');
   $('#peopleBtn .cnt').textContent = members.length;
+}
+
+// 대화상대 칸의 토큰. 1:1은 위쪽과 같이 현재와 누적을 나누고, 누적을 끄면 여기서도 숨긴다. 토론은 참가자마다 쓴 양
+let TOKNOW = '';
+const usageRow = (name, note, ...n) => `<tr><td>${esc(name)}${note ? `<small>${esc(note)}</small>` : ''}</td>${n.map(x => `<td${n.length < 2 ? ' colspan="2"' : ''}>${esc(x)}</td>`).join('')}</tr>`;
+function drawUsage(view) {
+  if (!view) return;
+  const { state, history } = view, used = history.filter(e => e.usage), sum = sumUsage(used), solo = state.mode === 'solo', all = !solo || tokSumOn();
+  $('#usageIO').hidden = !all;
+  $('#usage').innerHTML = !used.length ? `<div class="info" style="margin:4px 16px">${esc(tr('room.noHistory'))}</div>` : `<table>${solo
+    ? usageRow(tr('tok.now', { n: '' }).trim(), tr('tok.nowTitle'), TOKNOW) + (all ? usageRow(tr('tok.sum', { n: '' }).trim(), tr('tok.sumTitle'), tok(sum.input), tok(sum.output)) : '')
+    : Object.values(Object.groupBy(used, e => e.id)).map(es => { const u = sumUsage(es); return usageRow(es[0].label, [...new Set(es.map(e => e.usage.model).filter(Boolean))].join(', '), tok(u.input), tok(u.output)); }).join('')
+      + `<tr class="sum"><td>${esc(tr('common.total'))}</td><td>${tok(sum.input)}</td><td>${tok(sum.output)}</td></tr>`}</table>`;
 }
 
 let curState = null, lastView = null;
@@ -236,8 +243,9 @@ function roomRing({ state, history, ring }) {
   const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), last = ring || ['claude', 'codex'].includes(cli) ? null : history.slice(cutOf(history) + 1).findLast(e => e.usage?.input)?.usage;
   const pk = m && !ring && !last && history.slice(cutOf(history) + 1).findLast(e => e.event === 'compacted'), u = ring ?? last ?? (pk?.to ? { input: pk.to, model: history.findLast(e => e.usage?.model)?.usage.model } : null); // 압축한 뒤 아직 답이 없으면 기록 파일로는 모른다
   const fresh = !history.slice(cutOf(history) + 1).some(e => e.kind === 'ai'); // 답을 받았는데 기록을 못 찾으면 0이 아니라 모르는 것이다
-  $('#tokNow').textContent = m ? tr('tok.now', { n: u?.input ? tok(u.input) : fresh ? '0' : '—' }) : ''; $('#tokNow').title = tr('tok.nowTitle');
+  TOKNOW = u?.input ? tok(u.input) : fresh ? '0' : '—'; $('#tokNow').textContent = m ? tr('tok.now', { n: TOKNOW }) : ''; $('#tokNow').title = tr('tok.nowTitle');
   renderCtxRing($('#roomCtx'), u?.input || 0, u?.model, u?.window, u?.cap, cli);
+  drawUsage({ state, history });
 }
 // 위쪽의 토큰: 현재(지금 대화에 든 양, /clear를 하면 0부터) · 누적(이 채널에서 쓴 것을 모두 더한 양, 옆 단추로 끈다). 토론은 AI가 여럿이라 누적만 있다
 const tokSumOn = () => { try { return localStorage.getItem('dugout:toksum') !== '0'; } catch { return true; } };
@@ -315,5 +323,5 @@ function applyView(view) {
   syncRoomModel(state, lastU && { cli: lastE.cli ?? lastE.id, model: lastU.model });
   syncRoomPerm(state);
   renderRoomActs();
-  renderPeople(state, history);
+  renderPeople(state);
 }

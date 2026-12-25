@@ -15,6 +15,7 @@ test('저장소, 하위 폴더, 워크트리의 브랜치를 읽는다. 커밋�
   assert.deepEqual([repo, sub, wt].map(d => branchOf(d).branch), ['feat/pay', 'feat/pay', 'fix/x']);
   const loose = join(tmp, 'loose'); git(repo, 'worktree', 'add', '-q', '--detach', loose); assert.equal(branchOf(loose).branch, null);
   assert.deepEqual([join(tmp, 'none'), null, '상대/경로'].map(d => branchOf(d).branch), [null, null, null]);
+  assert.deepEqual([join(tmp, 'none'), tmp, repo, null, '상대/경로'].map(d => !!branchOf(d).gone), [true, false, false, false, false], '없어진 폴더만 없다고 한다');
   // 원래 폴더인지는 브랜치 이름이 아니라 폴더로 안다. 저장소가 아니면 원래 폴더라고 하지 않는다
   assert.deepEqual([repo, sub, wt, loose, join(tmp, 'none'), null].map(d => branchOf(d).main), [true, true, false, false, false, false]);
 });
