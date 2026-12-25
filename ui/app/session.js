@@ -12,6 +12,8 @@ const slotKey = id => `slot:${id}`;
 //   보낸 직후에는 입력칸 위에 '보냄' 줄이 생겨 대화 칸이 줄어든다. 위치만 재면 맨 아래에 있던 것을 놓친다
 let agentPin = null;
 let agentLoad = 0, agentAt = null, agentSubBase = '';
+// 제목 밑의 상태. 열어 둔 채로 일이 끝나거나 압축을 시작하면 함께 바뀐다 (목록의 stateOf와 같은 말을 쓴다)
+const agentNow = (working, packing, since) => working ? tr(packing ? 'status.packing' : 'status.working') : since ? ago(since) : null;
 const agentHead = (x, id) => drawHead('agentTitle', { id, project: x?.projectName, place: x && placeOf(x), title: x?.title ?? tr('common.untitled'), own: x?.ownTitle ?? null, fixed: !x });
 async function openAgent(id) {
   if (es) { es.close(); es = null; }
@@ -19,8 +21,8 @@ async function openAgent(id) {
   showPane('agentView'); screen('detail');
   const x = DASHDATA?.sessions?.find(s => s.id === id);
   agentHead(x, id);
-  agentSubBase = [x ? whereOf(x) : null, x?.status === 'working' ? tr('status.working') : x?.since ? ago(x.since) : null].filter(Boolean).join(' · ');
-  $('#agentSub').textContent = agentSubBase;
+  agentSubBase = x ? whereOf(x) : '';
+  $('#agentSub').textContent = [agentSubBase, agentNow(x?.status === 'working', x?.packing, x?.since)].filter(Boolean).join(' · ');
   const can = x?.canReply !== false;
   $('#agentHint').textContent = !can ? tr('agent.readOnlyLong', { host: x?.host ? x.host + ' ' : '' }) : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? tr('agent.hintLive') : tr('agent.hintQueued')) : tr('agent.enterHint');
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
@@ -86,7 +88,7 @@ async function loadAgent(id, quiet) {
   if (n !== agentLoad || currentAgent !== id) return; // 그사이 다른 것을 열었다
   const body = $('#agentBody'), who = AGENT_LABEL[r.agent] ?? r.agent ?? '';
   if (r.error) { if (!quiet) { HIST = null; body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; } else $('#agentErr').textContent = r.error; return; }
-  $('#agentSub').textContent = [agentSubBase, r.usage ? `${r.usage.partial ? '~' : ''}${usageText(r.usage)}` : ''].filter(Boolean).join(' · ');
+  $('#agentSub').textContent = [agentSubBase, agentNow(r.working, r.packing, DASHDATA?.sessions?.find(s => s.id === id)?.since), r.usage ? `${r.usage.partial ? '~' : ''}${usageText(r.usage)}` : ''].filter(Boolean).join(' · ');
   renderCtxRing($('#agentCtx'), r.usage?.context || 0, r.usage?.model, r.usage?.window, r.usage?.cap, r.source !== 'peer' && r.source !== 'remote' ? r.agent : null);
   $('#agentStop').hidden = !((r.working || r.asks) && r.canStop); if (!r.working) $('#agentStop').disabled = false;
   AGENTBG = Array.isArray(r.tasks) ? r.tasks : []; drawBg();

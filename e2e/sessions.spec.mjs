@@ -198,10 +198,12 @@ test('열린 세션의 백그라운드 명령: 하나여도 접혀 있고, 누�
 });
 
 test('압축하는 동안에는 답하는 중이 아니라 압축하는 중과 걸린 시간이 나오고, 끝나면 답하는 중으로 돌아온다', async ({ page }) => {
-  let at = Date.now() - 65_000; await page.route(u => decodeURIComponent(u.pathname) === `/api/sessions/tmux:${S.busy.pane}`, async r => { const res = await r.fetch(), d = await res.json(); return r.fulfill({ response: res, json: { ...d, working: true, ...(at && { packing: at }) } }); });
+  let at = Date.now() - 65_000, done = false; await page.route(u => decodeURIComponent(u.pathname) === `/api/sessions/tmux:${S.busy.pane}`, async r => { const res = await r.fetch(), d = await res.json(); return r.fulfill({ response: res, json: { ...d, working: !done, ...(at && { packing: at }) } }); });
   await gotoApp(page, app); await openSession(page, S.busy); const w = page.locator('#agentBody .replying');
+  const sub = page.locator('#agentSub'); await expect(sub).toContainText('압축하는 중'); await expect(sub).not.toContainText('일하는 중'); // 제목 밑도 목록과 같은 말이다
   await expect(w).toHaveText(/^대화를 압축하는 중 · 1:0\d$/); const was = await w.textContent(); await expect.poll(() => w.textContent()).not.toBe(was); // 1초마다 는다
-  at = null; await page.evaluate(() => loadAgent(currentAgent, true)); await expect(w).toHaveText('Claude가 답하는 중…'); await expect(w).toHaveCount(1);
+  at = null; await page.evaluate(() => loadAgent(currentAgent, true)); await expect(w).toHaveText('Claude가 답하는 중…'); await expect(w).toHaveCount(1); await expect(sub).toContainText('일하는 중'); await expect(sub).not.toContainText('압축하는 중');
+  done = true; await page.evaluate(() => loadAgent(currentAgent, true)); await expect(sub).not.toContainText('일하는 중'); // 열어 둔 채로 끝나도 바뀐다
 });
 
 test('목록: 답은 끝났는데 뒤에서 도는 대화는 오른쪽에 백그라운드 뱃지와 시간이 함께 보이고, 일하는 중도 프로젝트 화면에서 같은 뱃지다', async ({ page }) => {
