@@ -32,7 +32,7 @@
   .face.coach { background: var(--ac); border-color: transparent; color: #fff; } .face.coach svg { width: 21px; height: 21px; }
   .l1 { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
   .l1 b { flex: 0 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .no { color: var(--t3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .no { color: var(--t1); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; } .bad { color: var(--rd); }
   .tm { margin-left: auto; flex: none; font-size: 12px; color: var(--t3); }
   .tm.new { color: var(--rd); font-weight: 600; } .tm.work { color: var(--am); font-weight: 600; }
   .l2 { font-size: 13px; color: var(--t2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -63,13 +63,14 @@
 
   /* 왼쪽: 프로젝트는 글자 한 줄, 채팅은 프로젝트 화면과 같은 줄 */
   .pj { display: flex; align-items: center; gap: 7px; width: calc(100% - 28px); margin: 14px 14px 3px; font-size: 12.5px; font-weight: 600; color: var(--t2); } .list .pj:first-child { margin-top: 8px; }
-  .pj:hover { color: var(--t1); } .pj .no { font-weight: 400; } .pj svg { width: 13px; height: 13px; color: var(--gr); }
+  .pj:hover { color: var(--t1); } .pj .no { font-weight: 700; } .pj svg { width: 13px; height: 13px; color: var(--gr); }
   .tm.ask { color: var(--ac); font-weight: 600; }
   .rest { margin: 18px 14px 6px; padding-top: 11px; border-top: 1px solid var(--ln); font-size: 13px; line-height: 1.9; color: var(--t3); } .rest button { margin-right: 13px; color: var(--t2); white-space: nowrap; } .rest button:hover { color: var(--t1); text-decoration: underline; }
 
   /* 오른쪽 위: 내가 정할 것. AI를 부르지 않고 채팅에서 모은다 */
   .head .sp { flex: 1; } .head .act { flex: none; padding: 5px 10px; border-radius: 6px; font-size: 13px; color: var(--t2); } .head .act:hover { background: var(--b2); color: var(--t1); }
   .need { flex: 0 1 auto; min-height: 0; max-height: 62%; overflow: auto; padding: 12px 18px 4px; border-bottom: 1px solid var(--ln); }
+  .need.mini { max-height: 30%; } /* 보낼 말을 확인하는 동안에는 자리를 내준다 */
   .need h2 { margin: 0 0 2px; font-size: 12.5px; font-weight: 600; color: var(--t3); }
   .it + .it { border-top: 1px solid var(--ln); }
   .ih { display: block; width: 100%; padding: 9px 0; } .ih b { display: block; font-weight: 600; } .ih:hover b { color: var(--ac); } .ih small { display: block; font-size: 12.5px; color: var(--t3); }
@@ -118,10 +119,13 @@ const $ = s => document.querySelector(s), esc = s => s.replace(/[&<>"]/g, c => (
 const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICON = { mgr: I('<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5a3 3 0 0 1 6 0V6H9z"/><path d="M8.8 12.2l2 2 4.4-4.4"/>'), plug: I('<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>'), send: I('<path d="M12 19V5M6 11l6-6 6 6"/>'), prev: I('<path d="M15 5l-7 7 7 7"/>') };
 const H = window.HUDDLE, logo = a => `<img src="${H.logo(a)}" alt="${H.aiName[a]}" loading="lazy">`, PAGE = 12;
-const TRY = ['1-2 끝나면 상점에 새 작물 넣고, 별자리지도는 합쳐 줘', '1/ 커밋해 3/ 테스트 돌려'], ORDER = ['allow', 'ask', 'merge', 'new', 'working', 'idle'], isNeed = t => ['ask', 'merge', 'allow'].includes(t.state), live = t => t.state !== 'idle';
-const ago = m => m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`, no = t => `${t.p.n}-${t.k}`, WORD = { ask: ['질문', 'ask'], merge: ['합칠 것', 'ask'], allow: ['허락 대기', 'new'], new: ['새 답', 'new'], working: ['일하는 중', 'work'] };
-const link = t => `<button type="button" class="go" data-chat="${t.id}">${esc(t.title)}</button>`, needs = () => H.talks.filter(isNeed).sort((a, b) => b.min - a.min), topOf = p => [...p.talks].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || a.min - b.min)[0];
-let tab = 'all', cur = 'mgr', open1 = needs()[0]?.id ?? null, page = 0, needAll = false, plan = null, mode = H.manager.mode, modeOpen = false, to = ''; const toName = () => { const x = H.talk(to), p = H.projects.find(p => `p${p.n}` === to); return x ? `${no(x)} ${x.title}` : p ? `${p.name} 새 채팅` : ''; }; const said = [], logs = {};
+// 번호: 프로젝트는 A, B, C …(26개를 넘으면 AA), 채팅은 프로젝트와 상관없이 하나로 이어지는 숫자. 한 번 매긴 번호는 바뀌지 않고, 새 채팅은 다음 숫자를 받는다
+const letter = i => (i >= 26 ? letter(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);
+H.projects.forEach((p, i) => { p.a = letter(i); }); H.talks.forEach((t, i) => { t.no = i + 1; }); let last = H.talks.length;
+const TRY = ['7번 끝나면 8번에 눈금 다시 맞추고, 4번은 합쳐 줘', '5/ 테스트 돌려 B/ 별똥별 화면 만들어'], isNeed = t => ['ask', 'merge', 'allow'].includes(t.state), live = t => t.state !== 'idle';
+const ago = m => m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`, no = t => String(t.no), WORD = { ask: ['질문', 'ask'], merge: ['합칠 것', 'ask'], allow: ['허락 대기', 'new'], new: ['새 답', 'new'], working: ['일하는 중', 'work'] };
+const link = t => `<button type="button" class="go" data-chat="${t.id}">${no(t)} ${esc(t.title)}</button>`, needs = () => H.talks.filter(isNeed).sort((a, b) => b.min - a.min);
+let tab = 'all', cur = 'mgr', open1 = needs()[0]?.id ?? null, page = 0, needAll = false, plan = null, mode = H.manager.mode, modeOpen = false, to = ''; const toName = () => { const x = H.talk(to), p = H.projects.find(p => `p${p.a}` === to); return x ? `${no(x)} ${x.title}` : p ? `${p.a} ${p.name} 새 채팅` : ''; }; const said = [], logs = {};
 const logOf = t => logs[t.id] ??= [['me', t.did], ['ai', t.full]];
 
 function left() {
@@ -129,32 +133,54 @@ function left() {
   $('#mgrRow').innerHTML = `<button type="button" class="row ${cur === 'mgr' ? 'on' : ''}" data-mgr><span class="face mgr">${ICON.mgr}</span><span style="min-width:0"><span class="l1"><b>감독</b></span><span class="l2" style="display:block">${n ? `정하실 것 ${n}개` : '정하실 것이 없습니다'}${work ? ` · 일하는 AI ${work}개` : ''}</span></span></button>`;
   const inTab = (t, k) => k === 'all' || live(t) === (k === 'live');
   $('#tabs').innerHTML = [['all', '전체'], ['live', '활동 중'], ['wait', '대기 중']].map(([k, w]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-tab="${k}">${w}<span>${H.talks.filter(t => inTab(t, k)).length}</span></button>`).join('');
-  const show = t => inTab(t, tab) && (!q || [no(t), t.title, t.p.name].some(x => x.toLowerCase().includes(q)));
+  const show = t => inTab(t, tab) && (!q || no(t) === q || t.p.a.toLowerCase() === q || [t.title, t.p.name].some(x => x.toLowerCase().includes(q)));
   const line = t => `<button type="button" class="row ${cur === t.id ? 'on' : ''}" data-chat="${t.id}"><span class="face">${logo(t.ai)}</span><span style="min-width:0"><span class="l1"><span class="no">${no(t)}</span><b>${esc(t.title)}</b><span class="tm ${WORD[t.state]?.[1] ?? ''}">${WORD[t.state]?.[0] ?? ago(t.min)}</span></span><span class="l2" style="display:block">${esc(t.need ?? t.line)}</span></span></button>`;
-  const busy = H.projects.map(p => [p, p.talks.filter(show)]).filter(x => x[1].length), rest = H.projects.filter(p => !p.talks.length && tab === 'all' && (!q || p.name.toLowerCase().includes(q) || String(p.n) === q));
+  const busy = H.projects.map(p => [p, p.talks.filter(show)]).filter(x => x[1].length), rest = H.projects.filter(p => !p.talks.length && tab === 'all' && (!q || p.name.toLowerCase().includes(q) || p.a.toLowerCase() === q));
   const pages = Math.max(1, Math.ceil(busy.length / PAGE)); page = Math.min(page, pages - 1);
-  $('#list').innerHTML = (busy.slice(page * PAGE, (page + 1) * PAGE).map(([p, l]) => `<button type="button" class="pj" title="프로젝트 열기"><span class="no">${p.n}</span>${esc(p.name)}${p.servers.length ? ICON.plug : ''}</button>${l.map(line).join('')}`).join('') || (q ? '<p class="none">찾는 것이 없습니다</p>' : ''))
+  $('#list').innerHTML = (busy.slice(page * PAGE, (page + 1) * PAGE).map(([p, l]) => `<button type="button" class="pj" data-n="${p.a}" title="${esc(p.name)}에 새 채팅 시키기"><span class="no">${p.a}</span>${esc(p.name)}${p.servers.length ? ICON.plug : ''}</button>${l.map(line).join('')}`).join('') || (q ? '<p class="none">찾는 것이 없습니다</p>' : ''))
     + (pages > 1 ? `<div class="pg"><button type="button" data-pg="-1" ${page ? '' : 'disabled'}>이전</button><span>${page + 1} / ${pages}</span><button type="button" data-pg="1" ${page < pages - 1 ? '' : 'disabled'}>다음</button></div>` : '')
-    + (rest.length ? `<div class="rest">${rest.map(p => `<button type="button" data-n="${p.n}"><span class="no">${p.n}</span> ${esc(p.name)}${p.servers.length ? ICON.plug : ''}</button>`).join('')}</div>` : '');
+    + (rest.length ? `<div class="rest">${rest.map(p => `<button type="button" data-n="${p.a}"><span class="no">${p.a}</span> ${esc(p.name)}${p.servers.length ? ICON.plug : ''}</button>`).join('')}</div>` : '');
 }
 const msg = ([who, t]) => who === 'me' ? `<div class="me"><p>${esc(t)}</p></div>` : who === 'note' ? `<div class="note">${t}</div>` : `<div class="ai">${t}</div>`;
 function item(t) {
   const on = open1 === t.id, act = { merge: `<button type="button" class="bt pri" data-do="merge" data-id="${t.id}">합치기</button>`, allow: `<button type="button" class="bt" data-do="deny" data-id="${t.id}">거절</button><button type="button" class="bt pri" data-do="allow" data-id="${t.id}">허락</button>` }[t.state] ?? '';
-  return `<div class="it"><button type="button" class="ih" data-open="${t.id}" aria-expanded="${on}">${logo(t.ai)}<span><b>${esc(t.need)}</b><small>${no(t)} ${esc(t.title)} · ${esc(t.p.name)}${t.files ? ` · 파일 ${t.files}개` : ''}</small></span></button>${t.tip ? `<div class="tip"><p>감독의 제안: <b>${esc(t.tip.say)}</b></p><small>${esc(t.tip.why)}</small><button type="button" class="bt pri" data-tip="${t.id}">이대로 보내기</button><button type="button" class="bt" data-fix="${t.id}">고쳐서 보내기</button></div>` : ''}${on ? `<div class="an">${t.full}${t.cmd ? `<pre>${esc(t.cmd)}</pre>` : ''}<button type="button" class="go" data-chat="${t.id}">앞의 대화까지 보기</button><div class="to">${logo(t.ai)}<span><b>${no(t)} ${esc(t.title)}</b> · ${H.aiName[t.ai]}에게</span></div><form class="rp" data-rp="${t.id}"><input aria-label="${no(t)} ${esc(t.title)}에 답하기" placeholder="하고 싶은 말을 쓰세요"><button class="bt ${act ? '' : 'pri'}">보내기</button>${act}</form></div>` : ''}</div>`;
+  return `<div class="it"><button type="button" class="ih" data-open="${t.id}" aria-expanded="${on}">${logo(t.ai)}<span><b>${esc(t.need)}</b><small><span class="no">${no(t)}</span> ${esc(t.title)} · ${esc(t.p.name)}${t.files ? ` · 파일 ${t.files}개` : ''}</small></span></button>${t.tip ? `<div class="tip"><p>감독의 제안: <b>${esc(t.tip.say)}</b></p><small>${esc(t.tip.why)}</small><button type="button" class="bt pri" data-tip="${t.id}">이대로 보내기</button><button type="button" class="bt" data-fix="${t.id}">고쳐서 보내기</button></div>` : ''}${on ? `<div class="an">${t.full}${t.cmd ? `<pre>${esc(t.cmd)}</pre>` : ''}<button type="button" class="go" data-chat="${t.id}">앞의 대화까지 보기</button><div class="to">${logo(t.ai)}<span><b>${no(t)} ${esc(t.title)}</b> · ${H.aiName[t.ai]}에게</span></div><form class="rp" data-rp="${t.id}"><input aria-label="${no(t)} ${esc(t.title)}에 답하기" placeholder="하고 싶은 말을 쓰세요"><button class="bt ${act ? '' : 'pri'}">보내기</button>${act}</form></div>` : ''}</div>`;
 }
 function right() {
   const t = cur === 'mgr' ? null : H.talk(cur), need = needs(), draft = $('#ta')?.value ?? '', back = `<button type="button" class="back" data-back aria-label="목록으로">${ICON.prev}</button>`, shown = needAll ? need : need.slice(0, 3);
   $('#right').innerHTML = (t ? `<div class="head">${back}<b>${esc(t.title)}</b><small>${esc(t.p.name)}${t.branch !== 'main' ? ` · ${esc(t.branch)}` : ''}</small></div>` : `<div class="head">${back}<b>감독</b><span class="sp"></span><button type="button" class="act" data-brief>요약</button><button type="button" class="act" data-mode aria-expanded="${modeOpen}">자율: ${mode}</button>${modeOpen ? `<div class="menu">${H.manager.modes.map(m => `<button type="button" data-setmode="${m}" aria-pressed="${m === mode}">${m}</button>`).join('')}</div>` : ''}</div>`)
-    + (!t && need.length ? `<div class="need"><h2>정하실 것 ${need.length}</h2>${shown.map(item).join('')}${need.length > 3 ? `<button type="button" class="go more" data-needall>${needAll ? '접기' : `${need.length - 3}개 더 보기`}</button>` : ''}</div>` : '')
-    + `<div class="log" id="log">${t ? logOf(t).map(msg).join('') : (H.manager.did.map(d => `<div class="note">${ago(d.min)} · ${esc(d.text)}</div>`).join('') + (said.map(msg).join('') || `<div class="hello"><p>여러 프로젝트에 시킬 일을 한 번에 말씀하세요.</p>${TRY.map(x => `<button type="button" data-try="${esc(x)}">${esc(x)}</button>`).join('')}</div>`) + (plan ? `<div class="ai"><p>이렇게 보내겠습니다.</p><div class="send">${plan.map(x => `<div>${x.when ? `${link(x.when)} <i>끝나면</i> ` : ''}${x.to ? link(x.to) : `<b>${esc(x.p.name)}</b> <i>새 채팅</i>`}: ${esc(x.text)}</div>`).join('')}</div><button type="button" class="bt pri" data-ok>보내기</button> <button type="button" class="bt" data-no>그만두기</button></div>` : ''))}</div>`
-    + (!t && H.waits.length ? `<div class="wait"><h2>맡겨 둔 일</h2>${H.waits.map((w, i) => `<div>${link(H.talk(w.when))} <i>끝나면</i> ${link(H.talk(w.then))}: ${esc(w.task)}<button type="button" data-unwait="${i}">취소</button></div>`).join('')}</div>` : '')
-    + (t ? '' : `<div class="who"><label for="who">받는 곳</label><select id="who"><option value="">감독이 알아서 나누기</option>${H.projects.map(p => `<optgroup label="${p.n} ${esc(p.name)}">${p.talks.map(x => `<option value="${x.id}" ${to === x.id ? 'selected' : ''}>${no(x)} ${esc(x.title)} (${H.aiName[x.ai]})</option>`).join('')}<option value="p${p.n}" ${to === `p${p.n}` ? 'selected' : ''}>${esc(p.name)}에 새 채팅</option></optgroup>`).join('')}</select></div>`)
+    + (!t && need.length ? `<div class="need${plan ? ' mini' : ''}"><h2>정하실 것 ${need.length}</h2>${shown.map(item).join('')}${need.length > 3 ? `<button type="button" class="go more" data-needall>${needAll ? '접기' : `${need.length - 3}개 더 보기`}</button>` : ''}</div>` : '')
+    + `<div class="log" id="log">${t ? logOf(t).map(msg).join('') : (H.manager.did.map(d => `<div class="note">${ago(d.min)} · ${esc(d.text)}</div>`).join('') + (said.map(msg).join('') || `<div class="hello"><p>여러 프로젝트에 시킬 일을 한 번에 말씀하세요.</p>${TRY.map(x => `<button type="button" data-try="${esc(x)}">${esc(x)}</button>`).join('')}</div>`) + (plan ? `<div class="ai"><p>이렇게 보내겠습니다.</p><div class="send">${plan.map(x => x.bad ? `<div class="bad">${esc(x.bad)}</div>` : `<div>${x.when ? `${link(x.when)} <i>끝나면</i> ` : ''}${x.to ? link(x.to) : `<b>${x.p.a} ${esc(x.p.name)}</b> <i>새 채팅</i>`}: ${esc(x.text)}</div>`).join('')}</div><button type="button" class="bt pri" data-ok ${plan.some(x => !x.bad) ? '' : 'disabled'}>보내기</button> <button type="button" class="bt" data-no>그만두기</button></div>` : ''))}</div>`
+    + (!t && !plan && H.waits.length ? `<div class="wait"><h2>맡겨 둔 일</h2>${H.waits.map((w, i) => `<div>${link(H.talk(w.when))} <i>끝나면</i> ${w.then ? link(H.talk(w.then)) : `<b>${w.p.a} ${esc(w.p.name)}</b> <i>새 채팅</i>`}: ${esc(w.task)}<button type="button" data-unwait="${i}">취소</button></div>`).join('')}</div>` : '')
+    + (t ? '' : `<div class="who"><label for="who">받는 곳</label><select id="who"><option value="">감독이 알아서 나누기</option>${H.projects.map(p => `<optgroup label="${p.a} ${esc(p.name)}">${p.talks.map(x => `<option value="${x.id}" ${to === x.id ? 'selected' : ''}>${no(x)} ${esc(x.title)} (${H.aiName[x.ai]})</option>`).join('')}<option value="p${p.a}" ${to === `p${p.a}` ? 'selected' : ''}>${esc(p.name)}에 새 채팅</option></optgroup>`).join('')}</select></div>`)
     + `<form class="in" id="form"><textarea id="ta" rows="1" aria-label="메시지" placeholder="${t ? '메시지 보내기' : to ? `${esc(toName())}에 보낼 말` : '감독에게 말하기'}"></textarea><button type="submit" aria-label="보내기">${ICON.send}</button></form>`;
   $('#ta').value = draft; $('#log').scrollTop = 1e6;
 }
 const draw = () => { left(); right(); parent.postMessage({ states: H.talks.map(t => [t.id, t.state]) }, '*'); }; // 바깥 왼쪽 메뉴의 숫자를 맞춘다
 const go = who => { cur = who; const t = who !== 'mgr' && H.talk(who); if (t?.state === 'new') t.state = 'idle'; if ($('#ta')) $('#ta').value = ''; $('#app').classList.add('open'); draw(); };
 const work = (t, text) => { logOf(t).push(['me', text]); Object.assign(t, { state: 'working', need: null, line: text, min: 0 }); }, next = id => { if (open1 === id) open1 = needs()[0]?.id ?? null; };
+const mergeIn = t => { logOf(t).push(['note', 'main에 합쳤습니다']); Object.assign(t, { state: 'idle', need: null, line: 'main에 합쳤습니다.', min: 0 }); };
+const newTalk = (p, v) => { const n = { id: `n${last}`, k: 0, no: ++last, title: v.slice(0, 24), ai: 'claude', branch: 'main', state: 'working', min: 0, did: v, line: v, need: null, full: '', files: 0, cmd: null, p }; p.talks.push(n); H.talks.push(n); logs[n.id] = [['me', v]]; return n; };
+// "36/ 커밋해  B/ 화면 만들어", "36번 커밋해, 4번은 합쳐 줘", "2번 끝나면 3번에 …". 번호가 없으면 없다고 알리고 보내지 않는다
+//   "테스트 3번 돌려"의 3번은 채팅이 아니다: "번"은 문장 맨 앞, 쉼표 뒤, "끝나면" 뒤에 있을 때만 번호로 본다
+function orders(v) {
+  const hit = []; let end = 0, after = true;
+  for (const m of v.matchAll(/(?<![0-9A-Za-z])((?:\d+|[A-Za-z]{1,2})(?:\s*,\s*(?:\d+|[A-Za-z]{1,2}))*)(?:\/|번(?:\s*(끝나면)|(?:에게|에|한테|은|는)?(?=\s)))\s*/g)) {
+    const slash = m[0].includes('/'), gap = v.slice(end, m.index).trim(); if (!slash && !(gap ? /[,\n]$/.test(gap) : after)) continue;
+    hit.push({ keys: m[1].split(',').map(x => x.trim().toUpperCase()), wait: !!m[2], at: m.index, end: end = m.index + m[0].length }); after = !!m[2];
+  }
+  const out = []; let when = null;
+  hit.forEach((h, i) => {
+    const text = v.slice(h.end, hit[i + 1]?.at).trim().replace(/고,$/, '기').replace(/,$/, '');
+    if (h.wait) { when = H.talks.find(t => no(t) === h.keys[0]) ?? null; if (!when) out.push({ bad: `${h.keys[0]}번 채팅이 없습니다` }); return; }
+    for (const k of h.keys) {
+      const to = H.talks.find(t => no(t) === k), p = H.projects.find(p => p.a === k);
+      out.push(!to && !p ? { bad: /\d/.test(k) ? `${k}번 채팅이 없습니다` : `${k} 프로젝트가 없습니다` } : !text ? { bad: `${k}에 시킬 말이 없습니다` } : { when, to, p: p ?? to.p, text, merge: to?.state === 'merge' && !when && /^(합쳐|합치|머지)/.test(text) });
+    }
+    when = null;
+  });
+  return out;
+}
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.tab) { tab = d.tab; page = 0; left(); } else if (d.pg) { page += Number(d.pg); left(); $('#list').scrollTop = 0; }
@@ -168,7 +194,7 @@ document.addEventListener('click', e => {
   else if ('mode' in d) { modeOpen = !modeOpen; right(); } else if (d.setmode) { mode = d.setmode; modeOpen = false; right(); }
   else if ('brief' in d) { said.push(['note', '시안이라 요약은 부르지 않습니다']); right(); }
   else if (d.unwait) { H.waits.splice(Number(d.unwait), 1); right(); }
-  else if ('ok' in d) { for (const x of plan) { if (x.when) H.waits.push({ when: x.when.id, then: x.to.id, task: x.text }); else if (x.merge) { logOf(x.to).push(['note', 'main에 합쳤습니다']); Object.assign(x.to, { state: 'idle', need: null, line: 'main에 합쳤습니다.', min: 0 }); } else if (x.to) work(x.to, x.text); if (x.to) next(x.to.id); } plan = null; said.push(['ai', '<p>보냈습니다.</p>']); draw(); }
+  else if ('ok' in d) { for (const x of plan) { if (x.bad) continue; if (x.when) H.waits.push({ when: x.when.id, then: x.to?.id, p: x.p, task: x.text }); else if (x.merge) mergeIn(x.to); else if (x.to) work(x.to, x.text); else newTalk(x.p, x.text); if (x.to && !x.when) next(x.to.id); } plan = null; said.push(['ai', '<p>보냈습니다.</p>']); draw(); }
   else if ('no' in d) { plan = null; said.push(['note', '보내지 않았습니다']); draw(); }
 });
 document.addEventListener('submit', e => {
@@ -176,12 +202,10 @@ document.addEventListener('submit', e => {
   if (rp) { const v = e.target.querySelector('input').value.trim(); if (!v) return; work(H.talk(rp), v); next(rp); return draw(); }
   const ta = $('#ta'), v = ta.value.trim(); if (!v) return; ta.value = '';
   if (cur !== 'mgr') { work(H.talk(cur), v); return draw(); }
-  if (to) { const t = H.talk(to), p = H.projects.find(p => `p${p.n}` === to), name = toName(); // 감독을 거치지 않고 고른 곳에 바로 간다
-    if (t) { work(t, v); next(t.id); } else { const n = { id: `n${H.talks.length}`, k: p.talks.length + 1, title: v.slice(0, 24), ai: 'claude', branch: 'main', state: 'working', min: 0, did: v, line: v, need: null, full: '', files: 0, cmd: null, p }; p.talks.push(n); H.talks.push(n); logs[n.id] = [['me', v]]; }
+  if (to) { const t = H.talk(to), p = H.projects.find(p => `p${p.a}` === to), name = toName(); // 감독을 거치지 않고 고른 곳에 바로 간다
+    if (t) { work(t, v); next(t.id); } else newTalk(p, v);
     said.push(['me', v], ['note', `${esc(name)}에 보냈습니다`]); to = ''; draw(); return $('#ta').focus(); }
-  said.push(['me', v]); plan = null; const by = [...v.matchAll(/(\d+)(?:-(\d+))?\/\s*([^]*?)(?=\s*\d+(?:-\d+)?\/|$)/g)].map(([, n, k, text]) => { const p = H.projects.find(p => p.n === Number(n)); return p && text && { p, to: k ? p.talks.find(t => t.k === Number(k)) : p.talks.length ? topOf(p) : null, text }; }).filter(Boolean);
-  if (v === TRY[0] && H.talk('t2') && H.talk('t3') && H.talk('t4')) plan = [...(H.waits.some(w => w.when === 't2') ? [] : [{ when: H.talk('t2'), to: H.talk('t3'), text: '새 작물을 상점에 넣기' }]), { to: H.talk('t4'), text: 'main에 합치기', merge: true }];
-  else if (by.length) plan = by; else said.push(['ai', '<p>시안이라 예시 문장에만 답합니다.</p>']);
+  said.push(['me', v]); plan = orders(v); if (!plan.length) { plan = null; said.push(['ai', '<p>시안이라 번호가 있는 말에만 답합니다.</p>']); }
   draw(); $('#ta').focus();
 });
 document.addEventListener('change', e => { if (e.target.id === 'who') { to = e.target.value; right(); $('#ta').focus(); } });
