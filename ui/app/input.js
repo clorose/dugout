@@ -83,9 +83,11 @@ for (const b of document.querySelectorAll('[data-big]')) {
 }
 // 올리는 중인 그림 표시들. 다 올라가기 전에 보내면 그림 대신 이 글자가 간다
 const UPLOADING = new Set(), uploading = ta => [...UPLOADING].some(m => ta.value.includes(m));
-function syncSend() { $('#send').disabled = input.disabled || !input.value.trim() || uploading(input) || quotesBusy(current); }
+const saysSome = ta => ta.value.split('\n').some(l => l.trim() && !QUOTE_LINE.test(l)); // 인용만 있고 답이 없으면 아직 보낼 말이 아니다
+function syncSend() { $('#send').disabled = input.disabled || !saysSome(input) || uploading(input); }
 // 높이를 재려고 잠깐 줄이면 대화 칸이 그만큼 커지면서 스크롤이 밀린다. 사용자가 올린 것으로 알지 않게, 맨 아래였으면 맨 아래로, 아니면 보던 자리로 되돌린다
 function fitInput(ta, max, box, low, down) {
+  if (hasQuote(ta.shown)) max = Math.max(max, Math.min(360, Math.round(innerHeight * .4))); // 답글을 여러 개 달면 한눈에 보이게 더 키운다
   const end = low(), top = box.scrollTop;
   ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, max) + 'px';
   if (end) down(); else box.scrollTop = top;
@@ -107,7 +109,6 @@ async function addImages(ta, files) {
       const tail = ta.shown.length - ta.selectionEnd; ta.value = put(ta.value);
       ta.setSelectionRange(ta.shown.length - tail, ta.shown.length - tail); ta.dispatchEvent(new Event('input'));
     } else for (const [k, v] of Object.entries(DRAFTS)) if (typeof v === 'string' && v.includes(mark)) DRAFTS[k] = put(v);
-    else if (v?.list?.some?.(x => x.a?.includes(mark))) { DRAFTS[k] = { ...v, list: v.list.map(x => ({ ...x, a: put(x.a) })) }; drawQuotes(true); drawQuotes(false); syncSend(); syncAgent(); } // 답글에 적어 둔 답
     if (r.error) popup(r.error);
   }
 }
@@ -134,14 +135,14 @@ for (const ta of [input, $('#agentIn'), cmdIn]) {
 }
 input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#send').click(); } };
 $('#send').onclick = async () => {
-  const raw = input.value.trim(), id = current, quotes = DRAFTS[quoteKey(id)]; if (!raw || !id) return;
-  const text = withQuotes(id, raw), slot = DRAFTS[slotKey(id)];
-  input.value = ''; delete DRAFTS[id]; delete DRAFTS[slotKey(id)]; delete DRAFTS[quoteKey(id)]; drawQuotes(true); grow(); syncSend();
+  const raw = input.value.trim(), id = current; if (!raw || !id || !saysSome(input)) return;
+  const text = raw, slot = DRAFTS[slotKey(id)];
+  input.value = ''; delete DRAFTS[id]; delete DRAFTS[slotKey(id)]; grow(); syncSend();
   if (sendDown()) { autoscroll = true; logTop = 0; $('#log').scrollTop = $('#log').scrollHeight; } else autoscroll = false;
   const r = await post('message', { text, slot, ...(curState?.coach && DASHDATA && { talks: projTalks(curState.coach).flat().map(x => x.id) }) });
-  if (r.error) { DRAFTS[slotKey(id)] = slot; DRAFTS[quoteKey(id)] = quotes; }
+  if (r.error) DRAFTS[slotKey(id)] = slot;
   if (r.error && current !== id) DRAFTS[id] = raw;
-  else if (r.error) { DRAFTS[id] = input.value = raw; drawQuotes(true); grow(); syncSend(); $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }
+  else if (r.error) { DRAFTS[id] = input.value = raw; grow(); syncSend(); $('#log').insertAdjacentHTML('beforeend', sys(r.error)); }
   else refresh();
 };
 
@@ -307,53 +308,25 @@ const QUOTE_SVG = '<svg class="qi" viewBox="0 0 24 24" aria-hidden="true"><path 
 function userBubbleHtml(raw, images = 0) {
   const parts = []; let code = false;
   for (const l of String(raw ?? '').split('\n')) {
-    const q = !code && /^>(?!>)/.test(l); if (/^\s*```/.test(l)) code = !code;
+    const q = !code && QUOTE_LINE.test(l); if (/^\s*```/.test(l)) code = !code;
     if (parts.at(-1)?.q !== q) parts.push({ q, l: [] }); parts.at(-1).l.push(q ? l.replace(/^>\s?/, '') : l);
   }
   const out = parts.map((x, i) => ({ q: x.q, t: x.q ? x.l.join('\n').trim() : x.l.join('\n').replace(i ? /^\n+/ : /^$/, '').replace(i < parts.length - 1 ? /\n+$/ : /$^/, '') })).filter(x => x.t);
   return out.map((x, i) => x.q ? `<div class="mq${i ? ' nx' : ''}">${QUOTE_SVG}<span>${esc(x.t)}</span></div>` : withImgs(esc(x.t))).join('')
     + (images ? `${out.length && !out.at(-1).q ? '\n' : ''}${esc(tr('chat.photoCount', { n: images }))}` : '');
 }
-// 답글: 글마다 답을 따로 쓴다. 쓰던 글처럼 대화마다 남는다 (DRAFTS)
-//   { list: [{ q: 인용한 글, a: 그 답 }], at }  at = 지금 입력칸에서 답을 쓰고 있는 것. 그 답은 입력칸에 있고, a에는 다른 답글로 옮겨 갈 때 적는다
-const quoteKey = id => `quote:${id}`, quotesOf = id => DRAFTS[quoteKey(id)] ?? { list: [], at: 0 }, asQuote = q => q.split('\n').map(l => `> ${l}`).join('\n');
-const quoteBox = inChat => inChat ? { id: current, ta: input, box: $('#roomQuote'), low: logLow, down: logDown } : { id: currentAgent, ta: $('#agentIn'), box: $('#agentQuote'), low: agentLow, down: agentDown };
-const withQuotes = (id, raw) => { const { list, at } = quotesOf(id); return [...list.flatMap((x, i) => [asQuote(x.q), i === at ? raw : x.a.trim()]), list.length ? '' : raw].filter(Boolean).join('\n\n'); };
-const quotesBusy = id => quotesOf(id).list.some((x, i) => i !== quotesOf(id).at && [...UPLOADING].some(m => x.a.includes(m)));
+// 답글: 인용을 입력칸에 '> ' 줄로 넣고, 바로 아래에 답을 이어 쓴다. 여러 개면 인용과 답이 차례로 놓인다. 보기 좋게 칠하는 것은 picBox가 한다
 function clipQuote(raw, exact) {
-  const lines = String(raw ?? '').trim().split('\n').map(l => l.trimEnd()).filter((l, i, a) => l || (i > 0 && a[i - 1])), cap = exact ? 1000 : 240;
-  const text = exact ? lines.join('\n') : lines.slice(0, 4).join('\n');
-  return text.length > cap ? text.slice(0, cap).trimEnd() + '…' : !exact && lines.length > 4 ? text + '…' : text;
+  const lines = String(raw ?? '').trim().split('\n').map(l => l.trimEnd()).filter((l, i, a) => l || (i > 0 && a[i - 1])), cap = exact ? 1000 : 100; // 답 전체에 다는 답글은 어느 답인지 알아볼 만큼만
+  const text = exact ? lines.join('\n') : lines.filter(Boolean).slice(0, 2).join('\n');
+  return text.length > cap ? text.slice(0, cap).trimEnd() + '…' : !exact && lines.filter(Boolean).length > 2 ? text + '…' : text;
 }
-function drawQuotes(inChat) {
-  const { id, box, low, down } = quoteBox(inChat), { list, at } = quotesOf(id), end = low();
-  box.hidden = !list.length;
-  box.innerHTML = list.map((x, i) => { const on = i === at, a = on ? '' : x.a.replace(PIC_TAG, `[${tr('chat.imageTag')}]`).trim();
-    return `<div class="qbar${on && list.length > 1 ? ' on' : ''}">${QUOTE_SVG}<${on ? 'div' : `button type="button" data-qpick="${i}" title="${esc(tr('act.editReply'))}"`} class="qc"><span class="qt" title="${esc(x.q)}">${esc(x.q)}</span>${a ? `<span class="qa">${esc(a)}</span>` : ''}</${on ? 'div' : 'button'}><button type="button" class="qx" data-qclear="${i}" aria-label="${esc(tr('act.cancelQuote'))}" title="${esc(tr('act.cancelQuote'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`; }).join('');
-  box.children[at]?.scrollIntoView({ block: 'nearest' }); if (end) down();
-}
-// text = 입력칸에 새로 놓을 답 (undefined면 그대로 둔다). 대기열에서 꺼낸 자리(slot)는 입력칸이 잠깐 비어도 잊지 않는다
-function setQuotes(inChat, list, at, text) {
-  const { id, ta } = quoteBox(inChat), slot = DRAFTS[slotKey(id)];
-  if (list.length) DRAFTS[quoteKey(id)] = { list, at }; else delete DRAFTS[quoteKey(id)];
-  if (text !== undefined) { ta.value = text; ta.dispatchEvent(new Event('input')); if (slot) DRAFTS[slotKey(id)] = slot; }
-  drawQuotes(inChat); ta.focus(); ta.setSelectionRange(ta.shown.length, ta.shown.length);
-}
-// 지금 입력칸에 쓴 답까지 적어 넣은 목록
-const quotesNow = inChat => { const { id, ta } = quoteBox(inChat), { list, at } = quotesOf(id); return { at, list: list.map((x, i) => ({ q: x.q, a: i === at ? ta.value : x.a })) }; };
 function insertQuote(raw, inChat, exact = false) {
-  const { id, ta } = quoteBox(inChat), q = clipQuote(raw, exact); if (ta.disabled || !id || !q) return;
-  const { list } = quotesNow(inChat), had = list.findIndex(x => x.q === q);
-  if (had >= 0) return setQuotes(inChat, list, had, list[had].a);
-  setQuotes(inChat, [...list, { q, a: '' }], list.length, list.length ? '' : undefined); // 첫 답글이면 이미 쓰던 글이 그 답이 된다
+  const ta = inChat ? input : $('#agentIn'), q = clipQuote(raw, exact); if (ta.disabled || !q) return;
+  const had = ta.shown.trimEnd(); ta.focus();
+  ta.setRangeText(`${had ? '\n\n' : ''}${q.split('\n').map(l => `> ${l}`).join('\n')}\n\n`, had.length, ta.shown.length, 'end');
+  ta.dispatchEvent(new Event('input')); ta.scrollTop = ta.scrollHeight;
 }
-document.addEventListener('click', e => {
-  const x = e.target.closest('[data-qclear], [data-qpick]'); if (!x) return;
-  const inChat = !!x.closest('#roomQuote'), { list, at } = quotesNow(inChat), i = Number(x.dataset.qpick ?? x.dataset.qclear);
-  if ('qpick' in x.dataset) return setQuotes(inChat, list, i, list[i].a);
-  const [gone] = list.splice(i, 1); if (i !== at || !list.length) return setQuotes(inChat, list, i < at ? at - 1 : at);
-  const to = Math.max(0, i - 1); list[to].a = [list[to].a, gone.a].filter(t => t.trim()).join('\n'); setQuotes(inChat, list, to, list[to].a); // 입력칸에 쓰던 답은 앞 답글에 이어 붙인다
-});
 // 드래그로 선택한 대화 글 바로 위에 "채팅에 추가" 플로팅 버튼 표시
 let selPick = null;
 const selBtn = $('#selQuote');

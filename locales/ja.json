@@ -624,7 +624,6 @@
   "nav.projRestored": "{name} を復元しました",
   "chat.photoCount": "[写真{n}枚]",
   "act.cancelQuote": "引用を取り消す",
-  "act.editReply": "この返信を編集",
   "srv.renamePrompt": "「{name}」サーバーの別名（空欄で元の名前に戻します）",
   "style.roles.title": "役割を分けてディベート",
   "style.roles.what": "テーマに合った役割を分けてディベートします",

@@ -4,6 +4,13 @@
 const PIC_TAG = /\[(?:이미지|Image|画像|图片): [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g;
 // 글자 사이에 보이지 않는 이음표를, #앞에 붙는 칸을 넣어 줄 끝에서 갈라지지 않게 한다. 그래서 사용자가 손으로 친 "[이미지 #1]"과도 섞이지 않는다
 const picMark = (word, n) => `[${[...word].join('\u2060')}\u00a0#${n}]`, PIC_NO = new RegExp(['이미지', 'Image', '画像', '图片'].map(w => picMark(w, '(\\d+)').replace('[', '\\[')).join('|'), 'g'), picNo = m => Number(m.slice(1).find(Boolean));
+const QUOTE_LINE = /^>(?!>)/, hasQuote = t => t.split('\n').some(l => QUOTE_LINE.test(l)); // 인용한 줄. '>>>'(파이썬)는 아니다
+// 글을 인용 묶음과 나머지로 나눈다 → [{ q, a, b }] (a~b는 글 속의 자리, 줄 끝의 줄바꿈은 뺀다)
+function quoteParts(t) {
+  const out = []; let at = 0;
+  for (const l of t.split('\n')) { const q = QUOTE_LINE.test(l), p = out.at(-1), b = at + l.length; if (p?.q === q) p.b = b; else out.push({ q, a: at, b }); at = b + 1; }
+  return out;
+}
 const PIC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 16l-5-5L6 20"/></svg>';
 const TA_VALUE = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
 // keep = 그림 줄이 생기거나 없어질 때 보던 대화 자리를 지키는 { low, down }
@@ -28,9 +35,16 @@ function picBox(ta, keep) {
     over.style.width = `calc(100% - ${ta.offsetWidth - ta.clientWidth}px)`; over.style.height = `${ta.clientHeight}px`; over.scrollTop = ta.scrollTop;
   };
   const cover = l => {
-    over.hidden = !l.length; if (!l.length) return over.replaceChildren();
-    const t = shown(); let at = 0, h = ''; for (const m of l) { h += `${esc(t.slice(at, m.a))}<span class="picb">${esc(t.slice(m.a, m.b))}<i>${PIC_ICON}${esc(tr('chat.imageTag'))} ${m.n}</i></span>`; at = m.b; }
-    over.innerHTML = `${h}${esc(t.slice(at))}\n`; fit();
+    const t = shown(), qs = hasQuote(t); over.hidden = !l.length && !qs; ta.classList.toggle('q', qs); over.classList.toggle('q', qs); if (over.hidden) return over.replaceChildren();
+    const text = (a, b) => { let at = a, h = ''; for (const m of l) if (m.a >= a && m.b <= b) { h += `${esc(t.slice(at, m.a))}<span class="picb">${esc(t.slice(m.a, m.b))}<i>${PIC_ICON}${esc(tr('chat.imageTag'))} ${m.n}</i></span>`; at = m.b; } return h + esc(t.slice(at, b)); };
+    // 묶음마다 상자 하나. 마지막 줄이 비었으면 줄바꿈을 하나 더 넣어야 그 줄이 자리를 차지한다
+    over.innerHTML = (qs ? quoteParts(t) : [{ a: 0, b: t.length }]).map(p => `<div${p.q ? ' class="picq"' : ''}>${text(p.a, p.b)}${p.a === p.b || t[p.b - 1] === '\n' ? '\n' : ''}${p.q ? `<button type="button" tabindex="-1" data-noquote="${p.a}" title="${esc(tr('act.cancelQuote'))}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}</div>`).join(''); fit();
+  };
+  // ×: 그 인용만 뺀다. 아래에 쓴 답은 남긴다
+  over.onmousedown = e => e.preventDefault();
+  over.onclick = e => {
+    const b = e.target.closest('[data-noquote]'); if (!b) return; const t = shown(), p = quoteParts(t).find(p => p.q && p.a === Number(b.dataset.noquote)); if (!p) return;
+    ta.setRangeText('', p.a, p.b + (t.slice(p.b).match(/^\n+/)?.[0].length ?? 0), 'preserve'); ta.dispatchEvent(new Event('input')); ta.focus();
   };
   let was = '', from = null; // 앞에 그린 글, 골라 둔 채 고치면 그 시작
   const draw = () => {

@@ -111,7 +111,7 @@ test('일하는 중에 한 말은 접지 않고 순서대로 보이고, 새 말�
   const m = page.locator('#log .m'); await expect(m).toHaveCount(4);
   await expect(m.nth(1).locator('.said')).toBeVisible(); await expect(m.nth(1).locator('.did > summary')).toHaveText(['한 일 1개 · 생각 1개', '한 일 1개']); await expect(m.nth(1).locator('.macts')).toHaveCount(0);
   await expect(m.nth(2)).toContainText('끼어든 말'); await expect(m.nth(3).locator('.said')).toHaveText('알겠습니다');
-  await m.nth(3).hover(); await m.nth(3).locator('[data-quote]').click(); await expect(page.locator('#roomQuote')).toContainText('마지막 답'); await expect(page.locator('#roomQuote')).not.toContainText('알겠습니다');
+  await m.nth(3).hover(); await m.nth(3).locator('[data-quote]').click(); await expect(page.locator('#input')).toHaveValue(/^> [^]*마지막 답/); await expect(page.locator('#input')).not.toHaveValue(/알겠습니다/);
 });
 
 test('맨 아래를 보고 있으면 입력칸이 길어져도 마지막 말이 가려지지 않고, 위를 읽고 있으면 그 줄이 그대로 있다', async ({ page }) => {
@@ -165,11 +165,11 @@ test('Hook 앞뒤의 답이 다 보이고, 맨 아래로 버튼은 가운데에�
   await gotoApp(page, app); await openProject(page, 'beta-api'); await openRoomRow(page, 'Hook 걸린 대화');
   await expect(page.locator('#log .m:not(.me)').first()).toContainText('진짜 답입니다.'); await expect(page.locator('#log .m:not(.me)').last()).toContainText('이상 없습니다.');
   const hook = page.locator('#log .hookln'); await expect(hook).toHaveText('Stop hook feedback: 다시 <b>보기</b>'); await expect(hook.locator('details')).toHaveCount(0);
-  await page.evaluate(() => { document.querySelector('#log').scrollTop = 0; insertQuote('인용한 말', true); }); await page.locator('#input').fill('가\n나\n다\n라');
+  await page.evaluate(() => { document.querySelector('#log').scrollTop = 0; insertQuote('인용한 말', true); }); await page.locator('#input').pressSequentially('가나다라');
   await expect(page.locator('#logEnd')).toBeVisible(); // 스크롤을 알아챈 뒤에 나온다
   const end = await page.locator('#logEnd').boundingBox(), foot = await page.locator('#chat > footer').boundingBox(), log = await page.locator('#log').boundingBox();
   expect(end.y + end.height).toBeLessThanOrEqual(foot.y); expect(Math.abs(end.x + end.width / 2 - log.x - log.width / 2)).toBeLessThan(2);
-  await page.locator('#roomQuote .qx').click(); await expect(page.locator('#roomQuote')).toBeHidden();
+  await page.locator('#chat .picq button').click(); await expect(page.locator('#input')).toHaveValue('가나다라');
   await page.locator('#logEnd').click(); await expect(page.locator('#logEnd')).toBeHidden();
 });
 

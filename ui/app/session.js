@@ -25,7 +25,7 @@ async function openAgent(id) {
   $('#agentHint').textContent = !can ? tr('agent.readOnlyLong', { host: x?.host ? x.host + ' ' : '' }) : x?.status === 'working' ? (x.source === 'tmux' || x.source === 'pty' || ['tmux', 'pty'].includes(x.via) ? tr('agent.hintLive') : tr('agent.hintQueued')) : tr('agent.enterHint');
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
   $('#agentActs').innerHTML = agentMenu(x) ? dotsBtn('agentMore') : '';
-  $('#agentErr').textContent = ''; drawQuotes(false); $('#agentStop').hidden = true; $('#agentStop').disabled = false; LINK = ''; AGENTBG = []; drawBg();
+  $('#agentErr').textContent = ''; $('#agentStop').hidden = true; $('#agentStop').disabled = false; LINK = ''; AGENTBG = []; drawBg();
   const ta = $('#agentIn'); ta.value = DRAFTS[id] ?? ''; ta.disabled = !can; hint(ta, can ? tr('common.replyPlaceholder') : tr('agent.readOnlyHint')); syncAgent();
   drawQueue($('#agentQ')); drawWatches($('#agentW'));
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
@@ -286,18 +286,18 @@ $('#agentActs').addEventListener('click', e => {
 document.addEventListener('click', e => { if (!e.composedPath().some(n => n.classList?.contains('wwrap'))) closeAgentMenu(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.wwrap .pop')) { e.preventDefault(); e.stopPropagation(); closeAgentMenu(true); } }, true);
 $('#agentW').addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) watchAct({ op: 'remove', watch: x.closest('[data-w]').dataset.w }); });
-const syncAgent = () => { const ta = $('#agentIn'); hint(ta); $('#agentSend').disabled = ta.disabled || !ta.value.trim() || uploading(ta) || quotesBusy(currentAgent); fitInput(ta, 220, $('#agentBody'), agentLow, agentDown); };
+const syncAgent = () => { const ta = $('#agentIn'); hint(ta); $('#agentSend').disabled = ta.disabled || !saysSome(ta) || uploading(ta); fitInput(ta, 220, $('#agentBody'), agentLow, agentDown); };
 $('#agentIn').oninput = () => { DRAFTS[currentAgent] = $('#agentIn').value; if (!$('#agentIn').value.trim()) delete DRAFTS[slotKey(currentAgent)]; syncAgent(); };
 $('#agentIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#agentSend').click(); } };
 $('#agentSend').onclick = async () => {
-  const id = currentAgent, ta = $('#agentIn'), b = $('#agentSend'), raw = ta.value.trim(), last = lastMark(); if (!id || !raw) return;
-  const text = withQuotes(id, raw);
+  const id = currentAgent, ta = $('#agentIn'), b = $('#agentSend'), raw = ta.value.trim(), last = lastMark(); if (!id || !raw || !saysSome(ta)) return;
+  const text = raw;
   ta.disabled = true; b.disabled = true; b.textContent = tr('common.sending'); $('#agentErr').textContent = '';
   const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/message`, { json: { text, slot: DRAFTS[slotKey(id)] } })).json().catch(() => ({ error: tr('common.netError') }));
   b.textContent = tr('common.send'); ta.disabled = false;
   if (r.error) { $('#agentErr').textContent = r.error; syncAgent(); return; }
   if (currentAgent === id) { agentPin = { id, down: sendDown() }; if (agentPin.down) $('#agentBody').scrollTop = $('#agentBody').scrollHeight; }
-  delete DRAFTS[id]; delete DRAFTS[slotKey(id)]; delete DRAFTS[quoteKey(id)]; if (currentAgent === id) { ta.value = ''; drawQuotes(false); } syncAgent(); refresh(); // 답하면 일하는 중으로 간다
+  delete DRAFTS[id]; delete DRAFTS[slotKey(id)]; if (currentAgent === id) ta.value = ''; syncAgent(); refresh(); // 답하면 일하는 중으로 간다
   if (!r.queued) { REPLYING[id] = { t: Date.now(), last }; if (currentAgent === id) loadAgent(id, true); }
   $('#agentErr').textContent = ''; $('#agentHint').textContent = r.queued ? '' : tr('agent.sent');
   if (currentAgent === id) drawQueue($('#agentQ'), r.queue, [], r.when, [], true, r.held);
@@ -316,7 +316,7 @@ function clearRoom(id) {
 function open(id, go = true) {
   showNew(false); showPane('chat'); if (go) screen('detail');
   $('#chat').classList.toggle('coach', isCoach(id)); if (isCoach(id)) $('#people').classList.remove('open');
-  current = id; currentAgent = null; autoscroll = true; logTop = 0; markSel(); drawQuotes(true);
+  current = id; currentAgent = null; autoscroll = true; logTop = 0; markSel();
   input.value = DRAFTS[id] ?? ''; grow(); syncSend();
   if (es) es.close();
   lastView = null; PROG = null; delete LOGAT[id]; if (logOf !== id) clearRoom(id); // 위쪽 단추보다 먼저. 앞 채널의 단추가 새 채널에 걸리지 않게

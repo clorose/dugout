@@ -146,7 +146,7 @@
   #chat > footer { padding:0 20px 6px; }
   .composer { border:1px solid var(--line-2); border-radius:8px; }
   .composer:focus-within { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
-  #input { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 4px; max-height:200px; min-height:40px; background:transparent; }
+  #input { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 4px; min-height:40px; background:transparent; }
   .bar { display:flex; align-items:center; justify-content:flex-end; padding:4px 6px 6px; }
   #send { width:32px; height:28px; border-radius:4px; display:grid; place-items:center; background:var(--accent); color:#fff; }
   #send:disabled { background:transparent; color:var(--muted); opacity:1; }
@@ -676,6 +676,10 @@
   /* 입력칸에 붙인 그림의 뱃지. 글자 너비에 딱 맞아야 해서 안쪽 여백으로 늘리지 않는다 */
   .picin { position:relative; } .picov { position:absolute; top:0; left:0; box-sizing:border-box; overflow:hidden; color:transparent; white-space:pre-wrap; pointer-events:none; user-select:none; } .picov[hidden] { display:none; }
   .picb { position:relative; } .picb > i { position:absolute; inset:-.1em 0; display:flex; align-items:center; justify-content:center; gap:.28em; border-radius:.45em; background:linear-gradient(var(--accent-bg),var(--accent-bg)),var(--pb,var(--raise)); color:var(--accent); font-size:.82em; font-style:normal; font-weight:600; line-height:1; white-space:nowrap; } .picb svg { flex:none; width:1em; height:1em; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  /* 입력칸 속 답글: '> ' 줄 묶음을 흐리게 하고 왼쪽에 선을 긋는다. 글자 자리는 입력칸과 똑같아야 해서 안쪽 여백은 주지 않는다 */
+  textarea.q { padding-right:34px !important; }
+  .picq { position:relative; background:color-mix(in srgb, var(--pb,var(--raise)) 42%, transparent); } .picq::before { content:''; position:absolute; left:-8px; top:2px; bottom:2px; width:3px; border-radius:2px; background:var(--accent); }
+  .picq button { position:absolute; right:-28px; top:0; width:24px; height:21px; display:grid; place-items:center; border-radius:6px; color:var(--muted); pointer-events:auto; cursor:pointer; } .picq button:hover { background:var(--hover); color:var(--text); } .picq svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
   .thumbs { display:flex; flex-wrap:wrap; gap:10px; padding:12px 12px 2px; } .thumbs[hidden] { display:none; } .th { position:relative; } .th > [data-pic] { display:block; padding:0; width:60px; height:60px; border-radius:9px; overflow:hidden; box-shadow:0 0 0 1px var(--line-2); cursor:zoom-in; } .th img { display:block; width:100%; height:100%; object-fit:cover; object-position:top; }
   .th b { position:absolute; left:4px; bottom:4px; padding:2px 5px; border-radius:6px; background:var(--bg); color:var(--text); font:600 11px/1.2 var(--sans); font-variant-numeric:tabular-nums; } .th [data-pic]:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .thx { position:absolute; top:-8px; right:-8px; width:20px; height:20px; display:grid; place-items:center; border-radius:50%; background:var(--bg); color:var(--tx-2); box-shadow:0 0 0 1px var(--line-2); } .thx:hover { color:var(--text); background:var(--soft); } .thx svg, .picx svg { width:11px; height:11px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; } @media (pointer:coarse) { .thumbs { gap:14px; } .thx { width:28px; height:28px; top:-11px; right:-11px; } }
@@ -860,7 +864,7 @@
   .queue .upimg { margin:0 4px 0 0; vertical-align:middle; } .queue .upimg img { width:auto !important; height:40px !important; border-radius:6px; }
   .queue .qb { flex:none; width:28px; height:28px; display:grid; place-items:center; border-radius:6px; color:var(--muted); } .queue .qb:hover { background:var(--hover); color:var(--text); } .queue .qb svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .queue .btn { flex:none; } @media (pointer:coarse) { .queue .qb { width:40px; height:40px; } }
-  #agentView .composer textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 4px; min-height:56px; max-height:220px; background:transparent; }
+  #agentView .composer textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 4px; min-height:56px; background:transparent; }
   #agentView .bar .hint { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; color:var(--muted); }
   #agentActs { display:flex; align-items:center; gap:6px; } #agentMore[aria-expanded="true"] { background:var(--hover); color:var(--text); }
   .chairln { margin:6px 0 6px 52px; font-size:12.5px; color:var(--muted); }
@@ -1012,18 +1016,7 @@
   .sel-quote:hover { background:var(--soft); }
   .sel-quote svg { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .sel-quote[hidden] { display:none; }
-  /* 입력창 상단 인용 카드 & 내 말 말풍선 인용 박스 */
-  .qbars { display:grid; gap:10px; margin:10px 8px 0 12px; max-height:min(260px, 32dvh); overflow-y:auto; }
-  .qbars[hidden] { display:none; }
-  .qbar { display:flex; align-items:flex-start; gap:8px; padding:3px 6px 3px 10px; border-left:3px solid var(--line-2); color:var(--tx-2); font-size:12.5px; line-height:1.45; }
-  .qbar.on { border-left-color:var(--accent); } /* 답글이 여럿일 때 지금 입력칸에서 답을 쓰는 것 */
-  .qbar .qc { flex:1; min-width:0; display:grid; gap:2px; padding:0; text-align:left; font:inherit; color:inherit; } .qbar button.qc { cursor:pointer; } .qbar button.qc:hover .qt { color:var(--text); }
-  .qbar .qa { color:var(--text); font-size:13.5px; white-space:pre-wrap; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-  .qbar .qi { width:15px; height:15px; flex:none; margin-top:2px; color:var(--muted); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .qbar .qt { min-width:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .qbar .qx { flex:none; width:22px; height:22px; margin:-2px -4px -2px 0; border-radius:6px; display:grid; place-items:center; color:var(--muted); cursor:pointer; }
-  .qbar .qx:hover { background:var(--hover); color:var(--text); }
-  .qbar .qx svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
+  /* 내 말 말풍선의 인용 상자 */
   .mq { display:flex; align-items:flex-start; gap:7px; padding:7px 10px; margin-bottom:8px; border-radius:8px; background:color-mix(in srgb, var(--text) 6%, transparent); border-left:2.5px solid var(--muted); font-size:12.5px; line-height:1.45; color:var(--tx-2); text-align:left; }
   .mq.nx { margin-top:10px; }
   .mq .qi { width:14px; height:14px; flex:none; margin-top:2px; color:var(--muted); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }

@@ -624,7 +624,6 @@
   "nav.projRestored": "{name}을 되살렸습니다",
   "chat.photoCount": "[사진 {n}장]",
   "act.cancelQuote": "인용 취소",
-  "act.editReply": "이 답글 고치기",
   "srv.renamePrompt": "\"{name}\" 서버의 별명 (비우면 원래 이름으로 되돌립니다)",
   "style.roles.title": "역할 나눠서 토론",
   "style.roles.what": "주제에 맞는 역할을 나눠서 토론합니다",
