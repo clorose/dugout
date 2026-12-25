@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 const tmp = mkdtempSync(join(tmpdir(), 'duggle-relay-')), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGGLE_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
 const { takeMarks } = await import('../lib/marks.mjs');
-const { postRelay, hasRelays, runRelays, findTalk, mergeState, wakeText, unasked, tooMany } = await import('../lib/relay.mjs');
+const { postRelay, hasRelays, runRelays, findTalk, mergeState, wakeText, unasked, pushAsked, tooMany } = await import('../lib/relay.mjs');
 const { checkWatches, watchedRooms, roomAnswer, watchesOf, addWatch } = await import('../lib/watch.mjs');
 const E = await import('../lib/engine.mjs'), R = await import('../lib/room.mjs'), W = await import('../lib/worktree.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -88,13 +88,15 @@ test('넘기기: 못 고르거나 일을 못 받는 대화, 읽기만 권한, �
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'), all = [talk(a, '모델'), talk(b, '게임')]; user(a, '게임 방에 넘겨'); ai(a, '네');
   const tell = async (to, text, talks = all) => { postRelay(a.id, { op: 'tell', to, text }); const r = await run(talks); assert.equal(hasRelays(), false); return r; };
   for (const [to, text, why, talks] of [['소리', '해', /하나로 고르지/], ['모델', '해', /하나로 고르지/], ['게임', '해', /맞는 대화가 없습니다/, [talk(a, '모델'), talk(b, '게임', { canTell: false })]], ['게임', '합치고 푸시해', /시키지 않은 일.*푸시/]]) { const r = await tell(to, text, talks); assert.deepEqual(r.said, [], text); assert.match(r.back[0][1], why); }
-  assert.equal((await tell('게임', '커밋하고 머지해 줘')).said.length, 1); user(a, '푸시까지 해'); assert.equal((await tell('게임', '합치고 푸시해')).said.length, 1);
+  assert.equal((await tell('게임', '커밋하고 머지해 줘')).said.length, 1); user(a, '푸시까지 해'); { const r = await tell('게임', '합치고 푸시해'); assert.equal(r.said.length, 1); assert.match(JSON.stringify(r.said[0]), /푸시를 부탁받았으면 사용자가 시킨 것/); } // 허락도 같이 간다
+  assert.match(JSON.stringify((await tell('게임', '커밋하고 머지해 줘')).said[0]), /푸시, 배포, 삭제는 사용자가 이 대화에서 직접/); // 푸시를 맡기지 않는 말에는 허락을 붙이지 않는다
   const st = R.loadState(a.dir); st.members[0].perm = 'read'; R.saveState(a.dir, st); assert.match((await tell('게임', '해')).back[0][1], /읽기만/);
 });
 
 test('시키지 않은 일: 하지 말라고 한 것도, 다른 대화가 시킨 것도 사용자가 시킨 것으로 치지 않는다', () => {
   const u = text => ({ kind: 'user', text });
   assert.deepEqual(unasked([u('푸시는 하지 마')], '푸시해'), ['푸시']); assert.deepEqual(unasked([u('[duggle] 푸시해')], '푸시해'), ['푸시']); assert.deepEqual(unasked([u('푸시해')], '푸시해'), []);
+  assert.equal(pushAsked([u('커밋+머지+푸시하라고 해 토론한텐 보내지 않는거알지?')], '푸시해 주세요'), true); assert.equal(pushAsked([u('푸시해'), u('아니 푸시는 하지 마')], '푸시해'), false); assert.equal(pushAsked([u('머지해')], '푸시해'), false); assert.equal(pushAsked([u('[duggle] 푸시해')], '푸시해'), false);
   const relay = Array.from({ length: 10 }, () => u('[duggle] x')); assert.equal(tooMany([u('시작'), ...relay.slice(1)]), false); assert.equal(tooMany([u('시작'), ...relay]), true); assert.equal(tooMany([...relay, u('계속')]), false);
 });
 
