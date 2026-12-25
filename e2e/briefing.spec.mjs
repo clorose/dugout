@@ -66,8 +66,11 @@ test('AI가 물은 것이 차례로 나오고, 직접 답하면 마지막 답 �
 test('감독의 제안은 물음 바로 밑에 있고, 누르면 입력칸에 들어가며, 보내야 간다', async ({ page }) => {
   await open(page); const m = ask(page, '배경 음악'); await expect(m).toContainText('네, 2분으로 줄여 주세요'); await expect(m).toContainText('게임 화면이 2분이면 넘어갑니다');
   await m.getByRole('button', { name: '제안으로 답하기' }).click(); await expect(page.locator('#cmdIn')).toHaveValue('네, 2분으로 줄여 주세요'); await expect(page.locator('#cmdRcv')).toContainText('배경 음악에게'); expect(sent('music')).toEqual(['해 줘']); await shot(page, 'tip');
+  const old = JSON.stringify(app.rootJson('commander.json'));
   await page.locator('#cmdGo').click(); await expect.poll(() => sent('music')).toEqual(['해 줘', '네, 2분으로 줄여 주세요']); await expect(ask(page, '배경 음악').getByRole('button', { name: '제안으로 답하기' })).toHaveCount(0);
   await expect.poll(() => (app.rootJson('commander.json') ?? []).length).toBe(0);
+  await expect.poll(() => lastAi('music')).toBe('했습니다.'); app.appendHistory('music', { kind: 'ai', id: 'claude', label: 'claude', turn: 3, ts: Date.now(), text: '여름 곡도 만들었습니다.\n\n가을 곡도 만들까요?' }); writeFileSync(join(app.root, 'commander.json'), old);
+  await refreshNow(page); await page.reload(); await expect(ask(page, '가을 곡도')).toBeVisible(); await expect(page.locator('#hqLogs .hftip')).toHaveCount(0); // 앞의 물음에 한 제안은 새 물음에 붙지 않는다
 });
 
 test('허락과 합치기는 그 자리에서 바로 된다', async ({ page }) => {
@@ -131,7 +134,7 @@ test('요약: 누르면 AI를 부르지 않고 무엇이 들어가는지 보여 
 });
 
 test('폰: 목록 → 감독 → 채팅 → 뒤로가 되고 넘치지 않는다', async ({ page }) => {
-  app.appendHistory('music', { kind: 'ai', id: 'claude', label: 'claude', turn: 3, ts: Date.now(), text: '여름 곡도 만들었습니다.\n\n가을 곡도 만들까요?' }); await page.setViewportSize({ width: 390, height: 844 }); await open(page); await refreshNow(page); await expect(page.locator('#hqLogs')).toContainText('가을 곡도 만들까요?'); await expect(page.locator('#list')).toBeVisible(); await shot(page, 'phone-list'); await page.locator('#mgrRow button').click(); await expect(page.locator('#cmdIn')).toBeInViewport(); await expect(page.locator('#list')).not.toBeInViewport(); await expect(page.locator('#hqLogs [data-fa=pick]').first()).toBeInViewport();
+  app.appendHistory('music', { kind: 'ai', id: 'claude', label: 'claude', turn: 9, ts: Date.now(), text: '가을 곡도 만들었습니다.\n\n겨울 곡도 만들까요?' }); await page.setViewportSize({ width: 390, height: 844 }); await open(page); await refreshNow(page); await expect(page.locator('#hqLogs')).toContainText('겨울 곡도 만들까요?'); await expect(page.locator('#list')).toBeVisible(); await shot(page, 'phone-list'); await page.locator('#mgrRow button').click(); await expect(page.locator('#cmdIn')).toBeInViewport(); await expect(page.locator('#list')).not.toBeInViewport(); await expect(page.locator('#hqLogs [data-fa=pick]').first()).toBeInViewport();
   await page.locator('#cmdIn').fill(`${await page.evaluate(() => DASHDATA.nos.docs)}/ 커밋해 88/ 확인`); await expect(chips(page)).toHaveCount(2); expect(await overflowX(page)).toBe(0); await shot(page, 'phone-manager'); await page.locator('#cmdIn').fill('');
   await page.locator('#mgrShow').click(); await expect(page.locator('#mgrMenu')).toBeInViewport({ ratio: 1 }); await shot(page, 'phone-menu'); await page.locator('#mgrShow').click();
   await page.locator('#hqBack').click(); await expect(page.locator('#dashList')).toBeInViewport(); await row(page, 'docs').click(); await expect(page.locator('#input')).toBeInViewport(); await page.locator('#back').click(); await expect(row(page, 'docs')).toBeInViewport(); expect(await overflowX(page)).toBe(0);

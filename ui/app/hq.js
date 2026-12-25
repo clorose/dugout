@@ -30,7 +30,8 @@ const syncSeats = () => { const busy = !!cmdIn.value.trim() || !!PLAN; if (busy 
 // 정하실 것: AI가 허락·답·머지를 기다리는 채팅과, 감독이 보내기 전에 물어 둔 것. 한참 답장하지 않은 채팅은 왼쪽에 접어 두고 여기 넣지 않는다
 const SETTLED = new Set(); // 방금 답한 것. 그 AI가 일을 시작하기 전까지 다시 묻지 않게
 function decisions(by = itemsById()) {
-  const held = (DASHDATA?.jobs ?? []).filter(j => j.status === 'held'), left = new Map(held.map(j => [j.target.id, j]));
+  // 제안한 뒤에 그 채팅에 새 말이 왔으면 지난 제안이다 (보내려 해도 서버가 막는다)
+  const last = new Map((DASHDATA?.hq ?? []).flatMap(r => r.talks.map(t => [t.id, t.at]))), held = (DASHDATA?.jobs ?? []).filter(j => j.status === 'held' && !(last.get(j.target.id) > j.at)), left = new Map(held.map(j => [j.target.id, j]));
   const keyOf = t => `t:${t.id}:${t.perm?.id ?? t.at}`, answered = t => SETTLED.has(keyOf(t)) || t.status !== 'blocked' && (DASHDATA?.hqLog ?? []).some(e => e.id === t.id && e.at > t.at);
   const asks = (DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => by.has(t.id) && !answered(t) && (t.status === 'blocked' || left.has(t.id) || t.status !== 'working' && (t.ask || t.mergeAsk || t.draft || t.status === 'merge') && talkGroup(t, by) !== 'stale')).map(t => { const job = left.get(t.id); left.delete(t.id); return { key: keyOf(t), at: t.at, t, x: by.get(t.id), project: r.name, job }; }));
   return [...asks, ...[...left.values()].map(j => ({ key: `h:${j.id}`, at: j.at, t: { id: j.target.id, kind: j.target.kind, title: j.target.title, agents: [], canReply: false }, x: by.get(j.target.id), project: j.project, job: j }))].sort((a, b) => a.at - b.at);
