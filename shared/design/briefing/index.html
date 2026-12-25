@@ -18,7 +18,7 @@
 <header><div id="which"></div><div id="amount"></div><div id="size" class="size"></div><div id="theme"></div></header>
 <iframe id="f" title="브리핑 시안"></iframe>
 <script>
-const NAME = { a: 'A 목록과 감독', b: 'B 한 건씩', c: 'C 표로 훑기', d: 'D 글로 읽기', e: 'E 줄마다 적기' }, AMOUNT = { some: '보통', empty: '없음', one: '하나', many: '60개', huge: '1200개' }, SIZE = { pc: 'PC', phone: '폰' }, THEME = { light: '밝게', dark: '어둡게' };
+const NAME = { a: 'A 목록과 감독', b: 'B 한 건씩', c: 'C 표로 훑기', d: 'D 글로 읽기', e: 'E 번호 하나에 채팅 하나' }, AMOUNT = { some: '보통', empty: '없음', one: '하나', many: '60개', huge: '1200개' }, SIZE = { pc: 'PC', phone: '폰' }, THEME = { light: '밝게', dark: '어둡게' };
 const now = { which: location.hash.slice(1) in NAME ? location.hash.slice(1) : 'a', amount: 'some', size: 'pc', theme: 'light' };
 function draw(load) {
   for (const [k, m] of [['which', NAME], ['amount', AMOUNT], ['size', SIZE], ['theme', THEME]]) document.getElementById(k).innerHTML = Object.entries(m).map(([v, w]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${now[k] === v}">${w}</button>`).join('');
