@@ -166,6 +166,7 @@
   "mgr.preset2": "사소한 질문 자율 결정",
   "mgr.preset3": "완료 검증 및 보고",
   "status.working": "일하는 중",
+  "status.packing": "압축하는 중",
   "status.done": "끝남",
   "status.new": "새 채널",
   "status.ask": "질문",

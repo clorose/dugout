@@ -66,7 +66,7 @@ function tickLive() {
   liveEl.querySelector('.now span').textContent = `${wait ? tr(lastView.state.asking[0].kind ? 'step.waitingYou' : 'step.waiting') : tr(packAt ? 'room.packing' : 'room.working')} · ${clockText(Date.now() - (wait ? PROG.at : packAt || PROG.at))}`;
 }
 // 뒤에서 도는 명령과 서브에이전트. 1:1 채널과 열린 세션의 Claude만 안다
-//   명령: 하나면 이름과 시간을 바로 보이고, 여럿이면 알약 하나로 접어 두었다가 누르면 위로 펼친다. 무엇인지 모르면 펼칠 것이 없어 글자만 나온다
+//   명령: 하나여도 알약으로 접어 두었다가 누르면 위로 펼친다. 무엇인지 모르면 펼칠 것이 없어 글자만 나온다
 //   서브에이전트: 모델, 지금 하는 일, 시간, 토큰을 처음부터 펼쳐 보이고, 알약을 누르면 접는다
 const bgOpen = new Set(), bgStop = new Set(); // 펼치거나 접은 것(대화 + 종류), 끄는 중인 것
 let AGENTBG = []; // 열어 둔 세션에서 도는 것 (loadAgent가 채운다)
@@ -78,8 +78,7 @@ const bgKey = kind => `${current ?? currentAgent}/${kind}`;
 const bgHtml = l => {
   const lists = [], pills = [], list = x => lists.push(`<div class="bgl">${x.map(bgRow).join('')}</div>`), pill = (kind, icon, text, open) => pills.push(`<button type="button" class="bgp" data-bg="${kind}" aria-expanded="${open}">${icon}<span>${esc(text)}</span>${CHV}</button>`);
   const agents = l.filter(t => t.agent), cmds = l.filter(t => !t.agent), known = cmds.filter(t => t.what);
-  if (cmds.length === 1 && known.length) list(known);
-  else if (known.length) { const open = bgOpen.has(bgKey('cmd')); if (open) list(known); pill('cmd', WH.term, tr('bg.count', { n: cmds.length }), open); }
+  if (known.length) { const open = bgOpen.has(bgKey('cmd')); if (open) list(known); pill('cmd', WH.term, tr('bg.count', { n: cmds.length }), open); }
   else if (cmds.length) pills.push(`<span class="bgp">${WH.term}<span>${esc(tr('bg.running'))}</span></span>`);
   if (agents.length) { const open = !bgOpen.has(bgKey('agent')); if (open) list(agents); pill('agent', WH.agent, tr('bg.agents', { n: agents.length }), open); }
   return lists.join('') + (pills.length ? `<div class="bgps">${pills.join('')}</div>` : '');

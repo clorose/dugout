@@ -166,6 +166,7 @@
   "mgr.preset2": "些細な質問は自律判断",
   "mgr.preset3": "完了検証と報告",
   "status.working": "作業中",
+  "status.packing": "圧縮中",
   "status.done": "完了",
   "status.new": "新規",
   "status.ask": "質問あり",

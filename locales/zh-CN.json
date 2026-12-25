@@ -166,6 +166,7 @@
   "mgr.preset2": "自主决定细节问题",
   "mgr.preset3": "验收完成并汇报",
   "status.working": "运行中",
+  "status.packing": "正在压缩",
   "status.done": "已完成",
   "status.new": "新频道",
   "status.ask": "有提问",

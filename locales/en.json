@@ -166,6 +166,7 @@
   "mgr.preset2": "Decide minor questions",
   "mgr.preset3": "Verify completion & report",
   "status.working": "Working",
+  "status.packing": "Compacting",
   "status.done": "Done",
   "status.new": "New Channel",
   "status.ask": "Asked",

@@ -74,6 +74,14 @@ test('답장하는 곳에 그 AI의 마지막 답 전문이 같이 보인다 (�
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe((await last.locator('pre').first().textContent()).replace(/\n$/, ''));
 });
 
+test('열린 세션의 답은 더글 채팅과 같은 모양이다: 로고와 이름은 AI가 말을 시작할 때 한 번, 생각과 답은 같은 줄에 맞는다', async ({ page }) => {
+  await openSession(page, S.reply); const t = page.locator('#turns .turn.m');
+  await expect(t).toHaveCount(2); await expect(t.locator('.gut .av')).toHaveCount(1); await expect(t.first()).toContainText('Claude'); await expect(t.first().locator('details.think')).toHaveCount(1); await expect(t.locator('.head')).toHaveCount(1);
+  const x = l => l.evaluate(e => Math.round(e.getBoundingClientRect().left)); expect(await x(t.first().locator('.think'))).toBe(await x(t.last().locator('.text')));
+  await page.locator('#agentBody').evaluate(e => { e.scrollTop = 0; }); await page.screenshot({ path: test.info().outputPath('session.png') });
+  await page.setViewportSize({ width: 390, height: 844 }); await page.locator('#agentBody').evaluate(e => { e.scrollTop = 0; }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: test.info().outputPath('session-phone.png') });
+});
+
 test('AI의 생각은 접혀 있고, 펼친 것은 갱신해도 펼쳐진 채다', async ({ page }) => {
   // [ST] README "열린 세션": 생각은 접어서 보여 준다. 접힘 → 펼침 → (갱신) 펼침 유지
   await openSession(page, S.reply);
@@ -178,11 +186,12 @@ test('답장 칸의 안내 문구는 글이 있는 동안 비어 있다: 새로�
   await ta.fill(''); await expect(ta).toHaveAttribute('placeholder', hint);
 });
 
-test('열린 세션의 백그라운드 명령: 이름과 시간이 보이고, 하나만 중지한다. 끝나면 사라진다', async ({ page }) => {
+test('열린 세션의 백그라운드 명령: 하나여도 접혀 있고, 누르면 이름과 시간이 보이고, 하나만 중지한다. 끝나면 사라진다', async ({ page }) => {
   let tasks = [{ id: 'b1', what: '<b>빌드</b>가 끝날 때까지 기다리기', at: Date.now() - 65_000 }], asked = null; const bg = page.locator('#agentBg');
   await page.route(/api\/sessions\/[^/]+$/, async r => { const res = await r.fetch(); return r.fulfill({ response: res, json: { ...await res.json(), tasks } }); });
   await page.route('**/stop-task', r => { asked = [new URL(r.request().url()).pathname, r.request().postDataJSON()]; tasks = []; return r.fulfill({ json: { stopped: true } }); });
   await openSession(page, S.reply);
+  await expect(bg).toHaveText('백그라운드 명령 1개'); await bg.locator('[data-bg="cmd"]').click();
   await expect(bg).toContainText('<b>빌드</b>가 끝날 때까지 기다리기'); await expect(bg).toContainText('1:0'); await expect(page.locator('#agentBody .replying')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('bg.png') }); await page.setViewportSize({ width: 390, height: 844 }); await expect(bg.locator('[data-bgstop]')).toBeInViewport(); await page.screenshot({ path: test.info().outputPath('bg-390.png') });
   await bg.locator('[data-bgstop]').click(); await expect.poll(() => asked).toEqual([`/api/sessions/${encodeURIComponent(`tmux:${S.reply.pane}`)}/stop-task`, { task: 'b1' }]); await expect(bg).toBeHidden();
@@ -211,11 +220,11 @@ test('서브에이전트: 모델·하는 일·시간·토큰이 처음부터 보
   const tasks = [{ id: 'a1', what: '<b>시안</b> B 만들기', at: Date.now() - 245_000, agent: agent() }, { what: '별 이름 데이터를 모아서 빠진 것을 찾고 표로 정리하기', at: Date.now() - 65_000, agent: agent({ model: 'claude-haiku-5-5', step: { tool: 'search', what: '아주 긴 검색어를 넣어도 한 줄을 넘기지 않고 끝이 잘려야 한다' } }) }, { id: 'b1', what: '빌드 기다리기', at: Date.now() - 5000 }];
   await page.route(/api\/sessions\/[^/]+$/, async r => { const res = await r.fetch(); return r.fulfill({ response: res, json: { ...await res.json(), tasks } }); });
   await openSession(page, S.reply); const bg = page.locator('#agentBg'), rows = bg.locator('.bgt');
-  await expect(rows).toHaveCount(3); await expect(rows.nth(1)).toContainText('<b>시안</b> B 만들기'); await expect(rows.nth(1)).toContainText('Opus 5.6 · 수정 <i>index</i>.html'); await expect(rows.nth(1)).toContainText(/4:\d\d · 82\.3k/); await expect(rows.nth(2)).toContainText('Haiku 5.5 · 검색');
-  await expect(bg.locator('.bgps')).toHaveText('서브에이전트 2개'); await expect(rows.nth(2).locator('[data-bgstop]')).toHaveCount(0); // 부모가 기다리는 것은 하나만 끌 수 없다
+  await expect(rows).toHaveCount(2); await expect(rows.nth(0)).toContainText('<b>시안</b> B 만들기'); await expect(rows.nth(0)).toContainText('Opus 5.6 · 수정 <i>index</i>.html'); await expect(rows.nth(0)).toContainText(/4:\d\d · 82\.3k/); await expect(rows.nth(1)).toContainText('Haiku 5.5 · 검색');
+  await expect(bg.locator('.bgps')).toHaveText('백그라운드 명령 1개서브에이전트 2개'); await expect(rows.nth(1).locator('[data-bgstop]')).toHaveCount(0); // 부모가 기다리는 것은 하나만 끌 수 없다
   await page.screenshot({ path: test.info().outputPath('sub.png') });
-  await page.setViewportSize({ width: 390, height: 844 }); await expect(rows.nth(1).locator('[data-bgstop]')).toBeInViewport(); expect(await bg.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true); await page.screenshot({ path: test.info().outputPath('sub-390.png') });
-  await bg.locator('[data-bg="agent"]').click(); await expect(rows).toHaveCount(1); await expect(rows).toContainText('빌드 기다리기'); await page.waitForTimeout(1200); await expect(bg.locator('[data-bg="agent"]')).toHaveAttribute('aria-expanded', 'false');
+  await page.setViewportSize({ width: 390, height: 844 }); await expect(rows.nth(0).locator('[data-bgstop]')).toBeInViewport(); expect(await bg.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true); await page.screenshot({ path: test.info().outputPath('sub-390.png') });
+  await bg.locator('[data-bg="agent"]').click(); await expect(rows).toHaveCount(0); await bg.locator('[data-bg="cmd"]').click(); await expect(rows).toHaveCount(1); await expect(rows).toContainText('빌드 기다리기'); await page.waitForTimeout(1200); await expect(bg.locator('[data-bg="agent"]')).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('빈 글은 보낼 수 없다', async ({ page }) => {

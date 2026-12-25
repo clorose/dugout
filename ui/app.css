@@ -843,7 +843,7 @@
   #agentBody .text { max-width:760px; color:var(--text); line-height:1.6; }
   #agentBody .text h4 { margin:16px 0 6px; }
   #log, #agentBody { overflow-anchor:none; } #agentScreen .lbl { margin-top:22px; } #turns:empty + #agentScreen .lbl { margin-top:0; }
-  #turns { max-width:760px; } #turns .turn { margin-top:8px; overflow-wrap:anywhere; } #turns .turn.cont { margin-top:0; } #turns .lbl { margin-bottom:4px; }
+  #turns { max-width:804px; } #turns .turn { overflow-wrap:anywhere; } #turns .turn.mine { margin-top:12px; } #turns .turn.m { padding-left:0; padding-right:0; } #turns .turn.m:hover { background:none; } #turns .tday + .turn { margin-top:0; } #turns .turn.cont { margin-top:0; } #turns .lbl { margin-bottom:4px; }
   /* 하나와 하는 채팅: 내 말은 오른쪽 말풍선, AI의 답은 왼쪽에 넓게 (코드와 표가 많다) */
   #turns .mine { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:0 4px; } #turns .mine .lbl { order:-1; flex:0 0 100%; text-align:right; }
   #turns .mine .text, #log.dm .m.me .text { max-width:min(75%, 570px); padding:8px 13px; border-radius:14px 14px 4px 14px; background:var(--accent-bg); } #turns .mine .text { white-space:pre-wrap; } #turns .mine .tdel { position:static; }
@@ -889,10 +889,10 @@
   #archForm .afoot { display:flex; gap:12px; align-items:center; justify-content:flex-end; } #archErr { margin-right:auto; font-size:12.5px; color:var(--red); } #archOk { font-size:12.5px; color:var(--green); }
   .archbar { display:grid; gap:10px; padding:4px 10px 12px; font-size:12.5px; color:var(--muted); } .archbar > div:not(.pjs) { display:flex; align-items:center; gap:8px; justify-content:space-between; } .archbar p { margin:0; }
   .archbar .pjs { display:flex; flex-wrap:wrap; gap:6px; } .archbar .pjs button { padding:4px 10px; border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--tx-2); font-size:12.5px; cursor:pointer; } .archbar .pjs [aria-pressed=true] { background:var(--soft); color:var(--text); font-weight:600; }
-  #turns .think { max-width:min(560px, 92%); margin:14px auto 0; color:var(--muted); font-size:12.5px; line-height:1.55; }
-  #turns .think summary { display:flex; justify-content:center; gap:6px; padding:3px 10px; border-radius:8px; cursor:pointer; list-style:none; } #turns .think summary::-webkit-details-marker { display:none; } #turns .think summary:hover { background:var(--soft); }
-  #turns .think .tk { flex:none; font-weight:600; } #turns .think .tk::after { content:' ›'; } #turns .think[open] .tk::after { content:' ⌄'; } #turns .think .tl { min-width:0; font-style:italic; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #turns .think[open] .tl { display:none; }
-  #turns .think p { margin:6px 0 0; padding:0 10px; font-style:italic; text-align:center; white-space:pre-wrap; overflow-wrap:anywhere; }
+  #turns .think { color:var(--muted); font-size:12.5px; line-height:1.55; }
+  #turns .think summary { display:flex; gap:6px; width:fit-content; max-width:100%; min-height:26px; align-items:center; border-radius:6px; cursor:pointer; list-style:none; } #turns .think summary::-webkit-details-marker { display:none; } #turns .think summary:hover { color:var(--tx-2); }
+  #turns .think .tk { flex:none; font-weight:600; } #turns .think .tk::after { content:' ›'; } #turns .think[open] .tk::after { content:' ⌄'; } #turns .think .tl { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #turns .think[open] .tl { display:none; }
+  #turns .think p { margin:2px 0 8px; white-space:pre-wrap; overflow-wrap:anywhere; }
   #turns .turn { position:relative; } .tdel { position:absolute; z-index:1; top:-6px; right:0; padding:4px; border:0; border-radius:6px; background:transparent; color:var(--muted); font-size:12px; cursor:pointer; opacity:0; } .tdel svg { width:14px; height:14px; display:block; } .turn:hover .tdel, .tdel:focus-visible, .tdel.armed { opacity:1; } .tdel:hover, .tdel.armed { color:var(--red); background:var(--soft); } @media (hover:none) { .tdel { opacity:1; padding:8px; } }
   .cmd { margin:0; padding:12px; }
   .cmd .composer { background:var(--bg); --pb:var(--bg); }

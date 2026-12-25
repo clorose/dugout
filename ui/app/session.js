@@ -36,12 +36,17 @@ async function openAgent(id) {
 // 열린 세션 하나의 대화. 마지막 쪽을 먼저 그리고, 위로 올리면 앞쪽을 이어 읽는다 (처음 시킨 말까지)
 // HIST = { id, key, items, start }  key = 기록 파일(대화)마다 다르다. start = 더 읽을 위치, 0이면 처음까지 다 읽었다
 let HIST = null, histBusy = false;
+// AI의 말은 더글 채팅(core.js의 msg)과 같은 모양이다: 로고, 이름과 시각, 그 아래에 생각과 답. 한 번에 이어서 한 말은 처음에만 로고와 이름을 붙인다
+const aiRow = (inner, { cont, who, ts, note = '', attrs = '' }) => `<div class="turn m ${cont ? 'cont' : ''}" ${attrs}><div class="gut">${cont ? ts ? hmShort(ts) : '' : av(HIST?.cli ?? who, who)}</div><div class="body">${cont ? '' : `<div class="head"><span class="name">${esc(who)}</span>${ts ? `<span class="time">${hm(ts)}</span>` : ''}${note ? `<span class="time">${esc(note)}</span>` : ''}</div>`}${inner}</div></div>`;
+const dayRow = (t, p) => t.ts && (!p?.ts || !sameDay(t.ts, p.ts)) ? `<div class="tday">${dayLabel(t.ts)}</div>` : '';
 const turnHtml = (t, p, who) => {
-  const day = t.ts && (!p?.ts || !sameDay(t.ts, p.ts)) ? `<div class="tday">${dayLabel(t.ts)}</div>` : '', mine = t.role === 'user';
-  const same = p && !day && p.role === t.role;
+  const day = dayRow(t, p), mine = t.role === 'user';
+  const same = p && !day && (p.role === 'user') === mine, branch = t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? t.branch : '';
   const canQ = !t.uuid && !$('#agentIn').disabled && !$('#agentView > footer').hidden;
   const acts = `<span class="macts">${canQ ? `<button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button>` : ''}<button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${t.uuid ? `<button type="button" class="tdel" aria-label="${esc(tr('act.deleteTurn'))}" title="${esc(tr('act.deleteTurn'))}">${ICON.trash}</button>` : ''}${t.usage ? `<small>${esc(usageText(t.usage))}</small>` : ''}</span>`;
-  return `${day}<div class="turn ${mine ? 'mine' : ''} ${same ? 'cont' : ''}" ${t.uuid ? `data-uuid="${esc(t.uuid)}"` : ''}>${same ? '' : `<div class="lbl">${[mine ? '' : esc(who), t.ts ? hm(t.ts) : '', t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? esc(t.branch) : ''].filter(Boolean).join(' · ')}</div>`}<div class="text">${mine ? userBubbleHtml(t.text, t.images) : md(t.text, HIST?.orca ? { orca: HIST.orca } : undefined)}</div>${acts}</div>`;
+  const attrs = t.uuid ? `data-uuid="${esc(t.uuid)}"` : '';
+  if (!mine) return day + aiRow(`<div class="text">${md(t.text, HIST?.orca ? { orca: HIST.orca } : undefined)}</div>${acts}`, { cont: same, who, ts: t.ts, note: branch, attrs });
+  return `${day}<div class="turn mine ${same ? 'cont' : ''}" ${attrs}>${same ? '' : `<div class="lbl">${[t.ts ? hm(t.ts) : '', esc(branch)].filter(Boolean).join(' · ')}</div>`}<div class="text">${userBubbleHtml(t.text, t.images)}</div>${acts}</div>`;
 };
 // 답장을 보낸 뒤 AI가 답하는 동안 맨 아래에 "답하는 중…"을 띄운다 (보낸 직후는 세션 상태가 늦게 바뀌어서 보낸 시각도 본다)
 //   Orca의 Antigravity 대화처럼 말에 시각이 없으면, 보낼 때의 마지막 말과 다른 답이 왔는지로 안다
@@ -60,9 +65,10 @@ function turnsHtml(items, who) {
   for (let i = 0; i < items.length; i++) {
     if (items[i].role === 'hook') { const k = `h${items[i].at}`; out.push(hookHtml(items[i].text, k, openPatch.has(k))); continue; }
     if (items[i].role === 'compact') { out.push(packHtml(items[i])); continue; }
-    if (items[i].role !== 'think') { out.push(turnHtml(items[i], items.slice(0, i).findLast(x => !['think', 'hook'].includes(x.role)), who)); continue; } // 생각을 건너뛰고 앞 말과 이어 붙인다
+    const prev = items.slice(0, i).findLast(x => x.role !== 'hook'); // 생각도 AI가 한 말로 친다. 생각이 먼저면 로고와 이름이 생각 위에 붙는다
+    if (items[i].role !== 'think') { out.push(turnHtml(items[i], prev?.role === 'compact' ? null : prev, who)); continue; }
     const run = [items[i]]; while (items[i + 1]?.role === 'think') run.push(items[++i]);
-    out.push(thinkHtml(run));
+    const day = dayRow(run[0], prev); out.push(day + aiRow(thinkHtml(run), { cont: !day && !!prev && !['user', 'compact'].includes(prev.role), who, ts: run[0].ts }));
   }
   return out;
 }
@@ -94,7 +100,7 @@ async function loadAgent(id, quiet) {
     const t = r.turns, old = HIST?.id === id && HIST.key === t.key && t.key ? HIST : null, first = t.items[0]?.at;
     // 그사이 한 쪽보다 많이 늘어 이어지지 않으면 새로 읽은 것부터 다시 그린다
     const joins = old && first != null && (old.items.at(-1)?.at ?? -1) >= first;
-    const next = { id, who, orca: r.source === 'orca' && r.options ? id : null, ...t, ...(joins && { items: [...old.items.filter(x => x.at < first), ...t.items], start: Math.min(old.start, t.start), err: old.err }) };
+    const next = { id, who, cli: r.agent, orca: r.source === 'orca' && r.options ? id : null, ...t, ...(joins && { items: [...old.items.filter(x => x.at < first), ...t.items], start: Math.min(old.start, t.start), err: old.err }) };
     const sign = h => h && [h.orca, h.key, h.start, h.items.length, h.items.at(-1)?.at, h.items.at(-1)?.text.length].join();
     const changed = sign(next) !== sign(HIST); HIST = next;
     if (changed) drawTurns(who);
@@ -138,7 +144,7 @@ async function openArch(id) {
   const r = await api(`/api/archive/turns?id=${encodeURIComponent(id)}`).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (currentArch !== id) return;
   if (r.error) { body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; return; }
-  HIST = { id, arch: true, who: 'Claude', key: r.key, items: r.items, start: r.start }; drawTurns('Claude'); body.scrollTop = body.scrollHeight; agentAtEnd = true; syncEnd(body, $('#agentEnd')); olderTurns();
+  HIST = { id, arch: true, who: 'Claude', cli: 'claude', key: r.key, items: r.items, start: r.start }; drawTurns('Claude'); body.scrollTop = body.scrollHeight; agentAtEnd = true; syncEnd(body, $('#agentEnd')); olderTurns();
 }
 // 지우기는 되돌릴 수 없어서 한 번 더 눌러야 한다
 async function delArch(b, kind, id, ask) {

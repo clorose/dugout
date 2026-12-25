@@ -368,6 +368,13 @@ test('Orca 채팅도 답을 마치고 백그라운드 셸만 돌리면 쉬는 �
   assert.deepEqual(orca.map(a => [a.id, a.status, a.state, a.shell]), [['chat-1', 'idle', 'done', true], ['chat-2', 'working', 'working', undefined]]);
 });
 
+// 목록의 일하는 중인 줄에 시킨 말이 비어 있고, 압축하는 동안에도 일하는 중이라고 나오던 문제
+test('일하는 중인 Orca 채팅에 그 Claude가 받은 말과 압축하는 중인지를 넘겨준다', async () => {
+  const orca = [orcaTerm({ id: 'chat-1', kind: 'chat', pane: null })], reply = { label: null, text: '버그 고쳐 줘', ts: 5 };
+  await settleOrca(orca, [{ pid: 4242, state: 'busy', status: 'working', reply, packing: 77 }], async () => ['ORCA_AGENT_SESSION_ID=chat-1']);
+  assert.deepEqual([orca[0].status, orca[0].reply, orca[0].packing], ['working', reply, 77]);
+});
+
 // Claude가 띄운 Claude는 같은 환경 변수를 물려받는다. 그것이 쉰다고 채팅을 쉬는 것으로 보면 보낸 말이 대기열을 건너뛰어 Orca로 바로 간다
 test('채팅의 Claude가 띄운 다른 Claude의 상태는 채팅의 상태로 읽지 않는다', async () => {
   const env = async () => ['ORCA_AGENT_SESSION_ID=chat-1'], table = new Map([[10, { ppid: 1 }], [11, { ppid: 10 }], [12, { ppid: 11 }], [20, { ppid: 1 }]]);
