@@ -186,7 +186,7 @@ test('모르는 AI는 초대할 수 없고, 1:1 작업 방에는 아무도 초�
   await t.test('1:1 작업 방', async () => {
     const id = await solo(), before = state(id).members;
     const res = await act(id, 'join', { who: 'codex' });
-    assert.equal(res.status, 400); assert.match(res.json.error, /1:1 작업 방에는 초대할 수 없습니다/);
+    assert.equal(res.status, 400); assert.match(res.json.error, /채팅에는 초대할 수 없습니다/);
     assert.deepEqual(state(id).members, before);
   });
 });

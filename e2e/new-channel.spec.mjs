@@ -162,7 +162,7 @@ test('만들 수 없는 채널: 폴더 없는 1:1, 홈 밖 폴더, 없는 폴더
   // [L3·Neg] ui/server.mjs POST /api/rooms 의 입력 검사 (화면을 거치지 않고 보내도 같다)
   const before = app.roomIds(), wt = branches();
   for (const [body, error] of [
-    [{ mode: 'solo', seats: [{ cli: 'claude' }], text: '폴더 없이' }, '1:1 작업은 작업 폴더를 골라야 합니다.'],
+    [{ mode: 'solo', seats: [{ cli: 'claude' }], text: '폴더 없이' }, '채팅은 작업 폴더를 골라야 합니다.'],
     [{ mode: 'solo', cwd: '/etc', seats: [{ cli: 'claude' }], text: '홈 밖' }, '홈 폴더 안의 폴더만 고를 수 있습니다'],
     [{ mode: 'solo', cwd: `${app.home}/../outside`, seats: [{ cli: 'claude' }], text: '.. 로 나가기' }, '홈 폴더 안의 폴더만 고를 수 있습니다'],
     [{ mode: 'debate', cwd: `${app.home}/work/no-such-folder`, text: '없는 폴더' }, '없는 폴더입니다'],

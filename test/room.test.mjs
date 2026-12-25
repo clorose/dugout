@@ -353,7 +353,7 @@ test('방 만들기: 잘못된 값은 원인마다 다른 오류를 내고 방�
   const rows = [
     ['모르는 방식', { mode: 'chat' }, /알 수 없는 방식: chat/],
     ['토론에 참가자 하나', { with: 'claude' }, /토론은 참가자가 둘 이상/],
-    ['1:1 작업에 참가자 둘', { mode: 'solo', with: 'claude,codex' }, /1:1 작업은 참가자가 하나/],
+    ['1:1 작업에 참가자 둘', { mode: 'solo', with: 'claude,codex' }, /채팅은 참가자가 하나/],
     ['등록되지 않은 CLI', { with: 'claude,bard' }, /알 수 없는 참가자 "bard"/],
     ['없는 작업 폴더', { cwd: join(tmp, '없는-폴더') }, /작업 폴더가 없습니다/],
     ['최대 라운드 0', { maxRounds: 0 }, /최대 라운드는 1 이상의 정수/],

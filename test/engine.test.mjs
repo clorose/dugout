@@ -394,7 +394,7 @@ test('작업 방 만들기: git 저장소면 작업마다 새 브랜치의 워�
 test('작업 방 만들기: 방을 못 만들면 만들던 워크트리와 브랜치를 치운다', () => {
   // [L3·Neg] 실패한 작업의 브랜치가 사용자의 저장소에 남으면 안 된다 (1:1 작업에 참가자 둘 → 방 만들기 실패)
   const src = repo();
-  assert.throws(() => E.openRoom({ key: key(), cwd: src, task: true, seats: [{ cli: 'claude', model: null }, { cli: 'codex', model: null }], title: '둘이서 작업' }), says(/1:1 작업은 참가자가 하나여야 합니다/));
+  assert.throws(() => E.openRoom({ key: key(), cwd: src, task: true, seats: [{ cli: 'claude', model: null }, { cli: 'codex', model: null }], title: '둘이서 작업' }), says(/채팅은 참가자가 하나여야 합니다/));
   assert.equal(git(src, 'branch', '--format=%(refname:short)'), 'main');
   assert.equal(git(src, 'worktree', 'list').split('\n').length, 1);
 });
