@@ -648,7 +648,7 @@
   .dr.unseen .l0 .tm { color:var(--red); font-weight:600; }
   .dr .wh { display:flex; align-items:center; gap:10px; min-width:0; margin-top:3px; font-size:12px; line-height:1.5; color:var(--muted); }
   .dr .wh .w { display:inline-flex; align-items:center; gap:5px; min-width:0; } .dr .wh .w > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .dr .wh .br { flex:0 1 auto; min-width:76px; }
+  .dr .wh .br { flex:0 1 auto; min-width:76px; } .dr .wh .main { color:var(--accent); font-weight:600; } .wm { flex:none; display:inline-grid; place-items:center; width:15px; height:15px; border-radius:4px; background:var(--accent); color:var(--on-accent); font:700 10px/1 var(--sans); }
   .wi { flex:none; width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .wi.app { width:17px; height:17px; margin:0 -1.5px; }
   .dr .tt { flex:1; min-width:0; font:500 14px/1.35 var(--sans); color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .dr.unseen .tt { font-weight:700; }

@@ -510,6 +510,7 @@
   "chat.inputTo": "发送消息到 {title}",
   "tag.grayTitle": "归档 · 直到移除标签",
   "tag.autoTitle": "{n} 天无回复已归档 · AI 再次回复后会重新出现",
+  "row.main": "在原始文件夹中工作的对话",
   "src.orcaTerm": "Orca 终端",
   "src.orcaChat": "Orca 对话",
   "src.chat": "对话",

@@ -510,6 +510,7 @@
   "chat.inputTo": "Message {title}",
   "tag.grayTitle": "Archive · until you remove the tag",
   "tag.autoTitle": "Archived after {n} days without replies · comes back when the AI replies again",
+  "row.main": "Working in the original folder",
   "src.orcaTerm": "Orca terminal",
   "src.orcaChat": "Orca chat",
   "src.chat": "Chat",

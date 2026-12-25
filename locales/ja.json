@@ -510,6 +510,7 @@
   "chat.inputTo": "{title} にメッセージを送信",
   "tag.grayTitle": "アーカイブ · タグを外すまで",
   "tag.autoTitle": "{n}日間返信がなくアーカイブ済み · AIが新しく返信すると戻ります",
+  "row.main": "元のフォルダで作業中の会話",
   "src.orcaTerm": "Orcaターミナル",
   "src.orcaChat": "Orcaチャット",
   "src.chat": "チャット",

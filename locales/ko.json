@@ -510,6 +510,7 @@
   "chat.inputTo": "{title}에 메시지 보내기",
   "tag.grayTitle": "보관함 · 태그를 뗄 때까지",
   "tag.autoTitle": "{n}일 동안 답이 없어 보관됨 · AI가 새로 답하면 다시 올라옵니다",
+  "row.main": "원래 폴더에서 일하는 대화",
   "src.orcaTerm": "Orca 터미널",
   "src.orcaChat": "Orca 채팅",
   "src.chat": "채팅",
