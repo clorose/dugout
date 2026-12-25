@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-coach-'))), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGGLE_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent' });
-const C = await import('../lib/coach.mjs'), R = await import('../lib/room.mjs'), D = await import('../lib/dashboard.mjs'), { postRelay, runRelays } = await import('../lib/relay.mjs');
+const C = await import('../lib/coach.mjs'), R = await import('../lib/room.mjs'), D = await import('../lib/dashboard.mjs'), { postRelay, runRelays } = await import('../lib/relay.mjs'), { numberTalks } = await import('../lib/numbers.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const farm = join(tmp, 'farm'); mkdirSync(farm);
 const chat = (id, title, cwd = farm) => { const dir = join(root, id); R.createRoom(dir, { title, cwd, mode: 'solo', with: 'claude' }); R.appendHistory(dir, [], { kind: 'user', text: '해 줘' }); R.appendHistory(dir, R.loadHistory(dir), { kind: 'ai', id: 'claude', label: 'Claude', text: `${title} 답` }); return dir; };
@@ -37,12 +37,12 @@ test('코치는 읽기만이어도 자기 프로젝트의 채팅에 시킬 수 �
   postRelay(id, { op: 'tell', to: 'model', text: 'git push 해' }); await run(); assert.equal(said.length, 1); assert.match(back[1], /시키지 않은 일/); // 시키지 않은 푸시는 코치도 못 시킨다
 });
 
-test('붙여 주는 상황: 화면의 번호 순서대로 제목과 일하는 중인지만 적고, 그 프로젝트의 채팅만 들어간다', async () => {
+test('붙여 주는 상황: 화면 순서대로 채팅의 번호와 제목과 일하는 중인지만 적고, 그 프로젝트의 채팅만 들어간다', async () => {
   chat('field', '밭'); chat('other', '남의 일', (mkdirSync(join(tmp, 'web'), { recursive: true }), join(tmp, 'web'))); for (const i of ['model', 'field', 'other']) R.touchRoom(join(root, i));
   const dir = join(root, C.openCoach('farm', farm)), at = s => s.match(/^\d+\. [^ ]+/gm);
-  C.noteShown(dir, ['field', 'model']); const a = await C.coachNow(dir); assert.deepEqual(at(a), ['1. 밭', '2. 모델']); assert.match(a, /ID: field/); assert.doesNotMatch(a, /남의 일/);
+  numberTalks(['field', 'other', 'model']); C.noteShown(dir, ['field', 'model']); const a = await C.coachNow(dir); assert.deepEqual(at(a), ['1. 밭', '3. 모델']); assert.match(a, /ID: field/); assert.doesNotMatch(a, /남의 일/);
   assert.doesNotMatch(a, /답|커밋|워크트리|서버/); // 시킨 일과 상관없는 것은 싣지 않는다
-  C.noteShown(dir, ['model', 'field']); assert.deepEqual(at(await C.coachNow(dir)), ['1. 모델', '2. 밭']);
+  C.noteShown(dir, ['model', 'field']); assert.deepEqual(at(await C.coachNow(dir)), ['3. 모델', '1. 밭']);
   assert.ok(existsSync(join(dir, 'shown.json'))); assert.match(C.nowText({ talks: [] }), /채팅이 없습니다/);
 });
 

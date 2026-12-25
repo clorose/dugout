@@ -173,7 +173,7 @@ test('Hook 앞뒤의 답이 다 보이고, 맨 아래로 버튼은 가운데에�
   await page.locator('#logEnd').click(); await expect(page.locator('#logEnd')).toBeHidden();
 });
 
-test('답 도착 알림: 켠 뒤에 새로 온 답만, 보고 있지 않을 때 한 번 알리고, 누르면 허들에서 그 대화가 열린다', async ({ page }) => {
+test('답 도착 알림: 켠 뒤에 새로 온 답만, 보고 있지 않을 때 한 번 알리고, 누르면 브리핑에서 그 대화가 열린다', async ({ page }) => {
   const ai = (text, ts) => ({ kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts, text }), user = { kind: 'user', ts: ago(9e4), text: '물음' };
   const seed = (...h) => app.seedRoom('room-note', { title: '알림 볼 대화', cwd: app.proj('beta-api'), seen: ago(8.5e4), history: [user, ...h] });
   seed(ai('먼저 와 있던 답', ago(8e4)));
@@ -317,7 +317,7 @@ test('자율 감독이 꺼져 있으면 입력 대기 대화가 있어도 AI를 
   if (wait > 0) await new Promise(r => setTimeout(r, wait)); // 서버 안의 15초 타이머라 시계를 돌릴 수 없다. 다른 테스트가 도는 동안 대부분 지나간다
   await gotoApp(page, mgr);
   await expect(page.locator('#mgrSeg [data-mode="off"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#hqRows')).toContainText('배포 스크립트 점검'); // 감독이 고를 만한 입력 대기 대화가 있다
+  await expect(page.locator('#dashList')).toContainText('배포 스크립트 점검'); // 감독이 고를 만한 입력 대기 대화가 있다
   expect(mgr.aiCalls()).toEqual([]);
   expect(mgr.rootJson('manager.json')).toBe(null); // 설정 파일도 만들지 않았다
   expect(mgr.history('room-wait').length).toBe(2);
@@ -327,7 +327,7 @@ test('자율 감독이 꺼져 있으면 입력 대기 대화가 있어도 AI를 
   await page.locator('#mgrShow').click(); await page.locator('#mgrTickBtn').click();
   await expect.poll(() => mgr.aiCalls().length).toBe(1);
   expect(mgr.aiCalls()[0].prompt).toContain('스테이징에 배포할까요?');
-  await expect(page.locator('#hqAside')).toContainText('배포는 구단주가 정해야 해.', { timeout: 10_000 });
+  await expect(page.locator('#hqLogs')).toContainText('배포는 구단주가 정해야 해.', { timeout: 10_000 });
   expect(mgr.history('room-wait').length).toBe(2); // 보류했으므로 대화는 그대로다
   expect(mgr.aiCalls().length).toBe(1);
 });

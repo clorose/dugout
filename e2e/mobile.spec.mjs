@@ -30,14 +30,14 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { const { left } = await app.stop(); expect(left).toEqual([]); });
 
-test('폰: 허들·메뉴·목록·대화·새 채널·휴지통이 긴 제목과 긴 줄이 있어도 가로로 넘치지 않는다', async ({ page }) => {
+test('폰: 브리핑·메뉴·목록·대화·새 채널·휴지통이 긴 제목과 긴 줄이 있어도 가로로 넘치지 않는다', async ({ page }) => {
   // [Inv][L2·BV] 줄바꿈 없는 긴 제목·주소·코드 줄
   expect(page.viewportSize().width).toBe(390);
   const at = async name => expect(await overflowX(page), `${name} 화면 가로 넘침(px)`).toBe(0);
   await gotoApp(page, app);
-  await expect(page.locator('#hqView')).toBeVisible();
-  await at('허들');
-  await page.locator('#hqBack').tap();
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'list'); await at('브리핑');
+  await page.locator('#mgrRow button').tap(); await expect(page.locator('#cmdIn')).toBeInViewport(); await at('감독'); await page.locator('#hqBack').tap();
+  await page.locator('#listBack').tap();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'nav');
   await at('메뉴');
   await page.locator('#projects [data-p="alpha-web"]').tap({ position: { x: 22, y: 16 } });
@@ -70,7 +70,7 @@ test('폰: 허들·메뉴·목록·대화·새 채널·휴지통이 긴 제목�
 test('폰: 대화를 열면 마지막 답의 끝과 답장 칸이 한 화면에 있고, 위로 올리면 답 전문을 읽을 수 있다', async ({ page }) => {
   // [Inv] 답장하는 곳에 마지막 답 전문이 같이 보인다 (폰에서는 한 화면에 다 못 담으므로: 끝이 보이고, 줄임 없이 이어 읽힌다)
   await gotoApp(page, app);
-  await page.locator('#hqBack').tap();
+  await page.locator('#listBack').tap();
   await page.locator('#projects [data-p="alpha-web"]').tap({ position: { x: 22, y: 16 } });
   await page.locator('#dashList .dr[data-id="room-m1"]').tap();
   const answer = page.locator('#log .m:not(.me) .text').last();
@@ -91,7 +91,7 @@ test('폰: 대화를 열면 마지막 답의 끝과 답장 칸이 한 화면에 
 test('폰: 토론 대화와 참가자 패널을 열고 닫아도 넘치지 않는다', async ({ page }) => {
   // [L1] 폰에서 참가자 보기
   await gotoApp(page, app);
-  await page.locator('#hqBack').tap();
+  await page.locator('#listBack').tap();
   await page.locator('#projects [data-p="beta-api"]').tap({ position: { x: 22, y: 16 } });
   await page.locator('#dashList .dr[data-id="room-m2"]').tap();
   await expect(page.locator('#log')).toContainText('감사 대응을 생각하면 90일이 낫습니다.');
@@ -102,7 +102,7 @@ test('폰: 토론 대화와 참가자 패널을 열고 닫아도 넘치지 않�
 });
 
 test('폰: 새로 누른 대화가 늦게 와도 앞에서 보던 대화가 남아 있지 않는다', async ({ page }) => {
-  await gotoApp(page, app); await page.locator('#hqBack').tap();
+  await gotoApp(page, app); await page.locator('#listBack').tap();
   await page.locator('#projects [data-p="beta-api"]').tap({ position: { x: 22, y: 16 } }); await page.locator('#dashList .dr[data-id="room-m2"]').tap();
   const log = page.locator('#log'); await expect(log).toContainText('감사 대응을 생각하면 90일이 낫습니다.'); await page.locator('#back').tap(); await page.locator('#listBack').tap();
   let go; const held = new Promise(r => { go = r; }); await page.route('**/api/rooms/room-m1/events*', async r => { await held; await r.continue(); });
@@ -114,7 +114,7 @@ test('폰: 새로 누른 대화가 늦게 와도 앞에서 보던 대화가 남�
 
 // 시험은 늘 빠른 연결로 돌아서 느릴 때만 보이는 문제를 놓친다. 응답을 붙들어 두고 서로 오간다
 test('폰: 오는 중인 대화를 나와 다른 대화를 열면, 늦게 온 앞 대화가 그려지지 않는다', async ({ page }) => {
-  await gotoApp(page, app); await page.locator('#hqBack').tap(); const log = page.locator('#log'), row = id => page.locator(`#dashList .dr[data-id="${id}"]`), proj = async n => page.locator(`#projects [data-p="${n}"]`).tap({ position: { x: 22, y: 16 } });
+  await gotoApp(page, app); await page.locator('#listBack').tap(); const log = page.locator('#log'), row = id => page.locator(`#dashList .dr[data-id="${id}"]`), proj = async n => page.locator(`#projects [data-p="${n}"]`).tap({ position: { x: 22, y: 16 } });
   let go; const held = new Promise(r => { go = r; }); await page.route('**/api/rooms/room-m2/events*', async r => { await held; await r.continue().catch(() => {}); });
   await proj('beta-api'); await row('room-m2').tap(); await expect(log.locator('.dload')).toBeVisible(); await page.locator('#back').tap(); await page.locator('#listBack').tap();
   await proj('alpha-web'); await row('room-m1').tap(); await expect(log).toContainText('끝 줄: 이대로 배포를 시작할까요?'); go(); await page.waitForTimeout(400);

@@ -29,9 +29,14 @@
 
 <section id="list">
   <header>
-    <div class="lh"><button type="button" class="icon-btn" id="listBack" aria-label="메뉴로" data-i18n-aria="nav.backToMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="listTitle" data-i18n="nav.active">진행 중</h2><span class="n" id="listCount">0</span><span class="sub" id="listSub"></span><button type="button" class="btn ghost sm" id="projNew" data-i18n="list.newChat" hidden>+ 새 채팅</button><button type="button" class="btn sm" id="hqHeld" hidden></button></div>
+    <div class="lh"><button type="button" class="icon-btn" id="listBack" aria-label="메뉴로" data-i18n-aria="nav.backToMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="listTitle" data-i18n="nav.active">진행 중</h2><span class="n" id="listCount">0</span><span class="sub" id="listSub"></span><button type="button" class="btn ghost sm" id="projNew" data-i18n="list.newChat" hidden>+ 새 채팅</button></div>
     <label class="dsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dashQ" type="search" placeholder="채널 제목, 프로젝트 찾기" data-i18n-placeholder="list.searchPlaceholder" autocomplete="off" spellcheck="false" aria-label="채널과 프로젝트 찾기" data-i18n-aria="list.searchAria"><kbd>/</kbd></label>
     <div class="hq-seg" id="actSeg" role="group" aria-label="진행 중인 대화 골라 보기" data-i18n-aria="list.actAria" hidden></div>
+    <label class="dsearch hq-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="hqQ" type="search" placeholder="번호, 프로젝트, 채팅 찾기" data-i18n-placeholder="hq.searchPlaceholder" autocomplete="off" spellcheck="false" aria-label="번호, 프로젝트, 채팅 찾기" data-i18n-aria="hq.searchPlaceholder"><kbd>/</kbd></label>
+    <div id="mgrRow" class="hq-only"></div>
+    <div class="ptabs hq-only" id="hqFilter" role="tablist" aria-label="채팅 골라 보기" data-i18n-aria="hq.filterAria">
+      <button type="button" role="tab" data-hf="all" aria-selected="true"><b data-i18n="common.all">전체</b><span></span></button><button type="button" role="tab" data-hf="live" aria-selected="false"><b data-i18n="wait.live">활동 중</b><span></span></button><button type="button" role="tab" data-hf="waiting" aria-selected="false"><b data-i18n="wait.rest">대기 중</b><span></span></button>
+    </div>
   </header>
   <div id="dashBody"><div id="dashList"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div></div>
 </section>
@@ -41,36 +46,16 @@
   <section id="emptyView">
     <div><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 13h5l1.5 3h3l1.5-3h5"/><path d="M5.5 6h13L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg></div>
     <b data-i18n="list.emptyTitle">목록에서 하나를 고르세요</b><span data-i18n="list.emptyDesc">채널을 고르면 대화 전체가, 열린 세션을 고르면 대화 전체와 답장 칸이 여기에 열립니다.</span>
-    <div class="keys"><span><kbd data-mod="K">⌘K</kbd> <span data-i18n="keys.huddle">허들</span></span><span><kbd>/</kbd> <span data-i18n="keys.search">찾기</span></span><span><kbd>J</kbd><kbd>K</kbd> <span data-i18n="keys.move">위아래</span></span><span><kbd data-mod=",">⌘,</kbd> <span data-i18n="set.title">설정</span></span><span><kbd>Esc</kbd> <span data-i18n="keys.close">닫기 · 일하는 중이면 중단</span></span></div></div>
+    <div class="keys"><span><kbd data-mod="K">⌘K</kbd> <span data-i18n="hq.title">브리핑</span></span><span><kbd>/</kbd> <span data-i18n="keys.search">찾기</span></span><span><kbd>J</kbd><kbd>K</kbd> <span data-i18n="keys.move">위아래</span></span><span><kbd data-mod=",">⌘,</kbd> <span data-i18n="set.title">설정</span></span><span><kbd>Esc</kbd> <span data-i18n="keys.close">닫기 · 일하는 중이면 중단</span></span></div></div>
   </section>
 
-  <section id="hqView" hidden>
+  <section id="hqView" hidden aria-labelledby="hqH">
     <header>
-      <button class="icon-btn" id="hqBack" aria-label="메뉴로" data-i18n-aria="nav.backToMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <h2 data-i18n="hq.title">허들</h2><span id="hqSum"></span>
-      <button type="button" class="btn ghost sm" id="mgrShow" aria-controls="hqAside" aria-expanded="false" data-i18n="mgr.showOff" hidden>감독 꺼짐</button><button type="button" class="btn ghost sm" id="hqBrief" title="AI가 읽고 한 줄로 요약할 대화를 고릅니다." data-i18n-title="hq.briefTitle" data-i18n="hq.brief">브리핑</button>
-    </header>
-    <div id="hqBody">
-      <div id="hqMain">
-        <div class="hq-tools" id="hqTools">
-          <div class="hq-seg" id="hqFilter" role="group" aria-label="프로젝트 필터" data-i18n-aria="hq.filterAria">
-            <button type="button" data-hf="all" class="on" aria-pressed="true"><span data-i18n="common.all">전체</span><i></i></button>
-            <button type="button" data-hf="live" aria-pressed="false"><span data-i18n="wait.live">활동 중</span><i></i></button>
-            <button type="button" data-hf="waiting" aria-pressed="false"><span data-i18n="wait.rest">대기 중</span><i></i></button>
-          </div>
-          <input id="hqQ" type="search" placeholder="번호, 프로젝트, 대화 검색" data-i18n-placeholder="hq.searchPlaceholder" autocomplete="off" spellcheck="false">
-        </div>
-        <div id="hqRows"><div class="dskel"></div><div class="dskel"></div><div class="dskel"></div></div>
-      </div>
-      <aside id="hqAside" aria-label="감독 패널" data-i18n-aria="mgr.panelAria">
-        <div class="mgr-head">
-          <div class="mgr-head-top">
-            <b data-i18n="mgr.title">감독</b>
-            <span class="mgr-mdl" id="mgrMdl"></span>
-            <span class="sp"></span>
-            <button type="button" class="btn ghost sm" id="mgrTickBtn" title="지금 바로 1회 점검" data-i18n-title="mgr.tickTitle" data-i18n="mgr.tick">점검</button>
-            <button type="button" class="btn ghost sm" id="hqMgr" data-i18n="mgr.settings">설정</button>
-          </div>
+      <button class="icon-btn" id="hqBack" aria-label="목록으로" data-i18n-aria="nav.backToList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <h2 id="hqH" data-i18n="mgr.title">감독</h2><span id="hqSum"></span>
+      <button type="button" class="btn ghost sm" id="hqBrief" title="AI가 읽고 한 줄로 요약할 대화를 고릅니다." data-i18n-title="hq.briefTitle" data-i18n="hq.brief">요약</button>
+      <div class="mgrwrap"><button type="button" class="btn ghost sm" id="mgrShow" aria-controls="mgrMenu" aria-expanded="false"></button>
+        <div id="mgrMenu" hidden>
           <div class="mgr-seg" id="mgrSeg" role="group" aria-label="감독 모드" data-i18n-aria="mgr.modeAria">
             <button type="button" data-mode="off" aria-pressed="true" data-i18n="mgr.mode.off">꺼짐</button>
             <button type="button" data-mode="approve" aria-pressed="false" data-i18n="mgr.mode.approve">승인</button>
@@ -78,35 +63,27 @@
             <button type="button" data-mode="full" aria-pressed="false" data-i18n="mgr.mode.full">자동</button>
           </div>
           <div class="mgr-desc" id="mgrDesc"></div>
+          <div class="mgr-foot"><span class="mgr-mdl" id="mgrMdl"></span><button type="button" class="btn ghost sm" id="mgrTickBtn" title="지금 바로 1회 점검" data-i18n-title="mgr.tickTitle" data-i18n="mgr.tick">점검</button><button type="button" class="btn ghost sm" id="hqMgr" data-i18n="mgr.settings">설정</button></div>
         </div>
-        <div class="mgr-scroll">
-          <div>
-            <div class="mgr-sec-h"><span data-i18n="mgr.heldTitle">승인 대기</span><span class="cnt" id="mgrHeldCnt">0</span></div>
-            <div id="mgrHeld"></div>
-          </div>
-          <details id="mgrDone">
-            <summary id="mgrDoneSum">감독 처리 기록 (0)</summary>
-            <div id="mgrDoneList"></div>
-          </details>
-        </div>
-      </aside>
-    </div>
+      </div>
+    </header>
+    <div id="hqFeed"><div id="hqLogs"></div><div id="cmdPlan" aria-live="polite"></div></div>
     <form id="cmdForm" class="cmd">
-      <b class="cmd-h" data-i18n="hq.cmdTitle">여러 곳에 지시</b>
-      <div id="cmdPlan" aria-live="polite"></div>
+      <div id="hqWaits" hidden></div>
       <div id="cmdTo" aria-live="polite" hidden></div>
-      <div class="composer"><textarea id="cmdIn" rows="2" placeholder="예: 1/ 커밋해 3/ 테스트 돌려 · 번호는 위 목록 번호, 번호 없는 지시는 맨 위에" data-i18n-placeholder="hq.cmdPlaceholder" aria-label="번호로 여러 프로젝트에 한 번에 지시" data-i18n-aria="hq.cmdAria" aria-describedby="cmdHelp"></textarea>
+      <p id="cmdErr" class="err-text" role="alert"></p>
+      <div class="composer"><div id="cmdRcv"></div><textarea id="cmdIn" rows="2" placeholder="시킬 일 쓰기" data-i18n-placeholder="hq.cmdPlaceholder" aria-label="시킬 일이나 답" data-i18n-aria="hq.cmdAria" aria-describedby="cmdHelp"></textarea>
       <div id="cmdHelp" hidden>
         <b data-i18n="hq.cmdHelp">사용법</b>
         <dl>
-          <dt><code data-i18n="hq.help1Code">1/ 커밋해</code></dt><dd data-i18n-html="hq.help1">위 목록 1번 프로젝트의 맨 위 대화(1-1)로 보냅니다. <code>1-2/ 커밋해</code>는 그 프로젝트의 두 번째 대화로 갑니다. <code>1/ 커밋해 3/ 테스트 돌려</code>처럼 여러 개를 한 번에 써도 되고, <code>1, 3/ 보고해</code>는 두 곳에 같은 말을 보냅니다.</dd>
-          <dt data-i18n="hq.help2Title">줄 바꿈</dt><dd data-i18n="hq.help2">번호 뒤의 말은 줄이 바뀌어도 다음 번호가 나올 때까지 전부 그 번호로 갑니다.</dd>
-          <dt data-i18n="hq.help3Title">번호 없는 지시</dt><dd data-i18n-html="hq.help3"><b>맨 위에</b> 씁니다. AI가 목록의 대화를 읽고 받을 곳을 고르면, 보내기 전에 맞는지 확인할 수 있습니다. 번호 밑에 쓰면 앞 번호에 붙습니다.</dd>
-          <dt data-i18n="hq.help4Title">이름으로 부르기</dt><dd data-i18n-html="hq.help4"><code>1/ wizord는 커밋해</code>처럼 번호 뒤에 프로젝트 이름을 쓰면 번호 대신 그 프로젝트로 갑니다.</dd>
-          <dt data-i18n="hq.help5Title">확인</dt><dd data-i18n="hq.help5">[나누기]를 누르면 어디로 갈지 먼저 보여 줍니다. 받을 곳을 바꾸거나 빼고 보낼 수 있습니다.</dd>
+          <dt data-i18n="hq.help1Title">채팅</dt><dd data-i18n-html="hq.help1"><code>36/ 커밋해</code> 또는 <code>36번 커밋해</code>. 여러 채팅이면 <code>4, 5/ 커밋해</code>.</dd>
+          <dt data-i18n="hq.help2Title">새 채팅</dt><dd data-i18n-html="hq.help2"><code>B/ 첫 화면 만들어</code>. B 프로젝트에 새 채팅을 엽니다.</dd>
+          <dt data-i18n="hq.help3Title">끝나면</dt><dd data-i18n-html="hq.help3"><code>7번 끝나면 8번에 이어서 해</code>. 7번이 끝날 때 8번에 시킵니다.</dd>
+          <dt data-i18n="hq.help4Title">번호 없이</dt><dd data-i18n="hq.help4">AI가 채팅을 읽고 받을 곳을 고릅니다. 번호와 같이 쓸 때는 맨 위에 씁니다.</dd>
+          <dt data-i18n="hq.help5Title">확인</dt><dd data-i18n="hq.help5">누구에게 무엇이 가는지 먼저 보여 줍니다. 바꾸거나 뺀 뒤 보낼 수 있습니다.</dd>
         </dl>
       </div>
-      <div class="bar"><button type="button" class="bigbtn addpic" data-addpic aria-label="사진 넣기" title="사진 넣기" data-i18n-title="chat.addPic" data-i18n-aria="chat.addPic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="qhelp" id="cmdHelpBtn" aria-controls="cmdHelp" aria-expanded="false" aria-label="사용법" title="사용법" data-i18n-title="hq.cmdHelp" data-i18n-aria="hq.cmdHelp">?</button><span class="hint" id="cmdHint"></span><div class="howpick"><button type="button" id="cmdHow" aria-haspopup="menu" aria-expanded="false" aria-controls="cmdHowMenu"></button><div id="cmdHowMenu" role="menu" aria-label="보내는 방법" data-i18n-aria="hq.howAria" popover="manual"></div></div><button type="submit" class="btn sm" id="cmdGo" data-i18n="hq.cmdSplit" disabled>나누기</button></div></div>
+      <div class="bar"><button type="button" class="bigbtn addpic" data-addpic aria-label="사진 넣기" title="사진 넣기" data-i18n-title="chat.addPic" data-i18n-aria="chat.addPic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="qhelp" id="cmdHelpBtn" aria-controls="cmdHelp" aria-expanded="false" aria-label="사용법" title="사용법" data-i18n-title="hq.cmdHelp" data-i18n-aria="hq.cmdHelp">?</button><span class="hint" id="cmdHint"></span><div class="howpick"><button type="button" id="cmdHow" aria-haspopup="menu" aria-expanded="false" aria-controls="cmdHowMenu"></button><div id="cmdHowMenu" role="menu" aria-label="보내는 방법" data-i18n-aria="hq.howAria" popover="manual"></div></div><button type="submit" class="btn sm" id="cmdGo" data-i18n="hq.cmdSend" disabled>보내기</button></div></div>
     </form>
   </section>
 

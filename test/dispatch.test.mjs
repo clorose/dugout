@@ -19,6 +19,8 @@ mkdirSync(join(process.env.DUGOUT_ROOT, '.index'), { recursive: true });
 const { ROOT, createRoom, appendHistory, loadState, saveState, loadHistory } = await import('../lib/room.mjs');
 const { makeWorktree } = await import('../lib/worktree.mjs');
 const { plan, dispatch } = await import('../lib/dispatch.mjs');
+const { numberTalks, numbers } = await import('../lib/numbers.mjs');
+const { waitsFromHq, removeWatch } = await import('../lib/watch.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { stdio: 'pipe' });
@@ -141,25 +143,24 @@ test('AI가 후보에 없는 폴더를 골라도 그 폴더로는 보내지 않�
 test('번호 뒤에 쓴 프로젝트 이름은 긴 이름부터 맞추고, 이름으로 시작만 하는 낱말은 이름이 아니다', async () => {
   // [Prio] README "번호 뒤에 프로젝트 이름을 또 쓰면(`1/ my-app은 커밋해`) 이름을 따른다"
   const rows = [{ n: 1, name: 'app' }, { n: 2, name: 'app-server' }];
-  const r = await plan('1/ app-server는 테스트 돌려\n2/ app은 문서 고쳐\n2/ apple 로고로 바꿔\n1/ app-server 로그 봐줘', { ai: never, sessions: [], rows });
+  const r = await plan('A/ app-server는 테스트 돌려\nB/ app은 문서 고쳐\nB/ apple 로고로 바꿔\nA/ app-server 로그 봐줘', { ai: never, sessions: [], rows });
   assert.deepEqual(r.items.map(i => [i.name, i.text]), [['app-server', '테스트 돌려'], ['app', '문서 고쳐'], ['app-server', 'apple 로고로 바꿔'], ['app-server', '로그 봐줘']]);
 });
 
-test('허들에 보이던 프로젝트의 폴더를 못 찾으면 보내지 않고 고르라고 한다', async () => {
+test('화면에 보이던 프로젝트의 폴더를 못 찾으면 보내지 않고 고르라고 한다', async () => {
   // [L2·EP·invalid]
-  const r = await plan('1/ 테스트 돌려', { ai: never, sessions: [], rows: [{ n: 1, name: 'ghost-proj' }] });
+  const r = await plan('A/ 테스트 돌려', { ai: never, sessions: [], rows: [{ n: 1, name: 'ghost-proj' }] });
   assert.deepEqual([r.items[0].path, r.items[0].target], [null, null]);
   assert.match(r.items[0].error, /ghost-proj 폴더를 찾지 못했습니다/);
 });
 
-test('머지 대기 작업과 열린 세션이 같이 있으면 "커밋해"는 세션에 시키고 "머지해"는 duggle이 직접 머지한다', async () => {
+test('채팅 번호면 "커밋해"도 "머지해"도 그 채팅에 시키고, 프로젝트 글자면 그 프로젝트의 머지 대기 작업을 duggle이 직접 머지한다', async () => {
   // [Prio] README `"머지해"는 머지할 작업이 있으면 duggle이 직접 한다`, 구현 주석 `열린 세션에 "커밋해"는 그 AI에게 하는 말이다`
   mergeRoom('mrg1', MRG, '결제 고치기');
-  const sessions = [sess('s-mrg', 'mergeproj')], rows = [{ n: 1, name: 'mergeproj', target: { id: 's-mrg' } }];
-  const r = await plan('1/ 커밋해\n1/ 머지해\n1/ 테스트 돌려', { ai: never, sessions, rows });
-  assert.deepEqual(r.items.map(i => [i.text, i.merge, i.target?.id, i.error]), [['커밋해', false, 's-mrg', null], ['머지해', true, 'mrg1', null], ['테스트 돌려', false, 's-mrg', null]]);
-  // 세션이 없으면 "커밋해"도 머지 대기 작업을 합치라는 말이다
-  const alone = await plan('1/ 커밋해', { ai: never, sessions: [], rows: [{ n: 1, name: 'mergeproj' }] });
+  const sessions = [sess('s-mrg', 'mergeproj')], rows = [{ n: 1, name: 'mergeproj' }]; number('s-mrg');
+  const r = await plan('1/ 커밋해\n1/ 머지해\nA/ 머지해', { ai: never, sessions, rows });
+  assert.deepEqual(r.items.map(i => [i.text, i.merge, i.target?.id, i.error]), [['커밋해', false, 's-mrg', null], ['머지해', false, 's-mrg', null], ['머지해', true, 'mrg1', null]]);
+  const alone = await plan('A/ 커밋해', { ai: never, sessions: [], rows });
   assert.deepEqual([alone.items[0].merge, alone.items[0].target?.id], [true, 'mrg1']);
 });
 
@@ -199,11 +200,11 @@ test('AI에게 넘기는 대화의 마지막 말은 240자까지다', async t =>
   });
 });
 
-test('프로젝트나 지시가 빈 항목은 보내지 않고, 그 뒤의 항목은 그대로 보낸다', async () => {
+test('받을 곳이나 지시가 빈 항목은 보내지 않고, 그 뒤의 항목은 그대로 보낸다', async () => {
   // [L2·EP·invalid][Inv] 한 항목이 실패해도 나머지는 간다. 결과는 항목 순서다
   const sent = [];
   const { results } = await dispatch([
-    { path: null, text: '테스트 돌려', target: { kind: 'session', id: 'x1', title: 'x1' } },
+    { path: null, text: '테스트 돌려', target: { kind: 'new' } },
     { path: APP, text: '   ', target: { kind: 'session', id: 'x2', title: 'x2' } },
     { path: APP, text: ' 테스트 돌려 ', target: { kind: 'session', id: 'x3', title: '로그인' } },
   ], { send: never, sendSession: async (id, text) => { sent.push([id, text]); return { queued: false }; }, commander: never });
@@ -275,32 +276,41 @@ test('충돌이 나서 머지하지 못하면 실패로 알리고 작업을 닫�
   assert.ok(!loadHistory(dir).some(e => e.event === 'merge'));
 });
 
-// ---------- 허들의 대화 번호 ----------
-const seat = (n, name, ...ids) => ({ n, name, target: ids[0] && { id: ids[0] }, talks: ids.map((id, i) => ({ id, k: i + 1, title: id, line: '' })) });
-test('1/은 화면 맨 위 대화가, 1-2/는 두 번째 대화가 받는다. 없는 대화 번호는 다른 대화로 보내지 않고 고르라고 한다', async () => {
-  const sessions = [sess('위', 'app', { since: 1, reply: { text: '', ts: 1 } }), sess('최근', 'app')], rows = [seat(1, 'app', '위', '최근')];
-  const r = await plan('1/ 가\n1-2/ 나\n1-1/ 다\n1-3/ 라\n9-1/ 마', { ai: never, sessions, rows });
-  assert.deepEqual(r.items.map(i => [i.text, i.target?.id ?? null, i.path != null]), [['가', '위', true], ['나', '최근', true], ['다', '위', true], ['라', null, false], ['마', null, false]]);
-  assert.equal(r.items[3].error, '1-3번 대화가 없습니다. 골라 주세요.'); assert.equal(r.items[4].error, '9번 프로젝트가 없습니다. 골라 주세요.');
-  const gone = await plan('1-2/ 나', { ai: never, sessions: sessions.slice(0, 1), rows }); assert.deepEqual([gone.items[0].target, gone.items[0].path], [null, null]); // 그사이 닫힌 대화
+// ---------- 채팅 번호 (lib/numbers.mjs) ----------
+const seat = (n, name, ...ids) => ({ n, name, talks: ids.map(id => ({ id, no: numbers().get(id), title: id, line: '' })) });
+const number = (...ids) => { rmSync(join(ROOT, 'numbers.json'), { force: true }); numberTalks(ids); };
+test('숫자는 그 번호의 채팅이, 글자는 그 프로젝트의 새 채팅이 받는다. 없는 번호는 다른 곳으로 보내지 않고 없다고 한다', async () => {
+  number('위', '최근', '보기만', '혼자');
+  const sessions = [sess('위', 'app', { since: 1, reply: { text: '', ts: 1 } }), sess('최근', 'app'), sess('보기만', 'app', { canReply: false }), sess('혼자', null)], rows = [seat(1, 'app', '위', '최근')];
+  const r = (await plan('1/ 가\n2/ 나\nA/ 다\n4/ 라\n3/ 마\n9/ 바\nC/ 사', { ai: never, sessions, rows })).items;
+  assert.deepEqual(r.map(i => [i.no, i.target?.id ?? i.target?.kind ?? null, i.path != null, i.error]), [['1', '위', true, null], ['2', '최근', true, null], ['A', 'new', true, null], ['4', '혼자', false, null], ['3', null, false, '3번 채팅에는 말을 걸 수 없습니다.'], ['9', null, false, '9번 채팅이 없습니다.'], ['C', null, false, 'C 프로젝트가 없습니다.']]);
+  const gone = await plan('2/ 나', { ai: never, sessions: sessions.slice(0, 1), rows }); assert.deepEqual([gone.items[0].target, gone.items[0].error], [null, '2번 채팅이 없습니다.']); // 그사이 닫힌 대화
+  const sent = []; const { results } = await dispatch([r[3]], { send: never, sendSession: async (id, t) => { sent.push([id, t]); } }); assert.deepEqual([sent, results[0].ok], [[['혼자', '라']], true]); // 프로젝트가 없는 채팅에도 간다
 });
-test('"1/ 커밋해"는 맨 위 대화가 머지할 것 없는 1:1 채널이어도 그 AI에게 간다. 그 대화가 머지 대기면 duggle이 합친다', async () => {
+test('"1/ 커밋해"와 "1번 커밋해"는 그 채팅의 AI에게 간다. 그 채팅에 합칠 것이 있으면 duggle이 합친다', async () => {
   const d = join(ROOT, 'commit-room'); createRoom(d, { cwd: SRV, title: '커밋할 방', mode: 'solo', with: 'claude' }); appendHistory(d, [], { kind: 'ai', id: 'claude', label: 'Claude', text: '커밋할까요?' });
-  const a = (await plan('1/ 커밋해', { ai: never, sessions: [], rows: [seat(1, 'app-server', 'commit-room')] })).items[0]; assert.deepEqual([a.merge, a.target?.id, a.error], [false, 'commit-room', null]);
-  mergeRoom('merge-top', SRV, '합칠 것'); const rows = [seat(1, 'app-server', 'commit-room', 'merge-top')];
-  const r = (await plan('1/ 커밋해\n1-2/ 커밋해\n1/ 머지해\n1-1/ 머지해', { ai: never, sessions: [], rows })).items;
-  assert.deepEqual(r.map(i => [i.merge, i.target?.id ?? null, i.error]), [[false, 'commit-room', null], [true, 'merge-top', null], [true, 'merge-top', null], [true, null, '머지할 작업이 없습니다.']]);
+  mergeRoom('merge-top', SRV, '합칠 것'); number('commit-room', 'merge-top'); const rows = [seat(1, 'app-server', 'commit-room', 'merge-top')];
+  const r = (await plan('1/ 커밋해\n2/ 커밋해\n1/ 머지해\nA/ 머지해', { ai: never, sessions: [], rows })).items;
+  assert.deepEqual(r.map(i => [i.merge, i.target?.id ?? null, i.error]), [[false, 'commit-room', null], [true, 'merge-top', null], [false, 'commit-room', null], [true, 'merge-top', null]]);
+  assert.deepEqual((await plan('1번 커밋해, 2번은 머지해', { ai: never, sessions: [], rows })).items.map(i => [i.merge, i.target?.id]), [[false, 'commit-room'], [true, 'merge-top']]);
 });
-test('말로 쓴 번호: AI가 읽은 번호대로 화면의 대화로 간다. 글에 없는 번호를 지어내면 따르지 않는다', async () => {
-  const sessions = [sess('위', 'app'), sess('아래', 'app')], rows = [seat(1, 'app', '위', '아래'), seat(2, 'my-blog')]; let asked = '';
+test('풀어 쓴 번호: AI가 읽은 번호대로 간다. 글에 없는 번호를 지어내면 따르지 않는다', async () => {
+  number('위', '아래'); const sessions = [sess('위', 'app'), sess('아래', 'app')], rows = [seat(1, 'app', '위', '아래'), seat(2, 'my-blog')]; let asked = '';
   const go = (text, list) => plan(text, { ai: async p => { asked = p; return JSON.stringify(list); }, sessions, rows }).then(r => r.items);
-  const r = await go('1번에 커밋하라 하고 1-2번은 테스트 돌려', [{ said: null, path: null, text: '커밋해', merge: true, num: '1' }, { said: null, path: null, text: '테스트 돌려', num: '1-2' }]);
-  assert.match(asked, /- 1: app \(/); assert.match(asked, /- 1-2: 아래/); assert.match(asked, /- 2: my-blog/);
-  assert.deepEqual(r.map(i => [i.text, i.target?.id, i.merge, i.guess]), [['커밋해', '위', false, undefined], ['테스트 돌려', '아래', false, undefined]]);
+  const r = await go('1번에 커밋하라 하고 2번은 테스트 돌려', [{ said: null, path: null, text: '커밋해', merge: true, num: '1' }, { said: null, path: null, text: '테스트 돌려', num: '2', after: '1' }]);
+  assert.match(asked, /- A: app \(/); assert.match(asked, /- 2: 아래/); assert.match(asked, /- B: my-blog/); assert.match(asked, /1번에 커밋하라 하고/);
+  assert.deepEqual(r.map(i => [i.text, i.target?.id, i.merge, i.guess, i.after?.id]), [['커밋해', '위', false, undefined, undefined], ['테스트 돌려', '아래', false, undefined, '위']]);
   const [x] = await go('커밋 확인해', [{ said: null, path: null, text: '커밋 확인해', num: '1' }]); assert.equal(x.path, null);
-  const [y] = await go('11번 봐줘', [{ said: null, path: null, text: '봐줘', num: '1' }]); assert.equal(y.path, null);
+  const [y] = await go('11번이 뭐였지, 봐줘', [{ said: null, path: null, text: '봐줘', num: '1' }]); assert.notEqual(y.target?.id, '위');
+});
+test('"1번 끝나면 2번에 …"는 지금 보내지 않고 지켜보기로 걸어 둔다. 브리핑에서 맡긴 것으로 남는다', async () => {
+  number('위', '아래'); const sessions = [sess('위', 'app'), sess('아래', 'app')], rows = [seat(1, 'app', '위', '아래')];
+  const [i] = (await plan('1번 끝나면 2번에 머지해', { ai: never, sessions, rows })).items; assert.deepEqual([i.after, i.target.id, i.merge], [{ id: '위', title: '위', no: 1 }, '아래', false]);
+  const { results } = await dispatch([i], { send: never, sendSession: never }); assert.equal(results[0].ok, true);
+  const [w] = waitsFromHq(); assert.deepEqual([w.watcher, w.subject, w.task], ['아래', '위', '머지해']); removeWatch('아래', w.id); assert.deepEqual(waitsFromHq(), []);
+  assert.equal((await plan('7번 끝나면 2번에 해', { ai: never, sessions, rows })).items[0].error, '7번 채팅이 없습니다.');
 });
 test('쓰는 동안 받을 곳만 볼 때는 AI를 부르지 않는다', async () => {
-  const o = { ai: never, sessions: [sess('위', 'app')], rows: [seat(1, 'app', '위')], preview: true };
+  number('위'); const o = { ai: never, sessions: [sess('위', 'app')], rows: [seat(1, 'app', '위')], preview: true };
   assert.deepEqual((await plan('1/', o)).items.map(i => i.target?.id), ['위']); assert.deepEqual((await plan('이것도 봐\n1/ 가', o)).items.map(i => i.text), ['가']); assert.deepEqual((await plan('번호 없는 말', o)).items, []);
 });

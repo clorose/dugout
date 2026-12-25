@@ -227,7 +227,6 @@ function renderDash() {
   renderNav();
   document.body.toggleAttribute('data-hq', inHq()); document.body.toggleAttribute('data-active', inActive());
   if (inHq()) return renderHq();
-  placeHq();
   renderActSeg(inActive() ? activeOf(d) : []);
   if (searchQ) return;
   // 버튼을 누르는 중이거나 오류를 보여 주는 동안은 다시 그리지 않는다 (5초마다 새로 받아도 그 줄이 사라지지 않게)

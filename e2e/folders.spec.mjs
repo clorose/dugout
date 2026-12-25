@@ -9,7 +9,7 @@ for (const width of [1440, 390]) test(`${width}px: 등록 전에는 안내만 �
   try {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(app.url);
-    if (width < 721) await page.locator('#hqBack').click();
+    if (width < 721) await page.locator('#listBack').click();
     await page.locator('#projAddBtn').click();
     const dlg = page.locator('#cwdDlg'), root = page.locator('#fRoots');
     if (width < 721) await root.getByText('폴더 등록').click();

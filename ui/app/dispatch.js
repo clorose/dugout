@@ -1,7 +1,7 @@
 // ---------- 지시: 나누기 → 확인 → 보내기. 번호로 쓰면 바로, 이름으로 쓰면 AI가 나눈다 ----------
 const cmdIn = $('#cmdIn');
 // PLAN = 나눈 항목들, PROJECTS = 고를 수 있는 프로젝트 (받을 방 포함). 사용자가 프로젝트를 바꾸면 받을 곳도 다시 잇는다
-let PLAN = null, PROJECTS = [];
+let PLAN = null, PLAN_TEXT = '', PROJECTS = []; // PLAN_TEXT = 나눈 글. 취소하면 입력칸으로 돌아온다
 const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 function pickProject(it, path) {
   const d = PROJECTS.find(p => p.path === path);
@@ -25,32 +25,34 @@ function projectSelect(it, i) {
 }
 // 그대로 보낼지, AI가 판단해서 보낼지. 처음 값은 입력칸에서 고른 것
 const howSelect = (it, i) => `<select class="how ${it.by ? 'on' : ''}" data-how="${i}" aria-label="${esc(tr('plan.howAria', { name: it.name }))}"><option value="">${esc(tr('hq.cmdAsIs'))}</option><optgroup label="${esc(tr('plan.aiGroup'))}">${MINE.models.map(m => `<option value="${esc(m.id)}" ${it.by === m.id ? 'selected' : ''}>${esc(tr('plan.howBy', { name: mineName(m) }))}</option>`).join('')}</optgroup></select>`;
-const noTalk = it => it.by && !it.merge && !['session', 'room'].includes(it.target?.kind);
+const noTalk = it => it.by && !it.merge && !it.after && !['session', 'room'].includes(it.target?.kind);
 // 받을 대화 고르기: 열린 세션, 안 끝난 작업 방, 새 작업 채널
-const destWord = o => o.kind === 'session' ? `${tr('plan.destSession', { title: o.title })}${o.status === 'working' ? tr('plan.destWorking') : o.status === 'blocked' ? tr('plan.destBlocked') : ''}` : tr('plan.destRoom', { title: o.title });
+const destWord = o => (noOf(o.id) ? `${noOf(o.id)} · ` : '') + (o.kind === 'session' ? `${tr('plan.destSession', { title: o.title })}${o.status === 'working' ? tr('plan.destWorking') : o.status === 'blocked' ? tr('plan.destBlocked') : ''}` : tr('plan.destRoom', { title: o.title }));
 function destSelect(it, i) {
   const d = PROJECTS.find(p => p.path === it.path), l = d?.options ?? [];
+  if (!it.path && it.target) return esc(`→ ${destWord(it.target)}`); // 프로젝트가 없는 채팅
   if (!l.length) return esc(tr('plan.newWorktree'));
   return `→ <select data-dest="${i}" aria-label="${esc(tr('plan.destAria', { name: it.name }))}">${l.map(o => `<option value="${esc(o.id)}" ${it.target?.id === o.id ? 'selected' : ''}>${esc(destWord(o))}</option>`).join('')}<option value="" ${it.target?.kind === 'new' ? 'selected' : ''}>${esc(tr('plan.newTaskOpt'))}</option></select>`;
 }
+const canSend = it => !it.error && (it.path || it.target?.id) && it.text.trim() && !noTalk(it);
 function renderPlan() {
   syncSeats(); seeTo();
   if (!PLAN) return $('#cmdPlan').innerHTML = '';
-  const ok = PLAN.filter(it => !it.error && it.path && !noTalk(it));
+  const ok = PLAN.filter(canSend);
   const to = (it, i) => it.error ? `<div class="to err">${esc(it.error)}</div>`
     : it.merge ? `<div class="to merge">${esc(tr('plan.mergeDirect', { title: it.target.title }))}</div>`
-    : `<div class="to">${howSelect(it, i)}${destSelect(it, i)}</div>${noTalk(it) ? `<div class="to err">${esc(tr('plan.noTalkErr'))}</div>` : ''}`;
+    : `<div class="to">${it.after ? `<b>${esc(tr('hq.when', { title: `${it.after.no} ${it.after.title}` }))}</b> ` : howSelect(it, i)}${destSelect(it, i)}</div>${noTalk(it) ? `<div class="to err">${esc(tr('plan.noTalkErr'))}</div>` : ''}`;
   const guess = it => it.guess && it.path && !it.error ? `<div class="to guess">${esc(tr('plan.guessNote'))}${it.why ? ` · ${esc(it.why)}` : ''}</div>` : '';
   const alias = (it, i) => it.askAlias && it.path ? `<label class="to alias"><input type="checkbox" data-alias="${i}" ${it.remember ? 'checked' : ''}> ${esc(tr('plan.aliasCheck', { said: it.said, name: it.name }))}</label>` : '';
-  $('#cmdPlan').innerHTML = `<div class="plan">${PLAN.map((it, i) => `<div class="pi">${projectSelect(it, i)}
+  $('#cmdPlan').innerHTML = `${mine(PLAN_TEXT)}${mgrMsg('plan', '', `<div class="text"><p>${esc(tr('hq.planHead'))}</p></div><div class="plan">${PLAN.map((it, i) => `<div class="pi">${it.path || !it.target ? projectSelect(it, i) : `<span class="pn">${esc(tr('hq.noProject'))}</span>`}
     <input data-i="${i}" value="${esc(it.text)}" ${it.merge && !it.error ? 'disabled' : ''} aria-label="${esc(tr('plan.textAria', { name: it.name ?? '' }))}"><button type="button" class="rm" data-rm="${i}" aria-label="${esc(tr('act.remove'))}">${X}</button>${guess(it)}${to(it, i)}${alias(it, i)}</div>`).join('')}
-    <div class="pf"><span class="msg">${[[PLAN.filter(it => !it.path).length, n => esc(tr('plan.needProj', { n }))], [PLAN.filter(it => it.path && (it.error || noTalk(it))).length, n => esc(tr('plan.skipCount', { n }))]].filter(x => x[0]).map(([n, f]) => f(n)).join(' · ')}</span><button type="button" class="btn ghost sm" data-cancel>${esc(tr('common.cancel'))}</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${esc(tr('act.sendCount', { n: ok.length }))}</button></div></div>`;
+    <div class="pf"><span class="msg">${[[PLAN.filter(it => !it.path && !it.target).length, n => esc(tr('plan.needProj', { n }))], [PLAN.filter(it => it.path && (it.error || noTalk(it))).length, n => esc(tr('plan.skipCount', { n }))]].filter(x => x[0]).map(([n, f]) => f(n)).join(' · ')}</span><button type="button" class="btn ghost sm" data-cancel>${esc(tr('common.cancel'))}</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${esc(tr('act.sendCount', { n: ok.length }))}</button></div></div>`)}`;
 }
 const syncCmd = () => { hint(cmdIn); $('#cmdGo').disabled = !cmdIn.value.trim() || uploading(cmdIn); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; syncSeats(); keepCmd(); seeTo(); };
-// 쓰던 지시는 새로고침해도 남긴다. 쓸 때 보던 번호도 같이 적는다: 그사이 프로젝트 순서가 바뀌어도 1/은 쓸 때의 1번이다
+// 쓰던 지시는 새로고침해도 남긴다. 누구에게 쓰던 것인지와, 쓸 때 보던 프로젝트의 글자도 같이 적는다: 그사이 순서가 바뀌어도 A/는 쓸 때의 A다
 let cmdBack = false; // 되살리기 전에는 적지 않는다 (빈 칸으로 덮어쓰지 않게)
-function keepCmd() { if (!cmdBack) return; const text = cmdIn.value; if (text.trim()) DRAFTS['hq:cmd'] = { text, seats: [...(SEATS?.n ?? [])], talks: [...(SEATS?.k ?? [])] }; else if (DRAFTS['hq:cmd']) delete DRAFTS['hq:cmd']; }
-function restoreCmd() { const d = DRAFTS['hq:cmd']; cmdBack = true; if (cmdIn.value) return keepCmd(); if (!d?.text) return; if (d.seats?.length) SEATS = { n: new Map(d.seats), k: new Map(d.talks ?? []) }; cmdIn.value = d.text; syncCmd(); renderHq(); }
+function keepCmd() { if (!cmdBack) return; const text = cmdIn.value || PLAN && PLAN_TEXT || ''; if (text.trim()) DRAFTS['hq:cmd'] = { text, seats: [...(SEATS ?? [])], ...(PICKED && { pick: PICKED }) }; else if (DRAFTS['hq:cmd']) delete DRAFTS['hq:cmd']; }
+function restoreCmd() { const d = DRAFTS['hq:cmd']; cmdBack = true; if (cmdIn.value) return keepCmd(); if (!d?.text) return; if (d.seats?.length) SEATS = new Map(d.seats); cmdIn.value = d.text; if (d.pick && itemOf(d.pick)) pickTalk(d.pick); else { syncCmd(); renderDash(); } }
 const howFace = m => m ? face([m.cli]) : '';
 const howId = () => mineOf(HOW)?.id ?? null; // 고른 뒤에 등록에서 뺀 모델이면 원문 그대로 보낸다
 const SENDS_TO = { claude: 'Anthropic', codex: 'OpenAI', agy: 'Google', glm: 'Z.AI', opencode: 'OpenCode' };
@@ -94,32 +96,35 @@ document.addEventListener('pointerdown', e => { if (howOpen() && !e.target.close
 renderHow();
 cmdIn.oninput = syncCmd;
 $('#cmdHelpBtn').onclick = e => { const h = $('#cmdHelp'); h.hidden = !h.hidden; e.currentTarget.setAttribute('aria-expanded', String(!h.hidden)); };
-cmdIn.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.repeat) { e.preventDefault(); $('#cmdForm').requestSubmit(); } };
-const planRows = () => hqRows().filter(r => r.n).map(r => ({ n: r.n, name: r.name, target: r.target, talks: r.talks.map(t => ({ id: t.id, k: t.k, title: t.title, line: (t.line ?? '').slice(0, 300) })) }));
+cmdIn.onkeydown = e => { if (e.key === 'Escape' && PICKED && !e.isComposing) { e.preventDefault(); e.stopPropagation(); return unpick(); } if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.repeat) { e.preventDefault(); $('#cmdForm').requestSubmit(); } };
+const planRows = () => hqRows().filter(r => r.n).map(r => ({ n: r.n, name: r.name, talks: r.talks.map(t => ({ id: t.id, no: t.no, title: t.title, line: (t.line ?? '').slice(0, 300) })) }));
 // 쓰는 동안 번호마다 누가 받는지 입력칸 위에 보여 준다. 나누기와 같은 코드가 정한다 (AI는 부르지 않는다)
 let toTimer = null, toText = '';
 function seeTo() {
   const text = cmdIn.value, box = $('#cmdTo'); clearTimeout(toTimer);
-  if (PLAN || !/^\s*\d/m.test(text)) { toText = ''; box.hidden = true; return; }
+  $('#cmdErr').textContent = '';
+  if (PLAN || PICKED || !/^\s*(\d|[A-Za-z]{1,2}\s*[/,])/m.test(text)) { toText = ''; box.hidden = true; return; }
   if (text !== toText) toTimer = setTimeout(async () => {
     const r = await api('/api/plan', { json: { text, rows: planRows(), preview: true } }).then(r => r.json()).catch(() => null); if (cmdIn.value !== text || PLAN || $('#cmdPlan .dskel')) return;
-    toText = text; const by = itemsById(), l = r?.items ?? [];
-    box.innerHTML = l.map(it => { const x = by.get(it.target?.id), no = it.k ? `${it.n}-${it.k}` : it.n;
-      return `<span class="tochip ${it.error ? 'no' : ''}"><b>${no}</b>${it.error ? esc(it.error) : `${x ? face(x.agent ? [x.agent] : (x.members ?? []).map(m => m.cli), false, null, true) : ''}<span>${esc(it.merge ? tr('plan.toMerge', { title: it.target.title }) : it.target ? it.target.title : tr('plan.newTaskOpt'))}</span><small>${esc(it.name)}</small>`}</span>`; }).join('');
+    toText = text; const by = itemsById(), l = PICKED ? [] : r?.items ?? [];
+    box.innerHTML = l.map(it => { const x = by.get(it.target?.id);
+      return `<span class="tochip ${it.error ? 'no' : ''}"><b>${esc(it.no ?? '')}</b>${it.error ? esc(it.error) : `${x ? face(x.agent ? [x.agent] : (x.members ?? []).map(m => m.cli), false, null, true) : ''}<span>${esc(it.merge ? tr('plan.toMerge', { title: it.target.title }) : it.target?.id ? it.target.title : tr('plan.newTaskOpt'))}</span>${it.name ? `<small>${esc(it.name)}</small>` : ''}`}</span>`; }).join('');
     box.hidden = !l.length;
   }, 200);
 }
 $('#cmdForm').onsubmit = async e => {
   e.preventDefault();
   const text = cmdIn.value.trim(); if (!text || $('#cmdGo').disabled) return;
-  if (text === '브리핑' || text === tr('hq.brief')) { cmdIn.value = ''; syncCmd(); return openBrief(); }
+  if (PICKED) return answerTalk(text);
+  if (text === tr('hq.brief')) { cmdIn.value = ''; syncCmd(); return openBrief(); }
   const rows = planRows();
-  $('#cmdGo').disabled = true; $('#cmdGo').textContent = tr('hq.splitting'); PLAN = null;
-  $('#cmdPlan').innerHTML = '<div class="dskel"></div><div class="dskel"></div>'; $('#cmdTo').hidden = true;
+  $('#cmdGo').disabled = true; $('#cmdGo').textContent = tr('hq.splitting'); PLAN = null; PLAN_TEXT = text;
+  $('#cmdPlan').innerHTML = `${mine(text)}<div class="dskel"></div>`; $('#cmdTo').hidden = true; $('#hqFeed').scrollTop = 1e9;
   const r = await (await api('/api/plan', { json: { text, rows } })).json().catch(() => ({ error: tr('common.netError') }));
-  $('#cmdGo').textContent = tr('hq.cmdSplit'); syncCmd();
-  if (r.error) return $('#cmdPlan').innerHTML = `<div class="res"><div class="no">${esc(r.error)}</div></div>`;
-  PLAN = r.items.map(it => ({ ...it, by: howId() })); PROJECTS = r.projects ?? []; renderPlan();
+  $('#cmdGo').textContent = tr('hq.cmdSend');
+  if (r.error) { $('#cmdPlan').innerHTML = `${mine(text)}<div class="res"><div class="no">${esc(r.error)}</div></div>`; return syncCmd(); }
+  if (cmdIn.value.trim() === text) cmdIn.value = '';
+  PLAN = r.items.map(it => ({ ...it, by: howId() })); PROJECTS = r.projects ?? []; syncCmd(); renderPlan(); $('#hqFeed').scrollTop = 1e9;
   $('#cmdPlan [data-send]:not(:disabled)')?.focus(); // 맞으면 Enter 한 번 더로 보낸다
 };
 $('#cmdPlan').oninput = e => { const i = e.target.dataset.i; if (i != null) PLAN[i].text = e.target.value; };
@@ -132,19 +137,22 @@ $('#cmdPlan').onchange = e => {
 };
 $('#cmdPlan').onclick = async e => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.rm != null) { PLAN.splice(Number(t.dataset.rm), 1); if (!PLAN.length) PLAN = null; return renderPlan(); }
-  if ('cancel' in t.dataset) { PLAN = null; return renderPlan(); }
-  if ('open' in t.dataset) return t.dataset.k === 'session' ? openAgent(t.dataset.open) : open(t.dataset.open);
+  if (t.dataset.rm != null) { PLAN.splice(Number(t.dataset.rm), 1); if (!PLAN.length) return dropPlan(); return renderPlan(); }
+  if ('cancel' in t.dataset) return dropPlan();
   if ('send' in t.dataset) {
-    const items = PLAN.filter(it => !it.error && it.path && it.text.trim() && !noTalk(it));
+    const items = PLAN.filter(canSend), said = PLAN_TEXT;
     t.disabled = true; t.textContent = tr('common.sending');
     // 기억하기로 한 별칭부터 저장한다 (실패해도 지시는 보낸다)
     for (const it of items.filter(it => it.askAlias && it.remember)) await api('/api/aliases', { json: { alias: it.said, path: it.path } }).catch(() => {});
     const r = await (await api('/api/dispatch', { json: { items } })).json().catch(() => ({ error: tr('common.netError') }));
-    PLAN = null;
-    $('#cmdPlan').innerHTML = `<div class="res">${r.error ? `<div class="no">${esc(r.error)}</div>` : r.results.map(x => `<div class="${x.ok ? 'ok' : 'no'}"><b>${esc(x.name)}</b> · ${esc(x.text)}${x.id ? ` <button type="button" class="res-open" data-k="${x.kind ?? 'room'}" data-open="${esc(x.id)}" style="color:var(--link)">${esc(tr('common.open'))}</button>` : ''}</div>`).join('')}</div>`;
-    if (!r.error && r.results.every(x => x.ok)) { cmdIn.value = ''; syncCmd(); cmdIn.focus(); }
-    syncSeats(); refresh();
+    if (r.error) { t.disabled = false; renderPlan(); return $('#cmdPlan').insertAdjacentHTML('beforeend', `<div class="res"><div class="no" role="alert">${esc(r.error)}</div></div>`); }
+    // 보낸 것은 기록에 남아 감독과의 대화에 이어진다. 못 보낸 것만 입력칸으로 돌아온다
+    const to = r.results.map((x, i) => { const it = items[i]; return { id: x.id ?? it.target?.id, no: it.no, title: itemOf(x.id ?? it.target?.id)?.title ?? it.target?.title ?? it.name, text: it.text, after: it.after && `${it.after.no} ${it.after.title}`, ok: x.ok, msg: x.ok ? '' : x.text }; });
+    const e = await api('/api/hq/log', { json: { me: said, to } }).then(r => r.ok ? r.json() : null).catch(() => null); if (e) (DASHDATA.hqLog ??= []).push(e);
+    const bad = to.filter(x => !x.ok); PLAN = null; $('#cmdPlan').innerHTML = '';
+    if (bad.length && !cmdIn.value.trim()) cmdIn.value = bad.map(x => `${x.no ? `${x.no}/ ` : ''}${x.text}`).join('\n');
+    syncCmd(); cmdIn.focus(); await refresh(); $('#hqFeed').scrollTop = 1e9;
   }
 };
-function openCmd() { if (!inHq() || !cmdIn.offsetParent) pickFilter('hq'); cmdIn.focus(); }
+function dropPlan() { PLAN = null; if (!cmdIn.value.trim()) cmdIn.value = PLAN_TEXT; renderPlan(); syncCmd(); cmdIn.focus(); }
+function openCmd() { openMgr(); cmdIn.focus(); }

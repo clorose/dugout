@@ -1,23 +1,13 @@
-// 허들은 목록 칸이 없어서 목록 자리에 그 화면이 온다
-const screen = s => { document.body.dataset.screen = s === 'list' && inHq() ? 'detail' : s; };
-$('#hqBack').onclick = () => screen('nav');
+const screen = s => { document.body.dataset.screen = s; }; // 폰: 메뉴 → 목록 → 오른쪽
+$('#hqBack').onclick = () => screen('list');
 $('#listBack').onclick = () => screen('nav');
 for (const id of ['#srvBack', '#newBack']) $(id).onclick = () => { if (inHq()) showDash(); screen('list'); };
 // 목록으로 나오면 대화를 닫은 것이다. 열어 둔 채로 두면 그 뒤에 온 답까지 본 것이 된다
 for (const id of ['#back', '#agentBack']) $(id).onclick = () => { showDash(); screen('list'); };
 
-// ---------- 허들: 프로젝트마다 번호 한 줄, 입력칸 하나 ----------
+// ---------- 브리핑: 왼쪽은 프로젝트로 묶은 채팅, 오른쪽은 감독과의 대화 하나 ----------
+// 정하실 것이 감독과의 대화에 차례로 놓이고, 답하면 그 자리에 내 말이 붙는다. 여러 곳에 시킬 때는 같은 입력칸에 번호로 쓴다 (dispatch.js)
 const inHq = () => FILTER === 'hq' && !PROJECT;
-// 허들에서 대화를 열면 허들이 왼쪽 목록 칸으로 줄어든다: 번호로 묶은 대화, 단추와 검색, 여러 곳에 지시하는 입력칸이 그대로 있어서 읽으면서 옆 대화로 넘어가고 지시를 모은다
-//   단추와 입력칸은 하나뿐인 것을 옮긴다 (쓰던 글과 고른 것이 그대로 있다). 폰은 목록과 대화를 오가므로 안 보인다
-const hqOpen = () => inHq() && !!(current ?? currentAgent);
-function placeHq() {
-  const on = hqOpen(), form = $('#cmdForm'), was = document.body.hasAttribute('data-hqopen'); if (on === was) return;
-  const on2 = document.activeElement, back = form.contains(on2) || $('#hqTools').contains(on2) ? on2 : null;
-  document.body.toggleAttribute('data-hqopen', on);
-  if (on) { $('#list > header').append($('#hqTools')); $('#list').append(form); } else { $('#hqRows').before($('#hqTools')); $('#hqView').append(form); $('#hqHeld').hidden = true; }
-  back?.focus({ preventScroll: true }); syncCmd();
-}
 const itemsById = () => new Map([...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].map(x => [x.id, x]));
 // 프로젝트마다 보일 대화와, 한참 답장하지 않아 접어 둘 대화. 열어 보기만 한 것은 자리가 그대로고, 말을 걸거나 새 답이 오면 활동 중으로 올라간다
 const staleOpen = new Set((() => { try { const a = JSON.parse(localStorage.getItem('dugout:hqstale') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })());
@@ -27,33 +17,25 @@ function splitTalks(r, by) {
   const l = r.talks.filter(t => inView(hqFilter, talkGroup(t, by))), old = t => talkGroup(t, by) === 'stale'; // 순서는 hqRows가 정했다
   return { live: l.filter(t => !old(t)), stale: l.filter(old) };
 }
-// 손댈 것이 있는 프로젝트 수 (왼쪽 메뉴의 허들 수와 위의 요약). 한참 멈춘 대화만 있으면 세지 않는다
-const hqTodo = () => { const by = itemsById(); return (DASHDATA?.hq ?? []).filter(r => r.talks.some(t => by.has(t.id) && ['new', 'waiting'].includes(actGroupOf(by.get(t.id))))).length; };
-const needs = t => t.ask || ['waiting', 'merge', 'blocked'].includes(t.status);
-// 번호: 프로젝트는 1, 2. 그 안의 말을 걸 수 있는 대화는 화면에 보이는 순서대로 1-1, 1-2 (t.k). 1/은 맨 위 대화(1-1)가 받는다. 그런 대화가 없으면 서버가 고른 것(그 프로젝트의 최근 대화)이 받는다
-// 지시를 쓰는 동안에는 번호와 순서를 바꾸지 않는다 (그사이 프로젝트 순서가 바뀌거나 새 답이 와도). 새로 생긴 것은 맨 뒤 번호를 받는다
-let SEATS = null; // { n: 프로젝트 → 번호, k: 대화 id → { name, k } }
-function seatTalks(r, by) {
-  const rank = t => ACT_ORDER.indexOf(talkGroup(t, by)), l = [...r.talks].sort((a, b) => rank(a) - rank(b)); // 칸 안에서는 서버가 정한 순서(허락 → 질문 → 머지 → 나머지) 그대로다
-  if (!r.n) return { ...r, talks: l };
-  const can = l.filter(t => t.canReply && !t.debate), ks = new Map();
-  if (!SEATS) can.forEach((t, i) => ks.set(t.id, i + 1));
-  else {
-    let max = Math.max(0, ...[...SEATS.k.values()].filter(x => x.name === r.name).map(x => x.k));
-    for (const t of can) { if (!SEATS.k.has(t.id)) SEATS.k.set(t.id, { name: r.name, k: ++max }); ks.set(t.id, SEATS.k.get(t.id).k); }
-    const seat = t => ks.get(t.id) ?? 1e9; l.sort((a, b) => seat(a) - seat(b));
-  }
-  const talks = l.map(t => ks.has(t.id) ? { ...t, k: ks.get(t.id) } : t), top = talks.find(t => t.k);
-  return { ...r, talks, target: top ? { kind: top.kind, id: top.id } : r.target };
-}
+const talkRank = by => t => ACT_ORDER.indexOf(talkGroup(t, by));
+// 프로젝트의 글자(A, B …)는 왼쪽 순서의 자리다. 지시를 쓰는 동안에는 순서가 바뀌어도 쓸 때의 글자를 그대로 둔다. 채팅의 번호는 서버가 매긴다 (lib/numbers.mjs)
+const letterOf = n => (n > 26 ? letterOf(Math.floor((n - 1) / 26)) : '') + String.fromCharCode(65 + (n - 1) % 26);
+let SEATS = null; // 프로젝트 → 자리
 const hqRows = () => {
-  const rows = DASHDATA?.hq ?? [], by = DASHDATA ? itemsById() : new Map();
-  if (SEATS) { let max = Math.max(0, ...SEATS.n.values()); for (const r of rows) if (r.n && !SEATS.n.has(r.name)) SEATS.n.set(r.name, ++max); }
-  return rows.map(r => seatTalks(r.n && SEATS ? { ...r, n: SEATS.n.get(r.name) } : r, by)).sort((a, b) => (a.n ?? 1e9) - (b.n ?? 1e9));
+  const rows = DASHDATA?.hq ?? [], rank = talkRank(DASHDATA ? itemsById() : new Map());
+  if (SEATS) { let max = Math.max(0, ...SEATS.values()); for (const r of rows) if (r.n && !SEATS.has(r.name)) SEATS.set(r.name, ++max); }
+  return rows.map(r => ({ ...r, n: r.n && SEATS ? SEATS.get(r.name) : r.n, talks: [...r.talks].sort((a, b) => rank(a) - rank(b)) })).sort((a, b) => (a.n ?? 1e9) - (b.n ?? 1e9)); // 칸 안에서는 서버가 정한 순서(허락 → 질문 → 머지 → 나머지) 그대로다
 };
-const seatsNow = () => { const rows = hqRows().filter(r => r.n); return { n: new Map(rows.map(r => [r.name, r.n])), k: new Map(rows.flatMap(r => r.talks.filter(t => t.k).map(t => [t.id, { name: r.name, k: t.k }]))) }; };
-const syncSeats = () => { const busy = !!cmdIn.value.trim() || !!PLAN; if (busy && !SEATS) SEATS = seatsNow(); else if (!busy && SEATS) { SEATS = null; renderHq(); } };
-const talkWord = (t, x) => t.status === 'blocked' ? t.form || t.kind === 'session' ? [tr('status.askYou'), 'waiting', 'ask'] : [tr('status.blocked'), 'waiting', 'lock'] : t.ask ? [tr('status.ask'), 'waiting', 'ask'] : t.status === 'merge' ? [`${tr('act.take')} · ${t.files}`, 'merge', 'merge'] : t.status === 'waiting' ? waitPill(x) : t.status === 'working' ? [tr(x?.packing ? 'status.packing' : 'status.working'), 'working', 'work'] : ['', ''];
+const syncSeats = () => { const busy = !!cmdIn.value.trim() || !!PLAN; if (busy && !SEATS) SEATS = new Map(hqRows().filter(r => r.n).map(r => [r.name, r.n])); else if (!busy && SEATS) { SEATS = null; renderHq(); } };
+// 정하실 것: AI가 허락·답·머지를 기다리는 채팅과, 감독이 보내기 전에 물어 둔 것. 한참 답장하지 않은 채팅은 왼쪽에 접어 두고 여기 넣지 않는다
+const SETTLED = new Set(); // 방금 답한 것. 그 AI가 일을 시작하기 전까지 다시 묻지 않게
+function decisions(by = itemsById()) {
+  const held = (DASHDATA?.jobs ?? []).filter(j => j.status === 'held'), left = new Map(held.map(j => [j.target.id, j]));
+  const keyOf = t => `t:${t.id}:${t.perm?.id ?? t.at}`, answered = t => SETTLED.has(keyOf(t)) || t.status !== 'blocked' && (DASHDATA?.hqLog ?? []).some(e => e.id === t.id && e.at > t.at);
+  const asks = (DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => by.has(t.id) && !answered(t) && (t.status === 'blocked' || left.has(t.id) || t.status !== 'working' && (t.ask || t.mergeAsk || t.draft || t.status === 'merge') && talkGroup(t, by) !== 'stale')).map(t => { const job = left.get(t.id); left.delete(t.id); return { key: keyOf(t), at: t.at, t, x: by.get(t.id), project: r.name, job }; }));
+  return [...asks, ...[...left.values()].map(j => ({ key: `h:${j.id}`, at: j.at, t: { id: j.target.id, kind: j.target.kind, title: j.target.title, agents: [], canReply: false }, x: by.get(j.target.id), project: j.project, job: j }))].sort((a, b) => a.at - b.at);
+}
+const hqTodo = () => DASHDATA ? decisions().length : 0; // 왼쪽 메뉴의 수
 // 감독이 맡은 일: 보는 중 → 보냄(보고) | 보류(사용자가 정함) | 못 함
 // 입력칸 아래에서 고른 것: '' = 원문 그대로(AI 안 씀), 등록한 모델의 id = 그 AI가 판단해서. 처음은 그대로
 // 0.4까지는 'sonnet'처럼 저장했다
@@ -61,59 +43,36 @@ let HOW = ''; try { const v = localStorage.getItem('dugout:how') ?? ''; HOW = !v
 const JOBERR = new Map(); // 누른 버튼의 오류
 // 감독이 쓴 모델·시간·토큰: "sonnet 5.5 · 12초 · 입력 8.1천 · 출력 320"
 const jobCost = j => [j.usage?.model?.replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2'), j.took ? tookText(j.took) : '', j.usage ? usageText(j.usage) : ''].filter(Boolean).join(' · ');
-function jobCard(j, n) {
+// 감독이 한 일 하나. 보류한 것은 정하실 것에 들어간다
+function jobCard(j) {
   const word = {
     working: tr('mgr.jobWorking'),
     sent: j.merged ? (j.mine ? tr('mgr.jobMergedMine') : tr('mgr.jobMergedAuto')) : !j.reply ? tr('mgr.jobDoneNoReply') : j.mine ? tr('mgr.jobSentMine') : j.auto ? tr(j.queued ? 'mgr.jobAutoQueued' : 'mgr.jobAutoSent') : tr(`mgr.job${{ asis: 'Asis', polish: 'Polish' }[j.how] ?? 'Draft'}${j.queued ? 'Queued' : 'Sent'}`),
-    held: tr('mgr.jobHeld'),
     failed: tr('mgr.jobFailed'),
   }[j.status];
-  const b = (op, t, c = 'ghost') => `<button type="button" class="btn ${c} sm" data-job="${esc(j.id)}" data-op="${op}">${t}</button>`;
-  const sendLabel = j.action === 'merge' ? tr('act.approveMerge') : tr('act.sendAsDraft');
-  return `<div class="job ${j.status}"><div class="jh"><b>${esc(tr('mgr.title'))} ${esc(j.who ?? '')}</b>${j.auto ? `<span class="auto-tag">${esc(tr('act.autoTag'))}</span>` : ''}<span>${word}</span><span class="jt">${esc(j.target.title)}</span><span class="tm">${j.status === 'working' ? `${dur(j.at)}` : ago(j.at)}</span></div>${jobCost(j) ? `<div class="jc">${esc(jobCost(j))}</div>` : ''}
-    ${j.status === 'working' ? `<p>“${esc(j.ask)}”</p>` : `<p>${esc(j.report ?? '')}</p>`}${j.reply ? `<p class="jr">${esc(j.status === 'held' ? tr('act.suggestedReply') : tr('act.sentReply'))}: ${esc(j.reply)}</p>` : ''}
-    ${JOBERR.has(j.id) ? `<p class="err-text" role="alert">${esc(JOBERR.get(j.id))}</p>` : ''}
-    <div class="ja">${j.status === 'working' ? '' : j.status === 'held' ? `${j.reply || j.action === 'merge' ? b('send', sendLabel, '') : ''}${n && j.reply ? `<button type="button" class="btn ghost sm" data-n="${n}" data-draft="${esc(j.reply)}">${esc(tr('act.editDraft'))}</button>` : ''}${b('drop', tr('common.discard'))}` : b('drop', tr('act.confirm'))}</div></div>`;
+  return `<div class="job ${j.status}"><p>${talkLink(j.target.id, j.target.title)} · ${esc(word)}</p>${j.status === 'working' ? `<p>“${esc(j.ask)}”</p>` : j.report ? `<p>${esc(j.report)}</p>` : ''}${j.reply ? `<p class="jr">${esc(tr('act.sentReply'))}: ${esc(j.reply)}</p>` : ''}
+    ${JOBERR.has(j.id) ? `<p class="err-text" role="alert">${esc(JOBERR.get(j.id))}</p>` : ''}${jobCost(j) ? `<div class="jc">${esc(jobCost(j))}</div>` : ''}${j.status === 'working' ? '' : `<div class="hfa"><button type="button" class="btn ghost sm" data-job="${esc(j.id)}" data-op="drop">${esc(tr('act.confirm'))}</button></div>`}</div>`;
 }
-let mgrOpen = false; // 감독이 꺼져 있어도 펼쳐 보는 중
-$('#mgrShow').onclick = () => { mgrOpen = !mgrOpen; renderHq(); };
-let mgrTicking = false, hqFilter = 'all', hqQuery = '', asideHtml = '';
+let mgrTicking = false, hqFilter = 'all', hqQuery = '';
 const MGR_DESC = {
   off: 'mgr.desc.off',
   approve: 'mgr.desc.approve',
   semi: 'mgr.desc.semi',
   full: 'mgr.desc.full',
 };
-function renderMgr(rows, jobs) {
-  const m = DASHDATA?.manager ?? { mode: 'off', maxTurns: 3, allow: [], projects: [] };
-  const mode = MGR_DESC[m.mode] ? m.mode : (m.enabled ? 'semi' : 'off');
-  // 감독이 꺼져 있고 정할 것도 없으면 오른쪽 칸을 접는다. 위쪽 단추로 펼친다
-  const idle = mode === 'off' && !jobs.some(j => j.status === 'held'), shut = idle && !mgrOpen;
-  $('#hqBody').classList.toggle('solo', shut); $('#hqAside').hidden = shut; $('#mgrShow').hidden = !idle; $('#mgrShow').setAttribute('aria-expanded', String(!shut));
+// 자율: 켜면 감독이 스스로 답하거나 시킨다 (lib/manager.mjs). 꺼져 있어도 여러 곳에 시키는 것과 정하실 것은 그대로 된다
+function renderMgr() {
+  const m = DASHDATA?.manager ?? { mode: 'off', maxTurns: 3, allow: [], projects: [] }, mode = MGR_DESC[m.mode] ? m.mode : (m.enabled ? 'semi' : 'off');
+  $('#mgrShow').textContent = tr('mgr.auto', { mode: tr(`mgr.mode.${mode}`) });
   $('#mgrMdl').textContent = `${m.who || '—'} · ${m.maxTurns ?? 3}x`;
   for (const b of document.querySelectorAll('#mgrSeg [data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
   $('#mgrDesc').textContent = tr(MGR_DESC[mode]);
-  $('#mgrTickBtn').disabled = mgrTicking;
-  $('#mgrTickBtn').textContent = mgrTicking ? '…' : tr('mgr.tick');
-
-  // 고쳐서 보내기는 그 대화의 번호로 넣는다. 허들에 안 보이는 대화면 프로젝트 번호로
-  const nos = new Map(rows.filter(r => r.n).flatMap(r => [[r.name, r.n], ...r.talks.filter(t => t.k).map(t => [t.id, `${r.n}-${t.k}`])])), noOf = j => nos.get(j.target.id) ?? nos.get(j.project);
-  const held = jobs.filter(j => j.status === 'held');
-  const rest = jobs.filter(j => j.status !== 'held');
-  $('#mgrHeldCnt').textContent = String(held.length);
-  $('#mgrDoneSum').textContent = tr('mgr.doneSummary', { n: rest.length });
-  const hHtml = held.length
-    ? held.map(j => jobCard(j, noOf(j))).join('')
-    : `<div class="mgr-empty">${esc(mode === 'off' ? tr('mgr.emptyOff') : tr('mgr.emptyHeld'))}</div>`;
-  const dHtml = rest.length
-    ? rest.map(j => jobCard(j, noOf(j))).join('')
-    : `<div class="mgr-empty">${esc(tr('mgr.emptyDone'))}</div>`;
-  const key = hHtml + '||' + dHtml;
-  if (key === asideHtml) return;
-  asideHtml = key;
-  $('#mgrHeld').innerHTML = hHtml;
-  $('#mgrDoneList').innerHTML = dHtml;
+  $('#mgrTickBtn').disabled = mgrTicking; $('#mgrTickBtn').textContent = mgrTicking ? '…' : tr('mgr.tick');
 }
+function mgrMenu(on) { $('#mgrMenu').hidden = !on; $('#mgrShow').setAttribute('aria-expanded', String(on)); }
+$('#mgrShow').onclick = () => mgrMenu($('#mgrMenu').hidden);
+document.addEventListener('pointerdown', e => { if (!$('#mgrMenu').hidden && !e.target.closest('.mgrwrap')) mgrMenu(false); });
+$('.mgrwrap').addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#mgrMenu').hidden) { e.stopPropagation(); mgrMenu(false); $('#mgrShow').focus(); } });
 let mgrOpening = false, mgrGuide = null; // 설정 창을 열 때 받은 감독 프롬프트 { locale, text, default, custom, outdated, max }
 function syncMgrGuide() {
   const same = $('#mgrForm').guide.value.trim() === mgrGuide.default;
@@ -144,21 +103,19 @@ async function openMgrDlg() {
   $('#mgrErr').textContent = '';
   $('#mgrDlg').showModal();
 }
-$('#hqMgr').onclick = openMgrDlg;
+$('#hqMgr').onclick = () => { mgrMenu(false); openMgrDlg(); };
 $('#mgrClose').onclick = () => $('#mgrDlg').close();
 $('#mgrDlg').addEventListener('click', e => { if (e.target === $('#mgrDlg')) $('#mgrDlg').close(); });
 $('#mgrSeg').onclick = async e => {
   const b = e.target.closest('[data-mode]'); if (!b) return;
-  const mode = b.dataset.mode; mgrOpen = true; // 방금 만진 칸이 눈앞에서 접히지 않게
-  await api('/api/manager', { json: { mode } });
-  asideHtml = '';
+  await api('/api/manager', { json: { mode: b.dataset.mode } });
   await refresh();
 };
 $('#mgrTickBtn').onclick = async () => {
   if (mgrTicking) return;
-  mgrTicking = true; renderMgr(hqRows(), DASHDATA?.jobs ?? []);
+  mgrTicking = true; renderMgr();
   await api('/api/manager/tick', { method: 'POST' }).catch(() => {});
-  mgrTicking = false; asideHtml = '';
+  mgrTicking = false;
   await refresh();
 };
 $('#mgrForm').addEventListener('click', e => {
@@ -185,86 +142,161 @@ $('#mgrForm').onsubmit = async e => {
   $('#mgrSave').disabled = false;
   if (r.error) { $('#mgrErr').textContent = r.error; return; }
   $('#mgrDlg').close();
-  asideHtml = '';
   await refresh();
 };
 $('#hqFilter').onclick = e => {
   const b = e.target.closest('[data-hf]'); if (!b) return;
-  hqFilter = b.dataset.hf; $('#dashBody').scrollTop = 0; renderDash();
+  hqFilter = b.dataset.hf; $('#dashBody').scrollTop = 0; renderDash(); $(`#hqFilter [data-hf="${hqFilter}"]`).focus();
 };
 $('#hqQ').oninput = e => { hqQuery = e.target.value; renderDash(); };
-$('#hqHeld').onclick = () => { showDash(); $('#mgrHeld').scrollIntoView({ block: 'nearest' }); };
-$('#hqAside').onclick = e => {
-  const d = e.target.closest('button')?.dataset; if (!d) return;
-  if (d.job) return jobAct(d.job, d.op, e.target.closest('button'));
-  if (d.n) { cmdIn.value = `${cmdIn.value.trimEnd()}${cmdIn.value.trim() ? '\n' : ''}${d.n}/ ${d.draft ?? ''}`; syncCmd(); cmdIn.focus(); cmdIn.setSelectionRange(cmdIn.value.length, cmdIn.value.length); }
-};
-let quietAll = false, hqHtml = '';
-const draftBtn = (t, r, jobs) => t.draft && t.k && needs(t) && !jobs.some(j => j.target.id === t.id) ? `<button type="button" class="hqd" data-n="${r.n}-${t.k}" data-draft="${esc(t.draft)}" title="${esc(tr('hq.draftTitle'))}">${esc(tr('hq.draftPrefix'))}${esc(t.draft)}</button>` : '';
+let quietAll = false;
 function renderHq() {
-  placeHq();
-  const allRows = hqRows(), jobs = DASHDATA?.jobs ?? [], by = itemsById(), side = hqOpen();
-  renderMgr(allRows, jobs);
-  const q = hqQuery.trim().toLowerCase(), has = v => String(v ?? '').toLowerCase().includes(q);
-  const rows = allRows.map(r => ({ ...r, ...splitTalks(r, by) })).filter(r =>
-    (!q || has(r.n) || has(r.name) || r.talks.some(t => has(t.title) || has(t.line))) && (hqFilter === 'all' || r.live.length || r.stale.length));
-  const busy = [...rows.filter(r => r.live.length), ...rows.filter(r => !r.live.length && r.stale.length)], quiet = rows.filter(r => !r.live.length && !r.stale.length);
+  const allRows = hqRows(), by = itemsById(), asks = decisions(by); renderMgr();
+  const q = hqQuery.trim().toLowerCase(), has = v => String(v ?? '').toLowerCase().includes(q), isNo = /^(\d+|[a-z]{1,2})$/.test(q), hit = t => /^\d+$/.test(q) && noOf(t.id) === Number(q);
+  // 번호만 쓰면 그 채팅, 글자면 그 프로젝트가 나온다. 이름에 든 것도 함께 찾는다
+  const rows = allRows.map(r => { const s = splitTalks(r, by), all = !q || has(r.name) || isNo && r.n && letterOf(r.n).toLowerCase() === q, keep = t => all || hit(t) || has(t.title) || has(t.line); return { ...r, live: s.live.filter(keep), stale: s.stale.filter(keep), all }; });
+  const busy = [...rows.filter(r => r.live.length), ...rows.filter(r => !r.live.length && r.stale.length)], quiet = hqFilter === 'all' ? rows.filter(r => r.n && r.all && !r.live.length && !r.stale.length) : [];
   const all = allRows.flatMap(r => r.talks).map(t => by.get(t.id)).filter(Boolean), count = k => all.filter(x => inView(k, actGroupOf(x))).length;
-  for (const b of $('#hqFilter').children) { const k = b.dataset.hf, n = String(count(k)); b.classList.toggle('on', k === hqFilter); b.setAttribute('aria-pressed', k === hqFilter); if (b.lastChild.textContent !== n) b.lastChild.textContent = n; }
-  const nn = hqTodo(), nw = all.filter(x => x.status === 'working').length, nh = jobs.filter(j => j.status === 'held').length;
-  $('#hqSum').textContent = [nh ? tr('hq.sumHeld', { n: nh }) : '', nn ? tr('hq.sumNeed', { n: nn }) : tr('hq.sumNone'), nw ? tr('hq.sumWorking', { n: nw }) : ''].filter(Boolean).join(' · ');
-  $('#hqBrief').disabled = !allRows.some(r => r.talks.length);
-  // 대화 번호. 누르면 그 대화에 지시를 쓴다. 말을 걸 수 없는 대화(토론, 보기만 되는 것)에는 없다
-  const kn = (t, r) => t.k ? `<button type="button" class="kn" data-n="${r.n}-${t.k}" aria-label="${esc(tr('hq.writeToAria', { n: `${r.n}-${t.k}`, name: t.title }))}" title="${esc(tr('hq.writeToTitle'))}">${r.n}-${t.k}</button>` : '<span></span>';
-  // 대기 중(읽고 한참 지난 것)은 제목 한 줄만. 나머지는 답의 첫머리까지
-  const talk = (t, r) => { const x = by.get(t.id), one = ['waiting', 'stale'].includes(talkGroup(t, by)) && t.status !== 'blocked';
-    return `<div class="hql">${kn(t, r)}<div><button type="button" class="hqt ${one ? 'one' : ''} ${t.status} ${t.unseen || t.status === 'blocked' ? 'unseen' : ''}" data-k="${t.kind}" data-go="${esc(t.id)}" ${one && t.line ? `title="${esc(t.line)}"` : ''}><span class="a">${face(t.agents, false, rowSeed(t.id), true)}<span class="t">${tagDot(t)}${esc(t.title)}</span>${isBg(x) ? (w => (w[2] === 'reply' ? '' : pill(w)) + bgPill())(talkWord(t, x)) : pill(talkWord(t, x ?? t))}${t.kind === 'session' && !t.canReply ? `<span>${esc(tr('hq.readOnlyNote'))}</span>` : ''}<span class="tm">${t.status === 'working' || !t.at ? '' : ago(t.at)}</span></span>${t.status === 'blocked' ? `<span class="b">${esc(tr('hq.blockedHint'))}</span>` : t.line && !one ? `<span class="b">${esc(t.line)}</span>` : ''}</button>
-      ${draftBtn(t, r, jobs)}</div></div>`; };
-  // 목록 칸에서는 진행 중과 같은 줄을 쓴다. 미리보기는 허들처럼 묻는 말이나 브리핑이 정리한 말이 먼저다
-  const lined = (x, t) => x.reply && t.line && t.status !== 'working' && t.status !== 'blocked' ? { ...x, reply: { ...x.reply, text: t.line } } : x;
-  const row = side ? (t, r) => (by.has(t.id) ? `<div class="hql">${kn(t, r)}${rowOf(lined(by.get(t.id), t))}</div>` : '') + draftBtn(t, r, jobs) : talk;
-  const old = r => { const open = staleOpen.has(r.name ?? ''); return r.stale.length ? `<div class="dsec stale${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-hqstale="${esc(r.name ?? '')}" aria-expanded="${open}" title="${esc(tr('wait.staleNote', { n: TIMES().stale }))}">${CHV}<span>${esc(tr('wait.stale'))} · ${r.stale.length}</span></button></h3>${open ? r.stale.map(t => row(t, r)).join('') : ''}</div>` : ''; };
-  const plug = r => r.servers.length ? `<span class="sv" title="${esc(`${tr('srv.isOn')} · ${r.servers.join(', ')}`)}">${ICON.plug(true)}<span>${r.servers.join(', ')}</span></span>` : '';
-  const no = r => r.n ? `<button type="button" class="no" data-n="${r.n}" aria-label="${esc(tr('hq.writeToAria', { n: r.n, name: r.name }))}" title="${esc(tr('hq.writeToTitle'))}">${r.n}</button>` : '<span></span>';
-  const head = r => `<div class="hd">${r.name ? `<button type="button" data-hp="${esc(r.name)}" title="${esc(tr('hq.openProject'))}">${esc(r.name)}</button>${plug(r)}` : `<b>${esc(tr('hq.noProject'))}</b>`}</div>`;
-  const group = side ? r => `<section class="hqg"><div class="hqh">${no(r)}${head(r)}</div>${r.live.map(t => row(t, r)).join('')}${old(r)}</section>`
-    : r => `<div class="hq">${no(r)}<div>${head(r)}${r.live.map(t => row(t, r)).join('')}${old(r)}</div></div>`;
-  const html = (busy.map(group).join('') || `<div class="none"><b>${esc(tr('hq.emptyTitle'))}</b>${esc(tr('hq.emptyDesc'))}</div>`)
-    + (quiet.length ? `<div class="hqq"><p>${esc(tr('hq.quietHead', { n: quiet.length }))}</p><div>${quiet.slice(0, quietAll ? 1e9 : 24).map(r => `<button type="button" data-n="${r.n}"><b>${r.n}</b>${esc(r.name)}${r.servers.length ? ICON.plug(true) : ''}</button>`).join('')}${quiet.length > 24 && !quietAll ? `<button type="button" data-quiet>${esc(tr('hq.quietMore', { n: quiet.length - 24 }))}</button>` : ''}</div></div>` : '');
-  if (side) return drawHqSide(html, nn, nh);
-  if (lastDashHtml) $('#dashList').innerHTML = lastDashHtml = '';
-  if (html === hqHtml) return; // 그대로면 다시 그리지 않는다 (누르던 줄과 키보드 자리를 지킨다)
-  const box = $('#hqRows'), ae = box.contains(document.activeElement) ? document.activeElement.dataset : null;
-  syncHtml(box, hqHtml = html);
-  if (ae) box.querySelector(ae.go ? `[data-go="${CSS.escape(ae.go)}"]` : ae.n ? `[data-n="${ae.n}"]` : ae.hp ? `[data-hp="${CSS.escape(ae.hp)}"]` : 'x')?.focus({ preventScroll: true });
-}
-function drawHqSide(html, nn, nh) {
-  setHead(tr('hq.title'), nn); $('#projNew').hidden = true; $('#actSeg').hidden = true;
-  $('#hqHeld').hidden = !nh; $('#hqHeld').textContent = tr('hq.sumHeld', { n: nh });
+  for (const b of $('#hqFilter').children) { const k = b.dataset.hf, n = String(count(k)); b.setAttribute('aria-selected', k === hqFilter); b.tabIndex = k === hqFilter ? 0 : -1; if (b.lastChild.textContent !== n) b.lastChild.textContent = n; }
+  const nw = all.filter(x => x.status === 'working').length, sum = asks.length ? tr('hq.sumNeed', { n: asks.length }) : tr('hq.sumNone');
+  $('#hqSum').textContent = asks.length ? sum : ''; $('#hqBrief').disabled = !allRows.some(r => r.talks.length);
+  setHead(tr('hq.title'), ''); $('#projNew').hidden = true; $('#actSeg').hidden = true;
+  $('#mgrRow').innerHTML = `<button type="button" class="crow${current || currentAgent ? '' : ' sel'}" data-mgr><span class="cface mgr">${MGR_SVG}</span><span class="ct"><b>${esc(tr('mgr.title'))}</b><span>${esc([sum, nw && tr('hq.sumWorking', { n: nw })].filter(Boolean).join(' · '))}</span></span></button>`;
+  // 진행 중과 같은 줄을 쓴다. 미리보기는 묻는 말이나 요약이 정리한 말이 먼저다
+  const lined = (x, t) => x.reply && t.line && t.status !== 'working' && t.status !== 'blocked' ? { ...x, reply: { ...x.reply, text: t.line } } : x, row = t => by.has(t.id) ? rowOf(lined(by.get(t.id), t)) : '';
+  const old = r => { const open = staleOpen.has(r.name ?? '') || !!q; return r.stale.length ? `<div class="dsec stale${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-hqstale="${esc(r.name ?? '')}" aria-expanded="${open}" title="${esc(tr('wait.staleNote', { n: TIMES().stale }))}">${CHV}<span>${esc(tr('wait.stale'))} · ${r.stale.length}</span></button></h3>${open ? r.stale.map(row).join('') : ''}</div>` : ''; };
+  const plug = r => r.servers.length ? `<span class="sv" title="${esc(`${tr('srv.isOn')} · ${r.servers.join(', ')}`)}">${ICON.plug(true)}</span>` : '';
+  const name = r => r.n ? `<button type="button" class="hqh" data-n="${letterOf(r.n)}" title="${esc(tr('hq.newIn', { name: r.name }))}"><b>${letterOf(r.n)}</b><span>${esc(r.name)}</span>${plug(r)}</button>` : `<div class="hqh"><span>${esc(tr('hq.noProject'))}</span></div>`;
+  const html = (busy.map(r => `<section class="hqg">${name(r)}${r.live.map(row).join('')}${old(r)}</section>`).join('') || (q ? `<div class="dempty"><b>${esc(tr('list.notFoundTitle'))}</b></div>` : quiet.length ? '' : `<div class="dempty"><b>${esc(tr('hq.emptyTitle'))}</b>${esc(tr('hq.emptyDesc'))}</div>`))
+    + (quiet.length ? `<div class="hqq"><div>${quiet.slice(0, quietAll ? 1e9 : 24).map(r => `<button type="button" data-n="${letterOf(r.n)}" title="${esc(tr('hq.newIn', { name: r.name }))}"><b>${letterOf(r.n)}</b>${esc(r.name)}${r.servers.length ? ICON.plug(true) : ''}</button>`).join('')}${quiet.length > 24 && !quietAll ? `<button type="button" data-quiet>${esc(tr('hq.quietMore', { n: quiet.length - 24 }))}</button>` : ''}</div></div>` : '');
   const list = $('#dashList'), first = !lastDashHtml, top = $('#dashBody').scrollTop;
-  if (html === lastDashHtml || list.querySelector('.armed, .aerr:not(:empty), .acts button:disabled')) return;
-  syncHtml(list, lastDashHtml = html); $('#dashBody').scrollTop = top;
-  if (first) list.querySelector('.dr.sel')?.scrollIntoView({ block: 'center' });
+  if (html !== lastDashHtml && !list.querySelector('.armed, .aerr:not(:empty), .acts button:disabled')) { syncHtml(list, lastDashHtml = html); $('#dashBody').scrollTop = top; if (first) list.querySelector('.dr.sel')?.scrollIntoView({ block: 'center' }); }
+  renderFeed(asks);
 }
-// 번호를 누르면 지시 입력칸에 그 번호를 넣는다 (허들과 목록 칸이 같이 쓴다) → 처리했는지
+
+// ---------- 감독과의 대화 ----------
+const MGR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5a3 3 0 0 1 6 0V6H9z"/><path d="M8.8 12.2l2 2 4.4-4.4"/></svg>';
+// FEED = 보고 있는 동안의 순서. 새로 온 것은 맨 아래에 붙고, 있던 것은 자리를 옮기지 않는다. 다른 곳에 갔다 오면 새로 정한다 (지난 기록 → 정하실 것, 오래된 것부터)
+let FEED = null, PICKED = null; // PICKED = 답할 채팅 (입력칸이 이 채팅에게 간다)
+const LASTS = new Map(), FBUSY = new Set(), FERR = new Map(); // 채팅 → { at, text } 마지막 답 전문, 처리하는 중인 것, 실패한 까닭
+const talkLink = (id, title, cls = 'tlk') => `<button type="button" class="${cls}" data-talk="${esc(id)}">${noOf(id) ? `<span class="no">${noOf(id)}</span> ` : ''}${esc(itemOf(id)?.title ?? title ?? id)}</button>`;
+const feedMsg = (key, faceHtml, name, sub, body, cls = '') => `<div class="m ${cls}" data-id="${esc(key)}"><div class="gut">${faceHtml}</div><div class="body"><div class="head"><span class="name">${name}</span><span class="time">${esc(sub)}</span></div>${body}</div></div>`;
+const mgrMsg = (key, sub, body) => feedMsg(key, `<span class="cface mgr">${MGR_SVG}</span>`, esc(tr('mgr.title')), sub, body);
+const mine = text => `<div class="hfme"><p>${esc(text)}</p></div>`, done = text => `<div class="hfn">${esc(text)}</div>`;
+const faceOfTalk = agents => agents?.length ? av(agents[0], AGENT_LABEL[agents[0]] ?? agents[0]) : `<span class="cface mgr">${MGR_SVG}</span>`;
+// 물은 것 하나. 답하는 단추는 하는 일을 그대로 적고, 글로 답하는 것은 아래 입력칸에서 한다
+function askHtml({ key, at, t, project, job }) {
+  const on = PICKED === t.id, last = on ? LASTS.get(t.id) : null, busy = FBUSY.has(key), b = (act, word, pri) => `<button type="button" class="btn sm${pri ? '' : ' ghost'}" data-fa="${act}" ${busy ? 'disabled' : ''}>${esc(word)}</button>`;
+  const files = t.status === 'merge', known = t.perm || t.mergeAsk || files, merge = t.mergeAsk || job?.action === 'merge', tip = job?.reply || t.draft;
+  const q = t.perm ? tr('hq.askPerm', { tool: t.perm.tool }) : t.mergeAsk ? `${tr('merge.ask')} ${t.mergeAsk}` : files ? tr('hq.askFiles', { n: t.files }) : t.status === 'blocked' ? tr('hq.askOpen') : t.line || job?.ask || '';
+  const acts = [t.perm && b('allow', tr('act.allow'), true), t.perm && b('deny', tr('act.deny')), (merge || files) && b('merge', tr(files && !job ? 'act.take' : 'hq.mergeIn'), true), tip && t.canReply && b('tip', tr('hq.useTip')), t.canReply && t.status !== 'blocked' ? !on && b('pick', tr('hq.answer')) : b('open', tr('hq.openTalk')), job && b('drop', tr('hq.dropTip'))].filter(Boolean).join('');
+  return feedMsg(key, faceOfTalk(t.agents), talkLink(t.id, t.title, 'hft'), [project, at ? ago(at) : ''].filter(Boolean).join(' · '), `${on && !known ? '' : `<div class="text"><p>${esc(q)}</p>${t.perm?.what ? `<pre>${esc(t.perm.what)}</pre>` : ''}${t.perm?.patch ? `<details><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(t.perm.patch)}</details>` : ''}</div>`}
+    ${on ? `<div class="hffull text${known ? ' line' : ''}">${last ? md(last.text) : esc(tr('common.loading'))}</div>` : ''}${tip ? `<p class="hftip"><b>${esc(tr(job ? 'hq.tip' : 'hq.draft'))}</b> ${esc(tip)}</p>` : ''}${job?.report ? `<p class="hfwhy">${esc(job.report)}</p>` : ''}<div class="hfa">${acts}</div>${FERR.has(key) ? `<p class="err-text" role="alert">${esc(FERR.get(key))}</p>` : ''}`, on ? 'on' : '');
+}
+const sentRow = x => `<div${x.ok ? '' : ' class="no"'}>${x.after ? `${esc(tr('hq.when', { title: x.after }))} ` : ''}${x.id ? talkLink(x.id, x.title) : `<b>${esc([x.no, x.title].filter(Boolean).join(' '))}</b>`}: ${esc(x.text ?? '')}${x.ok ? '' : ` · ${esc(x.msg ?? '')}`}</div>`;
+const logHtml = e => e.to ? `<div data-id="l:${e.at}">${mine(e.me ?? '')}${mgrMsg(`s:${e.at}`, ago(e.at), `<div class="text"><p>${esc(tr(e.to.every(x => x.ok) ? 'hq.sentAll' : 'hq.sentSome'))}</p>${e.to.map(sentRow).join('')}</div>`)}</div>`
+  : `<div data-id="l:${e.at}">${e.q ? feedMsg(`q:${e.at}`, faceOfTalk(e.agent ? [e.agent] : []), talkLink(e.id, e.title, 'hft'), [e.project, ago(e.at)].filter(Boolean).join(' · '), `<div class="text past"><p>${esc(e.q)}</p></div>`) : ''}${e.me ? mine(e.me) : done(e.note)}</div>`;
+function tipHtml(n) {
+  const t = hqRows().flatMap(r => r.talks).filter(t => t.canReply && !t.debate && t.no && t.status !== 'blocked').slice(0, 2), p = hqRows().find(r => r.n), tries = [t[0] && tr('hq.try1', { a: t[0].no }), t[1] && tr('hq.try2', { a: t[0].no, b: t[1].no }), p && tr('hq.try3', { p: letterOf(p.n) })].filter(Boolean);
+  return mgrMsg('tip', '', `<div class="text"><p>${esc(tr(n ? 'hq.sayMany' : 'hq.sayNone'))}</p></div><div class="hfa">${tries.map(x => `<button type="button" class="btn ghost sm" data-try="${esc(x)}">${esc(x)}</button>`).join('')}</div>`);
+}
+let feedHtml = '';
+function renderFeed(asks = decisions()) {
+  if ($('#hqView').hidden || !inHq()) { FEED = null; feedHtml = ''; return; }
+  if (PICKED && !itemOf(PICKED)) PICKED = null;
+  const jobs = DASHDATA.jobs.filter(j => j.status !== 'held'), all = new Map([...(DASHDATA.hqLog ?? []).map(e => [`l:${e.at}`, () => logHtml(e), e.at]), ...jobs.map(j => [`j:${j.id}`, () => mgrMsg(`j:${j.id}`, j.status === 'working' ? dur(j.at) : ago(j.at), jobCard(j)), j.at])].sort((a, b) => a[2] - b[2]).map(([k, f]) => [k, f]));
+  for (const a of asks) all.set(a.key, () => askHtml(a)); if (!DASHDATA.hqLog?.some(e => e.to)) all.set('tip', () => tipHtml(asks.length)); // 번호로 시켜 본 적이 있으면 쓰는 법을 되풀이하지 않는다
+  const first = !FEED; FEED = first ? [...all.keys()] : [...FEED.filter(k => all.has(k)), ...[...all.keys()].filter(k => !FEED.includes(k))];
+  if (all.has('tip')) FEED = [...FEED.filter(k => k !== 'tip'), 'tip'];
+  const box = $('#hqFeed'), end = box.scrollHeight - box.scrollTop - box.clientHeight < 40, html = FEED.map(k => all.get(k)()).join('');
+  if (html !== feedHtml) { syncHtml($('#hqLogs'), feedHtml = html); if (!first && end) box.scrollTop = box.scrollHeight; }
+  if (first) { const k = PICKED ? asks.find(a => a.t.id === PICKED)?.key : asks[0]?.key, el = k && feedEl(k); box.scrollTop = el ? el.offsetTop - box.offsetTop - 8 : box.scrollHeight; }
+  drawRcv(); drawWaits();
+}
+const feedEl = key => $(`#hqLogs [data-id="${CSS.escape(key)}"]`);
+// 입력칸 위의 한 줄: 지금 쓰는 말이 누구에게 가는지
+function drawRcv() {
+  const x = PICKED && itemOf(PICKED), clis = x && (x.agent ? [x.agent] : (x.members ?? []).map(m => m.cli));
+  const html = x ? `${face(clis, false, null, true)}<span>${tr('hq.toTalk', { who: `<b>${noOf(x.id) ? `${noOf(x.id)} ` : ''}${esc(x.title ?? '')}</b>` })}</span><button type="button" class="x" data-unpick aria-label="${esc(tr('hq.unpick'))}" title="${esc(tr('hq.unpick'))} (Esc)">${X}</button>` : `<span class="cface mgr">${MGR_SVG}</span><span>${tr('hq.toTalk', { who: `<b>${esc(tr('mgr.title'))}</b>` })}</span>`;
+  const box = $('#cmdRcv'); if (box.drawn !== html) { box.drawn = html; box.innerHTML = html; }
+  const ph = tr(x ? 'hq.answerPlaceholder' : 'hq.cmdPlaceholder'); if (cmdIn.dataset.hint !== ph) hint(cmdIn, ph);
+}
+async function pickTalk(id, text = null) {
+  PICKED = id; if (text != null) cmdIn.value = text; syncCmd(); renderFeed();
+  const el = $('#hqLogs .m.on'), see = () => { const box = $('#hqFeed'), a = el?.getBoundingClientRect(), b = box.getBoundingClientRect(); if (a && (a.bottom > b.bottom || a.top < b.top)) box.scrollTop += a.height > b.height || a.top < b.top ? a.top - b.top - 8 : a.bottom - b.bottom + 8; };
+  see(); cmdIn.focus({ preventScroll: true }); cmdIn.setSelectionRange(cmdIn.value.length, cmdIn.value.length);
+  const r = await api(`/api/hq/last?id=${encodeURIComponent(id)}`).then(r => r.json()).catch(() => null), t = (DASHDATA?.hq ?? []).flatMap(r => r.talks).find(t => t.id === id);
+  LASTS.set(id, { text: r?.text || t?.text || '' }); if (PICKED === id) { renderFeed(); see(); }
+}
+function unpick() { if (!PICKED) return; PICKED = null; keepCmd(); renderFeed(); cmdIn.focus(); }
+// 답한 것을 기록에 남기고, 물었던 자리에 그대로 둔다
+async function settle(a, what) {
+  const e = await api('/api/hq/log', { json: { id: a.t.id, no: noOf(a.t.id), title: a.t.title, project: a.project, agent: a.t.agents?.[0], q: a.t.perm ? [tr('hq.askPerm', { tool: a.t.perm.tool }), a.t.perm.what].filter(Boolean).join('\n') : a.t.mergeAsk ? `${tr('merge.ask')} ${a.t.mergeAsk}` : a.t.line || a.job?.ask || a.t.title, ...what } }).then(r => r.ok ? r.json() : null).catch(() => null);
+  SETTLED.add(a.key); if (e && FEED) { const i = FEED.indexOf(a.key); if (i >= 0) FEED[i] = `l:${e.at}`; (DASHDATA.hqLog ??= []).push(e); }
+  if (a.job && what.me) await api('/api/commander', { json: { id: a.job.id, op: 'drop' } }).catch(() => {}); // 감독이 물어 둔 것에 내가 답했다
+  if (PICKED === a.t.id) PICKED = null; await refresh();
+}
+async function feedAct(a, act) {
+  const { t, job, key } = a, call = (path, json) => api(path, { json }).then(r => r.json()).catch(() => ({ error: tr('common.netError') })), room = `/api/rooms/${encodeURIComponent(t.id)}`;
+  if (act === 'open') return goTalk(t.id); if (act === 'pick') return pickTalk(t.id); if (act === 'tip') return pickTalk(t.id, job?.reply || t.draft);
+  FBUSY.add(key); FERR.delete(key); renderFeed(); let r, note = '';
+  if (act === 'drop') r = await call('/api/commander', { id: job.id, op: 'drop' });
+  else if (act === 'allow' || act === 'deny') { r = await call(`${room}/answer`, { ask: t.perm.id, allow: act === 'allow' }); note = tr(act === 'allow' ? 'hq.allowed' : 'hq.denied'); }
+  else { // 합치기: 감독이 물어 둔 것이면 감독이, 아니면 여기서. 제목은 AI가 적은 것을 쓴다. 정해 둔 것이 없으면 머지 창에서 고른다
+    note = tr('hq.merged');
+    if (job?.action === 'merge') r = await call('/api/commander', { id: job.id, op: 'send' });
+    else if (t.status === 'merge') r = await call(`${room}/merge`, {});
+    else { const m = await mergeCall(t.id, 'merge'); if (!m.error && m.files.length && !m.title) { FBUSY.delete(key); renderFeed(); return openMerge(t.id); } r = m.error ? m : await call(`${room}/merge`, { title: m.title ?? '', skip: m.files.filter(f => f.kept).map(f => f.file) }); }
+  }
+  FBUSY.delete(key); if (r.error) { FERR.set(key, r.error); return renderFeed(); }
+  if (note) await settle(a, { note }); else await refresh();
+}
+$('#hqLogs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset, a = d.fa && decisions().find(a => a.key === b.closest('.m').dataset.id);
+  if (a) feedAct(a, d.fa); else if (d.job) jobAct(d.job, d.op, b); else if (d.talk) goTalk(d.talk);
+  else if (d.try) { PICKED = null; cmdIn.value = d.try; syncCmd(); renderFeed(); cmdIn.focus(); }
+});
+// 고른 채팅에 답한다. 번호로 써도(1/ … 2/ …) 나누지 않고 쓴 그대로 간다
+async function answerTalk(text) {
+  const id = PICKED, a = decisions().find(a => a.t.id === id), x = itemOf(id), t = a?.t ?? { id, kind: x.source ? 'session' : 'room', title: x.title, agents: [x.agent ?? x.members?.[0]?.cli], line: '' }, err = $('#cmdErr');
+  $('#cmdGo').disabled = true; err.textContent = '';
+  const r = await api('/api/dispatch', { json: { items: [{ path: DASHDATA.projectPaths?.[x.projectName] ?? null, text, by: howId(), target: { kind: t.kind, id, title: t.title } }] } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') })), bad = r.error ?? r.results?.find(x => !x.ok)?.text;
+  if (bad) { err.textContent = bad; return syncCmd(); }
+  if (cmdIn.value.trim() === text) cmdIn.value = ''; await settle(a ?? { key: '', t, project: x.projectName }, { me: text }); syncCmd();
+}
+// 맡겨 둔 일: "7번 끝나면 8번에 …". 두 개부터는 한 줄로 접는다
+let waitsOpen = false;
+function drawWaits() {
+  const l = DASHDATA?.waits ?? [], one = l.length === 1, row = w => `<div data-w="${esc(w.id)}" data-by="${esc(w.watcher)}"><span>${tr('hq.when', { title: '\u0001' }).replace('\u0001', () => talkLink(w.subject, w.title))} ${talkLink(w.watcher)}: ${esc(w.task)}</span><button type="button" class="qb" data-unwait>${esc(tr('common.cancel'))}</button></div>`;
+  const html = !l.length ? '' : (one ? `<b>${esc(tr('coach.plan'))}</b>` : `<button type="button" class="wl" data-waits aria-expanded="${waitsOpen}">${CHV}${esc(tr('hq.waits', { n: l.length }))}</button>`) + (one || waitsOpen ? l.map(row).join('') : '');
+  const box = $('#hqWaits'); box.hidden = !html; if (box.drawn !== html) { box.drawn = html; box.innerHTML = html; }
+}
+$('#hqWaits').onclick = async e => {
+  if (e.target.closest('[data-waits]')) { waitsOpen = !waitsOpen; return drawWaits(); }
+  const t = e.target.closest('[data-talk]'); if (t) return goTalk(t.dataset.talk);
+  const b = e.target.closest('[data-unwait]'); if (!b) return; const { w, by } = b.closest('[data-w]').dataset; b.disabled = true;
+  const r = await api(`/api/${itemOf(by)?.source ? 'sessions' : 'rooms'}/${encodeURIComponent(by)}/watch`, { json: { op: 'remove', watch: w } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+  if (r.error) popup(r.error); await refresh();
+};
+$('#cmdRcv').onclick = e => { if (e.target.closest('[data-unpick]')) unpick(); };
+
+// 감독과의 대화로 간다 (열어 둔 채팅은 닫는다)
+function openMgr() {
+  if (!inHq()) pickFilter('hq'); else if ($('#hqView').hidden) showDash();
+  const off = !$('#hqFeed').clientHeight; screen('detail'); if (off) { FEED = null; renderFeed(); } // 폰에서는 이제야 보인다. 정하실 것이 있는 자리로 간다
+}
+$('#mgrRow').onclick = e => { if (e.target.closest('[data-mgr]')) openMgr(); };
+// 왼쪽 목록에서 누른 것 → 처리했는지. 프로젝트를 누르면 그 프로젝트에 새로 시킬 말을 쓴다
 function hqPress(d) {
-  if (d.hp) pickFilter(null, d.hp);
-  else if ('quiet' in d) { quietAll = true; renderHq(); }
+  if ('quiet' in d) { quietAll = true; renderHq(); }
   else if ('hqstale' in d) toggleHqStale(d.hqstale);
-  else if (d.n) { cmdIn.value = `${cmdIn.value.trimEnd()}${cmdIn.value.trim() ? '\n' : ''}${d.n}/ ${d.draft ?? ''}`; syncCmd(); cmdIn.focus(); cmdIn.setSelectionRange(cmdIn.value.length, cmdIn.value.length); }
+  else if (d.n) { PICKED = null; openMgr(); cmdIn.value = `${cmdIn.value.trimEnd()}${cmdIn.value.trim() ? '\n' : ''}${d.n}/ `; syncCmd(); renderFeed(); cmdIn.focus(); cmdIn.setSelectionRange(cmdIn.value.length, cmdIn.value.length); }
   else return false;
   return true;
 }
-$('#hqRows').onclick = e => {
-  if (longPressed) { longPressed = false; return; } // 길게 눌러 태그 메뉴를 연 손가락이 떼질 때 줄이 열리지 않게
-  const d = e.target.closest('button')?.dataset; if (!d) return;
-  if (d.job) return jobAct(d.job, d.op, e.target.closest('button'));
-  if (d.go) return d.k === 'room' ? open(d.go) : openAgent(d.go);
-  hqPress(d);
-};
 async function jobAct(id, op, b) {
   b.disabled = true;
   const r = await (await api('/api/commander', { json: { id, op } }).catch(() => new Response('x'))).json().catch(() => ({ error: tr('common.netError') }));
   if (r.error) JOBERR.set(id, r.error); else JOBERR.delete(id);
-  hqHtml = ''; asideHtml = ''; await refresh();
+  feedHtml = ''; await refresh();
 }

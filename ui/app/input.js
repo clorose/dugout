@@ -17,7 +17,7 @@ document.addEventListener('keydown', e => {
   if (e.key === '/') { e.preventDefault(); if (inHq()) return $('#hqQ').focus(); screen('list'); $('#dashQ').focus(); }
   else if (e.key === 'Escape' && (!$('#chat').hidden || !$('#agentView').hidden || !$('#srvView').hidden) && !ctxMenu && !profile) { if (wide() && isCoach(current)) return; showDash(); screen('list'); }
   else if (e.key === 'j' || e.key === 'k') {
-    const rows = [...document.querySelectorAll(inHq() && !hqOpen() ? '#hqRows .hqt' : '#dashList .dr')]; if (!rows.length) return;
+    const rows = [...document.querySelectorAll('#dashList .dr')]; if (!rows.length) return;
     const i = rows.findIndex(r => r.classList.contains('sel'));
     const r = rows[Math.max(0, Math.min(rows.length - 1, i < 0 ? 0 : i + (e.key === 'j' ? 1 : -1)))];
     r.click(); r.scrollIntoView({ block: 'nearest' });
@@ -397,8 +397,8 @@ async function renameSrv(s, clear = false) {
   if (r.error) return popup(r.error);
   await Promise.all([refresh(), PROJECT ? loadServers() : Promise.resolve(), isSrv(s) ? loadServer() : Promise.resolve()]);
 }
-const CTX_ROW = '.dr[data-id], .dr[data-agent], .dr[data-sid], .hqt[data-go]';
-for (const box of [$('#dashList'), $('#hqRows')]) {
+const CTX_ROW = '.dr[data-id], .dr[data-agent], .dr[data-sid]';
+{ const box = $('#dashList');
   box.addEventListener('contextmenu', e => {
     const ch = e.target.closest(CTX_ROW); if (!ch) return;
     if (ch.dataset.sid) {

@@ -60,7 +60,7 @@ test.afterAll(async () => {
   expect(readdirSync(homedir()).filter(n => n.startsWith('.duggle-e2e-proj-'))).toEqual([]);
 });
 
-test('초기화: 에러 없이 로드되고 허들과 버전 배지가 표시된다', async ({ page }) => {
+test('초기화: 에러 없이 로드되고 브리핑과 버전 배지가 표시된다', async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
@@ -201,13 +201,13 @@ test('휴지통: 삭제된 채널을 확인하고 복구할 수 있다', async (
   await expect(page.locator('#dashList')).toContainText('휴지통이 비어 있습니다');
 });
 
-test('자율 감독: 우측 패널에서 4단계 모드 전환과 설정 저장이 동작한다', async ({ page }) => {
+test('자율 감독: 머리의 단추에서 4단계 모드 전환과 설정 저장이 동작한다', async ({ page }) => {
   // [Reg] 입력 대기 대화가 있는 서버에서 감독을 켜면 15초마다 도는 감독이 AI를 부를 수 있다.
   //   대화가 없는 서버를 따로 띄우고, AI가 한 번도 안 불렸는지까지 본다 (AI는 어차피 가짜다)
   const own = await launch();
   try {
   await page.goto(own.url);
-  await expect(page.locator('#hqAside')).toBeHidden(); await page.getByRole('button', { name: '감독 꺼짐' }).click(); await expect(page.locator('#hqAside')).toBeVisible(); // 꺼져 있으면 접혀 있다
+  await expect(page.locator('#mgrMenu')).toBeHidden(); await page.getByRole('button', { name: '자율: 꺼짐' }).click(); await expect(page.locator('#mgrMenu')).toBeVisible(); // 늘 있으면 접혀 있다
   await expect(page.locator('#mgrSeg [data-mode="off"]')).toHaveAttribute('aria-pressed', 'true');
 
   // 원클릭 모드 전환: 반자동 → 자동 → 승인
@@ -231,7 +231,7 @@ test('자율 감독: 우측 패널에서 4단계 모드 전환과 설정 저장�
   await expect(page.locator('#mgrSeg [data-mode="approve"]')).toHaveAttribute('aria-pressed', 'true');
 
   // 감독 프롬프트를 고쳐 저장하고, 다시 열어 기본값으로 되돌린다
-  const guide = page.locator('#mgrForm textarea[name="guide"]'), openGuide = async () => { await page.locator('#hqMgr').click(); await page.locator('#mgrGuide summary').click(); };
+  const guide = page.locator('#mgrForm textarea[name="guide"]'), openGuide = async () => { await page.locator('#mgrShow').click(); await page.locator('#hqMgr').click(); await page.locator('#mgrGuide summary').click(); };
   await openGuide();
   await expect(page.locator('#mgrGuideReset')).toBeDisabled();
   const original = await guide.inputValue();
@@ -261,7 +261,7 @@ test('자율 감독: 우측 패널에서 4단계 모드 전환과 설정 저장�
   await page.request.post(`${own.url}/api/i18n`, { data: { locale: 'ko' } });
 
   // 다시 꺼짐으로 복구
-  await page.locator('#mgrSeg [data-mode="off"]').click();
+  await page.locator('#mgrShow').click(); await page.locator('#mgrSeg [data-mode="off"]').click();
   await expect(page.locator('#mgrSeg [data-mode="off"]')).toHaveAttribute('aria-pressed', 'true');
 
   // 부작용: 설정 파일에 꺼짐과 저장한 권한이 남고, 모드를 바꾸는 동안 AI는 불리지 않았다
@@ -274,13 +274,13 @@ test('자율 감독: 우측 패널에서 4단계 모드 전환과 설정 저장�
 test('모바일(390px): 가로 넘침 없이 메뉴→프로젝트→대화 화면을 오간다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(baseUrl);
-  await expect(page.locator('#hqView')).toBeVisible();
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'list');
 
   const overflowHq = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   expect(overflowHq).toBe(false);
 
-  // 허들 → 메뉴
-  await page.locator('#hqBack').click();
+  // 브리핑 → 메뉴
+  await page.locator('#listBack').click();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'nav');
 
   // 메뉴 → 프로젝트 목록
@@ -302,10 +302,10 @@ test('다국어(i18n): 언어 전환이 UI에 즉시 반영되고 영어 모드�
   await page.locator('#setTab-look').click();
   await page.selectOption('#langSel', 'en');
   await page.locator('#setClose').click();
-  await expect(page.locator('#hqView h2')).toHaveText('Huddle');
+  await expect(page.locator('#listTitle')).toHaveText('Briefing');
   await expect(page.locator('#mgrSeg [data-mode="semi"]')).toHaveText('Semi-Auto');
 
-  // 영어 모드에서 실제 화면(사이드바·허들·감독 패널·지시 바)에 한글이 남지 않는지 자동 검사
+  // 영어 모드에서 실제 화면(사이드바·브리핑·감독 패널·지시 바)에 한글이 남지 않는지 자동 검사
   const visibleHangul = () => page.evaluate(() => {
     const isVisible = el => {
       if (!el || el.hidden) return false;
@@ -326,9 +326,9 @@ test('다국어(i18n): 언어 전환이 UI에 즉시 반영되고 영어 모드�
     return [...new Set(words)];
   });
 
-  // 허들 화면(사이드바+허들+감독+지시바) 중 프로젝트/대화 제목(테스트 픽스처 한글)을 제외한 UI 크롬 검사
+  // 브리핑 화면(사이드바+목록 머리+감독+지시바) 중 프로젝트/대화 제목(테스트 픽스처 한글)을 제외한 UI 크롬 검사
   const hqChromeHangul = await page.evaluate(() => {
-    const pick = ['#side #filters', '#side #tagnav', '#side .side-foot', '#hqView > header', '#hqAside', '#cmdForm .bar'];
+    const pick = ['#side #filters', '#side #tagnav', '#side .side-foot', '#hqView > header', '#mgrRow', '#hqFilter', '#mgrMenu', '#cmdForm .bar'];
     const txt = pick.map(s => document.querySelector(s)?.innerText || '').join(' ').replace(/한국어/g, '');
     return [...new Set(txt.match(/[가-힣]+/g) || [])];
   });
@@ -341,13 +341,13 @@ test('다국어(i18n): 언어 전환이 UI에 즉시 반영되고 영어 모드�
 
   await page.reload();
   await expect(page.locator('#langSel')).toHaveValue('en');
-  await expect(page.locator('#hqView h2')).toHaveText('Huddle');
+  await expect(page.locator('#listTitle')).toHaveText('Briefing');
 
   await pickLang(page, 'ja');
-  await expect(page.locator('#hqView h2')).toHaveText('ハドル');
+  await expect(page.locator('#listTitle')).toHaveText('ブリーフィング');
 
   await pickLang(page, 'zh-CN');
-  await expect(page.locator('#hqView h2')).toHaveText('集中看板');
+  await expect(page.locator('#listTitle')).toHaveText('简报');
 
   await pickLang(page, 'auto');
 });

@@ -21,13 +21,13 @@ function coachSay(p) {
 }
 const coachRow = p => { const c = coachOf(p); return `<button type="button" class="crow${c && c.id === current ? ' sel' : ''}${c?.unseen ? ' unseen' : ''}" data-coach><span class="cface">${COACH_SVG}</span><span class="ct"><b>${esc(tr('coach.title'))}</b><span>${esc(coachSay(p))}</span></span></button>`; };
 
-let PTAB = 'chat'; const NUM = new Map(); // NUM = 채팅 id → 보이는 번호. 코치에게 "2번"이라고 하면 이 번호다
+let PTAB = 'chat';
 const projTalks = p => { const l = talksOf(DASHDATA, p), d = x => !!x.kind && !x.source; return [l.filter(x => !d(x)), l.filter(d)]; };
-const rowNo = id => inProject() && NUM.has(id) ? `<span class="no">${NUM.get(id)}</span>` : '';
+// 채팅 번호. 서버가 매기고(lib/numbers.mjs), 브리핑과 코치도 같은 번호를 쓴다
+const noOf = id => DASHDATA?.nos?.[id] ?? null, rowNo = id => (inProject() || inHq()) && noOf(id) ? `<span class="no">${noOf(id)}</span>` : '';
 const pEmpty = (a, b = '') => `<div class="dempty"><b>${esc(tr(a))}</b>${b ? esc(tr(b)) : ''}</div>`;
 function projectHtml(d) {
   const [chats, debates] = projTalks(PROJECT), srv = SRV.project === PROJECT ? SRV.list : null, idle = IDLE.get(PROJECT)?.list ?? null;
-  NUM.clear(); [...chats, ...debates].forEach((x, i) => NUM.set(x.id, i + 1));
   const tabs = [['chat', 'proj.chats', chats.length + debates.length], ['server', 'proj.servers', srv?.length], ['tree', 'proj.trees', idle?.length]]
     .map(([k, key, n]) => `<button type="button" role="tab" data-ptab="${k}" aria-selected="${PTAB === k}" tabindex="${PTAB === k ? 0 : -1}">${esc(tr(key))}<span>${n ?? ''}</span></button>`).join('');
   return `<div class="phead">${coachRow(PROJECT)}<div class="ptabs" role="tablist">${tabs}</div></div>${PTAB === 'server' ? serverTab(srv) : PTAB === 'tree' ? treeTab(idle) : chatTab(d, chats, debates)}`;

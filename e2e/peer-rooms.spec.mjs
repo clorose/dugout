@@ -44,10 +44,10 @@ test('붙인 그림은 그쪽 기기로 가서, 그쪽에서 열 수 있는 경�
   const path = said().at(-1).match(/: (\S+)\]/)[1]; expect(path.startsWith(far.root)).toBe(true); expect(existsSync(path)).toBe(true); expect(readFileSync(path).equals(png)).toBe(true); await expect(page.locator('#log .upimg img').last()).toBeVisible();
 });
 
-test('허들에서 번호로 지시해도 그쪽 채널이 받는다', async ({ page }) => {
-  await gotoApp(page, near); const n = await page.evaluate(() => DASHDATA.hq.find(r => r.name === 'minecraft')?.n); expect(n).toBeGreaterThan(0);
-  await page.locator('#cmdIn').fill(`${n}/ 허들에서 보낸 말`); await page.locator('#cmdGo').click(); await expect(page.locator('#cmdPlan')).toContainText('블록 놓기'); await page.screenshot({ path: test.info().outputPath('plan.png') });
-  await page.locator('#cmdPlan [data-send], #cmdPlan .btn:not(.ghost)').last().click(); await expect.poll(() => said().at(-1)).toBe('허들에서 보낸 말');
+test('브리핑에서 번호로 지시해도 그쪽 채널이 받는다', async ({ page }) => {
+  await gotoApp(page, near); const n = await page.evaluate(() => DASHDATA.hq.find(r => r.name === 'minecraft')?.talks[0]?.no); expect(n).toBeGreaterThan(0);
+  await page.locator('#cmdIn').fill(`${n}/ 브리핑에서 보낸 말`); await page.locator('#cmdGo').click(); await expect(page.locator('#cmdPlan')).toContainText('블록 놓기'); await page.screenshot({ path: test.info().outputPath('plan.png') });
+  await page.locator('#cmdPlan [data-send], #cmdPlan .btn:not(.ghost)').last().click(); await expect.poll(() => said().at(-1)).toBe('브리핑에서 보낸 말');
 });
 
 test('비밀 값이 틀리거나 1:1이 아닌 채널, 허락하지 않은 일은 받지 않는다', async () => {

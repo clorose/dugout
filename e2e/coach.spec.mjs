@@ -18,14 +18,14 @@ test('프로젝트를 누르면 코치가 먼저 나온다. AI는 부르지 않�
   const app = await start(); try {
     await page.setViewportSize({ width: 1440, height: 900 }); await go(page, app);
     await expect(page.locator('#title')).toContainText('코치'); await expect(page.locator('#title')).toContainText('moon-farm만 봅니다');
-    await expect(page.locator('#log')).toContainText('할 일을 말해 주세요'); await expect(page.locator('.crow')).toHaveClass(/sel/); await expect(page.locator('.crow')).toContainText('답을 기다리는 채팅 1개');
+    await expect(page.locator('#log')).toContainText('할 일을 말해 주세요'); await expect(page.locator('[data-coach]')).toHaveClass(/sel/); await expect(page.locator('[data-coach]')).toContainText('답을 기다리는 채팅 1개');
     await expect(page.locator('.dsec.talks .dr')).toHaveCount(3); await expect(page.locator('.dsec.talks .no')).toHaveText(['1', '2', '3']); await expect(page.locator('[data-ptab="tree"]')).toHaveText('워크트리1');
     await expect(page.locator('#roomPerm')).toBeHidden(); await expect(page.locator('#roomMore')).toHaveCount(0); await shot(page, 'coach');
     await page.locator('[data-ptab="tree"]').click(); await expect(page.locator('.plist li')).toContainText('feat/fishing'); await shot(page, 'trees');
     await page.locator('[data-ptab="server"]').click(); await expect(page.locator('.plist')).toContainText('서버 추가'); await shot(page, 'servers');
-    await page.locator('[data-ptab="chat"]').click(); await page.locator('.dr[data-id="r-music"]').click(); await expect(page.locator('#title')).toContainText('농장 배경 음악'); await expect(page.locator('.crow')).not.toHaveClass(/sel/);
+    await page.locator('[data-ptab="chat"]').click(); await page.locator('.dr[data-id="r-music"]').click(); await expect(page.locator('#title')).toContainText('농장 배경 음악'); await expect(page.locator('[data-coach]')).not.toHaveClass(/sel/);
     await page.locator('#chat [data-pane-close]').click(); await expect(page.locator('#title')).toContainText('코치'); // 닫으면 코치로 돌아온다
-    // 코치는 채팅이 아니다: 목록·허들·검색에 없다
+    // 코치는 채팅이 아니다: 목록·브리핑·검색에 없다
     const d = await page.evaluate(() => api('/api/dashboard').then(r => r.json())); expect(JSON.stringify([d.waiting, d.recent, d.working, d.hq])).not.toContain(d.coaches['moon-farm'].id);
     expect(app.aiCalls()).toHaveLength(0);
   } finally { await app.stop(); }
@@ -47,7 +47,7 @@ test('맡겨 둔 일: 앞의 채팅이 끝나면 코치가 깨어나 다음 채�
     await page.locator('#input').fill('모델 끝나면 수확 이어서 만들게 해'); await page.locator('#send').click();
     const step = page.locator('#roomW .step'); await expect(step).toContainText('작물 모델 깎기 끝나면 밭 심기와 수확에 수확 만들기를 시키기', { timeout: 15000 }); await expect(step).toContainText('기다리는 중');
     const asked = app.aiCalls().find(c => c.prompt.includes('모델 끝나면')); expect(asked.prompt).toContain('[지금 상황]'); expect(asked.prompt).toContain('[[commit: all]]'); expect(asked.prompt).not.toContain('지침이 바뀌었습니다'); expect(asked.prompt).toMatch(/1\. 작물 모델 깎기 · Codex · 일하는 중 \| ID: r-model/); expect(asked.prompt).not.toContain('심기까지 됐습니다'); expect(asked.prompt).not.toContain('feat/fishing');
-    await expect(page.locator('.crow')).toContainText('답을 기다리는 채팅 1개');
+    await expect(page.locator('[data-coach]')).toContainText('답을 기다리는 채팅 1개');
     const n = app.aiCalls().length; await page.waitForTimeout(4000); expect(app.aiCalls()).toHaveLength(n); await expect(step).toHaveCount(1); await shot(page, 'waiting'); // 기다리는 동안 AI를 부르지 않는다
     rmSync(join(app.base, 'fake', 'hold'));
     await expect(page.locator('#log')).toContainText('에 시켰습니다', { timeout: 20000 }); await expect(page.locator('.cnote summary')).toContainText('작물 모델 깎기'); await expect(page.locator('#log .m.me')).toHaveCount(1); expect(app.aiCalls().some(c => c.prompt.includes('일을 마쳤습니다: 작물 모델 깎기') && c.prompt.includes('호박까지 만들었습니다.'))).toBe(true); await expect(step).toHaveCount(0);
@@ -82,8 +82,8 @@ test('커밋 시키기: 남은 작업이 있는 채팅만 위에 나오고, 거�
 test('폰: 목록에서 코치를 눌러야 넘어가고, 뒤로 가면 목록이다', async ({ page }) => {
   const app = await start(); try {
     await page.setViewportSize({ width: 390, height: 844 }); await go(page, app);
-    await expect(page.locator('.crow')).toBeVisible(); await expect(page.locator('#chat')).toBeHidden(); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await shot(page, 'phone-list');
-    await page.locator('.crow').click(); await expect(page.locator('#title')).toContainText('코치'); await expect(page.locator('#input')).toBeVisible(); await shot(page, 'phone-coach');
-    await page.locator('#back').click(); await expect(page.locator('.crow')).toBeVisible();
+    await expect(page.locator('[data-coach]')).toBeVisible(); await expect(page.locator('#chat')).toBeHidden(); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await shot(page, 'phone-list');
+    await page.locator('[data-coach]').click(); await expect(page.locator('#title')).toContainText('코치'); await expect(page.locator('#input')).toBeVisible(); await shot(page, 'phone-coach');
+    await page.locator('#back').click(); await expect(page.locator('[data-coach]')).toBeVisible();
   } finally { await app.stop(); }
 });

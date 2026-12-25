@@ -36,13 +36,13 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { const { left } = await app.stop(); expect(left).toEqual([]); });
 
-test('스크립트·태그가 든 제목과 답은 글자로만 보이고 실행되지 않는다 (허들·목록·대화)', async ({ page }) => {
+test('스크립트·태그가 든 제목과 답은 글자로만 보이고 실행되지 않는다 (브리핑·목록·대화)', async ({ page }) => {
   // [Inv][L3·Neg] AGENTS.md: "AI 답을 화면에 넣을 때는 esc나 md를 거친다". 로그인이 없는 화면이라 답에 든 스크립트가 돌면 안 된다
   const dialogs = []; page.on('dialog', d => { dialogs.push(d.message()); d.dismiss(); });
-  const planted = () => page.evaluate(() => ({ xss: window.__xss ?? null, bad: document.querySelectorAll('img[src="x"], iframe, #log script, #dashList script, #hqRows script, [onerror], [onload], [onmouseover], a[href^="javascript"]').length }));
+  const planted = () => page.evaluate(() => ({ xss: window.__xss ?? null, bad: document.querySelectorAll('img[src="x"], iframe, #log script, #dashList script, #hqLogs script, [onerror], [onload], [onmouseover], a[href^="javascript"]').length }));
 
   await gotoApp(page, app);
-  await expect(page.locator('#hqRows')).toContainText('<script>window.__xss = 2</script>'); // 허들: 답의 한 줄이 글자 그대로
+  await expect(page.locator('#dashList')).toContainText('<script>window.__xss = 2</script>'); // 브리핑: 답의 한 줄이 글자 그대로
   expect(await planted()).toEqual({ xss: null, bad: 0 });
 
   await openProject(page, 'beta-api');
@@ -88,7 +88,7 @@ test('답의 표·링크·인용·들여쓴 목록이 그려지고, 표 칸과 �
   expect(r.etc).toEqual({ q: 1, hr: 1, li: ['', 'in1', 'in2'] }); expect(r.xss).toBe(null);
 });
 
-test('5초 갱신: 쓰던 글이 지워지지 않는다 (대화 입력칸에 새 답이 와도, 목록 검색칸, 허들 지시칸)', async ({ page }) => {
+test('5초 갱신: 쓰던 글이 지워지지 않는다 (대화 입력칸에 새 답이 와도, 목록 검색칸, 브리핑 지시칸)', async ({ page }) => {
   // [Inv] AGENTS.md: "5초마다 다시 그려도 쓰던 글 … 이 바뀌지 않아야 한다"
   await gotoApp(page, app);
   await page.locator('#cmdIn').fill('1. alpha-web: 테스트 돌려줘');
@@ -224,7 +224,7 @@ test('화면이 새로 바뀌면: 쓰던 글이 없으면 새로고침해 보던
   await expect(page.locator('#input')).toHaveValue('');
 });
 
-test('데스크톱(1440px): 허들·목록·대화·새 채널 화면이 가로로 넘치지 않는다', async ({ page }) => {
+test('데스크톱(1440px): 브리핑·목록·대화·새 채널 화면이 가로로 넘치지 않는다', async ({ page }) => {
   // [Inv] AGENTS.md: "데스크톱(1440px)과 폰(390px) 둘 다 확인한다". 긴 제목·긴 코드 줄이 있어도 넘치지 않아야 한다
   await gotoApp(page, app);
   expect(await overflowX(page)).toBe(0);

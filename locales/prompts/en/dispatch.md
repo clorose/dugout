@@ -4,7 +4,7 @@ Candidate projects (name: path · aliases the user registered):
 {projects}
 
 <<nums>>
-Numbers on the screen (number: project, or number-number: a conversation in that project). When the user says "number 1", "tell 1 to", "1-2", they mean these. Put that number in num exactly as written. null if they did not use a number:
+Numbers on the screen. A number is a chat and a letter is a project. When the user says "number 36", "tell 36 to", they mean that chat. When they say "B", "in B", they mean a new chat in that project. Put that number or letter in num exactly as written. null if they did not use one. If the work should wait until another chat finishes ("when 7 is done, have 8 …"), put the number of the chat that must finish first (7) in after. Otherwise null:
 {nums}
 
 <</nums>>
@@ -24,12 +24,12 @@ Rules:
 - Otherwise find the matching project among the candidates. Match abbreviations and names written in another script against the candidate names too (e.g. "blog" or "ブログ" → my-blog).
 - If two or more candidates could match, do not choose: set path to null and put their paths in candidates (e.g. "blog" when both my-blog and beauty-blog exist). If only one matches, put it in path and leave candidates an empty array.
 - If no candidate matches, set path to null and candidates to an empty array.
-- text is the instruction to send to that project's AI. Write what the user wants relayed as a direct instruction (e.g. "tell 1 to commit and" → "commit"). Do not translate it. Keep the user's own words and remove only the leading number ("1/", "2.") and the project name. If it ends with a connective leading into the next instruction ("and then"), drop the connective so it reads as a complete instruction.
+- text is the instruction to send to that project's AI. Write what the user wants relayed as a direct instruction (e.g. "tell 1 to commit and" → "commit"). Do not translate it. Keep the user's own words and remove only the leading number ("36/", "2.") and the project name. If it ends with a connective leading into the next instruction ("and then"), drop the connective so it reads as a complete instruction.
 - merge is true if the instruction is only to commit, merge or combine. false if it asks for other work as well.
 - Answer right away without reading files or using tools.
 
 Output exactly one JSON array:
-[{"said": "what the user called it", "path": "the candidate's path exactly as listed, or null", "candidates": [], "text": "instruction to send", "merge": false<<nums>>, "num": "the number the user said, or null"<</nums>><<talks>>, "talk": "conversation id or null", "why": "reason (in English)"<</talks>>}]
+[{"said": "what the user called it", "path": "the candidate's path exactly as listed, or null", "candidates": [], "text": "instruction to send", "merge": false<<nums>>, "num": "the number the user said, or null", "after": number of the chat that must finish first, or null<</nums>><<talks>>, "talk": "conversation id or null", "why": "reason (in English)"<</talks>>}]
 
 User's instructions:
 {text}

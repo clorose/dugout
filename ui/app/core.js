@@ -47,15 +47,13 @@ function applyI18n() {
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', tr(el.dataset.i18nAria));
   if (!/Mac/.test(navigator.platform)) for (const k of document.querySelectorAll('kbd[data-mod]')) k.textContent = `Ctrl+${k.dataset.mod}`;
   for (const h of document.querySelectorAll('.bighint')) h.textContent = matchMedia('(pointer:coarse)').matches ? '' : tr('common.modEnterSend', { mod: /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl' });
-  if (typeof lastFiltersHtml !== 'undefined') { lastFiltersHtml = ''; lastTagHtml = ''; lastDashHtml = ''; asideHtml = ''; hqHtml = ''; }
+  if (typeof lastFiltersHtml !== 'undefined') { lastFiltersHtml = ''; lastTagHtml = ''; lastDashHtml = ''; feedHtml = ''; }
   if (typeof renderHow === 'function') renderHow();
   if (typeof renderSet === 'function') renderSet();
   if (typeof lastView !== 'undefined' && lastView && current) applyView(lastView); // 열려 있는 대화도 고른 언어로 다시 그린다 (역할·표결·제안 이름)
   if (typeof DASHDATA !== 'undefined' && DASHDATA) {
     renderNav();
     if (typeof inHq === 'function' && inHq()) renderHq(); else renderDash();
-  } else {
-    const ds = $('#mgrDoneSum'); if (ds) ds.textContent = tr('mgr.doneSummary', { n: 0 });
   }
 }
 async function loadI18n(langQuery = '') {

@@ -62,7 +62,7 @@ test('테두리 색: 한 프로젝트에 같은 AI가 여럿이면 모두 서로
   expect([...beta].sort()).toEqual(['v1', 'v2', 'v3']);
   expect(await colors('gamma-cli', ['room-gamma'])).toEqual(['']);
   await page.locator('[data-f="active"]').first().click(); await expect(row(page, 'room-keep')).toBeVisible(); await expect(page.locator('#dash .dr .av:is(.v1, .v2, .v3)')).toHaveCount(0);
-  await page.locator('[data-f="hq"]').first().click(); await expect(page.locator('#hqRows .hqt').first()).toBeVisible(); await expect(page.locator('#hqRows .av:is(.v1, .v2, .v3)')).toHaveCount(0); // 허들도 섞인 화면이다
+  await page.locator('[data-f="hq"]').first().click(); await expect(page.locator('#dashList .hqh').first()).toBeVisible(); await expect(page.locator('#dashList .av:is(.v1, .v2, .v3)')).toHaveCount(0); // 브리핑도 섞인 화면이다
   await gotoApp(page, app);
   expect(await colors('beta-api', ['room-tag', 'room-del', 'room-keep'])).toEqual(beta);
 });
@@ -128,10 +128,10 @@ test('진행 중: 활동 중(새 답 먼저, 그다음 일하는 중)과 대기 
   await expect(row(page, 'room-old')).toBeVisible();
   await gotoApp(page, app); await nav.click();
   await expect(stale).toHaveAttribute('aria-expanded', 'true');
-  // 허들에서 펼쳐도 로고가 제목을 덮지 않는다
-  await page.locator('#filters [data-f="hq"]').click(); await page.locator('#hqRows [data-hqstale="delta-docs"]').click();
-  const old = page.locator('#hqRows .hqt[data-go="room-old"]'), box = q => old.locator(q).first().evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.right, (r.top + r.bottom) / 2]; });
-  await expect(old).toBeVisible(); const [logo, title] = [await box('.fc .av'), await box('.t')]; expect(logo[1]).toBeLessThanOrEqual(title[0]); expect(Math.abs(logo[2] - title[2])).toBeLessThan(3);
+  // 브리핑에서도 로고가 제목을 덮지 않는다
+  await page.locator('#filters [data-f="hq"]').click(); await page.locator('#dashList [data-hqstale="delta-docs"]').click();
+  const old = row(page, 'room-old'), box = q => old.locator(q).first().evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.right, (r.top + r.bottom) / 2]; });
+  await expect(old).toBeVisible(); const [logo, title] = [await box('.fc .av'), await box('.tt')]; expect(logo[1]).toBeLessThanOrEqual(title[0]); expect(Math.abs(logo[2] - title[2])).toBeLessThan(3);
   // 한참 멈춘 대화는 열어 보기만 하면 그 안에 그대로 있고, 말을 걸면 활동 중으로 올라간다
   const inStale = page.locator('#dashList .dsec.stale .dr[data-id="room-old"]');
   await old.click(); await expect(inStale).toHaveClass(/sel/); await refreshNow(page); await expect(inStale).toBeVisible();
@@ -185,10 +185,10 @@ test('우클릭 태그: 색 태그를 붙이면 왼쪽 태그 목록에 모이�
   expect(app.rootJson('tags.json').tags).toEqual({});
 });
 
-test('보관: 회색 태그를 붙인 대화는 진행 중과 허들에서 빠지고 보관됨에 모인다', async ({ page }) => {
+test('보관: 회색 태그를 붙인 대화는 진행 중과 브리핑에서 빠지고 보관됨에 모인다', async ({ page }) => {
   // [ST] README "보관": 진행 중 → 보관됨 → (보관 해제) → 진행 중
   await gotoApp(page, app);
-  await expect(page.locator('#hqRows')).toContainText('감마 대화');
+  await expect(page.locator('#dashList')).toContainText('감마 대화');
   await openProject(page, 'gamma-cli');
   await row(page, 'room-gamma').click({ button: 'right' });
   await page.locator('.ctx [data-tag="gray"]').click();
@@ -199,7 +199,7 @@ test('보관: 회색 태그를 붙인 대화는 진행 중과 허들에서 빠�
   await expect(page.locator('#listTitle')).toHaveText('진행 중');
   await expect(row(page, 'room-gamma')).toHaveCount(0);
   await page.locator('#filters [data-f="hq"]').click();
-  await expect(page.locator('#hqRows')).not.toContainText('감마 대화');
+  await expect(page.locator('#dashList')).not.toContainText('감마 대화');
 
   // 보관을 풀면 다시 진행 중으로 돌아온다
   await page.locator('#filters [data-f="kept"]').click();
@@ -263,7 +263,7 @@ test('휴지통: 영구 삭제와 비우기는 한 번 더 눌러야 하고, 확
 });
 
 test('프로젝트 삭제: duggle에서만 빠지고 폴더와 대화는 남는다. +로 같은 폴더를 다시 추가하면 돌아온다', async ({ page }) => {
-  // [ST] README "프로젝트 삭제": 보임 → 삭제(메뉴·허들에서 빠짐) → 되살리기. [L3·Neg] 확인을 취소하면 그대로
+  // [ST] README "프로젝트 삭제": 보임 → 삭제(메뉴·브리핑에서 빠짐) → 되살리기. [L3·Neg] 확인을 취소하면 그대로
   const pop = page.locator('dialog.askbox');
   await gotoApp(page, app);
   const nav = page.locator('#projects [data-p="gamma-cli"]');
@@ -278,7 +278,7 @@ test('프로젝트 삭제: duggle에서만 빠지고 폴더와 대화는 남는�
   await page.locator('.ctx button', { hasText: '프로젝트 삭제' }).click();
   await pop.locator('[value=ok]').click();
   await expect(nav).toHaveCount(0);
-  await expect(page.locator('#hqRows')).not.toContainText('gamma-cli');
+  await expect(page.locator('#dashList')).not.toContainText('gamma-cli');
   expect(app.rootJson('project-order.json').removed).toEqual(['gamma-cli']);
   expect(existsSync(app.proj('gamma-cli'))).toBe(true); // 폴더는 그대로
   expect(app.history('room-gamma').length).toBe(2); // 대화 파일도 그대로

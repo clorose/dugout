@@ -1,4 +1,4 @@
-// README 스크린샷을 4개 언어로 찍는다: node scripts/shoot-readme.mjs [언어…]   → docs/screenshots/<언어>/{huddle,project,debate}.png
+// README 스크린샷을 4개 언어로 찍는다: node scripts/shoot-readme.mjs [언어…]   → docs/screenshots/<언어>/{briefing,project,debate}.png
 // 지어낸 프로젝트·대화만 쓰고, 서버와 가짜 CLI는 E2E 것(e2e/_server.mjs)을 빌린다. 실제 홈·세션·AI에 닿지 않는다.
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -66,9 +66,9 @@ for (const lang of langs) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: lang, colorScheme: 'light' });
     await page.addInitScript(l => localStorage.setItem('dugout:lang', l), lang);
     await page.request.post(`${app.url}/api/i18n`, { data: { locale: lang } });
-    await gotoApp(page, app); await page.locator('.hq').nth(3).waitFor();
+    await gotoApp(page, app); await page.locator('#dashList .hqh').nth(3).waitFor();
     const shot = async name => { await page.mouse.move(720, 899); await page.waitForTimeout(400); await page.screenshot({ path: join(dir, `${name}.png`) }); console.log(lang, name); };
-    await shot('huddle');
+    await shot('briefing');
     await openProject(page, 'billing-api');
     await openRoomRow(page, T[lang].hook[0]); await shot('project');
     await openRoomRow(page, T[lang].debate[0]); await shot('debate');

@@ -28,7 +28,7 @@ for (const width of [1440, 390]) test(`첫 실행 ${width}px: 연결 안내 → 
     await view.getByRole('button', { name: '시작하기' }).click();
     await expect(page.locator('#hqView')).toBeVisible();
     await gotoApp(page, app);
-    await expect(page.locator('#hqView')).toBeVisible();
+    await expect(page.locator(width < 721 ? '#mgrRow' : '#hqView')).toBeVisible();
     await expect(view).toBeHidden();
     expect(errors).toEqual([]);
     expect(app.aiCalls()).toEqual([]); // 상태만 보고 AI는 부르지 않는다
@@ -103,7 +103,7 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
     await page.locator('#setTab-models').click();
     const drop = pane.locator('[data-drop="codex:gpt-6-luna"]');
     await drop.click();
-    await expect(pane.locator('li.arm')).toContainText('빼면 기본 모델을 씁니다: 브리핑');
+    await expect(pane.locator('li.arm')).toContainText('빼면 기본 모델을 씁니다: 요약');
     await pane.locator('.set-lead').click();
     await expect(pane.locator('li.arm')).toHaveCount(0);
     expect(saved(app).models.map(m => m.id)).toContain('codex:gpt-6-luna');

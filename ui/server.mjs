@@ -35,10 +35,12 @@ import { loadManager, saveManager, managerState, managerSettings, tickManager } 
 import { blocked } from '../lib/guard.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
+import { addHqLog, forgetTalk, hqLog } from '../lib/hq-log.mjs';
+import { numbers } from '../lib/numbers.mjs';
 import { canCoach, coachLeft, coaches, noteShown, openCoach } from '../lib/coach.mjs';
 import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, stopHeld, deliver } from '../lib/queue.mjs';
 import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
-import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom } from '../lib/watch.mjs';
+import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
 import { adopt, pastChats, earlier } from '../lib/adopt.mjs';
 import { rotOf } from '../lib/rot.mjs';
 import { withAgents } from '../lib/subagents.mjs';
@@ -285,7 +287,7 @@ async function handle(req, res) {
     const hidden = new Set(hiddenSessions()), rooms = withoutRemoved([...indexedRooms(), ...(await peerRooms()).filter(r => !hidden.has(r.id) || !away.push(r))], off).sort((a, b) => b.mtime - a.mtime), d = dashboard(rooms, sessions);
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
-    return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), removed: [...off], tagNames: loadTags().names, orders: loadTags().orders, times: timesOf(), jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
+    return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, orders: loadTags().orders, times: timesOf(), jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
   if (req.method === 'POST' && p === '/api/upload') {
@@ -434,6 +436,9 @@ async function handle(req, res) {
     if (!Array.isArray(b.items) || !b.items.length) return json(res, 400, { error: tt('err.nothingToSend') });
     return json(res, 200, await dispatch(b.items));
   }
+  // 브리핑의 지난 기록을 남기고, 고른 채팅의 마지막 답 전문을 준다 (AI는 부르지 않는다)
+  if (req.method === 'POST' && p === '/api/hq/log') { const e = addHqLog(await readBody(req) ?? {}); return e ? json(res, 200, e) : json(res, 400, { error: tt('err.badRequest') }); }
+  if (req.method === 'GET' && p === '/api/hq/last') { const id = url.searchParams.get('id') ?? ''; return json(res, 200, { text: String((roomAnswer(id) ?? await sessionDetail(id).catch(() => null))?.text ?? '') }); }
   // 브리핑: 안 본 답을 AI가 한 줄씩 정리해 저장한다. 허들이 그 줄을 보여 준다 (답이 바뀐 대화만 새로 정리한다)
   // 무엇이 들어가는지 먼저 보여 주고(GET, AI를 부르지 않는다), 고른 대화만 정리한다(POST). 고르지 않은 요청으로는 AI를 부르지 않는다
   if (req.method === 'GET' && p === '/api/briefing') { try { return json(res, 200, await briefPlan()); } catch (e) { return json(res, 500, { error: e.message }); } }
@@ -741,7 +746,7 @@ async function roomRoute(req, res, url) {
       return json(res, 200, { ok: true, text });
     }
     if (req.method === 'POST' && action === 'delete') {
-      try { await trashRoom(id); return json(res, 200, { ok: true }); }
+      try { await trashRoom(id); forgetTalk(id); return json(res, 200, { ok: true }); }
       catch (e) { return json(res, 500, { error: e.message }); }
     }
     if (req.method === 'POST' && action === 'stop') {

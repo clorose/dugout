@@ -63,7 +63,7 @@ async function setLang(page, locale) {
 
 for (const locale of LOCALES) {
   for (const [name, size] of [['데스크톱', { width: 1440, height: 900 }], ['폰 너비', { width: 390, height: 844 }]]) {
-    test(`${locale} · ${name}: 허들·목록·대화·토론·새 채널·메뉴 화면에 한글이 없고 가로로 넘치지 않는다`, async ({ page }) => {
+    test(`${locale} · ${name}: 브리핑·목록·대화·토론·새 채널·메뉴 화면에 한글이 없고 가로로 넘치지 않는다`, async ({ page }) => {
       await page.setViewportSize(size);
       const errors = watchErrors(page), phone = size.width < 600;
       // 번역한 글이 길어져도 화면이 가로로 넘치지 않는지도 같이 본다
@@ -71,7 +71,7 @@ for (const locale of LOCALES) {
       const nav = async () => { if (phone && await page.locator('body').getAttribute('data-screen') !== 'nav') await page.evaluate(() => screen('nav')); };
       await gotoApp(page, app);
       await setLang(page, locale);
-      await clean('허들');
+      await clean('브리핑'); if (phone) { await page.locator('#mgrRow button').click(); await clean('감독'); }
 
       // 왼쪽 메뉴의 목록 화면을 하나씩 연다
       const filters = await page.evaluate(() => FILTERS.map(f => f[0]).filter(k => k !== 'hq'));

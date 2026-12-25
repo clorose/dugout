@@ -77,6 +77,8 @@
     "lib/folders.mjs",
     "lib/guard.mjs",
     "lib/hq.mjs",
+    "lib/hq-log.mjs",
+    "lib/numbers.mjs",
     "lib/i18n.mjs",
     "lib/live.mjs",
     "lib/macterm.mjs",

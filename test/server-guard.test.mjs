@@ -63,7 +63,7 @@ const ROUTES = [
   ['POST', `/api/sessions/${S}/queue`], ['POST', `/api/sessions/${S}/keys`], ['POST', `/api/sessions/${S}/stop`], ['POST', `/api/sessions/${S}/close`], ['POST', `/api/sessions/${S}/hide`], ['POST', `/api/sessions/${S}/title`], ['GET', `/api/sessions/${S}/context`],
   ['GET', '/api/chats'], ['POST', '/api/adopt'], ['GET', '/api/orca-link'], ['POST', '/api/orca-link'],
   ['GET', '/api/archive'], ['GET', '/api/archive/turns?id=s1'], ['POST', '/api/archive'], ['POST', '/api/archive/delete'],
-  ['POST', '/api/plan'], ['POST', '/api/dispatch'], ['GET', '/api/briefing'], ['POST', '/api/briefing'], ['POST', '/api/commander'],
+  ['POST', '/api/plan'], ['POST', '/api/dispatch'], ['GET', '/api/briefing'], ['POST', '/api/briefing'], ['POST', '/api/commander'], ['POST', '/api/hq/log'], ['GET', '/api/hq/last'],
   ['GET', '/api/manager'], ['POST', '/api/manager'], ['POST', '/api/manager/tick'],
   ['GET', '/api/aliases'], ['POST', '/api/aliases'],
   ['GET', '/api/search?q=캐시'], ['GET', '/api/styles'], ['POST', '/api/debate/plan'],
@@ -170,9 +170,9 @@ test('잘못 인코딩된 주소는 400으로 답하고 서버는 다음 요청�
 test('본문이 null·배열·깨진 JSON이면 400으로 거절하고 아무것도 바꾸지 않는다', { timeout: 20000 }, async t => {
   const before = snapshot();
   const rows = [
-    ['null', ['/api/plan', '/api/dispatch', '/api/debate/plan', '/api/rooms', '/api/tag', '/api/aliases', '/api/projects/move', '/api/projects/remove', '/api/commander', '/api/manager', '/api/sessions', `/api/rooms/${R}/message`, `/api/rooms/${R}/join`, `/api/rooms/${R}/switch`]],
-    ['[1,2]', ['/api/plan', '/api/dispatch', '/api/debate/plan', '/api/tag', '/api/aliases', '/api/projects/remove', '/api/archive/delete', `/api/rooms/${R}/message`, `/api/rooms/${R}/join`, `/api/rooms/${R}/switch`]],
-    ['{"text": "끊긴 본문', ['/api/plan', '/api/dispatch', '/api/debate/plan', '/api/tag', '/api/aliases', '/api/projects/remove', '/api/archive/delete', `/api/rooms/${R}/message`, `/api/rooms/${R}/join`, `/api/rooms/${R}/switch`]],
+    ['null', ['/api/plan', '/api/hq/log', '/api/dispatch', '/api/debate/plan', '/api/rooms', '/api/tag', '/api/aliases', '/api/projects/move', '/api/projects/remove', '/api/commander', '/api/manager', '/api/sessions', `/api/rooms/${R}/message`, `/api/rooms/${R}/join`, `/api/rooms/${R}/switch`]],
+    ['[1,2]', ['/api/plan', '/api/hq/log', '/api/dispatch', '/api/debate/plan', '/api/tag', '/api/aliases', '/api/projects/remove', '/api/archive/delete', `/api/rooms/${R}/message`, `/api/rooms/${R}/join`, `/api/rooms/${R}/switch`]],
+    ['{"text": "끊긴 본문', ['/api/plan', '/api/hq/log', '/api/dispatch', '/api/debate/plan', '/api/tag', '/api/aliases', '/api/projects/remove', '/api/archive/delete', `/api/rooms/${R}/message`, `/api/rooms/${R}/join`, `/api/rooms/${R}/switch`]],
   ];
   for (const [body, paths] of rows) for (const p of paths) await t.test(`${p} ← ${body}`, async () => {
     const res = await ask('POST', p, { body });

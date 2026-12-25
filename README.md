@@ -6,12 +6,12 @@
 
 A unified workspace to monitor, reply to, and direct coding AI agents (Claude Code, Codex, Antigravity, OpenCode, etc.) across multiple projects from one screen.
 
-- **Huddle**: See every project's pending replies, merge-ready worktrees, active sessions, and running dev servers at a glance.
-- **Batch Dispatch & Autonomous Manager**: Send instructions to multiple projects at once from the fixed bottom bar, and optionally delegate routine follow-ups via 4 manager modes (`Off · Approve · Semi-Auto · Auto`).
+- **Briefing**: See every project's pending replies, merge-ready worktrees, active sessions, and running dev servers at a glance.
+- **Batch Dispatch & Autonomous Manager**: Send instructions to multiple projects at once from one input box, and optionally delegate routine follow-ups via 4 manager modes (`Off · Approve · Semi-Auto · Auto`).
 - **Multi-AI Debates & 1:1 Tasks**: Run structured debates with a Chair and roles, or isolate 1:1 coding tasks in git worktrees before merging safely.
 - **Access Anywhere**: macOS Desktop App (Apple Silicon), Local Web UI (`localhost:4747`), Tailscale remote access, cross-device pairing, and a personal Discord bot.
 
-<img src="docs/screenshots/en/huddle.png" alt="Huddle screen" width="100%">
+<img src="docs/screenshots/en/briefing.png" alt="Briefing screen" width="100%">
 
 ## Quick Start
 
@@ -68,33 +68,34 @@ git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && 
 
 ## Web UI
 
-### Huddle (`⌘K`)
+### Briefing (`⌘K`)
 
-The landing screen. Unlike standard 3-column list views (sidebar · list · conversation), Huddle uses a **2-column layout + full-width fixed command bar** focused on project status and action:
+The landing screen: your chats on the left, one conversation with the **Manager** on the right.
 
-- **Left — Project Status**: Numbered projects showing questions, active/waiting replies, merge-ready worktrees, active runs, and dev server ports. Filter by **All · Current · Waiting** or search instantly; conversations with no reply for over 24 hours fold under each project.
-- **Side-by-side browsing**: Clicking a row keeps Huddle docked on the left while opening the conversation on the right (on mobile, it switches between Huddle and the chat). Project numbers and the bottom command bar stay visible so you can read replies while composing `1/ … 2/ …` instructions and move to the next chat with `J` / `K`.
-- **Right — Autonomous Manager**: One-click mode switch (`Off · Approve · Semi-Auto · Auto`), pending approval drafts, and collapsible activity logs.
-- **Bottom — Fixed Command Bar**: Always anchored at the bottom so you can dispatch instructions to any project immediately.
+- **Left — Chats by project**: Projects get letters (`A`, `B`, …) and chats get numbers that run across all projects, so you can just say "chat 36". A number stays with its chat even when the order changes. Filter by **All · Current · Waiting**, or search by name, number, or letter; chats with no reply for over 24 hours fold under each project. Clicking a chat opens it on the right, and closing it brings the Manager back (on mobile, you switch between the two). Move between chats with `J` / `K`.
+- **Right — Manager**: Everything the AIs asked you appears one after another: questions, permission requests, and finished work to merge. Answer, **Allow**, **Deny**, or **Merge** on the spot, and your answer stays right below the question. Choosing **Write an answer** shows that AI's full last reply. When the Manager is on, its suggestion sits under the question.
+- **One input box**: The line above it always says who receives your message, the Manager or the chat you picked.
 
 ### Batch Dispatch
 
-Type numbered instructions into the bottom bar to address multiple projects at once:
+Type numbered instructions to the Manager to address multiple chats at once:
 
 ```text
-1/ commit the fix
-3/ run the test suite
+36/ commit the fix
+4, 5/ run the test suite
+B/ start a login page
 ```
 
-- **Number routing**: Splits targets by `number/` at the start of a line or after whitespace (including inline `1/ commit 3/ run tests`). When placing an unnumbered instruction at the top, the first `number/` must start at the beginning of a line. Fractions like `2/3` are never mistaken for project numbers.
-- **Safe confirmation**: Review target rooms/sessions before clicking **Send**. Messages route to the project's active session or open task room (opening a new git worktree task room if none exists, or queueing if busy).
+- **Number routing**: A number goes to that chat, and a letter starts a new chat in that project (a git worktree if the folder is a git repository). It works at the start of a line or after whitespace (including inline `1/ commit 3/ run tests`). When placing an unnumbered instruction at the top, the first `number/` must start at the beginning of a line. Fractions like `2/3` are never mistaken for chat numbers, and an unknown number is reported instead of being sent somewhere else.
+- **Follow-ups**: `7/ when done 8/ continue from there` hands work over once chat 7 finishes. Handed-over work is listed above the input box, where you can cancel it.
+- **Safe confirmation**: Review who receives what before clicking **Send**. Messages to a busy AI are queued.
 - **Auto-routing**: Unnumbered instructions placed at the top are routed by the model you set for splitting instructions, using conversation context, with reasons shown before sending. Ambiguous project names can be saved as aliases (`~/.duggle/aliases.json`).
 - **Quick merge**: Typing `"merge"` or `"merge it"` (with or without a project number, e.g. `1/ merge`) merges a merge-ready worktree directly.
 - **Drafting models**: Choose **Send as written** or pick one of the models you added in **Settings → My Models** to draft/polish replies using repo context. The hint line shows which company receives the chat. Risky generated replies (commit, merge, push, delete, deploy, billing, permissions) are always held for confirmation.
 
 ### Autonomous Manager
 
-Enable automated follow-up in the right Huddle panel. **Off by default.**
+Enable automated follow-up from the **Autopilot** button at the top of the Manager. **Off by default.**
 
 | Mode | Behavior |
 | --- | --- |
@@ -105,15 +106,15 @@ Enable automated follow-up in the right Huddle panel. **Off by default.**
 
 The consecutive auto-turn limit defaults to **3** (configurable **1–20**). Settings are stored in `~/.duggle/manager.json` (`0600`). You can edit how the manager decides under **Manager prompt** in its settings, and reset it to the default.
 
-### Briefing
+### Summary
 
-Click **Briefing** in Huddle to have the model you set for briefing summarize unread waiting replies and debate conclusions into one-line cards with optional draft replies. Clicking a draft fills the input box without auto-sending. Nothing is called unless you click the button. **Settings → Model per Feature** and Manager settings let you pick from any signed-in AI and add the chosen model to **My Models** automatically.
+Click **Summary** in Briefing to have the model you set for summaries summarize unread waiting replies and debate conclusions into one-line cards with optional draft replies. Clicking a draft fills the input box without auto-sending. Nothing is called unless you click the button. **Settings → Model per Feature** and Manager settings let you pick from any signed-in AI and add the chosen model to **My Models** automatically.
 
 ### Projects, Chats & Dev Servers
 
 <img src="docs/screenshots/en/project.png" alt="Project screen" width="100%">
 
-- **Sidebar**: Huddle, **Active** (**Current** · **Waiting** · folds into **Gone quiet** after 24h; read replies stay in **Current** for 30 min), Open Sessions, Debates, Recent, Archived, History DB, Trash, Running Servers, Tags, Projects, and **Settings** (**My Models**, **Model per Feature**, **Display** [Language · Theme · Notifications · Scroll · Timers], **Orca**, **Chat History**).
+- **Sidebar**: Briefing, **Active** (**Current** · **Waiting** · folds into **Gone quiet** after 24h; read replies stay in **Current** for 30 min), Open Sessions, Debates, Recent, Archived, History DB, Trash, Running Servers, Tags, Projects, and **Settings** (**My Models**, **Model per Feature**, **Display** [Language · Theme · Notifications · Scroll · Timers], **Orca**, **Chat History**).
 - **Status cues**: A red dot and bold title mark unread replies, **Needs Permission**, and **Needs answer** (read chats turn gray); orange marks working; navy marks merge-ready. Right-click **Mark as unread** to restore the red dot. Lists also show each chat's git branch and full folder path on hover.
 - **Projects**: Add folders with `+`, start chats per project via `+ New Chat`, and reorder with drag-and-drop or `Alt+↑/↓`. Removing a project only hides it from duggle without deleting files.
 - **Chat UX**:
@@ -122,14 +123,14 @@ Click **Briefing** in Huddle to have the model you set for briefing summarize un
   - Change the model and effort level (Claude, Codex) mid-conversation from the button under the input, or hand a 1:1 channel to another AI, which rereads the conversation first (every AI in Orca chats can be changed; in terminal sessions, only Claude).
   - Click the context ring to inspect per-category usage (Claude; used/remaining for other AIs), the **Rot index** (0–95 heuristic score & reasons for Claude and Codex), and **Continue in a new chat** to hand recent messages (up to 60k chars) to a fresh AI while archiving the old chat.
   - Multiple instances of the same AI in one project get distinct **Icon border colors** (4 colors; customizable via right-click); switch between `Review in Debate` and `Switch to Task`.
-  - **Notifications & scroll**: Turn on **Settings → Display → Notify me of new replies** (off by default, per device) to get OS/browser alerts when duggle isn't focused — clicking opens that chat in Huddle (works even when the Mac app window is closed; browsers require `localhost` or HTTPS with an open tab). Choose **After sending** (`Jump to latest` or `Stay in place`) per browser.
+  - **Notifications & scroll**: Turn on **Settings → Display → Notify me of new replies** (off by default, per device) to get OS/browser alerts when duggle isn't focused — clicking opens that chat in Briefing (works even when the Mac app window is closed; browsers require `localhost` or HTTPS with an open tab). Choose **After sending** (`Jump to latest` or `Stay in place`) per browser.
 - **Dev Servers**: Auto-detects running servers per repo, supports start/stop, log inspection, **Ask AI with this log**, and custom server labels (`package.json` `"duggle": { "servers": { "dev": "Admin" } }`).
 - **Tags & Archive**: Right-click (long-press on mobile) for 6 color tags or gray Archive. Read chats with no reply for over 2 days auto-archive (configurable in **Settings → Display**; unread replies never auto-archive).
 
 <details>
 <summary>Shortcuts, image paste, trash & release notes</summary>
 
-- **Shortcuts**: `⌘K` Huddle, `/` Search, `J` / `K` Navigate, `Esc` Close.
+- **Shortcuts**: `⌘K` Briefing, `/` Search, `J` / `K` Navigate, `Esc` Close.
 - **Image paste**: Paste or drag images (`png`, `jpg`, `gif`, `webp`, up to 10 MB) into the composer to save under `~/.duggle/uploads/`.
 - **Trash**: Right-click **Delete** moves channels to Trash (`~/.duggle/.trash/`, auto-purged after 30 days) with restore and permanent delete.
 - **Release notes**: Click the version badge next to `duggle` to open in-app Release Notes (`CHANGELOG.md`).

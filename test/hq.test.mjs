@@ -19,6 +19,7 @@ const { setTag } = await import('../lib/tags.mjs');
 const { plan, dispatch, parseNumbers, splitNumbers } = await import('../lib/dispatch.mjs');
 const { briefing, savedLines } = await import('../lib/briefing.mjs');
 const { saveAlias } = await import('../lib/aliases.mjs');
+const { letterOf, numberTalks, numbers } = await import('../lib/numbers.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const never = () => assert.fail('AI를 부르면 안 된다');
 const now = Date.now(), s = (id, projectName, o = {}) => ({ id, projectName, title: id, agent: 'claude', source: 'orca', status: 'idle', state: 'done', since: now - 1000, canReply: true, reply: { text: `${id} 답` }, ...o });
@@ -38,6 +39,14 @@ test('번호는 프로젝트 순서의 자리고, 조용한 프로젝트가 있�
   assert.equal(old({ since: 6, unseen: true }, { a: { at: 5, line: '정리' } })[0].line, 'a 답');
 });
 
+test('채팅 번호는 순서가 바뀌거나 다른 채팅이 닫혀도 그대로다. 새 채팅은 빈 번호를, 닫힌 채팅의 번호는 하루 뒤에야 받는다', () => {
+  const at = (ids, t) => [...numberTalks(ids, t).values()], DAY = 864e5; rmSync(join(ROOT, 'numbers.json'), { force: true });
+  assert.deepEqual(at(['a', 'b', 'c'], 1), [1, 2, 3]); assert.deepEqual(at(['c', 'new', 'a'], 2), [3, 4, 1]);
+  assert.deepEqual(at(['a', 'c', 'new', 'late'], DAY), [1, 3, 4, 5]); assert.deepEqual(at(['b', 'a', 'c', 'new', 'late'], DAY), [2, 1, 3, 4, 5], '하루 안에 돌아오면 쓰던 번호다');
+  at(['a', 'c', 'new', 'late'], DAY + 1); assert.deepEqual(at(['a', 'c', 'new', 'late', 'x'], 3 * DAY), [1, 3, 4, 5, 2]); assert.equal(numbers().get('x'), 2);
+  assert.equal(statSync(join(ROOT, 'numbers.json')).mode & 0o777, 0o600); assert.deepEqual([1, 26, 27, 52, 53].map(letterOf), ['A', 'Z', 'AA', 'AZ', 'BA']);
+});
+
 test('답 끝의 질문만 찾는다', () => {
   assert.equal(askOf('다 했어.\n\n**이 브랜치를 지금 main에 머지할까?**'), '이 브랜치를 지금 main에 머지할까?');
   assert.equal(askOf('- A안과 B안이 있어.\n어느 쪽이야?'), 'A안과 B안이 있어. 어느 쪽이야?');
@@ -46,23 +55,23 @@ test('답 끝의 질문만 찾는다', () => {
 });
 
 test('번호로 나눈다', () => {
-  const p = t => parseNumbers(t)?.map(x => [x.n, x.text]);
+  const p = t => parseNumbers(t)?.map(x => [x.no, x.text]);
   assert.deepEqual(p('3/ 커밋해 1/ 테스트 돌려'), [[3, '커밋해'], [1, '테스트 돌려']]);
   assert.deepEqual(p('2/커밋해\n7) 1/2만 고쳐'), [[2, '커밋해'], [7, '1/2만 고쳐']]);
   assert.deepEqual(p('1, 3/ 보고해'), [[1, '보고해'], [3, '보고해']]);
   assert.equal(p('app 커밋해 2/ 테스트'), undefined); assert.deepEqual(p('4/ '), []);
 });
 
-test('번호로 지시하면 AI 없이 그 프로젝트에 열린 대화로 간다', async () => {
+test('번호로 지시하면 AI 없이 그 채팅으로, 글자로 지시하면 그 프로젝트의 새 채팅으로 간다', async () => {
   const sessions = [s('a1', 'app'), s('a2', 'app', { since: now - 9000 }), s('ro', 'api', { canReply: false })];
-  const rows = [{ n: 1, name: 'app', target: { id: 'a2' } }, { n: 2, name: 'api', target: null }, { n: 3, name: 'my-blog' }];
-  const r = await plan('1/ 커밋해 2/ 테스트 돌려 9/ 뭐 3/ app은 보고해', { ai: never, sessions, rows });
+  const rows = [{ n: 1, name: 'app' }, { n: 2, name: 'api' }, { n: 3, name: 'my-blog' }]; rmSync(join(ROOT, 'numbers.json')); numberTalks(['a2', 'a1', 'ro']);
+  const r = await plan('1/ 커밋해 B/ 테스트 돌려 9/ 뭐 C/ app은 보고해', { ai: never, sessions, rows });
   assert.deepEqual(r.items.map(i => [i.name, i.text, i.merge, i.target?.id ?? null, !!i.error]), [['app', '커밋해', false, 'a2', false], ['api', '테스트 돌려', false, null, false], [null, '뭐', false, null, true], ['app', '보고해', false, 'a1', false]]);
-  assert.match(r.items[2].error, /9번 프로젝트가 없습니다/);
+  assert.match(r.items[2].error, /9번 채팅이 없습니다/);
   assert.deepEqual(r.projects.find(p => p.name === 'app').options.map(o => o.id), ['a1', 'a2']);
   // 별칭으로 불러도 된다. 머지할 작업이 없으면 "머지해"는 열린 대화에 하는 말이다
   saveAlias('블로그', join(tmp, 'dev', 'my-blog'));
-  const q = await plan('1/ 블로그 글 다듬어 1/ 머지해 2/ 머지해', { ai: never, sessions, rows });
+  const q = await plan('1/ 블로그 글 다듬어 1/ 머지해 B/ 머지해', { ai: never, sessions, rows });
   assert.deepEqual(q.items.map(i => [i.name, i.text, i.merge, i.error]), [['my-blog', '글 다듬어', false, null], ['app', '머지해', false, null], ['api', '머지해', true, '머지할 작업이 없습니다.']]);
 
   const sent = [], d = await dispatch([r.items[0], { ...r.items[3], target: { kind: 'session', id: 'gone', title: '닫힘' } }], { send: never, sendSession: async (id, t) => { if (id === 'gone') throw new Error('닫혔을 수 있습니다.'); sent.push([id, t]); return { queued: true }; } });
@@ -71,11 +80,11 @@ test('번호로 지시하면 AI 없이 그 프로젝트에 열린 대화로 간�
 });
 
 test('번호 없는 지시는 맨 위에 쓰고, AI가 화면의 대화를 읽고 받을 곳을 골라 둔다', async () => {
-  assert.deepEqual(splitNumbers('커밋 내용 확인하고 답해\n1/ 테스트 돌려\n이어서\n3/ 커밋'), { head: '커밋 내용 확인하고 답해', parts: [{ n: 1, text: '테스트 돌려\n이어서' }, { n: 3, text: '커밋' }] });
+  assert.deepEqual(splitNumbers('커밋 내용 확인하고 답해\n1/ 테스트 돌려\n이어서\n3/ 커밋'), { head: '커밋 내용 확인하고 답해', parts: [{ no: 1, text: '테스트 돌려\n이어서' }, { no: 3, text: '커밋' }] });
   assert.equal(splitNumbers('버전 3/ 정도로 올려'), null, '줄 맨 앞이 아닌 3/은 번호가 아니다');
   assert.equal(parseNumbers('맨 위\n1/ 커밋'), null);
   const sessions = [s('a1', 'app', { reply: { text: '커밋할까요?' } }), s('b1', 'api')];
-  const rows = [{ n: 1, name: 'app', target: { id: 'a1' }, talks: [{ id: 'a1', title: '로그인', line: '커밋할까요?' }] }, { n: 2, name: 'api', target: { id: 'b1' }, talks: [{ id: 'b1', title: '문서', line: '문서 고쳤어' }] }];
+  rmSync(join(ROOT, 'numbers.json')); numberTalks(['a1', 'b1']); const rows = [{ n: 1, name: 'app', target: { id: 'a1' }, talks: [{ id: 'a1', title: '로그인', line: '커밋할까요?' }] }, { n: 2, name: 'api', target: { id: 'b1' }, talks: [{ id: 'b1', title: '문서', line: '문서 고쳤어' }] }];
   let seen = '';
   const ai = async p => { seen = p; return JSON.stringify([{ said: null, path: null, candidates: [], text: '커밋 내용 확인하고 답해', merge: false, talk: 'a1', why: '마지막 말이 커밋할지 묻고 있음' }]); };
   const r = await plan('커밋 내용 확인하고 답해\n2/ 테스트 돌려', { ai, sessions, rows });
@@ -265,4 +274,12 @@ test('토론 방과 보관한 방의 답은 질문으로 끝나도 읽어 두지
   assert.ok(archived.archived);
   hq([debate, archived, last]); await until(() => asking('hq-last', last.mtime));
   assert.deepEqual([asking('hq-debate', debate.mtime), asking('hq-archived', archived.mtime)], [false, false]);
+});
+
+test('브리핑 기록은 3일 동안 60개까지 남고, 채팅을 지우면 그 채팅의 글이 파일에서도 빠진다', async () => {
+  const { addHqLog, forgetTalk, hqLog } = await import('../lib/hq-log.mjs'), { readFileSync } = await import('node:fs'), f = join(ROOT, 'hq-log.json'), DAY = 864e5;
+  assert.equal(addHqLog({ q: '물음만' }), null); addHqLog({ id: 'k', no: 36, title: '로그인', q: '합칠까요?', me: '비밀 답' }, now); addHqLog({ me: '1/ 비밀 지시', to: [{ id: 'k', no: 36, text: '비밀 지시', ok: true }, { id: 'z', text: '남는 말', ok: true }] }, now);
+  assert.equal(statSync(f).mode & 0o777, 0o600); assert.equal(hqLog(now).length, 2); assert.equal(hqLog(now + 4 * DAY).length, 0);
+  forgetTalk('k'); assert.doesNotMatch(readFileSync(f, 'utf8'), /비밀/); assert.match(readFileSync(f, 'utf8'), /남는 말/);
+  for (let i = 0; i < 70; i++) addHqLog({ me: `말${i}` }, now + i); assert.equal(hqLog(now + 100).length, 60);
 });
