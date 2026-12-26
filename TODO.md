@@ -26,7 +26,6 @@ npm에 `lycao@0.1.0`을 올렸다 (2026-12-27, 커밋 `de3fa80`). GitHub 푸시�
 - (하는 중, `feat/open-files`) 답 속 파일 링크(`[이름](file:///…)`)를 이름만 보이게 하고, 누르면 lycao 안에서 열기. 프로젝트 폴더 안의 것만
 - 채팅 탭: 만들었다(`feat/chat-tabs`). 사용자가 실제로 써 보고 모양을 정한다
 - 지시 바의 `AI가 나누기` 모델 목록(`ui/app/dispatch.js`의 `howMenu`·`howSelect`)은 아직 등록한 모델만 나온다. 다른 곳은 모두 로그인한 AI의 모델이 나온다
-- 화면의 보라색 바꾸기: 아이콘(2-D)은 들어갔다. `ui/app.css`의 `--accent`·`--sel`·`--code-tx`와 `color:#fff`로 박힌 버튼 글자를 차콜로, 앰버는 AI가 일하는 표시에만 쓴다. 어두운 바탕에서 안 보이는 `ui/logo.svg` 글자도 같이. 그림을 보여 주고 정한 뒤 넣는다
 - `npm deprecate duggle "Renamed to lycao. Please run: npm i -g lycao"` (사용자가 직접). 웹 단추로 걸어서 지금은 기본 문구만 나온다
 - README와 `lycao-v0.1.0` 릴리스 글: 제미나이가 `shared/0.1.0_기능정리.md`로 쓴다. npm 페이지의 README는 0.1.1을 올려야 바뀐다
 - `/clear`를 치면 누적 토큰도 0으로. 설정에 전체·주간·일간 누적 토큰 (사용자가 하자고 하면 화면 그림부터)
