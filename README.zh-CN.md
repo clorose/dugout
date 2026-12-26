@@ -22,7 +22,7 @@
 
 应用内已内置 Node.js，无需另行安装。
 
-1. 从 [GitHub Releases](https://github.com/clorose/dugout/releases/latest) 下载 `.dmg`，将 `lycao` 拖入 **应用程序** 文件夹后打开。
+1. 从 [GitHub Releases](https://github.com/clorose/lycao/releases/latest) 下载 `.dmg`，将 `lycao` 拖入 **应用程序** 文件夹后打开。
 2. **首次打开（未做 Apple 签名）**：由于没有 Apple 开发者签名，首次打开会被 macOS 拦截。先尝试打开一次（被拦截）→ 前往 **系统设置 → 隐私与安全性**，滑到底部点击 **仍要打开** → 在弹窗中点击 **打开**（[Apple 说明](https://support.apple.com/zh-cn/102445)）。允许一次后之后即可直接打开。
    - *为何未签名*：Apple 开发者签名每年需要 99 美元费用，lycao 是免费开源工具，完整源码公开在 GitHub。如果不愿手动放行，可使用下方的 Web UI（CLI）。
 3. 关闭窗口后应用仍会留在菜单栏运行；退出应用时，AI 正在执行的任务也会运行到结束。若本机已有正在运行的 lycao，打开应用会直接接入该界面。
@@ -63,7 +63,7 @@ lycao doctor        # 一次检查各 AI CLI 的安装与登录状态
 - `node-pty` 为 macOS 和 Linux（`x64`、`arm64`）提供预编译包；其他平台需要 C++ 构建工具（`build-essential`、`python3`）。
 
 ```bash
-git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && pnpm add -g "link:$PWD"
+git clone https://github.com/clorose/lycao.git && cd lycao && pnpm install && pnpm add -g "link:$PWD"
 ```
 
 </details>

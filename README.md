@@ -22,7 +22,7 @@ Choose either the **macOS Desktop App** or the **Web UI (CLI)** — both provide
 
 No Node.js installation is needed (Node is bundled inside the app).
 
-1. Download the `.dmg` from [GitHub Releases](https://github.com/clorose/dugout/releases/latest), drag `lycao` into **Applications**, and open it.
+1. Download the `.dmg` from [GitHub Releases](https://github.com/clorose/lycao/releases/latest), drag `lycao` into **Applications**, and open it.
 2. **First launch (unsigned app)**: Because the app is not Apple-notarized, macOS blocks it the first time. Open it once (it gets blocked) → go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** → click **Open** in the dialog ([Apple guide](https://support.apple.com/en-us/102445)). After allowing it once, it opens normally.
    - *Why it is unsigned*: Apple Developer signing costs $99/year, and lycao is a free open-source tool. The full source code is on GitHub; if you prefer not to bypass Gatekeeper, use the Web UI via npm below.
 3. Closing the window keeps lycao running in the menu bar, and quitting the app lets running AI tasks finish. If lycao is already running, opening the app attaches to that screen.
@@ -63,7 +63,7 @@ lycao doctor        # checks which AI CLIs are installed and signed in
 - `node-pty` ships prebuilt binaries for macOS and Linux (`x64`, `arm64`); other platforms require C++ build tools (`build-essential`, `python3`).
 
 ```bash
-git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && pnpm add -g "link:$PWD"
+git clone https://github.com/clorose/lycao.git && cd lycao && pnpm install && pnpm add -g "link:$PWD"
 ```
 
 </details>

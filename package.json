@@ -11,9 +11,9 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/clorose/dugout.git"
+    "url": "git+https://github.com/clorose/lycao.git"
   },
-  "homepage": "https://github.com/clorose/dugout#readme",
+  "homepage": "https://github.com/clorose/lycao#readme",
   "type": "module",
   "bin": {
     "lycao": "debate.mjs",

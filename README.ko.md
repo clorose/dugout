@@ -22,7 +22,7 @@
 
 Node가 앱 안에 들어 있어 따로 설치할 필요가 없습니다.
 
-1. [GitHub Releases](https://github.com/clorose/dugout/releases/latest)에서 `.dmg`를 내려받아 `lycao`를 **응용 프로그램** 폴더에 넣고 실행합니다.
+1. [GitHub Releases](https://github.com/clorose/lycao/releases/latest)에서 `.dmg`를 내려받아 `lycao`를 **응용 프로그램** 폴더에 넣고 실행합니다.
 2. **처음 열 때 (애플 서명 없음)**: 애플 개발자 서명이 없는 앱이라 macOS가 처음에 막습니다. 앱을 한 번 연 뒤(막힘) → **시스템 설정 → 개인정보 보호 및 보안**에서 아래로 내려 **그래도 열기** → 다시 뜬 창에서 **열기**를 누르세요([Apple 안내](https://support.apple.com/ko-kr/102445)). 한 번 허용하면 다음부터는 바로 열립니다.
    - *서명하지 않은 이유*: 애플 개발자 등록비(연 99달러)를 내지 않은 무료 오픈소스 도구입니다. 소스는 GitHub에 공개돼 있으며, 허용하기 싫으면 아래 웹 UI(CLI)로 쓰면 됩니다.
 3. 창을 닫아도 메뉴바에 남아 계속 실행되고, 앱을 끝내도 AI가 하던 일은 끝까지 갑니다. 이미 켜 둔 lycao가 있으면 그 화면을 그대로 엽니다.
@@ -63,7 +63,7 @@ lycao doctor        # AI CLI 설치·로그인 상태 한 번에 점검
 - `node-pty`는 macOS·Linux(`x64`, `arm64`) 사전 빌드를 사용하며, 그 외 환경에서는 C++ 빌드 도구(`build-essential`, `python3`)가 필요합니다.
 
 ```bash
-git clone https://github.com/clorose/dugout.git && cd dugout && pnpm install && pnpm add -g "link:$PWD"
+git clone https://github.com/clorose/lycao.git && cd lycao && pnpm install && pnpm add -g "link:$PWD"
 ```
 
 </details>
