@@ -26,7 +26,7 @@
 - (하는 중, `feat/open-files`) 답 속 파일 링크(`[이름](file:///…)`)를 이름만 보이게 하고, 누르면 lycao 안에서 열기. 프로젝트 폴더 안의 것만
 - 채팅 탭: 만들었다(`feat/chat-tabs`). 사용자가 실제로 써 보고 모양을 정한다
 - 지시 바의 `AI가 나누기` 모델 목록(`ui/app/dispatch.js`의 `howMenu`·`howSelect`)은 아직 등록한 모델만 나온다. 다른 곳은 모두 로그인한 AI의 모델이 나온다
-- 아이콘과 화면의 보라색 바꾸기: 아이콘은 2-D(차콜 + 사바나 앰버)로 정했고 제미나이 채팅(`Readme Verification And Review`, 브랜치 `indigo-yak`)이 만든다. 끝나면 받아서 빠진 파일과 이름(그 브랜치는 이름을 바꾸기 전 것)을 확인하고, 화면 색은 내가 바꾼다. 바꾼 화면을 그림으로 먼저 보여 준다. 바꿀 곳: `ui/mark.svg`, `ui/logo.svg`, `ui/app.css`의 `--accent`, `desktop/loading/index.html`, `desktop/src-tauri/icons/`
+- 화면의 보라색 바꾸기: 아이콘(2-D)은 들어갔다. `ui/app.css`의 `--accent`·`--sel`·`--code-tx`와 `color:#fff`로 박힌 버튼 글자를 차콜로, 앰버는 AI가 일하는 표시에만 쓴다. 어두운 바탕에서 안 보이는 `ui/logo.svg` 글자도 같이. 그림을 보여 주고 정한 뒤 넣는다
 - npm에 `lycao`를 올린 뒤 예전 패키지에 `npm deprecate duggle "lycao로 이름을 바꿨습니다"`로 알린다 (사용자가 직접)
 - `/clear`를 치면 누적 토큰도 0으로. 설정에 전체·주간·일간 누적 토큰 (사용자가 하자고 하면 화면 그림부터)
 
