@@ -702,7 +702,7 @@
   #visDlg[open] { display:flex; flex-direction:column; } #visDlg::backdrop { background:var(--backdrop); } #visDlg .fhead b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #visBody { flex:1; min-height:0; padding:16px; } #visBody iframe { display:block; width:100%; height:100%; border:0; }
   .pill-st.kept { background:var(--hover); color:var(--muted); }
-  .pill-st svg { width:11px; height:11px; margin-right:3px; flex:none; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+  .pill-st svg { width:11px; height:11px; margin-right:3px; flex:none; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; } .pill-st.fresh path { fill:currentColor; }
   .dr .acts { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:9px; }
   .dr .aerr { flex-basis:100%; font-size:12.5px; color:var(--red); white-space:pre-line; }
   .dr .aerr:empty { display:none; }

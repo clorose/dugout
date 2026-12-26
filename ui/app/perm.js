@@ -1,8 +1,8 @@
 // ---------- 권한 ----------
 // 입력칸 왼쪽 아래의 방패. 1:1 방에서는 AI가 묻지 않고 할 수 있는 범위를 고르고(lib/perm.mjs), Orca 채팅에서는 Orca의 권한을 바꾼다. 그 밖의 열린 세션은 지금 권한만 보여 준다.
 // 창은 picker.js의 것(MP)을 같이 쓴다
-const SHIELD = { ask: '<path d="M9.5 9.5a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.4-2.5 2.4M12 16.2h.01"/>', read: '<path d="M9 12h6"/>', plan: '<path d="M9 9.5h6M9 12.5h6M9 15.5h3"/>', edit: '', auto: '<path d="m9 12 2 2 4-4"/>', full: '<path d="M12 8v4M12 16h.01"/>' };
-const shield = p => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>${SHIELD[p]}</svg>`;
+const SHIELD = { ask: '<path d="M9.5 9.6a2.6 2.6 0 1 1 3.6 2.4c-.75.3-1.1.7-1.1 1.3M12 16.5h.01"/>', read: '<path d="M8 11.7h8"/>', plan: '<path d="M8 10h8M8 14h5"/>', edit: '', auto: '<path d="M7.9 11.7l2.9 3 5.4-6"/>', full: '<path d="M12 7.5v5M12 16.2h.01"/>' };
+const shield = p => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.7c2.2 1.8 4.9 2.8 8 3v5.8c0 4.6-3 7.9-8 9.8-5-1.9-8-5.2-8-9.8V5.7c3.1-.2 5.8-1.2 8-3z"/>${SHIELD[p]}</svg>`;
 // Antigravity의 편집 허용은 명령을 실행하지 못한다
 // Orca 채팅은 물어볼 수 있어서, 편집 허용이면 명령은 묻는다
 const permNote = (cli, p, orca) => tr(p === 'edit' && orca ? 'perm.editNoteOrca' : p === 'edit' && cli === 'agy' ? 'perm.editNoteAgy' : `perm.${p}Note`);

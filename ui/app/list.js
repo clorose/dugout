@@ -34,7 +34,7 @@ const filterName = k => k.startsWith('tag-') ? tr('nav.tagSuffix', { name: TAG_W
 const STATUS_WORD = new Proxy({}, { get: (_, k) => tr(`status.${k}`) });
 // 채팅과 토론은 얼굴로 구분한다: 하나와 하는 대화는 얼굴 하나, 토론은 겹친 얼굴 둘(서로 다른 AI부터)과 이름표. 상태는 얼굴 귀퉁이의 점
 const ST_ICON = {
-  reply: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  reply: '<path d="M6.5 4h11A3.5 3.5 0 0 1 21 7.5v6a3.5 3.5 0 0 1-3.5 3.5H12l-5 4v-4h-.5A3.5 3.5 0 0 1 3 13.5v-6A3.5 3.5 0 0 1 6.5 4z"/>', // 새 답은 속을 채운다 (waitPill의 fresh)
   ask: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8M12 17.5h.01"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   merge: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 3.5 5 10 5"/>',
@@ -46,7 +46,7 @@ const pill = ([word, cls, ico]) => word ? `<span class="pill-st ${cls} ${ico ?? 
 let ASKED = { d: null, s: new Set() };
 const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Set((DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => t.ask).map(t => t.id))) }; return ASKED.s.has(id); };
 // 답할 차례인 대화는 새 답이거나 대기 중이다. 허들, 진행 중, 프로젝트가 같은 말을 쓴다 (나누는 기준은 actGroupOf)
-const waitPill = x => [tr(actGroupOf(x) === 'new' ? 'wait.new' : 'wait.rest'), 'waiting', 'reply'];
+const waitPill = x => { const fresh = actGroupOf(x) === 'new'; return [tr(fresh ? 'wait.new' : 'wait.rest'), fresh ? 'waiting fresh' : 'waiting', 'reply']; };
 // 프로젝트 화면의 줄에는 할 일이 있을 때만 적는다. 읽고 둔 답은 시각만 보인다
 const rowPill = x => { const st = stateOf(x), bg = isBg(x); return (st[2] === 'reply' && (bg || inProject() && !isNew(x) && x.status !== 'working') ? '' : pill(st)) + (bg ? bgPill() : ''); };
 // 답은 끝났지만 뒤에서 명령이나 서브에이전트가 돈다: 일하는 중도, 다 끝난 것도 아니다
