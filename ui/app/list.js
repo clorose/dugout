@@ -40,7 +40,7 @@ const ST_ICON = {
   merge: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 3.5 5 10 5"/>',
   box: '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4"/>',
 };
-const pill = ([word, cls, ico]) => word ? `<span class="pill-st ${cls} ${ico ?? ''}">${ico === 'work' ? '<i class="spin" aria-hidden="true"></i>' : ico ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ST_ICON[ico]}</svg>` : ''}${esc(word)}</span>` : '';
+const pill = ([word, cls, ico]) => word ? `<span class="pill-st ${cls} ${ico ?? ''}">${ico === 'work' ? '<i class="spin" aria-hidden="true"></i>' : ico === 'pack' ? '<i class="sqz" aria-hidden="true"></i>' : ico ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ST_ICON[ico]}</svg>` : ''}${esc(word)}</span>` : '';
 // 묻는지는 허들이 답 끝의 질문을 읽어 정한 것(t.ask)을 쓴다
 let ASKED = { d: null, s: new Set() };
 const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Set((DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => t.ask).map(t => t.id))) }; return ASKED.s.has(id); };
@@ -51,9 +51,11 @@ const rowPill = x => { const st = stateOf(x), bg = isBg(x); return (st[2] === 'r
 // 답은 끝났지만 뒤에서 명령이나 서브에이전트가 돈다: 일하는 중도, 다 끝난 것도 아니다
 const isBg = x => !!x && x.status !== 'working' && (!!x.shell || x.state === 'shell');
 const bgPill = () => `<span class="pill-st bg" title="${esc(tr('bg.running'))}"><i class="spin" aria-hidden="true"></i>${esc(tr('bg.badge'))}</span>`;
+// 대화를 압축하는 중이라 답하고 있지 않다. 일하는 중과 색과 그림이 다르다
+const isPacking = x => x.status === 'working' && !!x.packing && !x.asking;
 // 줄의 상태 → [글, 색, 그림]. 답할 차례는 무엇을 기다리는지(물어봄·허락·머지·답)로 나눈다
 const stateOf = x => x.archived ? [tr('tag.gray'), 'kept', 'box']
-  : x.status === 'working' && x.packing && !x.asking ? [tr('status.packing'), 'working', 'work'] // 대화를 압축하는 중이라 답하고 있지 않다
+  : isPacking(x) ? [tr('status.packing'), 'packing', 'pack']
   : x.source ? (x.status === 'working' ? [tr('status.working'), 'working', 'work'] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.askYou'), 'waiting', 'ask'] : /* 허락인지 물음인지는 열린 세션이 알려 주지 않는다 */ x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''])
   : x.status === 'merge' ? [`${tr('act.take')} · ${x.files}`, 'merge', 'merge'] /* 토론에서 바꾼 파일. 1:1에서 합칠 것이 있는 것은 목록에 띄우지 않는다 (merge.js) */
   : x.asking ? ['choice', 'plan'].includes(x.asking) ? [tr('status.askYou'), 'waiting', 'ask'] : [tr('status.blocked'), 'waiting', 'lock'] // 골라 달라거나 계획을 봐 달라는 것과, 도구를 써도 되는지 묻는 것
@@ -99,7 +101,7 @@ function dashRow(r) {
   const tm = r.status === 'working' ? `${r.since ? dur(r.since) : tr('status.working')}` : ago(r.reply?.ts ?? r.mtime);
   const st = rowPill(r);
   const line2 = r.reply?.text ? `<div class="l2">${said(r)}${esc(r.reply.text)}</div>` : '';
-  return `<div class="dr ${r.archived ? 'kept' : r.status} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null, r.mode === 'solo')}
+  return `<div class="dr ${r.archived ? 'kept' : r.status} ${isPacking(r) ? 'packing' : ''} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null, r.mode === 'solo')}
     <div class="l0">${rowNo(r.id)}<span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
     ${line2}${whLine(r, r.host ? whItem(WH.duggle(), `${r.host} · ${tr('new.modeSolo')}`) : whItem(WH.duggle(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r))}</div>`;
 }
@@ -114,7 +116,7 @@ function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
   const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : '') : [x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
-  return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), rowSeed(x.id), true)}
+  return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isPacking(x) ? 'packing' : ''} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), rowSeed(x.id), true)}
     <div class="l0">${rowNo(x.id)}<span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${rowPill(x)}<span class="tm">${esc(tm)}</span></div>
     ${x.reply?.text ? `<div class="l2">${said(x)}${esc(x.reply.text)}</div>` : ''}
     ${whLine(x, whereItems(x), brItem(x))}</div>`;
