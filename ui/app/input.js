@@ -20,7 +20,7 @@ document.addEventListener('keydown', e => {
     const rows = [...document.querySelectorAll('#dashList .dr')]; if (!rows.length) return;
     const i = rows.findIndex(r => r.classList.contains('sel'));
     const r = rows[Math.max(0, Math.min(rows.length - 1, i < 0 ? 0 : i + (e.key === 'j' ? 1 : -1)))];
-    r.click(); r.scrollIntoView({ block: 'nearest' });
+    tabPass = true; r.click(); tabPass = false; r.scrollIntoView({ block: 'nearest' });
   }
 });
 function setTheme(t) {

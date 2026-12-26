@@ -223,6 +223,7 @@ $('#dashList').addEventListener('keydown', e => {
 });
 function renderDash() {
   const d = DASHDATA; if (!d) return;
+  drawTabs();
   if (pressing || dragging) { pendingDash = true; return; }
   renderNav();
   document.body.toggleAttribute('data-hq', inHq()); document.body.toggleAttribute('data-active', inActive());

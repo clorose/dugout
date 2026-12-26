@@ -257,7 +257,7 @@ function patchParts(box, parts, keep = null) {
 }
 // 목록처럼 자주 바뀌는 칸을 다시 그릴 때 달라진 곳만 고친다. 통째로 바꾸면 줄마다 로고와 도는 표시가 새로 시작해 깜빡인다
 //   같은 줄인지는 data-*의 id로 알아본다. 없으면 같은 태그·클래스끼리 차례로 맞춘다
-const rowKey = n => { if (n.nodeType !== 1) return n.nodeType; const d = n.dataset ?? {}; return `${n.nodeName} ${d.id ?? d.agent ?? d.sid ?? d.arch ?? d.trash ?? d.go ?? d.f ?? d.p ?? d.n ?? n.getAttribute('class')?.split(' ')[0] ?? ''}`; };
+const rowKey = n => { if (n.nodeType !== 1) return n.nodeType; const d = n.dataset ?? {}; return `${n.nodeName} ${d.id ?? d.agent ?? d.sid ?? d.arch ?? d.trash ?? d.go ?? d.f ?? d.p ?? d.n ?? d.tab ?? n.getAttribute('class')?.split(' ')[0] ?? ''}`; };
 function syncHtml(box, html) { const t = document.createElement('template'); t.innerHTML = html; syncKids(box, t.content); }
 function syncKids(box, from) {
   const free = new Map(), pairs = []; for (const n of box.childNodes) { const k = rowKey(n); free.has(k) ? free.get(k).push(n) : free.set(k, [n]); }

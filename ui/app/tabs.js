@@ -1,0 +1,92 @@
+// ---------- 채팅 탭: 연 채팅이 오른쪽 위에 쌓인다 ----------
+// 목록에서 누를 때마다 끝에 하나씩 늘고, 이미 있으면 그 탭으로 간다. 저절로 닫지 않는다. 쓰던 글은 DRAFTS가 채팅마다 따로 갖고 있다
+// 코치·서버·지난 대화는 넣지 않는다. 옮겨 갈 탭이 없으면(보고 있는 것 하나뿐) 줄을 그리지 않는다
+const TAB_KEY = 'dugout:tabs', TAB_KEEP = 864e5;
+// { id, s: 열린 세션, t: 제목, c: AI들, pass: j·k로 지나가며 연 것, gone: 목록에서 안 보이기 시작한 때 }. 오래된 채널은 목록에 없어서 제목과 AI를 적어 둔다
+let TABS = (() => { try { const l = JSON.parse(localStorage.getItem(TAB_KEY)); return Array.isArray(l) ? l.filter(t => t?.id) : []; } catch { return []; } })();
+const saveTabs = () => { try { localStorage.setItem(TAB_KEY, JSON.stringify(TABS)); } catch {} };
+const tabOpen = () => current && !isCoach(current) ? current : currentAgent;
+let tabMap = { d: null, m: new Map() };
+const tabTalk = id => { if (tabMap.d !== DASHDATA) tabMap = { d: DASHDATA, m: new Map([...rooms(DASHDATA), ...(DASHDATA.sessions ?? [])].map(x => [x.id, x])) }; return tabMap.m.get(id); };
+let tabPass = false; // j·k로 훑는 동안에는 탭 하나를 바꿔 가며 쓴다. 안 그러면 지나친 채팅이 모두 쌓인다
+function addTab(id, s = false) {
+  const had = TABS.find(t => t.id === id); if (had) { if (!tabPass && had.pass) { delete had.pass; saveTabs(); } return; }
+  const at = tabPass ? TABS.findIndex(t => t.pass && t.id === tabOpen()) : -1, t = { id, ...(s && { s: 1 }), ...(tabPass && { pass: 1 }) };
+  if (at < 0) TABS.push(t); else TABS[at] = t;
+  saveTabs();
+}
+// 목록에 없는 채널의 제목과 AI는 대화를 받았을 때 안다
+function noteTab(id, title, clis) { const t = TABS.find(t => t.id === id); if (!t || t.t === title && String(t.c) === String(clis)) return; t.t = title; t.c = clis; saveTabs(); drawTabs(); }
+const toTab = t => t.s ? openAgent(t.id) : open(t.id);
+// 탭을 닫는다. 보고 있던 것이면 옆 탭으로 간다. 머리의 ×와 Esc는 탭을 두고 감독·코치로 돌아가기만 한다. list = 폰에서는 옆 탭 대신 목록으로 (지우거나 숨겼을 때)
+function closeTab(id, list = false) {
+  const l = seenTabs(), i = l.findIndex(t => t.id === id), next = i < 0 ? null : l[i + 1] ?? l[i - 1];
+  TABS = TABS.filter(t => t.id !== id); saveTabs();
+  if (id !== (current ?? currentAgent)) return renderDash();
+  if (next && (wide() || !list)) toTab(next); else { showDash(); screen('list'); }
+}
+// 닫힌 세션은 목록에서 사라진다. 짝 기기가 잠깐 끊긴 것일 수 있어서 하루는 감추기만 한다
+function seenTabs() {
+  const now = Date.now(), n = TABS.length; let changed = false;
+  for (const t of TABS) { const off = t.s && !tabTalk(t.id) && t.id !== currentAgent; if (off !== !!t.gone) { changed = true; if (off) t.gone = now; else delete t.gone; } }
+  TABS = TABS.filter(t => !(now - t.gone > TAB_KEEP)); if (changed || TABS.length !== n) saveTabs();
+  return TABS.filter(t => !t.gone);
+}
+const TAB_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', tabGo = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+function tabHtml(t, on) {
+  const x = tabTalk(t.id), c = x ? x.source ? [x.agent] : (x.members ?? []).map(m => m.cli) : t.c ?? [], name = x?.title || t.t || tr('common.untitled'), st = x ? stateOf(x)[0] : '', solo = !x || !!x.source || x.mode === 'solo';
+  if (x && (t.t !== x.title || String(t.c) !== String(c))) { t.t = x.title; t.c = c; tabDirty = true; }
+  return `<div class="tab ${on ? 'on' : ''} ${x ? isNew(x) ? 'unseen' : x.status === 'working' ? 'working' : '' : ''} ${x && isPacking(x) ? 'packing' : ''}" data-tab="${esc(t.id)}" role="presentation"><button type="button" class="tgo" role="tab" aria-selected="${on}" tabindex="${on ? 0 : -1}" aria-label="${esc([name, c.map(k => AGENT_LABEL[k] ?? k).join(', '), st].filter(Boolean).join(' · '))}">${c.length ? face(c, !!x && (isNew(x) || x.status === 'working'), solo ? rowSeed(t.id) : null) : ''}<span class="tn">${esc(name)}</span></button><button type="button" class="tcl" tabindex="-1" aria-label="${esc(tr('tabs.close', { title: name }))}">${TAB_X}</button></div>`;
+}
+let tabDirty = false, tabHtmlWas = '', tabOnWas = null;
+function drawTabs() {
+  if (!DASHDATA) return;
+  const l = seenTabs(), id = tabOpen(), here = l.some(t => t.id === id), show = l.length > (here ? 1 : 0), box = $('#tabRow');
+  $('#main').classList.toggle('tabbed', show); $('#tabs').hidden = !show;
+  if (!show) { box.replaceChildren(); tabHtmlWas = ''; tabOnWas = null; $('#tabPeek').hidden = true; return; }
+  const html = l.map(t => tabHtml(t, t.id === id)).join(''); if (tabDirty) { tabDirty = false; saveTabs(); }
+  if (html !== tabHtmlWas) syncHtml(box, tabHtmlWas = html);
+  if (!here) { const b = box.querySelector('.tgo'); if (b) b.tabIndex = 0; }
+  if (tabOnWas !== id) { tabOnWas = id; $('#tabPeek').hidden = true; showTab(); }
+  tabEdges();
+}
+// 끝의 '새 답' 단추에 가리지 않게 옆을 남긴다
+function showTab() {
+  const TAB_PAD = 84, b = $('#tabRow'), el = b.querySelector('.tab.on'); if (!el) return;
+  const l = el.offsetLeft, r = l + el.offsetWidth;
+  if (l < b.scrollLeft + TAB_PAD) b.scrollLeft = l - TAB_PAD; else if (r > b.scrollLeft + b.clientWidth - TAB_PAD) b.scrollLeft = r - b.clientWidth + TAB_PAD;
+}
+// 양 끝: 더 있으면 흐리게, 화면 밖에 새 답이 있으면 몇 개인지 적고 누르면 그 채팅으로 간다
+function tabEdges() {
+  const b = $('#tabRow'), l = b.scrollLeft, r = l + b.clientWidth, out = { L: [], R: [] };
+  $('#tabs').classList.toggle('ml', l > 2); $('#tabs').classList.toggle('mr', r < b.scrollWidth - 2);
+  for (const el of b.querySelectorAll('.tab.unseen')) { if (el.offsetLeft + el.offsetWidth / 2 > r) out.R.push(el); else if (el.offsetLeft + el.offsetWidth / 2 < l) out.L.push(el); }
+  for (const k of ['L', 'R']) {
+    const e = $(`#tab${k}`), n = out[k].length, w = `<span>${esc(tr('tabs.new', { n }))}</span>`; e.hidden = !n; if (!n) continue;
+    e.dataset.to = (k === 'L' ? out.L.at(-1) : out.R[0]).dataset.tab; const h = k === 'L' ? tabGo('M15 5l-7 7 7 7') + w : w + tabGo('M9 5l7 7-7 7'); if (e.was !== h) e.innerHTML = e.was = h;
+  }
+}
+// 마우스를 올리면: 잘린 제목 전체, 프로젝트와 브랜치, 상태, 마지막 답
+let peekT = 0;
+function peekTab(el) {
+  clearTimeout(peekT); const p = $('#tabPeek'); if (!el || el.classList.contains('on')) return p.hidden = true;
+  const show = () => {
+    const t = TABS.find(t => t.id === el.dataset.tab), x = t && tabTalk(t.id); if (!t || !el.isConnected) return;
+    p.innerHTML = `<b>${esc(x?.title || t.t || tr('common.untitled'))}</b>${x ? `<small>${esc([x.projectName, brOf(x)].filter(Boolean).join(' · '))}</small>${stateOf(x)[2] === 'reply' && !isNew(x) ? '' : pill(stateOf(x))}${x.reply?.text ? `<p>${said(x)}${esc(x.reply.text.slice(0, 200))}</p>` : ''}` : ''}`;
+    p.hidden = false; const w = $('#tabs').clientWidth; p.style.left = `${Math.max(8, Math.min(el.offsetLeft - $('#tabRow').scrollLeft, w - p.offsetWidth - 8))}px`;
+  };
+  if (p.hidden) peekT = setTimeout(show, 350); else show();
+}
+$('#tabRow').addEventListener('click', e => { const t = TABS.find(t => t.id === e.target.closest('.tab')?.dataset.tab); if (!t) return; if (e.target.closest('.tcl')) closeTab(t.id); else if (t.id !== tabOpen()) toTab(t); });
+$('#tabRow').addEventListener('auxclick', e => { const t = e.target.closest('.tab'); if (t && e.button === 1) { e.preventDefault(); closeTab(t.dataset.tab); } }); // 가운데 단추
+$('#tabRow').addEventListener('keydown', e => {
+  const t = e.target.closest('.tab'); if (!t) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); closeTab(t.dataset.tab); return $('#tabRow .on .tgo')?.focus(); }
+  if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  e.preventDefault(); const l = [...$('#tabRow').children], to = l[(l.indexOf(t) + (e.key === 'ArrowRight' ? 1 : l.length - 1)) % l.length]; to.querySelector('.tgo').focus();
+});
+$('#tabRow').addEventListener('wheel', e => { if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); $('#tabRow').scrollLeft += e.deltaY; }, { passive: false });
+$('#tabRow').addEventListener('scroll', () => { peekTab(null); tabEdges(); }, { passive: true });
+if (matchMedia('(hover:hover)').matches) { $('#tabRow').addEventListener('mouseover', e => peekTab(e.target.closest('.tab'))); $('#tabRow').addEventListener('mouseleave', () => peekTab(null)); }
+for (const k of ['L', 'R']) $(`#tab${k}`).onclick = e => { const t = TABS.find(t => t.id === e.currentTarget.dataset.to); if (t) toTab(t); };
+new ResizeObserver(() => { if (!$('#tabs').hidden) { showTab(); tabEdges(); } }).observe($('#tabs'));

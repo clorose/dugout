@@ -48,7 +48,7 @@ function dropGone(d, asked = 0) {
 }
 async function takeOut(id, path, body) {
   GONE.set(id, Infinity); dropGone(DASHDATA); DEBATES.rooms = DEBATES.rooms.filter(x => x.id !== id);
-  if (id === (current ?? currentAgent)) { showDash(); screen('list'); } else renderDash();
+  closeTab(id, true);
   const r = await api(path, body ? { json: body } : { method: 'POST' }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) GONE.delete(id); else GONE.set(id, Date.now());
   if (IDLE.has(PROJECT)) IDLE.get(PROJECT).at = 0; // 그 채팅의 워크트리가 '숨겨진 워크트리'에 바로 나오게

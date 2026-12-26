@@ -42,6 +42,8 @@
 </section>
 
 <div id="main">
+  <div id="tabs" hidden><div id="tabRow" role="tablist" aria-label="열어 둔 채팅" data-i18n-aria="tabs.label"></div><button type="button" class="tedge l" id="tabL" hidden></button><button type="button" class="tedge r" id="tabR" hidden></button><div id="tabPeek" aria-hidden="true" hidden></div></div>
+  <div id="pane">
   <section id="firstView" hidden aria-labelledby="firstH"></section>
   <section id="emptyView">
     <div><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 13h5l1.5 3h3l1.5-3h5"/><path d="M5.5 6h13L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg></div>
@@ -197,6 +199,7 @@
       <div class="info" id="roomInfo"></div>
     </div>
   </aside>
+  </div>
 </div>
 
 <dialog id="setDlg" aria-modal="true" aria-labelledby="setH">
@@ -373,6 +376,7 @@
 <script src="/app/brief.js"></script>
 <script src="/app/pics.js"></script>
 <script src="/app/session.js"></script>
+<script src="/app/tabs.js"></script>
 <script src="/app/adopt.js"></script>
 <script src="/app/input.js"></script>
 <script src="/app/slash.js"></script>

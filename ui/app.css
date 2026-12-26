@@ -828,7 +828,25 @@
   .dskel { height:64px; margin:6px 4px; }
 
   /* 오른쪽 */
-  #main { flex:1; display:flex; min-width:0; background:var(--bg); }
+  #main { flex:1; display:flex; flex-direction:column; min-width:0; background:var(--bg); } #pane { flex:1; display:flex; min-width:0; min-height:0; }
+  /* 채팅 탭 (ui/app/tabs.js): 보고 있는 탭은 아래 대화와 한 면으로 이어진다 */
+  :root { --strip:#e9e9ee; } :root[data-theme="dark"] { --strip:#1d1e23; }
+  #tabs { position:relative; flex:none; height:44px; padding-top:6px; background:var(--strip); } #main:has(> #pane > #firstView:not([hidden])) #tabs { display:none; }
+  #tabRow { display:flex; height:100%; padding:0 12px; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; } #tabRow::-webkit-scrollbar { display:none; }
+  #tabs.ml #tabRow { mask-image:linear-gradient(90deg, transparent, #000 28px); } #tabs.mr #tabRow { mask-image:linear-gradient(270deg, transparent, #000 28px); } #tabs.ml.mr #tabRow { mask-image:linear-gradient(90deg, transparent, #000 28px calc(100% - 28px), transparent); }
+  .tab { position:relative; flex:0 1 224px; min-width:124px; } .tab.on { flex-shrink:0; z-index:1; background:var(--bg); border-radius:10px 10px 0 0; }
+  .tab.on::before, .tab.on::after { content:""; position:absolute; bottom:0; width:10px; height:10px; } .tab.on::before { right:100%; background:radial-gradient(circle at 0 0, transparent 9.5px, var(--bg) 10px); } .tab.on::after { left:100%; background:radial-gradient(circle at 100% 0, transparent 9.5px, var(--bg) 10px); }
+  .tab:not(.on)::after { content:""; position:absolute; right:0; top:11px; height:16px; width:1px; background:var(--line-2); } .tab:has(+ .tab.on)::after, .tab:has(+ .tab:hover)::after, .tab:not(.on):hover::after { opacity:0; }
+  .tgo { display:flex; align-items:center; gap:9px; width:100%; height:100%; padding:0 12px; text-align:left; } .tab.on .tgo, .tab:hover .tgo { padding-right:34px; } .tgo:focus-visible { outline-offset:-4px; border-radius:10px; }
+  .tab:not(.on) .tgo::before { content:""; position:absolute; inset:1px 3px 5px; border-radius:8px; } .tab:not(.on):hover .tgo::before { background:var(--hover); }
+  .tn { position:relative; min-width:0; flex:1; font-size:13px; font-weight:500; color:var(--tx-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .tab.on .tn { color:var(--text); font-weight:600; } .tab.unseen .tn { color:var(--text); font-weight:700; }
+  .tab .fc { position:relative; left:auto; top:auto; flex:none; } .tab .fc, .tab .fc > .av { width:20px; height:20px; min-width:20px; border-radius:5px; font-size:10px; } .tab .fc.duo > .av { width:14px; height:14px; min-width:14px; border-radius:4px; font-size:8px; }
+  .tab .fc .dot { width:9px; height:9px; right:-4px; top:-4px; box-shadow:0 0 0 2px var(--strip); } .tab.on .fc .dot { box-shadow:0 0 0 2px var(--bg); } .tab.working .fc .dot { background:var(--amber); } .tab.unseen .fc .dot { background:var(--red); } .tab.packing .fc .dot { background:var(--cyan); }
+  .tcl { position:absolute; right:8px; top:50%; width:22px; height:22px; margin-top:-11px; border-radius:6px; display:grid; place-items:center; color:var(--muted); opacity:0; } .tcl svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; } .tab.on .tcl, .tab:hover .tcl { opacity:1; } .tcl:hover { background:var(--hover); color:var(--text); }
+  .tedge { position:absolute; z-index:2; top:8px; height:28px; display:flex; align-items:center; gap:4px; padding:0 9px; border-radius:14px; background:var(--red); color:var(--bg); font-size:12px; font-weight:700; white-space:nowrap; } .tedge.l { left:8px; } .tedge.r { right:8px; } .tedge svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+  #tabPeek { position:absolute; z-index:6; top:calc(100% + 4px); width:max-content; max-width:300px; padding:10px 13px; border-radius:10px; background:var(--raise); box-shadow:0 10px 28px var(--shadow), 0 0 0 1px var(--line-2); font-size:13px; line-height:1.45; pointer-events:none; }
+  #tabPeek b { display:block; font-weight:600; overflow-wrap:anywhere; } #tabPeek small { display:block; color:var(--muted); font-size:12px; } #tabPeek .pill-st { margin-top:6px; } #tabPeek p { margin:6px 0 0; color:var(--tx-2); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+  @media (max-width:720px) { #tabRow { padding:0 10px; } .tab { min-width:112px; } .tab.on { flex-basis:176px; } .tcl { right:3px; width:34px; height:34px; margin-top:-17px; } .tab:not(.on) .tcl { display:none; } .tab:not(.on):hover .tgo { padding-right:12px; } }
   #chat > header, #newView > header, #agentView > header, #srvView > header { height:56px; padding:0 14px 0 20px; display:flex; gap:10px; align-items:center; border-bottom:1px solid var(--line); }
   /* 대화 위쪽: 폴더 / 제목 ✎ (ui/app/title.js). 폰에서는 제목이 첫 줄, 폴더가 둘째 줄이다 */
   :is(#chat, #agentView) .ah { flex:1; min-width:0; }

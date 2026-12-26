@@ -16,6 +16,7 @@ let agentLoad = 0, agentAt = null, agentSubBase = '';
 const agentNow = (working, packing, since) => working ? tr(packing ? 'status.packing' : 'status.working') : since ? ago(since) : null;
 const agentHead = (x, id) => drawHead('agentTitle', { id, project: x?.projectName, place: x && placeOf(x), title: x?.title ?? tr('common.untitled'), own: x?.ownTitle ?? null, fixed: !x });
 async function openAgent(id) {
+  addTab(id, true);
   if (es) { es.close(); es = null; }
   current = null; currentSrv = null; currentArch = null; currentAgent = id; markSel(); $('#agentView > footer').hidden = false;
   showPane('agentView'); screen('detail');
@@ -224,7 +225,7 @@ $('#agentActs').onclick = async e => {
   const r = await (await api(`/api/sessions/${encodeURIComponent(id)}/close`, { method: 'POST' })).json().catch(() => ({ error: tr('common.netError') }));
   if (currentAgent !== id) return refresh(); // 그사이 다른 대화를 열었으면 그 화면은 그대로 둔다
   if (r.error) { $('#agentErr').textContent = r.error; c.disabled = false; c.classList.remove('armed'); c.textContent = tr('act.closeSession'); return; }
-  showDash(); screen('list'); refresh();
+  closeTab(id, true); refresh();
 };
 // ---------- 기다리는 말: AI가 일하는 동안 보낸 것. 연필은 입력칸으로 꺼내 고치고, ×는 뺀다 ----------
 // 순서는 왼쪽 손잡이를 끌거나 Alt+↑/↓로 정한다. 세션은 언제 보낼지도 고른다 (when이 null이면 고르는 칸이 없다)
@@ -327,6 +328,7 @@ function clearRoom(id) {
   drawQueue($('#roomQ')); drawWatches($('#roomW')); drawBg(); renderCtxRing($('#roomCtx'), 0); syncRoomModel(null); syncRoomPerm(null);
 }
 function open(id, go = true) {
+  if (!isCoach(id)) addTab(id);
   showNew(false); showPane('chat'); if (go) screen('detail');
   $('#chat').classList.toggle('coach', isCoach(id)); if (isCoach(id)) $('#people').classList.remove('open');
   current = id; currentAgent = null; autoscroll = true; logTop = 0; markSel();
@@ -335,6 +337,7 @@ function open(id, go = true) {
   lastView = null; PROG = null; delete LOGAT[id]; if (logOf !== id) clearRoom(id); // 위쪽 단추보다 먼저. 앞 채널의 단추가 새 채널에 걸리지 않게
   $('#roomActs').innerHTML = ''; renderRoomActs();
   es = apiEvents(`/api/rooms/${encodeURIComponent(id)}/events?tail=1`);
+  es.onerror = e => { if (e.target.readyState === 2 && current === id && !itemOf(id)) { closeTab(id, true); popup(tr('coach.gone')); } }; // 다른 기기에서 지운 채널의 탭
   let hist = []; // 처음에는 기록을 모두, 그다음부터는 from번째 뒤로 달라진 것만 온다
   es.onmessage = e => { const v = JSON.parse(e.data); const was = hist; hist = v.history = v.from ? [...hist.slice(0, v.from), ...v.history] : v.history; if (was.length && hist[0]?.event === 'cleared' && was[0]?.ts !== hist[0].ts) loadArchive(); applyView(v); logOf = id; look(); };
   es.addEventListener('progress', e => onProgress(JSON.parse(e.data)));

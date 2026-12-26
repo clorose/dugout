@@ -265,6 +265,7 @@ function applyTitle({ state, history, kind, named }) {
   const own = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || tr('new.title'), title = named ?? own;
   const row = DASHDATA && rooms(DASHDATA).find(r => r.id === current);
   drawHead('title', { id: current, room: true, project: row?.projectName, place: row && placeOf(row), kind, title, own: named ? own : null });
+  noteTab(current, title, state.members.map(m => cliOf(m.id)));
   document.title = `${title} · duggle`; hint(input, tr('chat.inputTo', { title }));
 }
 const drawRoomQueue = v => drawQueue($('#roomQ'), v.running || v.held ? v.queue : [], [], v.when, v.running ? (v.state.sent ?? []).map(x => x.text) : [], v.push, v.held);
