@@ -1,6 +1,7 @@
 // dugout 터미널(lib/pty.mjs, lib/ptyd.mjs): 띄우기, 목록, 보내기, 화면, 키, 끝내기, 세션 목록에 합치기.   node --test
 //   진짜 node-pty로 sh를 띄운다 (AI는 부르지 않는다). 데몬은 시험 폴더의 소켓으로 따로 돈다
 //   데몬의 통로·attach·수명은 test/ptyd.test.mjs, 웹에서 띄우기는 test/pty-start.test.mjs, 명령은 test/pty-cli.test.mjs
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, readFileSync, statSync } from 'node:fs';
@@ -67,7 +68,7 @@ test('데몬이 이미 떠 있으면 두 번째 데몬은 그대로 물러난다
   await P.ensureDaemon();
   const pid = readFileSync(join(tmp, 'root', 'pty.pid'), 'utf8');
   const s = await sh('read _');
-  const r = spawnSync(process.execPath, [new URL('../lib/ptyd.mjs', import.meta.url).pathname], { env: process.env, timeout: 5000 });
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('../lib/ptyd.mjs', import.meta.url))], { env: process.env, timeout: 5000 });
   assert.equal(r.status, 0);
   assert.equal(readFileSync(join(tmp, 'root', 'pty.pid'), 'utf8'), pid);
   assert.ok((await P.ptyList()) instanceof Array);

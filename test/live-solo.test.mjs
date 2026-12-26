@@ -1,5 +1,6 @@
 // 1:1 작업에서 켜 둔 Claude (lib/claude-live.mjs, debate.mjs). 진짜 CLI 대신 stream-json을 흉내 내는 가짜를 쓴다
 // 흉내의 근거: 2026-12-22에 실제 claude로 주고받은 줄 (말의 되돌림, 제어 신호의 답, can_use_tool, hook_callback, 스스로 한 말)
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -150,7 +151,7 @@ function room({ idle = 60_000, perm = null } = {}) {
   const dir = join(root, `room-${++k}`), st = createRoom(dir, { title: '시험', cwd: tmp, with: 'claude', mode: 'solo', timeout: 20 });
   if (perm) { st.members[0].perm = perm; writeFileSync(join(dir, 'state.json'), JSON.stringify(st)); }
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, DUGGLE_LIVE_IDLE: String(idle) };
-  const start = () => { const p = spawn(process.execPath, [new URL('../debate.mjs', import.meta.url).pathname, '--room', dir], { env, stdio: 'ignore' }); runners.push(p); return p; };
+  const start = () => { const p = spawn(process.execPath, [fileURLToPath(new URL('../debate.mjs', import.meta.url)), '--room', dir], { env, stdio: 'ignore' }); runners.push(p); return p; };
   const ais = () => loadHistory(dir).filter(e => e.kind === 'ai').map(e => e.text), idleNow = () => lockHolder(dir) && !isBusy(dir);
   const from = calls().length, mine = () => calls().slice(from);
   return { dir, start, ais, idleNow, mine };

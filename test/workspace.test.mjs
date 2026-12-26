@@ -1,5 +1,6 @@
 // 고른 파일만 복사해 놓고 토론하고, 의장이 고른 것만 원래 폴더로 가져온다 (가짜 CLI).   node --test
 // 기대값의 근거: README "토론 종류와 역할"(쓸 파일·가져오기·버리기), ARCHITECTURE "lib/workspace.mjs". 문서에 없는 것은 [Assumption]
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
@@ -29,7 +30,7 @@ if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: '
 else for (const o of [{ type: 'thread.started', thread_id: 't' }, { type: 'item.completed', item: { type: 'agent_message', text: reply } }, { type: 'turn.completed', usage: {} }]) console.log(JSON.stringify(o));
 `;
 for (const n of ['claude', 'codex']) writeFileSync(join(bin, n), FAKE, { mode: 0o755 });
-const debate = (...args) => new Promise((res, rej) => spawn(process.execPath, [new URL('../debate.mjs', import.meta.url).pathname, ...args], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LOG }, stdio: 'ignore' }).on('exit', c => c ? rej(new Error(`exit ${c}`)) : res()));
+const debate = (...args) => new Promise((res, rej) => spawn(process.execPath, [fileURLToPath(new URL('../debate.mjs', import.meta.url)), ...args], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LOG }, stdio: 'ignore' }).on('exit', c => c ? rej(new Error(`exit ${c}`)) : res()));
 const calls = () => readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l));
 const seats = [{ cli: 'claude' }, { cli: 'codex' }];
 let n = 0;
@@ -38,7 +39,7 @@ function project() {
   for (const [f, t] of [['pay.js', 'old\n'], ['lib/a.js', 'a\n'], ['other.js', 'o\n'], ['.env', 'K=1\n']]) writeFileSync(join(cwd, f), t);
   return cwd;
 }
-const cli = (...args) => new Promise(res => { let out = ''; const c = spawn(process.execPath, [new URL('../debate.mjs', import.meta.url).pathname, ...args], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LOG } }); c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => res({ code, out })); });
+const cli = (...args) => new Promise(res => { let out = ''; const c = spawn(process.execPath, [fileURLToPath(new URL('../debate.mjs', import.meta.url)), ...args], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LOG } }); c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => res({ code, out })); });
 const read = (cwd, f) => readFileSync(join(cwd, f), 'utf8');
 const put = (cwd, f, text) => { mkdirSync(dirname(join(cwd, f)), { recursive: true }); writeFileSync(join(cwd, f), text); };
 async function run(cwd, opts = {}) { rmSync(LOG, { force: true }); const r = openRoom({ key: 'k', cwd, seats, title: '결제', files: ['pay.js', 'lib/a.js'], ...opts }); await debate('--room', r.dir, '고쳐 보자'); return r; }

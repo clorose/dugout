@@ -94,7 +94,7 @@ function usage() {
 }
 
 // ---------- 프롬프트 ----------
-// 글은 locales/prompts/<언어>/debate*.md에, 짧은 줄은 locales/<언어>.json의 dbt.*에 있다. 기록의 표시([사용자]·[알림]·[의장])만 언어와 상관없이 같다 (lib/room.mjs fmtEntry)
+// 글은 locales/prompts/<언어>/debate*.md에, 짧은 줄은 locales/<언어>.json의 dbt.*에 있다. 기록의 표시([사용자]·[알림]·[의장])도 고른 언어로 쓴다 (tag.*, lib/room.mjs fmtEntry)
 // 의장 없는 토론(vote): 참가자가 결론을 제안하고 찬반으로 끝낸다. 의장이 있는 토론(chair): 의장이 진행하고 끝내며 결론을 쓴다. 토론자는 JSON 블록을 붙이지 않는다
 // 압축 모드(compact): 토론 본문은 사람이 아니라 다른 AI가 읽으므로 문장 대신 메모로 쓰게 해서 출력 토큰을 줄인다
 function briefing(me, others, late, lang) {
@@ -134,13 +134,13 @@ function retitle(me, title) {
 }
 // 코치에게는 말마다 그 프로젝트의 지금 상황을 붙인다 (lib/coach.mjs). 지난번과 같고 그사이 대화를 압축하지 않았으면 다시 넣지 않는다
 async function tellNow(me) {
-  const rules = me.coachRules === COACH_RULES ? '' : `\n\n[알림] ${tt('dbt.newRules')}\n${soloBriefing(me)}`;
+  const rules = me.coachRules === COACH_RULES ? '' : `\n\n${tt('tag.notice')} ${tt('dbt.newRules')}\n${soloBriefing(me)}`;
   const now = await coachNow(dir).catch(() => ''), saw = `${history.filter(e => e.event === 'compacted').length} ${now}`; if (!now || me.coachSaw === saw) return rules;
   me.coachSaw = saw; return `${rules}\n\n${now}`;
 }
 const visualGuide = () => prompt('visuals', { dir: readyVisuals(dir) });
 // 이 기능이 생기기 전에 시작했거나 읽기만으로 시작한 대화에는 한 번 따로 알린다
-const tellVisuals = me => { if (me.visuals || me.perm === 'read') return ''; me.visuals = true; return `\n\n[알림] ${tt('dbt.visuals')}\n${visualGuide()}`; };
+const tellVisuals = me => { if (me.visuals || me.perm === 'read') return ''; me.visuals = true; return `\n\n${tt('tag.notice')} ${tt('dbt.visuals')}\n${visualGuide()}`; };
 
 // ---------- duggle run / attach / ls: duggle이 연 터미널 (lib/pty-cli.mjs) ----------
 if (['run', 'attach', 'ls'].includes(process.argv[2])) process.exit(await (await import('./lib/pty-cli.mjs')).ptyCli(process.argv.slice(2)));
@@ -306,7 +306,7 @@ const SOLO_MAX = 200_000, FRESH_MAX = 60_000; // 길어져서 새로 넘긴 대�
 function recent(list) {
   const fresh = state.from?.fresh && !history.some(e => e.event === 'cleared'), max = fresh ? FRESH_MAX : SOLO_MAX, at = fresh && state.from.file ? tt('dbt.readMore', { file: state.from.file }) : '';
   let n = 0, i = list.length; while (i > 0 && (i === list.length || n + list[i - 1].length <= max)) n += list[--i].length;
-  return [...(i ? [`[알림] ${tt('dbt.dropped', { n: i })}${at}`] : []), ...list.slice(i)].join('\n\n');
+  return [...(i ? [`${tt('tag.notice')} ${tt('dbt.dropped', { n: i })}${at}`] : []), ...list.slice(i)].join('\n\n');
 }
 const talk = () => sinceClear(history).filter(e => e.event !== 'did'); // did = 자기가 한 일이라 다시 알릴 것이 없다
 // /compact 같은 명령은 앞에 아무것도 붙이지 않아야 CLI가 명령으로 읽는다. /Users/… 같은 경로는 명령이 아니다. 대기열이 명령을 하나씩 따로 보낸다 (nextOut)
@@ -341,7 +341,7 @@ async function promptFor(me, others) {
   if (!me.sessionId) {
     const joinedLate = history.some(e => e.kind === 'ai');
     const { shown, hidden } = hideBlind(me, members, history, history);
-    const full = shown.map(fmtEntry).join('\n\n') + (hidden.length ? `\n\n[알림] ${tt('dbt.hidden', { names: [...new Set(hidden.map(e => e.label))].join(', ') })}` : '');
+    const full = shown.map(fmtEntry).join('\n\n') + (hidden.length ? `\n\n${tt('tag.notice')} ${tt('dbt.hidden', { names: [...new Set(hidden.map(e => e.label))].join(', ') })}` : '');
     const sum = !hidden.length && joinedLate && full.length > SUMMARY_MIN_CHARS ? await summarizeFor(me) : null;
     if (sum) {
       // 요약 + 답해야 할 최근 사용자 메시지와 마지막 발언은 원문으로

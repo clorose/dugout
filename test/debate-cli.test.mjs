@@ -1,6 +1,7 @@
 // 터미널 명령(duggle "메시지" …)의 옵션과 오류 처리 (가짜 CLI).   node --test
 // 기대값의 근거: README "사용"·"참가자"·"방식", duggle --help의 사용법. 문서에 없는 것은 [Assumption]
 // --style·--files·--role의 정상 흐름은 test/workspace.test.mjs와 test/roles.test.mjs에 있다
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 
-const DEBATE = new URL('../debate.mjs', import.meta.url).pathname;
+const DEBATE = fileURLToPath(new URL('../debate.mjs', import.meta.url));
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-cli-')));
 const bin = join(tmp, 'bin'), home = join(tmp, 'home'), scratch = join(tmp, 'tmp');
 for (const d of [bin, home, scratch]) mkdirSync(d, { recursive: true });

@@ -1,4 +1,5 @@
 // 토론 방식과 맡은 일: 시작 전에 정하기, 말할 차례마다 다시 넣기, 공격자끼리 첫 발언 가리기 (가짜 CLI)   node --test
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -365,7 +366,7 @@ let logs = 0;
 function fakeRun() {
   const LOG = join(tmp, `log-${++logs}.jsonl`);
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, LOG };
-  const debate = (...args) => new Promise((res, rej) => spawn(process.execPath, [new URL('../debate.mjs', import.meta.url).pathname, ...args], { env, stdio: 'ignore' }).on('exit', c => c ? rej(new Error(`exit ${c}`)) : res()));
+  const debate = (...args) => new Promise((res, rej) => spawn(process.execPath, [fileURLToPath(new URL('../debate.mjs', import.meta.url)), ...args], { env, stdio: 'ignore' }).on('exit', c => c ? rej(new Error(`exit ${c}`)) : res()));
   const calls = () => readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l));
   return { debate, calls };
 }

@@ -1,5 +1,6 @@
 // 켜 둔 Codex(app-server)와 Antigravity(acp): 권한이 그 CLI의 값으로 바뀌는지, 묻는 것을 누가 정하는지 (lib/codex-live.mjs, lib/agy-live.mjs)
 // 기대값의 근거: README "1:1 작업"의 권한 표, 2026-12-22에 실제 CLI로 확인한 것
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-rpc-'))), bin = join
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 // "실행"이 든 말이면 명령을 돌려도 되는지 묻고 결과를 답한다
 writeFileSync(bin, `#!/usr/bin/env node
-require(${JSON.stringify(new URL('_live-cli.cjs', import.meta.url).pathname)})(process.argv.slice(2), async ({ prompt, ask }) => prompt === '물어봐' ? await ask('AskUserQuestion', { questions: [{ question: '점심?', options: ['밥', '빵'] }, { question: '토핑?', multiSelect: true, options: ['치즈', '파', '김'] }] }) : prompt.startsWith('쓰기 ') ? (await ask('Write', { path: prompt.slice(3), file_path: prompt.slice(3) }) ? '했음' : '못 함') : prompt.includes('실행') ? (await ask('Bash', { command: 'rm x' }) ? '했음' : '못 함') : '답',
+require(${JSON.stringify(fileURLToPath(new URL('_live-cli.cjs', import.meta.url)))})(process.argv.slice(2), async ({ prompt, ask }) => prompt === '물어봐' ? await ask('AskUserQuestion', { questions: [{ question: '점심?', options: ['밥', '빵'] }, { question: '토핑?', multiSelect: true, options: ['치즈', '파', '김'] }] }) : prompt.startsWith('쓰기 ') ? (await ask('Write', { path: prompt.slice(3), file_path: prompt.slice(3) }) ? '했음' : '못 함') : prompt.includes('실행') ? (await ask('Bash', { command: 'rm x' }) ? '했음' : '못 함') : '답',
   n => require('fs').appendFileSync(${JSON.stringify(LOG)}, JSON.stringify(n) + '\\n'));
 `, { mode: 0o755 });
 const notes = () => readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l));

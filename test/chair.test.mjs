@@ -1,4 +1,5 @@
 // 의장: 토론자가 말할 때마다 다음 발언자·논점 경고·끝낼지를 정하고, 끝낼 때 결론을 쓴다 (가짜 CLI).   node --test
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -6,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 
-const DEBATE = new URL('../debate.mjs', import.meta.url).pathname;
+const DEBATE = fileURLToPath(new URL('../debate.mjs', import.meta.url));
 // 의장 요청이면 CHAIR 환경 변수의 답을 차례대로 낸다 (마지막 답은 반복). 토론자면 받은 프롬프트를 남기고 의견만 낸다
 const FAKE = `#!/usr/bin/env node
 const fs = require('fs'), path = require('path');

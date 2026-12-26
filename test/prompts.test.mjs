@@ -1,5 +1,6 @@
 // AI에게 보내는 기본 글: 네 언어가 같은 자리·안전 규칙을 갖는지, 감독 프롬프트를 고치고 되돌릴 수 있는지.   node --test
 // 근거: CHANGELOG "감독 프롬프트를 설정에서 고친다", AGENTS.md "위험 행위 차단 규칙을 느슨하게 하지 않는다"
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,7 +21,7 @@ for (const id of ['claude:opus', 'claude:sonnet', 'claude:haiku']) editModels({ 
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const fresh = () => mkdtempSync(join(tmp, 'r-'));
 
-const LOCALES = SUPPORTED_LOCALES.map(l => l.code), DIR = new URL('../locales/prompts/', import.meta.url).pathname;
+const LOCALES = SUPPORTED_LOCALES.map(l => l.code), DIR = fileURLToPath(new URL('../locales/prompts/', import.meta.url));
 const NAMES = readdirSync(join(DIR, 'ko')).map(f => f.replace(/\.md$/, '')).sort();
 const shape = s => ({
   slots: [...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort(),

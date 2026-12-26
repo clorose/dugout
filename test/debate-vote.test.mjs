@@ -1,5 +1,6 @@
 // 의장 없는 토론의 찬반 투표: 제안·수정안, 찬반 초기화, 합의, 최대 라운드, 참여·퇴장, 시간 초과 (대본대로 답하는 가짜 CLI).   node --test
 // 기대값의 근거: README "의장이 없을 때 (찬반 투표)"·"참가자". 문서에 없는 것은 [Assumption]
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 
-const DEBATE = new URL('../debate.mjs', import.meta.url).pathname;
+const DEBATE = fileURLToPath(new URL('../debate.mjs', import.meta.url));
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-vote-')));
 const bin = join(tmp, 'bin'), home = join(tmp, 'home'), scratch = join(tmp, 'tmp');
 for (const d of [bin, home, scratch]) mkdirSync(d, { recursive: true });
@@ -233,12 +234,12 @@ test('나중에 초대된 참가자가 제한 시간을 넘기면 그 참가자�
   await until(() => s.calls().every(c => !alive(c.pid)), '시간이 넘은 AI 프로세스 종료');
 });
 
-// [L1·EP] TODO "토론 규칙·표결·의장 지침이 한국어로만 나간다": 고른 언어로 주고, 그 언어로 적은 표도 센다. 한글은 기록의 표시([사용자]·[알림]·[의장])만 남는다
+// [L1·EP] TODO "토론 규칙·표결·의장 지침이 한국어로만 나간다": 고른 언어로 주고, 그 언어로 적은 표도 센다. 누가 한 말인지 적는 표시([사용자]·[알림])까지 한글이 하나도 남지 않는다
 for (const [lang, yes, no] of [['en', 'agree', 'Object'], ['ja', '賛成', '反対'], ['zh-CN', '赞成', '反对']]) test(`${lang}: 토론 규칙이 그 언어로 나가고 그 언어로 적은 표로 합의한다`, { timeout: 20000 }, async () => {
   const s = setup({ Claude: [{ proposal: 'Tax is 10%', say: 'x' }, { vote: yes, say: 'x' }], Codex: [{ vote: no, say: 'x' }, { vote: yes, say: 'x' }] }, lang);
   assert.equal((await s.duggle('How much tax?', '--role', 'claude=Critic')).code, 0);
   const h = s.history();
   assert.deepEqual(ai(h).map(e => e.vote), ['제안 등록', '반대', '찬성', '찬성']);
   assert.equal(h.at(-1).status, 'consensus');
-  for (const c of s.calls()) assert.doesNotMatch(c.p.replace(/\[(사용자|알림|의장)\]/g, ''), /[가-힣]/, c.who);
+  for (const c of s.calls()) assert.doesNotMatch(c.p, /[가-힣]/, c.who);
 });
