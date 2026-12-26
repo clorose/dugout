@@ -5,8 +5,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-notmux-'));
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-notmux-'));
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 process.env.DUGOUT_TMUX = join(tmp, '없는-tmux');
 const { hasTmux, tmuxPanes, startSession, sendText } = await import('../lib/tmux.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));

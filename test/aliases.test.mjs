@@ -1,5 +1,5 @@
 // 프로젝트 별칭: 사용자가 부르는 말("뷰티 블로그")을 프로젝트 폴더에 잇는다.   node --test
-// 근거: README.md `"다음부터 이 말이면 이 프로젝트"를 켜 두면 별칭으로 저장된다(~/.duggle/aliases.json). 별칭은 AI의 메모리가 아니라 duggle이 갖고 있어서…`
+// 근거: README.md `"다음부터 이 말이면 이 프로젝트"를 켜 두면 별칭으로 저장된다(~/.lycao/aliases.json). 별칭은 AI의 메모리가 아니라 lycao가 갖고 있어서…`
 //   다시 등록하기·지우기·공백 차이는 test/dispatch.test.mjs가 나누기와 함께 본다
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,9 +7,9 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-alias-')));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-alias-')));
 const ROOT = join(tmp, 'root'), FILE = join(ROOT, 'aliases.json');
-Object.assign(process.env, { HOME: tmp, DUGGLE_ROOT: ROOT, DUGOUT_ROOT: ROOT, DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
+Object.assign(process.env, { HOME: tmp, LYCAO_ROOT: ROOT, DUGOUT_ROOT: ROOT, DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
 mkdirSync(ROOT, { recursive: true });
 const { aliasKey, loadAliases, saveAlias, resolveAlias } = await import('../lib/aliases.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));

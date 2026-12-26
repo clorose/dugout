@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const ROOT = mkdtempSync(join(tmpdir(), 'dugw-'));
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = ROOT;
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = ROOT;
 const { addWatch, removeWatch, watchesOf, hasWatches, checkWatches, busyOf, moveWatches, watchedRooms, roomAnswer, tellRoom } = await import('../lib/watch.mjs');
 test.after(() => rmSync(ROOT, { recursive: true, force: true }));
 
@@ -177,7 +177,7 @@ test('지켜보던 세션이 일하기 전에 닫혀도 닫혔다고 알리고 �
   const { sent, asked, deps } = fresh();
   addWatch(B.id, 'orca:a', { title: 'earshot 설치' });
   await checkWatches([B], deps);
-  assert.deepEqual(sent, [[B.id, '[duggle] 기다리던 대화가 닫혔습니다: earshot 설치']]);
+  assert.deepEqual(sent, [[B.id, '[lycao] 기다리던 대화가 닫혔습니다: earshot 설치']]);
   assert.deepEqual([asked, watchesOf(B.id)], [[], []], '닫힌 세션의 답은 읽지 않는다');
 });
 
@@ -198,7 +198,7 @@ test('마지막 답을 못 읽으면 답 없이 끝났다고만 알린다', asyn
   addWatch(B.id, 'orca:a', { title: 'earshot 설치' });
   await checkWatches([B, A({ status: 'working' })], deps);
   await checkWatches([B, A({ status: 'idle' })], { ...deps, detail: async () => { throw new Error('기록을 못 읽음'); } });
-  assert.deepEqual(sent, [[B.id, '[duggle] 기다리던 대화가 일을 마쳤습니다: earshot 설치']]);
+  assert.deepEqual(sent, [[B.id, '[lycao] 기다리던 대화가 일을 마쳤습니다: earshot 설치']]);
 });
 test('마지막 답이 비어 있으면 답 없이 끝났다고만 알린다', async () => {
   for (const d of [{ text: '  \n ' }, { text: null }, null]) {
@@ -206,7 +206,7 @@ test('마지막 답이 비어 있으면 답 없이 끝났다고만 알린다', a
     addWatch(B.id, 'orca:a', { title: 'earshot 설치' });
     await checkWatches([B, A({ status: 'working' })], deps);
     await checkWatches([B, A({ status: 'idle' })], { ...deps, detail: async () => d });
-    assert.deepEqual(sent, [[B.id, '[duggle] 기다리던 대화가 일을 마쳤습니다: earshot 설치']], JSON.stringify(d));
+    assert.deepEqual(sent, [[B.id, '[lycao] 기다리던 대화가 일을 마쳤습니다: earshot 설치']], JSON.stringify(d));
   }
 });
 
@@ -235,7 +235,7 @@ test('한 세션을 두 세션이 지켜보면 둘 다에게 알리고, 붙은 �
   await checkWatches([B, C, { ...far, status: 'working' }], deps);
   await checkWatches([B, C, { ...far, status: 'idle' }], deps);
   assert.deepEqual(sent.map(x => x[0]), [B.id, C.id]);
-  assert.ok(sent.every(x => x[1] === '[duggle] 기다리던 대화가 일을 마쳤습니다: WSL 빌드\n마지막 답:\n배포 끝'));
+  assert.ok(sent.every(x => x[1] === '[lycao] 기다리던 대화가 일을 마쳤습니다: WSL 빌드\n마지막 답:\n배포 끝'));
   assert.deepEqual(asked, [far.id, far.id]);
   assert.equal(hasWatches(), false);
 });
@@ -250,7 +250,7 @@ test('알림을 보내는 사이에 새로 건 지켜보기는 남는다', async
   assert.deepEqual(watchesOf(B.id).map(w => [w.subject, w.title]), [['orca:새로-건-것', '도중에 건 것']]);
 });
 
-// ---------- duggle 채널 ----------
+// ---------- lycao 채널 ----------
 test('채널도 지켜보고 지켜볼 수 있다: 일하는 중과 뒤에서 도는 명령을 구분해 알려 주고, 채널에는 받은 함으로 넣는다', async () => {
   const { createRoom, saveState, loadState, appendHistory, listInbox } = await import('../lib/room.mjs');
   fresh(); const mk = id => { const dir = join(ROOT, id); createRoom(dir, { title: id, cwd: ROOT, mode: 'solo', with: 'claude' }); return dir; };

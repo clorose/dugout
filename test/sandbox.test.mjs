@@ -8,10 +8,10 @@ import { basename, dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 // 샌드박스는 링크를 따라간 실제 경로로 막는다. 홈이 /var → /private/var 링크를 지나면 홈 안팎 판정이 달라지므로 실제 경로로 잡는다
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-sb-')));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-sb-')));
 const HOME = join(tmp, 'home'), ROOT = join(tmp, 'rooms'), TMP = join(tmp, 'tmp'), SHOP = join(tmp, 'work/shop');
 // 실제 홈·데이터 폴더를 읽지 않고, 격리 폴더(<임시 폴더>/dugout-isolated)도 실제 임시 폴더가 아니라 여기에 만든다
-Object.assign(process.env, { HOME, DUGGLE_ROOT: ROOT, DUGOUT_ROOT: ROOT, TMPDIR: TMP });
+Object.assign(process.env, { HOME, LYCAO_ROOT: ROOT, DUGOUT_ROOT: ROOT, TMPDIR: TMP });
 for (const k of ['AI_DEBATE_ROOT', 'DUGOUT_PROJECTS', 'AI_DEBATE_PROJECTS']) delete process.env[k];
 const put = (p, text) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); };
 mkdirSync(TMP, { recursive: true });

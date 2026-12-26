@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// duggle: 대화방에서 코딩 CLI들이 사용자 메시지를 두고 합의할 때까지 토론한다.
+// lycao: 대화방에서 코딩 CLI들이 사용자 메시지를 두고 합의할 때까지 토론한다.
 //
-//   duggle "메시지" [--with claude,codex] [--first codex] [--max-rounds 6]
+//   lycao "메시지" [--with claude,codex] [--first codex] [--max-rounds 6]
 //                   [--cwd DIR] [--timeout 600] [--title 방이름]
 //       새 방을 만들고 메시지를 첫 메시지로 보낸 뒤 토론을 진행한다.
-//   duggle "메시지" --solo [--with claude]
+//   lycao "메시지" --solo [--with claude]
 //       1:1 작업 방. AI 하나가 작업 폴더의 파일을 고치며 사용자와 대화한다 (토론·투표 없음).
-//   duggle --room <방 ID 또는 폴더> ["메시지"]
+//   lycao --room <방 ID 또는 폴더> ["메시지"]
 //       기존 방에 메시지를 보내고 토론을 진행한다. 메시지가 없으면 쌓인 메시지만 처리한다.
 //
 // 방 = ~/.dugout/<ID>/ 폴더 (lib/room.mjs 참고). 토론이 끝나도 방은 남고,
@@ -104,7 +104,7 @@ function briefing(me, others, late, lang) {
   return prompt('debate', { name: me.label, others: others.map(o => `"${o.label}"`).join(', '), late, here: !late, full: !compact, isolated: me.isolated, picked, files: picked && ws().files.join(', '), folder: !me.isolated && !picked, noedit: !picked,
     chair, vote: !chair, compact, compactVote: compact && !chair, enChair: en && chair, enVote: en && !chair, follow: !compact && !en }).trimEnd();
 }
-const COACH_RULES = 3; // 코치 지침(locales/prompts/*/coach.md)이 크게 바뀌면 올린다. 그 전에 시작한 코치에게 다음 말에 새 지침을 한 번 알린다
+const COACH_RULES = 4; // 코치 지침(locales/prompts/*/coach.md)이 크게 바뀌면 올린다. 그 전에 시작한 코치에게 다음 말에 새 지침을 한 번 알린다
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
   if (state.coach) { delete me.coachSaw; me.coachRules = COACH_RULES; return prompt('coach', { project: state.coach, cwd: state.cwd }); }
@@ -114,7 +114,7 @@ function soloBriefing(me) {
 // 한 단위의 일이 끝나면 합치자고 묻는 법 (lib/merge.mjs). 새 대화의 규칙에도, 이 기능이 생기기 전에 시작한 대화에도 한 번 알린다
 const tellMerge = me => { if (state.coach || me.mergeTold || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = true; return `\n\n${prompt('merge-ask')}`; };
 // 다른 대화를 기다리거나 일을 넘기는 법과 푸시를 맡기는 법 (lib/relay.mjs). 한 번만 알린다. 안내가 크게 바뀌면 RELAY_RULES를 올려 다시 알린다
-const RELAY_RULES = 2;
+const RELAY_RULES = 3;
 const tellRelay = me => { if (state.coach || me.relayTold === RELAY_RULES) return ''; me.relayTold = RELAY_RULES; return `\n\n${prompt('relay')}`; };
 // 지금 대화 제목. 바꾼 이름은 state.json이 아니라 titles.json에 있다 (lib/titles.mjs)
 const roomId = () => dir.split('/').pop();
@@ -145,11 +145,11 @@ const visualGuide = () => prompt('visuals', { dir: readyVisuals(dir) });
 // 이 기능이 생기기 전에 시작했거나 읽기만으로 시작한 대화에는 한 번 따로 알린다
 const tellVisuals = me => { if (me.visuals || me.perm === 'read') return ''; me.visuals = true; return `\n\n${tt('tag.notice')} ${tt('dbt.visuals')}\n${visualGuide()}`; };
 
-// ---------- duggle run / attach / ls: duggle이 연 터미널 (lib/pty-cli.mjs) ----------
+// ---------- lycao run / attach / ls: lycao가 연 터미널 (lib/pty-cli.mjs) ----------
 if (['run', 'attach', 'ls'].includes(process.argv[2])) process.exit(await (await import('./lib/pty-cli.mjs')).ptyCli(process.argv.slice(2)));
-// duggle claude [인자…] = duggle run claude [인자…] (AI 이름을 바로 쓴다)
+// lycao claude [인자…] = lycao run claude [인자…] (AI 이름을 바로 쓴다)
 if (['claude', 'codex', 'agy', 'opencode'].includes(process.argv[2])) process.exit(await (await import('./lib/pty-cli.mjs')).ptyCli(['run', ...process.argv.slice(2)]));
-// duggle (인자 없이) = 웹 화면 열기. 서버가 없으면 뒤에서 띄운다 (lib/open-ui.mjs)
+// lycao (인자 없이) = 웹 화면 열기. 서버가 없으면 뒤에서 띄운다 (lib/open-ui.mjs)
 if (process.argv.length === 2) process.exit(await (await import('./lib/open-ui.mjs')).openUi());
 if (['pair', 'join', 'peers', 'unpair'].includes(process.argv[2])) process.exit(await (await import('./lib/peer-cli.mjs')).peerCli(process.argv.slice(2)));
 if (process.argv[2] === 'doctor') process.exit(await (await import('./lib/setup.mjs')).doctorCli(process.argv.slice(3)));
@@ -378,7 +378,7 @@ const where = me => {
 // ---------- 켜 둔 AI (1:1 작업) ----------
 // 어댑터가 live를 주면 차례마다 새로 띄우지 않고 켜 둔 채 말을 넣는다. 다음 말을 기다리는 동안에도 LIVE_IDLE까지 켜 두고,
 // 뒤에서 도는 것(명령, 하위 에이전트)이 있으면 끝날 때까지 켜 둔다. 모델·노력 수준·권한은 켜 둔 AI에 신호로 바꾼다 (답하는 중이어도 바로). AI가 허락을 물으면 방 기록에 남기고 사용자의 답을 기다린다
-const LIVE_IDLE = Number(process.env.DUGGLE_LIVE_IDLE) || 0; // 웹·Discord가 띄우면 30분 (lib/runner.mjs). 터미널에서 바로 부르면 답하고 끝난다
+const LIVE_IDLE = Number(process.env.LYCAO_LIVE_IDLE) || 0; // 웹·Discord가 띄우면 30분 (lib/runner.mjs). 터미널에서 바로 부르면 답하고 끝난다
 // 토론은 한 차례가 길어지면 끊는다. 1:1 작업은 몇 시간짜리 일도 시키므로 끊지 않는다 (멈추는 것은 사용자가). 직접 다른 시간을 준 방은 그대로 따른다
 const LIMIT = (solo && state.timeout === 600 ? 86_400 : state.timeout) * 1000;
 let live = null; // { s: 켜 둔 AI, member, model, perm: 그 AI에 적용된 것, setting: 바꾸는 중인가 }
@@ -685,7 +685,7 @@ async function soloTurn() {
   state.speaking = null; save();
   if (state.worktree) reportChanges();
 }
-// 작업 폴더가 없어졌으면 다시 만들고 이 방에서 이어 간다. 폴더는 duggle이 만든 것이라 사용자가 방을 새로 열게 하지 않는다. 만들 수 없으면 멈춘다
+// 작업 폴더가 없어졌으면 다시 만들고 이 방에서 이어 간다. 폴더는 lycao가 만든 것이라 사용자가 방을 새로 열게 하지 않는다. 만들 수 없으면 멈춘다
 const noFolder = () => new Error(tt('err.cwdMissing', { path: tilde(state.cwd) }));
 async function reopenFolder() {
   if (existsSync(state.cwd)) return;
@@ -793,7 +793,7 @@ function endRound(status, extra = '', take = null) {
   if (status === 'consensus' || status === 'max-rounds') offerFiles(take);
 }
 
-state.pid = process.pid; state.tasks = []; state.session = null; state.compacting = false; state.packing = null; state.feed = true; // feed = 번호와 지금 보내기를 아는 프로세스. duggle을 올리기 전에 켜진 것은 몰라서 화면이 그 버튼을 감춘다
+state.pid = process.pid; state.tasks = []; state.session = null; state.compacting = false; state.packing = null; state.feed = true; // feed = 번호와 지금 보내기를 아는 프로세스. lycao를 올리기 전에 켜진 것은 몰라서 화면이 그 버튼을 감춘다
 try {
   rounds: while (!aborted) {
     control();

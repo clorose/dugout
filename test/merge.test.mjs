@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-merge-')), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
-Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-merge-')), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
+Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
 const { takeMarks } = await import('../lib/marks.mjs');
 const { askedTitle, writeTitle, titleOf, mergeView } = await import('../lib/merge.mjs');
 const W = await import('../lib/worktree.mjs'), E = await import('../lib/engine.mjs'), R = await import('../lib/room.mjs');

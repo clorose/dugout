@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-cc-'));
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude');
 const { openSessions, lastTurns, claudeTranscript } = await import('../lib/sessions.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -35,7 +35,7 @@ test('살아 있는 대화형 세션만, 끝부분에서 마지막 지시와 답
   session('live', { sessionId: 's1', cwd, entrypoint: 'orca' });
   session('dead', { pid: process.pid + 1e6, sessionId: 'dead', cwd }); // 끝난 프로세스
   session('headless', { pid: process.ppid, sessionId: 's2', cwd: '/tmp/other', kind: 'print' }); // 헤드리스 호출
-  session('channel', { pid: process.ppid, sessionId: 's3', cwd: '/tmp/other', entrypoint: 'sdk-cli' }); // [Reg] duggle 채널이 켜 둔 claude -p. kind는 interactive로 적힌다
+  session('channel', { pid: process.ppid, sessionId: 's3', cwd: '/tmp/other', entrypoint: 'sdk-cli' }); // [Reg] lycao 채널이 켜 둔 claude -p. kind는 interactive로 적힌다
 
   const [s, ...rest] = openSessions();
   assert.equal(rest.length, 0);

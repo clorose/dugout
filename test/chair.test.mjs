@@ -19,7 +19,7 @@ if (p.includes('[진행 요청] 다음 진행') || p.includes('반드시 end를'
   fs.writeFileSync(path.join(dir, 'chair-' + n + '.txt'), p);
   // LATE = "몇 번째 의장 호출|글": 의장이 그 판단을 내리는 사이에 사용자가 말을 보낸 것처럼 방의 inbox에 넣는다
   if (process.env.LATE && process.env.LATE.split('|')[0] === String(n)) {
-    const rooms = process.env.DUGGLE_ROOT, id = fs.readdirSync(rooms).find(f => !f.startsWith('.'));
+    const rooms = process.env.LYCAO_ROOT, id = fs.readdirSync(rooms).find(f => !f.startsWith('.'));
     fs.writeFileSync(path.join(rooms, id, 'inbox', 'late.txt'), process.env.LATE.split('|')[1]);
   }
   const a = p.includes('반드시 end를') ? { end: true, conclusion: '시간이 다 돼서 낸 결론' } : answers[Math.min(n, answers.length - 1)];
@@ -43,7 +43,7 @@ function setup(chairAnswers, more = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'dugout-chair-')), bin = join(tmp, 'bin'), root = join(tmp, 'rooms'), log = join(tmp, 'log'), cwd = join(tmp, 'work');
   for (const d of [bin, root, log, cwd]) mkdirSync(d, { recursive: true });
   for (const n of ['claude', 'codex']) writeFileSync(join(bin, n), FAKE, { mode: 0o755 });
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, DUGGLE_ROOT: root, DUGOUT_ROOT: root, LOG: log, CHAIR: JSON.stringify(chairAnswers), ...more };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, LYCAO_ROOT: root, DUGOUT_ROOT: root, LOG: log, CHAIR: JSON.stringify(chairAnswers), ...more };
   const run = (...args) => new Promise((res, rej) => spawn(process.execPath, [DEBATE, ...args, '--cwd', cwd], { env, stdio: 'ignore' }).on('exit', c => c ? rej(new Error(`exit ${c}`)) : res()));
   const room = () => join(root, readdirSync(root).find(f => !f.startsWith('.')));
   const history = () => readFileSync(join(room(), 'history.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { visualLines, keepVisuals, plainVisuals, readyVisuals, shownPath, shownHeaders, framed, ownVisuals } from '../lib/visuals.mjs';
 
-const base = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-vis-'))), room = join(base, 'room'), cwd = join(base, 'proj'); mkdirSync(room); mkdirSync(cwd);
+const base = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-vis-'))), room = join(base, 'room'), cwd = join(base, 'proj'); mkdirSync(room); mkdirSync(cwd);
 after(() => rmSync(base, { recursive: true, force: true }));
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const vis = readyVisuals(room), shown = n => readFileSync(join(room, 'shown', n), 'utf8');
@@ -29,7 +29,7 @@ test('HTML 옆에 둔 그림은 글로 바꿔 넣고, 인터넷 주소와 그림
   assert.ok(h.includes(`src="${d}"`) && h.includes(`url(${d})`) && h.includes("src='secret.png'") && h.includes('https://x.io/a.png') && h.includes('<script src="p.png">')); assert.ok(!h.includes('TOKEN'));
 });
 test('격리한 참가자는 볼 수 없는 폴더의 파일을 답에 적어도 띄우지 못한다 (링크를 걸어도)', () => {
-  const out = mkdtempSync(join(homedir(), '.duggle-vis-test-'));
+  const out = mkdtempSync(join(homedir(), '.lycao-vis-test-'));
   try {
     writeFileSync(join(out, 'me.png'), PNG); symlinkSync(join(out, 'me.png'), join(vis, 'link.png')); writeFileSync(join(vis, 'c.html'), `<img src="${join(out, 'me.png')}">`);
     const v = keepVisuals(room, `![](${join(out, 'me.png')})\n![](link.png)\n![](c.html)`, { cwd, only: [cwd] });

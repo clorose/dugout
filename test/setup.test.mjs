@@ -1,4 +1,4 @@
-// AI CLI 설치·로그인 상태 점검 테스트 (lib/setup.mjs, duggle doctor, GET /api/setup).   node --test
+// AI CLI 설치·로그인 상태 점검 테스트 (lib/setup.mjs, lycao doctor, GET /api/setup).   node --test
 // 가짜 CLI를 임시 폴더에 두고 PATH로 넘겨 확인한다. 실제 CLI는 부르지 않는다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,10 +9,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
-const TMP = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-setup-')));
+const TMP = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-setup-')));
 const ROOT = join(TMP, 'root');
 mkdirSync(ROOT, { recursive: true });
-process.env.DUGGLE_ROOT = ROOT;
+process.env.LYCAO_ROOT = ROOT;
 process.env.DUGOUT_ROOT = ROOT;
 test.after(() => rmSync(TMP, { recursive: true, force: true }));
 
@@ -151,7 +151,7 @@ test('응답 없음 및 판별 불가: 멈춘 CLI는 제한 시간 뒤 unknown, 
   assert.ok(elapsed < 2500, `병렬 실행 + 타임아웃으로 빨리 끝나야 한다 (${elapsed}ms)`);
 });
 
-test('duggle doctor: 가짜 PATH로 터미널 출력과 --json 출력을 확인하고 계정 정보가 새지 않는다', async () => {
+test('lycao doctor: 가짜 PATH로 터미널 출력과 --json 출력을 확인하고 계정 정보가 새지 않는다', async () => {
   const SECRET = 'doctor-leak-check@example.com';
   const bin = makeFakeBin({
     claude: { out: JSON.stringify({ loggedIn: true, email: SECRET }), exit: 0 },
@@ -160,7 +160,7 @@ test('duggle doctor: 가짜 PATH로 터미널 출력과 --json 출력을 확인�
 
   const runCli = args => new Promise((resolve, reject) => {
     execFile(process.execPath, [join(REPO, 'debate.mjs'), ...args], {
-      env: { ...process.env, PATH: bin, DUGGLE_ROOT: ROOT, DUGGLE_LANG: 'en' },
+      env: { ...process.env, PATH: bin, LYCAO_ROOT: ROOT, LYCAO_LANG: 'en' },
     }, (err, stdout, stderr) => err ? reject(err) : resolve({ stdout, stderr }));
   });
 
@@ -192,7 +192,7 @@ test('GET /api/setup: 가짜 PATH로 띄운 서버가 checkSetup 결과를 그�
     env: {
       ...process.env,
       PATH: bin,
-      DUGGLE_ROOT: ROOT,
+      LYCAO_ROOT: ROOT,
       DUGOUT_ORCA: '/nonexistent',
       DUGOUT_TMUX: '/nonexistent',
       DUGOUT_CLAUDE_DIR: '/nonexistent',

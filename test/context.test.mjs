@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dgl-ctx-'))), CL = join(tmp, 'claude'), CX = join(tmp, 'codex'), cwd = join(tmp, 'shop'), LOG = join(tmp, 'log');
-Object.assign(process.env, { HOME: tmp, DUGGLE_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: CL, DUGOUT_CODEX_DIR: CX, LOG }); mkdirSync(cwd);
+Object.assign(process.env, { HOME: tmp, LYCAO_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: CL, DUGOUT_CODEX_DIR: CX, LOG }); mkdirSync(cwd);
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const { ringOf, roomRing, fileOf, insideOf, shape } = await import('../lib/context.mjs'), { folderOf } = await import('../lib/transcript.mjs');
 

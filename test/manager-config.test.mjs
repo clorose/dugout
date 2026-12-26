@@ -6,8 +6,8 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, statSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-mgrcfg-'));
-Object.assign(process.env, { DUGGLE_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-mgrcfg-'));
+Object.assign(process.env, { LYCAO_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
 const { loadManager, saveManager, managerState, MANAGER_MODES, ALLOW_OPTIONS } = await import('../lib/manager.mjs');
 const { editModels } = await import('../lib/models.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -184,7 +184,7 @@ test('켜고 끄기만 보내면 꺼짐에서는 반오토로 켜지고, 이미 
 });
 
 test('manager.json은 나만 읽고 쓰게(0600) 저장된다', () => {
-  // [L1·EP] README "설정은 ~/.duggle/manager.json(0600)에 저장된다"
+  // [L1·EP] README "설정은 ~/.lycao/manager.json(0600)에 저장된다"
   const root = fresh();
   saveManager({ mode: 'semi' }, root);
   assert.equal(statSync(file(root)).mode & 0o777, 0o600);

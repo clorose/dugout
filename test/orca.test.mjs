@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-orca-'));
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 const LOG = join(tmp, 'calls.jsonl'), SCENARIO = join(tmp, 'scenario.json'), FAKE = join(tmp, 'orca');
 // 받은 인자를 기록하고, 명령마다 정해 둔 JSON을 돌려준다. 시나리오 파일로 목록·응답을 바꾸거나 거절·깨진 응답을 낸다
 //   { agents, terminals, entries, limited, repos, fail: { 'agent list': '이유' }, raw: { 'agent list': '글자 그대로' } }

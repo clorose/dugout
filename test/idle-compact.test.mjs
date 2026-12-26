@@ -5,8 +5,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-pack-')));
-process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); process.env.DUGGLE_ROOT = join(tmp, 'root'); process.env.DUGGLE_LANG = 'ko';
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-pack-')));
+process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); process.env.LYCAO_ROOT = join(tmp, 'root'); process.env.LYCAO_LANG = 'ko';
 const { createRoom, saveState, loadState, appendHistory, postToInbox } = await import('../lib/room.mjs');
 const { compactIdle, isDue, HOUR } = await import('../lib/idle-compact.mjs');
 const { transcriptOf, readTurns, cacheOf, usageOf } = await import('../lib/transcript.mjs');
@@ -22,7 +22,7 @@ const write = (id, list, cwd = tmp) => { const f = transcriptOf(cwd, id); mkdirS
 let n = 0;
 // 55분 전에 답이 끝난, 30만 토큰짜리 Claude 채널
 function room({ state = {}, member = {}, log = [{ kind: 'user', text: '일' }, { kind: 'ai', id: 'claude', text: '답' }], at = T0, input = 300_000, usage, cli = 'claude', mode = 'solo' } = {}) {
-  const id = `r${++n}`, dir = join(process.env.DUGGLE_ROOT, id), st = createRoom(dir, { with: mode === 'solo' ? cli : 'claude,codex', mode, cwd: tmp }), sid = `s${n}`;
+  const id = `r${++n}`, dir = join(process.env.LYCAO_ROOT, id), st = createRoom(dir, { with: mode === 'solo' ? cli : 'claude,codex', mode, cwd: tmp }), sid = `s${n}`;
   Object.assign(st, state); Object.assign(st.members[0], { sessionId: sid, ...member }); saveState(dir, st);
   const h = []; for (const e of log) appendHistory(dir, h, { ts: at, ...e });
   write(sid, [reply(at, input, usage)]); return { id, dir };

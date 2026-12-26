@@ -1,4 +1,4 @@
-# duggle 에이전트 작업 지침
+# lycao 에이전트 작업 지침
 
 이 저장소에서 작업하는 AI 에이전트(Codex, Claude Code, Antigravity 등)는 이 문서를 따른다.
 프로젝트 아키텍처·UI 설계 원칙·모듈 설명은 `ARCHITECTURE.md`, 남은 일은 `TODO.md`, 버전별 변경 기록은 `CHANGELOG.md`, 사용자 설명은 `README.md`, 세션 인수인계는 메인 저장소 `local/handoff.md`(`session-handoff` 스킬)를 쓴다. 최종 원본은 코드다.
@@ -15,16 +15,16 @@
 
 1. 브랜치를 만든다(`feat/…`, `fix/…`, `docs/…`, `chore/…`). 작업 성격이 바뀌면 새 브랜치를 판다. Discord 봇이 main 체크아웃(`~/20_Dev/dugout`)의 파일을 `node --watch`로 실행하므로, **main에 머지하는 순간 실제 봇이 새 코드로 다시 시작한다.** main에서 바로 고치지 않는다.
 2. 기능은 공통 엔진(`lib/`)에 먼저 넣고, 웹(`ui/server.mjs` 라우트 + `ui/index.html`·`ui/app/`)과 Discord(`discord/`)가 그걸 부르게 한다. Discord 명령을 늘리면 `discord/commands.mjs`의 `/` 메뉴에도 함께 넣는다.
-3. 테스트를 붙인다. 단위 테스트는 `test/*.test.mjs`(`node --test`), 화면 흐름은 E2E `e2e/*.spec.mjs`(Playwright, 지어낸 데이터로 임시 서버를 띄운다)에 둔다. 진짜 `~/.claude`·`~/.codex`·`~/.duggle`을 읽지 않게 임시 폴더를 환경 변수(`DUGGLE_ROOT`, `DUGOUT_CLAUDE_DIR`, `DUGOUT_CODEX_DIR` 등)로 넘긴다.
+3. 테스트를 붙인다. 단위 테스트는 `test/*.test.mjs`(`node --test`), 화면 흐름은 E2E `e2e/*.spec.mjs`(Playwright, 지어낸 데이터로 임시 서버를 띄운다)에 둔다. 진짜 `~/.claude`·`~/.codex`·`~/.lycao`를 읽지 않게 임시 폴더를 환경 변수(`LYCAO_ROOT`, `DUGOUT_CLAUDE_DIR`, `DUGOUT_CODEX_DIR` 등)로 넘긴다.
 4. 테스트는 바꾼 것과 관련된 파일만 돌린다: `node --test test/<이름>.test.mjs`, `pnpm exec playwright test e2e/<이름>.spec.mjs`. 문서만 바꿨으면 돌리지 않는다.
    - 돌리기 전에 이번 변경으로 무엇이 깨질 수 있는지 먼저 생각하고, 깨질 수 있는데 아직 확인하지 않은 것만 돌린다. 로고·문구·스크린샷·버전 번호처럼 동작이 바뀌지 않는 변경이나 이미 통과한 테스트는 다시 돌리지 않는다.
    - 전체(`pnpm test` 100초쯤, `pnpm test:e2e` 30초쯤)는 여러 곳이 함께 쓰는 코드가 바뀌어 관련 테스트만으로 확인되지 않을 때만 돌린다. 버전을 올린다는 이유만으로 돌리지 않는다.
 5. UI를 바꿨으면 복사한 데이터로 임시 서버(포트 4790)를 띄워 실제 초기화·렌더링을 확인한다. 끝나면 내가 켠 서버와 토론 프로세스를 pid로 끈다.
    ```bash
    rsync -a --exclude .discord --exclude 'inbox/*' --exclude task.json --exclude queue.json --exclude peer.json --exclude peers.json --exclude hosts.json <데이터 폴더>/ <scratchpad>/root/
-   DUGGLE_ROOT=<scratchpad>/root DUGOUT_ORCA=/nonexistent DUGOUT_TMUX=/nonexistent DUGOUT_CLAUDE_DIR=/nonexistent node ui/server.mjs --port 4790
+   LYCAO_ROOT=<scratchpad>/root DUGOUT_ORCA=/nonexistent DUGOUT_TMUX=/nonexistent DUGOUT_CLAUDE_DIR=/nonexistent node ui/server.mjs --port 4790
    ```
-   - `<데이터 폴더>`는 `~/.duggle/`이고, 그 폴더가 없고 `~/.dugout/`이 있으면 `~/.dugout/`이다(`lib/room.mjs`의 `ROOT`).
+   - `<데이터 폴더>`는 `~/.lycao/`이고, 없으면 `~/.duggle/`, 그것도 없으면 `~/.dugout/`이다(`lib/root.mjs`의 `ROOT`).
    - `.discord`(봇 토큰), `queue.json`(실제 채팅 중복 전송), `inbox`/`task.json`(실제 프로젝트에서 AI 즉시 실행), `peer.json`·`peers.json`(짝 기기의 실제 세션이 뜨고 답장이 그 기기로 간다), `hosts.json`(실제 기기에 SSH로 접속한다)은 절대 복사하지 않는다.
    - `DUGOUT_ORCA`, `DUGOUT_TMUX`, `DUGOUT_CLAUDE_DIR`를 빼면 실제 세션이 뜨고 거기 답장하면 사용자 실제 채팅으로 들어간다. 보내기·머지 시험은 버려도 되는 저장소 방에서만 한다.
    - 열린 세션 전송 시험은 테스트용 채팅을 따로 띄워 한다: `orca agent launch --agent claude --model haiku --surface chat --json` → 첫 글은 `orca agent send orca_session_id:<sessionId> "…"`로 보낸다. 끝나면 탭을 닫아 달라고 사용자에게 알린다.
@@ -40,11 +40,11 @@
 
 ## npm 배포
 
-- 패키지 이름 `duggle`, 명령 `duggle`·`duggle-ui`·`duggle-discord`. 배포는 `npm` 명령을 쓴다(개발용 `pnpm` 규칙의 예외).
+- 패키지 이름 `lycao`, 명령 `lycao`·`lycao-ui`·`lycao-discord`. 배포는 `npm` 명령을 쓴다(개발용 `pnpm` 규칙의 예외).
 - `package.json`의 `files`에는 git에 있는 파일만 하나씩 적는다. 폴더째 적으면 git에 없는 시안 파일이 같이 묶인다. `bin` 경로 앞에 `./`를 붙이지 않는다(npm이 명령을 빼 버린다).
 - 버전을 올리기 전에 지난 버전 뒤로 바뀐 것 중 테스트하지 않은 것이 있는지 보고, 있으면 그것만 돌린다(범위는 작업 순서 4).
 - 올리기 전에 `npm publish --dry-run`으로 파일 목록을 보고, `npm pack` 한 것을 임시 prefix에 global 설치해서 명령 셋이 생기고 도는지 확인한다.
-- 올리는 것은 사용자가 자기 터미널 앱에서 `cd ~/20_Dev/dugout && npm publish`로 한다. 브라우저 인증이 필요해서 에이전트 세션 안에서는 안 된다. 성공하면 `+ duggle@<버전>`이 뜨고, `npm view`에 보이기까지 몇 분 걸린다. 버전은 올릴 때마다 바꾸고, `CHANGELOG.md`의 `[Unreleased]`를 새 버전과 날짜로 묶는다.
+- 올리는 것은 사용자가 자기 터미널 앱에서 `cd ~/20_Dev/dugout && npm publish`로 한다. 브라우저 인증이 필요해서 에이전트 세션 안에서는 안 된다. 성공하면 `+ lycao@<버전>`이 뜨고, `npm view`에 보이기까지 몇 분 걸린다. 버전은 올릴 때마다 바꾸고, `CHANGELOG.md`의 `[Unreleased]`를 새 버전과 날짜로 묶는다.
 
 ## 품질·안전 체크리스트
 
@@ -61,10 +61,10 @@
 
 ## 실행 금지 · 주의사항
 
-- **4747 서버를 켜지 않는다.** 사용자가 `duggle-ui`로 직접 켠다. 확인용은 4790 임시 서버만 쓴다.
-- 저장소 개발용 패키지 매니저는 `pnpm`이다. 개발 명령이나 개발 문서에 `npm` 명령을 쓰지 않는다(단, `README.md`의 일반 사용자 전역 설치 안내 `npm i -g duggle`과 `npm 배포` 절차는 예외).
+- **4747 서버를 켜지 않는다.** 사용자가 `lycao-ui`로 직접 켠다. 확인용은 4790 임시 서버만 쓴다.
+- 저장소 개발용 패키지 매니저는 `pnpm`이다. 개발 명령이나 개발 문서에 `npm` 명령을 쓰지 않는다(단, `README.md`의 일반 사용자 전역 설치 안내 `npm i -g lycao`와 `npm 배포` 절차는 예외).
 - 셸의 `ls`는 eza 별칭이라 멈추거나 옵션이 다르다. `/bin/ls`를 쓴다.
-- `claude -p --resume`으로 열린 세션에 보내지 않는다. 열린 창에 안 보이고 두 프로세스가 같은 기록에 쓴다. duggle 터미널, Orca, tmux, 또는 macOS 터미널 자동화로 보낸다.
+- `claude -p --resume`으로 열린 세션에 보내지 않는다. 열린 창에 안 보이고 두 프로세스가 같은 기록에 쓴다. lycao 터미널, Orca, tmux, 또는 macOS 터미널 자동화로 보낸다.
 - 사용자 화면에 터미널 창(iTerm·Terminal.app)을 띄우는 시험은 하지 않는다. 꼭 필요하면 먼저 묻는다. 새 폴더의 Claude는 폴더 신뢰 창에서 멈춰 세션 파일이 안 생기니, 이미 신뢰한 저장소 폴더에서 시험한다.
 - 시험으로 켠 데몬·서버는 pid로 내가 켠 것만 끈다(`pkill -f ptyd`는 사용자 데몬까지 죽인다).
 - tmux 시험은 버려도 되는 폴더·세션에서만 하고 사용자 세션에는 보내지 않는다(새 폴더의 Claude는 폴더 신뢰, Codex는 훅 확인 선택 창이 먼저 뜬다).

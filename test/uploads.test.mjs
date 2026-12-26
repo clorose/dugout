@@ -1,5 +1,5 @@
 // 붙여넣은 이미지 저장: 그림만, 10MB까지, 이 기기 안(0600)에.   node --test
-// 근거: README "그림 붙여넣기"(~/.duggle/uploads/에 나만 읽게, png·jpg·gif·webp, 10MB까지),
+// 근거: README "그림 붙여넣기"(~/.lycao/uploads/에 나만 읽게, png·jpg·gif·webp, 10MB까지),
 //       ARCHITECTURE lib/uploads.mjs(<ROOT>/uploads 0700, 10MB 이하)
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-up-'));
-process.env.DUGGLE_ROOT = tmp; process.env.DUGOUT_ROOT = tmp; // DUGGLE_ROOT가 먼저라 둘 다 넣는다 (실제 폴더에 쓰지 않게)
+process.env.LYCAO_ROOT = tmp; process.env.DUGOUT_ROOT = tmp; // LYCAO_ROOT가 먼저라 둘 다 넣는다 (실제 폴더에 쓰지 않게)
 const { saveUpload, uploadPath, uploadsDir, readyUploads, NAME } = await import('../lib/uploads.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 

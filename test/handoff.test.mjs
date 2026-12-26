@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-handoff-')); Object.assign(process.env, { DUGGLE_ROOT: tmp, DUGGLE_LANG: 'ko' }); test.after(() => rmSync(tmp, { recursive: true, force: true }));
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-handoff-')); Object.assign(process.env, { LYCAO_ROOT: tmp, LYCAO_LANG: 'ko' }); test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const { handoff, RAW, LEAN, READ } = await import('../lib/handoff.mjs');
 const U = text => ({ kind: 'user', text }), A = text => ({ kind: 'ai', id: 'agy', label: 'Antigravity', text }), S = (event, text) => ({ kind: 'system', event, text });
 const talk = (n, size = 300) => Array.from({ length: n }, (_, i) => [U(`물음${i + 1}끝 ${'가'.repeat(size)}`), A(`대답${i + 1}끝 ${'나'.repeat(size)}`)]).flat();

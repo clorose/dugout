@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-ar-')), root = join(tmp, 'root'), DB = join(root, 'archive.db');
-process.env.DUGGLE_ROOT = root; process.env.DUGOUT_ROOT = root; process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // DUGGLE_ROOT가 먼저라 둘 다 넣는다
+process.env.LYCAO_ROOT = root; process.env.DUGOUT_ROOT = root; process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // LYCAO_ROOT가 먼저라 둘 다 넣는다
 process.env.HOME = tmp; // 레포 찾기는 홈 안의 폴더만 본다. 실제 홈 대신 임시 폴더를 홈으로 둔다
 const { syncArchive, setArchive, listArchive, archivedTurns, removeArchived, redact, projectOf, archiveConfig, closeArchive } = await import('../lib/archive.mjs');
 test.after(async () => { await closeArchive(); rmSync(tmp, { recursive: true, force: true }); });
@@ -236,7 +236,7 @@ test('끈 뒤에도 저장해 둔 대화는 보고 지울 수 있다', { skip },
 //   주소에 든 비밀번호가 오류 글에 나오면 안 된다 (pg가 깔려 있든 아니든 같다)
 test('닿지 않는 포스트그레 주소로는 켜지지 않고, 오류 글에 주소의 비밀번호가 없다', { skip, timeout: 20000 }, async () => {
   await fresh();
-  const url = 'postgres://duggle:hunter2-db-pass@127.0.0.1:1/archive';
+  const url = 'postgres://lycao:hunter2-db-pass@127.0.0.1:1/archive';
   const err = await setArchive({ on: true, db: url }).then(() => null, e => e);
   assert.ok(err instanceof Error);
   assert.ok(!err.message.includes('hunter2-db-pass'), err.message);

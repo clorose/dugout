@@ -10,8 +10,8 @@ import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-pty-'));
-// DUGGLE_ROOT가 먼저 읽힌다 (lib/room.mjs). 둘 다 넣어야 이 셸에 DUGGLE_ROOT가 켜져 있어도 진짜 데이터 폴더와 데몬을 건드리지 않는다
-process.env.DUGGLE_ROOT = join(tmp, 'root');
+// LYCAO_ROOT가 먼저 읽힌다 (lib/room.mjs). 둘 다 넣어야 이 셸에 LYCAO_ROOT가 켜져 있어도 진짜 데이터 폴더와 데몬을 건드리지 않는다
+process.env.LYCAO_ROOT = join(tmp, 'root');
 process.env.DUGOUT_ROOT = join(tmp, 'root');
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude');
 const P = await import('../lib/pty.mjs');
@@ -40,7 +40,7 @@ test('띄우면 8자리 id를 받고 목록에 작업 폴더와 함께 나온다
 });
 
 test('화면을 읽고, 보낸 한글 글이 프로그램에 들어간다', { skip }, async t => {
-  // [L1·EP] README: duggle 터미널은 붙여 넣기 + Enter로 답장한다
+  // [L1·EP] README: lycao 터미널은 붙여 넣기 + Enter로 답장한다
   const s = await sh(PROMPT); t.after(() => P.ptyKill(s.id).catch(() => {}));
   assert.ok(await until(async () => /이름\?/.test((await P.ptyScreen(s.id)).screen)));
   await P.ptyWrite(s.id, '한글 이름');
@@ -89,7 +89,7 @@ test('데몬이 없을 때 둘이 한꺼번에 물어도 데몬은 하나만 뜬
   const code = `const P = await import(${JSON.stringify(new URL('../lib/pty.mjs', import.meta.url).href)});
     const [a, b] = await Promise.all([P.request({ op: 'ping' }), P.request({ op: 'ping' })]);
     console.log(JSON.stringify([a.pid, b.pid]));`;
-  const child = spawn(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, DUGGLE_ROOT: root, DUGOUT_ROOT: root }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const child = spawn(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, LYCAO_ROOT: root, DUGOUT_ROOT: root }, stdio: ['ignore', 'pipe', 'inherit'] });
   let out = ''; child.stdout.on('data', d => { out += d; });
   assert.equal(await new Promise(r => child.on('close', r)), 0);
   const [a, b] = JSON.parse(out);
@@ -106,7 +106,7 @@ test('명령 이름으로 어느 AI인지 안다', () => {
 });
 
 test('직접 켠 OpenCode는 --standalone이 없으면 GLM이 아니라 OpenCode로 본다', () => {
-  // [DT] opencode × --standalone 있음/없음. README: duggle이 띄운 GLM만 GLM으로 보이고, 직접 켠 OpenCode는 OpenCode로 보인다
+  // [DT] opencode × --standalone 있음/없음. README: lycao가 띄운 GLM만 GLM으로 보이고, 직접 켠 OpenCode는 OpenCode로 보인다
   assert.equal(P.cliOf('opencode'), 'opencode');
   assert.equal(P.cliOf('/usr/local/bin/opencode', ['--prompt', '안녕']), 'opencode');
   assert.equal(P.cliOf('/usr/local/bin/opencode', ['--standalone', '--prompt', '안녕']), 'glm');
@@ -131,6 +131,6 @@ test('dugout 터미널의 Claude는 pid로 대화 기록과 이어지고, 같은
   assert.equal(x.claudeId, 'abc');
   assert.equal(x.title, '로그인 고치기');
   assert.equal(x.canReply, true);
-  assert.equal(x.attach, 'duggle attach 0123abcd');
+  assert.equal(x.attach, 'lycao attach 0123abcd');
   assert.equal(x.reply.text, '고쳤어요');
 });

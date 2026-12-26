@@ -1,4 +1,4 @@
-# duggle 남은 일 (1.0.0 로드맵)
+# lycao 남은 일 (1.0.0 로드맵)
 
 작업을 끝내면 그 줄을 지우고, 새로 생긴 일은 여기에 적는다.
 작업 지침은 `AGENTS.md`, 아키텍처·설계는 `ARCHITECTURE.md`.
@@ -14,7 +14,7 @@
 ## 0.6 — 데스크톱 앱
 
 - 데스크톱 앱(Tauri, `desktop/`): Node 없는 사람도 쓰게 창·메뉴바 아이콘 + 내장 Node로 `ui/server.mjs` 실행(웹 UI·Tailscale 폰 접속 유지). GitHub Releases에 `.dmg`, macOS Homebrew Cask(`brew install --cask`). 애플 서명은 하지 않고, 여는 방법과 이유(연 99달러)를 설치 안내에 적는다
-- 맥 앱은 Apple Silicon만 낸다 (Intel 맥은 `npm i -g duggle`로 브라우저에서 쓴다)
+- 맥 앱은 Apple Silicon만 낸다 (Intel 맥은 `npm i -g lycao`로 브라우저에서 쓴다)
 - 자동 업데이트, 창을 닫았다가 메뉴바·Dock에서 다시 여는 동작 확인
 
 ## 0.7 — 채팅에 이미지·HTML 띄우기
@@ -23,11 +23,11 @@
 
 0.7.1에 넣을 것:
 
-- (하는 중, `feat/open-files`) 답 속 파일 링크(`[이름](file:///…)`)를 이름만 보이게 하고, 누르면 duggle 안에서 열기. 프로젝트 폴더 안의 것만
+- (하는 중, `feat/open-files`) 답 속 파일 링크(`[이름](file:///…)`)를 이름만 보이게 하고, 누르면 lycao 안에서 열기. 프로젝트 폴더 안의 것만
 - 채팅 탭: 만들었다(`feat/chat-tabs`). 사용자가 실제로 써 보고 모양을 정한다
 - 지시 바의 `AI가 나누기` 모델 목록(`ui/app/dispatch.js`의 `howMenu`·`howSelect`)은 아직 등록한 모델만 나온다. 다른 곳은 모두 로그인한 AI의 모델이 나온다
-- 이름 바꾸기: 후보 중 `lycao`를 추천했다. 사용자가 고르면 명령·npm 패키지·맥 앱·데이터 폴더·문서를 함께 바꾸고, 0.7.1 전에 끝낸다. `sheprd`는 Herdr의 에이전트 앱이, `koreo`는 Kubernetes 도구가 쓰고 있어 뺀다
-- 아이콘과 화면의 보라색 바꾸기: 이름이 정해진 뒤에 그 이름으로 그린다
+- 아이콘과 화면의 보라색 바꾸기: 아이콘은 2-A(리카온 옆얼굴, 차콜 + 사바나 앰버. 눈과 목만 다듬는다). 바꾼 화면을 그림으로 먼저 보여 준다. 바꿀 곳: `ui/mark.svg`, `ui/logo.svg`, `ui/app.css`의 `--accent`, `desktop/loading/index.html`, `desktop/src-tauri/icons/`
+- npm에 `lycao`를 올린 뒤 예전 패키지에 `npm deprecate duggle "lycao로 이름을 바꿨습니다"`로 알린다 (사용자가 직접)
 - `/clear`를 치면 누적 토큰도 0으로. 설정에 전체·주간·일간 누적 토큰 (사용자가 하자고 하면 화면 그림부터)
 
 0.7과 상관없이 나중에 할 것:

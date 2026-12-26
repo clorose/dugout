@@ -9,11 +9,11 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-macterm-'));
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-macterm-'));
 const BIN = join(tmp, 'bin'); mkdirSync(BIN);
 const OLD_PATH = process.env.PATH;
 process.env.PATH = BIN;
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 const LOG = join(tmp, 'calls.jsonl'), SCENARIO = join(tmp, 'scenario.json');
 // 가짜 osascript: 받은 인자와 스크립트(stdin)를 기록한다. 인자가 '-'뿐이면 tty 목록을 묻는 것, 더 있으면 쓰기다
 writeFileSync(join(BIN, 'osascript'), `#!${process.execPath}
@@ -45,10 +45,10 @@ const darwin = process.platform === 'darwin';
 let fakeOk = false;
 test('가짜 실행 파일 확인: PATH에는 가짜 폴더뿐이고 osascript·ps를 이름으로 부르면 가짜가 받는다', async () => {
   assert.equal(process.env.PATH, BIN);
-  reset({ write: 'duggle-fake-osascript', ps: 'duggle-fake-ps\n' });
+  reset({ write: 'lycao-fake-osascript', ps: 'lycao-fake-ps\n' });
   const run = (cmd, args) => new Promise((resolve, reject) => { const p = execFile(cmd, args, (err, out) => err ? reject(err) : resolve(String(out).trim())); p.stdin.end(''); });
-  assert.equal(await run('osascript', ['-', '확인']), 'duggle-fake-osascript');
-  assert.equal(await run('ps', ['-o', 'pid=']), 'duggle-fake-ps');
+  assert.equal(await run('osascript', ['-', '확인']), 'lycao-fake-osascript');
+  assert.equal(await run('ps', ['-o', 'pid=']), 'lycao-fake-ps');
   assert.deepEqual(calls().map(c => [c.bin, c.args]), [['osascript', ['-', '확인']], ['ps', ['-o', 'pid=']]]);
   fakeOk = true;
 });

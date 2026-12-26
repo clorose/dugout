@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 
 const DEBATE = fileURLToPath(new URL('../debate.mjs', import.meta.url));
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-vote-')));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-vote-')));
 const bin = join(tmp, 'bin'), home = join(tmp, 'home'), scratch = join(tmp, 'tmp');
 for (const d of [bin, home, scratch]) mkdirSync(d, { recursive: true });
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -28,7 +28,7 @@ const counter = path.join(process.env.LOGDIR, 'n-' + session), n = fs.existsSync
 fs.writeFileSync(counter, String(n + 1));
 fs.appendFileSync(path.join(process.env.LOGDIR, 'calls.jsonl'), JSON.stringify({ who, n, pid: process.pid, resumed: !!resumed, p }) + '\\n');
 const steps = JSON.parse(process.env.SCRIPT)[who] || [{}], step = steps[Math.min(n, steps.length - 1)];
-const root = process.env.DUGGLE_ROOT, room = path.join(root, fs.readdirSync(root).find(f => fs.existsSync(path.join(root, f, 'state.json'))));
+const root = process.env.LYCAO_ROOT, room = path.join(root, fs.readdirSync(root).find(f => fs.existsSync(path.join(root, f, 'state.json'))));
 if (step.inbox) fs.writeFileSync(path.join(room, 'inbox', Date.now() + '-user.txt'), step.inbox);
 if (step.control) fs.writeFileSync(path.join(room, 'control', Date.now() + '-' + step.control.op + '.json'), JSON.stringify(step.control));
 const reply = step.raw != null ? step.raw : (step.say || who + '의 의견') + '\\n\\u0060\\u0060\\u0060json\\n' + JSON.stringify({ proposal: step.proposal || null, vote: step.vote || null }) + '\\n\\u0060\\u0060\\u0060';
@@ -44,15 +44,15 @@ let n = 0;
 function setup(script, lang) {
   const base = join(tmp, `case-${++n}`), root = join(base, 'rooms'), logdir = join(base, 'log'), work = join(base, 'shop');
   for (const d of [root, logdir, work]) mkdirSync(d, { recursive: true });
-  const env = { ...process.env, HOME: home, TMPDIR: scratch, PATH: `${bin}:${process.env.PATH}`, DUGGLE_ROOT: root, DUGOUT_ROOT: root, LOGDIR: logdir, SCRIPT: JSON.stringify(script) };
-  delete env.AI_DEBATE_ROOT; delete env.DUGGLE_LANG; if (lang) env.DUGGLE_LANG = lang;
-  // 첫 인자는 늘 메시지나 --room이다 (인자 없는 duggle은 웹 서버를 켜므로 부르지 않는다)
-  const duggle = (first, ...rest) => new Promise(res => { let out = ''; const c = spawn(process.execPath, [DEBATE, first, ...rest], { cwd: work, env, stdio: ['ignore', 'pipe', 'pipe'] }); c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => res({ code, out })); });
+  const env = { ...process.env, HOME: home, TMPDIR: scratch, PATH: `${bin}:${process.env.PATH}`, LYCAO_ROOT: root, DUGOUT_ROOT: root, LOGDIR: logdir, SCRIPT: JSON.stringify(script) };
+  delete env.AI_DEBATE_ROOT; delete env.LYCAO_LANG; if (lang) env.LYCAO_LANG = lang;
+  // 첫 인자는 늘 메시지나 --room이다 (인자 없는 lycao는 웹 서버를 켜므로 부르지 않는다)
+  const lycao = (first, ...rest) => new Promise(res => { let out = ''; const c = spawn(process.execPath, [DEBATE, first, ...rest], { cwd: work, env, stdio: ['ignore', 'pipe', 'pipe'] }); c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => res({ code, out })); });
   const calls = () => existsSync(join(logdir, 'calls.jsonl')) ? readFileSync(join(logdir, 'calls.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
   const id = () => readdirSync(root).find(f => existsSync(join(root, f, 'state.json')));
   const state = () => JSON.parse(readFileSync(join(root, id(), 'state.json'), 'utf8'));
   const history = () => readFileSync(join(root, id(), 'history.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
-  return { root, duggle, calls, id, state, history };
+  return { root, lycao, calls, id, state, history };
 }
 const ai = h => h.filter(e => e.kind === 'ai');
 const ends = h => h.filter(e => e.kind === 'end');
@@ -64,7 +64,7 @@ const TAX = '세금은 10%로 둔다', TAX2 = '세금은 10%, 배송비는 3000�
 // [L3·Neg] README: 제안자도 자동 찬성이 아니다. 자기 차례에 직접 찬성해야 한다 → 제안자가 찬성한 세 번째 발언에서야 끝난다
 test('제안이 나오고 다른 참가자와 제안자가 차례로 찬성하면 합의로 끝나고, 그 문안이 결론이 된다', { timeout: 20000 }, async () => {
   const s = setup({ Claude: [{ proposal: TAX }, { vote: '찬성' }], Codex: [{ vote: '찬성' }] });
-  const r = await s.duggle('세금을 몇 %로 둘까');
+  const r = await s.lycao('세금을 몇 %로 둘까');
   assert.equal(r.code, 0, r.out);
   const h = s.history();
   assert.deepEqual(h.map(e => e.kind), ['user', 'ai', 'ai', 'ai', 'end']);
@@ -80,7 +80,7 @@ test('제안이 나오고 다른 참가자와 제안자가 차례로 찬성하�
 // (Codex는 처음 제안에만 찬성했다. 그 표가 수정안에 남아 있으면 Claude의 찬성(5번째 발언)에서 잘못 끝난다)
 test('고쳐 낸 제안은 수정안 1이 되고, 앞 제안에 한 찬성은 수정안으로 넘어가지 않는다', { timeout: 20000 }, async () => {
   const s = setup({ Claude: [{ proposal: TAX }, { proposal: TAX2 }, { vote: '찬성' }], Codex: [{ vote: '찬성' }, { vote: null }, { vote: '찬성' }] });
-  assert.equal((await s.duggle('세금을 몇 %로 둘까')).code, 0);
+  assert.equal((await s.lycao('세금을 몇 %로 둘까')).code, 0);
   const h = s.history();
   assert.deepEqual(ai(h).map(e => [e.id, e.vote]), [['claude', '제안 등록'], ['codex', '찬성'], ['claude', '수정안 1 등록'], ['codex', null], ['claude', '찬성'], ['codex', '찬성']]);
   assert.deepEqual(ai(h)[2].proposal, { name: '수정안 1', text: TAX2 });
@@ -98,7 +98,7 @@ for (const [name, raw, noted] of [
 ])
   test(`${name}: 표로 세지 않아서 끝나지 않고, 제대로 찬성한 뒤에야 합의한다`, { timeout: 20000 }, async () => {
     const s = setup({ Claude: [{ proposal: TAX }, { vote: '찬성' }], Codex: [{ raw }, { vote: '찬성' }] });
-    assert.equal((await s.duggle('세금을 몇 %로 둘까')).code, 0);
+    assert.equal((await s.lycao('세금을 몇 %로 둘까')).code, 0);
     const h = s.history();
     // Claude 제안 → Codex(표 없음) → Claude 찬성: 아직 Codex 표가 없다 → Codex 찬성 → 합의
     assert.deepEqual(ai(h).map(e => [e.id, e.vote]), [['claude', '제안 등록'], ['codex', noted], ['claude', '찬성'], ['codex', '찬성']]);
@@ -110,7 +110,7 @@ for (const [name, raw, noted] of [
 // [L2·BV] README: --max-rounds에 닿으면 합의 없이 멈추고 마지막 제안과 찬반 상태를 남긴다. 1라운드 = 모두가 한 번씩 말하기
 test('최대 라운드(2)까지 합의가 안 되면 각자 두 번씩만 말하고 멈추며, 마지막 제안과 찬반을 남긴다', { timeout: 20000 }, async () => {
   const s = setup({ Claude: [{ proposal: TAX }, { vote: '찬성' }], Codex: [{ vote: '반대' }] });
-  assert.equal((await s.duggle('세금을 몇 %로 둘까', '--max-rounds', '2')).code, 0);
+  assert.equal((await s.lycao('세금을 몇 %로 둘까', '--max-rounds', '2')).code, 0);
   const h = s.history(), end = h.at(-1);
   assert.deepEqual(ai(h).map(e => e.id), ['claude', 'codex', 'claude', 'codex']);
   assert.deepEqual([end.kind, end.status, end.proposal.text], ['end', 'max-rounds', TAX]);
@@ -121,7 +121,7 @@ test('최대 라운드(2)까지 합의가 안 되면 각자 두 번씩만 말하
 // [L2·BV] README: 단, 나머지 전원이 찬성하고 제안자 표만 남았으면 제안자에게 한 번 더 차례를 준다
 test('최대 라운드에 닿았어도 제안자의 표만 남았으면 제안자에게 한 번 더 차례를 주고, 찬성하면 합의한다', { timeout: 20000 }, async () => {
   const s = setup({ Claude: [{ proposal: TAX }, { vote: '찬성' }], Codex: [{ vote: '찬성' }] });
-  assert.equal((await s.duggle('세금을 몇 %로 둘까', '--max-rounds', '1')).code, 0);
+  assert.equal((await s.lycao('세금을 몇 %로 둘까', '--max-rounds', '1')).code, 0);
   const h = s.history();
   assert.deepEqual(ai(h).map(e => e.id), ['claude', 'codex', 'claude'], '1라운드(둘이 한 번씩) 뒤 제안자만 한 번 더');
   assert.ok(h.some(e => e.event === 'extra'), '한 번 더 준다고 알린다');
@@ -131,7 +131,7 @@ test('최대 라운드에 닿았어도 제안자의 표만 남았으면 제안�
 // [L2·BV] README: …한 번 더 차례를 준다(토론마다 한 번). 그 차례에도 찬성하지 않으면 합의 없이 멈춘다
 test('한 번 더 받은 차례에도 제안자가 찬성하지 않으면 다시 주지 않고 합의 없이 멈춘다', { timeout: 20000 }, async () => {
   const s = setup({ Claude: [{ proposal: TAX }, { vote: null }], Codex: [{ vote: '찬성' }] });
-  assert.equal((await s.duggle('세금을 몇 %로 둘까', '--max-rounds', '1')).code, 0);
+  assert.equal((await s.lycao('세금을 몇 %로 둘까', '--max-rounds', '1')).code, 0);
   const h = s.history(), end = h.at(-1);
   assert.deepEqual(ai(h).map(e => e.id), ['claude', 'codex', 'claude']);
   assert.equal(h.filter(e => e.event === 'extra').length, 1);
@@ -144,7 +144,7 @@ test('한 번 더 받은 차례에도 제안자가 찬성하지 않으면 다시
 test('전원이 찬성한 순간 사용자 메시지가 와 있으면 끝내지 않고, 메시지를 반영해 찬반을 다시 받은 뒤에 끝낸다', { timeout: 20000 }, async () => {
   // Claude가 마지막 찬성을 쓰는 동안 사용자가 말을 보탠다
   const s = setup({ Claude: [{ proposal: TAX }, { vote: '찬성', inbox: '배송비도 같이 정해줘' }, { vote: '찬성' }], Codex: [{ vote: '찬성' }] });
-  assert.equal((await s.duggle('세금을 몇 %로 둘까')).code, 0);
+  assert.equal((await s.lycao('세금을 몇 %로 둘까')).code, 0);
   const h = s.history(), kinds = h.map(e => e.event === 'reset' ? 'reset' : e.kind);
   assert.deepEqual(kinds, ['user', 'ai', 'ai', 'ai', 'user', 'reset', 'ai', 'ai', 'end']);
   assert.equal(h[4].text, '배송비도 같이 정해줘');
@@ -157,11 +157,11 @@ test('전원이 찬성한 순간 사용자 메시지가 와 있으면 끝내지 
 // [L1·EP] README: 새 메시지로 시작하는 토론은 제안 없이 시작한다. 이전 결론은 기록에 남아 맥락으로 쓰인다
 test('결론이 난 방에 새 메시지를 보내면 제안 없이 새로 시작하고, 이전 결론은 맥락으로 전달된다', { timeout: 20000 }, async () => {
   const s = setup({ Claude: [{ proposal: TAX }, { vote: '찬성' }], Codex: [{ vote: '찬성' }] });
-  assert.equal((await s.duggle('세금을 몇 %로 둘까', '--max-rounds', '2')).code, 0);
+  assert.equal((await s.lycao('세금을 몇 %로 둘까', '--max-rounds', '2')).code, 0);
   assert.equal(s.history().at(-1).status, 'consensus');
   const before = s.calls().length;
   // 둘째 토론: 아무도 새 제안을 내지 않고 찬성만 한다
-  assert.equal((await s.duggle('--room', s.id(), '그럼 배송비는?')).code, 0);
+  assert.equal((await s.lycao('--room', s.id(), '그럼 배송비는?')).code, 0);
   const h = s.history(), now = s.calls().slice(before);
   assert.match(now[0].p, /\[제안 현황\]\n아직 제안이 없습니다/);
   assert.ok(now[0].p.includes(TAX), '이전 결론을 읽고 시작한다');
@@ -174,7 +174,7 @@ test('결론이 난 방에 새 메시지를 보내면 제안 없이 새로 시�
 test('토론 중에 참가자가 들어오면 찬반을 다시 받고, 들어온 참가자까지 찬성해야 끝난다', { timeout: 20000 }, async () => {
   // Codex가 찬성을 쓰는 동안 Codex 하나가 더 초대된다
   const s = setup({ Claude: [{ proposal: TAX }, { vote: '찬성' }], Codex: [{ vote: '찬성', control: { op: 'join', who: 'codex' } }, { vote: '찬성' }], 'Codex 2': [{ vote: '찬성' }] });
-  assert.equal((await s.duggle('세금을 몇 %로 둘까')).code, 0);
+  assert.equal((await s.lycao('세금을 몇 %로 둘까')).code, 0);
   const h = s.history(), st = s.state();
   assert.deepEqual(st.members.map(m => [m.id, m.label]), [['claude', 'Claude'], ['codex', 'Codex 1'], ['codex-2', 'Codex 2']]);
   const join = h.findIndex(e => e.event === 'join');
@@ -192,7 +192,7 @@ test('토론 중에 참가자가 들어오면 찬반을 다시 받고, 들어온
 test('토론 중에 참가자가 나가면 더 부르지 않고, 남은 참가자 전원이 찬성하면 끝난다', { timeout: 20000 }, async () => {
   // Claude가 제안을 쓰는 동안 Codex 2를 내보낸다. 둘이 남으면 번호 없이 Codex로 불린다
   const s = setup({ Claude: [{ proposal: TAX, control: { op: 'leave', who: 'codex-2' } }, { vote: '찬성' }], Codex: [{ vote: '찬성' }], 'Codex 2': [{ vote: '반대' }] });
-  assert.equal((await s.duggle('세금을 몇 %로 둘까', '--with', 'claude,codex,codex')).code, 0);
+  assert.equal((await s.lycao('세금을 몇 %로 둘까', '--with', 'claude,codex,codex')).code, 0);
   const h = s.history();
   assert.equal(h.find(e => e.event === 'leave').text, 'Codex 2 님이 나갔습니다.');
   assert.deepEqual(s.state().members.map(m => m.id), ['claude', 'codex']);
@@ -206,7 +206,7 @@ test('토론 중에 참가자가 나가면 더 부르지 않고, 남은 참가�
 test('방을 만들 때 고른 참가자가 제한 시간을 넘기면 다시 부르지 않고 그 토론을 오류로 끝낸다', { timeout: 20000 }, async t => {
   const s = setup({ Claude: [{ sleep: 15000 }], Codex: [{ vote: '찬성' }] });
   t.after(() => { for (const c of s.calls()) if (alive(c.pid)) process.kill(c.pid, 'SIGKILL'); });
-  const r = await s.duggle('세금을 몇 %로 둘까', '--timeout', '1');
+  const r = await s.lycao('세금을 몇 %로 둘까', '--timeout', '1');
   const h = s.history(), st = s.state(), end = h.at(-1);
   assert.deepEqual(h.map(e => e.kind), ['user', 'end'], r.out);
   assert.equal(end.status, 'error');
@@ -223,7 +223,7 @@ test('나중에 초대된 참가자가 제한 시간을 넘기면 그 참가자�
   // Claude가 제안을 쓰는 동안 Codex 하나가 더 초대되는데, 그 Codex 2는 답이 없다
   const s = setup({ Claude: [{ proposal: TAX, control: { op: 'join', who: 'codex' } }, { vote: '찬성' }], 'Codex 1': [{ vote: '찬성' }], 'Codex 2': [{ sleep: 15000 }] });
   t.after(() => { for (const c of s.calls()) if (alive(c.pid)) process.kill(c.pid, 'SIGKILL'); });
-  assert.equal((await s.duggle('세금을 몇 %로 둘까', '--timeout', '1')).code, 0);
+  assert.equal((await s.lycao('세금을 몇 %로 둘까', '--timeout', '1')).code, 0);
   const h = s.history(), left = h.find(e => e.event === 'leave');
   assert.equal(left.who, 'codex-2');
   assert.match(left.text, /Codex 2 님이 오류로 나갔습니다/);
@@ -237,7 +237,7 @@ test('나중에 초대된 참가자가 제한 시간을 넘기면 그 참가자�
 // [L1·EP] TODO "토론 규칙·표결·의장 지침이 한국어로만 나간다": 고른 언어로 주고, 그 언어로 적은 표도 센다. 누가 한 말인지 적는 표시([사용자]·[알림])까지 한글이 하나도 남지 않는다
 for (const [lang, yes, no] of [['en', 'agree', 'Object'], ['ja', '賛成', '反対'], ['zh-CN', '赞成', '反对']]) test(`${lang}: 토론 규칙이 그 언어로 나가고 그 언어로 적은 표로 합의한다`, { timeout: 20000 }, async () => {
   const s = setup({ Claude: [{ proposal: 'Tax is 10%', say: 'x' }, { vote: yes, say: 'x' }], Codex: [{ vote: no, say: 'x' }, { vote: yes, say: 'x' }] }, lang);
-  assert.equal((await s.duggle('How much tax?', '--role', 'claude=Critic')).code, 0);
+  assert.equal((await s.lycao('How much tax?', '--role', 'claude=Critic')).code, 0);
   const h = s.history();
   assert.deepEqual(ai(h).map(e => e.vote), ['제안 등록', '반대', '찬성', '찬성']);
   assert.equal(h.at(-1).status, 'consensus');

@@ -13,12 +13,12 @@ export const TOKEN = 'TOK' + 'EN'; // 지어낸 봇 토큰
 export const until = async (f, what, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 50)); } assert.fail(`기다리다 끝남: ${what}`); };
 export const readJson = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 
-// 실제 데이터 폴더·실제 CLI에 닿지 않는 환경: 물려받은 duggle 설정은 지우고, PATH는 가짜 폴더와 /usr/bin:/bin만 남긴다.
-// 데이터 폴더는 DUGGLE_ROOT가 먼저라서(lib/room.mjs) 둘 다 임시 폴더로 준다
+// 실제 데이터 폴더·실제 CLI에 닿지 않는 환경: 물려받은 lycao 설정은 지우고, PATH는 가짜 폴더와 /usr/bin:/bin만 남긴다.
+// 데이터 폴더는 LYCAO_ROOT가 먼저라서(lib/room.mjs) 둘 다 임시 폴더로 준다
 export function botEnv({ root, home, bin, d, ...more }) {
   const env = { ...process.env };
-  for (const k of Object.keys(env)) if (/^(DUGGLE|DUGOUT|AI_DEBATE)_/.test(k) || k === 'DISCORD_API') delete env[k];
-  return { ...env, HOME: home, PATH: `${bin}:/usr/bin:/bin`, DUGGLE_ROOT: root, DUGOUT_ROOT: root, ...(d && { DISCORD_API: d.url }), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGGLE_LIVE_IDLE: '0', ...more }; // 1:1 작업의 AI를 답한 뒤에 바로 끈다 (남는 프로세스가 없게)
+  for (const k of Object.keys(env)) if (/^(LYCAO|DUGOUT|AI_DEBATE)_/.test(k) || k === 'DISCORD_API') delete env[k];
+  return { ...env, HOME: home, PATH: `${bin}:/usr/bin:/bin`, LYCAO_ROOT: root, DUGOUT_ROOT: root, ...(d && { DISCORD_API: d.url }), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', LYCAO_LIVE_IDLE: '0', ...more }; // 1:1 작업의 AI를 답한 뒤에 바로 끈다 (남는 프로세스가 없게)
 }
 
 // ---------- 가짜 Discord ----------

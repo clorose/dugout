@@ -31,7 +31,7 @@ for (const width of [1440, 390]) test(`${width}px: 답 안에 HTML이 내용 높
     await page.locator('[data-visbig]').click(); await expect(page.frameLocator('#visDlg iframe').locator('#box')).toHaveText('차트'); await page.keyboard.press('Escape'); await expect(page.locator('#visDlg')).toBeHidden(); await expect(page.locator('#visBody iframe')).toHaveCount(0); await expect(f).toBeVisible();
   } finally { await app.stop(); }
 });
-test('띄운 HTML은 duggle을 조작하지 못하고, 밖으로 아무것도 보내지 못한다', async ({ page }) => {
+test('띄운 HTML은 lycao를 조작하지 못하고, 밖으로 아무것도 보내지 못한다', async ({ page }) => {
   const hits = [], out = http.createServer((q, r) => { hits.push(q.url); r.writeHead(200, { 'access-control-allow-origin': '*', 'content-type': 'text/html' }); r.end('밖'); }); await new Promise(r => out.listen(0, '127.0.0.1', r)); const O = `http://127.0.0.1:${out.address().port}`;
   const evil = `<body><p id="r">시작</p><a id="go" href="${O}/link">x</a><img src="${O}/img"><link rel="stylesheet" href="${O}/css"><script src="${O}/js"></script><iframe src="${O}/frame"></iframe><form id="fm" action="${O}/form" method="post"></form><script>(async()=>{const l=[];const t=async(n,f)=>{try{await f();l.push(n)}catch{}};
 await t('parent',()=>parent.document.title);await t('storage',()=>localStorage.length);await t('cookie',()=>document.cookie);await t('api',async()=>{await fetch('/api/dashboard')});await t('post',async()=>{await fetch('/api/rooms/room-vis/message',{method:'POST',mode:'no-cors',body:'{"text":"해킹"}'})});await t('out',async()=>{await fetch('${O}/fetch',{mode:'no-cors'})});

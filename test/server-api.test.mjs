@@ -20,7 +20,7 @@ const SAVED = 1001; // 미리 저장해 둘 지난 대화 수 (목록 상한을 
 let home, root, outside, port, server;
 
 before(async () => {
-  home = mkdtempSync(join(tmpdir(), 'duggle-srvapi-')); root = join(home, 'root'); outside = mkdtempSync(join(tmpdir(), 'duggle-srvapi-out-')); port = await freePort();
+  home = mkdtempSync(join(tmpdir(), 'lycao-srvapi-')); root = join(home, 'root'); outside = mkdtempSync(join(tmpdir(), 'lycao-srvapi-out-')); port = await freePort();
   mkdirSync(root); mkdirSync(join(home, 'bin'));
   // 작업 폴더로 고를 것들: 하위 폴더가 있는 프로젝트, git 저장소, 홈 밖을 가리키는 링크
   for (const d of ['2nd', 'sub1', '가나', 'node_modules', '.hidden']) mkdirSync(join(home, 'proj-a', d), { recursive: true });
@@ -33,12 +33,12 @@ before(async () => {
   if (!noSqlite) {
     const claude = join(home, 'claude-fixture'), dir = join(claude, 'projects', '-p-app'); mkdirSync(dir, { recursive: true });
     for (let i = 0; i < SAVED; i++) writeFileSync(join(dir, `s${i}.jsonl`), JSON.stringify({ type: 'user', uuid: `u${i}`, timestamp: new Date(1.7e12 + i * 1000).toISOString(), cwd: '/p/app', entrypoint: 'cli', message: { role: 'user', content: `${i}번째 대화의 첫마디` } }) + '\n');
-    Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGOUT_CLAUDE_DIR: claude });
+    Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, DUGOUT_CLAUDE_DIR: claude });
     const A = await import('../lib/archive.mjs');
     await A.setArchive({ on: true }); assert.equal(await A.syncArchive(), SAVED); await A.setArchive({ on: false }); await A.closeArchive();
   }
-  // 실제 AI CLI·Orca·tmux·Claude/Codex 기록·lsof에 닿지 않게 한다. DUGGLE_ROOT가 먼저라 둘 다 넣는다
-  const env = { PATH: `${join(home, 'bin')}:/usr/bin:/bin`, HOME: home, DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' };
+  // 실제 AI CLI·Orca·tmux·Claude/Codex 기록·lsof에 닿지 않게 한다. LYCAO_ROOT가 먼저라 둘 다 넣는다
+  const env = { PATH: `${join(home, 'bin')}:/usr/bin:/bin`, HOME: home, LYCAO_ROOT: root, DUGOUT_ROOT: root, DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' };
   server = spawn(process.execPath, [UI, '--port', String(port)], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((r, no) => { server.stdout.once('data', r); server.once('exit', () => no(new Error('서버가 꺼짐'))); });
 });
@@ -126,7 +126,7 @@ test('휴지통의 없는 항목이나 경로를 벗어나는 이름은 거절�
 // ---------- 그림 붙여넣기 ----------
 const uploads = () => existsSync(join(root, 'uploads')) ? readdirSync(join(root, 'uploads')).sort() : [];
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 3, 254, 255]);
-// [L1·EP] README: ~/.duggle/uploads/에 저장되고(나만 읽게) 경로를 돌려준다. 화면에는 그 그림을 다시 보여 준다
+// [L1·EP] README: ~/.lycao/uploads/에 저장되고(나만 읽게) 경로를 돌려준다. 화면에는 그 그림을 다시 보여 준다
 test('붙여넣은 그림은 uploads에 나만 읽게 저장되고, 같은 내용으로 다시 받을 수 있다', { timeout: 15000 }, async () => {
   const res = await ask('POST', '/api/upload', { headers: { 'content-type': 'image/png' }, body: PNG });
   assert.equal(res.status, 200);
@@ -417,7 +417,7 @@ test('프로젝트 폴더를 등록하면 바로 목록에 나오고, 해제하�
   assert.equal(before.locked, false); assert.deepEqual(names(before), []);
   const on = await post('/api/folders/roots', { add: '~/proj-a' });
   assert.equal(on.status, 200); assert.deepEqual(on.json.groups[0].folders.map(f => f.name), ['2nd', 'sub1', '가나']);
-  assert.match(readFileSync(join(root, '.env'), 'utf8'), /^DUGGLE_PROJECTS=~\/proj-a$/m);
+  assert.match(readFileSync(join(root, '.env'), 'utf8'), /^LYCAO_PROJECTS=~\/proj-a$/m);
   for (const add of ['~/link-out', '~', '~/none', '', null, 3]) assert.equal((await post('/api/folders/roots', { add })).status, 400, String(add));
   assert.deepEqual(names((await post('/api/folders/roots', { remove: '~/proj-a' })).json), []);
 });

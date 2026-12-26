@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseChangelog, loadChangelog } from '../lib/changelog.mjs';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-cl-'));
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-cl-'));
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 let n = 0;
 const file = (name, text) => { const f = join(tmp, `${++n}-${name}`); writeFileSync(f, text); return f; };
@@ -136,7 +136,7 @@ test('loadChangelog: package.json 버전이 CHANGELOG.md에 적혀 있다 (실�
 test('loadChangelog: 넘겨준 두 파일에서 버전과 변경 내역, 원문을 읽는다', () => {
   // [L1·EP]
   const md = '## [1.4.0] - 2027-03-02\n### 추가\n- 새 화면\n\n## [1.3.0] - 2027-02-01\n- 이전 버전\n';
-  const data = loadChangelog({ changelogPath: file('CHANGELOG.md', md), pkgPath: file('package.json', JSON.stringify({ name: 'duggle', version: '1.4.0' })) });
+  const data = loadChangelog({ changelogPath: file('CHANGELOG.md', md), pkgPath: file('package.json', JSON.stringify({ name: 'lycao', version: '1.4.0' })) });
   assert.equal(data.version, '1.4.0');
   assert.equal(data.raw, md);
   assert.deepEqual(data.releases.map(r => [r.version, r.date]), [['1.4.0', '2027-03-02'], ['1.3.0', '2027-02-01']]);
@@ -165,7 +165,7 @@ test('loadChangelog: CHANGELOG.md만 없으면 버전은 읽고 변경 내역은
   assert.deepEqual([data.version, data.releases, data.raw], ['0.2.0', [], '']);
 });
 // [L2·EP·invalid] package.json을 읽었지만 버전을 못 얻는 경우
-for (const [name, text] of [['깨진 JSON', '{ "version": "0.2'], ['version이 없는 JSON', JSON.stringify({ name: 'duggle' })]])
+for (const [name, text] of [['깨진 JSON', '{ "version": "0.2'], ['version이 없는 JSON', JSON.stringify({ name: 'lycao' })]])
   test(`loadChangelog: package.json이 ${name}이면 버전이 빈다`, () => {
     const data = loadChangelog({ changelogPath: file('CHANGELOG.md', '## [0.1.0] - 2026-12-18\n- 최초 배포\n'), pkgPath: file('package.json', text) });
     assert.equal(data.version, '');

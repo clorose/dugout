@@ -1,5 +1,5 @@
-// 터미널 명령(duggle "메시지" …)의 옵션과 오류 처리 (가짜 CLI).   node --test
-// 기대값의 근거: README "사용"·"참가자"·"방식", duggle --help의 사용법. 문서에 없는 것은 [Assumption]
+// 터미널 명령(lycao "메시지" …)의 옵션과 오류 처리 (가짜 CLI).   node --test
+// 기대값의 근거: README "사용"·"참가자"·"방식", lycao --help의 사용법. 문서에 없는 것은 [Assumption]
 // --style·--files·--role의 정상 흐름은 test/workspace.test.mjs와 test/roles.test.mjs에 있다
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 
 const DEBATE = fileURLToPath(new URL('../debate.mjs', import.meta.url));
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-cli-')));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-cli-')));
 const bin = join(tmp, 'bin'), home = join(tmp, 'home'), scratch = join(tmp, 'tmp');
 for (const d of [bin, home, scratch]) mkdirSync(d, { recursive: true });
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -39,7 +39,7 @@ if (!require('./_live-cli.cjs')(process.argv.slice(2), async ({ prompt }) => { c
 for (const name of ['claude', 'codex']) writeFileSync(join(bin, name), FAKE, { mode: 0o755 });
 copyFileSync(new URL('_live-cli.cjs', import.meta.url), join(bin, '_live-cli.cjs'));
 
-// 인자 없는 duggle은 웹 서버(4747)를 켜고, 아래 첫 단어들은 터미널 세션·짝 짓기로 간다. 테스트에서는 절대 그 길로 보내지 않는다
+// 인자 없는 lycao는 웹 서버(4747)를 켜고, 아래 첫 단어들은 터미널 세션·짝 짓기로 간다. 테스트에서는 절대 그 길로 보내지 않는다
 const NOT_HERE = ['run', 'attach', 'ls', 'claude', 'codex', 'agy', 'opencode', 'pair', 'join', 'peers', 'unpair'];
 let n = 0;
 // 테스트마다 따로 쓰는 데이터 폴더(rooms)·작업 폴더(shop)·호출 기록
@@ -47,10 +47,10 @@ function setup(more = {}) {
   const base = join(tmp, `case-${++n}`), root = join(base, 'rooms'), log = join(base, 'calls.jsonl'), work = join(base, 'shop');
   for (const d of [root, work]) mkdirSync(d, { recursive: true });
   writeFileSync(join(work, 'pay.js'), 'const tax = 0.1;\n');
-  const env = { ...process.env, HOME: home, TMPDIR: scratch, PATH: `${bin}:${process.env.PATH}`, DUGGLE_ROOT: root, DUGOUT_ROOT: root, LOG: log, ...more };
-  for (const k of ['AI_DEBATE_ROOT', 'DUGGLE_LIVE_IDLE', ...(more.SILENT ? [] : ['SILENT'])]) delete env[k];
+  const env = { ...process.env, HOME: home, TMPDIR: scratch, PATH: `${bin}:${process.env.PATH}`, LYCAO_ROOT: root, DUGOUT_ROOT: root, LOG: log, ...more };
+  for (const k of ['AI_DEBATE_ROOT', 'LYCAO_LIVE_IDLE', ...(more.SILENT ? [] : ['SILENT'])]) delete env[k];
   const start = args => {
-    if (!args.length || NOT_HERE.includes(args[0])) throw new Error(`테스트에서 실행하면 안 되는 명령: duggle ${args.join(' ')}`);
+    if (!args.length || NOT_HERE.includes(args[0])) throw new Error(`테스트에서 실행하면 안 되는 명령: lycao ${args.join(' ')}`);
     return spawn(process.execPath, [DEBATE, ...args], { cwd: work, env, stdio: ['ignore', 'pipe', 'pipe'] });
   };
   const cli = (...args) => new Promise(res => { let out = '', err = ''; const c = start(args); c.stdout.on('data', d => out += d); c.stderr.on('data', d => err += d); c.on('close', code => res({ code, out, err, all: out + err })); });
@@ -68,7 +68,7 @@ const flag = (args, name) => args.includes(name) ? args[args.indexOf(name) + 1] 
 
 // ---------- 도움말 ----------
 
-// [L1·EP] README: 옵션과 참가 가능한 CLI는 duggle --help에 있다. 도움말은 토론을 시작하지 않는다
+// [L1·EP] README: 옵션과 참가 가능한 CLI는 lycao --help에 있다. 도움말은 토론을 시작하지 않는다
 for (const opt of ['--help', '-h'])
   test(`${opt}: 사용법(옵션, 참가 가능한 CLI, 방 폴더)을 보여 주고 0으로 끝난다. 방도 AI 호출도 없다`, async () => {
     const s = setup(), r = await s.cli(opt);
@@ -84,7 +84,7 @@ for (const opt of ['--help', '-h'])
 // ---------- 틀린 인자 ----------
 
 // [L2·EP] 원인마다 한 줄. 모두 2로 끝나고 이유를 알리며, 방을 만들지도 AI를 부르지도 않는다
-// (README: duggle 명령은 묻지 않고 바로 AI 호출을 시작한다. 되돌릴 수 없으니 틀린 명령은 시작 전에 걸러야 한다)
+// (README: lycao 명령은 묻지 않고 바로 AI 호출을 시작한다. 되돌릴 수 없으니 틀린 명령은 시작 전에 걸러야 한다)
 const ERRORS = [
   ['모르는 옵션', ['세금 정하자', '--bogus'], /알 수 없는 옵션: --bogus/],
   ['메시지도 방도 없이 옵션만', ['--solo'], /사용법/],
@@ -152,7 +152,7 @@ test('옵션 없이 메시지만 주면 claude와 codex가 기본값으로, 실�
   await t.test('방 폴더에 state.json·history.jsonl·transcript.md·inbox·control이 생기고 어디인지 알려 준다', () => {
     for (const f of ['state.json', 'history.jsonl', 'transcript.md', 'inbox', 'control']) assert.ok(existsSync(join(s.root, id, f)), f);
     assert.ok(r.out.includes(`방: ${join(s.root, id)}`));
-    assert.ok(r.out.includes(`duggle --room ${id}`), '이어서 말하는 방법을 알려 준다');
+    assert.ok(r.out.includes(`lycao --room ${id}`), '이어서 말하는 방법을 알려 준다');
     assert.match(readFileSync(join(s.root, id, 'transcript.md'), 'utf8'), /세금을 몇 %로 둘까/);
   });
   // [L1·EP] README: 방을 만들고 메시지를 보내면 AI들이 토론해서 결론을 낸다
@@ -290,7 +290,7 @@ test('--room: 기존 방에 이어 말하기, 쌓인 메시지 처리, 토론 �
   assert.equal((await s.cli('세금을 몇 %로 둘까', '--max-rounds', '1')).code, 0);
   const id = s.only(), dir = join(s.root, id), users = () => s.history(id).filter(e => e.kind === 'user').map(e => e.text);
 
-  // [L1·EP] README: duggle --room <방 ID> "…" 기존 방에 이어서. 참가자들이 이전 대화를 기억한 채 이어서 토론한다
+  // [L1·EP] README: lycao --room <방 ID> "…" 기존 방에 이어서. 참가자들이 이전 대화를 기억한 채 이어서 토론한다
   await t.test('방 ID로 이어 말하면 새 방을 만들지 않고, 참가자는 앞 세션을 이어 간다', async () => {
     const before = s.calls().length, r = await s.cli('--room', id, '그럼 배송비는?');
     assert.equal(r.code, 0, r.all);
@@ -348,7 +348,7 @@ test('--room: 기존 방에 이어 말하기, 쌓인 메시지 처리, 토론 �
 });
 
 // [ST] 파일을 복사해 놓고 한 토론: 열림 → (가져오기 | 버리기) → 닫힘. 닫힌 뒤에는 어느 쪽도 다시 할 수 없다
-// README: duggle --room <방 ID> --take로 옮기거나 --discard로 버린다. [가져오기]를 눌러야 원래 폴더로 옮기고 폴더를 치운다
+// README: lycao --room <방 ID> --take로 옮기거나 --discard로 버린다. [가져오기]를 눌러야 원래 폴더로 옮기고 폴더를 치운다
 for (const [first, then] of [['--discard', '--take'], ['--take', '--discard'], ['--discard', '--discard']])
   test(`상태: ${first} 뒤에 ${then}는 할 수 없고(1로 끝남) 원래 폴더는 처음 한 대로 남는다`, { timeout: 20000 }, async () => {
     const s = setup({ SILENT: '1' });

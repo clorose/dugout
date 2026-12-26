@@ -56,7 +56,7 @@ test('맡겨 둔 일: 앞의 채팅이 끝나면 코치가 깨어나 다음 채�
   } finally { await app.stop(); }
 });
 
-test('커밋 시키기: 남은 작업이 있는 채팅만 위에 나오고, 거기에만 시키고, 됐는지 duggle이 확인해 적는다', async ({ page }) => {
+test('커밋 시키기: 남은 작업이 있는 채팅만 위에 나오고, 거기에만 시키고, 됐는지 lycao가 확인해 적는다', async ({ page }) => {
   test.setTimeout(60000);
   const app = await launch({ projects: ['moon-farm'], gitProjects: ['moon-farm'], seed(a) {
     const cwd = a.proj('moon-farm'); a.git(cwd, 'commit', '-q', '--allow-empty', '-m', 'x');

@@ -17,10 +17,10 @@ const UI = fileURLToPath(new URL('../ui/server.mjs', import.meta.url));
 const freePort = async () => { for (;;) { const p = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); }); if (p !== 4747 && p !== 4790) return p; } };
 let home, root, port, server;
 before(async () => {
-  home = mkdtempSync(join(tmpdir(), 'duggle-srvrooms-')); root = join(home, 'root'); port = await freePort();
+  home = mkdtempSync(join(tmpdir(), 'lycao-srvrooms-')); root = join(home, 'root'); port = await freePort();
   mkdirSync(root); mkdirSync(join(home, 'bin')); mkdirSync(join(home, 'shop-api', 'docs'), { recursive: true }); // git이 아닌 작업 폴더
-  // 실제 AI CLI·Orca·tmux·Claude/Codex 기록·lsof에 닿지 않게 한다. DUGGLE_ROOT가 먼저라 둘 다 넣는다
-  const env = { PATH: `${join(home, 'bin')}:/usr/bin:/bin`, HOME: home, DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' };
+  // 실제 AI CLI·Orca·tmux·Claude/Codex 기록·lsof에 닿지 않게 한다. LYCAO_ROOT가 먼저라 둘 다 넣는다
+  const env = { PATH: `${join(home, 'bin')}:/usr/bin:/bin`, HOME: home, LYCAO_ROOT: root, DUGOUT_ROOT: root, DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' };
   server = spawn(process.execPath, [UI, '--port', String(port)], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((r, no) => { server.stdout.once('data', r); server.once('exit', () => no(new Error('서버가 꺼짐'))); });
 });

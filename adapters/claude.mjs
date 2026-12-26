@@ -55,9 +55,9 @@ export default {
   // { prompt, sessionId, cwd, model, timeoutMs, write, fork } -> { text, sessionId, usage }
   // write: 1:1 작업 방. 파일 수정 도구와 셸을 주고 묻지 않고 받아들인다 (폰에서는 하나하나 허락할 수 없다)
   //   격리 안 함: Claude Code 자체 샌드박스를 켠다. 셸 명령은 작업 폴더와 임시 폴더에만 쓸 수 있고, 샌드박스를 끄고 실행하는 것은 막는다
-  //   격리함: 이미 duggle 샌드박스 안이라 셸만 허용한다 (맥은 샌드박스 안에서 샌드박스를 또 켤 수 없다)
+  //   격리함: 이미 lycao 샌드박스 안이라 셸만 허용한다 (맥은 샌드박스 안에서 샌드박스를 또 켤 수 없다)
   // perm: 1:1 작업의 권한 (1:1 작업은 보통 live로 켜 두고, 이것은 그러지 못할 때). ask는 물어볼 곳이 없어서 edit처럼 한다. auto = 위험한 일만 Claude Code가 골라 막는다, full = 아무것도 막지 않는다. 둘 다 도구와 폴더를 제한하지 않는다
-  //   격리한 참가자는 어느 권한이든 duggle 샌드박스를 벗어나지 못한다
+  //   격리한 참가자는 어느 권한이든 lycao 샌드박스를 벗어나지 못한다
   // fork: 이어 가되 새 세션 ID로 (원래 세션에는 이번 대화가 붙지 않는다)
   async turn({ sandbox, prompt, sessionId, cwd, model: spec, timeoutMs, write, perm, fork }) {
     const { model, effort } = splitEffort(spec);

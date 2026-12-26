@@ -1,7 +1,7 @@
-// 데스크톱 앱을 만든다: pnpm app:build. 먼저 앱에 넣을 것을 모으고( 내장 Node(src-tauri/bin)와 duggle 파일(src-tauri/app)) Tauri로 묶는다. 둘 다 git에 올리지 않고 빌드할 때마다 새로 만든다.
-//   duggle 파일 목록은 package.json의 files를 그대로 쓴다 (npm 꾸러미와 같은 내용). Node는 nodejs.org에서 받아 공식 SHA-256과 맞는지 본다
+// 데스크톱 앱을 만든다: pnpm app:build. 먼저 앱에 넣을 것을 모으고( 내장 Node(src-tauri/bin)와 lycao 파일(src-tauri/app)) Tauri로 묶는다. 둘 다 git에 올리지 않고 빌드할 때마다 새로 만든다.
+//   lycao 파일 목록은 package.json의 files를 그대로 쓴다 (npm 꾸러미와 같은 내용). Node는 nodejs.org에서 받아 공식 SHA-256과 맞는지 본다
 //   node desktop/build.mjs [--target aarch64-apple-darwin | x86_64-apple-darwin] [--app(.dmg 없이 앱만)] [--prepare(모으기만)]
-//   결과: src-tauri/target/<기기>/release/bundle/{macos/duggle.app, dmg/duggle_<버전>_<기기>.dmg}
+//   결과: src-tauri/target/<기기>/release/bundle/{macos/lycao.app, dmg/lycao_<버전>_<기기>.dmg}
 import { cpSync, chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -28,7 +28,7 @@ async function node() {
     rmSync(join(cache, file));
   }
   mkdirSync(join(tauri, 'bin'), { recursive: true });
-  const out = join(tauri, 'bin', `duggle-node-${target}`);
+  const out = join(tauri, 'bin', `lycao-node-${target}`);
   cpSync(join(dir, 'bin', 'node'), out); chmodSync(out, 0o755);
   return join(dir, 'LICENSE');
 }

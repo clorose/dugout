@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-codex-'));
 process.env.DUGOUT_CODEX_DIR = tmp;
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 const { codexTurnOf, readCodexTurns, codexUsageOf, codexStatusOf, findCodexTranscript } = await import('../lib/codex-sessions.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 

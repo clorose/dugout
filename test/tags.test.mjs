@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-tags-'));
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root'); mkdirSync(join(tmp, 'root', '.index'), { recursive: true });
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root'); mkdirSync(join(tmp, 'root', '.index'), { recursive: true });
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열린 세션을 읽지 않게
 const { setTag, setTagName, loadTags, markArchive, markSessions, sessionWait, setTimes, timesOf, TIMES, COLORS, ARCHIVE, TAG_NAME_MAX, setOrder } = await import('../lib/tags.mjs');
 const { createRoom, appendHistory, markSeen, ROOT } = await import('../lib/room.mjs');
@@ -82,7 +82,7 @@ for (const [name, at, kept, want] of [
 
 // ---------- 태그 달기 ----------
 test('태그를 달면 tags.json에 남고, 떼면 지워진다', () => {
-  // [L1·EP] [Inv] README: 태그와 보관은 ~/.duggle/tags.json에 둔다
+  // [L1·EP] [Inv] README: 태그와 보관은 ~/.lycao/tags.json에 둔다
   setTag('room-1', 'blue', now);
   assert.equal(loadTags().tags['room-1'], 'blue');
   assert.equal(onDisk().tags['room-1'], 'blue');

@@ -7,9 +7,9 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-control-')), root = join(tmp, 'root'), work = join(tmp, 'work');
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-control-')), root = join(tmp, 'root'), work = join(tmp, 'work');
 for (const d of [root, work]) mkdirSync(d, { recursive: true });
-Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root });
+Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root });
 const R = await import('../lib/room.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 

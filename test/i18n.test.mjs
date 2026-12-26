@@ -60,7 +60,7 @@ test('t: 번역 조회, {param} 치환, 폴백, 프로토타입 키 차단을 �
 });
 
 test('loadLocalePref / saveLocalePref: 0600 권한으로 저장하고 잘못된 값은 거부한다', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'duggle-i18n-'));
+  const dir = mkdtempSync(join(tmpdir(), 'lycao-i18n-'));
   try {
     assert.equal(loadLocalePref(dir), 'auto');
     assert.equal(saveLocalePref('en-US', dir), 'en');
@@ -76,7 +76,7 @@ test('loadLocalePref / saveLocalePref: 0600 권한으로 저장하고 잘못된 
 });
 
 test('resolveLocale: queryLang > 저장 설정 > Accept-Language 순으로 우선한다', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'duggle-i18n-res-'));
+  const dir = mkdtempSync(join(tmpdir(), 'lycao-i18n-res-'));
   try {
     assert.equal(resolveLocale({ acceptLanguage: 'ja-JP', root: dir }).locale, 'ja');
     saveLocalePref('en', dir);

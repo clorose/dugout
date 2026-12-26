@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const root = mkdtempSync(join(tmpdir(), 'dg-past-')); process.env.DUGGLE_ROOT = root; process.env.DUGOUT_CLAUDE_DIR = join(root, 'no');
+const root = mkdtempSync(join(tmpdir(), 'dg-past-')); process.env.LYCAO_ROOT = root; process.env.DUGOUT_CLAUDE_DIR = join(root, 'no');
 const { saveState, loadHistory } = await import('../lib/room.mjs'), P = await import('../lib/past.mjs'), A = await import('../lib/archive.mjs');
 const IMG = n => `${String(n).repeat(16)}.png`, U = (ts, text) => ({ kind: 'user', ts, text }), AI = (ts, text, x) => ({ kind: 'ai', ts, id: 'claude', label: 'Claude', text, took: 3, usage: { input: 100, cached: 10, output: 5 }, ...x }), CL = ts => ({ kind: 'system', event: 'cleared', ts, text: '새 대화' });
 function room(id, history, cwd = join(root, id)) {

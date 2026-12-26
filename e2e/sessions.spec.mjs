@@ -75,7 +75,7 @@ test('답장하는 곳에 그 AI의 마지막 답 전문이 같이 보인다 (�
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe((await last.locator('pre').first().textContent()).replace(/\n$/, ''));
 });
 
-test('열린 세션의 답은 더글 채팅과 같은 모양이다: 로고와 이름은 AI가 말을 시작할 때 한 번, 생각과 답은 같은 줄에 맞는다', async ({ page }) => {
+test('열린 세션의 답은 라이카오 채팅과 같은 모양이다: 로고와 이름은 AI가 말을 시작할 때 한 번, 생각과 답은 같은 줄에 맞는다', async ({ page }) => {
   await openSession(page, S.reply); const t = page.locator('#turns .turn.m');
   await expect(t).toHaveCount(2); await expect(t.locator('.gut .av')).toHaveCount(1); await expect(t.first()).toContainText('Claude'); await expect(t.first().locator('details.think')).toHaveCount(1); await expect(t.locator('.head')).toHaveCount(1);
   const x = l => l.evaluate(e => Math.round(e.getBoundingClientRect().left)); expect(await x(t.first().locator('.think'))).toBe(await x(t.last().locator('.text')));
@@ -155,7 +155,7 @@ test('일하는 중은 활동 중 칸에서 새 답 아래에 놓이고, 일이 
   await page.locator('#actSeg [data-act-view="all"]').click();
 });
 
-test('열린 세션도 제목을 바꿀 수 있다 (duggle에서 보이는 이름만)', async ({ page }) => {
+test('열린 세션도 제목을 바꿀 수 있다 (lycao에서 보이는 이름만)', async ({ page }) => {
   await openSession(page, S.close);
   const head = page.locator('#agentTitle'), at = page.locator(`#dashList .dr[data-agent="tmux:${S.close.pane}"]`);
   await head.locator('[data-rename]').click(); await head.locator('input').fill('바꾼 이름'); await head.locator('input').press('Enter');

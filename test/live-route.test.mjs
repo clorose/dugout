@@ -1,7 +1,7 @@
 // 열린 세션을 모으고, 하나를 열고, 보내고, 끝내는 길 (lib/live.mjs의 collectSessions·sessionDetail·sendToSession·closeSession).   node --test
 //   바깥 도구는 모두 가짜다: orca·tmux는 DUGOUT_ORCA·DUGOUT_TMUX로, 구현이 이름으로 부르는 ps·osascript(lib/live.mjs:29,132, lib/macterm.mjs:8,39)는
-//   PATH에 가짜 실행 파일 폴더 하나만 두어 바꾼다. HOME도 임시 폴더라 진짜 ~/.claude·~/.codex·~/.duggle은 읽지 않는다.
-//   tty는 지어낸 값(/dev/ttys99x)만 쓴다. duggle 터미널(pty:)의 유효한 id, 붙은 기기(p:), SSH(r:) 세션을 여는 길은 여기서 다루지 않는다
+//   PATH에 가짜 실행 파일 폴더 하나만 두어 바꾼다. HOME도 임시 폴더라 진짜 ~/.claude·~/.codex·~/.lycao는 읽지 않는다.
+//   tty는 지어낸 값(/dev/ttys99x)만 쓴다. lycao 터미널(pty:)의 유효한 id, 붙은 기기(p:), SSH(r:) 세션을 여는 길은 여기서 다루지 않는다
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -9,12 +9,12 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-route-')));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-route-')));
 const BIN = join(tmp, 'bin'), HOME = join(tmp, 'home'), ROOT = join(tmp, 'root'), CLAUDE = join(tmp, 'claude'), CODEX = join(tmp, 'codex');
 for (const d of [BIN, HOME, ROOT, join(CLAUDE, 'sessions'), join(CODEX, 'sessions', '2026', '12', '20')]) mkdirSync(d, { recursive: true });
 const OLD = { PATH: process.env.PATH, HOME: process.env.HOME };
 process.env.PATH = BIN; process.env.HOME = HOME;
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = ROOT;
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = ROOT;
 process.env.DUGOUT_CLAUDE_DIR = CLAUDE; process.env.DUGOUT_CODEX_DIR = CODEX;
 delete process.env.DUGOUT_PROJECTS; delete process.env.AI_DEBATE_PROJECTS;
 const LOG = join(tmp, 'calls.jsonl'), SCENARIO = join(tmp, 'scenario.json');
@@ -77,10 +77,10 @@ const inITerm = { ttys: [`${ME} ttys999`], apps: 'iterm:/dev/ttys999\n' };
 let fakeOk = false;
 test('가짜 실행 파일 확인: PATH에는 가짜 폴더뿐이고 ps·osascript를 이름으로 부르면 가짜가 받는다', async () => {
   assert.equal(process.env.PATH, BIN);
-  reset({ table: ['  7  1 duggle-fake-ps'], write: 'duggle-fake-osascript' });
+  reset({ table: ['  7  1 lycao-fake-ps'], write: 'lycao-fake-osascript' });
   const run = (cmd, args) => new Promise((resolve, reject) => { const p = execFile(cmd, args, (err, out) => err ? reject(err) : resolve(String(out).trim())); p.stdin.end(''); });
-  assert.equal(await run('ps', ['-A', '-o', 'pid=,ppid=,args=']), '7  1 duggle-fake-ps');
-  assert.equal(await run('osascript', ['-', '확인']), 'duggle-fake-osascript');
+  assert.equal(await run('ps', ['-A', '-o', 'pid=,ppid=,args=']), '7  1 lycao-fake-ps');
+  assert.equal(await run('osascript', ['-', '확인']), 'lycao-fake-osascript');
   assert.deepEqual(calls().map(c => c.bin), ['ps', 'osascript']);
   fakeOk = true;
 });
@@ -161,7 +161,7 @@ T('Orca가 일하는 중이라 한 터미널도 그 칸의 Claude가 백그라�
   assert.deepEqual([list[0].status, list[0].state, list[0].shell, list[0].since, list[0].reply], ['idle', 'done', true, 5000, { label: 'Claude', text: '서버를 켰습니다' }]);
 });
 
-// [ST] README: duggle이 처음 본 세션은 본 것으로 치고, 그 뒤에 끝난 답만 안 본 답이다. 본 시각은 sessions-seen.json. 닫힌 세션도 남긴다 (Orca를 껐다 켜면 안 읽은 답이 읽은 것이 된다)
+// [ST] README: lycao가 처음 본 세션은 본 것으로 치고, 그 뒤에 끝난 답만 안 본 답이다. 본 시각은 sessions-seen.json. 닫힌 세션도 남긴다 (Orca를 껐다 켜면 안 읽은 답이 읽은 것이 된다)
 T('열린 세션에 안 본 답을 표시하고, 닫힌 세션의 본 시각도 남긴다', async () => {
   const blog = dir('blog'), seenFile = join(ROOT, 'sessions-seen.json');
   reset({ agents: [chat('o-seen', dir('wizord'))] });
@@ -335,7 +335,7 @@ T('다른 기기의 SSH 세션에는 보내지 않고 보기만 된다고 알린
 });
 
 // [L2·EP·invalid] 세션 id가 정해진 꼴이 아니면 tmux·터미널 데몬에 넘기지 않는다 (id에 실린 글자가 명령 인자가 되지 않게). 꼴마다 따로 본다
-for (const [id, why] of [['tmux:abc', /tmux 세션이 아닙니다/], ['tmux:%1; kill-server', /tmux 세션이 아닙니다/], ['tmux:-t', /tmux 세션이 아닙니다/], ['pty:zz', /duggle 터미널이 아닙니다/], ['pty:../../x', /duggle 터미널이 아닙니다/], ['pty:A1B2C3D4E', /duggle 터미널이 아닙니다/]]) {
+for (const [id, why] of [['tmux:abc', /tmux 세션이 아닙니다/], ['tmux:%1; kill-server', /tmux 세션이 아닙니다/], ['tmux:-t', /tmux 세션이 아닙니다/], ['pty:zz', /lycao 터미널이 아닙니다/], ['pty:../../x', /lycao 터미널이 아닙니다/], ['pty:A1B2C3D4E', /lycao 터미널이 아닙니다/]]) {
   T(`꼴이 틀린 세션 id에는 보내지도, 키를 누르지도, 끝내지도 않는다: ${id}`, async () => {
     reset();
     await assert.rejects(sendToSession(id, '커밋해'), why);
@@ -388,7 +388,7 @@ T('AI가 없는 tmux 칸은 끝내지 않는다', async () => {
   assert.deepEqual(calls('tmux').filter(c => c.args[0] === 'kill-pane'), []);
 });
 
-// [L3·Neg] README: 그냥 터미널의 Claude는 그 터미널에서 끝낸다 (duggle이 닫을 수 없다)
+// [L3·Neg] README: 그냥 터미널의 Claude는 그 터미널에서 끝낸다 (lycao가 닫을 수 없다)
 T('그냥 터미널의 Claude 세션은 끝내지 않고 그 터미널에서 끝내라고 알린다', async () => {
   reset({ ...inITerm });
   ccSession('s-close', dir('blog'));

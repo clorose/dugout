@@ -74,7 +74,7 @@ const adLabel = cli => ADAPTERS.find(a => a.id === cli)?.label ?? cli;
 const seatName = i => { const same = seats.filter(x => x.cli === seats[i].cli); return adLabel(seats[i].cli) + (same.length > 1 ? ` ${same.indexOf(seats[i]) + 1}` : ''); };
 const modelLabel = x => x.model ? (mine => mine ? mineName(mine) : (m => mineName({ name: modelName(x.cli, m.model), effort: m.effort }))(splitModel(x.model)))(mineOf(`${x.cli}:${x.model}`)) : (adapterModel(ADAPTERS.find(a => a.id === x.cli)) ?? tr('common.defaultModel'));
 function showNew(on) { if (on) showPane('newView'); }
-// live = 터미널 세션: duggle이 연 터미널(없으면 tmux)에서 대화형 CLI를 띄운다 (토론·작업 방이 아니라 열린 세션에 들어간다)
+// live = 터미널 세션: lycao가 연 터미널(없으면 tmux)에서 대화형 CLI를 띄운다 (토론·작업 방이 아니라 열린 세션에 들어간다)
 let LIVE = { tmux: false, clis: [] };
 const solo1 = () => mode === 'solo' || mode === 'live';
 function setMode(m) {

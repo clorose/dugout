@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-live-'));
 const ROOT = join(tmp, 'root');
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = ROOT;
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = ROOT;
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude');
 process.env.DUGOUT_CODEX_DIR = join(tmp, 'codex');
 process.env.DUGOUT_TMUX = join(tmp, '없는-tmux');
@@ -90,8 +90,8 @@ test('tmux 칸의 Claude는 Claude 세션의 이름과 상태를 따르고 답�
   assert.deepEqual([by['tmux:%1'].source, by['tmux:%1'].claudeId, by['tmux:%1'].where, by['tmux:%1'].attach, by['tmux:%1'].reply], ['tmux', 's-tmux', 'tmux', 'tmux attach -t work', { label: null, text: '고쳐줘' }]);
 });
 
-// [L1·EP] README: Claude·Codex 말고는(여기서는 기록을 못 읽은 Codex 칸) 화면으로 짐작한다. duggle이 띄운 세션은 이름 대신 AI 이름을 보인다
-test('Claude가 아닌 tmux 칸은 화면에서 미리보기를 읽고, duggle이 띄운 세션은 "Codex 세션"으로 보인다', () => {
+// [L1·EP] README: Claude·Codex 말고는(여기서는 기록을 못 읽은 Codex 칸) 화면으로 짐작한다. lycao가 띄운 세션은 이름 대신 AI 이름을 보인다
+test('Claude가 아닌 tmux 칸은 화면에서 미리보기를 읽고, lycao가 띄운 세션은 "Codex 세션"으로 보인다', () => {
   const { orca, panes, claude } = fixture('%merge-c');
   const by = Object.fromEntries(mergeSessions({ orca, panes, claude, table, now }).map(x => [x.id, x]));
   assert.deepEqual([by['tmux:%merge-c'].title, by['tmux:%merge-c'].agent, by['tmux:%merge-c'].reply.text], ['Codex 세션', 'codex', '테스트 통과']);
@@ -151,26 +151,26 @@ test('Claude가 아닌 tmux 칸은 화면이 바뀐 뒤 8초 동안 일하는 �
   assert.deepEqual([done.status, done.reply], ['idle', { label: 'Codex', text: '답을 쓰는 중' }]);
 });
 
-// ---------- mergeSessions: duggle 터미널(pty) ----------
-// [L1·EP] ARCHITECTURE: duggle 터미널은 pty:<id>. 터미널 pid = AI pid라 Claude는 그 pid로 상태를 잇는다
-test('duggle 터미널의 Claude는 pid로 Claude 세션과 이어져 그 이름·상태·마지막 말을 쓴다', () => {
+// ---------- mergeSessions: lycao 터미널(pty) ----------
+// [L1·EP] ARCHITECTURE: lycao 터미널은 pty:<id>. 터미널 pid = AI pid라 Claude는 그 pid로 상태를 잇는다
+test('lycao 터미널의 Claude는 pid로 Claude 세션과 이어져 그 이름·상태·마지막 말을 쓴다', () => {
   const claude = [{ pid: 7001, id: 's-pty', name: '결제 리팩터링', entrypoint: 'cli', cwd: '/tmp/p/pay', status: 'working', state: 'busy', since: now - 300, reply: { label: null, text: '리팩터링해줘' } }];
   const ptys = [{ id: 'a1b2c3d4', cli: 'claude', cmd: 'claude', args: [], pid: 7001, cwd: '/tmp/p/pay', title: null, changedAt: now - 60_000 }];
   const list = mergeSessions({ orca: null, panes: [], ptys, claude, table, now });
   assert.deepEqual(list.map(x => x.id), ['pty:a1b2c3d4'], '같은 Claude가 cc:로 또 나오지 않는다');
   const [x] = list;
   assert.deepEqual({ source: x.source, kind: x.kind, agent: x.agent, session: x.session, title: x.title, project: x.project, projectName: x.projectName, where: x.where, status: x.status, state: x.state, since: x.since, reply: x.reply, claudeId: x.claudeId, canReply: x.canReply, attach: x.attach },
-    { source: 'pty', kind: 'terminal', agent: 'claude', session: 'a1b2c3d4', title: '결제 리팩터링', project: '/tmp/p/pay', projectName: 'pay', where: 'duggle', status: 'working', state: 'busy', since: now - 300, reply: { label: null, text: '리팩터링해줘' }, claudeId: 's-pty', canReply: true, attach: 'duggle attach a1b2c3d4' });
+    { source: 'pty', kind: 'terminal', agent: 'claude', session: 'a1b2c3d4', title: '결제 리팩터링', project: '/tmp/p/pay', projectName: 'pay', where: 'lycao', status: 'working', state: 'busy', since: now - 300, reply: { label: null, text: '리팩터링해줘' }, claudeId: 's-pty', canReply: true, attach: 'lycao attach a1b2c3d4' });
 });
 
-// [DT] 어느 AI인지는 띄울 때 적은 CLI, 없으면 명령에서 찾는다 (duggle run <명령>)
-test('duggle 터미널의 AI는 띄운 CLI 이름이나 명령으로 가린다', () => {
+// [DT] 어느 AI인지는 띄울 때 적은 CLI, 없으면 명령에서 찾는다 (lycao run <명령>)
+test('lycao 터미널의 AI는 띄운 CLI 이름이나 명령으로 가린다', () => {
   const pty = o => ({ id: 'a1b2c3d4', args: [], pid: 7100, cwd: '/tmp/p/api', title: null, changedAt: now - 60_000, screen: '', ...o });
   const rows = [
     ['codex로 띄움', pty({ cli: 'codex', cmd: 'codex' }), 'codex', 'Codex 세션'],
     ['glm으로 띄움(프로세스는 opencode)', pty({ cli: 'glm', cmd: 'opencode', args: ['--standalone'] }), 'glm', 'GLM 세션'],
-    ['duggle run node …/codex', pty({ cmd: 'node', args: ['/opt/homebrew/bin/codex'] }), 'codex', 'Codex 세션'],
-    ['duggle run agy', pty({ cmd: 'agy' }), 'agy', 'Antigravity 세션'],
+    ['lycao run node …/codex', pty({ cmd: 'node', args: ['/opt/homebrew/bin/codex'] }), 'codex', 'Codex 세션'],
+    ['lycao run agy', pty({ cmd: 'agy' }), 'agy', 'Antigravity 세션'],
     ['터미널이 준 제목이 있으면 그 제목', pty({ cli: 'opencode', cmd: 'opencode', title: 'api 서버 손보기' }), 'opencode', 'api 서버 손보기'],
   ];
   for (const [name, t, agent, title] of rows) {
@@ -179,8 +179,8 @@ test('duggle 터미널의 AI는 띄운 CLI 이름이나 명령으로 가린다',
   }
 });
 
-// [L2·BV] Claude가 아닌 duggle 터미널은 화면이 바뀐 지 8초 안이면 일하는 중, 쉬면 화면 한 줄이 마지막 답이다
-test('Claude가 아닌 duggle 터미널은 화면이 바뀐 지 8초가 되면 쉬는 것으로 보고 화면 한 줄을 답으로 보인다', () => {
+// [L2·BV] Claude가 아닌 lycao 터미널은 화면이 바뀐 지 8초 안이면 일하는 중, 쉬면 화면 한 줄이 마지막 답이다
+test('Claude가 아닌 lycao 터미널은 화면이 바뀐 지 8초가 되면 쉬는 것으로 보고 화면 한 줄을 답으로 보인다', () => {
   const pty = changedAt => [{ id: 'b1b2c3d4', cli: 'codex', cmd: 'codex', args: [], pid: 7200, cwd: '/tmp/p/api', title: null, changedAt, screen: '• 마이그레이션을 끝냈습니다\n› ' }];
   const [w] = mergeSessions({ orca: null, panes: [], ptys: pty(now - 7999), claude: [], table, now });
   assert.deepEqual([w.status, w.reply, w.since], ['working', null, now - 7999]);
@@ -213,7 +213,7 @@ test('일을 마친 시각은 쉬는 세션의 마지막 답 시각이고, 없�
   for (const [name, x, want] of rows) assert.equal(doneAt(x), want, name);
 });
 
-// [L1·EP][ST] README: duggle이 처음 본 세션은 본 것으로 친다. 그 뒤에 끝난 답만 안 본 답이다
+// [L1·EP][ST] README: lycao가 처음 본 세션은 본 것으로 친다. 그 뒤에 끝난 답만 안 본 답이다
 test('안 본 답: 처음 보는 세션은 본 것으로, 그 뒤에 끝난 답만 답 기다림', () => {
   const seenFile = join(ROOT, 'sessions-seen.json');
   rmSync(seenFile, { force: true });

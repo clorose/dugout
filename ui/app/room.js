@@ -182,7 +182,7 @@ function renderRoom(view, first = 0) {
     if (i < first && !(e.event === 'ask' && state.asking?.some(a => a.id === e.ask))) continue;
     if (i < first) { /* 날짜는 보이는 말에만 */ } else if (!i && e.event === 'cleared') { /* 비운 자리는 안 보인다 */ } else if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
     const cont = continues(prev, e) && !e.took; // 걸린 시간은 이름 줄에 보인다
-    if (e.kind === 'user' && state.coach && e.text.startsWith('[duggle]')) html.push(coachNote(e));
+    if (e.kind === 'user' && state.coach && /^\[(?:lycao|duggle)\]/.test(e.text)) html.push(coachNote(e));
     else if (e.kind === 'user') {
       html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:md(e.text), cont, me:true }));
     } else if (e.kind === 'ai') {
@@ -213,7 +213,7 @@ function renderRoom(view, first = 0) {
       html.push(packHtml(e));
     } else if (e.event === 'cleared') {
       if (i) html.push(clearedHtml(e, PAST.has(current))); // 맨 앞이면 다 비운 것이라 새 채팅처럼 아무것도 안 보인다. 앞이 남은 것은 0.7까지의 기록이다
-    } else if (e.event === 'checked' && e.talk) { // 시킨 커밋·머지가 됐는지 duggle이 확인한 것 (lib/commit-ask.mjs). 누르면 그 채팅이 열린다
+    } else if (e.event === 'checked' && e.talk) { // 시킨 커밋·머지가 됐는지 lycao가 확인한 것 (lib/commit-ask.mjs). 누르면 그 채팅이 열린다
       html.push(gitBox(e, { ic: 'merge', cls: e.ok ? 'off' : 'off wait', head: `<button type="button" class="tlk chk${e.ok ? '' : ' no'}" data-talk="${esc(e.talk)}">${esc(e.text)}</button>` }));
     } else if (GIT_EV.has(e.event)) {
       html.push(gitHtml(history, i));
@@ -261,12 +261,12 @@ function drawUsage(view) {
 
 let curState = null, lastView = null;
 function applyTitle({ state, history, kind, named }) {
-  if (state.coach) { drawHead('title', { id: current, title: tr('coach.title'), fixed: true, note: tr('coach.only', { project: state.coach }) }); document.title = `${tr('coach.roomTitle', { project: state.coach })} · duggle`; return hint(input, tr('coach.input')); }
+  if (state.coach) { drawHead('title', { id: current, title: tr('coach.title'), fixed: true, note: tr('coach.only', { project: state.coach }) }); document.title = `${tr('coach.roomTitle', { project: state.coach })} · lycao`; return hint(input, tr('coach.input')); }
   const own = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || tr('new.title'), title = named ?? own;
   const row = DASHDATA && rooms(DASHDATA).find(r => r.id === current);
   drawHead('title', { id: current, room: true, project: row?.projectName, place: row && placeOf(row), kind, title, own: named ? own : null });
   noteTab(current, title, state.members.map(m => cliOf(m.id)));
-  document.title = `${title} · duggle`; hint(input, tr('chat.inputTo', { title }));
+  document.title = `${title} · lycao`; hint(input, tr('chat.inputTo', { title }));
 }
 const drawRoomQueue = v => drawQueue($('#roomQ'), v.running || v.held ? v.queue : [], [], v.when, v.running ? (v.state.sent ?? []).map(x => x.text) : [], v.push, v.held);
 // Claude·Codex는 대화 기록에서 읽은 값만 쓴다. 답에 붙은 usage는 그 차례에 부른 것을 다 더한 값이라 훨씬 크다

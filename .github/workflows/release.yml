@@ -41,7 +41,7 @@ jobs:
           TAG: ${{ steps.notes.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "duggle $TAG" --notes-file release-notes.md
+            gh release edit "$TAG" --title "lycao $TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" --title "duggle $TAG" --notes-file release-notes.md
+            gh release create "$TAG" --title "lycao $TAG" --notes-file release-notes.md
           fi

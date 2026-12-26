@@ -1,5 +1,5 @@
 // 다른 웹페이지가 사용자의 브라우저로 dugout에 지시를 보내지 못하는지, 진짜 화면과 Tailscale은 그대로 되는지
-// 근거: README "웹 UI는 duggle 화면에서 온 요청만 받는다 … 주소는 localhost와 *.ts.net만 받으니, 다른 이름으로 열려면 DUGOUT_HOSTS",
+// 근거: README "웹 UI는 lycao 화면에서 온 요청만 받는다 … 주소는 localhost와 *.ts.net만 받으니, 다른 이름으로 열려면 DUGOUT_HOSTS",
 //       ARCHITECTURE lib/guard.mjs(Host·Origin), AGENTS 품질·안전 체크리스트(웹 UI에는 로그인이 없다)
 // 모든 라우트가 이 확인을 거치는지는 test/server-guard.test.mjs가 본다
 import test, { before, after } from 'node:test';
@@ -47,7 +47,7 @@ test('DUGOUT_HOSTS에 넣은 이름만 추가로 받는다', async t => {
   await t.test('쉼표로 여러 개', () => withHosts('work-pc, my-mac', () => { assert.equal(blocked(req({ host: 'my-mac' })), null); assert.equal(blocked(req({ host: 'work-pc' })), null); }));
 });
 
-// [DT] Origin: 브라우저가 붙이는 "보낸 페이지". 접속한 주소와 포트까지 같아야 duggle 화면이다
+// [DT] Origin: 브라우저가 붙이는 "보낸 페이지". 접속한 주소와 포트까지 같아야 lycao 화면이다
 test('Origin이 접속한 주소와 다르면 막는다', async t => {
   const host = `localhost:${PORT}`;
   const rows = [
@@ -95,8 +95,8 @@ let root, port, app, server;
 before(async () => {
   root = mkdtempSync(join(tmpdir(), 'dugout-guard-')); port = await freePort();
   app = join(root, 'app'); mkdirSync(app); mkdirSync(join(root, 'bin'));
-  // 실제 AI CLI·Orca·tmux·Claude 기록에 닿지 않게 한다. DUGGLE_ROOT가 먼저라 둘 다 넣는다
-  const env = { PATH: `${join(root, 'bin')}:/usr/bin:/bin`, HOME: root, DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent', DUGOUT_HOSTS: 'my-mac' };
+  // 실제 AI CLI·Orca·tmux·Claude 기록에 닿지 않게 한다. LYCAO_ROOT가 먼저라 둘 다 넣는다
+  const env = { PATH: `${join(root, 'bin')}:/usr/bin:/bin`, HOME: root, LYCAO_ROOT: root, DUGOUT_ROOT: root, DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent', DUGOUT_HOSTS: 'my-mac' };
   server = spawn(process.execPath, [UI, '--port', String(port)], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((r, no) => { server.stdout.once('data', r); server.once('exit', () => no(new Error('서버가 꺼짐'))); });
 });
@@ -140,7 +140,7 @@ test('허용하지 않은 주소(DNS rebinding)로 온 요청은 지시도 읽�
 });
 
 // [L1·EP] 되는 것: dugout 화면, 127.0.0.1, Tailscale 주소, 직접 허용한 주소, 터미널(curl)
-test('duggle 화면·127.0.0.1·Tailscale·허용한 주소·터미널에서 온 지시는 받아서 저장한다', { timeout: 30000 }, async t => {
+test('lycao 화면·127.0.0.1·Tailscale·허용한 주소·터미널에서 온 지시는 받아서 저장한다', { timeout: 30000 }, async t => {
   const rows = [
     ['화면', { origin: `http://localhost:${port}`, 'sec-fetch-site': 'same-origin' }],
     ['아이피', { host: `127.0.0.1:${port}`, origin: `http://127.0.0.1:${port}` }],

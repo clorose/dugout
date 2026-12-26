@@ -6,9 +6,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-ailang-'));
-Object.assign(process.env, { DUGGLE_ROOT: tmp, DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
-delete process.env.DUGGLE_LANG;
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-ailang-'));
+Object.assign(process.env, { LYCAO_ROOT: tmp, DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
+delete process.env.LYCAO_LANG;
 const { withLocale, noteSeenLocale, saveLocalePref, startsWithAny, tt } = await import('../lib/i18n.mjs');
 const { risky, assign, settled } = await import('../lib/commander.mjs');
 const { runAutoJob, loadManager } = await import('../lib/manager.mjs');
@@ -63,7 +63,7 @@ test('직접 시킨 일은 그 언어에서도 통과한다', () => {
   for (const [ask, reply] of [['merge it if tests pass', 'merge it'], ['テストが通ったらマージして', 'マージして'], ['测试通过就合并', '合并吧']]) assert.deepEqual(risky(ask, 'Finished.', reply), [], ask);
 });
 
-test('머지만 시킨 말은 네 언어 모두 duggle이 직접 하고, 다른 일이 섞이면 아니다', () => {
+test('머지만 시킨 말은 네 언어 모두 lycao가 직접 하고, 다른 일이 섞이면 아니다', () => {
   for (const s of ['머지해', '커밋해줘', 'merge', 'Merge it.', 'please commit', 'マージして', 'マージしてください', '合并', '合并吧。', '请合并一下']) assert.ok(MERGE.test(s), s);
   for (const s of ['merge the two functions', "don't merge", 'マージしないで', '不要合并', '合并这两个文件', '머지하지 마']) assert.ok(!MERGE.test(s), s);
   for (const code of Object.keys(LANGS)) withLocale(code, () => assert.ok(MERGE.test(tt('brief.mergeDraft')), code));

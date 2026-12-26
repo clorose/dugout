@@ -6,9 +6,9 @@ import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// 반드시 commander/manager import 전에 임시 DUGGLE_ROOT 설정
-const ROOT = mkdtempSync(join(tmpdir(), 'duggle-mgr-'));
-Object.assign(process.env, { DUGGLE_ROOT: ROOT, DUGOUT_ROOT: ROOT, DUGOUT_CLAUDE_DIR: join(ROOT, '.claude-none'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
+// 반드시 commander/manager import 전에 임시 LYCAO_ROOT 설정
+const ROOT = mkdtempSync(join(tmpdir(), 'lycao-mgr-'));
+Object.assign(process.env, { LYCAO_ROOT: ROOT, DUGOUT_ROOT: ROOT, DUGOUT_CLAUDE_DIR: join(ROOT, '.claude-none'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
 
 const { jobs, settled, approve } = await import('../lib/commander.mjs');
 const { loadManager, saveManager, tickManager, selectTargets } = await import('../lib/manager.mjs');

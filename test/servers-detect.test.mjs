@@ -30,7 +30,7 @@ const spring = app('spring', { 'pom.xml': '<artifactId>spring-boot-starter-web</
 const brokenJson = app('broken-json', { 'package.json': '{ "scripts": ' });
 const docsOnly = app('docs-only', { 'README.md': '# 문서만' });
 const scriptsOnly = app('scripts-only', {
-  'package.json': { scripts: { build: 'tsc', lint: 'eslint .', test: 'node scripts/test.mjs', check: 'node server.mjs', worker: 'node worker.mjs', 'dev:server': 'node --watch server.mjs' }, duggle: { servers: { worker: '메일 발송기', build: 42 } } },
+  'package.json': { scripts: { build: 'tsc', lint: 'eslint .', test: 'node scripts/test.mjs', check: 'node server.mjs', worker: 'node worker.mjs', 'dev:server': 'node --watch server.mjs' }, lycao: { servers: { worker: '메일 발송기', build: 42 } } },
   'server.mjs': "import express from 'express'; const app = express(); app.listen(4100);", 'worker.mjs': 'setInterval(() => {}, 1000);', 'scripts/test.mjs': 'process.exit(0);',
 });
 // git 저장소와 그 워크트리 (git이 쓰는 .git 파일 꼴 그대로)
@@ -39,7 +39,7 @@ const worktree = write(join(HOME, 'worktrees', 'fix-cart'), { '.git': `gitdir: $
 write(join(HOME, 'notes', 'todo'), { 'memo.md': '' });
 writeFileSync(LSOF, '#!/bin/sh\nexit 0\n'); chmodSync(LSOF, 0o755);
 
-process.env.HOME = HOME; process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = ROOT; process.env.DUGOUT_PROJECTS = DEV; process.env.DUGOUT_LSOF = LSOF;
+process.env.HOME = HOME; process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = ROOT; process.env.DUGOUT_PROJECTS = DEV; process.env.DUGOUT_LSOF = LSOF;
 const m = await import('../lib/servers.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const NAMES = join(ROOT, '.servers', 'names.json');
@@ -126,8 +126,8 @@ test('이름은 check여도 서버를 여는 스크립트는 [+]에 나오고 �
   assert.deepEqual([by.worker.role, by.worker.port], [null, null], '모르는 것은 지어내지 않는다');
   assert.deepEqual([by.check.body, by.check.dir], ['node server.mjs', '']);
 });
-test('package.json의 duggle.servers에 적은 이름이 [+]에 같이 나온다', async () => {
-  // [L1·EP] README: "duggle": { "servers": { "dev": "어드민 화면" } }
+test('package.json의 lycao.servers에 적은 이름이 [+]에 같이 나온다', async () => {
+  // [L1·EP] README: "lycao": { "servers": { "dev": "어드민 화면" } }
   const by = Object.fromEntries((await m.scriptsOf('scripts-only')).map(c => [c.script, c.label]));
   assert.deepEqual(by, { check: null, worker: '메일 발송기', 'dev:server': null });
 });
@@ -149,7 +149,7 @@ test('꺼진 서버는 켜는 명령과 폴더가 붙어 나온다', async () =>
   assert.deepEqual(list.find(s => s.name === 'web').role, '화면');
 });
 test('별명을 붙이면 names.json에 레포와 key로 남고, 비우면 지워진다', async () => {
-  // [L1·EP] [Inv] README: 별명을 붙일 수 있고(~/.duggle/.servers/names.json)
+  // [L1·EP] [Inv] README: 별명을 붙일 수 있고(~/.lycao/.servers/names.json)
   const [dev] = await m.serversOf('node-app');
   assert.deepEqual(await m.renameServer('node-app', dev.key, '  쇼핑몰 화면 '), { ok: true, label: '쇼핑몰 화면' });
   assert.deepEqual(JSON.parse(readFileSync(NAMES, 'utf8')), { [nodeApp]: { [dev.key]: '쇼핑몰 화면' } });

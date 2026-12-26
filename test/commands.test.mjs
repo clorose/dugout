@@ -10,7 +10,7 @@ test('/clear만 비우기다: 뒤에 글이 붙어도 되고, 비슷한 이름�
 test('목록: /clear가 맨 앞에 하나, 자주 쓰는 것이 다음. 겹치거나 없어진 것은 뺀다', () => {
   const l = shapeCommands([{ name: 'my-skill', description: '내\n 스킬' }, { name: 'clear', description: 'x' }, { name: 'model', description: 'x' }, { name: '__in', description: 'x' }, { name: 'agents', description: '(removed) x' }, { name: 'extra', description: 'Renamed to /y' }, { name: 'compact', description: 'Free up', argumentHint: '<optional>' }, { name: 'my-skill', description: '또' }], 'ko');
   assert.deepEqual(l.map(c => c.name), ['clear', 'compact', 'my-skill']); assert.equal(l[0].run, true); assert.equal(l[1].hint, '[남길 내용]'); assert.equal(l[2].desc, '내 스킬');
-  assert.notEqual(l[1].desc, 'Free up'); assert.equal(shapeCommands([], 'en')[0].desc, 'Forget this conversation and start a new one');
+  assert.notEqual(l[1].desc, 'Free up'); assert.equal(shapeCommands([], 'en')[0].desc, 'Clear this chat and start a new conversation');
 });
 test('명령을 알려 주지 않는 AI와 실패한 AI에도 /clear는 있다. 받은 것은 다시 묻지 않고, 실패하면 다음에 다시 묻는다', async () => {
   let n = 0; const good = { name: 'g', commands: async () => { n++; return [{ name: 'compact' }]; } }, bad = { name: 'b', commands: async () => { n++; throw new Error('x'); } }, names = async a => (await commandsOf(a, '/p')).map(c => c.name);

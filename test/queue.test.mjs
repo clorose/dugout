@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, mkdirSync, statSync, readFileSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = mkdtempSync(join(tmpdir(), 'dugout-q-')); process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
+const tmp = mkdtempSync(join(tmpdir(), 'dugout-q-')); process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const { say, sayNow, heldOf, stopHeld, take, queueOf, deliver, move, setWhen, setGroup, regroup, passing } = await import('../lib/queue.mjs');
 const { slotOf, placed } = await import('../lib/queue-order.mjs');
@@ -221,7 +221,7 @@ test('보기만 되는 세션에 보낸 말은 대기열에 쌓지 않고 오류
   assert.deepEqual(queueOf('cc:view-only'), []);
 });
 
-// [L1·EP] ARCHITECTURE(peers): 붙은 기기의 세션은 그쪽 duggle이 대기열에 넣는다 → 넣었다고 알려 주면 그대로 전한다. 이쪽 대기열에는 안 쌓는다
+// [L1·EP] ARCHITECTURE(peers): 붙은 기기의 세션은 그쪽 lycao가 대기열에 넣는다 → 넣었다고 알려 주면 그대로 전한다. 이쪽 대기열에는 안 쌓는다
 test('붙은 기기가 대기열에 넣었다고 알려 주면 그대로 전하고 이쪽에는 쌓지 않는다', async () => {
   const s = { id: 'p:win:pty:a1b2c3d4', source: 'peer', canReply: true, status: 'working', state: 'busy', claudeId: null }, got = [];
   const r = await say(s.id, '테스트 돌려', { sessions: async () => [s], send: async (id, text) => { got.push([id, text]); return { ok: true, queued: true }; } });

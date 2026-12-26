@@ -58,8 +58,8 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   const { left } = await app.stop();
   expect(left).toEqual([]); // 우리가 띄운 프로세스가 남지 않는다
-  // [Reg] 예전에는 실제 홈에 ~/.duggle-e2e-proj-* 를 만들었다. 이제는 만들지 않는다
-  expect(readdirSync(homedir()).filter(n => n.startsWith('.duggle-e2e-proj-'))).toEqual([]);
+  // [Reg] 예전에는 실제 홈에 ~/.lycao-e2e-proj-* 를 만들었다. 이제는 만들지 않는다
+  expect(readdirSync(homedir()).filter(n => n.startsWith('.lycao-e2e-proj-'))).toEqual([]);
 });
 
 test('초기화: 에러 없이 로드되고 브리핑과 버전 배지가 표시된다', async ({ page }) => {
@@ -68,7 +68,7 @@ test('초기화: 에러 없이 로드되고 브리핑과 버전 배지가 표시
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
 
   await page.goto(baseUrl);
-  await expect(page.locator('.brand b')).toHaveText('duggle');
+  await expect(page.locator('.brand b')).toHaveText('lycao');
   await expect(page.locator('#verBtn')).toBeVisible();
   await expect(page.locator('#verBtn')).toContainText(/^v\d+\.\d+\.\d+/);
   await expect(page.locator('#hqView')).toBeVisible();

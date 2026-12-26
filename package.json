@@ -1,5 +1,5 @@
 {
-  "name": "duggle",
+  "name": "lycao",
   "version": "0.7.0",
   "description": "Monitor, reply to, and direct coding AI agents (Claude Code, Codex, etc.) across multiple projects from one screen. Web UI and Discord bot.",
   "keywords": [
@@ -16,9 +16,9 @@
   "homepage": "https://github.com/clorose/dugout#readme",
   "type": "module",
   "bin": {
-    "duggle": "debate.mjs",
-    "duggle-ui": "ui/server.mjs",
-    "duggle-discord": "discord/bot.mjs"
+    "lycao": "debate.mjs",
+    "lycao-ui": "ui/server.mjs",
+    "lycao-discord": "discord/bot.mjs"
   },
   "files": [
     "debate.mjs",

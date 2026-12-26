@@ -9,9 +9,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-mgrdt-'));
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-mgrdt-'));
 const ROOT = join(tmp, 'root');
-Object.assign(process.env, { DUGGLE_ROOT: ROOT, DUGOUT_ROOT: ROOT, DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
+Object.assign(process.env, { LYCAO_ROOT: ROOT, DUGOUT_ROOT: ROOT, DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
 const { jobs, settled, approve } = await import('../lib/commander.mjs');
 const { runAutoJob, tickManager, saveManager, loadManager, selectTargets } = await import('../lib/manager.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -95,7 +95,7 @@ for (const [mode, rows] of Object.entries(TABLE)) {
 }
 
 test('열린 세션의 머지 판단은 풀오토에서도, 머지를 허용해도 실행하지 않고 승인을 받는다', async t => {
-  // [L3·Neg] duggle이 직접 머지할 수 있는 것은 작업 방뿐이다 (README "머지할 작업")
+  // [L3·Neg] lycao가 직접 머지할 수 있는 것은 작업 방뿐이다 (README "머지할 작업")
   for (const [mode, allow] of [['approve', ['merge']], ['semi', ['merge']], ['semi', ['commit', 'merge']], ['full', []], ['full', ['commit', 'merge']]]) {
     await t.test(`${mode} × 허용[${allow.join('+') || '없음'}]`, async () => {
       const r = await judge({ mode, allow, kind: 'session', ...ACTIONS['머지'] });

@@ -263,7 +263,7 @@ test('휴지통: 영구 삭제와 비우기는 한 번 더 눌러야 하고, 확
   expect(existsSync(app.roomDir('room-keep'))).toBe(true); // 휴지통 밖의 대화는 건드리지 않는다
 });
 
-test('프로젝트 삭제: duggle에서만 빠지고 폴더와 대화는 남는다. +로 같은 폴더를 다시 추가하면 돌아온다', async ({ page }) => {
+test('프로젝트 삭제: lycao에서만 빠지고 폴더와 대화는 남는다. +로 같은 폴더를 다시 추가하면 돌아온다', async ({ page }) => {
   // [ST] README "프로젝트 삭제": 보임 → 삭제(메뉴·브리핑에서 빠짐) → 되살리기. [L3·Neg] 확인을 취소하면 그대로
   const pop = page.locator('dialog.askbox');
   await gotoApp(page, app);

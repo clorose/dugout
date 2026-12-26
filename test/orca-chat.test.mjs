@@ -9,7 +9,7 @@ import { join } from 'node:path';
 const tmp = mkdtempSync('/tmp/dgl-oc-'); // 소켓 경로는 짧아야 한다
 const dir = join(tmp, 'orca'); mkdirSync(dir, { mode: 0o700 });
 const FILE = join(dir, 'orca-runtime.json'), SOCK = join(dir, 'o.sock'), TOKEN = 'fake-token-for-test';
-process.env.DUGOUT_ORCA_RUNTIME = FILE; process.env.DUGGLE_ROOT = join(tmp, 'root');
+process.env.DUGOUT_ORCA_RUNTIME = FILE; process.env.LYCAO_ROOT = join(tmp, 'root');
 const write = (o = {}) => writeFileSync(FILE, JSON.stringify({ authToken: TOKEN, transports: [{ kind: 'websocket', endpoint: 'ws://x' }, { kind: 'unix', endpoint: SOCK }], ...o }), { mode: 0o600 });
 const eff = (...l) => l.map(value => ({ value, label: value }));
 const MODELS = [
@@ -42,7 +42,7 @@ test.beforeEach(reset);
 const { chatOptions, setChatOptions, stopChat, stopChatTask, setOrcaLink, orcaLinkOn, chatAsks, chatVisual } = await import('../lib/orca-chat.mjs');
 const sets = () => got.filter(q => q.method === 'agentSession.setOption').map(q => [q.params.key, q.params.value]);
 
-test('읽기: 별칭은 가리키는 모델 하나로 합치고, 모르는 노력 수준은 빼고, 권한은 duggle 이름으로 준다', async () => {
+test('읽기: 별칭은 가리키는 모델 하나로 합치고, 모르는 노력 수준은 빼고, 권한은 lycao 이름으로 준다', async () => {
   assert.deepEqual(await chatOptions('c1', 'claude'), {
     model: 'claude-opus-5-6', effort: 'high', perm: 'ask',
     models: [{ id: 'claude-opus-5-6', name: 'Opus 5.6', efforts: ['low', 'high'] }, { id: 'claude-haiku-4-5', name: 'Haiku 4.5', efforts: [] }],

@@ -9,8 +9,8 @@ import { join, dirname } from 'node:path';
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-folders-')));
 const HOME = join(base, 'home'), OUT = join(base, 'outside');
 process.env.HOME = HOME; // lib/folders.mjs는 읽어 들일 때 홈을 정한다
-for (const k of ['DUGGLE_PROJECTS', 'DUGOUT_PROJECTS', 'AI_DEBATE_PROJECTS', 'DUGGLE_LANG']) delete process.env[k];
-const ROOT = process.env.DUGGLE_ROOT = join(HOME, '.duggle'), ENV = join(ROOT, '.env');
+for (const k of ['LYCAO_PROJECTS', 'DUGOUT_PROJECTS', 'AI_DEBATE_PROJECTS', 'LYCAO_LANG']) delete process.env[k];
+const ROOT = process.env.LYCAO_ROOT = join(HOME, '.lycao'), ENV = join(ROOT, '.env');
 const dir = (...p) => { const d = join(...p); mkdirSync(d, { recursive: true }); return d; };
 const repo = (...p) => dir(...p, '.git') && join(...p);
 
@@ -45,7 +45,7 @@ function env(t, vars) {
 // 등록해 둔 상태를 만든다. null이면 .env가 없는 상태
 function registered(t, ...list) {
   mkdirSync(ROOT, { recursive: true }); rmSync(ENV, { force: true });
-  if (list[0] !== null) writeFileSync(ENV, `DUGGLE_PROJECTS=${list.join(',')}\n`);
+  if (list[0] !== null) writeFileSync(ENV, `LYCAO_PROJECTS=${list.join(',')}\n`);
   t.after(() => rmSync(ENV, { force: true }));
 }
 // projectFolders는 훑은 결과를 1분 기억한다. 테스트마다 시계를 10분씩 앞으로 돌려 늘 새로 훑게 한다
@@ -93,7 +93,7 @@ test('등록하지 않으면 묶음도 프로젝트 후보도 없다: 번호 폴
 });
 test('.env에 적은 폴더가 묶음이다: 따옴표·공백·끝의 /·겹친 것을 정리하고 다른 줄은 보지 않는다', t => {
   registered(t, null);
-  for (const [line, want] of [['DUGGLE_PROJECTS=~/code,~/stuff', ['code', 'stuff']], ['export DUGGLE_PROJECTS = "~/code/, ~/code , "', ['code']], ["DUGGLE_PROJECTS='~/code'", ['code']], ['DUGGLE_PROJECTS=', []], ['# DUGGLE_PROJECTS=~/code', []]]) {
+  for (const [line, want] of [['LYCAO_PROJECTS=~/code,~/stuff', ['code', 'stuff']], ['export LYCAO_PROJECTS = "~/code/, ~/code , "', ['code']], ["LYCAO_PROJECTS='~/code'", ['code']], ['LYCAO_PROJECTS=', []], ['# LYCAO_PROJECTS=~/code', []]]) {
     writeFileSync(ENV, `OTHER=~/misc\n${line}\nLAST=1\n`);
     assert.deepEqual(f.groupRoots(), want.map(n => join(HOME, n)), line);
   }
@@ -101,7 +101,7 @@ test('.env에 적은 폴더가 묶음이다: 따옴표·공백·끝의 /·겹친
 test('등록하면 .env의 그 줄만 바뀌고, 겹쳐 등록해도 하나다. 해제하면 빠지고 폴더는 남는다', t => {
   registered(t, null); writeFileSync(ENV, '# 내 메모\nOTHER=1\n');
   f.addRoot('~/code'); f.addRoot('~/stuff'); f.addRoot(join(HOME, 'code'));
-  assert.equal(readFileSync(ENV, 'utf8'), '# 내 메모\nOTHER=1\nDUGGLE_PROJECTS=~/code,~/stuff\n');
+  assert.equal(readFileSync(ENV, 'utf8'), '# 내 메모\nOTHER=1\nLYCAO_PROJECTS=~/code,~/stuff\n');
   assert.equal(statSync(ENV).mode & 0o777, 0o600);
   f.removeRoot('~/code');
   assert.deepEqual(f.groupRoots(), [join(HOME, 'stuff')]); assert.ok(f.isDir(join(HOME, 'code')));
@@ -109,10 +109,10 @@ test('등록하면 .env의 그 줄만 바뀌고, 겹쳐 등록해도 하나다. 
 test('홈 전체, 홈 밖, 없는 폴더, 쉼표가 든 폴더는 등록할 수 없고 파일은 그대로다', t => {
   registered(t, '~/code'); dir(HOME, 'a,b');
   for (const bad of ['~', HOME, join(OUT, 'etc'), '~/nope', '~/a,b', '', undefined]) assert.throws(() => f.addRoot(bad), undefined, String(bad));
-  assert.equal(readFileSync(ENV, 'utf8'), 'DUGGLE_PROJECTS=~/code\n');
+  assert.equal(readFileSync(ENV, 'utf8'), 'LYCAO_PROJECTS=~/code\n');
 });
 test('환경 변수가 있으면 .env보다 먼저고, 화면에서 바꿀 수 없다', t => {
-  registered(t, '~/code'); env(t, { DUGGLE_PROJECTS: '~/stuff', DUGOUT_PROJECTS: '~/misc' });
+  registered(t, '~/code'); env(t, { LYCAO_PROJECTS: '~/stuff', DUGOUT_PROJECTS: '~/misc' });
   assert.deepEqual(f.groupRoots(), [join(HOME, 'stuff')]); assert.equal(f.rootsLocked(), true);
   assert.throws(() => f.addRoot('~/misc'), /환경 변수/); assert.throws(() => f.removeRoot('~/code'), /환경 변수/);
 });
@@ -192,7 +192,7 @@ for (const [name, raw, why] of [
   ['홈 안의 파일', '~/10_Work/note.txt', /없는 폴더/],
 ]) test(`checkCwd: ${name}는 거절한다`, () => assert.throws(() => f.checkCwd(raw), why));
 
-// 서버를 켠 폴더가 홈 안일 때를 만든다 (실제로 duggle은 홈 안의 저장소에서 켠다)
+// 서버를 켠 폴더가 홈 안일 때를 만든다 (실제로 lycao는 홈 안의 저장소에서 켠다)
 const inHome = (t, at) => { const old = process.cwd(); process.chdir(at); t.after(() => process.chdir(old)); };
 test('checkCwd: 빈 값은 거절한다', t => {
   // [L3·Neg] 고르지 않은 것은 폴더가 아니다. 서버를 켠 폴더가 대신 들어가면 안 된다

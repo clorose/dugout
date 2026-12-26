@@ -6,8 +6,8 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-models-')), ROOT = join(tmp, 'root');
-Object.assign(process.env, { DUGGLE_ROOT: ROOT, DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_CODEX_DIR: join(tmp, 'codex'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-models-')), ROOT = join(tmp, 'root');
+Object.assign(process.env, { LYCAO_ROOT: ROOT, DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_CODEX_DIR: join(tmp, 'codex'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
 const { modelSettings, editModels, modelFor, parseModel, nameOf, isRegistered, FUNCTIONS } = await import('../lib/models.mjs');
 const { adapters } = await import('../adapters/index.mjs');
 const { briefing } = await import('../lib/briefing.mjs');

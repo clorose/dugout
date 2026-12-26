@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-process.env.DUGGLE_ROOT = mkdtempSync(join(tmpdir(), 'titles-'));
+process.env.LYCAO_ROOT = mkdtempSync(join(tmpdir(), 'titles-'));
 const { setTitle, loadTitles, named, TITLE_MAX } = await import('../lib/titles.mjs');
 const { createRoom, appendHistory, ROOT } = await import('../lib/room.mjs');
 const { roomInfo, searchRooms } = await import('../lib/dashboard.mjs');

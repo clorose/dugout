@@ -1,4 +1,4 @@
-// duggle끼리 통신의 듣는 쪽(lib/peer-server.mjs): 비밀 값 인증, 받는 범위, 설정을 따라 듣기를 켜고 끄기.   node --test
+// lycao끼리 통신의 듣는 쪽(lib/peer-server.mjs): 비밀 값 인증, 받는 범위, 설정을 따라 듣기를 켜고 끄기.   node --test
 //   듣는 곳은 127.0.0.1의 빈 포트뿐이다 (Tailscale 주소나 모든 주소로는 열지 않는다). 세션은 진짜 node-pty로 띄운 sh (AI는 부르지 않는다)
 //   붙은 기기는 127.0.0.1의 가짜 HTTP 서버, SSH 기기는 PATH 앞의 가짜 ssh로 대신한다. 5초 주기는 가짜 시계(mock.timers)로 넘긴다
 import test from 'node:test';
@@ -12,7 +12,7 @@ import net from 'node:net';
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dg-psrv-')));
 const ROOT = join(tmp, 'root'), CLAUDE = join(tmp, 'claude'), bin = join(tmp, 'bin'), work = join(tmp, 'work'), HOME = join(tmp, 'home');
 for (const d of [ROOT, bin, work, HOME]) mkdirSync(d);
-process.env.DUGGLE_ROOT = ROOT; process.env.DUGOUT_ROOT = ROOT;
+process.env.LYCAO_ROOT = ROOT; process.env.DUGOUT_ROOT = ROOT;
 process.env.DUGOUT_CLAUDE_DIR = CLAUDE; process.env.DUGOUT_CODEX_DIR = join(tmp, 'codex');
 process.env.DUGOUT_ORCA = join(tmp, 'no-orca'); process.env.DUGOUT_TMUX = join(tmp, 'no-tmux');
 // 가짜 ssh: 불린 것을 적고, 그 기기에 Claude 세션 하나가 있는 것처럼 답한다
@@ -169,7 +169,7 @@ test('목록에는 이 기기의 세션만 싣고, 이 기기가 붙은 기기�
   assert.equal(r.status, 200);
   assert.ok(['mac', 'wsl', 'linux'].includes(r.json.os));
   const x = r.json.sessions.find(v => v.id === s.sid);
-  assert.ok(x, '이 기기의 duggle 터미널은 실린다');
+  assert.ok(x, '이 기기의 lycao 터미널은 실린다');
   assert.deepEqual([x.source, x.canReply], ['pty', true]);
   for (const v of r.json.sessions) {
     assert.ok(!['peer', 'remote'].includes(v.source), v.id);
@@ -343,7 +343,7 @@ for (const [name, more] of [['듣기를 꺼 둔 설정(on: false)', { on: false 
 });
 
 test('pair로 켠 설정이 있으면 그 주소와 포트에서 듣고, 비밀 값이 맞는 요청만 받는다', async t => {
-  // [L1·EP] README: duggle pair를 한 기기만 듣는다
+  // [L1·EP] README: lycao pair를 한 기기만 듣는다
   const port = await freePort(); conf(port);
   const w = watch(t);
   assert.ok(await w.has(new RegExp(`127\\.0\\.0\\.1:${port}에서 듣는 중`)), w.logs.join('\n'));
@@ -353,7 +353,7 @@ test('pair로 켠 설정이 있으면 그 주소와 포트에서 듣고, 비밀 
 });
 
 test('듣는 중에 unpair하면 다음 5초 주기에 닫는다', async t => {
-  // [ST] 듣는 중 → (unpair) → 닫힘. README: 듣기 끄기는 duggle unpair
+  // [ST] 듣는 중 → (unpair) → 닫힘. README: 듣기 끄기는 lycao unpair
   const port = await freePort(); conf(port);
   t.mock.timers.enable({ apis: ['setInterval'] });
   const w = watch(t);
@@ -368,7 +368,7 @@ test('듣는 중에 unpair하면 다음 5초 주기에 닫는다', async t => {
 });
 
 test('듣는 중에 비밀 값을 바꾸면(--rotate) 다음 주기부터 옛 값은 막히고 새 값만 통한다', async t => {
-  // [ST] 듣는 중(옛 값) → (rotate) → 듣는 중(새 값). README: 새 비밀 값은 duggle pair --rotate
+  // [ST] 듣는 중(옛 값) → (rotate) → 듣는 중(새 값). README: 새 비밀 값은 lycao pair --rotate
   const port = await freePort(); conf(port);
   t.mock.timers.enable({ apis: ['setInterval'] });
   const w = watch(t);

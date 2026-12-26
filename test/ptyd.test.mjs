@@ -1,5 +1,5 @@
-// duggle 터미널 데몬(lib/ptyd.mjs)의 통로: 소켓에 직접 붙어 한 줄 JSON 요청, attach(날것의 바이트), 데몬 수명을 본다.   node --test
-//   데몬은 시험 폴더를 DUGGLE_ROOT로 받는 자식 프로세스로 따로 띄우고, 띄운 것만 pid로 끈다 (사용자 데몬은 건드리지 않는다)
+// lycao 터미널 데몬(lib/ptyd.mjs)의 통로: 소켓에 직접 붙어 한 줄 JSON 요청, attach(날것의 바이트), 데몬 수명을 본다.   node --test
+//   데몬은 시험 폴더를 LYCAO_ROOT로 받는 자식 프로세스로 따로 띄우고, 띄운 것만 pid로 끈다 (사용자 데몬은 건드리지 않는다)
 //   세션은 진짜 node-pty로 띄운 sh다 (AI는 부르지 않는다). lib/pty.mjs를 거치는 길은 test/pty.test.mjs가 본다
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,7 +42,7 @@ function open(sock) {
 
 const daemons = [];
 async function startDaemon(root) {
-  const child = spawn(process.execPath, [DAEMON], { env: { ...process.env, DUGGLE_ROOT: root, DUGOUT_ROOT: root, HOME }, stdio: 'ignore' });
+  const child = spawn(process.execPath, [DAEMON], { env: { ...process.env, LYCAO_ROOT: root, DUGOUT_ROOT: root, HOME }, stdio: 'ignore' });
   daemons.push(child);
   const sock = join(root, 'pty.sock');
   const up = await until(async () => (await ask(sock, { op: 'ping' }).catch(() => null))?.result?.pid === child.pid);
@@ -59,7 +59,7 @@ after(async () => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-describe('duggle 터미널 데몬에 소켓으로 묻는다', { concurrency: true, skip: noPty && 'node-pty를 읽지 못했다' }, () => {
+describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true, skip: noPty && 'node-pty를 읽지 못했다' }, () => {
   let D;
   before(async () => { D = await startDaemon(join(tmp, 'main')); });
   const rq = m => ask(D.sock, m);
@@ -113,7 +113,7 @@ describe('duggle 터미널 데몬에 소켓으로 묻는다', { concurrency: tru
   test('목록·화면 응답에 띄울 때 넘긴 환경 변수 값이 실리지 않는다', async t => {
     // [L3·Neg] 환경 변수에는 토큰이 들어 있다. 화면(웹·붙은 기기)으로 나가는 응답에 실리면 안 된다
     const token = 'tok-9f2c-secret-value';
-    const s = await sh('echo ready; read _', { env: { ...ENV, DUGGLE_TEST_TOKEN: token } }); t.after(() => kill(s.id));
+    const s = await sh('echo ready; read _', { env: { ...ENV, LYCAO_TEST_TOKEN: token } }); t.after(() => kill(s.id));
     assert.ok(await seen(s.id, /ready/));
     const list = await ok({ op: 'list' }), scr = await ok({ op: 'screen', id: s.id });
     for (const [name, v] of [['spawn', s], ['list', list], ['screen', scr]]) assert.ok(!JSON.stringify(v).includes(token), `${name} 응답에 값이 없다`);
@@ -308,7 +308,7 @@ describe('duggle 터미널 데몬에 소켓으로 묻는다', { concurrency: tru
   });
 
   test('통로(pty.sock)는 나만 읽고 쓴다', () => {
-    // [L3·Neg] README: 통로는 ~/.duggle/pty.sock(나만 읽고 쓰게), ARCHITECTURE: 0600
+    // [L3·Neg] README: 통로는 ~/.lycao/pty.sock(나만 읽고 쓰게), ARCHITECTURE: 0600
     assert.equal(statSync(D.sock).mode & 0o777, 0o600);
     // [Assumption] 데몬이 데이터 폴더를 새로 만들 때는 0700으로 만든다
     assert.equal(statSync(D.root).mode & 0o777, 0o700);
@@ -362,7 +362,7 @@ describe('duggle 터미널 데몬에 소켓으로 묻는다', { concurrency: tru
     assert.ok(await until(() => c.buf.includes('ready')));
     c.send('\r');
     assert.ok(await until(() => c.closed));
-    assert.ok(c.buf.includes('[duggle] 세션이 끝났습니다 (종료 코드 7).'), c.buf);
+    assert.ok(c.buf.includes('[lycao] 세션이 끝났습니다 (종료 코드 7).'), c.buf);
     assert.ok(await gone(s.id));
   });
 
@@ -375,7 +375,7 @@ describe('duggle 터미널 데몬에 소켓으로 묻는다', { concurrency: tru
   });
 });
 
-describe('duggle 터미널 데몬의 수명', { concurrency: true, skip: noPty && 'node-pty를 읽지 못했다' }, () => {
+describe('lycao 터미널 데몬의 수명', { concurrency: true, skip: noPty && 'node-pty를 읽지 못했다' }, () => {
   test('죽은 데몬이 남긴 소켓 파일이 있어도 새 데몬이 뜬다', async () => {
     // [L2·EP] [Seq] 데몬 강제 종료(소켓 파일이 남는다) → 다시 띄우기
     const root = join(tmp, 'stale');

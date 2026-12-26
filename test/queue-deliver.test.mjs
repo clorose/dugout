@@ -6,8 +6,8 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-qd-')), ROOT = join(tmp, 'root');
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = ROOT;
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-qd-')), ROOT = join(tmp, 'root');
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = ROOT;
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const { say, sayNow, take, queueOf, deliver, setWhen, whenOf, setGroup, passing } = await import('../lib/queue.mjs');
 

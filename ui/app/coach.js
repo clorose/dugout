@@ -68,8 +68,8 @@ $('#dashList').addEventListener('keydown', e => {
 
 // ---------- 코치 방 ----------
 const coachEmpty = p => `<div class="placeholder cempty"><b>${esc(tr('coach.emptyTitle', { project: p }))}</b><span>${esc(tr('coach.emptyDesc'))}</span><div>${['coach.try1', 'coach.try2'].map(k => `<button type="button" data-try="${esc(tr(k))}">${esc(tr(k))}</button>`).join('')}</div></div>`;
-// 맡긴 일이 끝났다고 duggle이 알린 말 (lib/relay.mjs). 사용자가 한 말이 아니라서 가운데 한 줄로 두고, 누르면 전문이 펼쳐진다
-const coachNote = e => { const [head, ...rest] = e.text.replace(/^\[duggle\]\s*/, '').split('\n'), k = `n${e.ts}`; return `<details class="cnote" data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary>${esc(head)}</summary><div>${md(rest.join('\n'))}</div></details>`; };
+// 맡긴 일이 끝났다고 lycao가 알린 말 (lib/relay.mjs). 사용자가 한 말이 아니라서 가운데 한 줄로 두고, 누르면 전문이 펼쳐진다
+const coachNote = e => { const [head, ...rest] = e.text.replace(/^\[(?:lycao|duggle)\]\s*/, '').split('\n'), k = `n${e.ts}`; return `<details class="cnote" data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary>${esc(head)}</summary><div>${md(rest.join('\n'))}</div></details>`; };
 // 코치가 말한 채팅을 누르면 그 채팅이 열린다 (글 속의 [제목](talk:ID), core.js의 md)
 function goTalk(id) {
   if (DASHDATA?.sessions?.some(x => x.id === id)) return openAgent(id);
@@ -100,7 +100,7 @@ $('#roomW').addEventListener('click', e => { if (e.target.closest('[data-leftall
 function drawPlan(box, list) {
   const last = `${current} ${lastView?.history?.at(-1)?.ts}`; if (box.last !== last) { box.last = last; loadLeft(current, 0); }
   const talkBtn = w => `<button type="button" class="tlk" data-talk="${esc(w.subject)}">${esc(itemOf(w.subject)?.title ?? w.title ?? w.subject)}</button>`;
-  // check = 커밋·머지를 시켜 두고 duggle이 확인하는 것 (lib/commit-ask.mjs)
+  // check = 커밋·머지를 시켜 두고 lycao가 확인하는 것 (lib/commit-ask.mjs)
   const html = leftHtml(LEFT.get(current)?.d) + (list.length ? `<h2>${esc(tr('coach.plan'))}</h2>${list.map(w => `<div class="step" data-w="${esc(w.id)}"><span>${w.check ? talkBtn(w) : esc(tr('coach.when', { title: '\u0001' })).replace('\u0001', () => talkBtn(w))} ${esc(w.task ?? '')}</span><em>${esc(tr(w.check ? 'coach.doing' : 'coach.waiting'))}</em><button type="button" class="x" data-wx aria-label="${esc(tr('watch.cancel'))}" title="${esc(tr('watch.cancel'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`).join('')}` : '');
   box.classList.add('cplan'); if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }

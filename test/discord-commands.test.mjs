@@ -9,9 +9,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // 엔진을 불러오면 데이터 폴더가 정해지므로 먼저 임시 폴더로 돌린다
-const TMP = mkdtempSync(join(tmpdir(), 'duggle-commands-'));
-for (const k of Object.keys(process.env)) if (/^(DUGGLE|DUGOUT|AI_DEBATE)_/.test(k)) delete process.env[k];
-Object.assign(process.env, { HOME: join(TMP, 'home'), DUGGLE_ROOT: join(TMP, 'root'), DUGOUT_ROOT: join(TMP, 'root') });
+const TMP = mkdtempSync(join(tmpdir(), 'lycao-commands-'));
+for (const k of Object.keys(process.env)) if (/^(LYCAO|DUGOUT|AI_DEBATE)_/.test(k)) delete process.env[k];
+Object.assign(process.env, { HOME: join(TMP, 'home'), LYCAO_ROOT: join(TMP, 'root'), DUGOUT_ROOT: join(TMP, 'root') });
 test.after(() => rmSync(TMP, { recursive: true, force: true }));
 
 const { SLASH, slashText } = await import('../discord/commands.mjs');

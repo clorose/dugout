@@ -1,4 +1,4 @@
-// duggle 데스크톱 앱. 창·메뉴바 아이콘·링크 열기·알림만 맡는다.
+// lycao 데스크톱 앱. 창·메뉴바 아이콘·링크 열기·알림만 맡는다.
 // 서버를 켜고 지키는 일은 내장 Node로 돌리는 desktop/host.mjs(lib/desktop.mjs)가 하고, 여기는 그 말(한 줄에 JSON 하나)을 듣는다.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -24,7 +24,7 @@ use tauri_plugin_opener::OpenerExt;
 #[derive(Default)]
 struct App {
     host: Mutex<Option<Child>>,  // 표준 입력을 쥐고 있다. 앱이 죽으면 닫혀서 host도 끝난다
-    server: Mutex<Option<Url>>,  // 지금 보여 주는 duggle 주소
+    server: Mutex<Option<Url>>,  // 지금 보여 주는 lycao 주소
 }
 
 fn show(app: &AppHandle) {
@@ -35,7 +35,7 @@ fn show(app: &AppHandle) {
     }
 }
 
-// 창 안에서 열 주소인지: 앱에 든 기다림 화면과 duggle 서버만. 나머지는 기본 브라우저로 보낸다
+// 창 안에서 열 주소인지: 앱에 든 기다림 화면과 lycao 서버만. 나머지는 기본 브라우저로 보낸다
 fn inside(app: &AppHandle, url: &Url) -> bool {
     if url.scheme() == "tauri" || url.scheme() == "about" || url.scheme() == "blob" || url.host_str() == Some("tauri.localhost") {
         return true;
@@ -50,7 +50,7 @@ fn outside(app: &AppHandle, url: &Url) {
     }
 }
 
-// 기다림 화면에 이유를 보여 준다. 이미 duggle 화면이 떠 있으면 그대로 둔다 (다시 켜는 중)
+// 기다림 화면에 이유를 보여 준다. 이미 lycao 화면이 떠 있으면 그대로 둔다 (다시 켜는 중)
 fn fail(app: &AppHandle, text: &str) {
     if app.state::<App>().server.lock().unwrap().is_some() { return; }
     if let Some(w) = app.get_webview_window("main") { let _ = w.eval(format!("window.fail?.({})", Value::from(text))); }
@@ -75,7 +75,7 @@ fn hear(app: &AppHandle, line: &str, show_item: &MenuItem<tauri::Wry>, quit_item
 
 fn run_host(app: AppHandle, show_item: MenuItem<tauri::Wry>, quit_item: MenuItem<tauri::Wry>) {
     std::thread::spawn(move || loop {
-        let node = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("duggle-node"))).unwrap_or_else(|| PathBuf::from("duggle-node"));
+        let node = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("lycao-node"))).unwrap_or_else(|| PathBuf::from("lycao-node"));
         let script = app.path().resource_dir().unwrap_or_default().join("app/desktop/host.mjs");
         match Command::new(node).arg(script).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
             Ok(mut child) => {
@@ -125,17 +125,17 @@ fn main() {
             let (nav, new) = (app.handle().clone(), app.handle().clone());
             // 화면이 앱 안에 있는 것을 알고, 알림을 부탁할 때 보여 주는 표. 켤 때마다 새로 만든다
             let key = format!("{:016x}", RandomState::new().build_hasher().finish());
-            let mark = format!("window.DUGGLE_APP = '{key}'");
+            let mark = format!("window.LYCAO_APP = '{key}'");
             #[cfg(target_os = "macos")]
             notify::init(app.handle());
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("duggle")
+                .title("lycao")
                 .inner_size(1360.0, 880.0)
                 .min_inner_size(390.0, 480.0)
                 .initialization_script(mark)
                 .background_throttling(BackgroundThrottlingPolicy::Disabled) // 창을 닫아 둔 동안에도 새 답을 확인해야 알릴 수 있다
                 .on_navigation(move |url| {
-                    if url.scheme() == "duggle" {
+                    if url.scheme() == "lycao" {
                         #[cfg(target_os = "macos")]
                         notify::hear(url, &key);
                         return false;
@@ -144,15 +144,15 @@ fn main() {
                     ok
                 })
                 .on_new_window(move |url, _| { outside(&new, &url); NewWindowResponse::Deny })
-                .on_page_load(|_, p| if std::env::var_os("DUGGLE_DEBUG").is_some() { eprintln!("page {:?} {}", p.event(), p.url()) })
+                .on_page_load(|_, p| if std::env::var_os("LYCAO_DEBUG").is_some() { eprintln!("page {:?} {}", p.event(), p.url()) })
                 .disable_drag_drop_handler() // 켜 두면 화면의 파일 끌어 놓기와 채팅 순서 바꾸기가 막힌다
                 .build()?;
 
-            let show_item = MenuItem::with_id(app, "show", "duggle", true, None::<&str>)?;
+            let show_item = MenuItem::with_id(app, "show", "lycao", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            TrayIconBuilder::with_id("duggle")
+            TrayIconBuilder::with_id("lycao")
                 .icon_templated(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
-                .tooltip("duggle")
+                .tooltip("lycao")
                 .menu(&Menu::with_items(app, &[&show_item, &quit_item])?)
                 .on_menu_event(|app, e| match e.id.as_ref() { "show" => show(app), "quit" => app.exit(0), _ => {} })
                 .build(app)?;
@@ -162,7 +162,7 @@ fn main() {
         // 창을 닫아도 메뉴바에 남는다. 끄는 것은 메뉴의 끝내기나 ⌘Q
         .on_window_event(|w, e| if let WindowEvent::CloseRequested { api, .. } = e { api.prevent_close(); let _ = w.hide(); })
         .build(tauri::generate_context!())
-        .expect("duggle failed to start")
+        .expect("lycao failed to start")
         .run(|app, e| match e {
             RunEvent::Exit => quit(app),
             #[cfg(target_os = "macos")]

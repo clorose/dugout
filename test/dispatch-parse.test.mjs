@@ -1,13 +1,13 @@
 // 한 번에 지시의 글 읽기: 번호로 나누기, "머지해"라고만 한 말 가리기, 항목을 받을 곳에 잇기.   node --test
-// 근거: README.md "지시" (번호는 줄 맨 앞, 번호 뒤의 말은 다음 번호까지, 번호 없는 지시는 맨 위, "머지해"는 duggle이 직접)
+// 근거: README.md "지시" (번호는 줄 맨 앞, 번호 뒤의 말은 다음 번호까지, 번호 없는 지시는 맨 위, "머지해"는 lycao가 직접)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-dparse-'));
-Object.assign(process.env, { DUGGLE_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_PROJECTS: join(tmp, 'dev'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-dparse-'));
+Object.assign(process.env, { LYCAO_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_PROJECTS: join(tmp, 'dev'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
 mkdirSync(join(tmp, 'root', '.index'), { recursive: true });
 const { parseNumbers, splitNumbers, MERGE, resolveItem } = await import('../lib/dispatch.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -83,13 +83,13 @@ test('번호 줄 안의 "50 / 100"은 번호가 아니다', () => {
 });
 
 // ---------- "머지해"라고만 한 말 ----------
-test('"머지해"라고만 한 말은 duggle이 직접 머지할 말이다', async t => {
-  // [L1·EP] README `"머지해"는 머지할 작업이 있으면 duggle이 직접 한다`
+test('"머지해"라고만 한 말은 lycao가 직접 머지할 말이다', async t => {
+  // [L1·EP] README `"머지해"는 머지할 작업이 있으면 lycao가 직접 한다`
   for (const text of ['머지해', '머지', '머지해줘', '머지 해 줘', '머지해 주세요', '머지해!', '머지해.']) await t.test(JSON.stringify(text), () => assert.equal(MERGE.test(text), true));
 });
 
 test('커밋·합치기·가져오기라고만 한 말도 직접 머지할 말이다', async t => {
-  // [Assumption] README에는 "머지해"만 있다. 구현 머리말 "커밋·머지 요청: … duggle이 직접 합친다"
+  // [Assumption] README에는 "머지해"만 있다. 구현 머리말 "커밋·머지 요청: … lycao가 직접 합친다"
   for (const text of ['커밋', '커밋해', '합쳐줘', '합치기', '가져와', '가져오기']) await t.test(JSON.stringify(text), () => assert.equal(MERGE.test(text), true));
 });
 
@@ -109,7 +109,7 @@ const dest = (target, mergeTarget) => ({ path: '~/dev/shop', name: 'shop', optio
 const item = (text, merge) => ({ said: null, text, merge, n: 1, candidates: [] });
 
 test('받을 곳 표: 머지하라는 말인지 × 머지할 작업이 있는지 × 먼저 고른 대화', async t => {
-  // [DT] README `"머지해"는 머지할 작업이 있으면 duggle이 직접 한다`, 구현 주석 `머지할 작업이 없는데 열린 세션이 있으면 … 그 세션에 시키는 말이다`
+  // [DT] README `"머지해"는 머지할 작업이 있으면 lycao가 직접 한다`, 구현 주석 `머지할 작업이 없는데 열린 세션이 있으면 … 그 세션에 시키는 말이다`
   const cases = [
     ['머지 아님 × 머지할 작업 있음 × 세션 → 그 세션에 글로', item('테스트 돌려', false), dest(session, mergeRoom), { merge: false, target: session, error: null }],
     ['머지 아님 × 없음 × 대화 없음 → 받을 대화 없이(새 작업 방)', item('테스트 돌려', false), dest(null, null), { merge: false, target: null, error: null }],

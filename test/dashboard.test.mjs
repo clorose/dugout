@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-dash-')));
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열린 세션을 읽지 않게
 mkdirSync(join(process.env.DUGOUT_ROOT, '.index'), { recursive: true }); // 처음 실행이 아닌 상태로 시작
 const { ROOT, INDEX, createRoom, loadState, saveState, appendHistory, markSeen, seenAt, postToInbox, postTask } = await import('../lib/room.mjs');
@@ -414,7 +414,7 @@ test('작업 방은 워크트리 폴더 이름이 아니라 원래 레포 이름
   assert.deepEqual(ids(searchRooms('ledger').rooms), ['wt-room']);
 });
 test('휴지통의 방과 방이 아닌 폴더는 검색에 나오지 않는다', () => {
-  // [L3·Neg] README: 삭제한 방은 ~/.duggle/.trash/로 옮겨진다
+  // [L3·Neg] README: 삭제한 방은 ~/.lycao/.trash/로 옮겨진다
   room('alive', { title: '찾을 방' }, [ask]);
   const trashed = join(ROOT, '.trash', 'gone');
   mkdirSync(trashed, { recursive: true });

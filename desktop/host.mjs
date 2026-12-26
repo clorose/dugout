@@ -9,4 +9,4 @@ process.stdout.on('error', bye);
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, bye);
 
 const env = await loginEnv();
-if (!off) h = host({ port: Number(process.env.DUGGLE_PORT) || 4747, env, say: s => process.stdout.write(s + '\n') });
+if (!off) h = host({ port: Number(process.env.LYCAO_PORT) || 4747, env, say: s => process.stdout.write(s + '\n') });

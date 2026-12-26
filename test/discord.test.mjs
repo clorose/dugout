@@ -349,7 +349,7 @@ test('"!"와 "/"로 토론 종류 보기, 역할 미리 보고 고치기, 버튼
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const today = () => { const n = new Date(), p = x => String(x).padStart(2, '0'); return `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`; };
 async function world(t, { config = { token: TOKEN }, files = {}, env = {}, orca = false, boot = true } = {}) {
-  const tmp = mkdtempSync(join(tmpdir(), 'duggle-bot-')), root = join(tmp, 'rooms'), home = join(tmp, 'home'), bin = join(tmp, 'bin'), dot = join(root, '.discord');
+  const tmp = mkdtempSync(join(tmpdir(), 'lycao-bot-')), root = join(tmp, 'rooms'), home = join(tmp, 'home'), bin = join(tmp, 'bin'), dot = join(root, '.discord');
   for (const p of [dot, home]) mkdirSync(p, { recursive: true });
   fakeClis(bin);
   const put = (name, v) => writeFileSync(join(dot, name), typeof v === 'string' ? v : JSON.stringify(v));
@@ -580,7 +580,7 @@ add('켜기: 봇이 이미 켜져 있으면 두 번째는 켜지지 않고, 먼�
 
 const setup = async (w, token) => { const b = await w.start({ wait: false, args: ['--setup'] }); b.proc.stdin.end(token + '\n'); return [await b.exited, b]; };
 add('--setup: 토큰을 확인한 뒤 나만 읽게(0600) 저장하고 초대 주소를 알려 준다. 토큰은 화면에 찍지 않는다', async t => {
-  // [L1·EP] [L3·Neg] 근거: README "토큰은 ~/.duggle/.discord/config.json에 나만 읽을 수 있게 저장된다", "출력된 주소로 봇을 … 초대한다"
+  // [L1·EP] [L3·Neg] 근거: README "토큰은 ~/.lycao/.discord/config.json에 나만 읽을 수 있게 저장된다", "출력된 주소로 봇을 … 초대한다"
   const w = await world(t, { config: null, boot: false });
   const [code, b] = await setup(w, NEW_TOKEN);
   assert.equal(code, 0, b.out);
@@ -613,7 +613,7 @@ add('--setup: 남도 읽을 수 있던 설정 파일을 나만 읽게 바꾸고,
 
 // ----- 아이콘 · 안내 · 폴더 · 첨부 -----
 add('내 아이콘 그림을 넣어 두면 그 참가자 아이콘으로 쓰고, 그림을 바꾸면 다음에 말할 때 아이콘을 바꾼다', async t => {
-  // [L1·EP] [Seq] 근거: README "~/.duggle/.discord/avatars/<CLI 이름>.png에 넣는다 … 봇이 다음에 그 참가자가 말할 때 아이콘을 바꾼다"
+  // [L1·EP] [Seq] 근거: README "~/.lycao/.discord/avatars/<CLI 이름>.png에 넣는다 … 봇이 다음에 그 참가자가 말할 때 아이콘을 바꾼다"
   const w = await world(t, { boot: false });
   const data = b => `data:image/png;base64,${b.toString('base64')}`, A = Buffer.from('첫 그림'), B = Buffer.from('바꾼 그림');
   mkdirSync(join(w.dot, 'avatars')); writeFileSync(join(w.dot, 'avatars', 'claude.png'), A);
@@ -650,7 +650,7 @@ add('작업 폴더: 이름이 같은 폴더가 여럿이면 시작하지 않고 
   // [L2·EP·invalid] [Prio] 근거: README "#토론(또는 #debate)은 작업 폴더 없이 토론한다", "!폴더로 정한 폴더는 채널 이름보다 먼저 쓴다"
   const w = await world(t, { boot: false });
   for (const p of ['10_Work/dup', '20_Dev/dup', '20_Dev/Wizord', '20_Dev/Other']) mkdirSync(join(w.home, p), { recursive: true });
-  writeFileSync(join(w.root, '.env'), 'DUGGLE_PROJECTS=~/10_Work,~/20_Dev\n');
+  writeFileSync(join(w.root, '.env'), 'LYCAO_PROJECTS=~/10_Work,~/20_Dev\n');
   Object.assign(w.d.channels, { 14: 'dup', 15: 'debate' });
   await w.start();
   w.d.user('14', '이 주제로 토론'); const many = await w.said('14', '이름이 같은 폴더가 여럿입니다');

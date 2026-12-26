@@ -7,9 +7,9 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-prompts-'));
-Object.assign(process.env, { DUGGLE_ROOT: tmp, DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
-delete process.env.DUGGLE_LANG;
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-prompts-'));
+Object.assign(process.env, { LYCAO_ROOT: tmp, DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
+delete process.env.LYCAO_LANG;
 const { SUPPORTED_LOCALES, withLocale } = await import('../lib/i18n.mjs');
 const { prompt, promptText } = await import('../lib/prompts.mjs');
 const { saveManager, loadManager, managerState, managerSettings, runAutoJob, GUIDE_MAX } = await import('../lib/manager.mjs');

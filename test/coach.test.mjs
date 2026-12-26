@@ -6,8 +6,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-coach-'))), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
-Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGGLE_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent' });
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-coach-'))), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
+Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, LYCAO_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent' });
 const C = await import('../lib/coach.mjs'), R = await import('../lib/room.mjs'), D = await import('../lib/dashboard.mjs'), { postRelay, runRelays } = await import('../lib/relay.mjs'), { numberTalks } = await import('../lib/numbers.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const farm = join(tmp, 'farm'); mkdirSync(farm);

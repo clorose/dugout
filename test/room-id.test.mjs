@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const root = mkdtempSync(join(tmpdir(), 'duggle-id-')); Object.assign(process.env, { TZ: 'Asia/Seoul', DUGGLE_ROOT: root, DUGOUT_ROOT: root });
+const root = mkdtempSync(join(tmpdir(), 'lycao-id-')); Object.assign(process.env, { TZ: 'Asia/Seoul', LYCAO_ROOT: root, DUGOUT_ROOT: root });
 const { newRoomId } = await import('../lib/room.mjs');
 test.after(() => rmSync(root, { recursive: true, force: true }));
 

@@ -1,6 +1,6 @@
-<img src="ui/logo.svg" alt="duggle" height="64">
+<img src="ui/logo.svg" alt="lycao" height="64">
 
-# duggle
+# lycao
 
 **English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
@@ -22,10 +22,10 @@ Choose either the **macOS Desktop App** or the **Web UI (CLI)** — both provide
 
 No Node.js installation is needed (Node is bundled inside the app).
 
-1. Download the `.dmg` from [GitHub Releases](https://github.com/clorose/dugout/releases/latest), drag `duggle` into **Applications**, and open it.
+1. Download the `.dmg` from [GitHub Releases](https://github.com/clorose/dugout/releases/latest), drag `lycao` into **Applications**, and open it.
 2. **First launch (unsigned app)**: Because the app is not Apple-notarized, macOS blocks it the first time. Open it once (it gets blocked) → go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** → click **Open** in the dialog ([Apple guide](https://support.apple.com/en-us/102445)). After allowing it once, it opens normally.
-   - *Why it is unsigned*: Apple Developer signing costs $99/year, and duggle is a free open-source tool. The full source code is on GitHub; if you prefer not to bypass Gatekeeper, use the Web UI via npm below.
-3. Closing the window keeps duggle running in the menu bar, and quitting the app lets running AI tasks finish. If duggle is already running, opening the app attaches to that screen.
+   - *Why it is unsigned*: Apple Developer signing costs $99/year, and lycao is a free open-source tool. The full source code is on GitHub; if you prefer not to bypass Gatekeeper, use the Web UI via npm below.
+3. Closing the window keeps lycao running in the menu bar, and quitting the app lets running AI tasks finish. If lycao is already running, opening the app attaches to that screen.
 
 - **Limitations**: Apple Silicon (macOS 13.5+) only. Intel Macs, Linux, and Windows (WSL) should use the Web UI below (Linux and Windows desktop apps are planned for 1.0). Auto-update is not available yet.
 
@@ -34,17 +34,17 @@ No Node.js installation is needed (Node is bundled inside the app).
 Requires **Node 20+** on macOS or Linux (including WSL) — **Node 22+** for the Discord bot, **Node 24+** for built-in SQLite History DB.
 
 ```bash
-npm i -g duggle      # installs duggle, duggle-ui, duggle-discord
-duggle               # starts the background server and opens http://localhost:4747
-duggle doctor        # checks which AI CLIs are installed and signed in
+npm i -g lycao      # installs lycao, lycao-ui, lycao-discord
+lycao               # starts the background server and opens http://localhost:4747
+lycao doctor        # checks which AI CLIs are installed and signed in
 ```
 
 - **First run**: The first screen shows which AI CLIs are installed and logged in, with the commands to run if any are missing. Pick at least one model to use for briefings, splitting instructions, debate roles, and the Manager. Change it anytime from **Settings** at the bottom of the sidebar.
-- **Update**: `npm update -g duggle`
-- **Foreground logs**: `duggle-ui` (background logs are written to `~/.duggle/ui.log`)
-- **Data directory**: `~/.duggle/` (automatically reuses legacy `~/.dugout/` if present; override with `DUGGLE_ROOT=<path>`)
-- **CLI language**: Follows the language saved in the web UI, or set `DUGGLE_LANG=en` (`ko`, `en`, `ja`, `zh-CN`) directly in your shell (without a saved setting or `DUGGLE_LANG`, CLI help defaults to Korean).
-- **Project folders**: Add the folders that hold your projects once, from the Working Folder window in the web app or in `~/.duggle/.env` (`DUGGLE_PROJECTS=~/code,~/work`). duggle finds the projects inside them and looks nowhere else.
+- **Update**: `npm update -g lycao`
+- **Foreground logs**: `lycao-ui` (background logs are written to `~/.lycao/ui.log`)
+- **Data directory**: `~/.lycao/` (automatically reuses an existing `~/.duggle/` or `~/.dugout/` from earlier versions; override with `LYCAO_ROOT=<path>`)
+- **CLI language**: Follows the language saved in the web UI, or set `LYCAO_LANG=en` (`ko`, `en`, `ja`, `zh-CN`) directly in your shell (without a saved setting or `LYCAO_LANG`, CLI help defaults to Korean).
+- **Project folders**: Add the folders that hold your projects once, from the Working Folder window in the web app or in `~/.lycao/.env` (`LYCAO_PROJECTS=~/code,~/work`). lycao finds the projects inside them and looks nowhere else.
 - **Security default**: Because there is no login, the server binds only to `localhost`. For remote access, see [Use from Other Devices](#use-from-other-devices).
 
 <details>
@@ -90,7 +90,7 @@ B/ start a login page
 - **Number routing**: A number goes to that chat, and a letter starts a new chat in that project (a git worktree if the folder is a git repository). It works at the start of a line or after whitespace (including inline `1/ commit 3/ run tests`). When placing an unnumbered instruction at the top, the first `number/` must start at the beginning of a line. Fractions like `2/3` are never mistaken for chat numbers, and an unknown number is reported instead of being sent somewhere else.
 - **Follow-ups**: `7/ when done 8/ continue from there` hands work over once chat 7 finishes. Handed-over work is listed above the input box, where you can cancel it.
 - **Safe confirmation**: Review who receives what before clicking **Send**. Messages to a busy AI are queued.
-- **Auto-routing**: Unnumbered instructions placed at the top are routed by the model you set for splitting instructions, using conversation context, with reasons shown before sending. Ambiguous project names can be saved as aliases (`~/.duggle/aliases.json`).
+- **Auto-routing**: Unnumbered instructions placed at the top are routed by the model you set for splitting instructions, using conversation context, with reasons shown before sending. Ambiguous project names can be saved as aliases (`~/.lycao/aliases.json`).
 - **Quick merge**: Typing `"merge"` or `"merge it"` (with or without a project number, e.g. `1/ merge`) merges a merge-ready worktree directly.
 - **Drafting models**: Choose **Send as written** or pick one of the models you added in **Settings → My Models** to draft/polish replies using repo context. The hint line shows which company receives the chat. Risky generated replies (commit, merge, push, delete, deploy, billing, permissions) are always held for confirmation.
 
@@ -105,14 +105,14 @@ Enable automated follow-up from the **Autopilot** button at the top of the Manag
 | **Semi-Auto** | Sends routine follow-ups automatically; asks approval for decisions & risky actions |
 | **Auto** | Runs autonomously until done, including commits & local merges; always blocks push, delete, deploy, billing, and secrets |
 
-The consecutive auto-turn limit defaults to **3** (configurable **1–20**). Settings are stored in `~/.duggle/manager.json` (`0600`). You can edit how the manager decides under **Manager prompt** in its settings, and reset it to the default.
+The consecutive auto-turn limit defaults to **3** (configurable **1–20**). Settings are stored in `~/.lycao/manager.json` (`0600`). You can edit how the manager decides under **Manager prompt** in its settings, and reset it to the default.
 
 ### Project Coach
 
 Selecting a project opens its **Coach** first — an AI that sees every chat in that project so you don't have to open them one by one.
 
 - **Status & handoffs**: Ask *"Where are we at?"* or chain work like *"When #1 finishes, have #2 continue from it."* Queued handoffs appear above the input box and can be canceled anytime.
-- **Commit, merge & push**: Tell the Coach *"Commit, merge, and push anything uncommitted."* It delegates only to chats with remaining work, and duggle verifies the outcome directly via git rather than taking the AI's word for it. Unmerged chats are also listed above the input box without calling any AI.
+- **Commit, merge & push**: Tell the Coach *"Commit, merge, and push anything uncommitted."* It delegates only to chats with remaining work, and lycao verifies the outcome directly via git rather than taking the AI's word for it. Unmerged chats are also listed above the input box without calling any AI.
 - **Limitations**: The Coach is read-only (individual chats edit files), can only direct chats in its own project, and calls the AI only when you message it or a queued handoff finishes. Pick its model under **Settings → Project coach**.
 
 ### Summary
@@ -125,53 +125,53 @@ Click **Summary** in Briefing to preview which chats will be included and how mu
 
 - **Sidebar**: Briefing, **Active** (**Current** · **Waiting** · folds into **Gone quiet** after 24h; read replies stay in **Current** for 30 min), Open Sessions, Debates, Archived, History DB, Trash, Running Servers, Tags, Projects, and **Settings** (**My Models**, **Model per Feature**, **Display** [Language · Theme · Notifications · Scroll · Timers], **Orca**, **Chat History**). Finished debates appear in **Debates**, and finished chats appear in each project screen.
 - **Status cues**: A red dot and bold title mark unread replies, **Needs Permission**, and **Needs answer** (read chats turn gray); orange marks working; navy marks merge-ready; **Background** marks chats where background commands or subagents are still running after a reply. Right-click **Mark as unread** to restore the red dot. Lists also show each chat's git branch (`M` when editing the original folder directly) and full folder path on hover.
-- **Projects**: Project views are split into **Chats · Servers · Worktrees** tabs. Add folders with `+`, start chats via `+ New Chat`, or open a chat directly inside an idle worktree from the **Worktrees** tab. Reorder projects and chats with drag-and-drop (long-press on mobile) or `Alt+↑/↓`. Removing a project only hides it from duggle without deleting files.
+- **Projects**: Project views are split into **Chats · Servers · Worktrees** tabs. Add folders with `+`, start chats via `+ New Chat`, or open a chat directly inside an idle worktree from the **Worktrees** tab. Reorder projects and chats with drag-and-drop (long-press on mobile) or `Alt+↑/↓`. Removing a project only hides it from lycao without deleting files.
 - **Chat UX**:
   - Pinned chats stay on top; rename any chat from `folder / title ✎` in the header (1:1, debates, Orca, and terminal chats; unnamed chats start with a temporary name and get named once by the AI); use the header `⋯` menu for color tags, pin, mark unread, delete, and more.
   - Drag-select text to quote (`Add to chat`) and write replies between multiple quotes before sending at once; reply, copy (with **Copied** feedback), duration, and **Current** / **Cumulative** token counts (toggle cumulative with the eye button) appear with each message; markdown tables, links, blockquotes, horizontal rules, and nested lists render cleanly.
-  - **Inline charts, diagrams & mockups**: HTML visuals and images created by a 1:1 channel AI (or an Orca chat AI) render right inside the reply. Click images to zoom in place; inline HTML is sandboxed so it cannot access the internet or control duggle.
+  - **Inline charts, diagrams & mockups**: HTML visuals and images created by a 1:1 channel AI (or an Orca chat AI) render right inside the reply. Click images to zoom in place; inline HTML is sandboxed so it cannot access the internet or control lycao.
   - Change the model and effort level (Claude, Codex) mid-conversation from the button under the input, or hand a 1:1 channel to another AI, which rereads the conversation first (every AI in Orca chats can be changed; in terminal sessions, only Claude).
   - Click the context ring to inspect per-category usage (Claude; used/remaining for other AIs), the **Rot index** (0–95 heuristic score & reasons for Claude and Codex), and **Continue in a new chat** to hand recent messages (up to 60k chars) to a fresh AI while archiving the old chat. Claude 1:1 channels over 200k tokens auto-compact after 54 minutes idle (can be turned off in Settings).
   - Multiple instances of the same AI in one project get distinct **Icon border colors** (4 colors; customizable via right-click); switch between `Review in Debate` and `Switch to Task`.
-  - **Notifications & scroll**: Turn on **Settings → Display → Notify me of new replies** (off by default, per device) to get OS/browser alerts when duggle isn't focused — clicking opens that chat in Briefing (works even when the Mac app window is closed; browsers require `localhost` or HTTPS with an open tab). Choose **After sending** (`Jump to latest` or `Stay in place`) per browser.
-- **Dev Servers**: Auto-detects running servers per repo (showing URLs first), supports start/stop, log inspection, **Ask AI with this log**, and custom server labels (`package.json` `"duggle": { "servers": { "dev": "Admin" } }`).
+  - **Notifications & scroll**: Turn on **Settings → Display → Notify me of new replies** (off by default, per device) to get OS/browser alerts when lycao isn't focused — clicking opens that chat in Briefing (works even when the Mac app window is closed; browsers require `localhost` or HTTPS with an open tab). Choose **After sending** (`Jump to latest` or `Stay in place`) per browser.
+- **Dev Servers**: Auto-detects running servers per repo (showing URLs first), supports start/stop, log inspection, **Ask AI with this log**, and custom server labels (`package.json` `"lycao": { "servers": { "dev": "Admin" } }`).
 - **Tags & Archive**: Right-click (long-press on mobile) for 6 color tags or gray Archive. Read chats with no reply for over 2 days auto-archive (configurable in **Settings → Display**; unread replies never auto-archive).
 
 <details>
 <summary>Shortcuts, image attachments, trash & release notes</summary>
 
 - **Shortcuts**: `⌘K` Briefing, `⌘,` (`Ctrl+,` on Windows/Linux) Settings, `/` Search, `J` / `K` Navigate, `Esc` Close or stop an active AI reply.
-- **Image attachments**: Attach images (`png`, `jpg`, `gif`, `webp`, `heic`) via the `+` button (including mobile), paste, or drag-and-drop to preview thumbnails and save under `~/.duggle/uploads/`. Photos over 10 MB and HEIC files are automatically resized and converted.
-- **Trash**: Right-click **Delete** moves channels to Trash (`~/.duggle/.trash/`, auto-purged after 30 days) with restore and permanent delete.
-- **Release notes**: Click the version badge next to `duggle` to open in-app Release Notes (`CHANGELOG.md`).
+- **Image attachments**: Attach images (`png`, `jpg`, `gif`, `webp`, `heic`) via the `+` button (including mobile), paste, or drag-and-drop to preview thumbnails and save under `~/.lycao/uploads/`. Photos over 10 MB and HEIC files are automatically resized and converted.
+- **Trash**: Right-click **Delete** moves channels to Trash (`~/.lycao/.trash/`, auto-purged after 30 days) with restore and permanent delete.
+- **Release notes**: Click the version badge next to `lycao` to open in-app Release Notes (`CHANGELOG.md`).
 
 </details>
 
 ## Terminal Sessions & Queue
 
-Run `duggle claude` instead of `claude` (same for `codex`, `agy`, `opencode`) to use your terminal normally while viewing and replying from the web UI.
+Run `lycao claude` instead of `claude` (same for `codex`, `agy`, `opencode`) to use your terminal normally while viewing and replying from the web UI.
 
 ```bash
-duggle claude --resume
-duggle run <command>   # wrap any CLI command
-duggle ls              # list running sessions
-duggle attach [ID]     # reattach to a detached session
+lycao claude --resume
+lycao run <command>   # wrap any CLI command
+lycao ls              # list running sessions
+lycao attach [ID]     # reattach to a detached session
 ```
 
 Detach with `Ctrl+]` while the background daemon keeps sessions alive (auto-exits after 10 minutes with no open sessions).
 
 | Source | Web Reply | Requirement |
 | --- | --- | --- |
-| `duggle claude` / Web Terminal Session | Yes | None |
+| `lycao claude` / Web Terminal Session | Yes | None |
 | tmux pane | Yes | `tmux` |
 | Orca chat & terminal | Yes | Orca |
 | macOS iTerm2 / Terminal.app Claude Code | Yes (one-time Automation prompt) | None |
 | Other terminal Claude Code | Read-only | None |
-| SSH remote Claude Code | Read-only | `~/.duggle/hosts.json` |
-| Paired device duggle session | Yes (if replyable on remote) | Tailscale, duggle on both |
+| SSH remote Claude Code | Read-only | `~/.lycao/hosts.json` |
+| Paired device lycao session | Yes (if replyable on remote) | Tailscale, lycao on both |
 
 - **Get the answer when another chat finishes**: Available from the header `⋯` menu in both open sessions and 1:1 channels so one chat automatically receives another chat's final reply when it finishes.
-- **Continue in duggle**: Move an open Orca or terminal chat into a 1:1 channel via **`⋯ → Continue in duggle`** (or **Bring over a chat from Orca or a terminal** at the bottom of the new channel screen for closed Claude/Codex chats). Claude and Codex keep their memory; other AIs read the prior messages first. On git repos, uncommitted changes are copied into a duggle worktree without touching the original folder; non-git folders stay in place. The original chat stays untouched (archived in duggle), and busy or remote-device chats cannot be brought over.
+- **Continue in lycao**: Move an open Orca or terminal chat into a 1:1 channel via **`⋯ → Continue in lycao`** (or **Bring over a chat from Orca or a terminal** at the bottom of the new channel screen for closed Claude/Codex chats). Claude and Codex keep their memory; other AIs read the prior messages first. On git repos, uncommitted changes are copied into a lycao worktree without touching the original folder; non-git folders stay in place. The original chat stays untouched (archived in lycao), and busy or remote-device chats cannot be brought over.
 - **Stop a reply**: While an AI is replying, click the **Stop** button next to Send to interrupt just the current reply while keeping the conversation open (not supported for Claude launched in Terminal.app or SSH sessions; Orca chats require enabling **Settings → Orca**).
 - **Queue**: Messages sent while an AI is busy stack with group numbers (`1, 1, 2`) and configurable delivery timing (`Between steps`, `When done`, `Send now`). Stopping a reply also pauses queued items until you click **Send now** or send a new message. 1:1 channels share the same queue (`Between steps` is supported on Claude and Codex).
 
@@ -182,13 +182,13 @@ Detach with `Ctrl+]` while the background daemon keeps sessions alive (auto-exit
 Multiple AI participants take turns discussing a topic until consensus. Debate participants have read-only access to the workspace.
 
 ```bash
-duggle "Redis vs Memcached for session storage"
-duggle "Socket auth design review" --cwd ~/code/my-app --first codex
-duggle "Topic" --with claude:opus,claude:sonnet,codex --max-rounds 4
-duggle "Topic" --with claude:opus@high,codex:@low   # effort level after @
-duggle "Topic" --chair claude:opus --lang en
-duggle "Topic" --style redteam --files src/pay.ts,src/refund.ts
-duggle --room <ID> "What about cache invalidation?"
+lycao "Redis vs Memcached for session storage"
+lycao "Socket auth design review" --cwd ~/code/my-app --first codex
+lycao "Topic" --with claude:opus,claude:sonnet,codex --max-rounds 4
+lycao "Topic" --with claude:opus@high,codex:@low   # effort level after @
+lycao "Topic" --chair claude:opus --lang en
+lycao "Topic" --style redteam --files src/pay.ts,src/refund.ts
+lycao --room <ID> "What about cache invalidation?"
 ```
 
 - **Chair Mode (web default)**: A dedicated Chair picks the next speaker, warns on off-topic loops, decides when to conclude, and summarizes agreements, rationale, disagreements, and next owner.
@@ -198,9 +198,9 @@ duggle --room <ID> "What about cache invalidation?"
 
 ## Chats (1:1 Channels)
 
-Work with a single AI directly on your repository (`New Channel → Chat` or `duggle "..." --solo`).
+Work with a single AI directly on your repository (`New Channel → Chat` or `lycao "..." --solo`).
 
-- On git repos, each chat runs in an isolated two-word branch worktree such as `amber-otter` (including uncommitted changes) so your main working tree stays untouched until **Merge**. When a unit of work finishes, the AI asks to merge below its reply; review or edit the commit message and included files in the merge screen, or use **Undo file changes** to revert. Asking a chat or Coach to push lets duggle push directly and log the result. New chats clean up the worktree on merge; chats from **Continue in duggle** stay open after merging or undoing.
+- On git repos, each chat runs in an isolated two-word branch worktree such as `amber-otter` (including uncommitted changes) so your main working tree stays untouched until **Merge**. When a unit of work finishes, the AI asks to merge below its reply; review or edit the commit message and included files in the merge screen, or use **Undo file changes** to revert. Asking a chat or Coach to push lets lycao push directly and log the result. New chats clean up the worktree on merge; chats from **Continue in lycao** stay open after merging or undoing.
 - Claude, Codex, and Antigravity stay running for 30 minutes after a reply (with no time cap on running tasks). Changing the model, effort, or permissions is sent to the running AI as a signal, so nothing is added to the conversation (Claude and Antigravity apply changes mid-reply, Codex normally applies from the next turn, and switching to **Auto-approve** takes effect immediately mid-turn on all three).
 - While they work, the channel shows progress in a single compact line and folds it into **Steps: N** above the finished reply (web only, never posted to Discord). Thinking summaries are supported on Claude, some Codex models, GLM, OpenCode, and Antigravity.
 - **Slash commands, questions & background tasks**: Type `/` in the input box for AI-specific commands (`/clear` works on every AI; Codex also supports `/compact`, `/review`, and skills). Interactive multiple-choice questions work on Claude, Codex, and Antigravity. On Claude, **Plan first** proposes a plan before editing, and running subagents and background commands appear above the composer with individual **Stop** buttons.
@@ -209,7 +209,7 @@ Work with a single AI directly on your repository (`New Channel → Chat` or `du
 
 ## History DB (Optional)
 
-Off by default. Turn on **Enable Archive** in the sidebar (`History DB`) to archive Claude Code user prompts and AI replies into `~/.duggle/archive.db` (SQLite, **Node 24+**) or PostgreSQL (`pnpm add pg`) every minute so old conversations survive Claude's retention cleanup.
+Off by default. Turn on **Enable Archive** in the sidebar (`History DB`) to archive Claude Code user prompts and AI replies into `~/.lycao/archive.db` (SQLite, **Node 24+**) or PostgreSQL (`pnpm add pg`) every minute so old conversations survive Claude's retention cleanup.
 
 ## Use from Other Devices
 
@@ -220,12 +220,12 @@ tailscale serve --bg 4747
 ```
 
 - Only `localhost`, `127.0.0.1`, and `*.ts.net` hosts are accepted (`DUGOUT_HOSTS` for custom hosts). Never expose with `0.0.0.0` or `tailscale funnel`.
-- Pair two duggle instances across machines (listens on port `4748` only when enabled; when both machines run v0.7+, you can also open and chat in paired 1:1 channels, send images, and approve/deny permissions — debates, deletion, and permission changes stay on the host machine):
+- Pair two lycao instances across machines (listens on port `4748` only when enabled; when both machines run v0.7+, you can also open and chat in paired 1:1 channels, send images, and approve/deny permissions — debates, deletion, and permission changes stay on the host machine):
 
 ```bash
-duggle pair                         # on the machine hosting sessions
-duggle join <pair-code> --name win  # on the viewing machine
-duggle peers                        # check connected peers
+lycao pair                         # on the machine hosting sessions
+lycao join <pair-code> --name win  # on the viewing machine
+lycao peers                        # check connected peers
 ```
 
 ## Discord
@@ -237,13 +237,13 @@ Run a personal Discord bot on your own machine (**Node 22+** required for built-
 
 1. Create a New Application in the [Discord Developer Portal](https://discord.com/developers/applications).
 2. In the **Bot** tab, enable **Message Content Intent** and copy the bot token.
-3. Run `duggle-discord --setup` (`pnpm discord:setup` from source) to save the token to `~/.duggle/.discord/config.json` (`0600`).
+3. Run `lycao-discord --setup` (`pnpm discord:setup` from source) to save the token to `~/.lycao/.discord/config.json` (`0600`).
 4. Invite the bot to a private server with only yourself using the printed invite link (anyone who can read the channel can see AI replies containing code).
 5. Create channels matching your project folder names (`#my-app` → `~/code/my_app`). Use `#debate` for debates without a working folder.
 
 </details>
 
-Start the bot with `duggle-discord` (`pnpm discord` from source).
+Start the bot with `lycao-discord` (`pnpm discord` from source).
 
 - Supports `!debate`, `!redteam`, `!codereview`, `!ideas`, `!role`, `!start`, `!cancel`, `!participants`, `!invite`, `!kick`, `!order`, `!chair`, `!isolate`, `!unisolate`, `!folder`, `!task`, `!merge`, `!take`, `!discard`, `!stop`, `!allow`, `!deny`, `!briefing`, `!notify`, `!help`.
 - All commands are also available in the `/` slash menu (automatically localized to English command names outside Korean Discord clients, with Japanese and Simplified Chinese descriptions included).
@@ -276,4 +276,4 @@ pnpm test:e2e    # Web UI E2E tests (Playwright)
 
 ## Trademarks
 
-Claude, Codex, OpenAI, Antigravity, GLM, Z.ai, OpenCode, and Cursor names and logos are trademarks of their respective owners. duggle uses them only to show which AI is which, and is not affiliated with or endorsed by these companies.
+Claude, Codex, OpenAI, Antigravity, GLM, Z.ai, OpenCode, and Cursor names and logos are trademarks of their respective owners. lycao uses them only to show which AI is which, and is not affiliated with or endorsed by these companies.

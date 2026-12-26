@@ -1,6 +1,6 @@
-// `duggle`(인자 없이): 웹 서버가 떠 있는지 보고, 없으면 뒤에서 띄운다.   node --test
+// `lycao`(인자 없이): 웹 서버가 떠 있는지 보고, 없으면 뒤에서 띄운다.   node --test
 // 근거: ARCHITECTURE lib/open-ui.mjs("웹 서버가 꺼져 있으면 백그라운드로 띄운 뒤(<ROOT>/ui.log, 0600) 기본 브라우저로 연다"),
-//       README "뒤에서 켠 서버의 기록은 ~/.duggle/ui.log"
+//       README "뒤에서 켠 서버의 기록은 ~/.lycao/ui.log"
 // 실제 브라우저는 열지 않는다(browser: false). 4747은 쓰지 않고 빈 포트만 쓴다.
 // 서버가 실제로 떠서 남는 경로(성공 기동)는 보지 않는다: 떼어 낸 서버의 pid를 돌려주지 않아 끌 방법이 없다
 import test from 'node:test';
@@ -11,10 +11,10 @@ import { mkdtempSync, mkdirSync, rmSync, existsSync, statSync, readFileSync } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const home = mkdtempSync(join(tmpdir(), 'duggle-openui-')), root = join(home, 'root');
+const home = mkdtempSync(join(tmpdir(), 'lycao-openui-')), root = join(home, 'root');
 mkdirSync(join(home, 'bin'));
 // 실패 경로에서는 진짜 ui/server.mjs가 잠깐 떴다가 스스로 끝난다. 그 서버가 실제 폴더나 AI CLI에 닿지 않게 환경을 먼저 좁힌다
-Object.assign(process.env, { PATH: `${join(home, 'bin')}:/usr/bin:/bin`, HOME: home, DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' });
+Object.assign(process.env, { PATH: `${join(home, 'bin')}:/usr/bin:/bin`, HOME: home, LYCAO_ROOT: root, DUGOUT_ROOT: root, DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' });
 const { openUi } = await import('../lib/open-ui.mjs');
 test.after(() => rmSync(home, { recursive: true, force: true }));
 

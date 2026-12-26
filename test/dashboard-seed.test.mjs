@@ -7,11 +7,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-seed-'));
-const ROOT = process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
+const ROOT = process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열린 세션을 읽지 않게
 mkdirSync(ROOT, { recursive: true }); // .index는 만들지 않는다
 
-// duggle을 올리기 전부터 있던 방: 파일만 바로 써서 만든다 (방에 쓸 때 남는 표시가 없다)
+// lycao를 올리기 전부터 있던 방: 파일만 바로 써서 만든다 (방에 쓸 때 남는 표시가 없다)
 const DAY = 864e5, now = Date.now();
 const member = { id: 'claude', cli: 'claude', label: 'Claude' };
 function legacy(id, mode, events) {

@@ -19,7 +19,7 @@ if (s.down || a[0] !== 'repo') { console.log(JSON.stringify({ ok: false, error: 
 console.log(JSON.stringify({ ok: true, result: { repos: s.repos.map(n => ({ path: '/Users/someone/dev/' + n })) } }));
 `);
 chmodSync(FAKE, 0o755);
-process.env.HOME = HOME; process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = ROOT;
+process.env.HOME = HOME; process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = ROOT;
 process.env.DUGOUT_ORCA = FAKE; process.env.DUGOUT_PROJECTS = join(HOME, 'dev'); process.env.DUGOUT_LSOF = LSOF;
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -48,7 +48,7 @@ test('Orca에 등록된 레포는 대화가 없어도 왼쪽에 나온다', asyn
   assert.deepEqual(await projectOrder(new Set()), ['zeta', 'beta']);
 });
 test('삭제한 프로젝트는 Orca에 등록돼 있어도 나오지 않는다', async () => {
-  // [Prio] 삭제 > Orca 등록. README: [프로젝트 삭제]를 누르면 duggle에서만 빠진다
+  // [Prio] 삭제 > Orca 등록. README: [프로젝트 삭제]를 누르면 lycao에서만 빠진다
   orca(['zeta', 'beta']);
   const { projectOrder, removeProject } = await load();
   await projectOrder(new Set());

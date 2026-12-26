@@ -5,8 +5,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-members-'));
-Object.assign(process.env, { DUGGLE_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root') });
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-members-'));
+Object.assign(process.env, { LYCAO_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root') });
 const { CHOICES, cliFor, parseSeats, findMembers, showSeat } = await import('../lib/members.mjs');
 const { adapters } = await import('../adapters/index.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));

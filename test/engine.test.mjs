@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-engine-')), root = join(tmp, 'root'), work = join(tmp, 'work');
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-engine-')), root = join(tmp, 'root'), work = join(tmp, 'work');
 for (const d of [root, work, join(tmp, 'home')]) mkdirSync(d, { recursive: true });
 // 진짜 데이터 폴더·홈·git 설정을 읽지 않게 한다
-Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
+Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
 const E = await import('../lib/engine.mjs');
 const R = await import('../lib/room.mjs');
 const { adapters } = await import('../adapters/index.mjs');
@@ -372,7 +372,7 @@ test('작업 방 만들기: git 저장소가 아니면 작업 폴더를 바로 �
 });
 
 test('작업 방 만들기: git 저장소면 작업마다 새 브랜치의 워크트리에서 시작하고 원래 폴더는 그대로다', () => {
-  // [L1·EP] "작업마다 새 브랜치의 워크트리(`~/.duggle/.worktrees/`)를 만들어 거기서 고친다. 원래 폴더는 `!머지` 전까지 그대로다"
+  // [L1·EP] "작업마다 새 브랜치의 워크트리(`~/.lycao/.worktrees/`)를 만들어 거기서 고친다. 원래 폴더는 `!머지` 전까지 그대로다"
   //         "원래 폴더의 커밋 안 된 변경(새 파일 포함)도 가져가서 시작한다"
   const src = repo();
   writeFileSync(join(src, 'pay.ts'), 'export const fee = 200;\n'); // 커밋 안 된 변경

@@ -8,8 +8,8 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, realpathSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-readtalk-')));
-Object.assign(process.env, { HOME: tmp, DUGGLE_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_CODEX_DIR: join(tmp, 'codex'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_LSOF: '/nonexistent' });
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-readtalk-')));
+Object.assign(process.env, { HOME: tmp, LYCAO_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_CODEX_DIR: join(tmp, 'codex'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_LSOF: '/nonexistent' });
 mkdirSync(join(tmp, 'root', '.index'), { recursive: true });
 const { ROOT, createRoom, appendHistory, loadHistory, postToInbox, acquireLock, releaseLock } = await import('../lib/room.mjs');
 const { readTalk } = await import('../lib/commander.mjs');

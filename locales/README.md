@@ -1,6 +1,6 @@
 # Translations (`locales/`)
 
-`duggle` keeps all UI translations in `locales/<lang>.json` (Single Source of Truth) and loads them via `lib/i18n.mjs`.
+`lycao` keeps all UI translations in `locales/<lang>.json` (Single Source of Truth) and loads them via `lib/i18n.mjs`.
 
 ## Supported Languages
 

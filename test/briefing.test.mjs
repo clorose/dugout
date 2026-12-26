@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-brief-'));
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude');
 process.env.PATH = '/usr/bin:/bin'; // 커밋 제목을 지으려고 진짜 AI를 부르지 않게 한다
 process.env.DUGOUT_ORCA = process.env.DUGOUT_TMUX = '/nonexistent';
@@ -237,7 +237,7 @@ function taskRoom(id) {
 const outbox = () => { const sent = []; return { sent, opt: { send: (d, t) => sent.push([d, t]), sendSession: async (i, t) => sent.push([i, t]) } }; };
 
 test('머지하지 말라는 말, 묻는 말, 다른 일이 섞인 말은 머지하지 않고 그 AI에게 글로 보낸다', async t => {
-  // [L3·Neg] README '작업 방에 "머지해"라고만 보내면 duggle이 직접 머지한다'
+  // [L3·Neg] README '작업 방에 "머지해"라고만 보내면 lycao가 직접 머지한다'
   const { dir, repo } = taskRoom('neg1');
   for (const text of ['머지하지 마', '머지할까?', '머지해도 돼?', '머지하고 푸시해', '테스트 돌리고 머지해', '머지해\n그리고 브랜치도 지워']) {
     await t.test(JSON.stringify(text), async () => {
@@ -251,7 +251,7 @@ test('머지하지 말라는 말, 묻는 말, 다른 일이 섞인 말은 머지
   }
 });
 
-test('열린 세션에 "머지해"라고 답하면 duggle이 머지하지 않고 그 세션에 글로 보낸다', async () => {
+test('열린 세션에 "머지해"라고 답하면 lycao가 머지하지 않고 그 세션에 글로 보낸다', async () => {
   // [DT] 세션 × 머지 말
   const { sent, opt } = outbox();
   assert.equal(await reply({ kind: 'session', id: 'tmux:%9' }, '머지해', opt), '보냈습니다.');

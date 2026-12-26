@@ -9,8 +9,8 @@ import { spawn } from 'node:child_process';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-roles-')), bin = join(tmp, 'bin'), root = join(tmp, 'rooms');
 for (const d of [bin, root]) mkdirSync(d, { recursive: true });
-// DUGGLE_ROOT가 먼저 읽히므로 둘 다 임시 폴더로 (셸에 DUGGLE_ROOT가 있어도 진짜 데이터 폴더에 쓰지 않게)
-Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root });
+// LYCAO_ROOT가 먼저 읽히므로 둘 다 임시 폴더로 (셸에 LYCAO_ROOT가 있어도 진짜 데이터 폴더에 쓰지 않게)
+Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root });
 const { planRoles, roleFrom, turnRule, DUTIES, styleList, isDefender, template, assign, cleanRole, showRole, shortRole, roleBlock, chairRoles, hideBlind, missedBlind, kindOf } = await import('../lib/roles.mjs');
 const { parseCommand, makeDraft, reviseDraft, draftRole, draftText, openRoom, roomCommand, projectCommand } = await import('../lib/engine.mjs');
 const { loadState, loadHistory } = await import('../lib/room.mjs');

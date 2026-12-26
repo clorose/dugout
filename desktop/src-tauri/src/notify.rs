@@ -1,4 +1,4 @@
-// 맥 알림. 화면(ui/app/notify.js)이 duggle: 주소로 부탁하면 띄우고, 누르면 창을 앞으로 가져와 그 대화를 연다.
+// 맥 알림. 화면(ui/app/notify.js)이 lycao: 주소로 부탁하면 띄우고, 누르면 창을 앞으로 가져와 그 대화를 연다.
 // 화면에 앱 기능을 부르는 권한을 주지 않으려고 주소로 받는다. 화면에 넣어 준 표(key)가 같을 때만 듣는다
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -23,7 +23,7 @@ fn page(call: &str, arg: Value) {
 
 define_class!(
     #[unsafe(super(NSObject))]
-    #[name = "DuggleNotes"]
+    #[name = "LycaoNotes"]
     struct Delegate;
 
     unsafe impl NSObjectProtocol for Delegate {}
@@ -73,7 +73,7 @@ pub fn hear(url: &Url, key: &str) {
             n.setTitle(&get("title"));
             n.setBody(&get("body"));
             n.setSound(Some(&UNNotificationSound::defaultSound()));
-            let done = RcBlock::new(|e: *mut NSError| if std::env::var_os("DUGGLE_DEBUG").is_some() {
+            let done = RcBlock::new(|e: *mut NSError| if std::env::var_os("LYCAO_DEBUG").is_some() {
                 eprintln!("notify {}", unsafe { e.as_ref() }.map_or("ok".into(), |e| e.localizedDescription().to_string()));
             });
             c.addNotificationRequest_withCompletionHandler(&UNNotificationRequest::requestWithIdentifier_content_trigger(&get("id"), &n, None), Some(&done));

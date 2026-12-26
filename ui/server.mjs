@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// duggle 웹 UI 서버.
+// lycao 웹 UI 서버.
 //   node --watch ui/server.mjs [--port 4747]   (--watch: 서버 코드가 바뀌면 자동 재시작)
 // 방 폴더(~/.dugout)를 읽어 목록을 보여주고, 메시지가 오면 토론 프로세스(debate.mjs --room)를 띄우며,
 // 방의 변화를 SSE로 브라우저에 밀어준다. 대기 중인 방은 파일일 뿐이라 자원을 쓰지 않는다.
@@ -137,7 +137,7 @@ setInterval(async () => {
   try { tickManager({ hqRows: await buildHqRows() }); } catch {} finally { managing = false; }
 }, 15_000);
 
-// 삭제한 방은 휴지통(~/.duggle/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 복구하거나 영구 삭제할 수 있다 (lib/trash.mjs)
+// 삭제한 방은 휴지통(~/.lycao/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 복구하거나 영구 삭제할 수 있다 (lib/trash.mjs)
 purgeTrash();
 setInterval(purgeTrash, 3600e3);
 // 지난 대화 저장 (켰을 때만). 늘어난 만큼만 읽는다
@@ -272,7 +272,7 @@ async function handle(req, res) {
       return json(res, 200, { locale: r.locale, pref: r.pref, supported: r.supported, messages: r.messages, fallback: r.fallback });
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
-  // 휴지통 (~/.duggle/.trash/) 조회 · 복구 · 영구 삭제 · 비우기
+  // 휴지통 (~/.lycao/.trash/) 조회 · 복구 · 영구 삭제 · 비우기
   if (req.method === 'GET' && p === '/api/trash') return json(res, 200, { items: listTrash() });
   if (req.method === 'DELETE' && p === '/api/trash') {
     try { return json(res, 200, emptyTrash()); } catch (e) { return json(res, 400, { error: e.message }); }
@@ -337,7 +337,7 @@ async function handle(req, res) {
     const at = await folderOf(name, chats);
     return json(res, 200, { worktrees: at ? (await idleWorktrees(untilde(at), chats.map(x => x.at ?? x.project).filter(Boolean).map(untilde))).map(w => ({ ...w, path: tilde(w.path) })) : [] });
   }
-  // 프로젝트 삭제·되살리기 (duggle에서만 뺀다. 폴더는 그대로). { name, on: true | false }
+  // 프로젝트 삭제·되살리기 (lycao에서만 뺀다. 폴더는 그대로). { name, on: true | false }
   if (req.method === 'POST' && p === '/api/projects/remove') {
     const b = await readBody(req);
     try { return json(res, 200, removeProject(b?.name, b?.on !== false)); } catch (e) { return json(res, 400, { error: e.message }); }
@@ -374,7 +374,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopServer(name, (await readBody(req)).id));
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
-  // 대화형 세션 띄우기: duggle이 직접 터미널을 연다 (lib/pty.mjs). node-pty를 못 읽는 기기면 tmux로. 띄울 수 있는 CLI 목록은 설치된 것만
+  // 대화형 세션 띄우기: lycao가 직접 터미널을 연다 (lib/pty.mjs). node-pty를 못 읽는 기기면 tmux로. 띄울 수 있는 CLI 목록은 설치된 것만
   if (req.method === 'GET' && p === '/api/sessions/clis') {
     if (!hasPty() && !await hasTmux()) return json(res, 200, { tmux: false, clis: [] });
     const clis = await Promise.all(Object.entries(CLIS).map(async ([id, c]) => (await onPath(c.cmd[0])) ? { id, label: c.label, firstArg: c.firstArg } : null));
@@ -551,7 +551,7 @@ async function handle(req, res) {
     res.writeHead(200, shownHeaders('x.html')); return res.end(framed(withLocalImages(v.html, v.dir), readFileSync(join(here, 'app.css'), 'utf8')));
   }
 
-  // 짝 기기의 1:1 채널 (p:<기기>:<그쪽 채널>). 그쪽 duggle이 처리하고 여기서는 전달만 한다 (lib/peer-rooms.mjs)
+  // 짝 기기의 1:1 채널 (p:<기기>:<그쪽 채널>). 그쪽 lycao가 처리하고 여기서는 전달만 한다 (lib/peer-rooms.mjs)
   const fm = p.match(/^\/api\/rooms\/(p(?:%3a|:)[^/]+)\/([\w-]+)(?:\/([^/]+))?$/i);
   if (fm) return relayRoom(req, res, { full: decodeURIComponent(fm[1]), act: fm[2], rest: fm[3] && decodeURIComponent(fm[3]), search: url.search });
   return roomRoute(req, res, url);
@@ -767,6 +767,6 @@ async function roomRoute(req, res, url) {
   json(res, 404, { error: 'not found' });
 }
 
-server.listen(PORT, '127.0.0.1', () => console.log(`duggle UI: http://localhost:${PORT}`));
-// duggle끼리 통신: duggle pair로 켠 기기에서만 Tailscale 주소로 듣는다 (lib/peer-server.mjs). 기본은 꺼짐
+server.listen(PORT, '127.0.0.1', () => console.log(`lycao UI: http://localhost:${PORT}`));
+// lycao끼리 통신: lycao pair로 켠 기기에서만 Tailscale 주소로 듣는다 (lib/peer-server.mjs). 기본은 꺼짐
 watchPeer({ rooms: (req, res, url) => withLocale(requestLocale(String(req.headers['accept-language'] ?? '')), () => roomRoute(req, res, url)) });

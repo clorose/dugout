@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// 진짜 ~/.duggle 을 읽지 않게 임시 폴더로 (저장된 언어 설정도 여기서 읽는다)
-const root = mkdtempSync(join(tmpdir(), 'duggle-i18n-'));
-process.env.DUGGLE_ROOT = root;
-delete process.env.DUGGLE_LANG;
+// 진짜 ~/.lycao 을 읽지 않게 임시 폴더로 (저장된 언어 설정도 여기서 읽는다)
+const root = mkdtempSync(join(tmpdir(), 'lycao-i18n-'));
+process.env.LYCAO_ROOT = root;
+delete process.env.LYCAO_LANG;
 
 const { t, tt, withLocale, currentLocale, noteSeenLocale, requestLocale, saveLocalePref, SUPPORTED_LOCALES } = await import('../lib/i18n.mjs');
 const { STYLES, STYLE_ID, DUTIES, DUTY_ID, roleFrom, cleanRole, showRoleText, isDefaultDuty } = await import('../lib/roles.mjs');
@@ -23,7 +23,7 @@ const pack = code => JSON.parse(readFileSync(join(LOCALES_DIR, `${code}.json`), 
 const OTHERS = SUPPORTED_LOCALES.map(l => l.code).filter(c => c !== 'ko');
 const HANGUL = /[가-힣]/;
 
-test('지금 언어: 요청 범위 > DUGGLE_LANG > 저장한 설정 > 웹에서 본 언어 > 한국어', async () => {
+test('지금 언어: 요청 범위 > LYCAO_LANG > 저장한 설정 > 웹에서 본 언어 > 한국어', async () => {
   assert.equal(currentLocale(), 'ko', '아무것도 없으면 한국어');
   assert.equal(tt('err.noRoom'), t('ko', 'err.noRoom'));
   // 터미널의 LANG은 보지 않는다 (셸이 en_US.UTF-8인 한국어 사용자의 Discord·명령줄이 영어로 바뀌지 않게)
@@ -36,12 +36,12 @@ test('지금 언어: 요청 범위 > DUGGLE_LANG > 저장한 설정 > 웹에서 
   saveLocalePref('en', root);
   assert.equal(currentLocale(), 'en', '저장한 설정이 먼저');
   assert.equal(requestLocale('ja,en;q=0.5'), 'en', '저장한 설정이 있으면 브라우저 언어보다 먼저');
-  process.env.DUGGLE_LANG = 'zh-CN';
+  process.env.LYCAO_LANG = 'zh-CN';
   assert.equal(currentLocale(), 'zh-CN', '토론 프로세스에는 환경 변수로 넘긴다');
   // 요청 범위는 await 뒤에도 이어지고, 동시에 도는 다른 요청과 섞이지 않는다
   const seen = await Promise.all(['ja', 'en'].map(l => withLocale(l, async () => { await new Promise(r => setTimeout(r, 5)); return [currentLocale(), tt('err.noRoom')]; })));
   assert.deepEqual(seen, [['ja', t('ja', 'err.noRoom')], ['en', t('en', 'err.noRoom')]]);
-  delete process.env.DUGGLE_LANG;
+  delete process.env.LYCAO_LANG;
   saveLocalePref('auto', root);
   assert.equal(requestLocale('ja,en;q=0.5'), 'ja', '자동이면 브라우저 언어');
   noteSeenLocale('ko'); // 아래 테스트는 한국어에서 시작한다

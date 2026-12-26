@@ -30,7 +30,7 @@ else if (what === '1') { for (const pid of pids) if (s.out?.[pid]) out.push('p' 
 console.log(out.join('\\n'));
 `);
 chmodSync(LSOF, 0o755);
-process.env.HOME = HOME; process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = ROOT; process.env.DUGOUT_PROJECTS = DEV; process.env.DUGOUT_LSOF = LSOF;
+process.env.HOME = HOME; process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = ROOT; process.env.DUGOUT_PROJECTS = DEV; process.env.DUGOUT_LSOF = LSOF;
 const m = await import('../lib/servers.mjs');
 
 const mine = new Set(); // 이 테스트가 띄운 pid

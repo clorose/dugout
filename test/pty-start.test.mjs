@@ -11,7 +11,7 @@ import { createServer } from 'node:net';
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dg-ptys-')));
 const root = join(tmp, 'root'), bin = join(tmp, 'bin'), work = join(tmp, 'work');
 for (const d of [root, bin, work]) mkdirSync(d);
-process.env.DUGGLE_ROOT = root; process.env.DUGOUT_ROOT = root;
+process.env.LYCAO_ROOT = root; process.env.DUGOUT_ROOT = root;
 delete process.env.OPENCODE_CONFIG_CONTENT;
 writeFileSync(join(bin, 'opencode'), `#!/bin/sh\nprintf '%s\\n' anthropic/claude-sonnet zai-coding-plan/glm-4.6 zai-coding-plan/glm-5.4 zai-coding-plan/glm-4.5-air\n`, { mode: 0o755 });
 process.env.PATH = `${bin}:${process.env.PATH}`;

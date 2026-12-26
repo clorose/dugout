@@ -7,9 +7,9 @@ import { join, dirname } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-room-')), root = join(tmp, 'root'), work = join(tmp, 'work');
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-room-')), root = join(tmp, 'root'), work = join(tmp, 'work');
 for (const d of [root, work]) mkdirSync(d, { recursive: true });
-Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root });
+Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root });
 const R = await import('../lib/room.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -31,17 +31,17 @@ const ROOM = new URL('../lib/room.mjs', import.meta.url).href;
 // 임시 홈에서 lib/room.mjs를 새로 읽어 ROOT를 본다. 진짜 홈은 건드리지 않는다
 function rootIn(home, env = {}) {
   const clean = { ...process.env, HOME: home };
-  for (const k of ['DUGGLE_ROOT', 'DUGOUT_ROOT', 'AI_DEBATE_ROOT']) delete clean[k];
+  for (const k of ['LYCAO_ROOT', 'DUGOUT_ROOT', 'AI_DEBATE_ROOT']) delete clean[k];
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(ROOM)}); process.stdout.write(m.ROOT)`], { env: { ...clean, ...env }, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout;
 }
 const home = (...dirs) => { const h = mkdtempSync(join(tmp, 'home-')); for (const d of dirs) mkdirSync(join(h, d)); return h; };
 
-test('데이터 폴더: 아무것도 없으면 ~/.duggle이고, 읽기만 해서는 폴더를 만들지 않는다', () => {
-  // [L1·EP] README "방 기록은 ~/.duggle/에 쌓인다" · [L3·Neg] 읽기만 했는데 홈에 폴더가 생기면 안 된다
+test('데이터 폴더: 아무것도 없으면 ~/.lycao고, 읽기만 해서는 폴더를 만들지 않는다', () => {
+  // [L1·EP] README "방 기록은 ~/.lycao/에 쌓인다" · [L3·Neg] 읽기만 했는데 홈에 폴더가 생기면 안 된다
   const h = home();
-  assert.equal(rootIn(h), join(h, '.duggle'));
+  assert.equal(rootIn(h), join(h, '.lycao'));
   assert.deepEqual(readdirSync(h), []);
 });
 
@@ -52,18 +52,18 @@ test('데이터 폴더: 예전 ~/.dugout만 있으면 그 폴더를 그대로 �
   assert.deepEqual(readdirSync(h), ['.dugout']);
 });
 
-test('데이터 폴더: ~/.duggle과 ~/.dugout이 둘 다 있으면 ~/.duggle을 쓴다', () => {
-  // [DT] ARCHITECTURE "~/.dugout/이 있고 ~/.duggle/이 없으면 ~/.dugout/을 그대로 쓴다" → 둘 다 있으면 새 폴더
-  const h = home('.dugout', '.duggle');
-  assert.equal(rootIn(h), join(h, '.duggle'));
+test('데이터 폴더: ~/.lycao와 ~/.dugout이 둘 다 있으면 ~/.lycao를 쓴다', () => {
+  // [DT] ARCHITECTURE "~/.dugout/이 있고 ~/.lycao/이 없으면 ~/.dugout/을 그대로 쓴다" → 둘 다 있으면 새 폴더
+  const h = home('.dugout', '.lycao');
+  assert.equal(rootIn(h), join(h, '.lycao'));
 });
 
-test('데이터 폴더: 환경 변수는 DUGGLE_ROOT → DUGOUT_ROOT → AI_DEBATE_ROOT 순으로 따른다', async t => {
-  // [Prio] ARCHITECTURE "DUGGLE_ROOT (하위 호환: DUGOUT_ROOT, AI_DEBATE_ROOT)". 홈에 예전 폴더가 있어도 환경 변수가 먼저다
+test('데이터 폴더: 환경 변수는 LYCAO_ROOT → DUGOUT_ROOT → AI_DEBATE_ROOT 순으로 따른다', async t => {
+  // [Prio] ARCHITECTURE "LYCAO_ROOT (하위 호환: DUGOUT_ROOT, AI_DEBATE_ROOT)". 홈에 예전 폴더가 있어도 환경 변수가 먼저다
   const h = home('.dugout');
   const rows = [
-    ['셋 다 있으면 DUGGLE_ROOT', { DUGGLE_ROOT: '/x/duggle', DUGOUT_ROOT: '/x/dugout', AI_DEBATE_ROOT: '/x/ai' }, '/x/duggle'],
-    ['DUGGLE_ROOT가 없으면 DUGOUT_ROOT', { DUGOUT_ROOT: '/x/dugout', AI_DEBATE_ROOT: '/x/ai' }, '/x/dugout'],
+    ['셋 다 있으면 LYCAO_ROOT', { LYCAO_ROOT: '/x/lycao', DUGOUT_ROOT: '/x/dugout', AI_DEBATE_ROOT: '/x/ai' }, '/x/lycao'],
+    ['LYCAO_ROOT가 없으면 DUGOUT_ROOT', { DUGOUT_ROOT: '/x/dugout', AI_DEBATE_ROOT: '/x/ai' }, '/x/dugout'],
     ['AI_DEBATE_ROOT만 있으면 그것', { AI_DEBATE_ROOT: '/x/ai' }, '/x/ai'],
   ];
   for (const [name, env, want] of rows) await t.test(name, () => assert.equal(rootIn(h, env), want));

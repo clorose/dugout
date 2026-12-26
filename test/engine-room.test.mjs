@@ -7,10 +7,10 @@ import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-engine-room-')), root = join(tmp, 'root'), work = join(tmp, 'work');
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-engine-room-')), root = join(tmp, 'root'), work = join(tmp, 'work');
 for (const d of [root, work, join(tmp, 'home')]) mkdirSync(d, { recursive: true });
 // 진짜 데이터 폴더·홈·git 설정을 읽지 않게 한다
-Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', PATH: '/usr/bin:/bin' }); // 커밋 제목을 지으려고 진짜 AI를 부르지 않게 한다
+Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', PATH: '/usr/bin:/bin' }); // 커밋 제목을 지으려고 진짜 AI를 부르지 않게 한다
 const E = await import('../lib/engine.mjs');
 const R = await import('../lib/room.mjs');
 const { adapters } = await import('../adapters/index.mjs');
@@ -31,7 +31,7 @@ function fakeModels(t) {
   for (const cli of Object.keys(list)) t.mock.method(adapters[cli], 'models', async () => list[cli]);
 }
 const git = (cwd, ...args) => { const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
-const made = dir => git(dir, 'branch', '--format=%(refname:short)').split('\n').filter(b => b !== 'main'); // duggle이 만든 브랜치
+const made = dir => git(dir, 'branch', '--format=%(refname:short)').split('\n').filter(b => b !== 'main'); // lycao가 만든 브랜치
 function repo() {
   const dir = realpathSync(mkdtempSync(join(tmp, 'repo-')));
   git(dir, 'init', '-q', '-b', 'main');

@@ -9,13 +9,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const TMP = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-adapters-')));
+const TMP = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-adapters-')));
 const BIN = join(TMP, 'bin'), HOME = join(TMP, 'home'), ROOT = join(TMP, 'root'), TEMP = join(TMP, 'tmp'), WORK = join(TMP, 'work');
 const LOG = join(TMP, 'calls.jsonl'), PLAN = join(TMP, 'plan.json');
 for (const p of [BIN, HOME, ROOT, TEMP, WORK]) mkdirSync(p, { recursive: true });
 // 어댑터를 불러오기 전에 바꾼다 (lib/room.mjs가 불러올 때 데이터 폴더를 정한다)
-for (const k of Object.keys(process.env)) if (/^(DUGGLE|DUGOUT|AI_DEBATE)_/.test(k)) delete process.env[k];
-Object.assign(process.env, { HOME, TMPDIR: TEMP, DUGGLE_ROOT: ROOT, DUGOUT_ROOT: ROOT, PATH: `${BIN}:/usr/bin:/bin`, FAKE_LOG: LOG, FAKE_PLAN: PLAN });
+for (const k of Object.keys(process.env)) if (/^(LYCAO|DUGOUT|AI_DEBATE)_/.test(k)) delete process.env[k];
+Object.assign(process.env, { HOME, TMPDIR: TEMP, LYCAO_ROOT: ROOT, DUGOUT_ROOT: ROOT, PATH: `${BIN}:/usr/bin:/bin`, FAKE_LOG: LOG, FAKE_PLAN: PLAN });
 test.after(() => rmSync(TMP, { recursive: true, force: true }));
 
 // 가짜 CLI: 받은 인자·stdin·폴더를 적고, plan.json에 적힌 대로 답한다. plan의 키는 "이름 첫인자"(예: "opencode models")나 "이름"
@@ -102,7 +102,7 @@ test('run: 시간 초과면 timeout 표시가 붙은 오류로 끝나고 자식 
 
 test('run: 없는 실행 파일이면 오류로 끝난다 (시간 초과 표시 없음)', async () => {
   // [L2·EP·invalid]
-  const e = await run('duggle-no-such-cli', []).then(() => null, e => e);
+  const e = await run('lycao-no-such-cli', []).then(() => null, e => e);
   assert.equal(e?.code, 'ENOENT');
   assert.notEqual(e.timeout, true);
 });

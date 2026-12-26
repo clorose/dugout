@@ -13,8 +13,8 @@ import { syncBuiltinESMExports } from 'node:module';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-peers-'));
 const ROOT = join(tmp, 'root');
-// DUGGLE_ROOT가 먼저 읽힌다 (lib/room.mjs). 둘 다 넣어야 진짜 peer.json·peers.json을 건드리지 않는다
-process.env.DUGGLE_ROOT = ROOT;
+// LYCAO_ROOT가 먼저 읽힌다 (lib/room.mjs). 둘 다 넣어야 진짜 peer.json·peers.json을 건드리지 않는다
+process.env.LYCAO_ROOT = ROOT;
 process.env.DUGOUT_ROOT = ROOT;
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude');
 process.env.DUGOUT_ORCA = join(tmp, 'no-orca');
@@ -127,7 +127,7 @@ test('짝 코드는 0600 파일에 비밀 값을 둔다', () => {
 });
 
 test('다시 pair해도 비밀 값이 같고, rotate를 주면 새 값이 된다', () => {
-  // [L1·EP] README: 새 비밀 값은 duggle pair --rotate
+  // [L1·EP] README: 새 비밀 값은 lycao pair --rotate
   clean();
   const c = P.decodeCode(P.pair({ bind: '127.0.0.1', port: 0 }).code);
   assert.equal(P.pair({ bind: '127.0.0.1' }).conf.secret, c.secret); // 다시 해도 같은 비밀 값
@@ -151,7 +151,7 @@ test('Tailscale 주소가 없고 들을 주소도 안 주면 pair는 거절하�
 });
 
 test('들을 주소를 안 주면 이 기기의 Tailscale 주소와 포트 4748로 듣고, 코드에 그 주소가 든다', t => {
-  // [L1·EP] README: duggle pair를 한 기기만 듣는다(포트 4748, 그 기기의 Tailscale 주소만)
+  // [L1·EP] README: lycao pair를 한 기기만 듣는다(포트 4748, 그 기기의 Tailscale 주소만)
   clean(); ifaces(t, { en0: [v4('192.168.0.3')], utun4: [v4('100.101.2.3')] });
   const r = P.pair({ name: 'studio' });
   assert.deepEqual([r.conf.on, r.conf.bind, r.conf.port, r.conf.address, r.loopback], [true, '100.101.2.3', 4748, '100.101.2.3', false]);
@@ -186,17 +186,17 @@ test('포트가 숫자가 아니거나 0이면 4748로 듣는다', () => {
   assert.equal(P.pair({ bind: '127.0.0.1', port: '5123' }).conf.port, 5123);
 });
 
-test('이 기기 이름이 이름표로 쓸 수 없는 글이면 코드에는 duggle로 넣는다', () => {
+test('이 기기 이름이 이름표로 쓸 수 없는 글이면 코드에는 lycao로 넣는다', () => {
   // [L2·EP] [Assumption] 이름표는 영문·숫자·._- 40자까지
   clean();
-  assert.equal(openCode(P.pair({ bind: '127.0.0.1', name: '내 맥북 프로' }).code).n, 'duggle');
-  assert.equal(openCode(P.pair({ bind: '127.0.0.1', name: 'x'.repeat(41) }).code).n, 'duggle');
+  assert.equal(openCode(P.pair({ bind: '127.0.0.1', name: '내 맥북 프로' }).code).n, 'lycao');
+  assert.equal(openCode(P.pair({ bind: '127.0.0.1', name: 'x'.repeat(41) }).code).n, 'lycao');
   assert.equal(openCode(P.pair({ bind: '127.0.0.1', name: 'x'.repeat(40) }).code).n, 'x'.repeat(40));
 });
 
 // ---------- 듣는 설정 읽기 · 끄기 ----------
 test('pair를 한 적이 없으면 듣지 않는 것으로 읽고, 끄기는 없는 설정을 만들지 않는다', () => {
-  // [L3·Neg] README: 기본은 꺼짐이고, duggle pair를 한 기기만 듣는다
+  // [L3·Neg] README: 기본은 꺼짐이고, lycao pair를 한 기기만 듣는다
   clean();
   assert.equal(P.loadPeerConf(), null);
   P.unpairSelf();
@@ -205,7 +205,7 @@ test('pair를 한 적이 없으면 듣지 않는 것으로 읽고, 끄기는 없
 });
 
 test('pair하면 듣는 설정이 읽히고, 끄면 읽히지 않는다. 다시 pair하면 전의 비밀 값으로 켜진다', () => {
-  // [ST] 꺼짐 → 켜짐 → 꺼짐 → 켜짐. README: 듣기 끄기는 duggle unpair
+  // [ST] 꺼짐 → 켜짐 → 꺼짐 → 켜짐. README: 듣기 끄기는 lycao unpair
   clean();
   const { conf } = P.pair({ bind: '127.0.0.1', port: 5123 });
   assert.deepEqual(P.loadPeerConf(), { on: true, bind: '127.0.0.1', port: 5123, address: '127.0.0.1', secret: conf.secret });
@@ -344,7 +344,7 @@ test('같은 이름이나 같은 주소로 다시 붙으면 줄이 늘지 않고
 });
 
 test('붙은 기기를 떼면 그 기기만 빠지고, 붙은 적 없는 이름은 거절한다', () => {
-  // [L1·EP] [L2·EP·invalid] README: 붙은 기기 떼기는 duggle unpair <이름>
+  // [L1·EP] [L2·EP·invalid] README: 붙은 기기 떼기는 lycao unpair <이름>
   const list = [{ name: 'win', url: 'http://100.101.2.3:4748', secret: SECRET }, { name: 'mini', url: 'http://100.101.2.4:4748', secret: SECRET }];
   put(LIST, list);
   assert.throws(() => P.unjoin('nobody'), /연결된 기기가 아닙니다: nobody/);
@@ -449,7 +449,7 @@ test('붙지 않은 기기나 이 기기의 세션 id로는 답장·키·끝내�
 
 test('붙은 기기 세션의 상세는 이쪽 id와 source peer로 바꿔 주고, 그쪽에 없으면 null이다', async t => {
   // [L1·EP] ARCHITECTURE: source: 'peer', via = 그쪽 source  [L2·EP] 닫힌 세션
-  const box = await fakePeer(t, q => q.url.endsWith('0a1b2c3d') ? [200, { id: 'pty:0a1b2c3d', source: 'pty', agent: 'claude', text: '고쳤어요', attach: 'duggle attach 0a1b2c3d', canReply: true }] : [404, { error: '그 세션을 찾지 못했습니다.' }]);
+  const box = await fakePeer(t, q => q.url.endsWith('0a1b2c3d') ? [200, { id: 'pty:0a1b2c3d', source: 'pty', agent: 'claude', text: '고쳤어요', attach: 'lycao attach 0a1b2c3d', canReply: true }] : [404, { error: '그 세션을 찾지 못했습니다.' }]);
   put(LIST, [{ name: 'win', url: box.url, secret: SECRET }]);
   assert.deepEqual(await P.peerDetail('p:win:pty:0a1b2c3d'), { id: 'p:win:pty:0a1b2c3d', source: 'peer', via: 'pty', peer: 'win', host: 'win', agent: 'claude', text: '고쳤어요', attach: null, canReply: true });
   assert.equal(await P.peerDetail('p:win:pty:ffffffff'), null);
@@ -457,7 +457,7 @@ test('붙은 기기 세션의 상세는 이쪽 id와 source peer로 바꿔 주�
 
 test('붙은 기기의 세션은 p:<이름>:<그쪽 id>, source peer, 이름표 "<이름>-<os>"로 목록에 실린다', async t => {
   // [L1·EP] ARCHITECTURE: id p:<이름>:<그쪽 id>, source: 'peer', via = 그쪽 source. README: 기기 이름표를 달고 나온다
-  const box = await fakePeer(t, () => [200, { os: 'wsl', sessions: [{ id: 'pty:0a1b2c3d', source: 'pty', agent: 'claude', claudeId: 'sess-1', status: 'idle', canReply: true, attach: 'duggle attach 0a1b2c3d' }, { id: 'tmux:%3', source: 'tmux', agent: 'codex', status: 'working', canReply: true }] }]);
+  const box = await fakePeer(t, () => [200, { os: 'wsl', sessions: [{ id: 'pty:0a1b2c3d', source: 'pty', agent: 'claude', claudeId: 'sess-1', status: 'idle', canReply: true, attach: 'lycao attach 0a1b2c3d' }, { id: 'tmux:%3', source: 'tmux', agent: 'codex', status: 'working', canReply: true }] }]);
   const list = await P.peerSessions({ peers: [{ name: 'map-win', url: box.url, secret: SECRET }] });
   assert.deepEqual(list.map(x => [x.id, x.source, x.via, x.peer, x.host, x.where, x.canReply, x.status]), [
     ['p:map-win:pty:0a1b2c3d', 'peer', 'pty', 'map-win', 'map-win-wsl', 'map-win-wsl', true, 'idle'],

@@ -11,7 +11,7 @@ process.env.HOME = tmp; // 프로젝트 후보를 실제 홈에서 찾지 않게
 process.env.PATH = '/usr/bin:/bin'; // 커밋 제목을 지으려고 진짜 AI를 부르지 않게 한다
 process.env.DUGOUT_LSOF = '/nonexistent'; // 실제로 켜진 서버를 읽지 않게
 for (const k of ['AUTHOR', 'COMMITTER']) { process.env[`GIT_${k}_NAME`] = 't'; process.env[`GIT_${k}_EMAIL`] = 't@t'; } // 머지 커밋에 쓸 이름
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열린 세션을 읽지 않게
 process.env.DUGOUT_PROJECTS = join(tmp, 'dev');
 process.env.DUGOUT_ORCA = process.env.DUGOUT_TMUX = '/nonexistent';
@@ -154,8 +154,8 @@ test('화면에 보이던 프로젝트의 폴더를 못 찾으면 보내지 않�
   assert.match(r.items[0].error, /ghost-proj 폴더를 찾지 못했습니다/);
 });
 
-test('채팅 번호면 "커밋해"도 "머지해"도 그 채팅에 시키고, 프로젝트 글자면 그 프로젝트의 머지 대기 작업을 duggle이 직접 머지한다', async () => {
-  // [Prio] README `"머지해"는 머지할 작업이 있으면 duggle이 직접 한다`, 구현 주석 `열린 세션에 "커밋해"는 그 AI에게 하는 말이다`
+test('채팅 번호면 "커밋해"도 "머지해"도 그 채팅에 시키고, 프로젝트 글자면 그 프로젝트의 머지 대기 작업을 lycao가 직접 머지한다', async () => {
+  // [Prio] README `"머지해"는 머지할 작업이 있으면 lycao가 직접 한다`, 구현 주석 `열린 세션에 "커밋해"는 그 AI에게 하는 말이다`
   mergeRoom('mrg1', MRG, '결제 고치기');
   const sessions = [sess('s-mrg', 'mergeproj')], rows = [{ n: 1, name: 'mergeproj' }]; number('s-mrg');
   const r = await plan('1/ 커밋해\n1/ 머지해\nA/ 머지해', { ai: never, sessions, rows });
@@ -287,7 +287,7 @@ test('숫자는 그 번호의 채팅이, 글자는 그 프로젝트의 새 채�
   const gone = await plan('2/ 나', { ai: never, sessions: sessions.slice(0, 1), rows }); assert.deepEqual([gone.items[0].target, gone.items[0].error], [null, '2번 채팅이 없습니다.']); // 그사이 닫힌 대화
   const sent = []; const { results } = await dispatch([r[3]], { send: never, sendSession: async (id, t) => { sent.push([id, t]); } }); assert.deepEqual([sent, results[0].ok], [[['혼자', '라']], true]); // 프로젝트가 없는 채팅에도 간다
 });
-test('"1/ 커밋해"와 "1번 커밋해"는 그 채팅의 AI에게 간다. 그 채팅에 합칠 것이 있으면 duggle이 합친다', async () => {
+test('"1/ 커밋해"와 "1번 커밋해"는 그 채팅의 AI에게 간다. 그 채팅에 합칠 것이 있으면 lycao가 합친다', async () => {
   const d = join(ROOT, 'commit-room'); createRoom(d, { cwd: SRV, title: '커밋할 방', mode: 'solo', with: 'claude' }); appendHistory(d, [], { kind: 'ai', id: 'claude', label: 'Claude', text: '커밋할까요?' });
   mergeRoom('merge-top', SRV, '합칠 것'); number('commit-room', 'merge-top'); const rows = [seat(1, 'app-server', 'commit-room', 'merge-top')];
   const r = (await plan('1/ 커밋해\n2/ 커밋해\n1/ 머지해\nA/ 머지해', { ai: never, sessions: [], rows })).items;

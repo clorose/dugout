@@ -1,5 +1,5 @@
 // 삭제한 방 휴지통: 옮기기, 목록, 복구, 영구 삭제, 30일 뒤 자동 정리.   node --test
-// 근거: README "삭제한 방은 ~/.duggle/.trash/로 옮겨지고 30일 뒤 서버가 지운다 … [복구]·[영구 삭제]·[휴지통 비우기]",
+// 근거: README "삭제한 방은 ~/.lycao/.trash/로 옮겨지고 30일 뒤 서버가 지운다 … [복구]·[영구 삭제]·[휴지통 비우기]",
 //       ARCHITECTURE lib/trash.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,8 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // lib/room.mjs가 불러올 때 실제 홈의 데이터 폴더를 보지 않게, 불러오기 전에 임시 폴더를 넣는다 (함수에는 root를 따로 넘긴다)
-const base = mkdtempSync(join(tmpdir(), 'duggle-trash-env-'));
-process.env.DUGGLE_ROOT = base; process.env.DUGOUT_ROOT = base;
+const base = mkdtempSync(join(tmpdir(), 'lycao-trash-env-'));
+process.env.LYCAO_ROOT = base; process.env.DUGOUT_ROOT = base;
 const { trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash, purgeTrash } = await import('../lib/trash.mjs');
 test.after(() => rmSync(base, { recursive: true, force: true }));
 
@@ -30,7 +30,7 @@ function makeRoom(root, id, title = '테스트 방', cwd = '/tmp/my-app') {
 }
 // 테스트마다 자기 임시 ROOT를 쓴다
 async function withRoot(fn) {
-  const root = mkdtempSync(join(tmpdir(), 'duggle-trash-'));
+  const root = mkdtempSync(join(tmpdir(), 'lycao-trash-'));
   try { return await fn(root); } finally { rmSync(root, { recursive: true, force: true }); }
 }
 // 휴지통에 든 것처럼 만든다: deletedAt이 글자면 그대로 쓰고, null이면 파일을 두지 않는다

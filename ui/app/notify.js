@@ -1,10 +1,11 @@
 // ---------- 답 도착 알림 ----------
 // 새 답이 오거나 AI가 물으면 이 기기의 알림으로 알리고, 누르면 허들에서 그 대화를 연다. 기본은 꺼짐이고 기기마다 켠다 (밖으로 보내지 않는다)
-// 브라우저는 Notification을, 데스크톱 앱(웹뷰에는 그것이 없다)은 duggle: 주소로 부탁해 맥 알림을 쓴다 (desktop/src-tauri/src/notify.rs). window.DUGGLE_APP은 앱이 넣는 표다
-const APP_KEY = window.DUGGLE_APP ?? null, webNotes = new Map(); // 대화 → 띄운 알림
+// 브라우저는 Notification을, 데스크톱 앱(웹뷰에는 그것이 없다)은 lycao: 주소로 부탁해 맥 알림을 쓴다 (desktop/src-tauri/src/notify.rs). window.LYCAO_APP은 앱이 넣는 표다
+const APP_KEY = window.LYCAO_APP ?? window.DUGGLE_APP ?? null, APP_AT = window.LYCAO_APP ? 'lycao' : 'duggle', // 이름을 바꾸기 전에 깐 맥 앱은 duggle: 주소만 안다
+  webNotes = new Map(); // 대화 → 띄운 알림
 const noteOn = () => { try { return localStorage.getItem('dugout:notify') === '1'; } catch { return false; } };
 const noteCan = () => !!APP_KEY || 'Notification' in window && isSecureContext;
-const askApp = (what, q = {}) => { location.href = `duggle:${what}?${new URLSearchParams({ key: APP_KEY, ...q })}`; }; // 앱이 받고 화면은 옮기지 않는다
+const askApp = (what, q = {}) => { location.href = `${APP_AT}:${what}?${new URLSearchParams({ key: APP_KEY, ...q })}`; }; // 앱이 받고 화면은 옮기지 않는다
 let noteErr = '', noted = null; // noted: 대화 → 마지막으로 본 답. 처음 켰을 때 이미 와 있던 답은 알리지 않는다
 const noteKey = x => `${x.reply?.ts ?? timeOf(x) ?? 0}|${x.asking || ''}|${x.source && ['blocked', 'waiting'].includes(x.state) ? x.state : ''}`;
 function noteNew(d) {
@@ -17,7 +18,7 @@ function noteNew(d) {
   }
 }
 function showNote(x) {
-  const t = (DASHDATA?.hq ?? []).flatMap(r => r.talks).find(t => t.id === x.id), title = [x.projectName, x.title].filter(Boolean).join(' / ') || 'duggle', body = String(t?.line || x.reply?.text || '').slice(0, 200);
+  const t = (DASHDATA?.hq ?? []).flatMap(r => r.talks).find(t => t.id === x.id), title = [x.projectName, x.title].filter(Boolean).join(' / ') || 'lycao', body = String(t?.line || x.reply?.text || '').slice(0, 200);
   if (APP_KEY) { webNotes.set(x.id, null); return askApp('notify', { id: x.id, title, body }); }
   if (!noteCan() || Notification.permission !== 'granted') return;
   try { const n = new Notification(title, { body, tag: x.id, icon: document.querySelector('link[rel=icon]').href }); n.onclick = () => { window.focus(); n.close(); openTalk(x.id); }; webNotes.set(x.id, n); } catch {} // 안드로이드 크롬은 이렇게 만들지 못한다

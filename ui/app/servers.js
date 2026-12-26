@@ -3,14 +3,14 @@
 let SRV = { project: null, list: [] }, MORE = null; // MORE = 펼쳤을 때 레포 전체 (서버를 켤 수 있는 레포까지)
 const PAGE = 50; let shown = PAGE; // 목록에 한 번에 그리는 줄 수
 const allRepos = async () => (await (await api('/api/repos')).json()).repos;
-const byWord = s => s.owner ? tr('srv.byChat', { name: s.owner.title ?? 'Claude' }) : s.by === 'claude' ? tr('srv.byClosedClaude') : ['duggle', 'devdock'].includes(s.by) ? tr('srv.byApp', { name: s.by }) : s.by === 'terminal' ? tr('srv.byTerminal') : s.by ? tr('srv.byAgent', { name: AGENT_LABEL[s.by] ?? s.by }) : '';
-const byWho = s => s.by === 'claude' ? tr('srv.whoClosedClaude') : ['duggle', 'devdock'].includes(s.by) ? s.by : s.by === 'terminal' ? tr('src.terminal') : s.by ? AGENT_LABEL[s.by] ?? s.by : ''; // 켠 곳 이름만
+const byWord = s => s.owner ? tr('srv.byChat', { name: s.owner.title ?? 'Claude' }) : s.by === 'claude' ? tr('srv.byClosedClaude') : ['lycao', 'devdock'].includes(s.by) ? tr('srv.byApp', { name: s.by }) : s.by === 'terminal' ? tr('srv.byTerminal') : s.by ? tr('srv.byAgent', { name: AGENT_LABEL[s.by] ?? s.by }) : '';
+const byWho = s => s.by === 'claude' ? tr('srv.whoClosedClaude') : ['lycao', 'devdock'].includes(s.by) ? s.by : s.by === 'terminal' ? tr('src.terminal') : s.by ? AGENT_LABEL[s.by] ?? s.by : ''; // 켠 곳 이름만
 const srvApi = (project, path, body) => api(`/api/repos/${encodeURIComponent(project)}/servers${path}`, body && { json: body }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
 const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 // 켜고 끄면 id가 바뀌어서(key:… ↔ pid:…) 같은 서버인지는 key로 먼저 본다
 let currentSrv = null;
 const isSrv = s => !!currentSrv && s.project === currentSrv.project && (s.id === currentSrv.id || (!!s.key && s.key === currentSrv.key));
-// 이름 우선순위: 웹 별명 / package.json(duggle.servers) → 하위 폴더·스크립트명 → 역할(화면·백엔드)
+// 이름 우선순위: 웹 별명 / package.json(lycao.servers) → 하위 폴더·스크립트명 → 역할(화면·백엔드)
 const srvRaw = s => [s.name !== '서버' ? s.name : '', s.script !== s.name ? s.script : ''].filter(Boolean).join(' · ');
 // 서버가 한국어로 주는 종류 낱말(화면·백엔드, 개발용 …)을 고른 언어로 보여 준다
 const SRV_WORD = { 화면: 'srv.role.screen', 백엔드: 'srv.role.backend', '백엔드 + 화면': 'srv.role.both', 개발용: 'srv.tag.dev', '빌드 미리보기': 'srv.tag.preview' };

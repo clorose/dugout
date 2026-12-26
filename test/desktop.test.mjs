@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv, mergeEnv } from '../lib/shell-env.mjs';
 
-const home = mkdtempSync(join(tmpdir(), 'duggle-desktop-')), HOST = fileURLToPath(new URL('../desktop/host.mjs', import.meta.url));
+const home = mkdtempSync(join(tmpdir(), 'lycao-desktop-')), HOST = fileURLToPath(new URL('../desktop/host.mjs', import.meta.url));
 test.after(() => rmSync(home, { recursive: true, force: true }));
 // 가짜 로그인 셸: 터미널에서만 잡히는 PATH와, 설정 파일이 찍는 잡다한 글을 흉내 낸다
 const shell = join(home, 'sh'); mkdirSync(join(home, 'root'));
@@ -22,7 +22,7 @@ const free = async () => { const s = net.createServer(); const p = await listen(
 const isUp = url => fetch(url + '/api/sessions/clis', { signal: AbortSignal.timeout(1000) }).then(r => r.ok, () => false);
 const until = async (f, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = await f(); if (v) return v; await new Promise(r => setTimeout(r, 100)); } assert.fail('시간 안에 안 됨'); };
 function run(t, port) {
-  const p = spawn(process.execPath, [HOST], { stdio: ['pipe', 'pipe', 'inherit'], env: { PATH: '/usr/bin:/bin', HOME: home, SHELL: shell, DUGGLE_PORT: String(port), DUGGLE_ROOT: join(home, 'root'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' } });
+  const p = spawn(process.execPath, [HOST], { stdio: ['pipe', 'pipe', 'inherit'], env: { PATH: '/usr/bin:/bin', HOME: home, SHELL: shell, LYCAO_PORT: String(port), LYCAO_ROOT: join(home, 'root'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' } });
   const said = []; let buf = '';
   p.stdout.setEncoding('utf8'); p.stdout.on('data', d => { buf += d; const l = buf.split('\n'); buf = l.pop(); said.push(...l.map(x => JSON.parse(x))); });
   const gone = new Promise(r => p.on('exit', r));
@@ -42,7 +42,7 @@ test('서버가 없으면 켜고, 앱이 꺼져 입력이 닫히면 그 서버�
 test('강제로 끝낸 앱도 입력이 닫혀 서버가 남지 않는다', { timeout: 40000 }, async t => {
   const port = await free(), url = `http://localhost:${port}`;
   // 앱 노릇을 하는 부모가 지킴이를 켜고, 부모를 SIGKILL로 죽인다
-  const env = { PATH: '/usr/bin:/bin', HOME: home, SHELL: shell, DUGGLE_PORT: String(port), DUGGLE_ROOT: join(home, 'root'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' };
+  const env = { PATH: '/usr/bin:/bin', HOME: home, SHELL: shell, LYCAO_PORT: String(port), LYCAO_ROOT: join(home, 'root'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' };
   const app = spawn(process.execPath, ['-e', `require('child_process').spawn(process.execPath,[${JSON.stringify(HOST)}],{stdio:['pipe','ignore','ignore']});setInterval(()=>{},1e3)`], { env, stdio: 'ignore' });
   t.after(() => { try { app.kill('SIGKILL'); } catch {} });
   await until(() => isUp(url));
@@ -50,7 +50,7 @@ test('강제로 끝낸 앱도 입력이 닫혀 서버가 남지 않는다', { ti
   await until(async () => !(await isUp(url)));
 });
 
-test('이미 켜진 duggle에 붙고 앱을 꺼도 그 서버는 두며, 그 서버가 꺼지면 이어서 켠다', { timeout: 60000 }, async t => {
+test('이미 켜진 lycao에 붙고 앱을 꺼도 그 서버는 두며, 그 서버가 꺼지면 이어서 켠다', { timeout: 60000 }, async t => {
   const mine = http.createServer((q, r) => r.end('{}')), port = await listen(mine), url = `http://localhost:${port}`;
   t.after(() => { mine.closeAllConnections(); mine.close(); });
   const a = run(t, port);
@@ -69,11 +69,11 @@ test('다른 프로그램이 포트를 쥐고 있으면 다음 번호로 켠다'
 });
 
 test('로그인 셸 환경: 잡다한 글은 버리고, 이미 정한 값이 이기고, PATH는 합친다', () => {
-  const M = '__DUGGLE_ENV__';
+  const M = '__LYCAO_ENV__';
   const got = parseEnv(`환영합니다\n${M}PATH=/opt/a:/usr/bin\0KEY=a=b\nc\0PWD=/x\0${M}끝`);
   assert.deepEqual(got, { PATH: '/opt/a:/usr/bin', KEY: 'a=b\nc', PWD: '/x' });
   assert.equal(parseEnv('아무것도 없음'), null); assert.equal(parseEnv(`${M}KEY=1\0${M}`), null);
-  assert.deepEqual(mergeEnv({ PATH: '/usr/bin:/bin', DUGGLE_ROOT: '/r' }, { ...got, DUGGLE_ROOT: '/other' }), { PATH: '/opt/a:/usr/bin:/bin', KEY: 'a=b\nc', DUGGLE_ROOT: '/r' });
+  assert.deepEqual(mergeEnv({ PATH: '/usr/bin:/bin', LYCAO_ROOT: '/r' }, { ...got, LYCAO_ROOT: '/other' }), { PATH: '/opt/a:/usr/bin:/bin', KEY: 'a=b\nc', LYCAO_ROOT: '/r' });
   assert.deepEqual(mergeEnv({ PATH: '/bin' }, null), { PATH: '/bin' });
 });
 

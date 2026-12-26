@@ -118,7 +118,7 @@ function blankPane() {
   if (es) { es.close(); es = null; }
   current = null; currentAgent = null; looked = '';
   showPane(inHq() ? 'hqView' : 'emptyView');
-  document.title = 'duggle';
+  document.title = 'lycao';
   renderDash();
 }
 function showPane(id) {

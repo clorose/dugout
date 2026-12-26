@@ -7,11 +7,11 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-tmux-'));
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-tmux-'));
 const BIN = join(tmp, 'bin'); mkdirSync(BIN);
 const OLD_PATH = process.env.PATH;
 process.env.PATH = BIN;
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 const LOG = join(tmp, 'calls.jsonl'), SCENARIO = join(tmp, 'scenario.json'), OC_LOG = join(tmp, 'opencode-calls.jsonl'), FAKE = join(BIN, 'tmux');
 const PANES = ['%1\twork\t100\t/tmp/p/my-app\tt', '%2\tdugout-codex-x\t200\t/tmp/p/api\tt', '%3\tshell\t300\t/tmp/p/x\tt'];
 const SCREEN = '╭────╮\n│ 테스트 5개 통과했어 │\n╰────╯\n› \n  ? for shortcuts\n';
@@ -108,7 +108,7 @@ T('칸 안의 AI CLI를 찾는다 (셸만 있는 칸은 뺀다)', async () => {
   assert.deepEqual(calls(), [['list-panes', '-a', '-F', '#{pane_id}\t#{session_name}\t#{pane_pid}\t#{pane_current_path}\t#{pane_title}']]);
 });
 
-// [L1·EP] duggle이 띄운 세션은 셸 없이 AI가 칸의 프로세스 자체일 수 있다
+// [L1·EP] lycao가 띄운 세션은 셸 없이 AI가 칸의 프로세스 자체일 수 있다
 T('칸의 프로세스가 곧 AI여도 찾는다', async () => {
   reset({ panes: ['%4\tdugout-claude-abc\t700\t/tmp/p/blog\tt'] });
   const panes = await tmuxPanes(new Map([[700, { ppid: 50, args: 'claude 블로그 글 고쳐줘' }]]));
@@ -125,7 +125,7 @@ T('AI를 칸의 셸에서 세 단계 아래까지만 찾는다', async () => {
   assert.deepEqual((await tmuxPanes(t)).map(p => [p.paneId, p.agentPid]), [['%5', 803]]);
 });
 
-// [Prio] ARCHITECTURE: duggle이 띄운 GLM은 프로세스로는 opencode라서 세션 이름 dugout-glm-…으로 가린다
+// [Prio] ARCHITECTURE: lycao가 띄운 GLM은 프로세스로는 opencode라서 세션 이름 dugout-glm-…으로 가린다
 T('dugout-glm- 세션의 opencode만 GLM으로 본다', async () => {
   reset({ panes: ['%7\tdugout-glm-k3x9a\t1000\t/tmp/p/a\tt', '%8\twork\t1100\t/tmp/p/b\tt', '%9\tdugout-glm-zzzzz\t1200\t/tmp/p/c\tt'] });
   const t = new Map([[1000, { ppid: 1, args: 'opencode --standalone' }], [1100, { ppid: 1, args: 'opencode' }], [1200, { ppid: 1, args: 'codex' }]]);

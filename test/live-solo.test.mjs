@@ -8,9 +8,9 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawn } from 'node:child_process';
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-live-'))), bin = join(tmp, 'bin'), root = join(tmp, 'rooms');
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-live-'))), bin = join(tmp, 'bin'), root = join(tmp, 'rooms');
 for (const d of [bin, root]) mkdirSync(d, { recursive: true });
-process.env.DUGGLE_ROOT = root; process.env.LOG = join(tmp, 'calls.jsonl'); process.env.DUGGLE_LANG = 'ko';
+process.env.LYCAO_ROOT = root; process.env.LOG = join(tmp, 'calls.jsonl'); process.env.LYCAO_LANG = 'ko';
 const runners = [];
 test.after(() => { for (const p of runners) p.kill('SIGTERM'); });
 test.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
@@ -151,7 +151,7 @@ let k = 0;
 function room({ idle = 60_000, perm = null } = {}) {
   const dir = join(root, `room-${++k}`), st = createRoom(dir, { title: '시험', cwd: tmp, with: 'claude', mode: 'solo', timeout: 20 });
   if (perm) { st.members[0].perm = perm; writeFileSync(join(dir, 'state.json'), JSON.stringify(st)); }
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, DUGGLE_LIVE_IDLE: String(idle) };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, LYCAO_LIVE_IDLE: String(idle) };
   const start = () => { const p = spawn(process.execPath, [fileURLToPath(new URL('../debate.mjs', import.meta.url)), '--room', dir], { env, stdio: 'ignore' }); runners.push(p); return p; };
   const ais = () => loadHistory(dir).filter(e => e.kind === 'ai').map(e => e.text), idleNow = () => lockHolder(dir) && !isBusy(dir);
   const from = calls().length, mine = () => calls().slice(from);
@@ -353,7 +353,7 @@ test('1:1 작업: 다른 대화를 기다리거나 시키는 줄은 떼어서 �
   const says = () => mine().filter(c => c.say).map(c => c.say); postToInbox(dir, '#맡김'); start(); await until(() => ais().length === 1 && idleNow(), '첫 답');
   assert.equal(ais()[0], '기다리겠습니다.'); assert.deepEqual(left(), [{ from: basename(dir), op: 'wait', to: '모델 방', text: '게임에 넣기' }, { from: basename(dir), op: 'tell', to: '모델 방', text: '커밋하고 합쳐 줘' }]);
   assert.match(says()[0], /\[\[wait: /);
-  for (let i = 0; i < 10; i++) { postToInbox(dir, `[duggle] ${i} #맡김`); await until(() => ais().length === i + 2 && idleNow(), `주고받기 ${i}`); }
+  for (let i = 0; i < 10; i++) { postToInbox(dir, `[lycao] ${i} #맡김`); await until(() => ais().length === i + 2 && idleNow(), `주고받기 ${i}`); }
   assert.doesNotMatch(says().at(-1), /이어 일하기/); assert.equal(left().length, 20); assert.ok(loadHistory(dir).some(e => e.event === 'relay-stopped'));
   postToInbox(dir, '계속해 #맡김'); await until(() => ais().length === 12 && idleNow(), '사용자 말'); assert.equal(left().length, 22); rmSync(box, { recursive: true, force: true });
 });

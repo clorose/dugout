@@ -1,4 +1,4 @@
-// 웹 서버의 모든 라우트가 "duggle 화면에서 온 요청인지" 확인을 거치는지, 잘못된 요청에 서버가 죽지 않는지.   node --test
+// 웹 서버의 모든 라우트가 "lycao 화면에서 온 요청인지" 확인을 거치는지, 잘못된 요청에 서버가 죽지 않는지.   node --test
 // 근거: AGENTS 품질·안전 체크리스트("웹 UI에는 로그인이 없다. 새 API도 lib/guard.mjs 확인을 건너뛰지 않게"),
 //       ARCHITECTURE lib/guard.mjs("모든 요청이 라우팅 전에 거친다"), README "서버는 이 컴퓨터(127.0.0.1)에서만 열린다"
 // 이 파일의 서버에는 상태를 바꾸는 요청을 성공시키지 않는다 (막히는 것과 읽기만 본다)
@@ -16,14 +16,14 @@ const UI = fileURLToPath(new URL('../ui/server.mjs', import.meta.url));
 const freePort = async () => { for (;;) { const p = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); }); if (p !== 4747 && p !== 4790) return p; } };
 let home, root, port, server;
 before(async () => {
-  home = mkdtempSync(join(tmpdir(), 'duggle-srvguard-')); root = join(home, 'root'); port = await freePort();
+  home = mkdtempSync(join(tmpdir(), 'lycao-srvguard-')); root = join(home, 'root'); port = await freePort();
   mkdirSync(root); mkdirSync(join(home, 'bin'));
   // 방 하나를 파일로 미리 둔다 (서버를 거치지 않고). 방 라우트가 404가 아니라 실제 분기까지 가게
   mkdirSync(join(root, 'guard-room'));
   writeFileSync(join(root, 'guard-room', 'state.json'), JSON.stringify({ version: 2, mode: 'debate', title: '막기 시험 방', cwd: join(root, 'guard-room'), status: 'idle', members: [{ id: 'claude', cli: 'claude', label: 'Claude' }, { id: 'codex', cli: 'codex', label: 'Codex' }] }));
   writeFileSync(join(root, 'guard-room', 'history.jsonl'), '');
-  // 실제 AI CLI·Orca·tmux·Claude/Codex 기록·lsof에 닿지 않게 한다. DUGGLE_ROOT가 먼저라 둘 다 넣는다
-  const env = { PATH: `${join(home, 'bin')}:/usr/bin:/bin`, HOME: home, DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' };
+  // 실제 AI CLI·Orca·tmux·Claude/Codex 기록·lsof에 닿지 않게 한다. LYCAO_ROOT가 먼저라 둘 다 넣는다
+  const env = { PATH: `${join(home, 'bin')}:/usr/bin:/bin`, HOME: home, LYCAO_ROOT: root, DUGOUT_ROOT: root, DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' };
   server = spawn(process.execPath, [UI, '--port', String(port)], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((r, no) => { server.stdout.once('data', r); server.once('exit', () => no(new Error('서버가 꺼짐'))); });
 });

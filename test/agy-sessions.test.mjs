@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dg-agy-')), AGY = join(tmp, 'agy'), ORCA = join(tmp, 'orca'), SC = join(tmp, 'sc.json');
-Object.assign(process.env, { HOME: tmp, DUGGLE_ROOT: join(tmp, 'root'), DUGOUT_AGY_DIR: AGY, DUGOUT_ORCA: ORCA, DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: join(tmp, 'c'), DUGOUT_CODEX_DIR: join(tmp, 'x') });
+Object.assign(process.env, { HOME: tmp, LYCAO_ROOT: join(tmp, 'root'), DUGOUT_AGY_DIR: AGY, DUGOUT_ORCA: ORCA, DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: join(tmp, 'c'), DUGOUT_CODEX_DIR: join(tmp, 'x') });
 writeFileSync(ORCA, `#!${process.execPath}\nconst sc = JSON.parse(require('fs').readFileSync(${JSON.stringify(SC)})), a = process.argv.slice(2); console.log(JSON.stringify({ ok: true, result: a[1] === 'list' ? { agents: sc.agents } : { entries: sc.entries } }));`, { mode: 0o755 });
 const { readAgyTurns, findAgyTranscript } = await import('../lib/agy-sessions.mjs'), { sessionDetail, sessionHistory, sessionFile } = await import('../lib/live.mjs'), { toHistory } = await import('../lib/adopt.mjs'), { loadHistory } = await import('../lib/room.mjs');
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "duggle",
+  "productName": "lycao",
   "version": "../../package.json",
   "identifier": "app.duggle.desktop",
   "build": {
@@ -13,7 +13,7 @@
     "targets": ["app", "dmg"],
     "category": "DeveloperTool",
     "icon": ["icons/icon.icns", "icons/icon.png"],
-    "externalBin": ["bin/duggle-node"],
+    "externalBin": ["bin/lycao-node"],
     "resources": { "app": "app" },
     "macOS": { "minimumSystemVersion": "13.5", "signingIdentity": "-", "entitlements": "entitlements.plist" }
   }

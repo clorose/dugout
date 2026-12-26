@@ -12,7 +12,7 @@ mkdirSync(join(HOME, 'dev', 'found-repo', '.git'), { recursive: true }); // 이�
 mkdirSync(join(HOME, 'dev', 'shop'), { recursive: true });
 writeFileSync(join(HOME, 'dev', 'shop', 'README.md'), '# shop');
 writeFileSync(LSOF, '#!/bin/sh\nexit 0\n'); chmodSync(LSOF, 0o755);
-process.env.HOME = HOME; process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = ROOT;
+process.env.HOME = HOME; process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = ROOT;
 process.env.DUGOUT_ORCA = join(tmp, 'missing'); process.env.DUGOUT_PROJECTS = join(HOME, 'dev'); process.env.DUGOUT_LSOF = LSOF;
 const { extend, place, projectOrder, moveProject, removeProject, withoutRemoved, removedProjects, addProject, projectPaths, resolveProjectPath } = await import('../lib/projects.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -64,7 +64,7 @@ for (const [name, args, want] of [
 
 // ---------- 순서 ----------
 test('처음 보인 프로젝트 순서가 저장된다', async () => {
-  // [L1·EP] [Inv] README: 순서는 ~/.duggle/project-order.json에 둔다
+  // [L1·EP] [Inv] README: 순서는 ~/.lycao/project-order.json에 둔다
   assert.deepEqual(await projectOrder(new Set(['c', 'a', 'b'])), ['a', 'b', 'c']);
   assert.deepEqual(saved().order, ['a', 'b', 'c']);
   assert.deepEqual(readdirSync(ROOT).filter(n => n.startsWith('project-order')), ['project-order.json'], '쓰다 만 임시 파일이 남지 않는다');
@@ -197,7 +197,7 @@ test('삭제한 적 없는 프로젝트를 되살려도 달라지는 것이 없�
   assert.deepEqual(saved().order, ['c', 'a', 'b']);
 });
 test('삭제해도 순서와 옮긴 것, 경로는 지우지 않는다', async () => {
-  // [Inv] README: duggle에서만 빠진다. 되살리면 같은 자리로 돌아온다
+  // [Inv] README: lycao에서만 빠진다. 되살리면 같은 자리로 돌아온다
   const dir = folder('my-tool');
   await cFirst(); addProject(dir);
   removeProject('c'); removeProject('my-tool');

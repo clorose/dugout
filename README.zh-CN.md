@@ -1,6 +1,6 @@
-<img src="ui/logo.svg" alt="duggle" height="64">
+<img src="ui/logo.svg" alt="lycao" height="64">
 
-# duggle
+# lycao
 
 [English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | **简体中文**
 
@@ -22,10 +22,10 @@
 
 应用内已内置 Node.js，无需另行安装。
 
-1. 从 [GitHub Releases](https://github.com/clorose/dugout/releases/latest) 下载 `.dmg`，将 `duggle` 拖入 **应用程序** 文件夹后打开。
+1. 从 [GitHub Releases](https://github.com/clorose/dugout/releases/latest) 下载 `.dmg`，将 `lycao` 拖入 **应用程序** 文件夹后打开。
 2. **首次打开（未做 Apple 签名）**：由于没有 Apple 开发者签名，首次打开会被 macOS 拦截。先尝试打开一次（被拦截）→ 前往 **系统设置 → 隐私与安全性**，滑到底部点击 **仍要打开** → 在弹窗中点击 **打开**（[Apple 说明](https://support.apple.com/zh-cn/102445)）。允许一次后之后即可直接打开。
-   - *为何未签名*：Apple 开发者签名每年需要 99 美元费用，duggle 是免费开源工具，完整源码公开在 GitHub。如果不愿手动放行，可使用下方的 Web UI（CLI）。
-3. 关闭窗口后应用仍会留在菜单栏运行；退出应用时，AI 正在执行的任务也会运行到结束。若本机已有正在运行的 duggle，打开应用会直接接入该界面。
+   - *为何未签名*：Apple 开发者签名每年需要 99 美元费用，lycao 是免费开源工具，完整源码公开在 GitHub。如果不愿手动放行，可使用下方的 Web UI（CLI）。
+3. 关闭窗口后应用仍会留在菜单栏运行；退出应用时，AI 正在执行的任务也会运行到结束。若本机已有正在运行的 lycao，打开应用会直接接入该界面。
 
 - **限制**：仅支持 Apple Silicon（macOS 13.5+）。Intel Mac、Linux 与 Windows（WSL）请使用下方 Web UI（CLI）（Linux 与 Windows 应用计划在 1.0 推出）。暂不支持自动更新。
 
@@ -34,17 +34,17 @@
 需要 macOS 或 Linux（含 WSL）上的 **Node 20+**（Discord 机器人需要 **Node 22+**，内置 SQLite 历史记录库需要 **Node 24+**）。
 
 ```bash
-npm i -g duggle      # 安装 duggle、duggle-ui、duggle-discord 命令
-duggle               # 后台启动服务并打开 http://localhost:4747
-duggle doctor        # 一次检查各 AI CLI 的安装与登录状态
+npm i -g lycao      # 安装 lycao、lycao-ui、lycao-discord 命令
+lycao               # 后台启动服务并打开 http://localhost:4747
+lycao doctor        # 一次检查各 AI CLI 的安装与登录状态
 ```
 
 - **首次启动**：显示哪些 AI CLI 已安装并登录，缺少时给出要执行的命令。请至少选择一个模型，用于简报、拆分指令、讨论角色和监督。之后可在侧边栏底部的 **设置** 中更改。
-- **更新**：`npm update -g duggle`
-- **查看前台日志**：`duggle-ui`（后台日志写入 `~/.duggle/ui.log`）
-- **数据目录**：`~/.duggle/`（若仅存在旧目录 `~/.dugout/` 会自动兼容，可用 `DUGGLE_ROOT=<路径>` 自定义）
-- **CLI 语言**：默认跟随在 Web 端保存的语言，也可在终端直接设置 `DUGGLE_LANG=zh-CN`（支持 `ko`、`en`、`ja`、`zh-CN`；未保存且未设置时默认为韩语）。
-- **添加项目目录**：把存放项目的目录添加一次即可。在网页的工作目录窗口点击［添加项目目录］，或在 `~/.duggle/.env` 中写入 `DUGGLE_PROJECTS=~/code,~/work`。duggle 会自动查找其中的项目，不会查看其他位置。
+- **更新**：`npm update -g lycao`
+- **查看前台日志**：`lycao-ui`（后台日志写入 `~/.lycao/ui.log`）
+- **数据目录**：`~/.lycao/`（若存在旧名称的目录 `~/.duggle/` 或 `~/.dugout/` 会自动兼容，可用 `LYCAO_ROOT=<路径>` 自定义）
+- **CLI 语言**：默认跟随在 Web 端保存的语言，也可在终端直接设置 `LYCAO_LANG=zh-CN`（支持 `ko`、`en`、`ja`、`zh-CN`；未保存且未设置时默认为韩语）。
+- **添加项目目录**：把存放项目的目录添加一次即可。在网页的工作目录窗口点击［添加项目目录］，或在 `~/.lycao/.env` 中写入 `LYCAO_PROJECTS=~/code,~/work`。lycao 会自动查找其中的项目，不会查看其他位置。
 - **默认安全策略**：无登录鉴权，因此默认仅绑定 `localhost`。远程访问请参见 [跨设备使用](#跨设备使用)。
 
 <details>
@@ -90,7 +90,7 @@ B/ 新做一个登录页
 - **编号拆分**：数字发给对应编号的聊天，字母则在该项目中新建聊天（git 仓库会使用工作树）。按行首或空格后的 `编号/`（支持单行 `1/ 提交 3/ 跑测试`）拆分；如果在最前面同时写了无编号指令，第一个 `编号/` 必须位于行首。不会把 `2/3` 这类分数误判为编号；编号不存在时会提示，而不会发到别处。
 - **接续任务**：写 `7/ 完成后 8/ 接着做`，7 号完成后就会交给 8 号。已托付的任务显示在输入框上方，可以取消。
 - **发送前确认**：发送前可查看谁会收到什么；AI 正忙时自动入队。
-- **自动路由**：写在最前面的无编号指令由“拆分指令”所设的模型根据对话上下文自动匹配目标并展示理由，容易混淆的名称可保存为别名（`~/.duggle/aliases.json`）。
+- **自动路由**：写在最前面的无编号指令由“拆分指令”所设的模型根据对话上下文自动匹配目标并展示理由，容易混淆的名称可保存为别名（`~/.lycao/aliases.json`）。
 - **快捷合并**：输入 `"合并吧"` 或 `"merge"`（支持带编号如 `1/ 合并吧`），可直接合并已就绪的工作树。
 - **起草模型**：可选择 **原样发送**，或选择在 **设置 → 我的模型** 中登记的模型，结合仓库上下文润色回复。涉及提交、合并、推送、删除、部署、计费或权限变更的生成回复会始终拦截等待确认。输入框下方会显示对话将发送给哪家公司。
 
@@ -105,14 +105,14 @@ B/ 新做一个登录页
 | **半自动** | 常规跟进自动发送，涉及决策或风险操作时请求审批 |
 | **自动** | 自主推进至任务完成（含提交与本地合并）；始终拦截推送、删除、部署、计费与敏感凭据 |
 
-无人工干预的连续自动轮次默认为 **3 次**（可设为 **1–20 次**），配置保存在 `~/.duggle/manager.json`（`0600`）。可以在设置的**监督提示词**中修改监督的判断标准，也可以恢复默认。
+无人工干预的连续自动轮次默认为 **3 次**（可设为 **1–20 次**），配置保存在 `~/.lycao/manager.json`（`0600`）。可以在设置的**监督提示词**中修改监督的判断标准，也可以恢复默认。
 
 ### 项目教练
 
 点击项目后会先打开 **教练**——一个了解该项目全部对话的 AI，无需逐个点开对话即可掌握全局。
 
 - **查看进度与接续交办**：可以直接问“现在进展到哪了？”，或交代“1 号做完后让 2 号接着做”。已交代的工作会显示在输入框上方，随时可以取消。
-- **交办提交、合并与推送**：说“把还没提交的都提交、合并并推送”时，教练只会交给仍有未完成改动的对话，且是否真正完成由 duggle 通过 git 直接校验并记录，而不是仅凭 AI 口头回复。未合并的对话也会在不调用 AI 的情况下直接显示在输入框上方。
+- **交办提交、合并与推送**：说“把还没提交的都提交、合并并推送”时，教练只会交给仍有未完成改动的对话，且是否真正完成由 lycao 通过 git 直接校验并记录，而不是仅凭 AI 口头回复。未合并的对话也会在不调用 AI 的情况下直接显示在输入框上方。
 - **限制**：教练只能读取文件（修改由各对话完成），仅能指挥本项目内的对话，并且只在你发言或已交代的工作完成时才调用 AI。模型在 **设置 → 项目教练** 中选择。
 
 ### 总结
@@ -129,49 +129,49 @@ B/ 新做一个登录页
 - **对话体验**：
   - 支持置顶、点击顶部 `目录 / 标题 ✎` 修改对话标题（1:1、讨论、Orca 与终端对话均支持；未填名称时会先以临时名创建，再由 AI 自动命名一次），顶部 `⋯` 菜单整合了颜色标签、置顶、标为未读、删除等功能。
   - 支持划词引用（`引用到对话`），可在多段引用之间穿插回复并一次发送；回复、复制（带 **已复制** 提示）、耗时与 **当前** / **累计** Token 计数（可点眼睛按钮隐藏累计）随消息显示，并完整渲染 Markdown 表格、链接、引用、分隔线与嵌套列表。
-  - **回复内直接显示图表、图示与原型**：1:1 频道（及 Orca 聊天）中 AI 生成的 HTML 与图片会直接呈现在回复中。点击图片可就地放大；HTML 运行在沙箱内，无法联网或操控 duggle。
+  - **回复内直接显示图表、图示与原型**：1:1 频道（及 Orca 聊天）中 AI 生成的 HTML 与图片会直接呈现在回复中。点击图片可就地放大；HTML 运行在沙箱内，无法联网或操控 lycao。
   - 在输入框下方的按钮中随时更改模型和思考强度（Claude、Codex；1:1 频道还可换成其他 AI，新 AI 会先重新阅读之前的对话；Orca 聊天中任何 AI 都可以更改，从终端打开的会话只有 Claude 可以更改）。
   - 点击上下文环形图可查看各项占比（Claude；其他 AI 显示已用与剩余空间）、**Rot 指数**（Claude 与 Codex 的 0–95 估算分与原因），以及 **转到新对话**（让新 AI 阅读最近最多 6 万字继续，原对话留在归档）。超过 20 万 Token 的 Claude 1:1 频道在空闲 54 分钟后会自动压缩以减少续聊开销（可在设置中关闭）。
   - 同一项目中出现多个相同 AI 时，会用 4 种 **图标边框颜色** 自动区分（右键可手动修改）；支持 `转入讨论评审` / `切换为任务`。
-  - **通知与滚动**：在 **设置 → 界面 → 收到回复时通知**（默认关闭，按设备单独开启）开启后，未查看 duggle 时会收到新回复或提问通知，点击即可在简报中打开该对话（Mac 应用关闭窗口也可收到；浏览器需在 `localhost` 或 HTTPS 且标签页打开）。还可按浏览器选择 **发送后**（`跳到最新消息` / `停留在原处`）。
-- **开发服务**：按仓库自动识别运行中服务并优先展示地址，支持启停、日志查看、**用此日志交给 AI 处理**，以及在 `package.json` 中自定义服务别名（`"duggle": { "servers": { "dev": "管理后台" } }`）。
+  - **通知与滚动**：在 **设置 → 界面 → 收到回复时通知**（默认关闭，按设备单独开启）开启后，未查看 lycao 时会收到新回复或提问通知，点击即可在简报中打开该对话（Mac 应用关闭窗口也可收到；浏览器需在 `localhost` 或 HTTPS 且标签页打开）。还可按浏览器选择 **发送后**（`跳到最新消息` / `停留在原处`）。
+- **开发服务**：按仓库自动识别运行中服务并优先展示地址，支持启停、日志查看、**用此日志交给 AI 处理**，以及在 `package.json` 中自定义服务别名（`"lycao": { "servers": { "dev": "管理后台" } }`）。
 - **标签与归档**：右键（移动端长按）可设置 6 色标签或归档；仅已读且超过 2 天未回复的对话会自动归档（可在 **设置 → 界面** 调整或关闭，未读回复不会自动归档）。
 
 <details>
 <summary>快捷键 · 图片附件 · 回收站 · 更新日志</summary>
 
 - **快捷键**：`⌘K` 简报、`⌘,`（Windows/Linux 为 `Ctrl+,`）设置、`/` 搜索、`J` / `K` 上下移动、`Esc` 关闭或停止运行中的 AI。
-- **图片附件**：通过输入框的 `+` 按钮（支持手机）、粘贴或拖入图片（`png`、`jpg`、`gif`、`webp`、`heic`），发送前可预览缩略图并保存到 `~/.duggle/uploads/`。超过 10 MB 的照片与 HEIC 会自动压缩转换后上传。
-- **回收站**：右键 **删除** 会将频道移入回收站（`~/.duggle/.trash/`，30 天后自动清理），支持恢复与彻底删除。
-- **更新日志**：点击 `duggle` 旁的版本徽章即可在应用内查看 `CHANGELOG.md`。
+- **图片附件**：通过输入框的 `+` 按钮（支持手机）、粘贴或拖入图片（`png`、`jpg`、`gif`、`webp`、`heic`），发送前可预览缩略图并保存到 `~/.lycao/uploads/`。超过 10 MB 的照片与 HEIC 会自动压缩转换后上传。
+- **回收站**：右键 **删除** 会将频道移入回收站（`~/.lycao/.trash/`，30 天后自动清理），支持恢复与彻底删除。
+- **更新日志**：点击 `lycao` 旁的版本徽章即可在应用内查看 `CHANGELOG.md`。
 
 </details>
 
 ## 终端会话接入 & 消息队列
 
-用 `duggle claude` 代替 `claude` 启动（`codex`、`agy`、`opencode` 同理），终端照常使用的同时即可在 Web 端查看与回复。
+用 `lycao claude` 代替 `claude` 启动（`codex`、`agy`、`opencode` 同理），终端照常使用的同时即可在 Web 端查看与回复。
 
 ```bash
-duggle claude --resume
-duggle run <命令>      # 包装任意 CLI 命令
-duggle ls              # 查看运行中的会话
-duggle attach [ID]     # 重新接入已分离的会话
+lycao claude --resume
+lycao run <命令>      # 包装任意 CLI 命令
+lycao ls              # 查看运行中的会话
+lycao attach [ID]     # 重新接入已分离的会话
 ```
 
 按 `Ctrl+]` 分离后后台守护进程会继续保持会话运行（无活跃会话 10 分钟后自动退出）。
 
 | 会话来源 | Web 回复 | 前置条件 |
 | --- | --- | --- |
-| `duggle claude` / Web 终端会话 | 支持 | 无 |
+| `lycao claude` / Web 终端会话 | 支持 | 无 |
 | tmux 窗格 | 支持 | `tmux` |
 | Orca 聊天与终端 | 支持 | Orca |
 | macOS iTerm2 / Terminal.app 中的 Claude Code | 支持（首次需允许自动化） | 无 |
 | 其他终端中的 Claude Code | 只读 | 无 |
-| SSH 远程主机上的 Claude Code | 只读 | `~/.duggle/hosts.json` |
-| 配对设备上的 duggle 会话 | 远端可回复时支持 | Tailscale、双端安装 duggle |
+| SSH 远程主机上的 Claude Code | 只读 | `~/.lycao/hosts.json` |
+| 配对设备上的 lycao 会话 | 远端可回复时支持 | Tailscale、双端安装 lycao |
 
 - **其他对话完成后接收回复**：在活跃会话或 1:1 频道顶部的 `⋯` 菜单中指定另一个对话，对方完成时会自动把最终回复发给当前对话（活跃会话与 1:1 频道可互连）。
-- **在 duggle 中继续**：通过活跃 Orca 或终端对话顶部的 **`⋯ → 在 duggle 中继续`**（已关闭的 Claude/Codex 对话在新建频道底部的 **带入 Orca 或终端里的对话**）移入 1:1 频道继续。Claude 和 Codex 会保留记忆，其他 AI 会先阅读之前的对话。若是 git 仓库，会把未提交更改一并复制到 duggle 工作树而不改动原目录；非 git 目录则继续使用原目录。原对话不受影响并在 duggle 中归档，回复中或其他设备上的对话不可带入。
+- **在 lycao 中继续**：通过活跃 Orca 或终端对话顶部的 **`⋯ → 在 lycao 中继续`**（已关闭的 Claude/Codex 对话在新建频道底部的 **带入 Orca 或终端里的对话**）移入 1:1 频道继续。Claude 和 Codex 会保留记忆，其他 AI 会先阅读之前的对话。若是 git 仓库，会把未提交更改一并复制到 lycao 工作树而不改动原目录；非 git 目录则继续使用原目录。原对话不受影响并在 lycao 中归档，回复中或其他设备上的对话不可带入。
 - **停止回复**：AI 回复期间点击发送旁的 **停止** 按钮，可只中断当前回复并保留对话继续沟通（Terminal.app 中启动的 Claude 与 SSH 会话不支持；Orca 聊天需先开启 **设置 → Orca**）。
 - **队列**：AI 运行期间发送的消息会按分组编号（`1, 1, 2`）排队，支持 `间隙发送`、`完成后发送`、`立即发送`。停止回复时队列也会暂停，点击 `立即发送` 或发送新消息后恢复。1:1 频道同样支持此队列（`间隙发送` 仅 Claude 与 Codex 支持）。
 
@@ -182,13 +182,13 @@ duggle attach [ID]     # 重新接入已分离的会话
 多个 AI 参与者轮流发言直至达成共识。讨论期间参与者对工作区仅有只读权限。
 
 ```bash
-duggle "会话存储选 Redis 还是 Memcached"
-duggle "鉴权方案设计评审" --cwd ~/code/my-app --first codex
-duggle "主题" --with claude:opus,claude:sonnet,codex --max-rounds 4
-duggle "主题" --with claude:opus@high,codex:@low   # @ 后面是思考强度
-duggle "主题" --chair claude:opus --lang en
-duggle "主题" --style redteam --files src/pay.ts,src/refund.ts
-duggle --room <ID> "缓存失效策略怎么处理？"
+lycao "会话存储选 Redis 还是 Memcached"
+lycao "鉴权方案设计评审" --cwd ~/code/my-app --first codex
+lycao "主题" --with claude:opus,claude:sonnet,codex --max-rounds 4
+lycao "主题" --with claude:opus@high,codex:@low   # @ 后面是思考强度
+lycao "主题" --chair claude:opus --lang en
+lycao "主题" --style redteam --files src/pay.ts,src/refund.ts
+lycao --room <ID> "缓存失效策略怎么处理？"
 ```
 
 - **主席模式（Web 默认）**：主席负责点名发言、偏题提醒、结束判定与最终结论汇总（共识、依据、分歧与负责人）。
@@ -198,9 +198,9 @@ duggle --room <ID> "缓存失效策略怎么处理？"
 
 ## 对话（1:1 频道）
 
-与单个 AI 直接在仓库中协作修改代码（`新建频道 → 对话` 或 `duggle "..." --solo`）。
+与单个 AI 直接在仓库中协作修改代码（`新建频道 → 对话` 或 `lycao "..." --solo`）。
 
-- 在 git 仓库中会创建独立的双词分支（如 `amber-otter`）worktree（含未提交改动），**合并**前不改动主工作区。一段工作完成后 AI 会在回复下方询问是否合并，你可以在合并界面查看或修改提交标题与纳入的文件（也可用 **还原文件更改** 撤销改动）；直接要求对话或教练推送时，duggle 会执行推送并将结果写入对话。新建的对话在合并时清理工作树；通过 **在 duggle 中继续** 移入的对话在合并或还原后仍保持打开，可继续工作。
+- 在 git 仓库中会创建独立的双词分支（如 `amber-otter`）worktree（含未提交改动），**合并**前不改动主工作区。一段工作完成后 AI 会在回复下方询问是否合并，你可以在合并界面查看或修改提交标题与纳入的文件（也可用 **还原文件更改** 撤销改动）；直接要求对话或教练推送时，lycao 会执行推送并将结果写入对话。新建的对话在合并时清理工作树；通过 **在 lycao 中继续** 移入的对话在合并或还原后仍保持打开，可继续工作。
 - Claude、Codex 和 Antigravity 回复后会继续运行 30 分钟（任务执行本身没有时间限制）。更换模型、思考强度或权限时，会以信号发送给正在运行的 AI，不会在对话中留下文字（Claude 与 Antigravity 在回复期间即可生效，Codex 通常从下一轮生效，但切换为**自动批准**在三者中都会于工作期间立即生效）。
 - 工作期间频道以单行展示实时进展，回复结束后折叠为回复上方的 **共 N 步**（仅网页显示，不发到 Discord）。思考摘要除 Claude 和部分 Codex 模型外，还支持 GLM、OpenCode 与 Antigravity。
 - **斜杠命令、选项提问与后台任务**：在输入框输入 `/` 可呼出各 AI 支持的命令列表（`/clear` 全 AI 通用；Codex 也支持 `/compact`、`/review` 与技能）。选项式提问支持 Claude、Codex 与 Antigravity；Claude 还提供 **先做计划** 权限，并显示运行中的子代理与后台命令，可逐个停止。
@@ -209,7 +209,7 @@ duggle --room <ID> "缓存失效策略怎么处理？"
 
 ## 历史记录库（可选）
 
-默认关闭。在侧边栏的 `历史记录库` 中点击 **开启保存** 后，每分钟会将 Claude Code 的用户指令与 AI 回复增量归档至 `~/.duggle/archive.db`（SQLite，需 **Node 24+**）或 PostgreSQL（`pnpm add pg`），避免旧对话被清理。
+默认关闭。在侧边栏的 `历史记录库` 中点击 **开启保存** 后，每分钟会将 Claude Code 的用户指令与 AI 回复增量归档至 `~/.lycao/archive.db`（SQLite，需 **Node 24+**）或 PostgreSQL（`pnpm add pg`），避免旧对话被清理。
 
 ## 跨设备使用
 
@@ -220,12 +220,12 @@ tailscale serve --bg 4747
 ```
 
 - 仅允许 `localhost`、`127.0.0.1` 与 `*.ts.net` 主机访问（自定义主机通过 `DUGOUT_HOSTS` 配置）。无登录机制，切勿使用 `0.0.0.0` 或 `tailscale funnel` 公开暴露。
-- 跨设备配对两台 duggle 实例（仅在开启时监听 `4748` 端口；双端均为 v0.7+ 时，还可在本机直接打开并回复对端的 1:1 频道、发送图片以及允许/拒绝权限——讨论、删除与修改权限仍在原设备进行）：
+- 跨设备配对两台 lycao 实例（仅在开启时监听 `4748` 端口；双端均为 v0.7+ 时，还可在本机直接打开并回复对端的 1:1 频道、发送图片以及允许/拒绝权限——讨论、删除与修改权限仍在原设备进行）：
 
 ```bash
-duggle pair                         # 托管会话的设备
-duggle join <配对码> --name win      # 查看端设备
-duggle peers                        # 查看已连接设备
+lycao pair                         # 托管会话的设备
+lycao join <配对码> --name win      # 查看端设备
+lycao peers                        # 查看已连接设备
 ```
 
 ## Discord
@@ -237,13 +237,13 @@ duggle peers                        # 查看已连接设备
 
 1. 在 [Discord Developer Portal](https://discord.com/developers/applications) 创建 New Application。
 2. 在 **Bot** 页面开启 **Message Content Intent** 并复制 Bot Token。
-3. 运行 `duggle-discord --setup`（源码目录运行 `pnpm discord:setup`）将 Token 保存到 `~/.duggle/.discord/config.json`（`0600`）。
+3. 运行 `lycao-discord --setup`（源码目录运行 `pnpm discord:setup`）将 Token 保存到 `~/.lycao/.discord/config.json`（`0600`）。
 4. 使用输出的邀请链接将机器人邀请到仅你本人的私密服务器（能查看该频道的人都会看到包含代码的 AI 回复）。
 5. 创建与项目目录同名的频道（`#my-app` → `~/code/my_app`）。无工作目录的讨论可使用 `#debate`。
 
 </details>
 
-运行 `duggle-discord` 启动机器人（源码目录运行 `pnpm discord`）。
+运行 `lycao-discord` 启动机器人（源码目录运行 `pnpm discord`）。
 
 - 支持 `!debate`、`!redteam`、`!codereview`、`!ideas`、`!role`、`!start`、`!cancel`、`!participants`、`!invite`、`!kick`、`!order`、`!chair`、`!isolate`、`!unisolate`、`!folder`、`!task`、`!merge`、`!take`、`!discard`、`!stop`、`!allow`、`!deny`、`!briefing`、`!notify`、`!help`。
 - 所有命令均同步提供 `/` 斜杠菜单（简体中文 Discord 客户端会自动显示英文命令名与简体中文说明）。
@@ -276,4 +276,4 @@ pnpm test:e2e    # Web UI E2E 测试 (Playwright)
 
 ## 商标
 
-Claude、Codex、OpenAI、Antigravity、GLM、Z.ai、OpenCode、Cursor 的名称和标志是其各自所有者的商标。duggle 仅用它们标明是哪个 AI，与这些公司没有关联，也未获得其认可。
+Claude、Codex、OpenAI、Antigravity、GLM、Z.ai、OpenCode、Cursor 的名称和标志是其各自所有者的商标。lycao 仅用它们标明是哪个 AI，与这些公司没有关联，也未获得其认可。

@@ -9,8 +9,8 @@ import { dirname, join, relative } from 'node:path';
 import { spawn } from 'node:child_process';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-ws-'))), bin = join(tmp, 'bin'), LOG = join(tmp, 'log'), ROOT = join(tmp, 'rooms');
-// 실제 홈·데이터 폴더와 사용자의 git 설정(diff 도구 등)을 쓰지 않는다. DUGGLE_ROOT가 DUGOUT_ROOT보다 먼저라서 둘 다 넣는다
-Object.assign(process.env, { HOME: join(tmp, 'home'), DUGGLE_ROOT: ROOT, DUGOUT_ROOT: ROOT, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' });
+// 실제 홈·데이터 폴더와 사용자의 git 설정(diff 도구 등)을 쓰지 않는다. LYCAO_ROOT가 DUGOUT_ROOT보다 먼저라서 둘 다 넣는다
+Object.assign(process.env, { HOME: join(tmp, 'home'), LYCAO_ROOT: ROOT, DUGOUT_ROOT: ROOT, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' });
 delete process.env.AI_DEBATE_ROOT;
 for (const d of [bin, ROOT, process.env.HOME]) mkdirSync(d, { recursive: true });
 const { makeDraft, reviseDraft, draftText, openRoom, roomCommand } = await import('../lib/engine.mjs');

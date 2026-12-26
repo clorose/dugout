@@ -81,7 +81,7 @@ const WH = {
   branch: WH_SVG('<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 4-4 4.5-7 5s-5 1.5-5 3"/>'),
   agent: WH_SVG('<circle cx="6" cy="6" r="2.5"/><rect x="13" y="8.5" width="8" height="5" rx="1.5"/><rect x="13" y="16" width="8" height="5" rx="1.5"/><path d="M6 8.5v8a2 2 0 002 2h5M6 11h7"/>'),
   term: WH_SVG('<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15H16"/>'),
-  duggle: () => `<img class="wi" src="${document.querySelector('link[rel="icon"]').href}" alt="duggle">`,
+  lycao: () => `<img class="wi" src="${document.querySelector('link[rel="icon"]').href}" alt="lycao">`,
   orca: () => `<img class="wi app" src="${apiUrl('/avatars/orca.png')}" alt="Orca">`,
 };
 const whItem = (icon, text, cls = '') => `<span class="w ${cls}">${icon}${text ? `<span>${esc(text)}</span>` : ''}</span>`;
@@ -103,13 +103,13 @@ function dashRow(r) {
   const line2 = r.reply?.text ? `<div class="l2">${said(r)}${esc(r.reply.text)}</div>` : '';
   return `<div class="dr ${r.archived ? 'kept' : r.status} ${isPacking(r) ? 'packing' : ''} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null, r.mode === 'solo')}
     <div class="l0">${rowNo(r.id)}<span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
-    ${line2}${whLine(r, r.host ? whItem(WH.duggle(), `${r.host} · ${tr('new.modeSolo')}`) : whItem(WH.duggle(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r))}</div>`;
+    ${line2}${whLine(r, r.host ? whItem(WH.lycao(), `${r.host} · ${tr('new.modeSolo')}`) : whItem(WH.lycao(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r))}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
 const whereOf = x => [appOf(x), brOf(x)].filter(Boolean).join(' · ');
 const appOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orca' : AGENT_LABEL[x.agent] ?? x.agent}${x.canReply ? '' : ` · ${tr('common.readOnly')}`}`
-  : x.source === 'tmux' || x.source === 'pty' ? `${x.source === 'pty' ? 'duggle' : 'tmux'} · ${AGENT_LABEL[x.agent] ?? x.agent}`
+  : x.source === 'tmux' || x.source === 'pty' ? `${x.source === 'pty' ? 'lycao' : 'tmux'} · ${AGENT_LABEL[x.agent] ?? x.agent}`
   : x.source === 'orca' ? `${x.kind === 'terminal' ? tr('src.orcaTerm') : tr('src.orcaChat')}`
   : x.term ? `${x.term === 'iterm' ? 'iTerm2' : 'Terminal'} · ${AGENT_LABEL[x.agent] ?? x.agent}` : `${x.where ?? 'Terminal'} · ${tr('common.readOnly')}`;
 function sessionRow(x) {
@@ -130,9 +130,9 @@ const hiddenHtml = (l = []) => l.length ? `<section class="dsec stale hid${hidOp
 function whereItems(x) {
   const app = x.source === 'peer' ? x.via : x.source, ro = x.canReply ? '' : ` · ${tr('common.readOnly')}`, far = ['peer', 'remote'].includes(x.source) ? x.host : '';
   const kind = app === 'orca' ? tr(x.kind === 'terminal' ? 'src.terminal' : 'src.chat') : app === 'pty' ? tr('src.terminal') : app === 'tmux' ? 'tmux' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : far ? '' : x.where ?? 'Terminal';
-  return whItem(app === 'orca' ? WH.orca() : app === 'pty' ? WH.duggle() : WH.term, [far, kind].filter(Boolean).join(' · ') + ro);
+  return whItem(app === 'orca' ? WH.orca() : app === 'pty' ? WH.lycao() : WH.term, [far, kind].filter(Boolean).join(' · ') + ro);
 }
-const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'duggle' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : x.source === 'remote' || x.source === 'peer' ? x.host : tr('src.terminal')))].join(' · ');
+const sourcesWord = l => [...new Set(l.map(x => x.source === 'orca' ? 'Orca' : x.source === 'tmux' ? 'tmux' : x.source === 'pty' ? 'lycao' : x.term ? (x.term === 'iterm' ? 'iTerm2' : 'Terminal') : x.source === 'remote' || x.source === 'peer' ? x.host : tr('src.terminal')))].join(' · ');
 
 // 진행 중 = AI가 일하는 대화와 내가 답할 대화(끝난 1:1 방, 쉬는 열린 세션, 허락 대기, 머지 대기). 보관한 것은 뺀다 (서버가 뺀 목록을 준다)
 const srvList = () => PROJECT ? SRV.list : DASHDATA?.servers ?? [];
@@ -180,7 +180,7 @@ const archBar = () => `<div class="archbar"><div><span>${esc(ARCH.on ? tr('arch.
     ${ARCH.error ? `<p class="err-text">${esc(ARCH.error)}</p>` : ''}
     ${ARCH.projects.length ? `<div class="pjs"><button type="button" data-archp="" aria-pressed="${!archProject}">${esc(tr('common.all'))}</button>${ARCH.projects.map(p => `<button type="button" data-archp="${esc(p.name)}" aria-pressed="${archProject === p.name}">${esc(archName(p.name))} ${p.n}</button>`).join('')}</div>` : ''}
     ${archProject ? `<div><span>${esc(tr('arch.savedCount', { project: archName(archProject), n: ARCH.total }))}</span><button type="button" class="btn ghost sm danger" data-archdel>${esc(tr('arch.deleteAll'))}</button></div>` : ''}</div>`;
-// 휴지통: 삭제한 방 목록 (~/.duggle/.trash/). 30일 보관 후 자동 삭제
+// 휴지통: 삭제한 방 목록 (~/.lycao/.trash/). 30일 보관 후 자동 삭제
 let TRASH = { items: [] };
 async function loadTrash() {
   const r = await api('/api/trash').then(x => x.json()).catch(() => null);
@@ -190,7 +190,7 @@ async function loadTrash() {
 }
 const trashRow = x => `<div class="dr idle" data-trash="${esc(x.id)}">${face((x.members ?? []).map(m => m.cli))}
     <div class="l0"><span class="tt">${esc(x.title)}</span><span class="tm">${ago(x.deletedAt)}</span></div>
-    ${whLine({ projectName: x.projectName }, whItem(WH.duggle(), `${x.mode === 'solo' ? tr('new.modeSolo') : tr('new.modeDebate')} · ${tr('trash.daysLeft', { n: x.daysLeft })}`))}
+    ${whLine({ projectName: x.projectName }, whItem(WH.lycao(), `${x.mode === 'solo' ? tr('new.modeSolo') : tr('new.modeDebate')} · ${tr('trash.daysLeft', { n: x.daysLeft })}`))}
     <div class="acts"><button type="button" class="btn sm" data-tr-restore="${esc(x.id)}">${esc(tr('trash.restore'))}</button><button type="button" class="btn ghost sm danger" data-tr-del="${esc(x.id)}">${ICON.trash}${esc(tr('trash.deleteForever'))}</button><span class="aerr" role="alert"></span></div></div>`;
 const trashBar = () => `<div class="archbar"><div><span>${esc(tr('trash.notice'))}</span>${TRASH.items.length ? `<button type="button" class="btn ghost sm danger" data-tr-empty>${esc(tr('trash.emptyBtn'))}</button>` : ''}</div></div>`;
 const listOf = (d, k) => k === 'trash' ? TRASH.items : k === 'archive' ? ARCH.sessions : k === 'debates' ? DEBATES.rooms : k === 'agents' ? (d.sessions ?? []) : k === 'active' ? activeOf(d) : k === 'kept' ? keptOf(d) : k.startsWith('tag-') ? byTime([...rooms(d), ...(d.sessions ?? [])].filter(x => `tag-${x.tag}` === k)) : d[k] ?? [];

@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-remote-'));
-// DUGGLE_ROOT가 먼저 읽힌다 (lib/room.mjs). 둘 다 넣어야 진짜 hosts.json을 읽지 않는다
-process.env.DUGGLE_ROOT = tmp;
+// LYCAO_ROOT가 먼저 읽힌다 (lib/room.mjs). 둘 다 넣어야 진짜 hosts.json을 읽지 않는다
+process.env.LYCAO_ROOT = tmp;
 process.env.DUGOUT_ROOT = tmp;
 const bin = mkdtempSync(join(tmpdir(), 'dugout-remote-bin-')), SSH_LOG = join(bin, 'ssh.log');
 writeFileSync(join(bin, 'ssh'), `#!/bin/sh\necho "$@" >> "${SSH_LOG}"\nexit 255\n`, { mode: 0o755 });

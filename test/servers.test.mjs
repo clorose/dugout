@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-srv-')));
-process.env.HOME = tmp; process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, '.dugout'); process.env.DUGOUT_PROJECTS = join(tmp, 'dev');
+process.env.HOME = tmp; process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, '.dugout'); process.env.DUGOUT_PROJECTS = join(tmp, 'dev');
 const SERVER = "import http from 'node:http'; const s = http.createServer((q, r) => r.end('ok')); s.listen(0, '127.0.0.1', () => console.log('listening', s.address().port));";
 const pkg = (dir, dev = 'node s.mjs') => { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'x', packageManager: 'npm@10.0.0', scripts: { dev } })); writeFileSync(join(dir, 's.mjs'), SERVER); };
 const shop = join(tmp, 'dev', 'shop'), git = (...a) => execFileSync('git', ['-C', shop, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { stdio: 'pipe' });
@@ -48,7 +48,7 @@ test('레포의 서버를 찾아 켜고, 로그를 보고, 끈다. 옆 서버는
   assert.deepEqual((await list()).map(s => [s.name, s.on]).sort(), [['api', false], ['web', false]]);
   for (const s of await list()) await m.startServer('shop', s.key, { wait: 100 });
   const web = await find('web', true); await find('api', true);
-  assert.equal(web.by, 'duggle');
+  assert.equal(web.by, 'lycao');
   assert.equal(await (await fetch(`http://127.0.0.1:${web.ports[0]}`)).text(), 'ok');
   assert.match(await m.serverLog('shop', web.id), /listening/);
   await assert.rejects(m.startServer('shop', web.key), /이미 켜져/);
@@ -60,7 +60,7 @@ test('레포의 서버를 찾아 켜고, 로그를 보고, 끈다. 옆 서버는
 test('밖에서 한꺼번에 켠 서버도 나오고, 하나만 꺼도 같이 띄운 것은 남는다', async () => {
   const k = spawn('/bin/sh', ['-c', '(cd web && node s.mjs) & (cd api && node s.mjs) & wait'], { cwd: shop, detached: true, stdio: 'ignore' }); kids.push(k);
   const web = await find('web', true); await find('api', true);
-  assert.notEqual(web.by, 'duggle');
+  assert.notEqual(web.by, 'lycao');
   await m.stopServer('shop', web.id);
   await find('web', false); await find('api', true);
   assert.equal(k.exitCode, null);
@@ -100,8 +100,8 @@ test('끈 서버의 로그는 꺼진 뒤에도 볼 수 있다', async () => {
   assert.deepEqual([again.id, again.log], [`key:${off.key}`, true]);
   assert.match(await m.serverLog('shop', again.id), /listening/);
 });
-test('duggle에서 켠 서버에는 duggle을 켠 쪽의 흔적(Claude · Orca · tmux · node --watch)이 넘어가지 않는다', async t => {
-  // [L3·Neg] [Pair] 넘기면 켠 쪽을 잘못 알아보거나 켠 서버가 duggle에 붙으려 한다. 그 밖의 환경(PATH, HOME)은 그대로 간다
+test('lycao에서 켠 서버에는 lycao를 켠 쪽의 흔적(Claude · Orca · tmux · node --watch)이 넘어가지 않는다', async t => {
+  // [L3·Neg] [Pair] 넘기면 켠 쪽을 잘못 알아보거나 켠 서버가 lycao에 붙으려 한다. 그 밖의 환경(PATH, HOME)은 그대로 간다
   const leak = { CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: '11111111-2222-3333-4444-555555555555', CLAUDE_PID: '4242', ORCA_PANE_KEY: 'tab:leaf', TMUX: '/tmp/tmux-501/default,1,0', TMUX_PANE: '%3', NODE_OPTIONS: '--no-warnings', WATCH_REPORT_DEPENDENCIES: '1' };
   const old = Object.fromEntries(Object.keys(leak).map(k => [k, process.env[k]]));
   Object.assign(process.env, leak);
@@ -120,7 +120,7 @@ test('duggle에서 켠 서버에는 duggle을 켠 쪽의 흔적(Claude · Orca �
   assert.equal(statSync(join(SERVERS, `${c.key}.log`)).mode & 0o777, 0o600);
   assert.equal(statSync(SERVERS).mode & 0o777, 0o700);
   const on = await until(async () => { await m.runningServers({ fresh: true }); return (await m.serversOf('envy')).find(s => s.on); });
-  assert.deepEqual([on.by, on.mark], ['duggle', null]);
+  assert.deepEqual([on.by, on.mark], ['lycao', null]);
   await m.stopServer('envy', on.id);
 });
 
@@ -156,7 +156,7 @@ test('켠 프로그램이 꺼져도 어느 Claude 대화가 켰는지 알고, �
   // dugout에서 켜면 dugout을 켠 Claude의 흔적이 따라가지 않는다
   process.env.CLAUDE_CODE_SESSION_ID = claude;
   await m.startServer('shop', s.key, { wait: 100 });
-  const mine = await find('web', true); assert.equal(mine.by, 'duggle'); assert.equal(mine.mark, null);
+  const mine = await find('web', true); assert.equal(mine.by, 'lycao'); assert.equal(mine.mark, null);
   await m.stopServer('shop', mine.id);
 });
 
@@ -172,7 +172,7 @@ test('[+]로 추가한 스크립트는 포트를 안 열어도 켜짐으로 나�
   // dugout에서 켜고 끈다
   const off = await bot(false); await m.startServer('botty', off.key, { wait: 100 });
   const on = await bot(true);
-  assert.deepEqual([on.ports, on.by, on.role], [[], 'duggle', null]);
+  assert.deepEqual([on.ports, on.by, on.role], [[], 'lycao', null]);
   await assert.rejects(m.removeServer('botty', on.key), /끈 뒤에/);
   assert.ok((await m.allRunning()).some(s => s.project === 'botty' && s.name === 'bot'));
   await until(async () => /bot up/.test(await m.serverLog('botty', on.id)));
@@ -180,7 +180,7 @@ test('[+]로 추가한 스크립트는 포트를 안 열어도 켜짐으로 나�
   await m.stopServer('botty', on.id); await bot(false);
   // 밖에서 켠 것: 한 줄로만 나오고, 끄면 띄운 npm까지 꺼진다. 같은 폴더의 다른 스크립트는 꺼진 채로 나온다
   const k = spawn('npm', ['run', 'bot'], { cwd: botty, detached: true, stdio: 'ignore' }); kids.push(k);
-  const ext = await bot(true); assert.notEqual(ext.by, 'duggle');
+  const ext = await bot(true); assert.notEqual(ext.by, 'lycao');
   assert.deepEqual((await bots()).map(s => [s.name, s.on]), [['bot', true], ['hook', false]]);
   await m.stopServer('botty', ext.id); await bot(false);
   await until(async () => k.exitCode !== null || k.signalCode !== null);
@@ -208,13 +208,13 @@ test('자동으로 찾은 서버도 빼고 다시 넣는다. 끝나는 명령은
   await m.stopServer('roll', l[1].id);
 });
 
-test('서버 별명: package.json duggle.servers와 웹 별명(names.json)을 읽고 되돌린다', async t => {
-  // [Prio] README: 웹에서 붙인 별명(names.json) > package.json의 duggle.servers > 하위 폴더·스크립트 이름
+test('서버 별명: package.json lycao.servers와 웹 별명(names.json)을 읽고 되돌린다', async t => {
+  // [Prio] README: 웹에서 붙인 별명(names.json) > package.json의 lycao.servers > 하위 폴더·스크립트 이름
   const pkgPath = join(alias, 'package.json'), orig = JSON.parse(readFileSync(pkgPath, 'utf8'));
   t.after(() => writeFileSync(pkgPath, JSON.stringify(orig)));
   let [dev] = await m.serversOf('alias');
   assert.deepEqual([dev.name, dev.label, dev.customLabel], ['서버', null, null], '아무것도 안 붙였으면 기본 이름만');
-  writeFileSync(pkgPath, JSON.stringify({ ...orig, duggle: { servers: { dev: '어드민 화면' } } }));
+  writeFileSync(pkgPath, JSON.stringify({ ...orig, lycao: { servers: { dev: '어드민 화면' } } }));
   [dev] = await m.serversOf('alias');
   assert.equal(dev.label, '어드민 화면'); assert.equal(dev.customLabel, null);
   await m.renameServer('alias', dev.key, '내 프론트');
@@ -223,4 +223,7 @@ test('서버 별명: package.json duggle.servers와 웹 별명(names.json)을 �
   await m.renameServer('alias', dev.key, '');
   [dev] = await m.serversOf('alias');
   assert.equal(dev.label, '어드민 화면'); assert.equal(dev.customLabel, null);
+  writeFileSync(pkgPath, JSON.stringify({ ...orig, duggle: { servers: { dev: '예전 이름' } } })); // 이름을 바꾸기 전에 적은 것
+  [dev] = await m.serversOf('alias');
+  assert.equal(dev.label, '예전 이름');
 });

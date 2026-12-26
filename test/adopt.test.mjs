@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dgl-adopt-'))), ROOT = join(tmp, 'root'), CL = join(tmp, 'claude'), CX = join(tmp, 'codex'), ORCA = join(tmp, 'orca'), SC = join(tmp, 'sc.json');
-process.env.HOME = tmp; process.env.DUGGLE_LANG = 'ko';
-Object.assign(process.env, { DUGGLE_ROOT: ROOT, DUGOUT_CLAUDE_DIR: CL, DUGOUT_CODEX_DIR: CX, DUGOUT_ORCA: ORCA, DUGOUT_TMUX: '/nonexistent' });
+process.env.HOME = tmp; process.env.LYCAO_LANG = 'ko';
+Object.assign(process.env, { LYCAO_ROOT: ROOT, DUGOUT_CLAUDE_DIR: CL, DUGOUT_CODEX_DIR: CX, DUGOUT_ORCA: ORCA, DUGOUT_TMUX: '/nonexistent' });
 delete process.env.DUGOUT_ORCA_RUNTIME;
 writeFileSync(ORCA, `#!${process.execPath}\nconst sc = JSON.parse(require('fs').readFileSync(${JSON.stringify(SC)})), a = process.argv.slice(2); console.log(JSON.stringify({ ok: true, result: a[1] === 'list' ? { agents: sc.agents } : { entries: sc.entries } }));`, { mode: 0o755 });
 const orca = (agents = [], entries = []) => writeFileSync(SC, JSON.stringify({ agents, entries })); orca();
@@ -48,7 +48,7 @@ test('Stop Hook이 돌려보낸 대화를 옮기면 Hook 앞의 답도 답으로
   assert.deepEqual(log.slice(0, 4).map(e => [e.event ?? e.kind, e.why ?? e.text, e.turn, e.steps?.length]), [['user', '봐 줘', undefined, undefined], ['ai', '진짜 답', 1, 1], ['hook', '다시 봐', undefined, undefined], ['ai', '이상 없습니다.', 2, undefined]]); assert.equal(st.turn, 2);
 });
 
-test('duggle에서 바꾼 이름은 그 채팅이 닫힌 뒤에도 가져올 목록에 나오고, 새 이름과 원래 제목 둘 다로 찾는다', async () => {
+test('lycao에서 바꾼 이름은 그 채팅이 닫힌 뒤에도 가져올 목록에 나오고, 새 이름과 원래 제목 둘 다로 찾는다', async () => {
   const { setTitle, linkTitle, loadTitles } = await import('../lib/titles.mjs'), cwd = dir('renamed'), f = claude(cwd, 'nnnn-1', [u('원래 첫 말', 1), a('네', 2)]), g = claude(cwd, 'nnnn-2', [u('다른 대화', 1), a('네', 2)]);
   const title = q => pastChats({ q }).items.map(x => [x.key, x.title]);
   setTitle('orca-gone-1', '화면 고치기', null, f); assert.deepEqual([title('화면 고치기'), title('원래 첫 말')], [[['claude:nnnn-1', '화면 고치기']], [['claude:nnnn-1', '화면 고치기']]]);
@@ -79,7 +79,7 @@ test('가져올 수 없는 것: 다른 기기, 없는 대화, 경로를 넣은 k
   assert.equal(pastChats().total, n); assert.equal(existsSync(join(ROOT, 'x')), false);
 });
 
-test('목록: 프로그램이 부른 것과 duggle 채널의 것은 빼고, 찾고, 20개씩 나눈다', () => {
+test('목록: 프로그램이 부른 것과 lycao 채널의 것은 빼고, 찾고, 20개씩 나눈다', () => {
   const cwd = dir('list'); claude(cwd, 'prog-1', [u('자동', 1)], 'sdk-cli'); codex(cwd, 'exec-1', 'codex_exec'); claude(cwd, 'own-1', [u('채널', 1)]); markOwn('own-1');
   for (let i = 0; i < PAGE + 1; i++) claude(cwd, `many-${i}`, [u(`찾을것 ${i}`, 1)]);
   const all = pastChats({ q: 'LIST' }); assert.deepEqual([all.total, all.pages, all.items.length], [PAGE + 1, 2, PAGE]);
@@ -118,7 +118,7 @@ test('옮겨 적은 400개보다 앞의 대화는 원래 기록에서 100개씩 
   rmSync(f); assert.equal(await earlier(id), null); assert.equal(await earlier('r-queue'), null);
 });
 
-test('git 저장소에서 하던 대화: duggle 워크트리로 옮기고, 머지해도 채널이 이어지고, 새 대화로 넘기면 워크트리도 따라간다', async () => {
+test('git 저장소에서 하던 대화: lycao 워크트리로 옮기고, 머지해도 채널이 이어지고, 새 대화로 넘기면 워크트리도 따라간다', async () => {
   Object.assign(process.env, { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' });
   const cwd = dir('gitshop'), git = (...x) => execFileSync('git', ['-C', cwd, ...x], { encoding: 'utf8' }).trim(); git('init', '-q', '-b', 'main'); writeFileSync(join(cwd, 'a.txt'), '1\n'); git('add', '-A'); git('commit', '-qm', 'i'); writeFileSync(join(cwd, 'b.txt'), '하던 것\n');
   claude(cwd, 'tree-1', [u('고쳐', 1), a('고쳤습니다', 2)]);

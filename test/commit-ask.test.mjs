@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-commit-'))), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
-Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGGLE_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-commit-'))), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
+Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, LYCAO_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
 const { takeMarks } = await import('../lib/marks.mjs'), { postRelay, hasRelays, runRelays, wakeText, pushesDone } = await import('../lib/relay.mjs'), { checkWatches, watchedRooms, watchesOf, roomAnswer, addWatch } = await import('../lib/watch.mjs');
 const C = await import('../lib/coach.mjs'), E = await import('../lib/engine.mjs'), R = await import('../lib/room.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -46,7 +46,7 @@ test('남은 작업이 있는 채팅에만 시키고, 됐는지는 git으로 확
   const again = await f.ask('all'); assert.deepEqual(again.said, []); assert.match(f.notes().at(-1), /남은 작업이 없습니다/); assert.equal(hasRelays(), false);
 });
 
-test('푸시: 사용자가 시켰을 때만 한다. 채팅에는 커밋과 머지만 시키고, 모두 합쳐지면 duggle이 직접 올린다', async () => {
+test('푸시: 사용자가 시켰을 때만 한다. 채팅에는 커밋과 머지만 시키고, 모두 합쳐지면 lycao가 직접 올린다', async () => {
   const f = farm(true), a = f.chat('모델'), b = f.chat('소리'), far = () => git(join(tmp, `${basename(f.d)}.git`), 'log', '-1', '--format=%s', 'main'); put(a); put(b, 'b.txt'); f.user('커밋하고 머지해');
   const no = await f.ask('all', 'push'); assert.deepEqual(no.said, []); assert.match(no.back[0], /푸시를 시키지 않았습니다/); assert.deepEqual(watchesOf(f.id), []);
   f.user('푸시까지 해'); const { said } = await f.ask('all', 'push'); assert.deepEqual(said.map(x => x[0]).sort(), ['모델', '소리']); for (const x of said) { assert.match(x[1], /커밋하고 main에 합쳐/); assert.doesNotMatch(x[1], /푸시해|푸시까지/); }

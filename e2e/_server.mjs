@@ -1,4 +1,4 @@
-// E2E 공용 준비 코드: 임시 폴더만 쓰는 duggle 웹 서버를 빈 포트로 띄운다.
+// E2E 공용 준비 코드: 임시 폴더만 쓰는 lycao 웹 서버를 빈 포트로 띄운다.
 //
 // 안전 장치 (실제 AI·실제 홈에 닿지 않게):
 //   - PATH = <임시>/bin:/usr/bin:/bin 뿐이다. <임시>/bin에는 가짜 claude·codex·opencode·agy·osascript·tmux·lsof만 있고,
@@ -104,10 +104,10 @@ const alive = pid => { try { process.kill(pid, 0); return true; } catch { return
 // → app. projects = 서버를 띄우기 전에 만들어 둘 프로젝트 폴더 이름(서버가 프로젝트 폴더 목록을 1분 동안 기억한다),
 //   gitProjects = 그중 git 저장소로 만들 것, sessions = 열린 세션 시험용(지어낸 Claude 기록 폴더 + 가짜 tmux),
 //   register = false면 프로젝트 폴더를 등록하지 않은, 처음 쓰는 상태로 띄운다,
-//   first = true면 모델을 등록하지 않은, duggle을 처음 켠 상태로 띄운다 (첫 실행 안내가 뜬다),
+//   first = true면 모델을 등록하지 않은, lycao를 처음 켠 상태로 띄운다 (첫 실행 안내가 뜬다),
 //   seed(app) = 서버를 띄우기 직전에 부른다 (방·휴지통·파일 심기)
 export async function launch({ projects = [], gitProjects = [], sessions = false, seed = null, register = true, first = false } = {}) {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-e2e-')));
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-e2e-')));
   const dir = Object.fromEntries(['home', 'root', 'bin', 'log', 'fake', 'dummy', 'claude'].map(n => [n, join(base, n)]));
   for (const d of Object.values(dir)) mkdirSync(d, { recursive: true });
   const work = join(dir.home, 'work'); mkdirSync(work);
@@ -117,7 +117,7 @@ export async function launch({ projects = [], gitProjects = [], sessions = false
 
   const env = {
     PATH: `${dir.bin}:/usr/bin:/bin`, HOME: dir.home, TMPDIR: process.env.TMPDIR ?? '/tmp', LANG: 'ko_KR.UTF-8', USER: 'e2e', LOGNAME: 'e2e', SHELL: '/bin/sh',
-    DUGGLE_ROOT: dir.root, ...(register ? { DUGOUT_PROJECTS: work } : {}),
+    LYCAO_ROOT: dir.root, ...(register ? { DUGOUT_PROJECTS: work } : {}),
     DUGOUT_ORCA: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: join(dir.bin, 'lsof'),
     DUGOUT_TMUX: sessions ? join(dir.bin, 'tmux') : '/nonexistent', DUGOUT_CLAUDE_DIR: sessions ? dir.claude : '/nonexistent',
     GIT_AUTHOR_NAME: 'E2E Tester', GIT_AUTHOR_EMAIL: 'e2e@example.invalid', GIT_COMMITTER_NAME: 'E2E Tester', GIT_COMMITTER_EMAIL: 'e2e@example.invalid',

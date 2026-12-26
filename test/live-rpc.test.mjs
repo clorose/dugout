@@ -10,7 +10,7 @@ import { openCodex } from '../lib/codex-live.mjs';
 import { openAgy } from '../lib/agy-live.mjs';
 import { openClaude } from '../lib/claude-live.mjs';
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-rpc-'))), bin = join(tmp, 'ai'), LOG = join(tmp, 'log');
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-rpc-'))), bin = join(tmp, 'ai'), LOG = join(tmp, 'log');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 // "실행"이 든 말이면 명령을 돌려도 되는지 묻고 결과를 답한다
 writeFileSync(bin, `#!/usr/bin/env node

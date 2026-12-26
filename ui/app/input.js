@@ -217,7 +217,7 @@ function renderCtxRing(el, input, model, window, cap, cli) {
 const canCloseAgent = x => x && (x.source === 'tmux' || x.source === 'pty' || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal'));
 // 읽은 답이 남아 있을 때만 안 읽음으로 되돌릴 수 있다
 const canUnread = x => x.id && !x.archived && !isNew(x) && x.status !== 'working' && !!x.reply && (x.source ? !!timeOf(x) : x.last?.kind !== 'user');
-// duggle이 지울 수 없는 채팅을 연 앱의 이름
+// lycao가 지울 수 없는 채팅을 연 앱의 이름
 const appName = x => (x.source === 'peer' ? x.via : x.source) === 'orca' ? 'Orca' : x.term ? x.where : tr('ctx.otherApp');
 // extra = 맨 위에 더 넣을 것 { label, sub, run }. 채널 위쪽 ⋯ 메뉴가 쓴다 (search.js)
 function showCtx(ch, x, y, extra = []) {
@@ -269,7 +269,7 @@ function menuAt(x, y, items) {
   ctxMenu.querySelector('button')?.focus({ preventScroll: true });
   ctxMenu.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; closeCtx(); items[b.dataset.i][1](); };
 }
-// 프로젝트 삭제: duggle에서만 뺀다 (폴더와 대화 파일은 그대로). 되살리기는 프로젝트 옆 +로 같은 폴더를 다시 추가 (lib/projects.mjs addProject)
+// 프로젝트 삭제: lycao에서만 뺀다 (폴더와 대화 파일은 그대로). 되살리기는 프로젝트 옆 +로 같은 폴더를 다시 추가 (lib/projects.mjs addProject)
 async function removeProj(name, on = true) {
   if (on && !(await popup(tr('ctx.confirmRemoveProj', { name }), { ok: tr('act.removeProj'), danger: true }))) return;
   const r = await api('/api/projects/remove', { json: { name, on } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
@@ -450,11 +450,11 @@ function stickEnd(box, low, down) {
   new ResizeObserver(down).observe(box);
 }
 // 답에 띄운 HTML이 알려 준 높이로 맞추고, 지금 테마를 알려 준다. 우리가 띄운 틀이 보낸 것만 듣는다
-const visTheme = w => w?.postMessage({ duggleTheme: document.documentElement.dataset.theme }, '*');
+const visTheme = w => w?.postMessage({ lycaoTheme: document.documentElement.dataset.theme }, '*');
 addEventListener('message', e => {
   const f = [...document.querySelectorAll('.vis iframe, #visDlg iframe')].find(x => x.contentWindow === e.source); if (!f) return;
-  if (e.data?.duggleReady) return visTheme(e.source);
-  const h = Number(e.data?.duggleHeight); if (!(h > 0) || f.closest('#visDlg')) return;
+  if (e.data?.lycaoReady) return visTheme(e.source);
+  const h = Number(e.data?.lycaoHeight); if (!(h > 0) || f.closest('#visDlg')) return;
   const inLog = !!f.closest('#log'), box = inLog ? $('#log') : $('#agentBody'), was = f.offsetHeight, low = inLog ? logLow() : agentLow(), above = f.getBoundingClientRect().top < box.getBoundingClientRect().top, px = Math.min(Math.ceil(h), VIS_MAX);
   if (px === was) return; f.style.height = `${VIS_H[f.src.split('/').pop()] = px}px`;
   if (low) inLog ? followLog() : followAgent(); else if (above) box.scrollTop += px - was;

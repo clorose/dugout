@@ -8,11 +8,11 @@ import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 // /var → /private/var 같은 링크 때문에 경로 비교가 어긋나지 않게 실제 경로로 잡는다
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-wt-')));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-wt-')));
 const ROOT = join(tmp, 'rooms');
 // 실제 홈·데이터 폴더와 사용자의 git 설정(서명, quotePath, 기본 브랜치 이름)을 쓰지 않는다
 Object.assign(process.env, {
-  HOME: join(tmp, 'home'), DUGGLE_ROOT: ROOT, DUGOUT_ROOT: ROOT, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
+  HOME: join(tmp, 'home'), LYCAO_ROOT: ROOT, DUGOUT_ROOT: ROOT, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
   GIT_AUTHOR_NAME: '테스트', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: '테스트', GIT_COMMITTER_EMAIL: 'test@example.com',
 });
 for (const k of ['AI_DEBATE_ROOT', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete process.env[k];
@@ -36,7 +36,7 @@ function repo() {
   return dir;
 }
 const head = dir => git(dir, 'rev-parse', 'HEAD');
-// 이 저장소에서 duggle이 만든 브랜치 (시험이 직접 만드는 것은 main과 feat/…뿐이다)
+// 이 저장소에서 lycao가 만든 브랜치 (시험이 직접 만드는 것은 main과 feat/…뿐이다)
 const taskBranches = dir => git(dir, 'branch', '--format=%(refname:short)').split('\n').filter(b => /^[a-z]+-[a-z]+$/.test(b)).join('\n');
 // 원래 폴더가 한 글자도 안 바뀌었는지 볼 때 쓴다: 커밋, 커밋 안 된 변경, stash
 const snapshot = dir => ({ head: head(dir), status: git(dir, 'status', '--porcelain', '-uall'), stash: git(dir, 'stash', 'list') });

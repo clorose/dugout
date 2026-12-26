@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-tr-'));
 process.env.DUGOUT_CLAUDE_DIR = tmp;
-process.env.DUGGLE_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
+process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 const { readTurns, findTranscript, turnOf, textOf, transcriptOf, usageOf, tasksOf, packingOf, waitingIn, lastStep } = await import('../lib/transcript.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 mkdirSync(join(tmp, 'projects', '-p-app'), { recursive: true }); mkdirSync(join(tmp, 'projects', '-p-app-sub'), { recursive: true });

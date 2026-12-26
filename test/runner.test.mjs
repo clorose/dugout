@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const tmp = mkdtempSync(join(tmpdir(), 'duggle-runner-')), bin = join(tmp, 'bin'), root = join(tmp, 'root'), work = join(tmp, 'work');
+const tmp = mkdtempSync(join(tmpdir(), 'lycao-runner-')), bin = join(tmp, 'bin'), root = join(tmp, 'root'), work = join(tmp, 'work');
 for (const d of [bin, root, work]) mkdirSync(d, { recursive: true });
 // 토론자는 의견만 내고, 의장은 매번 끝내자고 한다 (모두 말한 뒤에야 받아들여진다)
 const FAKE = `#!/usr/bin/env node
@@ -19,7 +19,7 @@ else for (const o of [{ type: 'thread.started', thread_id: 't' }, { type: 'item.
 `;
 for (const n of ['claude', 'codex']) writeFileSync(join(bin, n), FAKE, { mode: 0o755 });
 // 띄운 토론 프로세스는 이 프로세스의 환경을 물려받는다. 가짜 CLI와 임시 데이터 폴더만 보게 한다
-Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, PATH: `${bin}:${process.env.PATH}` });
+Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, PATH: `${bin}:${process.env.PATH}` });
 const R = await import('../lib/room.mjs');
 const { ensureRunner } = await import('../lib/runner.mjs');
 const { sendToRoom } = await import('../lib/engine.mjs');
@@ -42,7 +42,7 @@ test.after(async () => {
 });
 
 test('방에 말을 보내면 토론 프로세스가 떠서 결론까지 돌리고 물러난다', { timeout: 30000 }, async () => {
-  // [L1·EP] README "메시지가 오면 서버가 `duggle --room`을 띄워 토론을 돌린다", "대기 중인 방은 파일뿐이라 자원을 쓰지 않는다"
+  // [L1·EP] README "메시지가 오면 서버가 `lycao --room`을 띄워 토론을 돌린다", "대기 중인 방은 파일뿐이라 자원을 쓰지 않는다"
   const dir = room(); made.push(dir);
   sendToRoom(dir, '랭킹 기준을 정하자');
   const h = await settled(dir);

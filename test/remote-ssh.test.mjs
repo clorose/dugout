@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dg-rssh-')));
 const ROOT = join(tmp, 'root'), bin = join(tmp, 'bin'), FAR = join(tmp, 'far-home');
 for (const d of [ROOT, bin, join(FAR, '.claude', 'sessions'), join(FAR, '.claude', 'projects', '-work-app')]) mkdirSync(d, { recursive: true });
-process.env.DUGGLE_ROOT = ROOT; process.env.DUGOUT_ROOT = ROOT;
+process.env.LYCAO_ROOT = ROOT; process.env.DUGOUT_ROOT = ROOT;
 const LOG = join(tmp, 'ssh.log'), FAIL = join(tmp, 'ssh-fail'), SLOW = join(tmp, 'ssh-slow');
 writeFileSync(join(bin, 'ssh'), `#!/bin/sh
 echo "$@" >> "${LOG}"

@@ -21,7 +21,7 @@ for (const width of [1440, 390]) test(`${width}px: 등록 전에는 안내만 �
     await page.locator('[data-regthis]').click();
     await expect(page.locator('#fList [data-sel="~/work/alpha"]')).toBeVisible();
     await page.screenshot({ path: info.outputPath('done.png') });
-    expect(readFileSync(join(app.root, '.env'), 'utf8')).toMatch(/^DUGGLE_PROJECTS=~\/work$/m);
+    expect(readFileSync(join(app.root, '.env'), 'utf8')).toMatch(/^LYCAO_PROJECTS=~\/work$/m);
     // 이름으로 거르면 더 안쪽의 저장소도 나온다
     await page.locator('#cwdQ').fill('deep-repo');
     await expect(page.locator('#fList [data-sel="~/work/team/deep-repo"]')).toBeVisible();

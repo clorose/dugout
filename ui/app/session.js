@@ -39,7 +39,7 @@ async function openAgent(id) {
 // 열린 세션 하나의 대화. 마지막 쪽을 먼저 그리고, 위로 올리면 앞쪽을 이어 읽는다 (처음 시킨 말까지)
 // HIST = { id, key, items, start }  key = 기록 파일(대화)마다 다르다. start = 더 읽을 위치, 0이면 처음까지 다 읽었다
 let HIST = null, histBusy = false;
-// AI의 말은 더글 채팅(core.js의 msg)과 같은 모양이다: 로고, 이름과 시각, 그 아래에 생각과 답. 한 번에 이어서 한 말은 처음에만 로고와 이름을 붙인다
+// AI의 말은 라이카오 채팅(core.js의 msg)과 같은 모양이다: 로고, 이름과 시각, 그 아래에 생각과 답. 한 번에 이어서 한 말은 처음에만 로고와 이름을 붙인다
 //   took = 그 차례에 걸린 초. 채널처럼 이름 옆에 적는다
 const aiRow = (inner, { cont, who, ts, took, note = '', attrs = '' }) => `<div class="turn m ${cont ? 'cont' : ''}" ${attrs}><div class="gut">${cont ? ts ? hmShort(ts) : '' : av(HIST?.cli ?? who, who)}</div><div class="body">${cont ? '' : `<div class="head"><span class="name">${esc(who)}</span>${ts ? `<span class="time">${hm(ts)}</span>` : ''}${took ? `<span class="time took" title="${esc(tr('room.took'))}">${esc(tookText(took))}</span>` : ''}${note ? `<span class="time">${esc(note)}</span>` : ''}</div>`}${inner}</div></div>`;
 const dayRow = (t, p) => t.ts && (!p?.ts || !sameDay(t.ts, p.ts)) ? `<div class="tday">${dayLabel(t.ts)}</div>` : '';

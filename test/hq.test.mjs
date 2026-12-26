@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-hq-')));
 Object.assign(process.env, { HOME: tmp, // 레포는 홈 안에서만 찾는다
-  DUGGLE_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_LSOF: '/nonexistent', DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_PROJECTS: join(tmp, 'dev'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
+  LYCAO_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_LSOF: '/nonexistent', DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_PROJECTS: join(tmp, 'dev'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
 mkdirSync(join(process.env.DUGOUT_ROOT, '.index'), { recursive: true });
 const repo = n => { const p = join(tmp, 'dev', n); mkdirSync(p, { recursive: true }); writeFileSync(join(p, 'a'), '1'); for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'i']]) execFileSync('git', ['-C', p, ...a]); return p; };
 repo('app'); repo('api'); repo('my-blog');
@@ -196,7 +196,7 @@ test('일하는 중인 대화는 보관했어도 보이고, 저장된 정리나 
 });
 
 test('저장된 정리가 그 답의 것이면 한 줄·묻는지·답장 초안을 그대로 싣는다', () => {
-  // [L1·EP] README "정리한 줄은 ~/.duggle/brief.json에 남고"
+  // [L1·EP] README "정리한 줄은 ~/.lycao/brief.json에 남고"
   const at = now - 1000;
   const row = sit({ sessions: [s('b', 'app', { since: at }), s('newer', 'app', { since: now - 10 })], lines: { b: { at, line: 'DB를 뭘로 할지 물음', ask: true, draft: 'SQLite로 해' } } })[0];
   const t = row.talks.find(x => x.id === 'b');
