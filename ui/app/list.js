@@ -39,9 +39,8 @@ const ST_ICON = {
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   merge: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 3.5 5 10 5"/>',
   box: '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4"/>',
-  work: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
 };
-const pill = ([word, cls, ico]) => word ? `<span class="pill-st ${cls} ${ico ?? ''}">${ico ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ST_ICON[ico]}</svg>` : ''}${esc(word)}</span>` : '';
+const pill = ([word, cls, ico]) => word ? `<span class="pill-st ${cls} ${ico ?? ''}">${ico === 'work' ? '<i class="spin" aria-hidden="true"></i>' : ico ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ST_ICON[ico]}</svg>` : ''}${esc(word)}</span>` : '';
 // 묻는지는 허들이 답 끝의 질문을 읽어 정한 것(t.ask)을 쓴다
 let ASKED = { d: null, s: new Set() };
 const asked = id => { if (ASKED.d !== DASHDATA) ASKED = { d: DASHDATA, s: new Set((DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => t.ask).map(t => t.id))) }; return ASKED.s.has(id); };
