@@ -14,6 +14,7 @@ process.env.DUGOUT_CODEX_DIR = join(tmp, 'codex');
 process.env.DUGOUT_TMUX = join(tmp, '없는-tmux');
 process.env.DUGOUT_ORCA = join(tmp, '없는-orca');
 const { mergeSessions, hostOf, sessionOfMark, doneAt, markUnseen, markSessionSeen, markSessionUnseen, sessionSeenAt, hideSession, hiddenSessions, settleOrca } = await import('../lib/live.mjs');
+const { sessionWait } = await import('../lib/tags.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
 // 프로세스 표: 칸 %1(셸 100 → claude 101), 칸 %2(셸 200 → node 201 → codex), 칸 %3(셸만), Orca 안의 claude 401
@@ -358,6 +359,13 @@ test('그 칸의 Claude가 쉬는 중이면 백그라운드 셸 표시 없이 �
   const orca = [orcaTerm({ text: '' })];
   await settleOrca(orca, [{ pid: 4242, state: 'idle' }], paneEnv('tab1:leaf1'));
   assert.deepEqual([orca[0].status, orca[0].state, orca[0].shell, orca[0].since, orca[0].reply], ['idle', 'done', false, 100, null], 'Claude 쪽 시각이 없으면 Orca의 시각을, 답이 없으면 미리보기 없음을 그대로 둔다');
+});
+
+// 백그라운드가 도는 Orca 채팅에 말을 보내면 진행 중 목록에서 잠깐 사라졌다 나타나던 문제 (Orca는 앞의 답을 비웠고 Claude의 상태는 아직 그대로다)
+test('Orca가 앞의 답을 비운 순간에도 기록의 마지막 답을 보여 목록에서 빠지지 않는다', async () => {
+  const orca = [orcaTerm({ text: '' })];
+  await settleOrca(orca, [{ pid: 4242, state: 'shell', since: 90, reply: { label: 'Claude', text: '앞의 답', ts: 80 } }], paneEnv('tab1:leaf1'));
+  assert.deepEqual([orca[0].reply, sessionWait(orca[0])], [{ label: 'Claude', text: '앞의 답' }, true]);
 });
 
 // [L1·EP] Orca 채팅은 칸 대신 세션 ID를 환경 변수로 준다. 백그라운드 명령을 켜 둔 채 답을 마친 채팅이 '답하는 중'으로 남아 보낸 말이 대기열에 묶이던 문제

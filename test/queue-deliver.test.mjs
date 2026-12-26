@@ -169,6 +169,19 @@ test('방금 보낸 세션에는 10초가 되기 전까지 다음 말을 넣지 
   t.mock.timers.tick(1); await deliver(f.d); assert.deepEqual(f.sent, ['하나', '둘']);
 });
 
+// 답이 3초 만에 끝났는데도 10초를 채우느라 다음 말이 대기 중에 걸리던 문제
+test('답이 끝났으면 10초가 안 됐어도 다음 말을 바로 보낸다', async t => {
+  fresh(t);
+  const f = fake('answered', { status: 'idle', state: 'done', since: T0 - 5_000 });
+  await say('answered', '하나', f.d); t.mock.timers.tick(100);
+  assert.equal((await say('answered', '둘', f.d)).queued, true, '쉬는 중이 된 때가 보내기 전이면 아직 답하지 않은 것이다');
+  t.mock.timers.tick(2_900); f.s.since = Date.now(); await deliver(f.d); assert.deepEqual(f.sent, ['하나', '둘'], '기다리던 말도 답이 끝나면 나간다');
+  t.mock.timers.tick(2_000); f.s.since = Date.now() - 500;
+  assert.equal((await say('answered', '셋', f.d)).queued, false, '답이 끝난 뒤에 보낸 말은 줄 서지 않는다');
+  Object.assign(f.s, { status: 'idle', state: 'blocked', since: Date.now() + 500 }); t.mock.timers.tick(1_000);
+  assert.equal((await say('answered', '넷', f.d)).queued, true, '허락을 묻는 것은 답이 끝난 것이 아니다');
+});
+
 // [L2·BV][Assumption] 보냈지만 AI가 아직 안 읽은 말은 대화에 나올 때까지 화면에 남기고, 2분이 지나면 지운다 (구현의 값)
 test('보낸 말은 대화에 나올 때까지 아직 안 읽은 말로 남고 2분이 되면 사라진다', async t => {
   fresh(t);
