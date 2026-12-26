@@ -1676,6 +1676,7 @@
   "commit.mergedNoPush": "{title}：已合并到 {into}。其余聊天完成后再推送。",
   "commit.noRemote": "{title}：已合并到 {into}。{into} 没有关联的远程仓库，无法推送。",
   "git.merged": "已合并到 {into}",
+  "git.elsewhere": "已在别处合并到 {into}",
   "git.mergeFailed": "未能合并",
   "git.pushing": "正在推送到{to}",
   "git.pushed": "已将 {n} 个提交推送到{to}",

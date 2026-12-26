@@ -1,6 +1,6 @@
 // 새 채널 만들기와 1:1 작업의 워크트리: 만들기, 합칠지 묻기, 머지 화면, 되돌리기.
 import { test, expect } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { launch, gotoApp, openProject, refreshNow, ago } from './_server.mjs';
 
 let app;
@@ -101,6 +101,17 @@ test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI�
   await page.locator('#mergeGo').click(); await expect(dlg).toBeHidden();
   await expect.poll(() => existsSync(`${repo}/SKIP.md`)).toBe(true); expect(app.git(repo, 'status', '--porcelain')).toBe('');
   expect(existsSync(`${app.root}/.worktrees/${id}`)).toBe(false); expect(branches()).not.toContain(app.state(id).worktree.branch); expect(app.state(id).worktree.done).toBeTruthy();
+});
+
+test('물어 둔 작업을 다른 곳에서 합치면 물음과 실패 표시가 사라지고 합쳤다고 나온다', async ({ page }) => {
+  app.rules([{ tool: 'claude', match: '소개 파일을 만들어줘', reply: '만들었습니다.\n\n[[merge: 📝 Docs: 소개]]', write: { file: 'ABOUT.md', text: '소개\n' } }]);
+  await gotoApp(page, app); const id = await makeSolo(page), repo = app.proj('repo-one'), log = page.locator('#log'), at = `${app.root}/.worktrees/${id}`;
+  await say(page, '소개 파일을 만들어줘'); await expect(log.locator('.mask')).toContainText('📝 Docs: 소개');
+  appendFileSync(`${app.root}/${id}/history.jsonl`, JSON.stringify({ ts: Date.now(), kind: 'system', event: 'merge-failed', text: '합치지 못했습니다: 충돌', git: { why: '충돌이 나서 합치지 않았습니다' } }) + '\n');
+  await expect(log.locator('.gitg.bad')).toContainText('충돌이 나서'); await expect(log.locator('.mask')).toHaveCount(1);
+  app.git(at, 'add', '-A'); app.git(at, 'commit', '-qm', '소개'); app.git(repo, 'merge', '-q', app.state(id).worktree.branch);
+  await expect(log.locator('.gitg')).toHaveText('다른 곳에서 main에 합쳤습니다', { timeout: 20_000 }); await expect(log.locator('.mask')).toHaveCount(0);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });
 
 test('바꾼 파일 되돌리기: 무엇이 되돌아가는지 먼저 묻고, 그만두면 그대로다. 되돌려도 원래 폴더는 바뀌지 않는다', async ({ page }) => {

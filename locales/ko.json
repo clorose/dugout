@@ -1676,6 +1676,7 @@
   "commit.mergedNoPush": "{title}: {into}에 머지됐습니다. 푸시는 나머지 채팅까지 끝나면 합니다.",
   "commit.noRemote": "{title}: {into}에 머지됐습니다. {into}에 연결된 원격이 없어 푸시는 하지 못합니다.",
   "git.merged": "{into}에 합쳤습니다",
+  "git.elsewhere": "다른 곳에서 {into}에 합쳤습니다",
   "git.mergeFailed": "합치지 못했습니다",
   "git.pushing": "{to}에 올리는 중",
   "git.pushed": "{to}에 커밋 {n}개를 올렸습니다",

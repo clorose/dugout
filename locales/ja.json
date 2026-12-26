@@ -1676,6 +1676,7 @@
   "commit.mergedNoPush": "{title}: {into} にマージされました。プッシュは残りのチャットが終わってから行います。",
   "commit.noRemote": "{title}: {into} にマージされました。{into} につながるリモートがないため、プッシュはできません。",
   "git.merged": "{into} にマージしました",
+  "git.elsewhere": "別の場所で {into} にマージされました",
   "git.mergeFailed": "マージできませんでした",
   "git.pushing": "{to}にプッシュ中",
   "git.pushed": "{to}にコミット {n} 件をプッシュしました",

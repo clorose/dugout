@@ -1676,6 +1676,7 @@
   "commit.mergedNoPush": "{title}: merged into {into}. It will be pushed when the remaining chats finish.",
   "commit.noRemote": "{title}: merged into {into}. {into} is not linked to a remote, so it cannot be pushed.",
   "git.merged": "Merged into {into}",
+  "git.elsewhere": "Merged into {into} from elsewhere",
   "git.mergeFailed": "Could not merge",
   "git.pushing": "Pushing to {to}",
   "git.pushed": "Commits pushed to {to}: {n}",

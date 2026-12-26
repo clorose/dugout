@@ -52,7 +52,7 @@ import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } f
 import { pastShown } from '../lib/past.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { hasPty, startPtySession } from '../lib/pty.mjs';
-import { hasRelays, runRelays, wakeText } from '../lib/relay.mjs';
+import { hasRelays, runRelays, wakeText, noteLanded, landedFor } from '../lib/relay.mjs';
 import { watchPeer } from '../lib/peer-server.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
@@ -120,7 +120,7 @@ const talksNow = async () => [
 ];
 setInterval(async () => { if (watching) return; watching = true; try {
   if (hasRelays()) await runRelays({ talks: talksNow, back: tellTalk, say: tellTalk });
-  if (hasWatches()) await checkWatches([...await collectSessions(), ...watchedRooms()], { detail: async id => roomAnswer(id) ?? sessionDetail(id), say: tellTalk, ask: wakeText });
+  if (hasWatches()) await checkWatches([...await collectSessions(), ...watchedRooms()], { detail: async id => roomAnswer(id) ?? sessionDetail(id), say: tellTalk, ask: wakeText, over: landedFor });
 } catch (e) { console.error(e.message); } finally { watching = false; } }, 3000);
 // 자율 감독 루프 (lib/manager.mjs): 구단주가 켠 경우에만 15초마다 허들 대화를 점검·실행한다
 let managing = false;
@@ -291,6 +291,7 @@ async function handle(req, res) {
     // 삭제한 프로젝트는 처음부터 뺀다 → 왼쪽 메뉴·입력 대기·허들 어디에도 안 보인다
     const off = new Set(removedProjects()), away = [], [sessions, servers] = (await Promise.all([liveSessions(away), allRunning()])).map(l => withoutRemoved(l, off));
     const hidden = new Set(hiddenSessions()), rooms = withoutRemoved([...indexedRooms(), ...(await peerRooms()).filter(r => !hidden.has(r.id) || !away.push(r))], off).sort((a, b) => b.mtime - a.mtime), d = dashboard(rooms, sessions);
+    for (const r of rooms) if (r.landed) noteLanded(r.id); // 다른 곳에서 합친 채팅은 물음을 거둔다
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
     return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, orders: loadTags().orders, times: timesOf(), jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });

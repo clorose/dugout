@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-relay-')), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, LYCAO_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
 const { takeMarks } = await import('../lib/marks.mjs');
-const { postRelay, hasRelays, runRelays, findTalk, mergeState, wakeText, unasked, pushAsked, pushesDone, tooMany } = await import('../lib/relay.mjs');
+const { postRelay, hasRelays, runRelays, findTalk, mergeState, wakeText, unasked, pushAsked, pushesDone, tooMany, noteLanded, landedFor } = await import('../lib/relay.mjs');
 const { checkWatches, watchedRooms, roomAnswer, watchesOf, addWatch, giveWork, watchView, removeWatch } = await import('../lib/watch.mjs');
 const E = await import('../lib/engine.mjs'), R = await import('../lib/room.mjs'), W = await import('../lib/worktree.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -23,7 +23,7 @@ let clock = Date.now();
 const add = (c, e) => R.appendHistory(c.dir, R.loadHistory(c.dir), { ts: ++clock, ...e }), ai = (c, text, more) => add(c, { kind: 'ai', id: 'claude', text, ...more }), user = (c, text) => add(c, { kind: 'user', text });
 const talk = (c, title, more) => ({ id: c.id, title, project: 'game', cwd: c.cwd, ai: 'Claude', working: false, canTell: true, ...more });
 const run = async talks => { const back = [], said = []; await runRelays({ talks: async () => talks, back: async (id, t) => back.push([id, t]), say: async (id, t) => said.push([id, t]) }); return { back, said }; };
-const check = async () => { const said = []; await checkWatches(watchedRooms(), { detail: async id => roomAnswer(id), say: async (id, t) => said.push([id, t]), ask: wakeText }); return said; };
+const check = async () => { const said = []; await checkWatches(watchedRooms(), { detail: async id => roomAnswer(id), say: async (id, t) => said.push([id, t]), ask: wakeText, over: landedFor }); return said; };
 
 test('기다리기와 넘기기를 적은 줄: 적은 순서대로 여러 개를 떼고, 할 말이 없는 tell은 버린다', () => {
   assert.deepEqual(takeMarks('시켰습니다.\n[[merge: feat: 모델]]\n[[tell: 모델 방 | 합쳐 | 줘]]\n[[wait: 모델 방 | 게임에 넣기]]'), { text: '시켰습니다.', merge: 'feat: 모델', relays: [{ op: 'tell', to: '모델 방', text: '합쳐 | 줘' }, { op: 'wait', to: '모델 방', text: '게임에 넣기' }] });
@@ -63,6 +63,31 @@ test('기다리기: 합치지 못하면 까닭을 알린다', async () => {
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임');
   writeFileSync(join(a.cwd, 'a.txt'), '저쪽\n'); writeFileSync(join(src, 'a.txt'), '이쪽\n'); git(src, 'commit', '-qam', '이쪽'); ai(a, '끝', { merge: { title: 'x' } });
   addWatch(b.id, a.id, { task: '넣기' }); assert.match((await check())[0][1], /합치지 못했습니다/); assert.equal(readFileSync(join(src, 'a.txt'), 'utf8'), '이쪽\n'); assert.ok(R.loadHistory(a.dir).some(e => e.event === 'merge-failed'));
+});
+
+// 근거: 사용자가 고치라고 한 것: 다른 채팅이 충돌을 풀어 합쳤는데 "합칠까요?"와 실패 표시, 기다리는 중이 그대로 남아 있었다
+const events = c => R.loadHistory(c.dir).filter(e => e.event?.startsWith('merge')).map(e => [e.event, !!e.git?.elsewhere]);
+const clash = async () => { // a가 끝냈지만 main과 부딪쳐 못 합쳤고, b가 그것을 기다린다
+  const src = repo(), a = chan(src, '아이콘'), b = chan(src, '받는 쪽'); writeFileSync(join(a.cwd, 'a.txt'), '저쪽\n'); git(a.cwd, 'commit', '-qam', 'feat: 아이콘'); writeFileSync(join(src, 'a.txt'), '이쪽\n'); git(src, 'commit', '-qam', '이쪽');
+  ai(a, '끝', { merge: { title: 'feat: 아이콘' } }); addWatch(b.id, a.id, { task: '받기' }); assert.match((await check())[0][1], /합치지 못했습니다/); assert.equal(watchesOf(b.id).length, 1); return { src, a, b };
+};
+const take = (cwd, a) => { spawnSync('git', ['-C', cwd, 'merge', '-q', R.loadState(a.dir).worktree.branch]); writeFileSync(join(cwd, 'a.txt'), '둘 다\n'); git(cwd, 'commit', '-qam', '충돌 풀기'); };
+test('다른 채팅이 받아서 합치면: 물음과 실패를 거두는 기록이 한 번 남고, 합친 채팅의 기다리기는 깨우지 않고 끝난다', async () => {
+  const { src, a, b } = await clash(); assert.equal(noteLanded(a.id, 0), false); assert.deepEqual(await check(), []); assert.equal(watchesOf(b.id).length, 1); // 아직 안 들어갔다
+  git(b.cwd, 'merge', '-q', 'main'); take(b.cwd, a); assert.equal(noteLanded(a.id, 0), false); // b만 받았고 main에는 없다
+  git(src, 'merge', '-q', R.loadState(b.dir).worktree.branch); assert.equal(noteLanded(a.id), false); // 합치는 중일 수 있어 한 번 더 본다
+  add(b, { kind: 'system', event: 'merge', text: '합침', git: { into: 'main', n: 2 }, ts: Date.now() + 1e6 });
+  assert.equal(noteLanded(a.id, 0), true); assert.equal(noteLanded(a.id, 0), false); assert.deepEqual(events(a), [['merge-failed', false], ['merge', true]]);
+  assert.deepEqual([await check(), watchesOf(b.id).length], [[], 1]); assert.deepEqual([await check(), watchesOf(b.id)], [[], []]);
+});
+test('안 합쳐져서 기다리던 것을 사용자가 합치면 한 번 깨워 이어서 한다', async () => {
+  const { src, a, b } = await clash(); take(src, a);
+  assert.deepEqual(await check(), []); const said = await check(); assert.equal(said.length, 1); assert.equal(said[0][0], b.id); assert.match(said[0][1], /모두 main에[^]*받기/); assert.deepEqual([await check(), watchesOf(b.id)], [[], []]);
+});
+test('합칠지 물은 뒤에 커밋을 되돌렸거나 남의 커밋만 받아 온 것은 합친 것으로 적지 않는다', () => {
+  const src = repo(), a = chan(src, '되돌림'), first = git(a.cwd, 'rev-parse', 'HEAD'); writeFileSync(join(a.cwd, 'x.txt'), 'x\n'); git(a.cwd, 'add', '-A'); git(a.cwd, 'commit', '-qm', 'x'); ai(a, '끝', { merge: { title: 'x' } });
+  git(a.cwd, 'reset', '-q', '--hard', first); writeFileSync(join(src, 'y.txt'), 'y\n'); git(src, 'add', '-A'); git(src, 'commit', '-qm', 'y'); git(a.cwd, 'merge', '-q', 'main');
+  assert.equal(noteLanded(a.id, 0), false); assert.equal(noteLanded(a.id, 0), false); assert.deepEqual(events(a), []);
 });
 
 test('버튼으로 넘기기: 이 대화가 끝나면 합친 뒤 저 대화에 답과 할 일을 한 번 보낸다. 건 쪽에서 보이고 취소된다', async () => {
