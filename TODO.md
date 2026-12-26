@@ -17,20 +17,21 @@
 - 맥 앱은 Apple Silicon만 낸다 (Intel 맥은 `npm i -g lycao`로 브라우저에서 쓴다)
 - 자동 업데이트, 창을 닫았다가 메뉴바·Dock에서 다시 여는 동작 확인
 
-## 0.1.0 — lycao 첫 버전
+## 0.1.x — lycao
 
-duggle 0.7.0까지는 GitHub와 npm에 올렸다 (2026-12-26). lycao는 0.1.0부터 새로 센다. 올리기 전까지 바뀐 것은 `CHANGELOG.md`의 `[0.1.0]`에 적고, 올리는 날 날짜를 붙인다. README와 릴리스 글의 재료는 `shared/0.1.0_기능정리.md`.
+npm에 `lycao@0.1.0`을 올렸다 (2026-12-27, 커밋 `de3fa80`). GitHub 푸시와 `lycao-v0.1.0` 태그·릴리스는 아직이다. 태그는 `de3fa80`에 단다. 그 뒤에 바뀐 것은 `CHANGELOG.md`의 `[Unreleased]`에 적고 0.1.1로 낸다.
 
-0.1.0에 넣을 것:
+0.1.1에 넣을 것:
 
 - (하는 중, `feat/open-files`) 답 속 파일 링크(`[이름](file:///…)`)를 이름만 보이게 하고, 누르면 lycao 안에서 열기. 프로젝트 폴더 안의 것만
 - 채팅 탭: 만들었다(`feat/chat-tabs`). 사용자가 실제로 써 보고 모양을 정한다
 - 지시 바의 `AI가 나누기` 모델 목록(`ui/app/dispatch.js`의 `howMenu`·`howSelect`)은 아직 등록한 모델만 나온다. 다른 곳은 모두 로그인한 AI의 모델이 나온다
 - 화면의 보라색 바꾸기: 아이콘(2-D)은 들어갔다. `ui/app.css`의 `--accent`·`--sel`·`--code-tx`와 `color:#fff`로 박힌 버튼 글자를 차콜로, 앰버는 AI가 일하는 표시에만 쓴다. 어두운 바탕에서 안 보이는 `ui/logo.svg` 글자도 같이. 그림을 보여 주고 정한 뒤 넣는다
-- npm에 `lycao`를 올린 뒤 예전 패키지에 `npm deprecate duggle "lycao로 이름을 바꿨습니다"`로 알린다 (사용자가 직접)
+- `npm deprecate duggle "Renamed to lycao. Please run: npm i -g lycao"` (사용자가 직접). 웹 단추로 걸어서 지금은 기본 문구만 나온다
+- README와 `lycao-v0.1.0` 릴리스 글: 제미나이가 `shared/0.1.0_기능정리.md`로 쓴다. npm 페이지의 README는 0.1.1을 올려야 바뀐다
 - `/clear`를 치면 누적 토큰도 0으로. 설정에 전체·주간·일간 누적 토큰 (사용자가 하자고 하면 화면 그림부터)
 
-0.1.0과 상관없이 나중에 할 것:
+0.1.x와 상관없이 나중에 할 것:
 
 - 서브에이전트 표시가 Orca와 닮았다. 알약 단추 대신 답 속 `한 일` 줄 아래에 이어서 보이기
 
