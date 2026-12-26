@@ -255,7 +255,7 @@
   .chipsrow { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
   .schip-wrap { position:relative; }
   .schip { display:inline-flex; align-items:center; gap:7px; height:40px; padding:0 8px 0 6px; border-radius:10px; border:1px solid var(--line); background:var(--raise); text-align:left; }
-  .schip:hover, .schip.on { border-color:var(--line-2); background:var(--accent-bg); }
+  .schip:hover, .schip.on, .schip[aria-expanded="true"] { border-color:var(--line-2); background:var(--accent-bg); }
   .schip .ord { font-size:12px; font-weight:800; color:var(--accent); }
   .schip .av { width:26px; height:26px; min-width:26px; font-size:12px; }
   .schip b { display:block; font-size:13px; line-height:1.2; }
@@ -1043,6 +1043,7 @@
   .mp-p svg { margin-top:1px; color:var(--tx-2); } .mp-p > span { white-space:normal; } .mp-p b { display:block; line-height:1.35; font-weight:600; } .mp-p small { display:block; margin-top:1px; font-size:12.5px; color:var(--tx-2); } :lang(ko) .mp-p small { word-break:keep-all; }
   .mp-p > i { flex:none; margin-top:1px; font-style:normal; font-weight:700; color:var(--accent); }
   .mp-s { display:flex; margin:4px -4px 0; }
+  .mp-x { min-height:32px; margin:0 -8px; padding:0 8px; border-radius:7px; color:var(--red); font-weight:500; } .mp-x:hover:not(:disabled) { background:var(--red-bg); } .mp-s + .mp-x { margin-top:6px; } @media (pointer:coarse) { .mp-x { min-height:44px; } }
   .mp-s button { position:relative; flex:1; height:28px; opacity:1; }
   .mp-s button::before { content:""; position:absolute; left:0; right:0; top:50%; height:6px; margin-top:-3px; background:var(--line-2); } .mp-s button:first-child::before { border-radius:3px 0 0 3px; left:4px; } .mp-s button:last-child::before { border-radius:0 3px 3px 0; right:4px; }
   .mp-s .fill::before { background:var(--accent); } .mp-s .at::before { background:linear-gradient(90deg, var(--accent) 50%, var(--line-2) 50%); } .mp-s .at:last-child::before { background:var(--accent); }

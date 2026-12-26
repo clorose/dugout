@@ -130,7 +130,7 @@ test('새 채널(토론): 참가자를 더하고 빼고, 글 없이 만들면 �
   await expect(page.locator('#seatChips [data-seat]')).toHaveCount(2);
   // 둘뿐이면 뺄 수 없다
   await page.locator('#seatChips [data-menu="seat1"]').click();
-  await expect(page.locator('#seatChips [data-rm="1"]')).toBeDisabled();
+  await expect(page.locator('.mp [data-drop]')).toBeDisabled();
   await page.keyboard.press('Escape');
   // 같은 AI를 한 명 더
   await page.locator('#seatChips [data-menu="add"]').click();
@@ -140,7 +140,7 @@ test('새 채널(토론): 참가자를 더하고 빼고, 글 없이 만들면 �
   await expect(page.locator('#whoNote')).toContainText('말하는 순서: Claude 1 → Codex → Claude 2');
   // 가운데(Codex)를 뺀다
   await page.locator('#seatChips [data-menu="seat1"]').click();
-  await page.locator('#seatChips [data-rm="1"]').click();
+  await page.locator('.mp [data-drop]').click();
   await expect(page.locator('#seatChips [data-seat]')).toHaveCount(2);
   // 의장 없음으로 (찬반으로 끝낸다)
   await page.locator('#seatChips [data-menu="chair"]').click();
@@ -175,4 +175,19 @@ test('만들 수 없는 채널: 폴더 없는 1:1, 홈 밖 폴더, 없는 폴더
   expect(app.roomIds()).toEqual(before);
   expect(branches()).toEqual(wt);
   expect(app.aiCalls().filter(c => /폴더 없이|홈 밖|나가기|없는 폴더|모르는 참가자/.test(c.prompt))).toEqual([]);
+});
+
+test('새 채널: 등록하지 않은 모델과 노력 수준을 바로 골라 그것으로 시작하고, 다른 AI로도 바꾼다', async ({ page }) => {
+  app.fakeState('models.json', { agy: ['gemini-helium-high\tGemini Helium (High)', 'gemini-helium-low\tGemini Helium (Low)'] });
+  await gotoApp(page, app); const pick = page.locator('.mp'), seat = page.locator('#seatBtn0');
+  await page.evaluate(cwd => openNew(cwd, 'solo'), app.proj('repo-one'));
+  await seat.click(); await pick.locator('.mp-m', { hasText: 'Opus' }).click(); await pick.getByRole('radio', { name: '높음', exact: true }).click(); // 고를 때마다 자리를 새로 그려도 창은 남는다
+  await expect(seat).toContainText(/Opus.* · 높음/); await expect(seat).toHaveAttribute('aria-expanded', 'true');
+  await pick.getByRole('tab', { name: 'Antigravity' }).click(); await expect(pick.locator('.mp-f')).toBeHidden(); // 넘겨받을 대화가 없으니 넘긴다는 말도 없다
+  await pick.locator('.mp-m', { hasText: 'Helium (High)' }).click(); await expect(page.locator('#newHead')).toContainText('Antigravity'); await expect(seat).toContainText('Gemini Helium (High)');
+  await pick.getByRole('tab', { name: 'Claude' }).click(); await pick.locator('.mp-m', { hasText: 'Opus' }).click(); await pick.getByRole('radio', { name: '높음', exact: true }).click();
+  await page.keyboard.press('Escape'); await expect(pick).toHaveCount(0); await expect(seat).toBeFocused();
+  const before = app.roomIds(); await page.locator('#create').click(); await expect.poll(() => app.roomIds().length).toBe(before.length + 1);
+  const id = app.roomIds().find(i => !before.includes(i)); expect(app.state(id).members.map(m => [m.cli, m.model])).toEqual([['claude', 'opus@high']]);
+  expect(app.rootJson('models.json').models.map(m => m.id)).toEqual(['claude:sonnet', 'claude:haiku']); // 고른다고 내 모델에 쌓이지 않는다
 });

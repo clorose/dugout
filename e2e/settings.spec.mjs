@@ -108,7 +108,7 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
     await expect(pane.locator('li.arm')).toHaveCount(0);
     expect(saved(app).models.map(m => m.id)).toContain('codex:gpt-6-luna');
 
-    // 등록한 모델만 지시 바·새 채널에 나온다. 감독 모델은 기능별 모델처럼 모두에서 고른다
+    // 등록한 모델만 지시 바에 나온다. 새 채널과 감독 모델은 기능별 모델처럼 모두에서 고른다
     await page.locator('#setClose').click();
     const names = ['Sonnet', 'Haiku', 'gpt-6-luna', 'model-0777'];
     await page.locator('#cmdHow').click();
@@ -123,8 +123,8 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
     await expect(page.locator('#mgrMdl')).toContainText('gpt-6-luna');
     expect(saved(app).fns.manager).toBe('codex:gpt-6-luna');
     await page.locator('#newBtn').click();
-    await page.locator('[data-menu="seat1"]').click();
-    await expect(page.locator('#seatChips .pop [data-model]')).toHaveText([/^기본 모델/, 'gpt-6-luna']);
+    await page.locator('[data-menu="seat0"]').click();
+    await expect(page.locator('.mp .mp-m', { hasText: 'Opus' })).toBeVisible(); await page.keyboard.press('Escape');
 
     // 두 번 눌러 빼면 쓰던 기능이 기본 모델로 돌아가고, 지시 바에서도 빠진다
     await openSettings(page);

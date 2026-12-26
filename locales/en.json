@@ -637,7 +637,7 @@
   "new.orderRedteam": "All attackers → defender → attackers check again",
   "new.orderReview": "All inspectors → defender → inspectors check again",
   "new.orderIdeas": "Brainstorm separately → merge and narrow down",
-  "new.seatModel": "{name} model",
+  "new.dropSeat": "Remove this seat",
   "new.pickCli": "Which CLI should be started?",
   "new.pickWorker": "Who do you want to work with?",
   "new.addMember": "Add participant · the same AI can be added more than once",

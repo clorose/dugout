@@ -72,7 +72,7 @@ const ICON_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const adLabel = cli => ADAPTERS.find(a => a.id === cli)?.label ?? cli;
 const seatName = i => { const same = seats.filter(x => x.cli === seats[i].cli); return adLabel(seats[i].cli) + (same.length > 1 ? ` ${same.indexOf(seats[i]) + 1}` : ''); };
-const modelLabel = x => x.model ? (mine => mine ? mineName(mine) : modelText(x.model))(mineOf(`${x.cli}:${x.model}`)) : (adapterModel(ADAPTERS.find(a => a.id === x.cli)) ?? tr('common.defaultModel'));
+const modelLabel = x => x.model ? (mine => mine ? mineName(mine) : (m => mineName({ name: modelName(x.cli, m.model), effort: m.effort }))(splitModel(x.model)))(mineOf(`${x.cli}:${x.model}`)) : (adapterModel(ADAPTERS.find(a => a.id === x.cli)) ?? tr('common.defaultModel'));
 function showNew(on) { if (on) showPane('newView'); }
 // live = 터미널 세션: duggle이 연 터미널(없으면 tmux)에서 대화형 CLI를 띄운다 (토론·작업 방이 아니라 열린 세션에 들어간다)
 let LIVE = { tmux: false, clis: [] };
@@ -86,13 +86,12 @@ function setMode(m) {
 // 처음 자리: 등록한 모델이 있는 AI부터 (없으면 Claude와 Codex)
 const firstCli = () => { const l = MINE.models.map(m => m.cli); return !l.length || l.includes('claude') ? 'claude' : l[0]; };
 const secondCli = first => { const l = MINE.models.map(m => m.cli).filter(c => c !== first), usual = first === 'codex' ? 'claude' : 'codex'; return !l.length || l.includes(usual) ? usual : l[0]; };
-// 자리 메뉴: 모델 고르기(내 모델에 등록한 것) · 빼기
-function seatMenu(i) {
-  if (mode === 'live') return addMenu(); // 터미널 세션은 모델을 CLI 안에서 고른다. 누르면 CLI 바꾸기
-  const x = seats[i], list = MINE.models.filter(m => m.cli === x.cli && m.model);
-  const opt = (id, name) => `<button type="button" class="opt" data-model="${i}" data-m="${esc(id)}"><span class="tx">${esc(name)}</span>${(x.model ?? '') === id ? '<span class="ck">✓</span>' : ''}</button>`;
-  return `<div class="pop menu"><div class="grp">${esc(tr('new.seatModel', { name: seatName(i) }))}</div>${opt('', tr('common.defaultModel'))}${list.map(m => opt(m.model, mineName(m))).join('')}<div class="sepl"></div><button type="button" class="opt" data-goset><span class="tx">${esc(tr('set.goAdd'))}</span></button>`
-    + (mode === 'debate' ? `<div class="sepl"></div><button type="button" class="opt danger" data-rm="${i}" ${seats.length > 2 ? '' : 'disabled'}>${esc(tr('act.remove'))}</button>` : '') + '</div>';
+// 자리: 채팅에서 쓰는 창(picker.js)으로 AI·모델·노력 수준을 고른다. 로그인한 AI의 모델이 모두 나온다. 토론이면 여기서 뺀다
+function pickSeat(btn, i) {
+  const x = seats[i]; openMenu = null;
+  openPick(btn, { cur: { cli: x.cli, ...splitModel(x.model) }, clis: pickClis(x.cli), fresh: true,
+    apply: async n => { if (n.cli !== x.cli) dropRoles(); Object.assign(x, { cli: n.cli, model: joinModel(n.model, n.effort) }); renderSeats(); return ''; },
+    ...(mode === 'debate' && { drop: seats.length > 2 ? () => { closePick(); seats.splice(seats.indexOf(x), 1); dropRoles(); renderSeats(); } : null }) });
 }
 // 추가 메뉴: 같은 AI도 계속 넣을 수 있다. 1:1 작업이면 바꾸기
 const addMenu = () => mode === 'live'
@@ -113,7 +112,7 @@ function renderSeats() {
   const solo = solo1(), live = mode === 'live';
   const liveCli = LIVE.clis.find(c => c.id === seats[0]?.cli);
   $('#newHead').textContent = live ? tr('new.headLiveCli', { name: liveCli?.label ?? seats[0]?.cli }) : solo ? tr('new.headSoloTo', { name: seatName(0) }) : tr('new.headDebate');
-  $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" ${solo ? '' : `data-seat="${i}"`} data-menu="seat${i}">${solo ? '' : `<span class="ord">${i + 1}</span>`}${av(x.cli, seatName(i))}<span><b>${esc(live ? (liveCli?.label ?? x.cli) : seatName(i))}</b><small>${esc(live ? tr('new.interactive') : modelLabel(x))}</small></span>${ICON_DOWN}</button>${openMenu === `seat${i}` ? seatMenu(i) : ''}</span>`).join('')
+  $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" id="seatBtn${i}" aria-haspopup="${live ? 'menu' : 'dialog'}" aria-expanded="false" ${solo ? '' : `data-seat="${i}"`} data-menu="seat${i}">${solo ? '' : `<span class="ord">${i + 1}</span>`}${av(x.cli, seatName(i))}<span><b>${esc(live ? (liveCli?.label ?? x.cli) : seatName(i))}</b><small>${esc(live ? tr('new.interactive') : modelLabel(x))}</small></span>${ICON_DOWN}</button>${openMenu === `seat${i}` ? addMenu() : ''}</span>`).join('')
     + `<span class="schip-wrap"><button type="button" class="schip add-chip ${openMenu === 'add' ? 'on' : ''}" data-menu="add">${esc(solo ? tr('act.change') : tr('new.addSeat'))}</button>${openMenu === 'add' ? addMenu() : ''}</span>`
     // 의장: 토론하지 않고 진행만 한다. 참가자와 같은 AI여도 세션이 따로다
     + (mode === 'debate' ? `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="${esc(tr('new.chairTitle'))}">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>${esc(tr('common.chair'))}</b><small>${esc(chair ? ADAPTERS.find(a => a.id === chair)?.label ?? chair : tr('new.noChair'))}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>` : '');
@@ -133,17 +132,17 @@ function renderSeats() {
   $('#newForm').elements.title.placeholder = tr(solo ? 'new.namePlaceholderSolo' : 'new.namePlaceholder');
   for (const r of document.querySelectorAll('#adv .debate-only')) r.hidden = solo;
   $('#advBtn').hidden = live;
+  keepPick(); // 자리를 새로 그려도 떠 있는 고르기 창을 그 자리에 잇는다
 }
 let dragJustEnded = false;
 $('#seatChips').onclick = e => {
   if (dragJustEnded) return; // 끌기가 끝난 뒤 따라오는 클릭은 무시
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
-  if ('goset' in d) { openMenu = null; openSet('models'); }
-  else if (d.chair !== undefined) { chair = d.chair || null; openMenu = null; }
+  const seat = mode !== 'live' && /^seat(\d+)$/.exec(d.menu ?? '');
+  if (seat) { if (openMenu) { openMenu = null; renderSeats(); } return pickSeat($(`#seatBtn${seat[1]}`), Number(seat[1])); } // 터미널 세션은 모델을 CLI 안에서 골라서 CLI만 바꾼다
+  if (d.chair !== undefined) { chair = d.chair || null; openMenu = null; }
   else if (d.menu) openMenu = openMenu === d.menu ? null : d.menu;
-  else if (d.model !== undefined) { seats[d.model].model = d.m || null; openMenu = null; }
-  else if (d.rm !== undefined) { seats.splice(Number(d.rm), 1); dropRoles(); openMenu = null; }
   else if (d.add) { if (solo1()) seats = [{ cli: d.add, model: null }]; else { seats.push({ cli: d.add, model: null }); dropRoles(); } openMenu = null; }
   renderSeats();
 };
@@ -158,7 +157,7 @@ $('#seatChips').addEventListener('pointerdown', e => {
 addEventListener('pointermove', e => {
   if (!drag) return;
   const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
-  if (!drag.on) { if (Math.hypot(dx, dy) < 6) return; drag.on = true; openMenu = null; renderSeats(); drag.chip = $(`#seatChips .schip[data-seat="${drag.from}"]`); drag.chip.classList.add('dragging'); }
+  if (!drag.on) { if (Math.hypot(dx, dy) < 6) return; drag.on = true; openMenu = null; closePick(); renderSeats(); drag.chip = $(`#seatChips .schip[data-seat="${drag.from}"]`); drag.chip.classList.add('dragging'); }
   drag.chip.style.transform = `translate(${dx}px, ${dy}px)`;
   // 포인터에서 가장 가까운 칩 자리에 놓는다
   const chips = [...document.querySelectorAll('#seatChips .schip[data-seat]')];

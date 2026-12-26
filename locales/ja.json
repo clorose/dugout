@@ -637,7 +637,7 @@
   "new.orderRedteam": "攻撃全員 → 防御 → 攻撃が再確認",
   "new.orderReview": "検査全員 → 弁護 → 検査が再確認",
   "new.orderIdeas": "各自で出す → まとめて絞り込む",
-  "new.seatModel": "{name} のモデル",
+  "new.dropSeat": "この席を外す",
   "new.pickCli": "どのCLIを起動しますか",
   "new.pickWorker": "誰と作業しますか",
   "new.addMember": "参加者を追加 · 同じAIを複数回入れられます",

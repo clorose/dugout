@@ -637,7 +637,7 @@
   "new.orderRedteam": "全部攻方 → 守方 → 攻方再次确认",
   "new.orderReview": "全部检查方 → 辩护方 → 检查方再次确认",
   "new.orderIdeas": "各自提出 → 合并并筛选",
-  "new.seatModel": "{name} 的模型",
+  "new.dropSeat": "移除此席位",
   "new.pickCli": "要启动哪个 CLI？",
   "new.pickWorker": "要和谁一起工作？",
   "new.addMember": "添加参与者 · 同一个 AI 可以添加多次",

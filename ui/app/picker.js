@@ -1,6 +1,6 @@
 // ---------- 모델·노력 수준 고르기 ----------
 // 입력칸 아래의 버튼을 누르면 위로 뜨는 창: 찾기, 왼쪽에 AI, 오른쪽에 모델, 아래에 노력 수준.
-// 1:1 방(다른 AI로도 바꾼다), 열린 세션(Orca 채팅, 터미널의 Claude), 토론 참가자 카드가 같이 쓴다.
+// 1:1 방(다른 AI로도 바꾼다), 새 채널의 자리, 열린 세션(Orca 채팅, 터미널의 Claude), 토론 참가자 카드가 같이 쓴다.
 // 모델은 "opus@high"처럼 노력 수준을 뒤에 붙여 나른다 (lib/effort.mjs)
 const effortName = e => (MINE.efforts ?? []).includes(e) ? tr(`effort.${e}`) : e;
 function splitModel(s) {
@@ -50,15 +50,15 @@ function closePick(back) {
   if (back) btn.focus();
 }
 // clis = 고를 수 있는 AI, list = 모델 목록(없으면 그 AI의 목록), def = '기본 모델'도 고를 수 있다, apply({ cli, model, effort }, before) → 오류 글 | ''
-//   own = 대화가 아니라 기능에 쓸 모델을 고른다 (openFnPick)
-function openPick(btn, { cur, clis = [cur.cli], list, def = true, apply, own = null }) {
+//   own = 대화가 아니라 기능에 쓸 모델을 고른다 (openFnPick), fresh = 아직 만들지 않은 채널의 자리라 넘겨받을 대화가 없다, drop = 그 자리를 뺀다 (null = 지금은 못 뺀다)
+function openPick(btn, { cur, clis = [cur.cli], list, def = true, apply, own = null, fresh = false, drop }) {
   if (MP?.btn === btn) return closePick(true);
   closePick();
   const el = document.createElement('div');
   el.className = 'mp'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', tr('common.pickModel'));
   el.innerHTML = `<input type="search" class="mp-q" placeholder="${esc(tr(clis.length > 1 ? 'pick.searchAll' : 'pick.search'))}" aria-label="${esc(tr('pick.search'))}" autocomplete="off" spellcheck="false"><div class="mp-b">${clis.length > 1 ? '<div class="mp-r" role="tablist" aria-orientation="vertical"></div>' : ''}<div class="mp-l"></div></div><div class="mp-f"></div>`;
   (btn.closest('dialog') ?? document.body).append(el); btn.setAttribute('aria-expanded', 'true');
-  MP = { btn, el, cur: { ...cur }, tab: cur.cli, clis, list, def, apply, own, busy: false, err: '' };
+  MP = { btn, el, cur: { ...cur }, tab: cur.cli, clis, list, def, apply, own, fresh, drop, busy: false, err: '' };
   paintPick(); placePick();
   el.querySelector('.mp-l .on')?.scrollIntoView({ block: 'nearest' });
   if (matchMedia('(pointer:fine)').matches) el.querySelector('.mp-q').focus(); // 폰에서는 자판이 창을 가리지 않게
@@ -73,14 +73,14 @@ const inPick = cli => MP.list ?? modelsIn(cli);
 const isCur = (cli, id) => { const c = MP.cur, l = inPick(cli); return !MP.own?.following && cli === c.cli && (id === (c.model ?? '') || (!!id && !!c.model && !l.some(x => x.id === c.model) && modelName(cli, id, l) === modelName(cli, c.model, l))); };
 function paintPick() {
   if (MP.menu) return; // 권한 메뉴 (perm.js)도 이 창을 쓴다
-  const { el, cur, tab, clis, def, err, own } = MP, q = el.querySelector('.mp-q').value.trim().toLowerCase();
+  const { el, cur, tab, clis, def, err, own, fresh, drop } = MP, q = el.querySelector('.mp-q').value.trim().toLowerCase();
   const rail = el.querySelector('.mp-r'), list = el.querySelector('.mp-l'), foot = el.querySelector('.mp-f');
   const row = (cli, x) => { const on = isCur(cli, x.id); return `<button type="button" class="mp-m${on ? ' on' : ''}" data-cli="${cli}" data-m="${esc(x.id)}" aria-pressed="${on}">${q && clis.length > 1 ? av(cli, x.name, 'sm') : ''}<span>${esc(x.name)}</span>${on ? '<i aria-hidden="true">✓</i>' : ''}</button>`; };
   // 목록이 길면 등록해 둔 내 모델을 위에 따로 모은다
   const rows = cli => {
     let l = inPick(cli); const loading = !MP.list && !LISTS[cli];
     if (cli === cur.cli && cur.model && !l.some(x => isCur(cli, x.id))) l = [{ id: cur.model, name: modelName(cli, cur.model, l) }, ...l];
-    if (own) for (const m of MINE.models) { const id = m.cli === cli && splitModel(m.model).model; if (id && !l.some(x => x.id === id)) l = [{ id, name: m.name }, ...l]; } // 이름을 직접 적어 등록한 것
+    if (own || fresh) for (const m of MINE.models) { const id = m.cli === cli && splitModel(m.model).model; if (id && !l.some(x => x.id === id)) l = [{ id, name: m.name }, ...l]; } // 이름을 직접 적어 등록한 것
     if (q) return l.filter(x => `${x.name} ${x.id}`.toLowerCase().includes(q)).slice(0, 200).map(x => row(cli, x)).join('');
     const top = (own?.follow ? `<button type="button" class="mp-m${own.following ? ' on' : ''}" data-follow aria-pressed="${own.following}"><span>${esc(own.follow)}</span>${own.following ? '<i aria-hidden="true">✓</i>' : ''}</button>` : '') + (def ? row(cli, { id: '', name: tr('common.defaultModel') }) : '');
     if (loading) return `${top}<p>${esc(tr('common.loading'))}</p>`;
@@ -92,10 +92,11 @@ function paintPick() {
   list.innerHTML = (q ? clis.map(rows).join('') : rows(tab)) || `<p>${esc(tr('pick.noModel'))}</p>`;
   list.scrollTop = top;
   if (keep) list.querySelector(keep)?.focus({ preventScroll: true });
-  const steps = own && (own.following || !cur.model || (!q && tab !== cur.cli)) ? [] : effortsOf(cur.cli, cur.model, inPick(cur.cli)), at = steps.indexOf(cur.effort), had = foot.contains(on) ? on.dataset.e : null;
-  const other = !q && !own && tab !== cur.cli;
+  const steps = own && (own.following || !cur.model) || (own || fresh) && !q && tab !== cur.cli ? [] : effortsOf(cur.cli, cur.model, inPick(cur.cli)), at = steps.indexOf(cur.effort), had = foot.contains(on) ? on.dataset.e : null;
+  const other = !q && !own && !fresh && tab !== cur.cli;
   foot.innerHTML = (other ? `<p class="mp-n">${esc(tr('pick.swapNote', { name: aiOf(tab).label }))}</p>` : steps.length ? `<div class="mp-e"><b>${esc(tr('effort.title'))}</b><span class="v">${esc(cur.effort ? effortName(cur.effort) : tr('effort.default'))}</span>${(def || own) && cur.effort ? `<button type="button" class="mp-d" data-e="">${esc(tr('effort.reset'))}</button>` : ''}</div>
     <div class="mp-s" role="radiogroup" aria-label="${esc(tr('effort.title'))}">${steps.map((e, i) => `<button type="button" role="radio" data-e="${e}" aria-checked="${i === at}" tabindex="${i === Math.max(0, at) ? 0 : -1}" class="${i <= at ? 'fill' : ''}${i === at ? ' at' : ''}" aria-label="${esc(effortName(e))}" title="${esc(effortName(e))}"></button>`).join('')}</div>` : '')
+    + (drop !== undefined ? `<button type="button" class="mp-x" data-drop${drop ? '' : ' disabled'}>${esc(tr('new.dropSeat'))}</button>` : '')
     + (err ? `<p class="mp-err" role="alert">${esc(err)}</p>` : '');
   foot.hidden = !foot.innerHTML;
   if (had != null) (foot.querySelector(`[data-e="${had}"]`) ?? foot.querySelector('.at'))?.focus();
@@ -144,6 +145,7 @@ document.addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset; if (!d) return;
   if (d.tab) { MP.tab = d.tab; MP.el.querySelector('.mp-q').value = ''; paintPick(); MP.el.querySelector(`[data-tab="${d.tab}"]`).focus(); placePick(); }
   else if (d.follow !== undefined) followBase();
+  else if (d.drop !== undefined) MP.drop();
   else if (d.cli) choose({ cli: d.cli, model: d.m || null, effort: d.cli === MP.cur.cli ? MP.cur.effort : null });
   else if (d.e !== undefined) choose({ ...MP.cur, effort: d.e || null });
 });
@@ -170,11 +172,15 @@ function syncRoomModel(state, lastUsage) {
   const { model, effort } = splitModel(m.model);
   drawPickBtn($('#roomModel'), { cli: cliOf(m.id), model: model ?? (cliOf(m.id) === lastUsage?.cli ? lastUsage.model : null), effort });
 }
+// 고를 수 있는 AI: 로그인한 것과 지금 쓰는 것, 어댑터 순서대로
+function pickClis(cli) {
+  if (!SETUP) loadSetup();
+  return ADAPTERS.map(a => a.id).filter(id => id === cli || id !== 'cursor' && (!SETUP || aiUsable(aiOf(id))));
+}
 const memberCur = m => ({ cli: cliOf(m.id), ...splitModel(m.model) });
 $('#roomModel').onclick = e => {
   const m = curState?.members?.[0]; if (!m) return;
-  const cli = cliOf(m.id), clis = [...new Set([cli, ...ADAPTERS.map(a => a.id).filter(id => id !== 'cursor' && (!SETUP || aiUsable(aiOf(id))))])].sort((a, b) => ADAPTERS.findIndex(x => x.id === a) - ADAPTERS.findIndex(x => x.id === b));
-  if (!SETUP) loadSetup();
+  const clis = pickClis(cliOf(m.id));
   // 바꾸면 참가자 ID가 달라질 수 있어서 누를 때마다 지금 참가자에게 보낸다
   openPick(e.currentTarget, { cur: memberCur(m), clis, apply: async n => (await post('model', { who: curState.members[0].id, cli: n.cli, model: joinModel(n.model, n.effort) })).error ?? '' });
 };
