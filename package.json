@@ -226,7 +226,6 @@
     "ui/logo.svg",
     "ui/mark.svg",
     "ui/server.mjs",
-    "ui/vendor/lucide.LICENSE",
     "ui/vendor/sortable.LICENSE",
     "ui/vendor/sortable.min.js"
   ],
