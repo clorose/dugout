@@ -774,6 +774,7 @@
   "sys.joinFailed": "参加に失敗: {msg}",
   "sys.joined": "{name} さんが参加しました。",
   "sys.modelChanged": "{name} のモデル変更: {from} → {to}",
+  "sys.modelChangedNext": "{name} のモデル変更: {from} → {to} · 次の返答から",
   "sys.isolated": "{name} さんを隔離しました。今後はファイルを読めず、会話だけを見て発言します。",
   "sys.unisolated": "{name} さんの隔離を解除しました。再び作業フォルダのファイルを読めます。",
   "sys.roleSet": "{name} さんの担当: {role}",

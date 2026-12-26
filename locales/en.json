@@ -774,6 +774,7 @@
   "sys.joinFailed": "Failed to join: {msg}",
   "sys.joined": "{name} joined.",
   "sys.modelChanged": "{name} model changed: {from} → {to}",
+  "sys.modelChangedNext": "{name} model changed: {from} → {to} · from the next reply",
   "sys.isolated": "{name} is now isolated. They can no longer read files and speak from the conversation only.",
   "sys.unisolated": "{name} is no longer isolated. They can read files in the working folder again.",
   "sys.roleSet": "{name}'s duty: {role}",

@@ -774,6 +774,7 @@
   "sys.joinFailed": "加入失败：{msg}",
   "sys.joined": "{name} 已加入。",
   "sys.modelChanged": "{name} 模型变更：{from} → {to}",
+  "sys.modelChangedNext": "{name} 模型变更：{from} → {to} · 从下一条回复起生效",
   "sys.isolated": "已隔离 {name}。此后无法读取文件，只能根据对话发言。",
   "sys.unisolated": "已解除 {name} 的隔离，可以再次读取工作目录中的文件。",
   "sys.roleSet": "{name} 的职责：{role}",

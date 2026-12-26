@@ -185,6 +185,19 @@ test('노력 수준은 모델 뒤에 붙어 다니고, 알림에는 사람이 �
   assert.equal(added[0].text, 'Claude 모델 변경: opus · 높음 → opus · 최대');
 });
 
+test('답하는 중에 모델을 바꾸면, 그 답에 안 먹는 AI는 다음 답부터라고 알린다', () => {
+  // Claude만 답하는 중에 바뀐다. Antigravity는 바꾼 뒤에도 하던 답을 앞 모델로 끝낸다 (2026-12-27 실제 기록)
+  const said = (cli, speaking) => {
+    const dir = room({ mode: 'solo', with: `${cli}:a` });
+    put(dir, 'model.json', { op: 'model', who: cli, model: 'b' });
+    return apply(dir, s => { s.speaking = speaking; }).added[0].text;
+  };
+  assert.equal(said('agy', 'agy'), 'Antigravity 모델 변경: a → b · 다음 답부터');
+  assert.equal(said('codex', 'codex'), 'Codex 모델 변경: a → b · 다음 답부터');
+  assert.equal(said('claude', 'claude'), 'Claude 모델 변경: a → b');
+  assert.equal(said('agy', null), 'Antigravity 모델 변경: a → b', '쉬는 중이면 바로 다음 말부터라 덧붙이지 않는다');
+});
+
 // ---------- 1:1 작업을 다른 AI로 ----------
 test('1:1 작업을 다른 AI가 이어받으면 새 세션으로 시작해 앞 대화를 다시 받고, 전에 쓴 ID와 겹치지 않는다', () => {
   const dir = room({ mode: 'solo', with: 'claude:opus' });

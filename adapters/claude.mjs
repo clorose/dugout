@@ -18,6 +18,7 @@ export default {
   name: 'claude',
   label: 'Claude',
   bin: 'claude',
+  modelMidTurn: true, // 켜 둔 채 답하는 중에 모델을 바꾸면 그 답의 다음 단계부터 쓴다. 다른 AI는 하던 답을 앞 모델로 끝낸다 (2026-12-27에 확인)
   setup: {
     installs: {
       curl: 'curl -fsSL https://claude.ai/install.sh | bash',
