@@ -465,8 +465,13 @@ $('#visClose').onclick = () => $('#visDlg').close();
 $('#visDlg').addEventListener('click', e => { if (e.target === $('#visDlg')) $('#visDlg').close(); });
 $('#visDlg').addEventListener('close', () => { $('#visBody').innerHTML = ''; });
 stickEnd($('#log'), logLow, followLog); stickEnd($('#agentBody'), agentLow, followAgent);
-$('#logEnd').onclick = () => { autoscroll = true; logTop = 0; $('#log').scrollTo({ top: $('#log').scrollHeight, behavior: 'smooth' }); };
-$('#agentEnd').onclick = () => { agentPin = null; agentAtEnd = true; agentTop = 0; $('#agentBody').scrollTo({ top: $('#agentBody').scrollHeight, behavior: 'smooth' }); };
+// 맨 아래로. 멀리서부터 미끄러져 내려가면 맥 앱과 Safari가 지나는 자리를 그리지 못해 화면이 텅 빈다. 바로 위까지 건너뛰고 마지막만 미끄러진다
+function slideEnd(box) {
+  const near = box.scrollHeight - box.clientHeight * 1.5; if (box.scrollTop < near) box.scrollTop = near;
+  box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+}
+$('#logEnd').onclick = () => { autoscroll = true; logTop = 0; slideEnd($('#log')); };
+$('#agentEnd').onclick = () => { agentPin = null; agentAtEnd = true; agentTop = 0; slideEnd($('#agentBody')); };
 $('#tokOpen').onclick = () => $('#people').classList.toggle('open');
 $('#tokEye').onclick = () => { try { localStorage.setItem('dugout:toksum', tokSumOn() ? '0' : '1'); } catch {} drawTok(lastView); drawUsage(lastView); };
 $('#peopleBtn').onclick = () => $('#people').classList.toggle('open');
