@@ -19,10 +19,11 @@
 
 ## 0.1.x — lycao
 
-npm에 `lycao@0.1.0`을 올렸다 (2026-12-27, 커밋 `de3fa80`). GitHub 릴리스는 `lycao-v0.1.0`이고 태그는 `de3fa80`에 달았다. 0.1.1(새 색, 새 README)은 버전만 올려 두었다. 남은 순서: 사용자가 `npm publish`, 맥 앱 다시 만들어 깔기, `lycao-v0.1.1` 태그와 릴리스(`.dmg`는 직접 만들어 붙인다. GitHub 작업은 릴리스 글만 만든다).
+npm에 `lycao@0.1.1`까지 올렸다 (2026-12-27). GitHub 릴리스와 태그는 `lycao-v0.1.0`(커밋 `de3fa80`), `lycao-v0.1.1`(커밋 `1a57915`). GitHub 작업은 릴리스 글만 만드니, `.dmg`는 `node desktop/build.mjs`로 만들어 `gh release upload`로 붙인다.
 
 0.1.2에 넣을 것:
 
+- GitHub 저장소 이름을 `dugout`에서 `lycao`로 바꿀지 사용자가 정한다. 바꾸면 README 네 언어의 링크와 `package.json`의 주소도 고친다
 - (하는 중, `feat/open-files`) 답 속 파일 링크(`[이름](file:///…)`)를 이름만 보이게 하고, 누르면 lycao 안에서 열기. 프로젝트 폴더 안의 것만
 - 채팅 탭: 만들었다(`feat/chat-tabs`). 사용자가 실제로 써 보고 모양을 정한다
 - 지시 바의 `AI가 나누기` 모델 목록(`ui/app/dispatch.js`의 `howMenu`·`howSelect`)은 아직 등록한 모델만 나온다. 다른 곳은 모두 로그인한 AI의 모델이 나온다
