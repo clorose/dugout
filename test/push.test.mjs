@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-push-'))), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGGLE_LANG: 'ko', HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
-const { pushOrder, pushOrdered, pushBranch, pushAndTell } = await import('../lib/push.mjs'), { tt } = await import('../lib/i18n.mjs'), R = await import('../lib/room.mjs');
+const { pushOrder, pushOrdered, pushBranch, pushAndTell, pushPlan } = await import('../lib/push.mjs'), { tt } = await import('../lib/i18n.mjs'), R = await import('../lib/room.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const git = (cwd, ...a) => { const r = spawnSync('git', ['-C', cwd, ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
 
@@ -47,4 +47,15 @@ test('올리는 중에 또 부탁하면: 같은 방에는 한 번만 적고, 그
   for (const x of [a, b]) assert.deepEqual(notes(x), [['pushed', 'main 브랜치를 푸시했습니다. 커밋 1개가 올라갔습니다.']]);
   one('셋'); const first = pushAndTell(a, d, 'main'); await new Promise(r => setTimeout(r, 150)); one('넷'); await Promise.all([first, pushAndTell(a, d, 'main')]);
   assert.deepEqual(notes(a).slice(1).map(x => x[1]), Array(2).fill('main 브랜치를 푸시했습니다. 커밋 1개가 올라갔습니다.')); assert.equal(git(far, 'log', '-1', '--format=%s', 'main'), '넷');
+});
+
+// 근거: 화면은 기록의 말이 아니라 값으로 그 사람의 언어로 보여 준다. 저장소가 공개라 주소의 계정·토큰이 기록에 남으면 안 된다
+test('무엇이 어디로 올라가는지: 커밋 제목과 웹 주소를 적되, 주소의 토큰은 남기지 않는다. 까닭은 번역할 수 있는 이름으로 남긴다', async () => {
+  const far = join(tmp, 'g.git'), d = join(tmp, 'g'), one = m => git(d, 'commit', '-q', '--allow-empty', '-m', m); git(tmp, 'init', '-q', '--bare', '-b', 'main', far); mkdirSync(d); git(d, 'init', '-q', '-b', 'main'); one('하나'); git(d, 'remote', 'add', 'origin', far); git(d, 'push', '-q', '-u', 'origin', 'main');
+  one('✨ Feat: 둘\t탭'); one('셋'); const plain = pushPlan(d, 'main'); assert.deepEqual([plain.n, plain.list.map(x => x[1]), plain.to, plain.view], [2, ['셋', '✨ Feat: 둘\t탭'], undefined, undefined]);
+  for (const [url, to, start] of [['git@github.com:me/app.git', 'GitHub', 'https://github.com/me/app/compare/'], ['https://me:tok123@github.com/me/app.git', 'GitHub', 'https://github.com/me/app/compare/'], ['ssh://git@gitlab.com:22/g/s/app.git', 'GitLab', 'https://gitlab.com/g/s/app/-/compare/'], ['git@work:me/app.git', undefined, undefined]]) {
+    git(d, 'config', 'remote.origin.url', url); const p = pushPlan(d, 'main'); assert.equal(p.to, to, url); if (start) assert.ok(p.view.startsWith(start), p.view); else assert.equal(p.view, undefined); assert.doesNotMatch(JSON.stringify(p), /tok123/); }
+  git(d, 'config', 'remote.origin.url', join(tmp, '없는.git')); const dir = join(root, 'g1'); mkdirSync(dir); R.saveState(dir, { mode: 'solo', cwd: d, members: [], status: 'idle' }); await pushAndTell(dir, d, 'main');
+  const bad = R.loadHistory(dir).at(-1); assert.equal(bad.event, 'push-failed'); assert.equal(bad.git.n, 2); assert.ok(bad.git.why);
+  for (let i = 0; i < 60; i++) one(`많이 ${i}`); assert.deepEqual([pushPlan(d, 'main').n, pushPlan(d, 'main').list.length], [62, 50]);
 });

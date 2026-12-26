@@ -234,6 +234,7 @@
     "discord": "node --watch discord/bot.mjs",
     "discord:setup": "node discord/bot.mjs --setup",
     "app:build": "node desktop/build.mjs",
+    "prepublishOnly": "node --test test/i18n*.test.mjs",
     "test": "node --test test/*.test.mjs",
     "test:e2e": "playwright test"
   },
