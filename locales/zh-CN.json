@@ -359,6 +359,7 @@
   "cwd.hiddenCount": "已隐藏 {n} 个文件夹",
   "cwd.hiddenRoots": "已隐藏分组 {n}",
   "arch.msgCount": "{n} 条",
+  "arch.noProject": "其他",
   "arch.savedCount": "{project} 中已保存 {n} 条对话",
   "arch.deleteAll": "全部删除",
   "arch.savedChat": "已保存对话",

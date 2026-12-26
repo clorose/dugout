@@ -359,6 +359,7 @@
   "cwd.hiddenCount": "{n} hidden folders",
   "cwd.hiddenRoots": "{n} hidden groups",
   "arch.msgCount": "{n} msgs",
+  "arch.noProject": "Other",
   "arch.savedCount": "{n} archived chats in {project}",
   "arch.deleteAll": "Delete all",
   "arch.savedChat": "Archived chat",

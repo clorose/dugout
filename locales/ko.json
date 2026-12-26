@@ -359,6 +359,7 @@
   "cwd.hiddenCount": "숨긴 폴더 {n}개",
   "cwd.hiddenRoots": "숨긴 등록 폴더 {n}",
   "arch.msgCount": "메시지 {n}개",
+  "arch.noProject": "기타",
   "arch.savedCount": "{project}의 저장된 대화 {n}개",
   "arch.deleteAll": "모두 지우기",
   "arch.savedChat": "저장한 대화",

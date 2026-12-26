@@ -144,7 +144,7 @@ async function openArch(id) {
   current = null; currentAgent = null; currentSrv = null; showPane('agentView'); currentArch = id; markSel(); screen('detail'); agentLoad++;
   const x = ARCH.sessions.find(s => s.id === id), body = $('#agentBody'); HIST = null;
   $('#agentView > footer').hidden = true; $('#agentErr').textContent = '';
-  drawHead('agentTitle', { id, project: x?.project, title: x?.title ?? tr('common.untitled'), fixed: true });
+  drawHead('agentTitle', { id, project: archName(x?.project), title: x?.title ?? tr('common.untitled'), fixed: true });
   $('#agentSub').textContent = [x?.first_at ? new Date(x.first_at).toLocaleDateString(I18N.locale || 'ko-KR') : null, tr('arch.savedChat')].filter(Boolean).join(' · ');
   $('#agentActs').innerHTML = `<button type="button" class="btn ghost sm danger" data-archs>${esc(tr('arch.deleteChat'))}</button>`;
   body.innerHTML = '<div id="turns"><div class="dskel"></div><div class="dskel"></div></div>';

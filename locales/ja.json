@@ -359,6 +359,7 @@
   "cwd.hiddenCount": "非表示フォルダ {n}件",
   "cwd.hiddenRoots": "非表示グループ {n}",
   "arch.msgCount": "{n}件",
+  "arch.noProject": "その他",
   "arch.savedCount": "{project}の保存済み会話 {n}件",
   "arch.deleteAll": "すべて削除",
   "arch.savedChat": "保存済みの会話",
