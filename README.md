@@ -220,7 +220,7 @@ tailscale serve --bg 4747
 ```
 
 - Only `localhost`, `127.0.0.1`, and `*.ts.net` hosts are accepted (`DUGOUT_HOSTS` for custom hosts). Never expose with `0.0.0.0` or `tailscale funnel`.
-- Pair two lycao instances across machines (listens on port `4748` only when enabled; when both machines run v0.7+, you can also open and chat in paired 1:1 channels, send images, and approve/deny permissions — debates, deletion, and permission changes stay on the host machine):
+- Pair two lycao instances across machines (listens on port `4748` only when enabled; when both machines run lycao (or duggle v0.7), you can also open and chat in paired 1:1 channels, send images, and approve/deny permissions — debates, deletion, and permission changes stay on the host machine):
 
 ```bash
 lycao pair                         # on the machine hosting sessions

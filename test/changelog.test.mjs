@@ -129,7 +129,7 @@ test('loadChangelog: package.json 버전이 CHANGELOG.md에 적혀 있다 (실�
   // [Inv] 버전을 올리면 CHANGELOG.md의 [Unreleased]를 그 버전으로 묶는다 (AGENTS.md npm 배포)
   const data = loadChangelog();
   assert.match(data.version, /^\d+\.\d+\.\d+/);
-  assert.ok(data.releases.length >= 2);
+  assert.ok(data.releases.length >= 1);
   assert.ok(data.releases.some(r => r.version === data.version));
 });
 

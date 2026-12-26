@@ -81,7 +81,7 @@ test('업데이트 노트 창: 버전 배지 클릭 시 CHANGELOG 내용이 열�
   await page.goto(baseUrl);
   await page.locator('#verBtn').click();
   await expect(page.locator('#changelogDlg')).toBeVisible();
-  await expect(page.locator('#changelogBody')).toContainText('v0.2.0');
+  await expect(page.locator('#changelogBody')).toContainText('v0.1.0');
   await expect(page.locator('#changelogBody')).toContainText('현재 버전');
   await page.locator('#changelogClose').click();
   await expect(page.locator('#changelogDlg')).not.toBeVisible();

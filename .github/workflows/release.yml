@@ -3,11 +3,11 @@ name: Release
 on:
   push:
     tags:
-      - 'v*'
+      - 'lycao-v*' # v0.3.0~v0.7.0은 이름이 duggle이던 때의 태그라 겹치지 않게 앞에 이름을 붙인다
   workflow_dispatch:
     inputs:
       tag:
-        description: '릴리즈할 태그 (예: v0.2.0)'
+        description: '릴리즈할 태그 (예: lycao-v0.1.0)'
         required: true
         type: string
 
@@ -41,7 +41,7 @@ jobs:
           TAG: ${{ steps.notes.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "lycao $TAG" --notes-file release-notes.md
+            gh release edit "$TAG" --title "lycao ${TAG#lycao-}" --notes-file release-notes.md --latest
           else
-            gh release create "$TAG" --title "lycao $TAG" --notes-file release-notes.md
+            gh release create "$TAG" --title "lycao ${TAG#lycao-}" --notes-file release-notes.md --latest
           fi
