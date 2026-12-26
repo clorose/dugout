@@ -77,7 +77,7 @@ export function render(e, owner) {
   if (e.event === 'ask') {
     if (e.form) return split(`<@${owner}> ${e.form === 'plan' ? '📋' : '❓'} **${e.text}**\n${e.what}\n${tt(e.form === 'plan' ? 'fmt.planHint' : 'fmt.pickAskHint')}`).map((content, i) => ({ content, ping: i === 0 }));
     const code = (t, lang = '') => t ? `\n\`\`\`${lang}\n${t.replace(/```/g, "'''")}\n\`\`\`` : '';
-    return split(`<@${owner}> 🔐 **${e.text}**${code(e.what)}${code(e.patch?.length > 1200 ? `${e.patch.slice(0, 1200)}\n${tt('ask.cut', { n: e.patch.length - 1200 })}` : e.patch, 'diff')}\n${tt('fmt.askHint')}`).map((content, i) => ({ content, ping: i === 0 }));
+    return split(`<@${owner}> 🔐 **${e.text}**${e.why ? `\n${e.why}` : ''}${code(e.what)}${code(e.patch?.length > 1200 ? `${e.patch.slice(0, 1200)}\n${tt('ask.cut', { n: e.patch.length - 1200 })}` : e.patch, 'diff')}\n${tt('fmt.askHint')}`).map((content, i) => ({ content, ping: i === 0 }));
   }
   // 모드 전환 알림은 눈에 띄게 (리뷰용 diff는 AI에게만 넘기고 스레드에는 올리지 않는다)
   if (e.event === 'mode') return split(`🔀 **${e.text}**`).map(content => ({ content }));

@@ -568,3 +568,10 @@ test('정리할 결론: 마지막으로 끝난 토론에 결론이 있고 그 �
   ];
   for (const [name, history, want] of rows) await t.test(name, () => assert.equal(R.docTarget(history), want));
 });
+
+test('허락 창에 적는 까닭: AI가 알려 준 것이 먼저이고, 없으면 권한으로 안다', async () => {
+  const { askWhy } = await import('../lib/perm.mjs'), w = o => askWhy(o);
+  assert.equal(w({ why: 'out', perm: 'edit', tool: 'Edit' }), 'ask.why.out'); assert.equal(w({ why: 'net', perm: 'auto' }), 'ask.why.net');
+  assert.equal(w({ perm: 'auto', tool: 'Bash' }), 'ask.why.risk'); assert.equal(w({ perm: 'ask', tool: 'Bash' }), 'ask.why.ask');
+  assert.equal(w({ perm: 'edit', tool: 'Bash', cmdAsks: true }), 'ask.why.cmd'); assert.equal(w({ perm: 'edit', tool: 'Bash' }), 'ask.why.edit'); assert.equal(w({ perm: 'plan', tool: 'Bash' }), null, '모르면 지어내지 않는다');
+});

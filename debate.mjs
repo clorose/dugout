@@ -41,7 +41,7 @@ import { nextOut } from './lib/queue-order.mjs';
 import { isClear } from './lib/commands.mjs';
 import { startsWithAny, tt } from './lib/i18n.mjs';
 import { prompt } from './lib/prompts.mjs';
-import { permOf } from './lib/perm.mjs';
+import { permOf, askWhy } from './lib/perm.mjs';
 import { openTree, hasWork } from './lib/merge.mjs';
 import { takeMarks } from './lib/marks.mjs';
 import { loadTitles, setTitle } from './lib/titles.mjs';
@@ -495,10 +495,10 @@ function hooked(me, why) {
   add({ kind: 'system', event: 'hook', text: 'Stop hook feedback', why });
 }
 // 허락 요청: 방 기록에 남기고 state.asking에 둔다. 사용자가 답하면 control의 answer로 온다
-const TOOL_WORD = { Bash: 'ask.run', Edit: 'ask.edit', Write: 'ask.edit', NotebookEdit: 'ask.edit', WebFetch: 'ask.web', WebSearch: 'ask.web', Permission: 'ask.more' };
+const TOOL_WORD = { SandboxNetworkAccess: 'ask.net', Bash: 'ask.run', Edit: 'ask.edit', Write: 'ask.edit', NotebookEdit: 'ask.edit', WebFetch: 'ask.web', WebSearch: 'ask.web', Permission: 'ask.more' };
 const short = t => [`/private${state.cwd}`, state.cwd].reduce((s, d) => s.replaceAll(`${d}/`, ''), t); // 작업 폴더 안의 경로는 짧게
 const cut = (t, n) => t.length > n ? `${t.slice(0, n)}\n${tt('ask.cut', { n: t.length - n })}` : t; // 보이지 않는 뒷부분이 있으면 알린다 (모르고 허락하지 않게)
-const askWhat = ({ diff, ...i } = {}) => cut(short(String(i.command ?? i.file_path ?? i.notebook_path ?? i.url ?? i.query ?? i.pattern ?? i.path ?? (Object.keys(i).length ? JSON.stringify(i) : ''))), 4000);
+const askWhat = ({ diff, ...i } = {}) => cut(short(String(i.command ?? i.file_path ?? i.notebook_path ?? i.url ?? i.host ?? i.query ?? i.pattern ?? i.path ?? (Object.keys(i).length ? JSON.stringify(i) : ''))), 4000);
 const marked = (t, m) => String(t ?? '').replace(/\n$/, '').split('\n').map(l => m + l).join('\n');
 const askDiff = (i = {}) => cut(i.diff ? i.diff : i.new_string != null ? `${marked(i.old_string, '-')}\n${marked(i.new_string, '+')}` : i.content != null ? marked(i.content, '+') : i.new_source != null ? marked(i.new_source, '+') : '', 20000);
 // 선택지로 묻는 것 → [{ q, multi, opts: [{ t, d }] }]
@@ -512,8 +512,9 @@ function asked(me, q) {
     return save();
   }
   const what = askWhat(q.input), diff = askDiff(q.input), tool = TOOL_WORD[q.tool] ? tt(TOOL_WORD[q.tool]) : q.tool;
-  (state.asking ??= []).push({ id: q.id, who: me.id, tool, what });
-  add({ kind: 'system', event: 'ask', who: me.id, ask: q.id, tool, what, ...(diff && { patch: diff }), ping: true, text: tt('sys.ask', { name: me.label, tool }) });
+  const k = askWhy({ why: q.why, perm: permOf(me.adapter, me.perm), tool: q.tool, cmdAsks: me.adapter.cmdAsks }), why = k ? tt(k) : '', note = q.note && String(q.note).trim() !== what ? short(String(q.note)).slice(0, 300) : '';
+  (state.asking ??= []).push({ id: q.id, who: me.id, tool, what, why });
+  add({ kind: 'system', event: 'ask', who: me.id, ask: q.id, tool, what, why, ...(note && { note }), ...(diff && { patch: diff }), ping: true, text: tt('sys.ask', { name: me.label, tool }) });
   save();
 }
 function noAsk(id) { if (state.asking?.some(x => x.id === id)) { state.asking = state.asking.filter(x => x.id !== id); save(); } }

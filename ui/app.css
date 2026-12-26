@@ -136,6 +136,7 @@
   .att.form .op i { flex:none; width:16px; height:16px; margin-top:2px; border:1.5px solid var(--muted); border-radius:50%; } .att.form .op[role=checkbox] i { border-radius:4px; } .att.form .op[aria-checked=true] i { border-color:var(--accent); background:radial-gradient(var(--accent) 45%, transparent 50%); } .att.form .op[role=checkbox][aria-checked=true] i { background:var(--accent); }
   .att.form .op span { min-width:0; overflow-wrap:anywhere; } .att.form .op b { font-weight:600; font-size:14px; } .att.form .op small { display:block; margin-top:1px; color:var(--muted); font-size:12.5px; } .att.form .oth { display:block; margin-top:8px; color:var(--muted); font-size:12.5px; } .att.form .plan { max-height:50vh; overflow:auto; }
   .att.ask:not(.open) .ah { font-size:13px; font-weight:600; color:var(--tx-2); }
+  .att.ask > .why { margin:0 0 6px; font-size:13.5px; color:var(--tx-2); overflow-wrap:anywhere; }
   .att.ask > pre { max-height:200px; overflow:auto; } .att.ask .aa { display:flex; gap:8px; margin-top:10px; } .att.ask .err { margin-top:8px; color:var(--red); font-size:13px; }
   .att pre { margin:6px 0 0; font:12.5px/1.56 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; }
   .att summary { margin-top:8px; padding:4px 0; font-size:13px; cursor:pointer; }
