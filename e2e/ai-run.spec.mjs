@@ -332,7 +332,7 @@ test('자율 감독이 꺼져 있으면 입력 대기 대화가 있어도 AI를 
   expect(mgr.aiCalls().length).toBe(1);
 });
 
-test('채팅으로 시켜서 기다리기: ⋯ 메뉴에는 없고, 기다리는 것이 입력칸 위에 보이고, 다른 대화가 끝나면 AI가 깨어나 이어서 한다', async ({ page }) => {
+test('채팅으로 시켜서 기다리기: 기다리는 것이 입력칸 위에 보이고, 다른 대화가 끝나면 AI가 깨어나 이어서 한다', async ({ page }) => {
   app.rules([{ tool: 'claude', match: '기다리던 대화가 일을 마쳤습니다', reply: '빌드 결과를 받았습니다.' }, { tool: 'claude', match: '빌드 돌려줘', hold: 'hold-watch', reply: '빌드가 끝났습니다. 오류 0개.' }, { tool: 'claude', match: '끝나면 받아서', reply: '기다리겠습니다.\n\n[[wait: 빌드 맡긴 대화 | 결과 확인하기]]' }]);
   app.hold('hold-watch');
   const mk = title => newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title, seats: [{ cli: 'claude' }] });
@@ -342,7 +342,7 @@ test('채팅으로 시켜서 기다리기: ⋯ 메뉴에는 없고, 기다리는
   const more = page.locator('#roomMore'), menu = page.locator('.ctx'), chip = page.locator('#roomW .wchip');
 
   // 열고 닫기: 다시 누르면 닫히고, Esc는 메뉴만 닫고 ⋯로 돌아온다
-  await more.click(); await expect(menu.locator('[data-act="pin"], [data-act="delete"]')).toHaveCount(2); await expect(menu.locator('[data-act="extra"]')).toHaveCount(0);
+  await more.click(); await expect(menu.locator('[data-act="pin"], [data-act="delete"]')).toHaveCount(2); await expect(menu.locator('[data-act="extra"]')).toHaveCount(2);
   await more.click(); await expect(menu).toHaveCount(0);
   await more.click(); await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0); await expect(more).toBeFocused(); await expect(page.locator('#chat')).toBeVisible();
   await more.click(); await menu.locator('[data-act="pin"]').click();
@@ -362,6 +362,31 @@ test('채팅으로 시켜서 기다리기: ⋯ 메뉴에는 없고, 기다리는
   // 토론은 받는 쪽이 될 수 없다
   const d = await newRoom(page, { mode: 'debate', cwd: app.proj('alpha-web'), title: '토론 방', seats: [{ cli: 'claude' }, { cli: 'codex' }] });
   expect((await post(page, `/api/rooms/${d}/watch`, { subject: work })).status()).toBe(400);
+});
+
+test('⋯ 메뉴로 기다리기와 넘기기: 대화를 고르고 할 일을 적으면 입력칸 위에 보이고, 끝나면 받은 AI가 일한다', async ({ page }) => {
+  app.rules([{ tool: 'claude', match: '넘겨받아 배포 노트 쓰기', reply: '배포 노트를 썼습니다.' }, { tool: 'claude', match: '검사 결과 정리하기', reply: '검사 결과를 정리했습니다.' }, { tool: 'claude', match: '검사 돌려줘', hold: 'hold-btn', reply: '검사가 끝났습니다. 실패 0개.' }]);
+  app.hold('hold-btn');
+  const mk = title => newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title, seats: [{ cli: 'claude' }] });
+  const work = await mk('검사 맡긴 대화'), wait = await mk('정리하는 대화'), next = await mk('노트 쓰는 대화');
+  await newRoom(page, { mode: 'debate', cwd: app.proj('alpha-web'), title: '받지 못하는 토론', seats: [{ cli: 'claude' }, { cli: 'codex' }] });
+  await post(page, `/api/rooms/${work}/message`, { text: '검사 돌려줘' });
+  await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '정리하는 대화');
+  const dlg = page.locator('#watchDlg'), chip = page.locator('#roomW .wchip'), pick = async (item, name, task) => {
+    await page.locator('#roomMore').click(); await page.locator('.ctx [data-act="extra"]', { hasText: item }).click(); await expect(dlg).toBeVisible(); await expect(dlg.locator('#wdGo')).toBeDisabled();
+    await dlg.locator('#wdQ').fill(name); await dlg.locator('[data-pick]', { hasText: name }).click(); await dlg.locator('#wdTask').fill(task); await dlg.locator('#wdGo').click(); await expect(dlg).toBeHidden(); };
+  await pick('이어서 하기', '검사 맡긴', '검사 결과 정리하기');
+  await expect(chip).toContainText('끝나기를 기다리는 중'); await expect(chip).toContainText('검사 맡긴 대화'); await expect(chip).toHaveAttribute('title', '검사 결과 정리하기');
+  // 넘기기: 토론은 고를 수 없다
+  await openRoomRow(page, '검사 맡긴 대화'); await page.locator('#roomMore').click(); await page.locator('.ctx [data-act="extra"]', { hasText: '넘기기' }).click();
+  await dlg.locator('#wdQ').fill('받지 못하는'); await expect(dlg.locator('[data-pick]')).toHaveCount(0); await dlg.locator('#wdClose').click();
+  await pick('넘기기', '노트 쓰는', '넘겨받아 배포 노트 쓰기'); await expect(chip).toContainText('끝나면 넘길 대화'); await expect(chip).toContainText('노트 쓰는 대화');
+  await chip.locator('[data-wx]').click(); await expect(chip).toHaveCount(0);
+  await pick('넘기기', '노트 쓰는', '넘겨받아 배포 노트 쓰기'); await expect(chip).toHaveCount(1);
+  app.release('hold-btn');
+  await expect(chip).toHaveCount(0, { timeout: 15000 });
+  await openRoomRow(page, '정리하는 대화'); await expect(page.locator('#log .m:not(.me)').last()).toContainText('검사 결과를 정리했습니다.', { timeout: 15000 });
+  await openRoomRow(page, '노트 쓰는 대화'); await expect(page.locator('#log .m:not(.me)').last()).toContainText('배포 노트를 썼습니다.', { timeout: 15000 });
 });
 
 test('Rot 지수: 링을 누르면 까닭이 함께 나오고, 새 대화로 넘기면 새 AI가 앞 대화를 읽고 이어 간다', async ({ page }) => {

@@ -292,6 +292,17 @@
   </form>
 </dialog>
 
+<dialog id="watchDlg" aria-labelledby="wdHead">
+  <div class="fhead"><b id="wdHead"></b><button type="button" id="wdClose" data-i18n="common.close">닫기</button></div>
+  <form id="wdForm">
+    <input type="search" id="wdQ" placeholder="제목이나 프로젝트" aria-label="대화 찾기" data-i18n-placeholder="adopt.search" data-i18n-aria="adopt.searchAria" autocomplete="off" spellcheck="false">
+    <div id="wdList"></div>
+    <div id="wdPager" hidden><button type="button" class="btn ghost sm" id="wdPrev" data-i18n="adopt.prev">이전</button><span id="wdPage"></span><button type="button" class="btn ghost sm" id="wdNext" data-i18n="adopt.next">다음</button></div>
+    <label class="mt"><b id="wdTaskName"></b><textarea id="wdTask" rows="2" maxlength="4000" placeholder="비워 두면 답만 보냅니다" data-i18n-placeholder="watch.taskHint"></textarea></label>
+    <div class="ma"><p class="err-text" id="wdErr" role="alert"></p><p class="mn" id="wdNote"></p><button type="submit" class="btn" id="wdGo"></button></div>
+  </form>
+</dialog>
+
 <dialog id="adoptDlg" aria-labelledby="adHead">
   <div class="fhead"><b id="adHead" data-i18n="adopt.head">하던 대화 가져오기</b><button type="button" id="adClose" data-i18n="common.close">닫기</button></div>
   <p class="ad-lead" data-i18n="adopt.lead">고른 대화를 duggle에서 이어서 합니다. 원래 대화는 그대로 남습니다.</p>
@@ -377,6 +388,7 @@
 <script src="/app/pics.js"></script>
 <script src="/app/session.js"></script>
 <script src="/app/tabs.js"></script>
+<script src="/app/watch.js"></script>
 <script src="/app/adopt.js"></script>
 <script src="/app/input.js"></script>
 <script src="/app/slash.js"></script>

@@ -81,7 +81,7 @@ async function refresh() {
   if (currentAgent && !$('#agentView').hidden) {
     { const x = DASHDATA.sessions?.find(x => x.id === currentAgent); if (x) agentHead(x, currentAgent); } // 다른 기기에서 바꾼 제목
     if (/^(tmux|pty):|^p:[^:]+:(tmux|pty):/.test(currentAgent)) loadAgent(currentAgent, true);
-    else { const x = DASHDATA?.sessions?.find(x => x.id === currentAgent); if (x && (x.status === 'working' || timeOf(x) !== agentAt || !$('#agentQ').hidden || !$('#agentStop').hidden || AGENTBG.length || REPLYING[currentAgent])) { agentAt = timeOf(x); loadAgent(currentAgent, true); } } // 일하는 중이거나 새 답이 오면 이어서 보여 준다
+    else { const x = DASHDATA?.sessions?.find(x => x.id === currentAgent); if (x && (x.status === 'working' || timeOf(x) !== agentAt || !$('#agentQ').hidden || !$('#agentW').hidden || !$('#agentStop').hidden || AGENTBG.length || REPLYING[currentAgent])) { agentAt = timeOf(x); loadAgent(currentAgent, true); } } // 일하는 중이거나 새 답이 오면 이어서 보여 준다
   }
 }
 const refreshList = refresh;
@@ -159,22 +159,18 @@ function renderRoomActs() {
   if (box.drawn === html && box.innerHTML === box.now) return; // 그대로면 두어 ⋯에 둔 초점이 안 풀리게
   box.innerHTML = html; box.drawn = html; box.now = box.innerHTML;
 }
-// 채널 ⋯ 메뉴: 목록의 우클릭 메뉴와 같은 것(색 태그·고정·안 읽음·삭제)에, 1:1이면 다른 대화의 답 받기를 더한다
+// 채널 ⋯ 메뉴: 목록의 우클릭 메뉴와 같은 것(색 태그·고정·안 읽음·삭제)에 머지 화면, 다른 대화 기다리기(1:1만), 넘기기를 더한다 (watch.js)
 let moreWas = false; // 누르는 순간 열려 있었나 (바깥을 누르면 닫히므로 다시 열리지 않게)
 $('#roomActs').addEventListener('mousedown', e => { moreWas = !!(e.target.closest('#roomMore') && (ctxMenu?.from || $('#roomActs .pop'))); });
 function roomMenu(b) { // 막 열어서 대화를 아직 못 읽었을 수 있어 목록의 것을 먼저 본다
   const id = current, was = moreWas; moreWas = false; closeAgentMenu(); if (was) return;
-  const r = b.getBoundingClientRect();
-  showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, (itemOf(id) ?? curState)?.mode === 'solo' && mergeable(itemOf(id)) ? [{ label: tr('merge.open'), sub: tr('merge.menuSub', { files: itemOf(id).files, commits: itemOf(id).commits }), run: () => openMerge(id) }] : []);
+  const r = b.getBoundingClientRect(), solo = (itemOf(id) ?? curState)?.mode === 'solo';
+  showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, [
+    ...(solo && mergeable(itemOf(id)) ? [{ label: tr('merge.open'), sub: tr('merge.menuSub', { files: itemOf(id).files, commits: itemOf(id).commits }), run: () => openMerge(id) }] : []),
+    ...(solo && !isFar(id) ? [{ label: tr('act.watch'), sub: tr('watch.sub'), run: () => openWatch(false, true) }] : []), ...(isFar(id) ? [] : [{ label: tr('act.give'), sub: tr('watch.giveSub'), run: () => openWatch(true, true) }])]);
   ctxMenu.style.left = Math.max(8, r.right - ctxMenu.offsetWidth) + 'px';
   ctxMenu.from = b; b.setAttribute('aria-expanded', 'true');
 }
-async function roomWatch(body) {
-  const id = current, r = await post('watch', body);
-  if (r.error) return popup(r.error);
-  if (current === id && r.watches) drawWatches($('#roomW'), r.watches);
-}
-$('#roomW').addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) roomWatch({ op: 'remove', watch: x.closest('[data-w]').dataset.w }); });
 $('#roomActs').onclick = async e => {
   const mo = e.target.closest('#roomMore');
   if (mo) return roomMenu(mo);

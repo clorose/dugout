@@ -297,6 +297,16 @@ test('보기만 되는 세션: 답장 칸이 잠기고 이유를 알려 주며, 
   expect(app.calls('osascript')).toEqual([]); // 터미널 앱을 건드리지 않았다
 });
 
+test('열린 세션의 ⋯ 메뉴: 보기만 되는 세션도 답을 다른 세션에 넘길 수 있고, 이미 끝나 있으면 바로 들어간다', async ({ page }) => {
+  await openSession(page, S.view);
+  const dlg = page.locator('#watchDlg'), give = async () => { await page.locator('#agentMore').click(); await page.locator('#agentActs [data-give]').click(); await expect(dlg).toBeVisible(); };
+  await give(); await expect(dlg.locator('#wdTask')).toHaveAttribute('placeholder', '비워 두면 답만 보냅니다'); await expect(dlg.locator('#wdNote')).not.toContainText('채팅에');
+  await dlg.locator('#wdQ').fill('로그인 폼 검증 수정'); await dlg.locator('[data-pick="tmux:%1"]').click(); await dlg.locator('#wdTask').fill('버전 목록을 문서에 적기'); await dlg.locator('#wdGo').click(); await expect(dlg).toBeHidden();
+  const got = () => tmuxOps('%1').filter(x => x.includes('버전 목록을 문서에 적기'));
+  await expect.poll(() => got().length, { timeout: 20_000 }).toBe(1); expect(got()[0]).toContain('의존성은 모두 최신입니다.');
+  await refreshNow(page); await expect(page.locator('#agentW .wchip')).toHaveCount(0);
+});
+
 test('키 보내기와 세션 끝내기: 끝내기는 한 번 더 눌러야 실행된다', async ({ page }) => {
   // [ST] 세션 끝내기 → 정말 끝내기(확인 대기) → 끝남. [L1] 선택 창에 답하는 키는 그 칸에만 간다
   await openSession(page, S.close);

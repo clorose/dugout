@@ -11,7 +11,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'duggle-relay-')), root = join(tmp, 'root
 Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGGLE_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
 const { takeMarks } = await import('../lib/marks.mjs');
 const { postRelay, hasRelays, runRelays, findTalk, mergeState, wakeText, unasked, pushAsked, pushesDone, tooMany } = await import('../lib/relay.mjs');
-const { checkWatches, watchedRooms, roomAnswer, watchesOf, addWatch } = await import('../lib/watch.mjs');
+const { checkWatches, watchedRooms, roomAnswer, watchesOf, addWatch, giveWork, watchView, removeWatch } = await import('../lib/watch.mjs');
 const E = await import('../lib/engine.mjs'), R = await import('../lib/room.mjs'), W = await import('../lib/worktree.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -63,6 +63,19 @@ test('기다리기: 합치지 못하면 까닭을 알린다', async () => {
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임');
   writeFileSync(join(a.cwd, 'a.txt'), '저쪽\n'); writeFileSync(join(src, 'a.txt'), '이쪽\n'); git(src, 'commit', '-qam', '이쪽'); ai(a, '끝', { merge: { title: 'x' } });
   addWatch(b.id, a.id, { task: '넣기' }); assert.match((await check())[0][1], /합치지 못했습니다/); assert.equal(readFileSync(join(src, 'a.txt'), 'utf8'), '이쪽\n'); assert.ok(R.loadHistory(a.dir).some(e => e.event === 'merge-failed'));
+});
+
+test('버튼으로 넘기기: 이 대화가 끝나면 합친 뒤 저 대화에 답과 할 일을 한 번 보낸다. 건 쪽에서 보이고 취소된다', async () => {
+  const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'), give = () => giveWork(a.id, b.id, { title: 'game · 모델', to: 'game · 게임', task: '게임에 넣기' });
+  give(); assert.deepEqual(watchView(a.id).map(w => [w.subject, w.title, w.task, w.give]), [[b.id, 'game · 게임', '게임에 넣기', true]]); assert.equal(watchView(b.id)[0].title, 'game · 모델');
+  removeWatch(b.id + 'x', watchView(a.id)[0].id); assert.equal(watchView(a.id).length, 1); removeWatch(a.id, watchView(a.id)[0].id); assert.deepEqual([watchView(a.id), watchView(b.id)], [[], []]);
+  give(); assert.deepEqual(await check(), []); // 아직 아무 답도 없다
+  writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '다 깎았습니다', { merge: { title: 'feat: 모델' } });
+  const said = await check(); assert.equal(said.length, 1); assert.equal(said[0][0], b.id); for (const x of ['[duggle]', '게임에 넣기', '다 깎았습니다', '이 대화에 넘깁니다', 'git merge main']) assert.ok(said[0][1].includes(x), x);
+  assert.ok(existsSync(join(src, 'm.txt'))); assert.deepEqual(await check(), []); assert.deepEqual(watchView(a.id), []);
+  addWatch(b.id, a.id, { task: '먼저 맡긴 일' }); give(); assert.equal(watchView(b.id).length, 1); assert.equal(watchView(b.id)[0].task, '먼저 맡긴 일\n게임에 넣기'); // 기다리던 일을 지우지 않는다
+  assert.throws(() => giveWork(a.id, a.id, { task: 'x' }));
+  const { dir } = E.openRoom({ key: 'deb', cwd: src, seats: [{ cli: 'claude', model: null }, { cli: 'codex', model: null }], title: '토론' }); assert.throws(() => giveWork(a.id, basename(dir), { task: 'x' })); // 토론에 넣으면 토론이 새로 시작된다
 });
 
 test('넘기기: 답을 마친 뒤 먼저 합치고 보낸다. 합치지 못하면 보내지 않고 시킨 대화에 알린다', async () => {

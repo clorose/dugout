@@ -209,7 +209,7 @@ const dotsBtn = id => `<span class="wwrap"><button type="button" class="icon-btn
 function agentMenu(x) {
   if (!x) return '';
   const mux = x.source === 'tmux' || x.source === 'pty', item = (attr, name, sub) => `<button type="button" role="menuitem" class="opt" ${attr}><span class="tx">${esc(name)}<small>${esc(sub)}</small></span></button>`;
-  const top = (canAdopt(x) ? item('data-adopt', tr('adopt.btn'), tr('adopt.btnTitle')) : '') + (x.canReply !== false ? item('data-watch', tr('act.watch'), tr('watch.sub')) : '') + (mux ? `<button type="button" role="menuitem" class="opt" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">${esc(tr('agent.openTerm'))}</button>` : '');
+  const top = (canAdopt(x) ? item('data-adopt', tr('adopt.btn'), tr('adopt.btnTitle')) : '') + (x.canReply !== false ? item('data-watch', tr('act.watch'), tr('watch.sub')) : '') + (x.source !== 'remote' ? item('data-give', tr('act.give'), tr('watch.giveSub')) : '') + (mux ? `<button type="button" role="menuitem" class="opt" data-attach="${esc(x.attach)}" title="${esc(x.attach)}">${esc(tr('agent.openTerm'))}</button>` : '');
   const end = mux || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal') ? `<button type="button" role="menuitem" class="opt danger" data-close>${esc(tr('act.closeSession'))}</button>` : x.source === 'orca' ? `<div class="none">${esc(tr('agent.orcaClose'))}</div>` : '';
   return top || end ? `<div class="pop menu amenu" role="menu">${top}${top && end ? '<div class="sepl"></div>' : ''}${end}</div>` : '';
 }
@@ -269,37 +269,22 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
   // 터미널처럼 빈 칸에서 ↑를 누르면 마지막 것을 꺼낸다
   ta.addEventListener('keydown', e => { const last = ids().at(-1); if (e.key === 'ArrowUp' && !e.altKey && !ta.value && !e.isComposing && last) { e.preventDefault(); act({ op: 'edit', item: last }); } });
 }
-// ---------- 지켜보기: 이 대화가 다른 대화를 지켜본다. 그 대화가 일을 다 마치면(백그라운드 작업까지) 마지막 답이 이 대화에 들어온다. 열린 세션과 1:1 채널이 같이 쓴다 (lib/watch.mjs) ----------
+// ---------- 지켜보기: 이 대화가 다른 대화를 지켜본다. 그 대화가 일을 다 마치면(백그라운드 작업까지) 마지막 답이 이 대화에 들어온다. 열린 세션과 1:1 채널이 같이 쓴다 (lib/watch.mjs, 거는 창은 watch.js) ----------
 function drawWatches(box, list = []) {
   if (box.id === 'roomW' && curState?.coach) return drawPlan(box, list); box.classList.remove('cplan');
-  // task = 채팅으로 시켜서 AI가 기다리는 것 (lib/relay.mjs). 무엇을 하려고 기다리는지 보인다
-  const html = list.map(w => `<span class="wchip" data-w="${esc(w.id)}" title="${esc(w.task ?? (w.busy ? tr('watch.busyTitle') : tr('watch.idleTitle')))}">${esc(tr(w.task != null ? 'watch.waiting' : 'watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="${esc(tr(w.task != null ? 'watch.cancel' : 'watch.stop'))}" title="${esc(tr(w.task != null ? 'watch.cancel' : 'watch.stop'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`).join('');
+  // task = 끝나면 할 일이 있는 것. 무엇을 하려고 기다리는지 보인다. give = 이 대화가 끝나면 저쪽에 넘기는 것
+  const html = list.map(w => { const off = esc(tr(w.give ? 'watch.giveCancel' : w.task != null ? 'watch.cancel' : 'watch.stop')); return `<span class="wchip" data-w="${esc(w.id)}" title="${esc(w.task || tr(w.busy ? 'watch.busyTitle' : 'watch.idleTitle'))}">${esc(tr(w.give ? 'watch.giving' : w.task != null ? 'watch.waiting' : 'watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy && !w.give ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="${off}" title="${off}">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`; }).join('');
   if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }
-// 세션 이름은 AI가 지어서 알아보기 어렵다. 프로젝트·어디서 켰는지·마지막 말로 고른다. 채널은 제목이 있다
-const watchName = s => (s.source ? [s.projectName, whereOf(s).replace(` · ${tr('common.readOnly')}`, '')] : [s.projectName, s.title]).filter(Boolean).join(' · ');
-// 받을 수 있는 대화: 보관하지 않은 채널과 열린 세션. 일하는 것 먼저, 그다음 최근 것
-const watchables = self => { if (!DASHDATA) return []; const on = x => x.status === 'working'; return [...new Map([...rooms(DASHDATA).filter(r => !r.archived), ...(DASHDATA.sessions ?? [])].filter(x => x.id !== self).map(x => [x.id, x])).values()].sort((a, b) => on(b) - on(a) || (timeOf(b) ?? 0) - (timeOf(a) ?? 0)); };
-const watchMenu = self => { const l = watchables(self); return `<div class="pop menu wmenu"><div class="grp">${esc(tr('watch.menuHead'))}</div>${l.length ? l.map(s => { const cli = s.agent ?? s.members?.[0]?.cli; return `<button type="button" class="opt" data-wsub="${esc(s.id)}">${av(cli, AGENT_LABEL[cli] ?? cli)}<span class="tx"><b>${esc(watchName(s))}</b>${s.status === 'working' ? `<small> · ${esc(tr('status.working'))}</small>` : ''}<small class="wl">${esc(s.reply?.text ?? s.title ?? '')}</small></span></button>`; }).join('') : `<div class="grp">${esc(tr('watch.none'))}</div>`}</div>`; };
-const watchPicked = id => { const s = itemOf(id); return { subject: id, title: s ? watchName(s) : null }; };
-async function watchAct(body) {
-  const id = currentAgent; if (!id) return;
-  const r = await api(`/api/sessions/${encodeURIComponent(id)}/watch`, { json: body }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
-  if (currentAgent !== id) return;
-  $('#agentErr').textContent = r.error ?? ''; if (r.watches) drawWatches($('#agentW'), r.watches);
-}
 $('#agentActs').addEventListener('click', e => {
-  const sub = e.target.closest('[data-wsub]');
-  if (sub) { closeAgentMenu(); return watchAct(watchPicked(sub.dataset.wsub)); }
-  const more = e.target.closest('#agentMore'), w = e.target.closest('[data-watch]'); if (!more && !w) return;
+  const more = e.target.closest('#agentMore'), w = e.target.closest('[data-watch], [data-give]'); if (w) { closeAgentMenu(); return openWatch(w.dataset.give != null, false); } if (!more) return;
   const open = !!more?.parentElement.querySelector('.pop'); closeAgentMenu(); if (open) return;
-  $('#agentMore').insertAdjacentHTML('afterend', w ? watchMenu(currentAgent) : agentMenu(DASHDATA?.sessions?.find(x => x.id === currentAgent)));
+  $('#agentMore').insertAdjacentHTML('afterend', agentMenu(DASHDATA?.sessions?.find(x => x.id === currentAgent)));
   $('#agentMore').setAttribute('aria-expanded', 'true'); if (!e.detail) $('#agentActs .pop button')?.focus(); // 키보드로 열었으면 첫 줄로
 });
 // 누른 줄이 메뉴와 함께 사라져도 메뉴 안을 누른 것으로 본다
 document.addEventListener('click', e => { if (!e.composedPath().some(n => n.classList?.contains('wwrap'))) closeAgentMenu(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.wwrap .pop')) { e.preventDefault(); e.stopPropagation(); closeAgentMenu(true); } }, true);
-$('#agentW').addEventListener('click', e => { const x = e.target.closest('[data-wx]'); if (x) watchAct({ op: 'remove', watch: x.closest('[data-w]').dataset.w }); });
 const syncAgent = () => { const ta = $('#agentIn'); hint(ta); $('#agentSend').disabled = ta.disabled || !saysSome(ta) || uploading(ta); fitInput(ta, 220, $('#agentBody'), agentLow, agentDown); };
 $('#agentIn').oninput = () => { DRAFTS[currentAgent] = $('#agentIn').value; if (!$('#agentIn').value.trim()) delete DRAFTS[slotKey(currentAgent)]; syncAgent(); };
 $('#agentIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#agentSend').click(); } };

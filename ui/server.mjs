@@ -40,7 +40,7 @@ import { numbers } from '../lib/numbers.mjs';
 import { canCoach, coachLeft, coaches, noteShown, openCoach } from '../lib/coach.mjs';
 import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, stopHeld, deliver } from '../lib/queue.mjs';
 import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
-import { watchesOf, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
+import { watchView, giveWork, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
 import { adopt, pastChats, earlier } from '../lib/adopt.mjs';
 import { rotOf } from '../lib/rot.mjs';
 import { withAgents } from '../lib/subagents.mjs';
@@ -94,7 +94,7 @@ setInterval(() => {
 }, 2000);
 
 // 세션의 대기열. sent = 보냈지만 AI가 아직 안 읽은 말 (waiting에도 나오면 한 번만)
-const queueView = (id, d) => { const sent = d ? passing(id, d.turns?.items, d.working) : []; return { queue: queueOf(id), held: heldOf(id), when: whenOf(), watches: watchesOf(id), ...(d && { sent, waiting: (d.waiting ?? []).filter(w => !sent.includes(w)) }) }; };
+const queueView = (id, d) => { const sent = d ? passing(id, d.turns?.items, d.working) : []; return { queue: queueOf(id), held: heldOf(id), when: whenOf(), watches: watchView(id), ...(d && { sent, waiting: (d.waiting ?? []).filter(w => !sent.includes(w)) }) }; };
 // 컨텍스트 창: 안에 든 것과 Rot 지수. max = 화면이 아는 한 번에 담을 수 있는 크기
 async function contextOf(file, url) {
   if (!file) return {};
@@ -108,6 +108,11 @@ setInterval(compactIdle, 30_000);
 // 지켜보기: 지켜보던 대화가 일을 마치면 지켜보는 대화에 알린다. 열린 세션과 채널 모두 (lib/watch.mjs)
 let watching = false;
 const tellTalk = async (id, t) => tellRoom(id, t) || say(id, t, { hold: true, keep: true });
+// 화면의 버튼으로 거는 것. op가 없으면 다른 대화를 기다리고, give면 이 대화가 끝나면 넘긴다. task = 할 일 (빈 글이면 답만 보낸다)
+function setWatch(id, b) {
+  const task = typeof b.task === 'string' ? b.task.trim().slice(0, 4000) : null;
+  if (b.op === 'remove') removeWatch(id, b.watch); else if (b.op === 'give') giveWork(id, b.subject, { title: b.title, to: b.to, task }); else addWatch(id, b.subject, { title: b.title, once: b.once !== false, task });
+}
 // AI가 이름으로 고를 수 있는 대화 (lib/relay.mjs). 다른 기기의 세션은 뺀다
 const talksNow = async () => [
   ...indexedRooms().filter(r => r.archived !== 'tag').map(r => ({ id: r.id, title: r.title, project: r.projectName, cwd: loadState(dirOf(r.id))?.cwd, ai: r.members.map(m => m.label).join(', '), at: r.mtime, working: r.status === 'working', canTell: r.mode === 'solo' && !r.closed })),
@@ -393,7 +398,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'seen') { const b = await readBody(req); if (b.unread) markSessionUnseen(id, Number(b.at)); else markSessionSeen(id); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && act === 'message') { const b = await readBody(req), r = await say(id, b.text, { slot: b.slot ?? null }); markSessionSeen(id); return json(res, 200, { ...r, ...queueView(id) }); }
       // 기다리는 말: take = 꺼내기(고치기, 빼기), now = 지금 보내기, move = 순서, when = 언제 보낼지
-      if (req.method === 'POST' && act === 'watch') { const b = await readBody(req); if (b.op === 'remove') removeWatch(id, b.watch); else addWatch(id, b.subject, { title: b.title, once: b.once !== false }); return json(res, 200, queueView(id)); }
+      if (req.method === 'POST' && act === 'watch') { const b = await readBody(req); setWatch(id, b); return json(res, 200, queueView(id)); }
       if (req.method === 'POST' && act === 'queue') { const b = await readBody(req); let r = {}; if (b.op === 'now') await sayNow(id, b.item); else if (b.op === 'move') move(id, b.item, b.before); else if (b.op === 'group') setGroup(id, b.item, b.g); else if (b.op === 'when') setWhen(b.when); else if (b.op === 'take') r = { slot: slot(id, b.item), text: take(id, b.item) }; return json(res, 200, { ...r, ...queueView(id) }); }
       if (req.method === 'POST' && act === 'options') { const { model, effort } = await readBody(req); return json(res, 200, await setSessionOptions(id, { model, effort })); }
       if (req.method === 'POST' && act === 'title') { const b = await readBody(req), s = (await collectSessions()).find(x => x.id === id); if (!s) return json(res, 404, { error: tt('err.noSession') }); if (!sessionFile(id)) await sessionDetail(id).catch(() => null); return json(res, 200, { title: setTitle(id, b.title, s, sessionFile(id)) }); }
@@ -583,7 +588,7 @@ async function roomRoute(req, res, url) {
         const st = loadState(dir), r = roomRing(st), history = loadHistory(dir), lines = history.map(e => JSON.stringify(e)); ring = JSON.stringify(r);
         const bg = tasksFor(dir, st); tasks = JSON.stringify(bg);
         let from = 0; if (tail) while (from < sent.length && from < lines.length && sent[from] === lines[from]) from++; sent = lines;
-        put(`data: ${JSON.stringify({ ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchesOf(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        put(`data: ${JSON.stringify({ ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();
@@ -623,8 +628,8 @@ async function roomRoute(req, res, url) {
     }
     // 다른 곳에서 옮겨 온 채널의 앞 대화 (lib/adopt.mjs)
     if (req.method === 'GET' && action === 'before') { const at = url.searchParams.get('at'); return json(res, 200, await earlier(id, at == null ? null : Number(at)).catch(() => null) ?? { items: [], start: 0 }); }
-    // 1:1 채널만 다른 대화의 답을 받는다 (토론에 넣으면 토론이 새로 시작된다)
-    if (req.method === 'POST' && action === 'watch') { try { const b = await readBody(req); if (b.op === 'remove') removeWatch(id, b.watch); else if (loadState(dir)?.mode !== 'solo') return json(res, 400, { error: tt('err.badRequest') }); else addWatch(id, b.subject, { title: b.title, once: b.once !== false }); return json(res, 200, { watches: watchesOf(id) }); } catch (e) { return json(res, 400, { error: e.message }); } }
+    // 1:1 채널만 다른 대화의 답을 받는다 (토론에 넣으면 토론이 새로 시작된다). 넘기기(give)는 토론도 된다
+    if (req.method === 'POST' && action === 'watch') { try { const b = await readBody(req); if (!['remove', 'give'].includes(b.op) && loadState(dir)?.mode !== 'solo') return json(res, 400, { error: tt('err.badRequest') }); setWatch(id, b); return json(res, 200, { watches: watchView(id) }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && action === 'queue') { try { const b = await readBody(req); let r = {}; if (b.op === 'move') moveInbox(dir, b.item, b.before); else if (b.op === 'take') r = { slot: slotInbox(dir, b.item), text: takeInbox(dir, b.item) }; else if (b.op === 'group') groupInbox(dir, b.item, b.g); else if (b.op === 'now') { nowInbox(dir, b.item); ensureRunner(dir); } else if (b.op === 'when') setWhen(b.when); return json(res, 200, { ...r, queue: listInbox(dir), held: isHeld(dir), when: whenOf() }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && (action === 'join' || action === 'leave')) {
       const b = await readBody(req);
