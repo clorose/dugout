@@ -1465,6 +1465,7 @@
   "step.web": "网页",
   "step.agent": "子代理",
   "step.plan": "准备",
+  "step.todo": "待办",
   "step.failed": "失败",
   "step.cut": "前面 {n} 步未保留",
   "step.did": "共 {n} 步",

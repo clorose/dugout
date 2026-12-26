@@ -1465,6 +1465,7 @@
   "step.web": "웹",
   "step.agent": "서브에이전트",
   "step.plan": "준비",
+  "step.todo": "할 일",
   "step.failed": "실패",
   "step.cut": "앞의 {n}개는 남기지 않았습니다",
   "step.did": "한 일 {n}개",

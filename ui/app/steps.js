@@ -1,7 +1,7 @@
 // ---------- 진행 상황 (1:1 작업) ----------
 // 답하는 동안: 서버가 보내는 progress(lib/steps.mjs)를 대화 맨 아래에 보여 준다. 0.2초마다 올 수 있어서 바뀐 줄만 고친다 (골라 둔 글자나 펼친 칸이 풀리지 않게)
 // 답한 뒤: 기록의 steps를 답 위에 둔다
-const STEP_WORD = ['run', 'read', 'search', 'edit', 'web', 'agent', 'plan', 'ask'];
+const STEP_WORD = ['run', 'read', 'search', 'edit', 'web', 'agent', 'plan', 'todo', 'ask'];
 const stepWord = t => STEP_WORD.includes(t) ? tr(`step.${t}`) : t;
 const stepLine = s => `<div class="st${s.failed ? ' bad' : ''}"><span class="k">${esc(stepWord(s.tool))}</span><code>${esc(s.what ?? '')}</code>${s.failed ? `<span class="x">${esc(tr('step.failed'))}</span>` : ''}</div>`;
 // 단계들을 화면에 놓을 덩어리로: html 목록

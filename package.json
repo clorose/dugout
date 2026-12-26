@@ -44,6 +44,7 @@
     "discord/bot.mjs",
     "discord/commands.mjs",
     "discord/format.mjs",
+    "lib/agy-sessions.mjs",
     "lib/aliases.mjs",
     "lib/archive.mjs",
     "lib/branch.mjs",

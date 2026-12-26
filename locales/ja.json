@@ -1465,6 +1465,7 @@
   "step.web": "ウェブ",
   "step.agent": "サブエージェント",
   "step.plan": "準備",
+  "step.todo": "やること",
   "step.failed": "失敗",
   "step.cut": "前の{n}件は残していません",
   "step.did": "作業{n}件",

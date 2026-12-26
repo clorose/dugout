@@ -1465,6 +1465,7 @@
   "step.web": "Web",
   "step.agent": "Subagent",
   "step.plan": "Prepare",
+  "step.todo": "To-do",
   "step.failed": "failed",
   "step.cut": "{n} earlier steps not kept",
   "step.did": "Steps: {n}",
