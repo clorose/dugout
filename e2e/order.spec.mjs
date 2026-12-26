@@ -17,7 +17,7 @@ test('마우스로 끌어 옮기면 그 자리에 남고 대화는 열리지 않
     app.appendHistory('r-b', { kind: 'ai', id: 'claude', label: 'Claude', turn: 2, ts: Date.now(), text: '새 답' }); await page.evaluate(() => refresh()); await expect(page.locator('.dr[data-id="r-b"]')).toContainText('새 답'); expect(await order(page)).toBe('r-c r-a r-b');
     chat(app, 'r-d', '라', 9); await gotoApp(page, app); await page.evaluate(() => pickFilter(null, 'alpha-web')); await expect.poll(() => order(page)).toBe('r-d r-c r-a r-b');
     await page.locator('.dr[data-id="r-c"]').click(); await expect.poll(() => page.evaluate(() => current)).toBe('r-c'); // 누르면 전처럼 열린다
-    await page.locator('[data-byrecent]').click(); await expect.poll(() => order(page)).toBe('r-b r-a r-c r-d'); await expect(page.locator('[data-byrecent]')).toHaveCount(0); expect(app.rootJson('tags.json').orders).toEqual({});
+    await page.locator('[data-byrecent]').click(); await expect.poll(() => order(page)).toBe('r-b r-a r-c r-d'); await expect(page.locator('[data-byrecent]')).toHaveCount(0); await expect.poll(() => app.rootJson('tags.json').orders).toEqual({}); // 화면이 먼저 바뀌고 저장은 그 뒤다
   } finally { await app.stop(); }
 });
 test('키보드 Alt+↑/↓로도 옮기고, 고른 줄이 그대로 남는다', async ({ page }) => {
