@@ -173,29 +173,29 @@ test('잠금: 풀고 나면 다시 잡을 수 있다', () => {
 });
 
 // ---------- 방 ID ----------
-test('방 ID: 만든 시각(UTC, 분까지)과 제목으로 짓는다', t => {
-  // [L1·EP] [Assumption] ID 모양은 문서에 없다. 폴더 이름만 보고 언제 무슨 방인지 알 수 있게 지금 모양을 고정한다
-  at(t, Date.UTC(2026, 0, 2, 3, 4, 59));
-  assert.equal(R.newRoomId('결제 모듈 리뷰'), '2026-01-02-03-04-결제-모듈-리뷰');
-  assert.equal(R.newRoomId('redis vs memcached, 세션 저장소'), '2026-01-02-03-04-redis-vs-memcached-세션-저장소');
+test('방 ID: 만든 날짜(이 컴퓨터의 날짜)와 제목으로 짓는다', t => {
+  // [L1·EP] 사용자가 정한 것: 시각은 빼고 날짜와 제목만 적는다
+  at(t, +new Date(2026, 0, 2, 3, 4, 59));
+  assert.equal(R.newRoomId('결제 모듈 리뷰'), '2026-01-02-결제-모듈-리뷰');
+  assert.equal(R.newRoomId('redis vs memcached, 세션 저장소'), '2026-01-02-redis-vs-memcached-세션-저장소');
 });
 
 test('방 ID: 제목이 없거나 글자가 하나도 없으면 room으로 짓는다', async t => {
   // [L2·EP] README "새 방은 이름·첫 메시지 모두 비워도 된다"
-  at(t, Date.UTC(2026, 0, 3, 0, 0));
-  for (const [name, title] of [['undefined', undefined], ['null', null], ['빈 글', ''], ['기호뿐', '!!! ???']]) await t.test(name, () => assert.equal(R.newRoomId(title), '2026-01-03-00-00-room'));
+  at(t, +new Date(2026, 0, 3, 0, 0));
+  for (const [name, title] of [['undefined', undefined], ['null', null], ['빈 글', ''], ['기호뿐', '!!! ???']]) await t.test(name, () => assert.equal(R.newRoomId(title), '2026-01-03-room'));
 });
 
 test('방 ID: 제목은 40자까지만 쓴다', async t => {
   // [L2·BV] 40자 / 41자
-  at(t, Date.UTC(2026, 0, 4, 0, 0));
-  await t.test('40자는 그대로', () => assert.equal(R.newRoomId('가'.repeat(40)), `2026-01-04-00-00-${'가'.repeat(40)}`));
-  await t.test('41자는 40자로 자른다', () => assert.equal(R.newRoomId('나'.repeat(41)), `2026-01-04-00-00-${'나'.repeat(40)}`));
+  at(t, +new Date(2026, 0, 4, 0, 0));
+  await t.test('40자는 그대로', () => assert.equal(R.newRoomId('가'.repeat(40)), `2026-01-04-${'가'.repeat(40)}`));
+  await t.test('41자는 40자로 자른다', () => assert.equal(R.newRoomId('나'.repeat(41)), `2026-01-04-${'나'.repeat(40)}`));
 });
 
 test('방 ID: 제목에 경로 글자가 있어도 데이터 폴더 바로 아래에 생긴다', async t => {
   // [L3·Neg] 제목은 사용자가 쓴 글이다. ID가 다른 폴더를 가리키면 방이 엉뚱한 곳에 생긴다
-  at(t, Date.UTC(2026, 0, 5, 0, 0));
+  at(t, +new Date(2026, 0, 5, 0, 0));
   for (const title of ['../../etc/passwd', '/tmp/x', '..', 'a/../../b', '.index']) await t.test(title, () => {
     const id = R.newRoomId(title);
     assert.doesNotMatch(id, /[/\\.]/);
@@ -203,14 +203,14 @@ test('방 ID: 제목에 경로 글자가 있어도 데이터 폴더 바로 아�
   });
 });
 
-test('방 ID: 같은 분에 같은 제목으로 또 만들면 번호가 붙어 겹치지 않는다', t => {
+test('방 ID: 같은 날 같은 제목으로 또 만들면 번호가 붙어 겹치지 않는다', t => {
   // [Inv] 방 = 폴더 하나. 같은 ID가 두 번 나오면 두 방이 한 폴더에 섞인다
-  at(t, Date.UTC(2026, 0, 6, 0, 0));
+  at(t, +new Date(2026, 0, 6, 0, 0));
   const ids = [];
   for (let i = 0; i < 3; i++) { const id = R.newRoomId('캐시 설계'); mkdirSync(join(root, id)); ids.push(id); }
-  assert.deepEqual(ids, ['2026-01-06-00-00-캐시-설계', '2026-01-06-00-00-캐시-설계-2', '2026-01-06-00-00-캐시-설계-3']);
+  assert.deepEqual(ids, ['2026-01-06-캐시-설계', '2026-01-06-캐시-설계-2', '2026-01-06-캐시-설계-3']);
   const first = R.newRoomId(''); mkdirSync(join(root, first));
-  assert.deepEqual([first, R.newRoomId('')], ['2026-01-06-00-00-room', '2026-01-06-00-00-room-2']);
+  assert.deepEqual([first, R.newRoomId('')], ['2026-01-06-room', '2026-01-06-room-2']);
 });
 
 // ---------- 방 상태 ----------

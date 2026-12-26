@@ -147,7 +147,7 @@
   - 경로는 `realpath`로 비교한다(`/var`와 `/private/var`).
 - **이름·하위 호환 정책**: 이름은 `duggle`(덕아웃 세계관 기반: 감독·코치). 이미 저장된 값과 다른 기기 연결이 끊기지 않게 내부 식별자는 그대로 둔다(`DUGOUT_*` 환경 변수, `dugout_*` DB 테이블, 짝 코드 `dugout1:`, localStorage `dugout:*`, tmux 이름 `dugout-*`, `commander.json`, GitHub `clorose/dugout`).
 - **데이터 폴더(`<ROOT>`)**: 기본 `~/.duggle/`. 이름을 바꾸기 전부터 쓰던 `~/.dugout/`이 있고 `~/.duggle/`이 없으면 `~/.dugout/`을 그대로 쓴다(`lib/room.mjs`).
-  - 방: `<ROOT>/<방 ID>/`, 최근 변경 인덱스: `<ROOT>/.index/`, 휴지통: `<ROOT>/.trash/`(30일 뒤 자동 삭제), 워크트리: `<ROOT>/.worktrees/`
+  - 방: `<ROOT>/<방 ID>/`(ID는 `2026-12-26-amber-otter`처럼 만든 날짜와 처음 제목. 제목을 바꿔도 그대로다), 최근 변경 인덱스: `<ROOT>/.index/`, 휴지통: `<ROOT>/.trash/`(30일 뒤 자동 삭제), 워크트리: `<ROOT>/.worktrees/`
   - 주요 설정·상태 파일: `project-order.json`, `folders.json`, `tags.json`, `aliases.json`, `sessions-seen.json`, `hidden-sessions.json`, `queue.json`, `watches.json`, `brief.json`, `commander.json`, `manager.json`, `models.json`, `locale.json`, `archive.json`/`archive.db`, `hosts.json`, `peer.json`, `peers.json`, `pty.sock`, `ui.log`, `.servers/`, `.discord/`, `uploads/`
 - **환경 변수**:
   - `DUGGLE_ROOT` (하위 호환: `DUGOUT_ROOT`, `AI_DEBATE_ROOT`): 데이터 폴더 경로
