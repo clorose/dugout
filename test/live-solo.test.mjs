@@ -23,6 +23,7 @@ const ask = request => new Promise(r => { const id = 'c' + (++n); wait[id] = r; 
 const say = (result, more = {}) => out({ type: 'result', subtype: 'success', result, session_id: sid, usage: { input_tokens: 10, cache_read_input_tokens: 5, output_tokens: 3 }, ...more });
 if (process.env.OLD && args.includes('--thinking-display')) { console.error("error: unknown option '--thinking-display'"); process.exit(1); }
 if (args.includes('GONE')) { console.error('No conversation found'); say(undefined, { subtype: 'error_during_execution', is_error: true, errors: ['No conversation found'] }); process.exit(1); }
+if (args[args.indexOf('--output-format') + 1] === 'json') { const p = fs.readFileSync(0, 'utf8'); log({ sum: p, args }); if (process.env.NOSUM) process.exit(1); console.log(JSON.stringify({ result: '줄인 것', session_id: 'SUM', usage: { input_tokens: 70, output_tokens: 7 } })); process.exit(0); } // 앞 대화 요약 (lib/handoff.mjs)
 let sid = 'S1'; // /clear를 받으면 새 세션이 된다 (2026-12-24에 실제 claude로 확인)
 let busy = null; // #일 중이면 새 말은 도구를 마칠 때 읽는다 (2026-12-23에 실제 claude로 확인)
 async function turn(e) {
@@ -102,7 +103,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => {
 `, { mode: 0o755 });
 
 const { openClaude } = await import('../lib/claude-live.mjs');
-const { createRoom, loadState, loadHistory, postToInbox, listInbox, groupInbox, nowInbox, postControl, postTask, hasTask, answerAsk, stopTask, isBusy, releaseIdle, lockHolder } = await import('../lib/room.mjs');
+const { createRoom, loadState, loadHistory, appendHistory, postToInbox, listInbox, groupInbox, nowInbox, postControl, postTask, hasTask, answerAsk, stopTask, isBusy, releaseIdle, lockHolder } = await import('../lib/room.mjs');
 const { roomCommand } = await import('../lib/engine.mjs');
 const { setWhen } = await import('../lib/queue.mjs');
 const { stepLog, bareCommand } = await import('../lib/steps.mjs');
@@ -465,4 +466,16 @@ test('압축: 줄일 것이 없다는 답은 직접 쳤을 때만 보인다', as
     const { dir, start, idleNow } = room(); postToInbox(dir, '/compact'); start(); await until(() => idleNow() && loadHistory(dir).some(e => e.kind === 'ai'), '답'); assert.match(loadHistory(dir).findLast(e => e.kind === 'ai').text, /Not enough/);
     const n = loadHistory(dir).length; postTask(dir, { op: 'compact', at: 7 }); await until(() => !lockHolder(dir), '꺼짐'); assert.deepEqual([loadHistory(dir).length, loadState(dir).idleTried], [n, 7]);
   } finally { delete process.env.SHORT; }
+});
+
+// 새 세션에 앞 대화를 넘긴다. 근거: 사용자 요구(2026-12-26) "압축할 때처럼 요약본을 보낸다. 다 보내지 않는다"
+const longTalk = dir => { const h = loadHistory(dir); for (let i = 1; i <= 30; i++) { appendHistory(dir, h, { kind: 'user', text: `물음${i}끝 ${'가'.repeat(300)}` }); appendHistory(dir, h, { kind: 'ai', id: 'claude', label: 'Claude', text: `대답${i}끝 ${'나'.repeat(300)}` }); } };
+test('1:1 작업: 새 세션에는 앞 대화의 요약과 마지막에 주고받은 말만 준다. 요약은 한 번만 만들고, 못 만들어도 다 보내지 않는다', async () => {
+  const says = r => r.mine().filter(c => c.say).map(c => c.say), sums = r => calls().filter(c => c.sum?.includes('물음1끝'));
+  const a = room(); longTalk(a.dir); const before = sums().length; postToInbox(a.dir, '이어서 해'); a.start(); await until(() => a.ais().length === 31 && a.idleNow(), '요약 받고 답');
+  const first = says(a)[0]; for (const w of ['줄인 것', '물음30끝', '대답30끝', '이어서 해', join(a.dir, 'history.jsonl')]) assert.ok(first.includes(w), w); for (const w of ['물음1끝', '대답29끝']) assert.ok(!first.includes(w), w);
+  assert.equal(sums().length, before + 1); const e = loadHistory(a.dir).filter(x => x.event === 'summary'); assert.deepEqual([e.length, e[0].summary, e[0].usage.input], [1, '줄인 것', 70]); assert.equal(loadState(a.dir).packing, null);
+  postToInbox(a.dir, '둘째 말'); await until(() => a.ais().length === 32 && a.idleNow(), '둘째 답'); assert.ok(!says(a)[1].includes('줄인 것') && !says(a)[1].includes('물음30끝')); assert.equal(sums().length, before + 1);
+  process.env.NOSUM = '1'; const b = room(); longTalk(b.dir); postToInbox(b.dir, '이어서 해'); b.start(); delete process.env.NOSUM; await until(() => b.ais().length === 31 && b.idleNow(), '요약 없이 답');
+  assert.ok(says(b)[0].includes('물음30끝') && says(b)[0].includes('이어서 해') && !says(b)[0].includes('물음1끝')); assert.ok(Buffer.byteLength(says(b)[0]) < 40_000); assert.equal(loadHistory(b.dir).filter(x => x.event === 'summary-fail').length, 1);
 });

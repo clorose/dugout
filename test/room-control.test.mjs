@@ -191,7 +191,7 @@ test('1:1 작업을 다른 AI가 이어받으면 새 세션으로 시작해 앞 
   put(dir, 'a.json', { op: 'swap', who: 'claude', cli: 'codex', model: 'gpt-6-sol@high' });
   const { st, added, events } = apply(dir, s => { Object.assign(s.members[0], { sessionId: 's1', isolated: true }); });
   assert.deepEqual(st.members.map(m => [m.id, m.cli, m.label, m.model, m.sessionId, m.isolated]), [['codex', 'codex', 'Codex', 'gpt-6-sol@high', null, true]]);
-  assert.deepEqual(notes(added), [{ kind: 'system', event: 'swap', who: 'codex', text: '맡은 AI 변경: Claude → Codex (gpt-6-sol · 높음). 앞 대화를 처음부터 다시 읽고 시작합니다.' }]);
+  assert.deepEqual(notes(added), [{ kind: 'system', event: 'swap', who: 'codex', text: '맡은 AI 변경: Claude → Codex (gpt-6-sol · 높음). 앞 대화는 요약해서 넘깁니다.' }]);
   assert.deepEqual(events.map(e => [e.op, e.member.id]), [['swap', 'codex']]);
 });
 

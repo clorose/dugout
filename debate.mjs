@@ -30,6 +30,7 @@ import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
 import { changes, commitsOf, gitDirOf, makeWorktree, reopenWorktree, workDir } from './lib/worktree.mjs';
 import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
+import { handoff, isSummed } from './lib/handoff.mjs';
 import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule, planRoles, STYLES, styleText } from './lib/roles.mjs';
 import { carriedNote, isStyle, pickedFiles, roomCommand, parseCommand, cmd } from './lib/engine.mjs';
 import { proposalLabel, sinceClear, packedEvent } from './lib/room.mjs';
@@ -306,12 +307,12 @@ async function summarizeFor(me) {
 
 // ---------- 발언 요청 ----------
 // 처음 말하는 참가자(세션 없음)는 브리핑과 대화(길면 요약)를, 이어 말하는 참가자는 자기 마지막 발언 이후 기록만 받는다
-// 긴 대화를 새 세션에 넘길 때. 다 넣으면 AI가 한 번에 읽을 수 있는 양을 넘을 수 있어서 최근 것부터 담는다
-const SOLO_MAX = 200_000, FRESH_MAX = 60_000; // 길어져서 새로 넘긴 대화(lib/adopt.mjs fresh)는 가볍게 시작하도록 적게 담고, 나머지는 찾아 읽을 곳을 알려 준다
-function recent(list) {
-  const fresh = state.from?.fresh && !history.some(e => e.event === 'cleared'), max = fresh ? FRESH_MAX : SOLO_MAX, at = fresh && state.from.file ? tt('dbt.readMore', { file: state.from.file }) : '';
-  let n = 0, i = list.length; while (i > 0 && (i === list.length || n + list[i - 1].length <= max)) n += list[--i].length;
-  return [...(i ? [`${tt('tag.notice')} ${tt('dbt.dropped', { n: i })}${at}`] : []), ...list.slice(i)].join('\n\n');
+// 1:1 작업의 새 세션에는 앞 대화를 요약해서 준다 (lib/handoff.mjs). 요약하는 동안 화면에는 압축하는 중으로 보인다
+async function handOver(me) {
+  const file = me.isolated ? null : state.from?.fresh && state.from.file && !history.some(e => e.event === 'cleared') ? state.from.file : join(dir, 'history.jsonl');
+  state.speaking = me.id; state.packing = Date.now(); save();
+  try { const r = await handoff(talk(), { name: me.label, file }); if (r.event && !aborted) add(r.event); return r.text; }
+  finally { state.packing = null; save(); }
 }
 const talk = () => sinceClear(history).filter(e => e.event !== 'did'); // did = 자기가 한 일이라 다시 알릴 것이 없다
 // /compact 같은 명령은 앞에 아무것도 붙이지 않아야 CLI가 명령으로 읽는다. /Users/… 같은 경로는 명령이 아니다. 대기열이 명령을 하나씩 따로 보낸다 (nextOut)
@@ -335,11 +336,11 @@ async function promptFor(me, others) {
     const brief = me.unbriefed ? `${soloBriefing(me)}\n\n` : ''; delete me.unbriefed; // 새 대화를 명령으로 시작했으면 규칙은 그다음 말에 알린다
     if (me.sessionId) {
       // 지난 답을 하는 도중에 바뀐 권한은 그 답보다 앞에 적혀 있어서 따로 알린다
-      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + history.map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me); // 첫 답을 하다가 끊겼다
+      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + history.slice(history.findLastIndex(isSummed) + 1).map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me); // 첫 답을 하다가 끊겼다
       const from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
-      return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1)].map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me);
+      return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1).filter(e => !isSummed(e))].map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me);
     }
-    return `${soloBriefing(me)}\n\n${tt('dbt.soFar')}\n\n${recent(history.map(fmtEntry))}`;
+    return `${soloBriefing(me)}\n\n${await handOver(me)}`;
   }
   const history = talkAll();
   let text;

@@ -270,7 +270,7 @@ function applyTitle({ state, history, kind, named }) {
 const drawRoomQueue = v => drawQueue($('#roomQ'), v.running || v.held ? v.queue : [], [], v.when, v.running ? (v.state.sent ?? []).map(x => x.text) : [], v.push, v.held);
 // Claude·Codex는 대화 기록에서 읽은 값만 쓴다. 답에 붙은 usage는 그 차례에 부른 것을 다 더한 값이라 훨씬 크다
 function roomRing({ state, history, ring }) {
-  const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), last = ring || ['claude', 'codex'].includes(cli) ? null : history.slice(cutOf(history) + 1).findLast(e => e.usage?.input)?.usage;
+  const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), last = ring || ['claude', 'codex'].includes(cli) ? null : history.slice(cutOf(history) + 1).findLast(e => e.kind === 'ai' && e.usage?.input)?.usage;
   const pk = m && !ring && !last && history.slice(cutOf(history) + 1).findLast(e => e.event === 'compacted'), u = ring ?? last ?? (pk?.to ? { input: pk.to, model: history.findLast(e => e.usage?.model)?.usage.model } : null); // 압축한 뒤 아직 답이 없으면 기록 파일로는 모른다
   const fresh = !history.slice(cutOf(history) + 1).some(e => e.kind === 'ai'); // 답을 받았는데 기록을 못 찾으면 0이 아니라 모르는 것이다
   TOKNOW = u?.input ? tok(u.input) : fresh ? '0' : '—'; $('#tokNow').textContent = m ? tr('tok.now', { n: TOKNOW }) : ''; $('#tokNow').title = tr('tok.nowTitle');
@@ -348,7 +348,7 @@ function applyView(view) {
   if (low) { log.scrollTop = log.scrollHeight; logTop = log.scrollTop; }
   syncEnd(log, $('#logEnd')); loadEarly();
   drawTok(view);
-  const lastE = history.findLast(e => e.usage?.input), lastU = lastE?.usage;
+  const lastE = history.findLast(e => e.event !== 'summary' && e.usage?.input), lastU = lastE?.usage;
   roomRing(view);
   syncRoomModel(state, lastU && { cli: lastE.cli ?? lastE.id, model: lastU.model });
   syncRoomPerm(state);
