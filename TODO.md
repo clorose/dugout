@@ -19,11 +19,7 @@
 
 ## 0.7 — 채팅에 이미지·HTML 띄우기
 
-GitHub 릴리스와 `v0.7.0` 태그는 올렸다 (2026-12-26). 남은 것:
-
-- `npm publish`(사용자). 0.7.0 뒤로 main이 바뀌었으니 태그와 같은 묶음으로 올린다: `npm publish ~/20_Dev/dugout/local/duggle-0.7.0.tgz`
-
-0.7.1로 묶어 낼 것은 `CHANGELOG.md`의 `[Unreleased]`에 있다.
+0.7.0은 GitHub와 npm에 모두 올렸다 (2026-12-26). 0.7.1로 묶어 낼 것은 `CHANGELOG.md`의 `[Unreleased]`에 있다.
 
 0.7과 상관없이 나중에 할 것:
 
