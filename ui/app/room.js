@@ -144,6 +144,29 @@ $('#log').addEventListener('click', async e => {
 // 대화를 압축한 자리: 가운데 한 줄. 앞뒤로 대화에 든 양을 적는다
 const packHtml = e => sys([tr(e.auto ? 'chat.packAuto' : 'chat.packDone'), e.from && e.to ? `${tok(e.from)} → ${tok(e.to)}` : e.from ? tr('chat.packWas', { from: tok(e.from) }) : ''].filter(Boolean).join(' '), 'pack', e.idle ? tr('chat.packedIdle') : '');
 // → 덩어리의 html 목록 (patchParts). first번째 말부터 그린다. 그 앞에서 아직 기다리는 물음은 빼지 않는다
+// 커밋·머지·푸시 한 줄: ✓ 커밋 1개 → ✓ main에 머지 → ✓ 푸시. 합친 바로 뒤의 푸시는 같은 줄에 잇는다
+//   git = { into, n } (lib/engine.mjs, lib/push.mjs). 이 값이 없는 옛 기록은 적힌 말을 그대로 넣는다
+const GIT_EV = new Set(['merge', 'merge-failed', 'pushing', 'pushed', 'push-failed']), PUSH_MAX = 11 * 60_000; // 푸시는 10분이면 멈춘다. 그 뒤에도 결과가 없으면 서버가 꺼졌던 것이라 도는 표시를 뺀다
+const gitText = t => esc(t).replace(/`([^`]+)`/g, '<b>$1</b>');
+const gitStep = (html, k = 'ok') => `<span class="gs">${k === 'going' ? '<i class="spin" aria-hidden="true"></i>' : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${k === 'ok' ? 'M5 12.5l4.5 4.5L19 7.5' : 'M7 7l10 10M17 7L7 17'}"/></svg>`}<span>${html}</span></span>`;
+const gitLine = (steps, cls = '', title = '') => `<div class="sys git ${cls}"${title ? ` title="${esc(title)}"` : ''}><div>${steps.join('<span class="ga" aria-hidden="true">→</span>')}</div></div>`;
+const pushOver = (h, i) => h.slice(i + 1).some(e => e.event === 'pushed' || e.event === 'push-failed');
+function gitHtml(h, i) { // → 빈 글이면 앞줄에 이었거나 결과가 아래에 따로 있다
+  const e = h[i], fail = e.event.endsWith('failed'), live = e.event === 'pushing' && Date.now() - e.ts < PUSH_MAX, n = e.git?.n;
+  if (e.event === 'pushing' && pushOver(h, i)) return '';
+  if (fail) return gitLine([gitStep(gitText(e.text), 'no')], 'bad');
+  if (e.event !== 'merge') {
+    let j = i - 1; while (h[j]?.event === 'pushing') j--;
+    if (h[j]?.event === 'merge' && h[j].git && e.git && (live || n)) return ''; // 앞의 머지 줄이 같이 보여 준다
+    return e.event === 'pushing' ? live ? gitLine([gitStep(gitText(e.text), 'going')], 'going') : sys(e.text) : gitLine([gitStep(n ? `${esc(tr('git.pushInto', { into: e.git.into }))} · ${esc(tr('git.commits', { n }))}` : gitText(e.text))], '', e.text);
+  }
+  if (!e.git) return e.text.includes('`') ? gitLine([gitStep(gitText(e.text))]) : sys(e.text); // 합칠 것이 없었다는 말에는 브랜치 이름이 없다
+  const steps = [gitStep(esc(tr('git.commits', { n }))), gitStep(esc(tr('git.merge', { into: e.git.into })))]; let j = i + 1; while (h[j]?.event === 'pushing' && pushOver(h, j)) j++;
+  const p = h[j], going = p?.event === 'pushing' && Date.now() - p.ts < PUSH_MAX, done = p?.event === 'pushed' && p.git?.n;
+  if (going) steps.push(gitStep(esc(tr('git.pushing')), 'going')); else if (done) steps.push(gitStep(esc(tr('git.push')) + (done === n ? '' : ` · ${esc(tr('git.commits', { n: done }))}`)));
+  return gitLine(steps, going ? 'going' : '', [e.text, done && p.text].filter(Boolean).join('\n'));
+}
+
 function renderRoom(view, first = 0) {
   const { state, history } = view;
   $('#log').classList.toggle('dm', !view.kind);
@@ -186,7 +209,9 @@ function renderRoom(view, first = 0) {
     } else if (e.event === 'cleared') {
       html.push(clearedHtml(e, PAST.has(current)));
     } else if (e.event === 'checked' && e.talk) { // 시킨 커밋·머지가 됐는지 duggle이 확인한 것 (lib/commit-ask.mjs). 누르면 그 채팅이 열린다
-      html.push(`<div class="sys"><span><button type="button" class="tlk chk${e.ok ? '' : ' no'}" data-talk="${esc(e.talk)}">${esc(e.text)}</button></span></div>`);
+      html.push(`<div class="sys git${e.ok ? '' : ' warn'}"><button type="button" class="tlk chk${e.ok ? '' : ' no'}" data-talk="${esc(e.talk)}">${gitStep(esc(e.text), e.ok ? 'ok' : 'no')}</button></div>`);
+    } else if (GIT_EV.has(e.event)) {
+      html.push(gitHtml(history, i));
     } else if (e.event === 'hook') {
       html.push(hookHtml(e.why, `h${e.ts}`, openPatch.has(`h${e.ts}`)));
     } else {
@@ -194,7 +219,7 @@ function renderRoom(view, first = 0) {
       const me = e.steps && state.mode === 'solo' ? state.members[0] : null;
       if (me) html.push(msg({ id:me.id, label:state.coach ? tr('coach.title') : me.label, coach:!!state.coach, ts:e.ts, before:stepsFold(e), cont:speakerOf(prev) === me.id }));
       else if (e.steps) html.push(`<div class="left">${stepsFold(e)}</div>`);
-      html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.event === 'push-failed' ? 'bad' : e.kind === 'end' ? 'end' : ''));
+      html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.kind === 'end' ? 'end' : ''));
     }
   }
   if (html.length && state.mode !== 'solo') html.push(docOffer(view));

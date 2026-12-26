@@ -742,7 +742,7 @@ async function roomRoute(req, res, url) {
       const r = await roomCommand(dir, { name: b ? '머지' : '버리기', args: '', ...(typeof b?.title === 'string' && { title: b.title }), ...(Array.isArray(b?.skip) && { skip: b.skip.map(String) }) });
       if (!r.closed && !r.done) return json(res, 400, { error: r.text ?? tt('err.cannotDo') });
       const text = r.text.split('\n')[0].replace(/^(✅|↩️)\s*/u, '');
-      appendHistory(dir, loadHistory(dir), { kind: 'system', event: action, text });
+      appendHistory(dir, loadHistory(dir), { kind: 'system', event: action, text, git: r.git });
       return json(res, 200, { ok: true, text });
     }
     if (req.method === 'POST' && action === 'delete') {

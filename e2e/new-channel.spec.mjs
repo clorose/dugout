@@ -91,7 +91,7 @@ test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI�
   await dlg.locator('.mf', { hasText: 'SKIP.md' }).click(); await expect(page.locator('#mergeCount')).toHaveText('1/2'); await expect(page.locator('#mergeLeft')).toBeVisible();
   await refreshNow(page); await expect(dlg.locator('.mf', { hasText: 'SKIP.md' }).locator('input')).not.toBeChecked(); // 갱신이 지나가도 고른 것이 그대로다
   await page.locator('#mergeTitle').fill('📝 Docs: 변경 기록'); await page.locator('#mergeGo').click();
-  await expect(dlg).toBeHidden(); await expect(ask).toHaveCount(0); await expect(log).toContainText('합쳤습니다');
+  await expect(dlg).toBeHidden(); await expect(ask).toHaveCount(0); await expect(log.locator('.sys.git')).toContainText('main에 머지');
   expect(app.git(repo, 'log', '-1', '--format=%s').trim()).toBe('📝 Docs: 변경 기록'); expect(readFileSync(`${repo}/CHANGES.md`, 'utf8')).toBe('# 변경 기록\n- 첫 줄\n'); expect(existsSync(`${repo}/SKIP.md`)).toBe(false);
   expect(existsSync(`${app.root}/.worktrees/${id}/SKIP.md`)).toBe(true); // 뺀 파일은 이 대화에 남는다
 

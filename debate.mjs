@@ -190,7 +190,7 @@ if (o.end) {
   const r = await roomCommand(dir, { name: o.end, args: '' });
   console.log(r.text);
   if (!r.done && !r.closed) process.exit(1);
-  appendHistory(dir, loadHistory(dir), { kind: 'system', event: o.end === '버리기' ? 'discard' : 'merge', text: r.text.split('\n')[0].replace(/^(✅|↩️)\s*/u, '') });
+  appendHistory(dir, loadHistory(dir), { kind: 'system', event: o.end === '버리기' ? 'discard' : 'merge', text: r.text.split('\n')[0].replace(/^(✅|↩️)\s*/u, ''), git: r.git });
   process.exit(0);
 }
 if (o.text) postToInbox(dir, o.text);
