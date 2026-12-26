@@ -14,7 +14,7 @@ test.afterAll(async () => { const { left } = await app.stop(); expect(left).toEq
 
 test('누를 때마다 쌓이고, 있는 채팅은 그 탭으로 가고, 쓰던 글이 남고, 새로고침해도 그대로다', async ({ page }) => {
   await start(page);
-  await row(page, 1).click(); await expect(page.locator('#log')).toContainText('1번 답입니다.'); await expect(page.locator('#tabs')).toBeHidden(); // 하나뿐이면 없다
+  await row(page, 1).click(); await expect(page.locator('#log')).toContainText('1번 답입니다.'); expect(await ids(page)).toEqual([id(1)]); await expect(page.locator('#tabs')).toBeVisible(); // 하나뿐이어도 탭이다
   await page.locator('#input').fill('쓰던 글');
   await row(page, 2).click(); await row(page, 3).click(); expect(await ids(page)).toEqual([1, 2, 3].map(id));
   await row(page, 1).click(); expect(await ids(page)).toEqual([1, 2, 3].map(id)); await expect(tab(page, 1)).toHaveClass(/on/); await expect(page.locator('#input')).toHaveValue('쓰던 글');
@@ -29,7 +29,7 @@ test('닫으면 옆 탭으로 가고 채팅은 남는다. 지운 채팅은 탭�
   await tab(page, 4).locator('.tcl').click(); await expect(tab(page, 3)).toHaveClass(/on/); await expect(page.locator('#log')).toContainText('3번 답입니다.');
   await page.keyboard.press('Escape'); await expect(page.locator('#chat')).toBeHidden(); expect(await ids(page)).toEqual([1, 3].map(id)); await expect(page.locator('.tab.on')).toHaveCount(0); // Esc와 머리의 ×는 화면만 비우고 탭은 둔다
   await page.locator('#filters [data-f="hq"]').click(); await expect(page.locator('#hqView')).toBeVisible(); await tab(page, 3).click(); await page.locator('#chat [data-pane-close]').click(); await expect(page.locator('#hqView')).toBeVisible(); expect(await ids(page)).toEqual([1, 3].map(id)); // 브리핑에서는 감독으로
-  await page.locator('#filters [data-f="active"]').click(); await tab(page, 3).click(); await tab(page, 3).locator('.tcl').click(); await expect(page.locator('#log')).toContainText('1번 답입니다.'); await expect(page.locator('#tabs')).toBeHidden();
+  await page.locator('#filters [data-f="active"]').click(); await tab(page, 3).click(); await tab(page, 3).locator('.tcl').click(); await expect(page.locator('#log')).toContainText('1번 답입니다.'); await tab(page, 1).locator('.tcl').click(); await expect(page.locator('#tabs')).toBeHidden(); await row(page, 1).click(); // 다 닫으면 줄도 없다
   for (const n of [2, 3, 4]) { await expect(row(page, n)).toBeVisible(); expect(existsSync(join(app.root, id(n), 'state.json'))).toBe(true); }
   await row(page, 5).click(); await row(page, 6).click(); await page.evaluate(i => takeOut(i, `/api/rooms/${i}/delete`), id(6)); expect(await ids(page)).toEqual([1, 5].map(id)); await expect(tab(page, 5)).toHaveClass(/on/);
 });

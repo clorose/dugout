@@ -1,6 +1,6 @@
 // ---------- 채팅 탭: 연 채팅이 오른쪽 위에 쌓인다 ----------
 // 목록에서 누를 때마다 끝에 하나씩 늘고, 이미 있으면 그 탭으로 간다. 저절로 닫지 않는다. 쓰던 글은 DRAFTS가 채팅마다 따로 갖고 있다
-// 코치·서버·지난 대화는 넣지 않는다. 옮겨 갈 탭이 없으면(보고 있는 것 하나뿐) 줄을 그리지 않는다
+// 코치·서버·지난 대화는 넣지 않는다. 하나만 있어도 줄을 그린다. 두 번째부터 그리면 그때 대화가 아래로 밀린다
 const TAB_KEY = 'dugout:tabs', TAB_KEEP = 864e5;
 // { id, s: 열린 세션, t: 제목, c: AI들, pass: j·k로 지나가며 연 것, gone: 목록에서 안 보이기 시작한 때 }. 오래된 채널은 목록에 없어서 제목과 AI를 적어 둔다
 let TABS = (() => { try { const l = JSON.parse(localStorage.getItem(TAB_KEY)); return Array.isArray(l) ? l.filter(t => t?.id) : []; } catch { return []; } })();
@@ -41,7 +41,7 @@ function tabHtml(t, on) {
 let tabDirty = false, tabHtmlWas = '', tabOnWas = null;
 function drawTabs() {
   if (!DASHDATA) return;
-  const l = seenTabs(), id = tabOpen(), here = l.some(t => t.id === id), show = l.length > (here ? 1 : 0), box = $('#tabRow');
+  const l = seenTabs(), id = tabOpen(), here = l.some(t => t.id === id), show = l.length > 0, box = $('#tabRow');
   $('#main').classList.toggle('tabbed', show); $('#tabs').hidden = !show;
   if (!show) { box.replaceChildren(); tabHtmlWas = ''; tabOnWas = null; $('#tabPeek').hidden = true; return; }
   const html = l.map(t => tabHtml(t, t.id === id)).join(''); if (tabDirty) { tabDirty = false; saveTabs(); }
