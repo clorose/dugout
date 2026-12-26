@@ -2,7 +2,7 @@
 
 # lycao
 
-[English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | **简体中文**
+[English](README.md) | [한국어](README-ko.md) | [日本語](README-ja.md) | **简体中文**
 
 在一个界面中统一监控、回复并指挥多个项目的编程 AI（Claude Code、Codex、Antigravity、OpenCode 等）。
 

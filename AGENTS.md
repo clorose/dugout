@@ -42,6 +42,7 @@
 
 - 패키지 이름 `lycao`, 명령 `lycao`·`lycao-ui`·`lycao-discord`. 배포는 `npm` 명령을 쓴다(개발용 `pnpm` 규칙의 예외).
 - `package.json`의 `files`에는 git에 있는 파일만 하나씩 적는다. 폴더째 적으면 git에 없는 시안 파일이 같이 묶인다. `bin` 경로 앞에 `./`를 붙이지 않는다(npm이 명령을 빼 버린다).
+- README 번역본은 `README-ko.md`처럼 붙임표로 이름 짓는다. `README.ko.md`처럼 점으로 지으면 npm이 영어 대신 그것을 대표 README로 등록한다.
 - 버전을 올리기 전에 지난 버전 뒤로 바뀐 것 중 테스트하지 않은 것이 있는지 보고, 있으면 그것만 돌린다(범위는 작업 순서 4).
 - 올리기 전에 `npm publish --dry-run`으로 파일 목록을 보고, `npm pack` 한 것을 임시 prefix에 global 설치해서 명령 셋이 생기고 도는지 확인한다.
 - 올리는 것은 사용자가 자기 터미널 앱에서 `cd ~/20_Dev/dugout && npm publish`로 한다. 브라우저 인증이 필요해서 에이전트 세션 안에서는 안 된다. 성공하면 `+ lycao@<버전>`이 뜨고, `npm view`에 보이기까지 몇 분 걸린다. 버전은 올릴 때마다 바꾸고, `CHANGELOG.md`의 `[Unreleased]`를 새 버전과 날짜로 묶는다.

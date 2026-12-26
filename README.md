@@ -2,7 +2,7 @@
 
 # lycao
 
-**English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
+**English** | [한국어](README-ko.md) | [日本語](README-ja.md) | [简体中文](README-zh-CN.md)
 
 A unified workspace to monitor, reply to, and direct coding AI agents (Claude Code, Codex, Antigravity, OpenCode, etc.) across multiple projects from one screen.
 

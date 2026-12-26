@@ -2,7 +2,7 @@
 
 # lycao
 
-[English](README.md) | **한국어** | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
+[English](README.md) | **한국어** | [日本語](README-ja.md) | [简体中文](README-zh-CN.md)
 
 여러 프로젝트의 코딩 AI(Claude Code, Codex, Antigravity, OpenCode 등)를 한 화면에서 지켜보고, 바로 답장하고, 지시하는 통합 작업 공간입니다.
 
