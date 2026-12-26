@@ -14,9 +14,9 @@ test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const git = (cwd, ...a) => { const r = spawnSync('git', ['-C', cwd, ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
 
 test('시킨 말만 시킨 것으로 본다. 묻는 말, 하지 말라는 말, 푸시라는 낱말이 든 다른 일은 아니다', () => {
-  const T = { true: ['푸시해','커밋하고 푸시까지 해','커밋머지푸시 ㄱㄱ','빼고 푸시해야지 등신아','메인에 왜 안합치는데 합치고 푸시도해','push it','푸시해도 돼','푸시해줄래?','커밋+머지+푸시하라고 해 토론한텐 보내지 않는거알지?','아직 커밋 안 한 애들 있으면 커밋+머지+푸시하라고 해. 토론한텐 보내지 않는 거 알지?','이거 다 하고 커밋머지푸시해봐 WSL버전이 구버전이라서 그런가','푸시 해줘','commit and push','can you push to main?','Please push.','commit, merge, push','コミットしてプッシュして','プッシュまでお願い','提交并推送','推送到远程','请推送吧','푸시하고 끝내'],
- null: ['푸시했어?','푸시 했냐','푸시할거야?','왜 푸시 안해','푸시는 내가 할게','푸시 버튼 만들어','푸시 알림 기능 넣어줘','푸시 왜 안됨?','푸시 되냐','did you push?','add push notifications','푸시할까?','푸시해도 돼?','푸시해서 에러났어','푸시해놨어','I will push it','why did it push to main?','プッシュした?','プッシュ通知を追加して','推送了吗？','添加推送通知功能','머지해','푸시하라고 한 적 없는데','푸시하고 나서 에러남','내가 푸시 시켰는데 왜 하지말라고 하는거야?'],
- false: ['푸시하지마','don\'t push','아직 푸시 ㄴㄴ','푸시는 하지 마','아니 푸시는 하지 마','커밋만 하고 푸시하지 말고','do not push yet','プッシュしないで','不要推送','나중에 푸시해'] };
+  const T = { true: ['다 적용하고 패치노트 바꾸고 CMP까지해','CMP','cmp ㄱㄱ','CMP 해줘','푸시해','커밋하고 푸시까지 해','커밋머지푸시 ㄱㄱ','빼고 푸시해야지 등신아','메인에 왜 안합치는데 합치고 푸시도해','push it','푸시해도 돼','푸시해줄래?','커밋+머지+푸시하라고 해 토론한텐 보내지 않는거알지?','아직 커밋 안 한 애들 있으면 커밋+머지+푸시하라고 해. 토론한텐 보내지 않는 거 알지?','이거 다 하고 커밋머지푸시해봐 WSL버전이 구버전이라서 그런가','푸시 해줘','commit and push','can you push to main?','Please push.','commit, merge, push','コミットしてプッシュして','プッシュまでお願い','提交并推送','推送到远程','请推送吧','푸시하고 끝내'],
+ null: ['CMP 했어?','CMP가 뭐야?','cmp a.txt b.txt 돌려봐','CMP는 내가 할게','푸시했어?','푸시 했냐','푸시할거야?','왜 푸시 안해','푸시는 내가 할게','푸시 버튼 만들어','푸시 알림 기능 넣어줘','푸시 왜 안됨?','푸시 되냐','did you push?','add push notifications','푸시할까?','푸시해도 돼?','푸시해서 에러났어','푸시해놨어','I will push it','why did it push to main?','プッシュした?','プッシュ通知を追加して','推送了吗？','添加推送通知功能','머지해','푸시하라고 한 적 없는데','푸시하고 나서 에러남','내가 푸시 시켰는데 왜 하지말라고 하는거야?'],
+ false: ['CMP 하지마','아직 CMP ㄴㄴ','푸시하지마','don\'t push','아직 푸시 ㄴㄴ','푸시는 하지 마','아니 푸시는 하지 마','커밋만 하고 푸시하지 말고','do not push yet','プッシュしないで','不要推送','나중에 푸시해'] };
   for (const [want, list] of Object.entries(T)) for (const t of list) assert.equal(String(pushOrder(t)), want, t);
   assert.equal(pushOrder('> 푸시해\n이건 무슨 말이야'), null); assert.equal(pushOrder('```\ngit push\n```\n이 명령이 뭐야'), null);
 });
