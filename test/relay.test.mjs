@@ -115,3 +115,11 @@ test('채팅의 [[push]]: 사용자가 시켰을 때만, 먼저 합치고 duggle
   user(a, first); ai(a, '합치고 올리겠습니다', { merge: { title: 'feat: m' } }); assert.equal(await push(), undefined); assert.equal(top(), 'feat: m'); assert.equal(R.loadHistory(a.dir).at(-1).event, 'pushed');
   ai(a, '또'); assert.match(await push(), /푸시를 시키지 않았습니다/); // 한 번 시킨 것은 한 번만
 });
+
+test('넘기기: 먼저 합쳐 둔 것도, 받는 폴더가 옛것이면 받아 오라고 적는다. 이미 최신이거나 다른 저장소면 적지 않는다', async () => {
+  const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'), c = chan(repo(), '소리'), all = [talk(a, '모델'), talk(b, '게임'), talk(c, '소리')], tell = async to => { postRelay(a.id, { op: 'tell', to, text: '문서를 읽어' }); return (await run(all)).said[0][1]; };
+  user(a, '게임 방에 시켜'); ai(a, '네'); assert.doesNotMatch(await tell('게임'), /git merge/);
+  writeFileSync(join(a.cwd, 'doc.md'), 'x\n'); git(a.cwd, 'add', '-A'); git(a.cwd, 'commit', '-qm', 'doc'); git(src, 'merge', '-q', '--ff-only', R.loadState(a.dir).worktree.branch); // AI가 직접 합쳤다
+  assert.match(await tell('게임'), /`git merge main`/); assert.doesNotMatch(await tell('소리'), /git merge/);
+  git(b.cwd, 'merge', '-q', 'main'); assert.doesNotMatch(await tell('게임'), /git merge/);
+});

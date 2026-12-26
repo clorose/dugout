@@ -22,7 +22,7 @@
 다 만들고 버전도 0.7.0으로 묶었다. 남은 것:
 
 - 릴리스 글: 제미나이가 `shared/0.7_기능정리.md`를 보고 `shared/0.7_릴리스.md`를 쓴다 (하나도 빼지 않는다). README 네 개도 0.7에 맞춘다
-- 0.7.0 올리기: 푸시·태그 → `npm publish`(사용자) → GitHub Release 본문을 릴리스 글로 바꾸고 `local/duggle_0.7.0_aarch64.dmg` 붙이기
+- 0.7.0 올리기: 푸시·태그 → `npm publish`(사용자) → GitHub Release 본문을 릴리스 글로 바꾸고 `local/duggle_0.7.0_aarch64.dmg` 붙이기 (묶은 뒤에 `lib/relay.mjs`를 고쳤으니 올리기 직전에 다시 묶는다)
 
 0.7과 상관없이 나중에 할 것:
 
