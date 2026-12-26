@@ -45,6 +45,7 @@ import { permOf, askWhy } from './lib/perm.mjs';
 import { openTree, hasWork } from './lib/merge.mjs';
 import { takeMarks } from './lib/marks.mjs';
 import { loadTitles, setTitle } from './lib/titles.mjs';
+import { keepPast } from './lib/past.mjs';
 import { postRelay, tooMany } from './lib/relay.mjs';
 import { coachLook, coachNow } from './lib/coach.mjs';
 import { keepVisuals, readyVisuals } from './lib/visuals.mjs';
@@ -206,6 +207,9 @@ const solo = state.mode === 'solo';
 const ws = () => solo ? null : openOf(state); // 고른 파일만 복사해 놓고 하는 토론이면 그 폴더
 for (const m of members) m.adapter = getAdapter(cliOf(m));
 const history = loadHistory(dir);
+// /clear로 비운 앞 대화를 채널 기록에서 뺀다. 켤 때 한 번 더 보아, 기록에 남겨 두던 때(0.7까지)의 것도 옮긴다. 못 옮기면 그대로 두고 화면만 그 뒤를 보여 준다
+const putAway = () => { try { history.splice(0, Infinity, ...keepPast(dir)); } catch (e) { console.error(e.message); } };
+if (solo && history.some((e, i) => i && e.event === 'cleared')) putAway();
 const echo = true;
 // 답에 적힌 그림·HTML은 그때의 것을 복사해 둔다. 격리한 참가자는 자기가 볼 수 있는 폴더의 것만
 const add = entry => {
@@ -700,7 +704,7 @@ async function ownFolder() {
   state.worktree = wt; state.cwd = workDir(wt); const kept = !!me.sessionId && !!me.adapter.canFork; if (kept) me.fork = true; else me.sessionId = null; // 세션은 폴더에 묶여 있어서 새 폴더에서 갈라 이어 간다
   save(); add({ kind: 'system', event: 'adopted', text: [tt('adopt.tree', { path: tilde(state.cwd) }) + carriedNote(wt), kept ? '' : tt('adopt.read', { name: me.label })].filter(Boolean).join(' ') });
 }
-// /clear: AI가 앞 대화를 잊고 새 대화로 시작한다. 모든 AI가 이 길로 온다. 기록은 지우지 않고, 여기부터 새 대화라는 표시(cleared)를 남긴다 (lib/room.mjs의 sinceClear)
+// /clear: AI가 앞 대화를 잊고 새 대화로 시작한다. 모든 AI가 이 길로 온다. 채팅은 비우고 앞 대화는 따로 새 파일로 남긴다 (lib/past.mjs의 keepPast). 비운 자리의 표시(cleared)만 남는다
 //   켜 둔 AI가 스스로 비울 수 있으면(s.clear) 켜 둔 채 비운다: 뒤에서 도는 명령이 꺼지지 않는다. 아니면 끄고, 다음 말에 새로 켠다
 //   새 대화로 바뀐 것을 확인한 뒤에만 표시를 남긴다. 세션을 이어 가지 않으므로 다음 말에는 작업 규칙부터 다시 알린다
 async function clearTalk() {
@@ -709,6 +713,7 @@ async function clearTalk() {
     if (live?.s.alive && live.member === me && live.s.clear) await live.s.clear(); else await closeLive();
     me.sessionId = null; delete me.fork; delete me.unbriefed;
     add({ kind: 'system', event: 'cleared', text: tt('sys.cleared') });
+    putAway();
   } catch (e) { add({ kind: 'system', event: 'clear-failed', text: tt('sys.clearFailed', { msg: e.message.slice(0, 200) }) }); }
   state.speaking = null; lastActive = Date.now(); save();
 }

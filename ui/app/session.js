@@ -48,7 +48,7 @@ const turnHtml = (t, p, who, took) => {
   const canQ = !t.uuid && !$('#agentIn').disabled && !$('#agentView > footer').hidden;
   const acts = `<span class="macts">${canQ ? `<button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button>` : ''}<button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${t.uuid ? `<button type="button" class="tdel" aria-label="${esc(tr('act.deleteTurn'))}" title="${esc(tr('act.deleteTurn'))}">${ICON.trash}</button>` : ''}${t.usage ? `<small>${esc(usageText(t.usage))}</small>` : ''}</span>`;
   const attrs = t.uuid ? `data-uuid="${esc(t.uuid)}"` : '';
-  if (!mine) return day + aiRow(`<div class="text">${md(t.text, HIST?.orca ? { orca: HIST.orca } : undefined)}</div>${acts}`, { cont: same, who, ts: t.ts, took, note: branch, attrs });
+  if (!mine) return day + aiRow(`<div class="text">${md(t.text, HIST?.orca ? { orca: HIST.orca } : t.vis && HIST?.arch ? { id: HIST.id, map: t.vis, url: archVisUrl } : undefined)}</div>${acts}`, { cont: same, who, ts: t.ts, took, note: branch, attrs });
   return `${day}<div class="turn mine ${same ? 'cont' : ''}" ${attrs}>${same ? '' : `<div class="lbl">${[t.ts ? hm(t.ts) : '', esc(branch)].filter(Boolean).join(' · ')}</div>`}<div class="text">${userBubbleHtml(t.text, t.images)}</div>${acts}</div>`;
 };
 // 답장을 보낸 뒤 AI가 답하는 동안 맨 아래에 "답하는 중…"을 띄운다 (보낸 직후는 세션 상태가 늦게 바뀌어서 보낸 시각도 본다)
@@ -145,13 +145,13 @@ async function openArch(id) {
   const x = ARCH.sessions.find(s => s.id === id), body = $('#agentBody'); HIST = null;
   $('#agentView > footer').hidden = true; $('#agentErr').textContent = '';
   drawHead('agentTitle', { id, project: archName(x?.project), title: x?.title ?? tr('common.untitled'), fixed: true });
-  $('#agentSub').textContent = [x?.first_at ? new Date(x.first_at).toLocaleDateString(I18N.locale || 'ko-KR') : null, tr('arch.savedChat')].filter(Boolean).join(' · ');
+  $('#agentSub').textContent = [x?.first_at ? new Date(x.first_at).toLocaleDateString(I18N.locale || 'ko-KR') : null, x?.room ?? tr('arch.savedChat')].filter(Boolean).join(' · ');
   $('#agentActs').innerHTML = `<button type="button" class="btn ghost sm danger" data-archs>${esc(tr('arch.deleteChat'))}</button>`;
   body.innerHTML = '<div id="turns"><div class="dskel"></div><div class="dskel"></div></div>';
   const r = await api(`/api/archive/turns?id=${encodeURIComponent(id)}`).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (currentArch !== id) return;
   if (r.error) { body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; return; }
-  HIST = { id, arch: true, who: 'Claude', cli: 'claude', key: r.key, items: r.items, start: r.start }; drawTurns('Claude'); body.scrollTop = body.scrollHeight; agentAtEnd = true; syncEnd(body, $('#agentEnd')); olderTurns();
+  HIST = { id, arch: true, who: r.label ?? 'Claude', cli: r.cli ?? 'claude', key: r.key, items: r.items, start: r.start }; drawTurns(HIST.who); body.scrollTop = body.scrollHeight; agentAtEnd = true; syncEnd(body, $('#agentEnd')); olderTurns();
 }
 // 지우기는 되돌릴 수 없어서 한 번 더 눌러야 한다
 async function delArch(b, kind, id, ask) {
@@ -161,7 +161,7 @@ async function delArch(b, kind, id, ask) {
   const r = await api('/api/archive/delete', { json: { kind, id } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) { b.disabled = false; b.textContent = r.error; return; }
   b.classList.remove('armed');
-  if (kind === 'turn') { if (HIST?.arch) { const body = $('#agentBody'), top = body.scrollTop; HIST.items = HIST.items.filter(t => t.uuid !== id); drawTurns('Claude'); body.scrollTop = top; } }
+  if (kind === 'turn') { if (HIST?.arch) { const body = $('#agentBody'), top = body.scrollTop; HIST.items = HIST.items.filter(t => t.uuid !== id); drawTurns(HIST.who); body.scrollTop = top; } }
   else if (currentArch) showDash();
   loadArchive();
 }
@@ -336,7 +336,7 @@ function open(id, go = true) {
   $('#roomActs').innerHTML = ''; renderRoomActs();
   es = apiEvents(`/api/rooms/${encodeURIComponent(id)}/events?tail=1`);
   let hist = []; // 처음에는 기록을 모두, 그다음부터는 from번째 뒤로 달라진 것만 온다
-  es.onmessage = e => { const v = JSON.parse(e.data); hist = v.history = v.from ? [...hist.slice(0, v.from), ...v.history] : v.history; applyView(v); logOf = id; look(); };
+  es.onmessage = e => { const v = JSON.parse(e.data); const was = hist; hist = v.history = v.from ? [...hist.slice(0, v.from), ...v.history] : v.history; if (was.length && hist[0]?.event === 'cleared' && was[0]?.ts !== hist[0].ts) loadArchive(); applyView(v); logOf = id; look(); };
   es.addEventListener('progress', e => onProgress(JSON.parse(e.data)));
   es.addEventListener('tasks', e => { if (current === id && lastView?.state) { lastView.state.tasks = JSON.parse(e.data); drawBg(); } });
   // 짝 기기에 닿지 않을 때. 이 줄이 오면 브라우저가 5초마다 다시 붙는다

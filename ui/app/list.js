@@ -163,7 +163,7 @@ async function loadDebates() {
   const r = await api(`/api/search?q=&mode=debate&limit=${shown}`).then(r => r.json()).catch(() => null);
   if (r) { DEBATES = r; renderDash(); }
 }
-// 지난 대화: 저장해 둔 Claude Code 대화. 저장은 기본이 꺼져 있다 (lib/archive.mjs)
+// 지난 대화: /clear로 비운 채널의 앞 대화(lib/past.mjs)와 저장해 둔 Claude Code 대화. 저장은 기본이 꺼져 있다 (lib/archive.mjs)
 let ARCH = { on: false, total: 0, sessions: [], projects: [] }, archProject = null, currentArch = null;
 async function loadArchive() {
   const r = await api(`/api/archive?limit=${shown}${archProject ? `&project=${encodeURIComponent(archProject)}` : ''}`).then(r => r.json()).catch(() => null);
@@ -173,10 +173,10 @@ async function loadArchive() {
 }
 const mb = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))}KB` : `${(n / 1e6).toFixed(1)}MB`;
 const archName = p => p === '기타' ? tr('arch.noProject') : p; // 폴더를 모르는 대화는 '기타'로 저장돼 있다 (lib/archive.mjs)
-const archRow = x => `<div class="dr idle ${x.id === currentArch ? 'sel' : ''}" data-arch="${esc(x.id)}" role="link" tabindex="0">${face(['claude'])}
+const archRow = x => `<div class="dr idle ${x.id === currentArch ? 'sel' : ''}" data-arch="${esc(x.id)}" role="link" tabindex="0">${face([x.cli ?? 'claude'])}
     <div class="l0"><span class="tt">${esc(x.title ?? tr('common.untitled'))}</span><span class="tm">${x.last_at ? ago(x.last_at) : ''}</span></div>
-    ${whLine({ projectName: archProject ? '' : archName(x.project) }, whItem('', tr('arch.msgCount', { n: x.n })))}</div>`;
-const archBar = () => `<div class="archbar"><div><span>${esc(ARCH.on ? tr('arch.on') : tr('arch.off'))}${ARCH.total ? ` · ${mb(ARCH.size)}` : ''}</span><button type="button" class="btn ghost sm" data-archset>${esc(ARCH.on || ARCH.total ? tr('arch.settings') : tr('arch.enable'))}</button></div>
+    ${whLine({ projectName: archProject ? '' : archName(x.project) }, x.room && whItem('', x.room), whItem('', tr('arch.msgCount', { n: x.n })))}</div>`;
+const archBar = () => `<div class="archbar"><div><span>${esc(ARCH.on ? tr('arch.on') : tr('arch.off'))}${ARCH.total ? ` · ${mb(ARCH.size)}` : ''}</span><button type="button" class="btn ghost sm" data-archset>${esc(ARCH.on || ARCH.saved ? tr('arch.settings') : tr('arch.enable'))}</button></div>
     ${ARCH.error ? `<p class="err-text">${esc(ARCH.error)}</p>` : ''}
     ${ARCH.projects.length ? `<div class="pjs"><button type="button" data-archp="" aria-pressed="${!archProject}">${esc(tr('common.all'))}</button>${ARCH.projects.map(p => `<button type="button" data-archp="${esc(p.name)}" aria-pressed="${archProject === p.name}">${esc(archName(p.name))} ${p.n}</button>`).join('')}</div>` : ''}
     ${archProject ? `<div><span>${esc(tr('arch.savedCount', { project: archName(archProject), n: ARCH.total }))}</span><button type="button" class="btn ghost sm danger" data-archdel>${esc(tr('arch.deleteAll'))}</button></div>` : ''}</div>`;

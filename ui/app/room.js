@@ -180,7 +180,7 @@ function renderRoom(view, first = 0) {
   for (let i = 0; i < history.length; i++) {
     const e = history[i], prev = i > first ? history[i - 1] : undefined;
     if (i < first && !(e.event === 'ask' && state.asking?.some(a => a.id === e.ask))) continue;
-    if (i < first) { /* 날짜는 보이는 말에만 */ } else if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
+    if (i < first) { /* 날짜는 보이는 말에만 */ } else if (!i && e.event === 'cleared') { /* 비운 자리는 안 보인다 */ } else if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
     const cont = continues(prev, e) && !e.took; // 걸린 시간은 이름 줄에 보인다
     if (e.kind === 'user' && state.coach && e.text.startsWith('[duggle]')) html.push(coachNote(e));
     else if (e.kind === 'user') {
@@ -212,7 +212,7 @@ function renderRoom(view, first = 0) {
     } else if (e.event === 'compacted') {
       html.push(packHtml(e));
     } else if (e.event === 'cleared') {
-      html.push(clearedHtml(e, PAST.has(current)));
+      if (i) html.push(clearedHtml(e, PAST.has(current))); // 맨 앞이면 다 비운 것이라 새 채팅처럼 아무것도 안 보인다. 앞이 남은 것은 0.7까지의 기록이다
     } else if (e.event === 'checked' && e.talk) { // 시킨 커밋·머지가 됐는지 duggle이 확인한 것 (lib/commit-ask.mjs). 누르면 그 채팅이 열린다
       html.push(gitBox(e, { ic: 'merge', cls: e.ok ? 'off' : 'off wait', head: `<button type="button" class="tlk chk${e.ok ? '' : ' no'}" data-talk="${esc(e.talk)}">${esc(e.text)}</button>` }));
     } else if (GIT_EV.has(e.event)) {
@@ -251,9 +251,9 @@ let TOKNOW = '';
 const usageRow = (name, note, ...n) => `<tr><td>${esc(name)}${note ? `<small>${esc(note)}</small>` : ''}</td>${n.map(x => `<td${n.length < 2 ? ' colspan="2"' : ''}>${esc(x)}</td>`).join('')}</tr>`;
 function drawUsage(view) {
   if (!view) return;
-  const { state, history } = view, used = history.filter(e => e.usage), sum = sumUsage(used), solo = state.mode === 'solo', all = !solo || tokSumOn();
+  const { state, history } = view, used = history.filter(e => e.usage), sum = sumUsage(history), solo = state.mode === 'solo', all = !solo || tokSumOn();
   $('#usageIO').hidden = !all;
-  $('#usage').innerHTML = !used.length ? `<div class="info" style="margin:4px 16px">${esc(tr('room.noHistory'))}</div>` : `<table>${solo
+  $('#usage').innerHTML = !used.length && !sum.input ? `<div class="info" style="margin:4px 16px">${esc(tr('room.noHistory'))}</div>` : `<table>${solo
     ? usageRow(tr('tok.now', { n: '' }).trim(), tr('tok.nowTitle'), TOKNOW) + (all ? usageRow(tr('tok.sum', { n: '' }).trim(), tr('tok.sumTitle'), tok(sum.input), tok(sum.output)) : '')
     : Object.values(Object.groupBy(used, e => e.id)).map(es => { const u = sumUsage(es); return usageRow(es[0].label, [...new Set(es.map(e => e.usage.model).filter(Boolean))].join(', '), tok(u.input), tok(u.output)); }).join('')
       + `<tr class="sum"><td>${esc(tr('common.total'))}</td><td>${tok(sum.input)}</td><td>${tok(sum.output)}</td></tr>`}</table>`;
@@ -288,7 +288,7 @@ function drawTok(view) {
 }
 // /clear로 비운 자리 (기록의 cleared). 화면은 그 뒤만 보여 주고, 앞 대화는 단추를 눌러 펼친다
 const cutOf = h => h.findLastIndex(e => e.event === 'cleared'), PAST = new Set(); // PAST = 앞 대화를 펼친 채널
-const isCut = v => cutOf(v.history) >= 0 && !PAST.has(current);
+const isCut = v => { const c = cutOf(v.history); return !c || c > 0 && !PAST.has(current); };
 const clearedHtml = (e, open) => `<div class="cleared"><b>${esc(e.text)}</b><span>${esc(tr('room.clearedNote'))}</span><button type="button" class="btn ghost sm" data-past aria-expanded="${open}">${esc(tr(open ? 'room.pastHide' : 'room.pastShow'))}</button></div>`;
 $('#log').addEventListener('click', e => {
   if (!e.target.closest('[data-past]')) return;

@@ -21,17 +21,19 @@ test('/를 치면 목록이 뜨고, 이어 치면 좁혀지고, 방향키·Tab·
   for (const t of ['/Users/가', '그냥 / 글', '/compact 짧게']) { await inp.fill(t); await expect(menu, t).toBeHidden(); }
 });
 
-test('/clear: 화면이 비고 현재 토큰이 0이 된다. 누적과 앞 대화는 남아서 펼쳐 볼 수 있고, 다시 열어도 비어 있다', async ({ page }) => {
+test('/clear: 채팅이 텅 비고 새 채팅처럼 시작한다. 누적 토큰은 줄지 않고, 앞 대화는 지난 대화에 따로 남는다', async ({ page }) => {
   const id = await room(page), log = page.locator('#log');
   await expect(page.locator('#tokSum')).toHaveText('누적 1,280'); await expect(page.locator('#tokNow')).toHaveText('현재 —'); // 가짜 AI는 대화 기록이 없다
   await page.locator('#input').pressSequentially('/cl'); await expect(page.locator('#slash')).toBeVisible(); await page.keyboard.press('Enter');
-  await expect(log).toContainText('새 대화를 시작했습니다'); await expect(log).not.toContainText('비밀은 파랑'); await expect(log).not.toContainText('명령을 실행했습니다'); await expect(page.locator('#input')).toHaveValue('');
+  await expect(log).toHaveText('메시지를 보내면 Claude가 작업을 시작합니다', { timeout: 15000 }); // 새 채널과 같은 빈 화면
+  await expect(page.locator('#input')).toHaveValue('');
   await expect(page.locator('#tokNow')).toHaveText('현재 0'); await expect(page.locator('#tokSum')).toHaveText('누적 1,280'); await page.screenshot({ path: test.info().outputPath('cleared.png') });
-  await log.getByRole('button', { name: '이전 대화 보기' }).click(); await expect(log).toContainText('비밀은 파랑'); await page.screenshot({ path: test.info().outputPath('past.png') });
-  await log.getByRole('button', { name: '이전 대화 접기' }).click(); await expect(log).not.toContainText('비밀은 파랑');
   await page.locator('#input').fill('새 일'); await page.keyboard.press('Enter'); await expect(log).toContainText('번째 답입니다');
   const last = app.calls('claude').filter(c => c.op === 'turn').at(-1).prompt; expect(last).toContain('새 일'); expect(last).not.toContain('비밀은 파랑');
-  await gotoApp(page, app); await page.evaluate(i => open(i), id); await expect(log).toContainText('새 일'); await expect(log).not.toContainText('비밀은 파랑');
+  await gotoApp(page, app); await page.evaluate(i => open(i), id); await expect(log).toContainText('새 일'); await expect(log).not.toContainText('비밀은 파랑'); await page.screenshot({ path: test.info().outputPath('after.png') });
+  await expect(page.locator('#filters [data-f="archive"]')).toContainText('1'); await page.locator('#filters [data-f="archive"]').click(); const row = page.locator('#dashList [data-arch]'); await expect(row).toHaveCount(1); await expect(row).toContainText('비밀은 파랑'); await page.screenshot({ path: test.info().outputPath('list.png') });
+  await row.click(); const past = page.locator('#agentBody'); await expect(past).toContainText('비밀은 파랑'); await expect(past).not.toContainText('새 일'); await page.screenshot({ path: test.info().outputPath('past.png') });
+  const del = page.locator('#agentActs [data-archs]'); await del.click(); await del.click(); await expect(row).toHaveCount(0);
 });
 
 test('누적 토큰은 옆 단추로 끄고 켠다. 새로 열어도 그대로다', async ({ page }) => {

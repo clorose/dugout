@@ -164,19 +164,20 @@ const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/
 // 링크는 http(s)만 건다. 주소 뒤에 바로 붙은 한글은 주소로 보지 않는다
 // 답에 띄운 그림과 HTML (lib/visuals.mjs). HTML은 틀 안에 가둬서 보여 주고, 높이는 그 안에서 알려 준 대로 맞춘다
 //   Orca 채팅은 vis = { orca: 세션 }. 답에 적힌 `::orca-visual{file=… title=…}` 줄을 Orca에서 읽어 와 보인다 (lib/orca-chat.mjs의 chatVisual)
+//   지난 대화는 vis에 url도 넣어 옮겨 둔 그림을 읽는다 (archVisUrl)
 //   vis = { id: 방, map: { 답에 적힌 경로: shown의 이름 | { no: 못 띄우는 까닭 } } }    알려 준 높이는 기억해서 다시 그려도 보던 자리가 밀리지 않게 한다
-const VIS_H = {}, VIS_MAX = 1200, visUrl = (id, n) => apiUrl(`/api/rooms/${encodeURIComponent(id)}/shown/${n}`), orcaVisUrl = (id, n) => apiUrl(`/api/sessions/${encodeURIComponent(id)}/visual/${n}`);
+const VIS_H = {}, VIS_MAX = 1200, visUrl = (id, n) => apiUrl(`/api/rooms/${encodeURIComponent(id)}/shown/${n}`), orcaVisUrl = (id, n) => apiUrl(`/api/sessions/${encodeURIComponent(id)}/visual/${n}`), archVisUrl = (id, n) => apiUrl(`/api/archive/shown?id=${encodeURIComponent(id)}&name=${n}`);
 const visFrame = (id, n, title, url = visUrl) => `<iframe src="${url(id, n)}" title="${title}" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy"${VIS_H[n] ? ` style="height:${VIS_H[n]}px"` : ''}></iframe>`;
 const visFig = (id, n, name, url) => later(n, name, `<figure class="vis"><figcaption><span>${name}</span><button type="button" data-visbig="${n}" aria-label="${esc(tr('common.expand'))}" title="${esc(tr('common.expand'))}">${ICON.grow}</button></figcaption>${visFrame(id, n, name, url)}</figure>`);
 function visHtml(vis, title, path) {
-  const v = vis.map[path], name = title || path.split('/').pop();
+  const v = vis.map[path], name = title || path.split('/').pop(), url = vis.url ?? visUrl;
   if (v?.no) return `<div class="visno">${name} · ${esc(tr(`vis.${v.no}`))}</div>`;
-  return v.endsWith('.html') ? visFig(vis.id, v, name)
-    : later(v, name, `<a class="upimg made" href="${visUrl(vis.id, v)}" target="_blank" rel="noopener"><img src="${visUrl(vis.id, v)}" alt="${name}" loading="lazy"${IMG_SIZE[v] ? ` style="${IMG_SIZE[v]}"` : ''} data-up="${v}"></a>`);
+  return v.endsWith('.html') ? visFig(vis.id, v, name, url)
+    : later(v, name, `<a class="upimg made" href="${url(vis.id, v)}" target="_blank" rel="noopener"><img src="${url(vis.id, v)}" alt="${name}" loading="lazy"${IMG_SIZE[v] ? ` style="${IMG_SIZE[v]}"` : ''} data-up="${v}"></a>`);
 }
 function md(s, vis) {
   const orca = vis?.orca; if (orca) vis = null;
-  if (vis) vis = { id: vis.id, map: Object.fromEntries(Object.entries(vis.map).map(([k, v]) => [esc(k), v])) };
+  if (vis) vis = { ...vis, map: Object.fromEntries(Object.entries(vis.map).map(([k, v]) => [esc(k), v])) };
   s = esc(String(s ?? '').replace(/[\u0000\u0001]/g, ''));
   const pres = [], keep = [], hold = h => `\u0001${keep.push(h) - 1}\u0001`;
   s = s.replace(/```[\w-]*\n([\s\S]*?)```/g, (_, c) => `\u0000${pres.push(c) - 1}\u0000`);
@@ -232,7 +233,8 @@ const chip = v => v && !/등록/.test(v) ? `<div class="chips"><span class="chip
 // 메시지 한 줄. cont = 같은 사람이 5분 안에 이어 말한 것 (이름·아바타 생략)
 // 토큰 수: 1만 이상은 "3.4만", 그 아래는 "8,400"
 const tok = n => n >= 10000 ? new Intl.NumberFormat(I18N.locale || 'ko', { notation: 'compact', maximumFractionDigits: 1 }).format(n) : n.toLocaleString();
-const sumUsage = entries => entries.reduce((a, e) => e.usage ? { input: a.input + e.usage.input, cached: a.cached + e.usage.cached, output: a.output + e.usage.output } : a, { input: 0, cached: 0, output: 0 });
+const sumUsage = entries => entries.reduce((a, e) => { const u = e.usage ?? e.used; return u ? { input: a.input + u.input, cached: a.cached + u.cached, output: a.output + u.output } : a; }, // used = /clear로 비운 앞 대화가 쓴 것
+  { input: 0, cached: 0, output: 0 });
 const usageText = u => tr('tok.usage', { in: tok(u.input), cache: u.cached ? tr('tok.cache', { n: tok(u.cached) }) : '', out: tok(u.output) });
 
 // 답장·복사 버튼과 토큰 수(title)는 글을 가리지 않게 말 아래 줄에 둔다

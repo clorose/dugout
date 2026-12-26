@@ -460,7 +460,7 @@ addEventListener('message', e => {
   if (low) inLog ? followLog() : followAgent(); else if (above) box.scrollTop += px - was;
 });
 new MutationObserver(() => { for (const f of document.querySelectorAll('.vis iframe, #visDlg iframe')) visTheme(f.contentWindow); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-for (const box of ['#log', '#agentBody']) $(box).addEventListener('click', e => { const b = e.target.closest('[data-visbig]'); if (!b) return; const name = b.previousElementSibling.textContent; $('#visName').textContent = name; $('#visBody').innerHTML = (box === '#log' ? visFrame(current, b.dataset.visbig, esc(name)) : visFrame(currentAgent, b.dataset.visbig, esc(name), orcaVisUrl)).replace(/ style="[^"]*"/, ''); $('#visDlg').showModal(); });
+for (const box of ['#log', '#agentBody']) $(box).addEventListener('click', e => { const b = e.target.closest('[data-visbig]'); if (!b) return; const name = b.previousElementSibling.textContent; $('#visName').textContent = name; $('#visBody').innerHTML = (box === '#log' ? visFrame(current, b.dataset.visbig, esc(name)) : visFrame(currentArch ?? currentAgent, b.dataset.visbig, esc(name), currentArch ? archVisUrl : orcaVisUrl)).replace(/ style="[^"]*"/, ''); $('#visDlg').showModal(); });
 $('#visClose').onclick = () => $('#visDlg').close();
 $('#visDlg').addEventListener('click', e => { if (e.target === $('#visDlg')) $('#visDlg').close(); });
 $('#visDlg').addEventListener('close', () => { $('#visBody').innerHTML = ''; });

@@ -322,9 +322,12 @@ test('1:1 작업: /clear 뒤의 말에는 앞 대화가 없다. 켜 둔 AI는 �
   const { dir, start, ais, idleNow, mine } = room(), said = () => mine().filter(c => c.say).map(c => c.say), cleared = () => loadHistory(dir).filter(e => e.event === 'cleared');
   postToInbox(dir, '비밀은 파랑'); start(); await until(() => ais().length === 1 && idleNow(), '첫 답');
   postToInbox(dir, '/clear'); await until(() => cleared().length === 1 && idleNow(), '비움');
-  assert.equal(said().at(-1), '/clear'); assert.equal(loadState(dir).members[0].sessionId, null); assert.deepEqual(ais(), ['답']);
+  assert.equal(said().at(-1), '/clear'); assert.equal(loadState(dir).members[0].sessionId, null);
+  // 채널에는 앞 대화가 한 글자도 안 남고, 따로 새 파일로 있다
+  assert.deepEqual(loadHistory(dir).map(e => e.event), ['cleared']); for (const f of ['history.jsonl', 'transcript.md']) assert.doesNotMatch(readFileSync(join(dir, f), 'utf8'), /파랑/);
+  const { listPast, pastTurns } = await import('../lib/past.mjs'), old = () => listPast().filter(x => x.id.startsWith(`past:${basename(dir)}-`)), [was] = old(); assert.deepEqual([old().length, was.room, was.title, was.n], [1, '시험', '비밀은 파랑', 2]); assert.deepEqual(pastTurns(was.id).items.map(x => x.text), ['비밀은 파랑', '답']);
   const { roomInfo } = await import('../lib/dashboard.mjs'), r = roomInfo(basename(dir)); assert.deepEqual([r.status, r.unseen, r.title, r.reply.text], ['waiting', false, '시험', cleared()[0].text]);
-  postToInbox(dir, '새 말'); await until(() => ais().length === 2 && idleNow(), '새 답');
+  postToInbox(dir, '새 말'); await until(() => ais().length === 1 && idleNow(), '새 답');
   assert.match(said().at(-1), /새 말/); assert.doesNotMatch(said().at(-1), /파랑/); assert.match(said().at(-1), /지금까지의 대화/);
   assert.equal(new Set(mine().map(c => c.pid)).size, 1); assert.equal(loadState(dir).members[0].sessionId, 'S2');
 });
@@ -363,8 +366,8 @@ test('1:1 작업: 작업 폴더가 없어지면 다시 만들어 이어 가고, 
   // 브랜치도 없으면 원래 폴더의 지금 커밋에서 새 브랜치로. /clear로 와도 만든다
   rmSync(wt.path, { recursive: true }); git(src, 'worktree', 'prune'); git(src, 'branch', '-D', wt.branch); writeFileSync(join(src, 'c.txt'), 'c'); git(src, 'add', '-A'); git(src, 'commit', '-qm', 'c');
   postToInbox(dir, '/clear'); await until(() => evs('cleared').length === 1 && !lockHolder(dir), '비움'); assert.ok(existsSync(join(wt.path, 'c.txt'))); // 켜 둔 AI가 없으면 프로세스는 끝나고, 다음 말에 다시 뜬다
-  const now = loadState(dir).worktree; assert.deepEqual([W.changes(now), W.commitsOf(now), evs('reopened').length], [[], 0, 2]); assert.equal(git(wt.path, 'branch', '--show-current'), now.branch);
-  start(); await talk('셋', 3); rmSync(wt.path, { recursive: true }); rmSync(src, { recursive: true });
+  const now = loadState(dir).worktree; assert.deepEqual([W.changes(now), W.commitsOf(now)], [[], 0]); assert.equal(git(wt.path, 'branch', '--show-current'), now.branch);
+  start(); await talk('셋', 1); rmSync(wt.path, { recursive: true }); rmSync(src, { recursive: true });
   postToInbox(dir, '넷'); await until(() => loadHistory(dir).at(-1).kind === 'end' && !lockHolder(dir), '실패'); assert.match(loadHistory(dir).at(-1).text, /작업 폴더가 없습니다/); assert.deepEqual([evs('retry').length, evs('session-reset').length, loadState(dir).members[0].sessionId], [0, 0, 'S1']);
 });
 // 0.7: 2026-12-23 전에 옮겨 온 채널은 하던 폴더에서 바로 일하고 있었다
@@ -381,7 +384,7 @@ test('1:1 작업: 예전에 옮겨 온 채널은 다음 말에 자기 작업 폴
 test('1:1 작업: AI가 꺼져 있을 때의 /clear도 비우고, 다음 말은 앞 세션을 잇지 않는다', async () => {
   const { dir, start, ais, mine } = room({ idle: 0 }), run = () => new Promise(r => start().on('close', r));
   postToInbox(dir, '비밀은 파랑'); await run(); postToInbox(dir, '/clear'); await run(); assert.equal(mine().filter(c => c.start).length, 1);
-  postToInbox(dir, '새 말'); await run(); const last = mine().filter(c => c.start).at(-1).start; assert.equal(ais().length, 2); assert.ok(!last.includes('--resume')); assert.doesNotMatch(mine().at(-1).say ?? mine().findLast(c => c.say).say, /파랑/);
+  postToInbox(dir, '새 말'); await run(); const last = mine().filter(c => c.start).at(-1).start; assert.equal(ais().length, 1); assert.ok(!last.includes('--resume')); assert.doesNotMatch(mine().at(-1).say ?? mine().findLast(c => c.say).say, /파랑/);
 });
 test('1:1 작업: 세션이 바뀌지 않으면 비웠다고 하지 않고 실패로 알린다', async () => {
   process.env.STUCK = '1'; const { dir, start, ais, idleNow } = room();
@@ -392,7 +395,8 @@ test('1:1 작업: 세션이 바뀌지 않으면 비웠다고 하지 않고 실�
 test('1:1 작업: 일하는 중의 /clear는 끼워 넣지 않고 그 일을 마친 뒤에 한다', async () => {
   const { dir, start, ais, idleNow } = room(); postToInbox(dir, '#일 #두번'); start(); await until(() => existsSync(join(dir, 'progress.json')), '일하는 중');
   postToInbox(dir, '/clear'); nowInbox(dir, listInbox(dir)[0].id); await until(() => loadHistory(dir).some(e => e.event === 'cleared') && idleNow(), '비움');
-  assert.deepEqual(loadHistory(dir).map(e => e.event ?? e.kind).filter(k => ['user', 'ai', 'cleared'].includes(k)), ['user', 'ai', 'cleared']); assert.equal(ais().length, 1);
+  assert.deepEqual(loadHistory(dir).map(e => e.event ?? e.kind).filter(k => ['user', 'ai', 'cleared'].includes(k)), ['cleared']); assert.equal(ais().length, 0);
+  const { listPast } = await import('../lib/past.mjs'); assert.equal(listPast().find(x => x.id.startsWith(`past:${basename(dir)}-`)).n, 2); // 하던 일의 답까지 마친 뒤에 옮긴다
 });
 
 test('1:1 작업: Stop Hook이 답을 돌려보내도 앞의 답이 답으로 남고, Hook과 그다음 답이 차례로 나온다', async () => {

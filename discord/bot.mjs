@@ -136,7 +136,8 @@ async function post(link, { content, as, ping }) {
 // 방 기록에서 아직 안 올린 것을 순서대로 올린다. 조각마다 어디까지 올렸는지 저장해서 다시 켜도 이어진다
 async function pump(room) {
   const { dir, link } = room;
-  const history = loadHistory(dir);
+  const history = loadHistory(dir), cut = history[0]?.event === 'cleared' ? history[0].ts : 0;
+  if (cut && link.cut !== cut) { link.cut = cut; link.sent = 0; link.part = 0; saveLink(room); } // /clear로 앞이 빠졌으면 처음부터 센다
   while (link.sent < history.length) {
     const e = history[link.sent];
     const mine = e.kind === 'user' ? link.pending.indexOf(e.text) : -1;

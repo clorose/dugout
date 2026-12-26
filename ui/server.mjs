@@ -49,6 +49,7 @@ import { orcaLinkOn, setOrcaLink, chatVisual } from '../lib/orca-chat.mjs';
 import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSessionTask, setSessionOptions, hideSession, hiddenSessions, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
+import { pastShown } from '../lib/past.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { hasPty, startPtySession } from '../lib/pty.mjs';
 import { hasRelays, runRelays, wakeText } from '../lib/relay.mjs';
@@ -420,6 +421,7 @@ async function handle(req, res) {
       const q = url.searchParams;
       if (req.method === 'GET' && p === '/api/archive') { const n = Number(q.get('limit')); return json(res, 200, await listArchive({ project: q.get('project') || null, limit: Math.min(1000, Number.isFinite(n) && n > 0 ? Math.floor(n) : 50) })); }
       if (req.method === 'GET' && p === '/api/archive/turns') { const t = await archivedTurns(q.get('id') ?? '', Number(q.get('before')) || null); return t ? json(res, 200, t) : json(res, 404, { error: tt('err.noArchived') }); }
+      if (req.method === 'GET' && p === '/api/archive/shown') { const d = pastShown(q.get('id') ?? ''); return sendShown(req, res, d && shownPath(d, q.get('name') ?? ''), q.get('name')); }
       const b = req.method === 'POST' ? await readBody(req) : null;
       if (b && p === '/api/archive') { await setArchive({ on: b.on, ...(typeof b.db === 'string' && { db: b.db }) }); syncArchive(); return json(res, 200, await listArchive()); }
       if (b && p === '/api/archive/delete') return json(res, 200, await removeArchived(b.kind, String(b.id ?? '')));
@@ -549,15 +551,19 @@ async function handle(req, res) {
   if (fm) return relayRoom(req, res, { full: decodeURIComponent(fm[1]), act: fm[2], rest: fm[3] && decodeURIComponent(fm[3]), search: url.search });
   return roomRoute(req, res, url);
 }
+// 답에 띄운 그림·HTML 하나 (f = 찾은 파일, 없으면 404)
+function sendShown(req, res, f, name) {
+  const html = f && name.endsWith('.html'), dest = req.headers['sec-fetch-dest'];
+  if (!f || (html && dest && dest !== 'iframe')) return json(res, 404, { error: tt('err.noImage') });
+  res.writeHead(200, shownHeaders(name)); return res.end(html ? framed(readFileSync(f, 'utf8'), readFileSync(join(here, 'app.css'), 'utf8')) : readFileSync(f));
+}
 // 채널 하나를 다루는 길. 짝 기기의 요청도 lib/peer-server.mjs가 걸러서 여기로 보낸다
 async function roomRoute(req, res, url) {
   const p = url.pathname;
   // 답에 띄운 그림·HTML (lib/visuals.mjs). HTML은 답 안의 틀에서만 연다
   const sv = p.match(/^\/api\/rooms\/([^/]+)\/shown\/([^/]+)$/);
   if (sv && req.method === 'GET') {
-    const id = decodeURIComponent(sv[1]), name = decodeURIComponent(sv[2]), f = safeId(id) && shownPath(dirOf(id), name), html = name.endsWith('.html'), dest = req.headers['sec-fetch-dest'];
-    if (!f || (html && dest && dest !== 'iframe')) return json(res, 404, { error: tt('err.noImage') });
-    res.writeHead(200, shownHeaders(name)); return res.end(html ? framed(readFileSync(f, 'utf8'), readFileSync(join(here, 'app.css'), 'utf8')) : readFileSync(f));
+    const id = decodeURIComponent(sv[1]), name = decodeURIComponent(sv[2]); return sendShown(req, res, safeId(id) && shownPath(dirOf(id), name), name);
   }
 
   const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|commands|watch|before|left)$/);
