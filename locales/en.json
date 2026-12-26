@@ -1395,6 +1395,7 @@
   "sys.ask": "{name} is asking for permission: {tool}",
   "sys.askAllowed": "Allowed: {tool}",
   "sys.askDenied": "Denied: {tool}",
+  "sys.askAgainAi": "The user switched the permission to 'Auto-approve'. This is not a denial. Do the exact thing that was waiting for permission again, then continue your work. Do not mention this notice.",
   "sys.askDeniedAi": "The user denied this. Do not try the same thing another way; if you need it, explain why.",
   "sys.liveSetFailed": "Could not apply the new settings to {name}, so they were restored: {msg}",
   "err.liveGone": "The AI has stopped.",

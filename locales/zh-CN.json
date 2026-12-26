@@ -1395,6 +1395,7 @@
   "sys.ask": "{name} 请求许可：{tool}",
   "sys.askAllowed": "已允许：{tool}",
   "sys.askDenied": "已拒绝：{tool}",
+  "sys.askAgainAi": "用户已将权限改为“自动批准”。这不是拒绝。请把刚才等待许可的操作原样再做一次，然后继续工作。不要提及此通知。",
   "sys.askDeniedAi": "用户拒绝了此操作。不要换别的方法再做同样的事；如有需要，请说明原因。",
   "sys.liveSetFailed": "无法将新设置应用到 {name}，已恢复原状：{msg}",
   "err.liveGone": "AI 已停止。",

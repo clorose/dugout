@@ -82,3 +82,30 @@ for (const [name, open, picked, said, none] of [
   if (none) { how = [false]; assert.equal((await s.turn('물어봐', 5000)).text, none); }
   await s.close();
 });
+
+// 근거: 2026-12-26에 실제 CLI로 확인. 물은 뒤에 권한을 바꿔도 AI는 그 물음을 다시 판단하지 않고, Codex와 agy는 다음 말부터 새 권한을 쓴다
+test('Claude: 허락을 기다리는 중에 대신 승인으로 바꾸면 창을 거두고, 다시 하라고 돌려보낸다', async () => {
+  start(); const gone = [], s = openClaude({ bin, cwd: tmp, perm: 'ask', onAsk: async q => { await s.set({ perm: 'auto' }); assert.equal(s.answer(q.id, true), false, '이미 거뒀다'); }, onAskGone: id => gone.push(id) });
+  await s.turn('실행', 5000); assert.equal(gone.length, 1); const a = notes().find(n => n.answered).answered;
+  assert.equal(a.behavior, 'deny', '허락도 대신 하지 않는다'); assert.match(a.message, /거절한 것이 아닙니다/); await s.close();
+});
+
+for (const [name, open, kind] of [['Codex', openCodex, 'codex'], ['Antigravity', openAgy, 'agy']]) test(`${name}: 일하는 중에 대신 승인으로 바꾸면 묻던 것을 거두고 새 권한으로 이어서 하게 한다. 사용자에게 다시 묻지 않는다`, async () => {
+  const f = join(tmp, `again-${kind}`); writeFileSync(f, `#!/usr/bin/env node
+const out = o => console.log(JSON.stringify({ jsonrpc: '2.0', ...o })), log = o => require('fs').appendFileSync(${JSON.stringify(LOG)}, JSON.stringify(o) + '\\n'); let open = null, n = 0, mode = null;
+const T = { threadId: 'T' }, cx = (method, p) => out({ method, params: { ...T, ...p } }), ask = id => ${JSON.stringify(kind)} === 'codex' ? out({ id, method: 'item/commandExecution/requestApproval', params: { ...T, command: 'x' } }) : out({ id, method: 'session/request_permission', params: { toolCall: { kind: 'execute', rawInput: { CommandLine: 'x' } }, options: [{ optionId: 'y', kind: 'allow_once' }, { optionId: 'n', kind: 'reject_once' }] } });
+const use = () => cx('thread/tokenUsage/updated', { turnId: 'u' + n, tokenUsage: { total: { inputTokens: 100 * n, cachedInputTokens: 0, outputTokens: 10 * n }, last: { inputTokens: 100, cachedInputTokens: 0, outputTokens: 10 } } });
+require('readline').createInterface({ input: process.stdin }).on('line', l => { const e = JSON.parse(l); if (!e.method || e.id == null) return; const ok = result => out({ id: e.id, result });
+  if (e.method === 'thread/start') return ok({ thread: { id: 'T' }, sandbox: { type: 'workspaceWrite', writableRoots: [] } });
+  if (e.method === 'session/new') return ok({ sessionId: 'S', configOptions: [] });
+  if (e.method === 'session/set_mode') mode = e.params.modeId;
+  if (e.method === 'turn/interrupt') { ok({}); use(); return cx('turn/completed', { turn: { id: 'u' + n, status: 'interrupted' } }); }
+  if (e.method === 'turn/start') { ok({}); n++; log({ text: e.params.input[0].text, mode: e.params.approvalsReviewer }); cx('turn/started', { turn: { id: 'u' + n } }); if (n === 1) { ask('a1'); return ask('a2'); } cx('item/completed', { item: { type: 'agentMessage', id: 'm', phase: 'final_answer', text: '이어서 했음' } }); use(); return cx('turn/completed', { turn: { id: 'u' + n, status: 'completed' } }); }
+  if (e.method === 'session/prompt') { n++; log({ text: e.params.prompt[0].text, mode }); if (n === 1) { open = e.id; ask('a1'); return ask('a2'); } out({ method: 'session/update', params: { sessionId: 'S', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: '이어서 했음' } } } }); return ok({ usage: { inputTokens: 100, outputTokens: 10 } }); }
+  ok({}); }).on('line', l => { const e = JSON.parse(l); if (e.method === 'session/cancel' && open != null) { out({ id: open, result: { stopReason: 'cancelled', usage: { inputTokens: 100, outputTokens: 10 } } }); open = null; } });
+`, { mode: 0o755 });
+  start(); const gone = [], asks = []; let set = false; const s = open({ bin: f, cwd: tmp, perm: 'edit', onAsk: q => { asks.push(q.id); if (!set) { set = true; s.set({ perm: 'auto' }); } }, onAskGone: id => gone.push(id) });
+  const r = await s.turn('처음 시킨 일', 5000); assert.deepEqual([r.text, r.usage.input, r.usage.output], ['이어서 했음', 200, 20], '끊은 것까지 쓴 양에 넣는다');
+  const l = notes(); assert.deepEqual([l.length, l[0].text], [2, '처음 시킨 일']); assert.match(l[1].text, /거절한 것이 아닙니다/); assert.equal(l[1].mode, kind === 'codex' ? 'auto_review' : 'auto');
+  assert.ok(asks.every(id => gone.includes(id)), '떠 있던 창은 모두 사라진다'); await s.close();
+});
