@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-push-'))), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGGLE_LANG: 'ko', HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
-const { pushOrder, pushOrdered, pushBranch } = await import('../lib/push.mjs'), { tt } = await import('../lib/i18n.mjs');
+const { pushOrder, pushOrdered, pushBranch, pushAndTell } = await import('../lib/push.mjs'), { tt } = await import('../lib/i18n.mjs'), R = await import('../lib/room.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const git = (cwd, ...a) => { const r = spawnSync('git', ['-C', cwd, ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
 
@@ -38,4 +38,13 @@ test('올리기: 그 브랜치만 올린다. 원격이 앞서 있으면 덮어�
   one(b, '갈라짐'); assert.match((await pushBranch(b, 'main')).error, /이 컴퓨터에 없는 커밋/); assert.equal(head('main'), '둘');
   one(a, '셋'); writeFileSync(join(a, '.git/hooks/pre-push'), '#!/bin/sh\necho "error: https://me:tok123@x.com/a" >&2\nexit 1\n'); chmodSync(join(a, '.git/hooks/pre-push'), 0o755); const r = await pushBranch(a, 'main'); assert.equal(r.ok, false); assert.match(r.error, /https:\/\/x\.com/); assert.doesNotMatch(r.error, /tok123/); assert.equal(head('main'), '둘');
   writeFileSync(join(a, '.git/hooks/pre-push'), '#!/bin/sh\nexec sleep 5\n'); assert.match((await pushBranch(a, 'main', { timeout: 300 })).error, /멈췄습니다/);
+});
+
+test('올리는 중에 또 부탁하면: 같은 방에는 한 번만 적고, 그사이 새로 합친 것은 이어서 올린다', async () => {
+  const far = join(tmp, 'twice.git'), d = join(tmp, 'twice'), one = m => git(d, 'commit', '-q', '--allow-empty', '-m', m), room = n => { const x = join(root, n); mkdirSync(x); R.saveState(x, { mode: 'solo', members: [] }); return x; }, notes = x => R.loadHistory(x).map(e => [e.event, e.text]);
+  git(tmp, 'init', '-q', '--bare', '-b', 'main', far); mkdirSync(d); git(d, 'init', '-q', '-b', 'main'); one('하나'); git(d, 'remote', 'add', 'origin', far); git(d, 'push', '-q', '-u', 'origin', 'main'); writeFileSync(join(d, '.git/hooks/pre-push'), '#!/bin/sh\nsleep 0.4\n'); chmodSync(join(d, '.git/hooks/pre-push'), 0o755);
+  const a = room('a'), b = room('b'); one('둘'); await Promise.all([pushAndTell(a, d, 'main'), pushAndTell(a, d, 'main'), pushAndTell(b, d, 'main')]);
+  for (const x of [a, b]) assert.deepEqual(notes(x), [['pushed', 'main 브랜치를 푸시했습니다. 커밋 1개가 올라갔습니다.']]);
+  one('셋'); const first = pushAndTell(a, d, 'main'); await new Promise(r => setTimeout(r, 150)); one('넷'); await Promise.all([first, pushAndTell(a, d, 'main')]);
+  assert.deepEqual(notes(a).slice(1).map(x => x[1]), Array(2).fill('main 브랜치를 푸시했습니다. 커밋 1개가 올라갔습니다.')); assert.equal(git(far, 'log', '-1', '--format=%s', 'main'), '넷');
 });
