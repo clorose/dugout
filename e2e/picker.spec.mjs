@@ -118,11 +118,11 @@ test('승인 요청: AI가 물으면 목록과 방에 보이고, 허락·거절�
   await expect(card).toContainText('명령 실행'); await expect(card).toContainText('rm old.txt'); await expect(page.locator('#typing')).toContainText('허락을 기다리는 중');
   await refreshNow(page); await expect(page.locator('#dashList .dr', { hasText: '허락 시험' })).toContainText('권한 대기');
   await card.getByRole('button', { name: '허락' }).click();
-  await expect(log).toContainText('허락함: 명령 실행'); await expect(log.locator('.m:not(.me)').last()).toContainText('지웠습니다.'); await expect(card).toHaveCount(0);
+  await expect(log.locator('.att.ask.yes')).toContainText('허락함'); await expect(log.locator('.att.ask.yes')).toContainText('rm old.txt'); await expect(log.locator('.sys', { hasText: '허락함' })).toHaveCount(0); await expect(log.locator('.m:not(.me)').last()).toContainText('지웠습니다.'); await expect(card).toHaveCount(0);
   await page.locator('#input').fill('고쳐줘'); await page.locator('#send').click();
   await expect(card.locator('.del')).toHaveText('-let a'); await expect(card.locator('.add')).toHaveText('+const a');
   await card.getByRole('button', { name: '거절' }).click();
-  await expect(log.locator('.m:not(.me)').last()).toContainText('안 고쳤습니다.');
+  await expect(log.locator('.m:not(.me)').last()).toContainText('안 고쳤습니다.'); await expect(log.locator('.att.ask.no')).toContainText('거절함');
   const [a, b] = app.aiCalls().slice(-2); expect([a.prompt, b.prompt].map(p => /지워줘|고쳐줘/.exec(p)[0])).toEqual(['지워줘', '고쳐줘']); expect(a.pid).toBe(b.pid);
 });
 
