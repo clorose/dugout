@@ -6,10 +6,11 @@
 
 A unified workspace to monitor, reply to, and direct coding AI agents (Claude Code, Codex, Antigravity, OpenCode, etc.) across multiple projects from one screen.
 
-- **Briefing**: See every project's pending replies, merge-ready worktrees, active sessions, and running dev servers at a glance.
-- **Batch Dispatch & Autonomous Manager**: Send instructions to multiple projects at once from one input box, and optionally delegate routine follow-ups via 4 manager modes (`Off · Approve · Semi-Auto · Auto`).
-- **Multi-AI Debates & 1:1 Tasks**: Run structured debates with a Chair and roles, or isolate 1:1 coding tasks in git worktrees before merging safely.
-- **Access Anywhere**: macOS Desktop App (Apple Silicon), Local Web UI (`localhost:4747`), Tailscale remote access, cross-device pairing, and a personal Discord bot.
+- **Project Coach**: Open any project to talk to an AI that knows every chat in it — ask for status, chain follow-ups, or delegate commit, merge, and push.
+- **Briefing**: Numbered chats grouped by project on the left and a conversation with the Manager on the right, with inline replies, approvals, merges, and **Summary**.
+- **Batch Dispatch & Autonomous Manager**: Address multiple chats by number (`36/`, `4, 5/`) or start new project chats (`B/`) from one input box, and optionally delegate routine follow-ups via 4 manager modes (`Off · Approve · Semi-Auto · Auto`).
+- **Multi-AI Debates & Chats**: Run structured debates with a Chair and roles, or edit code in isolated git worktree chats with inline HTML charts/mockups, merge confirmation, and push.
+- **Access Anywhere**: macOS Desktop App (Apple Silicon), Local Web UI (`localhost:4747`), Tailscale remote access, cross-device pairing (including remote 1:1 chats), and a personal Discord bot.
 
 <img src="docs/screenshots/en/briefing.png" alt="Briefing screen" width="100%">
 
@@ -52,7 +53,7 @@ duggle doctor        # checks which AI CLIs are installed and signed in
 | Tool | What it enables |
 | --- | --- |
 | `tmux` | View and reply to AI sessions running inside tmux panes |
-| Orca | View and reply to Orca chat & terminal sessions, and change a chat's model, effort, and permissions or stop its reply. This reads the Orca connection info stored on your computer, so it is off until you allow it on first use (override paths with `DUGOUT_ORCA` and `DUGOUT_ORCA_RUNTIME`) |
+| Orca | View and reply to Orca chat & terminal sessions, and change a chat's model and effort or stop its reply (permissions are view-only). This reads the Orca connection info stored on your computer, so it is off until you allow it on first use (override paths with `DUGOUT_ORCA` and `DUGOUT_ORCA_RUNTIME`) |
 | Tailscale | Safely open the web UI from your phone or another computer |
 | Discord bot | Start debates, assign tasks, and receive DM briefings/alerts in Discord |
 | `lsof` | Detect running dev servers per repository |
@@ -106,32 +107,41 @@ Enable automated follow-up from the **Autopilot** button at the top of the Manag
 
 The consecutive auto-turn limit defaults to **3** (configurable **1–20**). Settings are stored in `~/.duggle/manager.json` (`0600`). You can edit how the manager decides under **Manager prompt** in its settings, and reset it to the default.
 
+### Project Coach
+
+Selecting a project opens its **Coach** first — an AI that sees every chat in that project so you don't have to open them one by one.
+
+- **Status & handoffs**: Ask *"Where are we at?"* or chain work like *"When #1 finishes, have #2 continue from it."* Queued handoffs appear above the input box and can be canceled anytime.
+- **Commit, merge & push**: Tell the Coach *"Commit, merge, and push anything uncommitted."* It delegates only to chats with remaining work, and duggle verifies the outcome directly via git rather than taking the AI's word for it. Unmerged chats are also listed above the input box without calling any AI.
+- **Limitations**: The Coach is read-only (individual chats edit files), can only direct chats in its own project, and calls the AI only when you message it or a queued handoff finishes. Pick its model under **Settings → Project coach**.
+
 ### Summary
 
-Click **Summary** in Briefing to have the model you set for summaries summarize unread waiting replies and debate conclusions into one-line cards with optional draft replies. Clicking a draft fills the input box without auto-sending. Nothing is called unless you click the button. **Settings → Model per Feature** and Manager settings let you pick from any signed-in AI and add the chosen model to **My Models** automatically.
+Click **Summary** in Briefing to preview which chats will be included and how much text will be read before calling any AI. Once confirmed, the model you set for summaries turns unread waiting replies and debate conclusions into one-line cards with optional draft replies. Clicking a draft fills the input box without auto-sending. **Settings → Model per Feature** and Manager settings let you pick from any signed-in AI and add the chosen model to **My Models** automatically.
 
 ### Projects, Chats & Dev Servers
 
 <img src="docs/screenshots/en/project.png" alt="Project screen" width="100%">
 
-- **Sidebar**: Briefing, **Active** (**Current** · **Waiting** · folds into **Gone quiet** after 24h; read replies stay in **Current** for 30 min), Open Sessions, Debates, Recent, Archived, History DB, Trash, Running Servers, Tags, Projects, and **Settings** (**My Models**, **Model per Feature**, **Display** [Language · Theme · Notifications · Scroll · Timers], **Orca**, **Chat History**).
-- **Status cues**: A red dot and bold title mark unread replies, **Needs Permission**, and **Needs answer** (read chats turn gray); orange marks working; navy marks merge-ready. Right-click **Mark as unread** to restore the red dot. Lists also show each chat's git branch and full folder path on hover.
-- **Projects**: Add folders with `+`, start chats per project via `+ New Chat`, and reorder with drag-and-drop or `Alt+↑/↓`. Removing a project only hides it from duggle without deleting files.
+- **Sidebar**: Briefing, **Active** (**Current** · **Waiting** · folds into **Gone quiet** after 24h; read replies stay in **Current** for 30 min), Open Sessions, Debates, Archived, History DB, Trash, Running Servers, Tags, Projects, and **Settings** (**My Models**, **Model per Feature**, **Display** [Language · Theme · Notifications · Scroll · Timers], **Orca**, **Chat History**). Finished debates appear in **Debates**, and finished chats appear in each project screen.
+- **Status cues**: A red dot and bold title mark unread replies, **Needs Permission**, and **Needs answer** (read chats turn gray); orange marks working; navy marks merge-ready; **Background** marks chats where background commands or subagents are still running after a reply. Right-click **Mark as unread** to restore the red dot. Lists also show each chat's git branch (`M` when editing the original folder directly) and full folder path on hover.
+- **Projects**: Project views are split into **Chats · Servers · Worktrees** tabs. Add folders with `+`, start chats via `+ New Chat`, or open a chat directly inside an idle worktree from the **Worktrees** tab. Reorder projects and chats with drag-and-drop (long-press on mobile) or `Alt+↑/↓`. Removing a project only hides it from duggle without deleting files.
 - **Chat UX**:
-  - Pinned chats stay on top; rename any chat from `folder / title ✎` in the header (1:1, debates, Orca, and terminal chats); use the header `⋯` menu for color tags, pin, mark unread, delete, and **Get the answer when another chat finishes**.
-  - Drag-select any text to quote (`Add to chat`); reply, copy (with **Copied** feedback), and token counts appear below each message; markdown tables, links, blockquotes, horizontal rules, and nested lists render cleanly.
+  - Pinned chats stay on top; rename any chat from `folder / title ✎` in the header (1:1, debates, Orca, and terminal chats; unnamed chats start with a temporary name and get named once by the AI); use the header `⋯` menu for color tags, pin, mark unread, delete, and more.
+  - Drag-select text to quote (`Add to chat`) and write replies between multiple quotes before sending at once; reply, copy (with **Copied** feedback), duration, and **Current** / **Cumulative** token counts (toggle cumulative with the eye button) appear with each message; markdown tables, links, blockquotes, horizontal rules, and nested lists render cleanly.
+  - **Inline charts, diagrams & mockups**: HTML visuals and images created by a 1:1 channel AI (or an Orca chat AI) render right inside the reply. Click images to zoom in place; inline HTML is sandboxed so it cannot access the internet or control duggle.
   - Change the model and effort level (Claude, Codex) mid-conversation from the button under the input, or hand a 1:1 channel to another AI, which rereads the conversation first (every AI in Orca chats can be changed; in terminal sessions, only Claude).
-  - Click the context ring to inspect per-category usage (Claude; used/remaining for other AIs), the **Rot index** (0–95 heuristic score & reasons for Claude and Codex), and **Continue in a new chat** to hand recent messages (up to 60k chars) to a fresh AI while archiving the old chat.
+  - Click the context ring to inspect per-category usage (Claude; used/remaining for other AIs), the **Rot index** (0–95 heuristic score & reasons for Claude and Codex), and **Continue in a new chat** to hand recent messages (up to 60k chars) to a fresh AI while archiving the old chat. Claude 1:1 channels over 200k tokens auto-compact after 54 minutes idle (can be turned off in Settings).
   - Multiple instances of the same AI in one project get distinct **Icon border colors** (4 colors; customizable via right-click); switch between `Review in Debate` and `Switch to Task`.
   - **Notifications & scroll**: Turn on **Settings → Display → Notify me of new replies** (off by default, per device) to get OS/browser alerts when duggle isn't focused — clicking opens that chat in Briefing (works even when the Mac app window is closed; browsers require `localhost` or HTTPS with an open tab). Choose **After sending** (`Jump to latest` or `Stay in place`) per browser.
-- **Dev Servers**: Auto-detects running servers per repo, supports start/stop, log inspection, **Ask AI with this log**, and custom server labels (`package.json` `"duggle": { "servers": { "dev": "Admin" } }`).
+- **Dev Servers**: Auto-detects running servers per repo (showing URLs first), supports start/stop, log inspection, **Ask AI with this log**, and custom server labels (`package.json` `"duggle": { "servers": { "dev": "Admin" } }`).
 - **Tags & Archive**: Right-click (long-press on mobile) for 6 color tags or gray Archive. Read chats with no reply for over 2 days auto-archive (configurable in **Settings → Display**; unread replies never auto-archive).
 
 <details>
-<summary>Shortcuts, image paste, trash & release notes</summary>
+<summary>Shortcuts, image attachments, trash & release notes</summary>
 
-- **Shortcuts**: `⌘K` Briefing, `/` Search, `J` / `K` Navigate, `Esc` Close.
-- **Image paste**: Paste or drag images (`png`, `jpg`, `gif`, `webp`, up to 10 MB) into the composer to save under `~/.duggle/uploads/`.
+- **Shortcuts**: `⌘K` Briefing, `⌘,` (`Ctrl+,` on Windows/Linux) Settings, `/` Search, `J` / `K` Navigate, `Esc` Close or stop an active AI reply.
+- **Image attachments**: Attach images (`png`, `jpg`, `gif`, `webp`, `heic`) via the `+` button (including mobile), paste, or drag-and-drop to preview thumbnails and save under `~/.duggle/uploads/`. Photos over 10 MB and HEIC files are automatically resized and converted.
 - **Trash**: Right-click **Delete** moves channels to Trash (`~/.duggle/.trash/`, auto-purged after 30 days) with restore and permanent delete.
 - **Release notes**: Click the version badge next to `duggle` to open in-app Release Notes (`CHANGELOG.md`).
 
@@ -184,17 +194,18 @@ duggle --room <ID> "What about cache invalidation?"
 - **Chair Mode (web default)**: A dedicated Chair picks the next speaker, warns on off-topic loops, decides when to conclude, and summarizes agreements, rationale, disagreements, and next owner.
 - **Vote Mode**: Without a Chair, participants append `{"proposal": "...", "vote": "..."}` until unanimous agreement.
 - **Styles & Roles**: `Plain Debate`, `Debate with roles`, `Red Team` (1 defender vs blind attackers), `Code Review` (1 defender vs blind reviewers), and `Ideas` (diverge then converge). Optional copied-file workspace lets AIs propose edits safely until you click **Take Files**.
-- **Conclusion → Doc → Task**: Click **Write up** to write `docs/debate/<date>-<title>.md`, then **Work from this doc** to open a 1:1 worktree task room.
+- **Conclusion → Doc → Chat**: Click **Write up** to write `docs/debate/<date>-<title>.md`, then **Work from this doc** to open a worktree chat.
 
-## 1:1 Tasks
+## Chats (1:1 Channels)
 
-Work with a single AI directly on your repository (`New Channel → 1:1 Task` or `duggle "..." --solo`).
+Work with a single AI directly on your repository (`New Channel → Chat` or `duggle "..." --solo`).
 
-- On git repos, each task runs in an isolated `task/<room-id>` worktree (including uncommitted changes) so your main working tree stays untouched until **Merge**. New 1:1 tasks clean up the worktree on merge; chats from **Continue in duggle** stay open after merging or discarding.
-- Claude, Codex, and Antigravity stay running for 10 minutes after a reply (with no 10-minute cap on running tasks). Changing the model, effort, or permissions is sent to the running AI as a signal, so nothing is added to the conversation.
-- While they work, the channel shows what they write, their thinking summaries (Claude and some Codex models), the files they read, and the commands they run. When the reply is done, this folds into **Steps: N** above it. It is shown only on the web, never posted to Discord.
-- **Claude-specific 1:1 features**: **Plan first** permission (reads and proposes a plan without editing files; click **Go ahead** to switch back to your previous permission and run it), interactive multiple-choice questions (**Needs answer** in the list; numbered replies in Discord), slash commands such as `/compact`, and a **Background commands: N** pill above the composer (keeping the AI alive while background commands run).
-- Pick permissions with the shield button at the bottom left of the input: **Read only**, **Plan first** (Claude), **Ask first**, **Allow edits** (default), **Auto-approve**, or **Full access**. When the AI asks for permission, the channel shows what it wants to do and waits for **Allow** or **Deny** (`!allow` and `!deny` on Discord). OpenCode and GLM don't block writes outside the working folder, so they offer only **Read only** and **Full access** (default). Orca chats can be changed here too (with **Ask first**, the prompt appears in Orca). Terminal sessions only show their current permissions.
+- On git repos, each chat runs in an isolated two-word branch worktree such as `amber-otter` (including uncommitted changes) so your main working tree stays untouched until **Merge**. When a unit of work finishes, the AI asks to merge below its reply; review or edit the commit message and included files in the merge screen, or use **Undo file changes** to revert. Asking a chat or Coach to push lets duggle push directly and log the result. New chats clean up the worktree on merge; chats from **Continue in duggle** stay open after merging or undoing.
+- Claude, Codex, and Antigravity stay running for 30 minutes after a reply (with no time cap on running tasks). Changing the model, effort, or permissions is sent to the running AI as a signal, so nothing is added to the conversation.
+- While they work, the channel shows progress in a single compact line and folds it into **Steps: N** above the finished reply (web only, never posted to Discord). Thinking summaries are supported on Claude, some Codex models, GLM, OpenCode, and Antigravity.
+- **Slash commands, questions & background tasks**: Type `/` in the input box for AI-specific commands (`/clear` works on every AI; Codex also supports `/compact`, `/review`, and skills). Interactive multiple-choice questions work on Claude, Codex, and Antigravity. On Claude, **Plan first** proposes a plan before editing, and running subagents and background commands appear above the composer with individual **Stop** buttons.
+- **Chain chats together**: Tell a 1:1 channel *"When the model room finishes, pull it into the game"* or *"When you finish, tell the game room to continue."* The AI stays idle while waiting and auto-merges before handing over if the previous chat marked its work ready to merge.
+- Pick permissions with the shield button at the bottom left of the input: **Read only**, **Plan first** (Claude), **Ask first**, **Allow edits** (default), **Auto-approve**, or **Full access**. When the AI asks for permission, the channel shows what it wants to do and waits for **Allow** or **Deny** (`!allow` and `!deny` on Discord). OpenCode and GLM don't block writes outside the working folder, so they offer only **Read only** and **Full access** (default). Orca chats and terminal sessions only show their current permissions (Orca restricts permission changes to its own app).
 
 ## History DB (Optional)
 
@@ -209,7 +220,7 @@ tailscale serve --bg 4747
 ```
 
 - Only `localhost`, `127.0.0.1`, and `*.ts.net` hosts are accepted (`DUGOUT_HOSTS` for custom hosts). Never expose with `0.0.0.0` or `tailscale funnel`.
-- Pair two duggle instances across machines (listens on port `4748` only when enabled):
+- Pair two duggle instances across machines (listens on port `4748` only when enabled; when both machines run v0.7+, you can also open and chat in paired 1:1 channels, send images, and approve/deny permissions — debates, deletion, and permission changes stay on the host machine):
 
 ```bash
 duggle pair                         # on the machine hosting sessions
