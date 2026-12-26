@@ -1,0 +1,41 @@
+// 푸시 (lib/push.mjs). 원격은 임시 폴더의 bare 저장소다. 실제 원격에는 닿지 않는다   node --test
+// 근거: 사용자가 정한 것: 직접 시켰을 때만 한다, 원래 연결된 원격의 그 브랜치로만 올린다, 강제로 덮어쓰지 않는다
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-push-'))), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
+Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGGLE_LANG: 'ko', HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
+const { pushOrder, pushOrdered, pushBranch } = await import('../lib/push.mjs'), { tt } = await import('../lib/i18n.mjs');
+test.after(() => rmSync(tmp, { recursive: true, force: true }));
+const git = (cwd, ...a) => { const r = spawnSync('git', ['-C', cwd, ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+
+test('시킨 말만 시킨 것으로 본다. 묻는 말, 하지 말라는 말, 푸시라는 낱말이 든 다른 일은 아니다', () => {
+  const T = { true: ['푸시해','커밋하고 푸시까지 해','커밋머지푸시 ㄱㄱ','빼고 푸시해야지 등신아','메인에 왜 안합치는데 합치고 푸시도해','push it','푸시해도 돼','푸시해줄래?','커밋+머지+푸시하라고 해 토론한텐 보내지 않는거알지?','아직 커밋 안 한 애들 있으면 커밋+머지+푸시하라고 해. 토론한텐 보내지 않는 거 알지?','이거 다 하고 커밋머지푸시해봐 WSL버전이 구버전이라서 그런가','푸시 해줘','commit and push','can you push to main?','Please push.','commit, merge, push','コミットしてプッシュして','プッシュまでお願い','提交并推送','推送到远程','请推送吧','푸시하고 끝내'],
+ null: ['푸시했어?','푸시 했냐','푸시할거야?','왜 푸시 안해','푸시는 내가 할게','푸시 버튼 만들어','푸시 알림 기능 넣어줘','푸시 왜 안됨?','푸시 되냐','did you push?','add push notifications','푸시할까?','푸시해도 돼?','푸시해서 에러났어','푸시해놨어','I will push it','why did it push to main?','プッシュした?','プッシュ通知を追加して','推送了吗？','添加推送通知功能','머지해','푸시하라고 한 적 없는데','푸시하고 나서 에러남','내가 푸시 시켰는데 왜 하지말라고 하는거야?'],
+ false: ['푸시하지마','don\'t push','아직 푸시 ㄴㄴ','푸시는 하지 마','아니 푸시는 하지 마','커밋만 하고 푸시하지 말고','do not push yet','プッシュしないで','不要推送','나중에 푸시해'] };
+  for (const [want, list] of Object.entries(T)) for (const t of list) assert.equal(String(pushOrder(t)), want, t);
+  assert.equal(pushOrder('> 푸시해\n이건 무슨 말이야'), null); assert.equal(pushOrder('```\ngit push\n```\n이 명령이 뭐야'), null);
+});
+
+test('허락은 푸시한 뒤에 사라지고, 다른 대화의 말은 duggle이 허락을 붙인 것만 통한다', () => {
+  const u = text => ({ kind: 'user', text }), ai = text => ({ kind: 'ai', text }), pushed = { kind: 'system', event: 'pushed', text: '' };
+  for (const [want, ...h] of [
+    [true, u('푸시해')], [true, u('푸시해'), ai('네'), u('글자도 키워')], [false, u('푸시해'), pushed], [true, u('푸시해'), pushed, u('이것도 푸시해')], [false, u('푸시해'), u('아니 푸시는 하지 마')], [false, u('[duggle] 푸시해')],
+    [true, ai('끝났습니다. 푸시할까요?'), u('ㅇㅇ')], [true, ai('푸시까지 할까요?'), u('> 푸시까지 할까요?\n그래라')], [false, ai('푸시는 안 했습니다.'), u('ㅇㅇ')], [false, ai('색을 바꿀까요?'), u('ㅇㅇ')], [false, u('푸시해'), ...Array.from({ length: 8 }, () => u('다른 일'))],
+    [true, u(`${tt('relay.fromPush', { title: 'x' })}\n합치고 푸시해`)], [false, u(`${tt('relay.from', { title: 'x' })}\n${tt('relay.fromPush', { title: 'x' })}`)], [false, u(`[duggle] 기다리던 대화가 일을 마쳤습니다: x\n${tt('relay.fromPush', { title: 'x' }).split('\n')[1]}`)],
+  ]) assert.equal(pushOrdered(h), want, JSON.stringify(h));
+});
+
+test('올리기: 그 브랜치만 올린다. 원격이 앞서 있으면 덮어쓰지 않고, 실패하면 까닭을 적되 주소의 토큰은 가린다', async () => {
+  const far = join(tmp, 'far.git'), a = join(tmp, 'a'), b = join(tmp, 'b'), head = r => git(far, 'log', '-1', '--format=%s', r), one = (d, m) => git(d, 'commit', '-q', '--allow-empty', '-m', m);
+  git(tmp, 'init', '-q', '--bare', '-b', 'main', far); mkdirSync(a); git(a, 'init', '-q', '-b', 'main'); one(a, '하나'); assert.match((await pushBranch(a, 'main')).error, /연결된 원격 저장소가 없습니다/);
+  git(a, 'remote', 'add', 'origin', far); git(a, 'push', '-q', '-u', 'origin', 'main'); git(tmp, 'clone', '-q', far, b); assert.deepEqual(await pushBranch(a, 'main'), { ok: true, n: 0 });
+  git(a, 'branch', 'secret'); one(a, '둘'); assert.deepEqual(await pushBranch(a, 'main'), { ok: true, n: 1 }); assert.equal(head('main'), '둘'); assert.equal(git(far, 'branch', '--list', 'secret'), '');
+  one(b, '갈라짐'); assert.match((await pushBranch(b, 'main')).error, /이 컴퓨터에 없는 커밋/); assert.equal(head('main'), '둘');
+  one(a, '셋'); writeFileSync(join(a, '.git/hooks/pre-push'), '#!/bin/sh\necho "error: https://me:tok123@x.com/a" >&2\nexit 1\n'); chmodSync(join(a, '.git/hooks/pre-push'), 0o755); const r = await pushBranch(a, 'main'); assert.equal(r.ok, false); assert.match(r.error, /https:\/\/x\.com/); assert.doesNotMatch(r.error, /tok123/); assert.equal(head('main'), '둘');
+  writeFileSync(join(a, '.git/hooks/pre-push'), '#!/bin/sh\nexec sleep 5\n'); assert.match((await pushBranch(a, 'main', { timeout: 300 })).error, /멈췄습니다/);
+});

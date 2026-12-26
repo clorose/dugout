@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 const tmp = mkdtempSync(join(tmpdir(), 'duggle-relay-')), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGGLE_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
 const { takeMarks } = await import('../lib/marks.mjs');
-const { postRelay, hasRelays, runRelays, findTalk, mergeState, wakeText, unasked, pushAsked, tooMany } = await import('../lib/relay.mjs');
+const { postRelay, hasRelays, runRelays, findTalk, mergeState, wakeText, unasked, pushAsked, pushesDone, tooMany } = await import('../lib/relay.mjs');
 const { checkWatches, watchedRooms, roomAnswer, watchesOf, addWatch } = await import('../lib/watch.mjs');
 const E = await import('../lib/engine.mjs'), R = await import('../lib/room.mjs'), W = await import('../lib/worktree.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -104,4 +104,14 @@ test('다른 앱의 폴더도 기본 브랜치에 들어갔는지 본다', () =>
   const src = repo(), far = join(tmp, 'orca-tree'); git(src, 'worktree', 'add', '-q', '-b', 'otter', far); assert.match(mergeState(far), /모두 main에/);
   writeFileSync(join(far, 'm.txt'), 'm\n'); assert.match(mergeState(far), /파일 1개, 합치지 않은 커밋 0개 \(브랜치 otter\)/); git(far, 'add', '-A'); git(far, 'commit', '-qm', 'm'); assert.match(mergeState(far), /파일 0개, 합치지 않은 커밋 1개/);
   git(src, 'merge', '-q', 'otter'); assert.match(mergeState(far), /모두 main에/); writeFileSync(join(src, 'z'), ''); assert.match(mergeState(src), /main에서 바로/); assert.match(mergeState(tmp), /git 저장소가 아니/); assert.match(mergeState('/없는/폴더'), /git 저장소가 아니/);
+});
+
+test('채팅의 [[push]]: 사용자가 시켰을 때만, 먼저 합치고 duggle이 올린다. 안 합친 것이 남으면 한 번 돌려보낸다', async () => {
+  assert.deepEqual(takeMarks('올리겠습니다.\n[[merge: feat: m]]\n[[push]]'), { text: '올리겠습니다.', merge: 'feat: m', relays: [{ op: 'push', to: '', text: '' }] }); assert.equal(takeMarks('끝에 [[push]]를 씁니다').relays, undefined);
+  const src = repo(), far = join(tmp, 'far.git'); git(tmp, 'init', '-q', '--bare', far); git(src, 'remote', 'add', 'origin', far); git(src, 'push', '-q', '-u', 'origin', 'main'); const top = () => git(far, 'log', '-1', '--format=%s', 'main');
+  const a = chan(src, '모델'), all = [talk(a, '모델')], push = async () => { postRelay(a.id, { op: 'push', to: '', text: '' }); const r = await run(all); await pushesDone(); assert.equal(hasRelays(), false); assert.deepEqual(r.said, []); return r.back[0]?.[1]; };
+  user(a, '푸시 버튼 만들어'); writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '끝', { merge: { title: 'feat: m' } }); assert.match(await push(), /푸시를 시키지 않았습니다/); assert.equal(existsSync(join(src, 'm.txt')), false); // 시키지 않았으면 합치지도 않는다
+  user(a, '푸시해'); ai(a, '올리겠습니다'); const first = await push(); assert.match(first, /합치지 않은 것이 있습니다/); assert.match(first, /\[\[push\]\]/); assert.equal(top(), '처음');
+  user(a, first); ai(a, '합치고 올리겠습니다', { merge: { title: 'feat: m' } }); assert.equal(await push(), undefined); assert.equal(top(), 'feat: m'); assert.equal(R.loadHistory(a.dir).at(-1).event, 'pushed');
+  ai(a, '또'); assert.match(await push(), /푸시를 시키지 않았습니다/); // 한 번 시킨 것은 한 번만
 });

@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'duggle-commit-'))), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { DUGGLE_ROOT: root, DUGOUT_ROOT: root, DUGGLE_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
-const { takeMarks } = await import('../lib/marks.mjs'), { postRelay, hasRelays, runRelays, wakeText } = await import('../lib/relay.mjs'), { checkWatches, watchedRooms, watchesOf, roomAnswer, addWatch } = await import('../lib/watch.mjs');
+const { takeMarks } = await import('../lib/marks.mjs'), { postRelay, hasRelays, runRelays, wakeText, pushesDone } = await import('../lib/relay.mjs'), { checkWatches, watchedRooms, watchesOf, roomAnswer, addWatch } = await import('../lib/watch.mjs');
 const C = await import('../lib/coach.mjs'), E = await import('../lib/engine.mjs'), R = await import('../lib/room.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -46,15 +46,22 @@ test('남은 작업이 있는 채팅에만 시키고, 됐는지는 git으로 확
   const again = await f.ask('all'); assert.deepEqual(again.said, []); assert.match(f.notes().at(-1), /남은 작업이 없습니다/); assert.equal(hasRelays(), false);
 });
 
-test('푸시: 사용자가 시켰을 때만 시킨다. 합친 뒤 안 올린 것이 남으면 한 채팅에 푸시를 시키고, 올라간 것을 확인해야 됐다고 적는다', async () => {
-  const f = farm(true), a = f.chat('모델'), b = f.chat('소리'); put(a); f.user('커밋하고 머지해');
+test('푸시: 사용자가 시켰을 때만 한다. 채팅에는 커밋과 머지만 시키고, 모두 합쳐지면 duggle이 직접 올린다', async () => {
+  const f = farm(true), a = f.chat('모델'), b = f.chat('소리'), far = () => git(join(tmp, `${basename(f.d)}.git`), 'log', '-1', '--format=%s', 'main'); put(a); put(b, 'b.txt'); f.user('커밋하고 머지해');
   const no = await f.ask('all', 'push'); assert.deepEqual(no.said, []); assert.match(no.back[0], /푸시를 시키지 않았습니다/); assert.deepEqual(watchesOf(f.id), []);
-  f.user('푸시까지 해'); const { said } = await f.ask('all', 'push'); assert.deepEqual(said.map(x => x[0]), ['모델']); assert.match(said[0][1], /합친 뒤 main 브랜치를 푸시해/); assert.match(said[0][1], /푸시까지 하세요/);
-  f.did(a, '합쳐도 됩니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), /푸시는 아직/); f.talks.find(t => t.id === a.id).canTell = false; // 합치면서 닫혔다
-  const p = await f.run(); assert.deepEqual(p.said.map(x => x[0]), ['소리']); assert.match(p.said[0][1], /푸시하지 않은 커밋이 1개/);
-  f.did(b, '푸시했습니다'); await f.check(); assert.match(f.notes().at(-1), /아직 푸시되지 않았습니다/); // 했다고 말해도 안 올라갔으면 안 된 것이다
-  git(f.d, 'push', '-q'); f.did(b, '다시 했습니다'); await f.check(); assert.match(f.notes().at(-1), /소리: main 브랜치를 푸시했습니다/); assert.deepEqual(watchesOf(f.id), []);
-  assert.deepEqual((await f.ask('all', 'push')).said, []); assert.match(f.notes().at(-1), /푸시까지 되어 있습니다/);
+  f.user('푸시까지 해'); const { said } = await f.ask('all', 'push'); assert.deepEqual(said.map(x => x[0]).sort(), ['모델', '소리']); for (const x of said) { assert.match(x[1], /커밋하고 main에 합쳐/); assert.doesNotMatch(x[1], /푸시해|푸시까지/); }
+  f.did(a, '합쳐도 됩니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), /푸시는 나머지 채팅까지/); assert.equal(hasRelays(), false); assert.equal(far(), 'x');
+  f.did(b, '합쳐도 됩니다', { merge: { title: 'feat: 소리' } }); await f.check(); assert.match(f.notes().at(-1), /소리: main에 머지됐습니다/);
+  const p = await f.run(); await pushesDone(); assert.deepEqual([p.said, p.back], [[], []]); assert.equal(git(join(tmp, `${basename(f.d)}.git`), 'rev-parse', 'main'), git(f.d, 'rev-parse', 'main')); assert.equal(hasRelays(), false); assert.match(R.loadHistory(f.dir).at(-1).text, /main 브랜치를 푸시했습니다/);
+  // 한 번 시킨 것으로 두 번 올리지 않는다. 다시 시켰는데 올릴 것이 없으면 없다고 적는다
+  assert.match((await f.ask('all', 'push')).back[0], /푸시를 시키지 않았습니다/); f.user('푸시해'); assert.deepEqual((await f.ask('all', 'push')).said, []); assert.match(f.notes().at(-1), /푸시까지 되어 있습니다/);
+});
+
+test('푸시: 채팅이 하나도 없거나 이미 합친 것만 올리라고 해도 코치가 올린다. 못 올리면 까닭을 적는다', async () => {
+  const f = farm(true), bare = join(tmp, `${basename(f.d)}.git`), last = () => R.loadHistory(f.dir).at(-1), ok = async p => { await p; await pushesDone(); return last(); };
+  git(f.d, 'commit', '-q', '--allow-empty', '-m', '둘'); f.user('푸시해'); assert.equal((await ok(f.ask('all', 'push'))).event, 'pushed'); assert.equal(git(bare, 'log', '-1', '--format=%s', 'main'), '둘');
+  const a = f.chat('모델'); put(a); git(f.d, 'commit', '-q', '--allow-empty', '-m', '셋'); f.user('합친 것만 푸시해'); postRelay(f.id, { op: 'push', to: '', text: '' }); assert.equal((await ok(f.run())).event, 'pushed'); assert.equal(git(bare, 'log', '-1', '--format=%s', 'main'), '셋');
+  const g = farm(); g.user('푸시해'); assert.match((await (async () => { await g.ask('all', 'push'); await pushesDone(); return R.loadHistory(g.dir).at(-1); })()).text, /연결된 원격 저장소가 없습니다/);
 });
 
 test('같은 폴더를 여러 채팅이 쓰면 최근 채팅 하나에만 시킨다. 읽기만 권한인 채팅은 고르지 않는다', async () => {

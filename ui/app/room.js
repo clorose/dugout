@@ -194,7 +194,7 @@ function renderRoom(view, first = 0) {
       const me = e.steps && state.mode === 'solo' ? state.members[0] : null;
       if (me) html.push(msg({ id:me.id, label:state.coach ? tr('coach.title') : me.label, coach:!!state.coach, ts:e.ts, before:stepsFold(e), cont:speakerOf(prev) === me.id }));
       else if (e.steps) html.push(`<div class="left">${stepsFold(e)}</div>`);
-      html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.kind === 'end' ? 'end' : ''));
+      html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.event === 'push-failed' ? 'bad' : e.kind === 'end' ? 'end' : ''));
     }
   }
   if (html.length && state.mode !== 'solo') html.push(docOffer(view));

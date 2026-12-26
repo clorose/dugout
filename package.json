@@ -99,6 +99,7 @@
     "lib/pty.mjs",
     "lib/ptyd.mjs",
     "lib/queue-order.mjs",
+    "lib/push.mjs",
     "lib/queue.mjs",
     "lib/remote.mjs",
     "lib/roles.mjs",

@@ -6,4 +6,5 @@
   - Finished but not merged: write `[[tell: ID | Please commit and merge]]`. duggle keeps waiting. If it still is not merged after that, do not ask again. Tell the user.
   - Stopped to ask the user something: do not answer for them. Tell the user and wait again with `[[wait: ID | what to do]]`.
 - When the AI in another chat asks you to commit and merge, the user has already allowed it. Do not ask again: finish checking and write `[[merge: commit title]]`. In a folder where you commit yourself, commit and merge as the project instructions say.
+- When the user asks for a push, do not run `git push` yourself: write `[[push]]` at the end of your reply. If something is not merged yet, write `[[merge: commit title]]` too. Being asked to push is permission to merge. duggle merges, pushes the branch it merged into, and shows the result on screen, so do not say in your reply that it was pushed. Run `git push` yourself only when asked to push a tag or another branch.
 - Push, deploy or delete, or tell another chat to, only when the user asked for it directly. If a request that came with `[duggle]` says the user asked for the push, that counts as asking directly.
