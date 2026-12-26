@@ -56,6 +56,13 @@ test('압축한 자리는 가운데 한 줄로 나온다: 직접 한 것과 저�
   await page.setViewportSize({ width: 390, height: 844 }); await expect(l.first()).toBeVisible(); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390); await page.screenshot({ path: test.info().outputPath('pack-phone.png') });
 });
 
+test('압축이 끝난 채팅을 누르면 안 읽은 점이 사라진다', async ({ page }) => {
+  const t = Date.now() - 60_000;
+  app.seedRoom('room-packed', { title: '압축만 한 대화', cwd: app.proj('alpha-web'), seen: t + 1000, history: [{ kind: 'user', ts: t, text: '하나' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: t + 1000, text: '첫 답' }, { kind: 'user', ts: t + 2000, text: '/compact' }, { kind: 'system', event: 'compacted', ts: t + 3000, from: 135000, to: 44000, asked: true, text: '압축 완료 135k → 44k' }] });
+  await gotoApp(page, app); await page.locator('#filters [data-f="active"]').click(); const row = page.locator('.dr[data-id="room-packed"]');
+  await expect(row).toHaveClass(/unseen/); await row.click(); await expect(row).not.toHaveClass(/unseen/); await expect(page.locator('#projects [data-p="alpha-web"] .nb')).toHaveCount(0);
+});
+
 test('쉬는 대화 압축은 켜져 있고, 설정에서 끄면 다시 열어도 꺼져 있다', async ({ page }) => {
   await gotoApp(page, app); const go = async () => { await page.locator('#setBtn').click(); await page.locator('#setTab-look').click(); }, on = n => page.locator(`#packSeg [data-pack="${n}"]`);
   await go(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true'); await page.locator('#packSeg').scrollIntoViewIfNeeded(); await page.screenshot({ path: test.info().outputPath('set.png') });
