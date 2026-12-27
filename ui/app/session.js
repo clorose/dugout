@@ -86,7 +86,7 @@ function drawTurns(who) {
   markLast($('#turns'));
 }
 // Orca 채팅의 AI가 묻고 기다리는 것. Orca가 답을 자기 앱에서만 받아서 보기만 한다. 여기서는 중단하고 말로 답할 수 있다
-const orcaAskHtml = a => `<div class="att ask form open"><div class="ah">${esc(a.kind === 'question' ? tr('status.askYou') : a.text || tr('status.blocked'))}</div>${a.what ? `<pre>${esc(a.what)}</pre>` : ''}${a.qs.map(q => `<div class="qq"><b>${esc(q.q)}</b>${q.multi ? `<small>${esc(tr('ask.multi'))}</small>` : ''}<ul>${q.opts.map(o => `<li><i aria-hidden="true">·</i><span><b>${esc(o.t)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span></li>`).join('')}</ul></div>`).join('')}<small class="oth">${esc(tr(a.kind === 'question' ? 'ask.inOrca' : 'ask.permInOrca'))}</small></div>`;
+const orcaAskHtml = a => `<div class="att ask form open">${cardIcon(a.kind === 'question' ? 'ask' : 'shield')}<div class="ah">${esc(a.kind === 'question' ? tr('status.askYou') : a.text || tr('status.blocked'))}</div><div class="ab">${a.what ? `<pre>${esc(a.what)}</pre>` : ''}${a.qs.map(q => `<div class="qq"><b>${esc(q.q)}</b>${q.multi ? `<small>${esc(tr('ask.multi'))}</small>` : ''}<ul>${q.opts.map(o => `<li><i aria-hidden="true">·</i><span><b>${esc(o.t)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span></li>`).join('')}</ul></div>`).join('')}<small class="oth">${esc(tr(a.kind === 'question' ? 'ask.inOrca' : 'ask.permInOrca'))}</small></div></div>`;
 // quiet = 열어 둔 채 다시 읽을 때. 읽던 위치를 지키고, 맨 아래를 보고 있었으면 새 답을 따라간다
 async function loadAgent(id, quiet) {
   const n = ++agentLoad;

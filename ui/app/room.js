@@ -29,13 +29,13 @@ function docOffer({ state, history, running, pendingTask, cwd, noCwd }) {
   const w = ms.find(m => m.id === docWriter[current]) ?? ms.find(m => m.id === state.proposal?.by) ?? ms[0];
   const busy = pendingTask || running || docAsked[current] === history.length;
   return `<div class="m"><div class="gut">${av(w.id, w.label)}</div><div class="body"><div class="head"><span class="name">${esc(w.label)}</span><span class="time">${esc(tr('room.docTag'))}</span></div>
-    <div class="file">${cardIcon('file')}<div class="ab"><div class="top"><div class="fx"><div class="fn">${esc(tr('room.docTitle'))}</div><div class="fp">${esc(noCwd ? tr('room.docNoCwd') : tr('room.docSaveTo', { path: cwd }))}</div></div></div>
+    <div class="file">${cardIcon('file')}<div class="ah"><span class="fn">${esc(tr('room.docTitle'))}</span><span class="fp">${esc(noCwd ? tr('room.docNoCwd') : tr('room.docSaveTo', { path: cwd }))}</span></div><div class="ab">
     <div class="fa"><button type="button" class="btn sm" data-doc="go" ${busy ? 'disabled' : ''}>${pendingTask || docAsked[current] === history.length ? esc(tr('room.docRequested')) : esc(noCwd ? tr('room.docPickFolder') : tr('room.docGo'))}</button>
     <select class="btn ghost sm" data-doc="writer" title="${esc(tr('room.docWriterTitle'))}" ${busy ? 'disabled' : ''}>${ms.map(m => `<option value="${esc(m.id)}" ${m === w ? 'selected' : ''}>${esc(tr('room.docWriter', { name: m.label }))}</option>`).join('')}</select></div></div></div></div></div>`;
 }
 function docCard(e) {
   const n = e.todos?.length ?? 0;
-  return `<div class="file">${cardIcon('file')}<div class="ab"><div class="top"><div class="fx"><div class="fn">${esc(e.name)}</div><div class="fp" title="${esc(e.where)}">${esc(e.where)} · ${esc(tr('room.docBy', { name: e.label }))}${e.reviewer ? ` · ${esc(tr('room.docReviewedBy', { name: e.reviewer.label }))}` : ''}</div></div></div>`
+  return `<div class="file">${cardIcon('file')}<div class="ah"><span class="fn">${esc(e.name)}</span><span class="fp" title="${esc(e.where)}">${esc(e.where)} · ${esc(tr('room.docBy', { name: e.label }))}${e.reviewer ? ` · ${esc(tr('room.docReviewedBy', { name: e.reviewer.label }))}` : ''}</span></div><div class="ab">`
     + (n ? `<div class="pv"><b>${esc(tr('room.todoCount', { n }))}</b><ul>${e.todos.slice(0, 5).map(t => `<li>${esc(t)}</li>`).join('')}</ul>${n > 5 ? esc(tr('common.andMore', { n: n - 5 })) : ''}</div>` : '')
     + `<div class="fa"><button type="button" class="btn sm" data-doc="work" data-ts="${e.ts}">${esc(tr('room.docWork'))}</button><button type="button" class="btn ghost sm" data-doc="open" data-ts="${e.ts}">${esc(tr('room.docOpen'))}</button></div></div></div>`;
 }
@@ -114,19 +114,19 @@ const choiceHtml = (e, open, history) => {
   // 답한 뒤에는 물음과 고른 답 한 줄로 접는다. 펼치면 그때의 선택지가 모두 나온다
   if (!open) {
     const a = history.find(x => x.event === 'answer' && x.ask === e.ask)?.picks;
-    return e.qs.map((q, i) => {
+    return `<div class="ab">${e.qs.map((q, i) => {
       const k = `${e.ts}-q${i}`, said = a?.[i]?.[1] ?? '', on = o => said === o.t || (q.multi && `, ${said}, `.includes(`, ${o.t}, `));
       return `<details class="qq" data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary><b>${esc(q.q)}</b>${said ? `<span>${esc(said)}</span>` : ''}</summary><ul>${q.opts.map(o => `<li${on(o) ? ' class="on"' : ''}><i aria-hidden="true">${on(o) ? '✓' : ''}</i><span><b>${esc(o.t)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span></li>`).join('')}</ul></details>`;
-    }).join('');
+    }).join('')}</div>`;
   }
   const p = picksOf(e);
-  return `<div class="ah">${esc(e.text)}</div>${e.qs.map((q, i) => `<div class="qq" role="${q.multi ? 'group' : 'radiogroup'}" aria-label="${esc(q.q)}"><b>${esc(q.q)}</b>${q.multi ? `<small>${esc(tr('ask.multi'))}</small>` : ''}${q.opts.map((o, n) => `<button type="button" class="op" role="${q.multi ? 'checkbox' : 'radio'}" aria-checked="${p[i].includes(n)}" data-op="${i}.${n}"><i aria-hidden="true"></i><span><b>${esc(o.t)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span></button>`).join('')}</div>`).join('')}
-    ${e.qs.every(q => q.opts.length) ? `<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1"${p.every(x => x.length) ? '' : ' disabled'}>${esc(tr('act.answer'))}</button></div>` : ''}<small class="oth">${esc(tr('ask.other'))}</small>`;
+  return `<div class="ah">${esc(e.text)}</div><div class="ab">${e.qs.map((q, i) => `<div class="qq" role="${q.multi ? 'group' : 'radiogroup'}" aria-label="${esc(q.q)}"><b>${esc(q.q)}</b>${q.multi ? `<small>${esc(tr('ask.multi'))}</small>` : ''}${q.opts.map((o, n) => `<button type="button" class="op" role="${q.multi ? 'checkbox' : 'radio'}" aria-checked="${p[i].includes(n)}" data-op="${i}.${n}"><i aria-hidden="true"></i><span><b>${esc(o.t)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span></button>`).join('')}</div>`).join('')}
+    ${e.qs.every(q => q.opts.length) ? `<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1"${p.every(x => x.length) ? '' : ' disabled'}>${esc(tr('act.answer'))}</button></div>` : ''}<small class="oth">${esc(tr('ask.other'))}</small></div>`;
 };
 // 허락 요청에 어떻게 답했나. 끝난 상자를 색과 첫 줄로 보여 주고, 답을 알리는 줄은 따로 두지 않는다. 답하기 전에 끝난 것은 null (회색)
 const askEnd = (e, history, i) => { while (++i < history.length && !(history[i].event === 'answer' && history[i].ask === e.ask)); const a = history[i]; return a ? { cls: a.allow ? ' yes' : ' no', html: `<b class="end">${esc(e.form === 'plan' ? a.text : tr(a.allow ? 'ask.allowed' : 'ask.denied'))}</b>` } : null; };
-const planHtml = (e, open, end) => open ? `<div class="ah">${esc(e.text)}</div><div class="text plan">${md(e.what)}</div><div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.planGo'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.planNo'))}</button></div><small class="oth">${esc(tr('ask.planOther'))}</small>`
-  : `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${end?.html ?? esc(e.tool)}</summary><div class="text plan">${md(e.what)}</div></details>`;
+const planHtml = (e, open, end) => open ? `<div class="ah">${esc(e.text)}</div><div class="ab"><div class="text plan">${md(e.what)}</div><div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.planGo'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.planNo'))}</button></div><small class="oth">${esc(tr('ask.planOther'))}</small></div>`
+  : `<div class="ab"><details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${end?.html ?? esc(e.tool)}</summary><div class="text plan">${md(e.what)}</div></details></div>`;
 $('#log').addEventListener('click', e => {
   const b = e.target.closest('[data-op]'); if (!b || b.disabled) return;
   const box = b.closest('.att'), ev = lastView.history.find(x => x.event === 'ask' && x.ask === box.dataset.form), [i, n] = b.dataset.op.split('.').map(Number), p = picksOf(ev);
@@ -198,7 +198,7 @@ function renderRoom(view, first = 0) {
   const { state, history } = view;
   $('#log').classList.toggle('dm', !view.kind);
   const html = [], boxed = new Set(), asks = []; // boxed = 상자로 그린 허락 요청, asks = 답을 기다리는 허락 요청. 진행 상황보다 아래(맨 끝)에 둔다
-  const askAt = mergeAskAt(view);
+  const askAt = mergeAskAt(view), doneAsk = mergeDoneMap(history);
   for (let i = 0; i < history.length; i++) {
     const e = history[i], prev = i > first ? history[i - 1] : undefined;
     if (i < first && !(e.event === 'ask' && state.asking?.some(a => a.id === e.ask))) continue;
@@ -209,7 +209,9 @@ function renderRoom(view, first = 0) {
       html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:md(e.text), cont, me:true }));
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
-      html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, role:e.role, after: i === askAt ? mergeAsk(e, view) : '', model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, took:e.took, before:stepsFold(e), html:bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis }), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+      html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, role:e.role, model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, took:e.took, before:stepsFold(e), html:bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis }), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+      if (i === askAt) html.push(mergeAsk(e, view));
+      else if (doneAsk.has(i)) html.push(mergeAskDone(e, doneAsk.get(i), view));
     } else if (e.kind === 'chair') {
       // 의장: 경고는 눈에 띄게, 지목·계속은 작은 한 줄로
       html.push(`<div class="chairln ${e.warn ? 'warn' : ''}" title="${esc(e.took ? tookText(e.took) : '')}${e.usage ? ` · ${esc(usageText(e.usage))}` : ''}"><b>${esc(tr('common.chair'))}</b> ${esc(e.text)}</div>`);
@@ -217,17 +219,21 @@ function renderRoom(view, first = 0) {
       html.push(msg({ id:e.id, label:e.label, model:e.usage?.model, ts:e.ts, html:docCard(e), cont:false, title: e.usage ? usageText(e.usage) : '' }));
     } else if (e.kind === 'end' && e.proposal) {
       const ok = e.status === 'consensus';
-      html.push(`${sys(e.text, 'end')}<div class="att ${ok ? 'ok' : 'open'}">${cardIcon(ok ? 'check' : 'warn')}<div class="ab"><div class="ah">${ok ? (e.proposal.name === '의장 결론' ? esc(tr('room.chairConclusion')) : esc(tr('room.conclusion', { name: propName(e.proposal.name) }))) : esc(tr('room.noConsensus', { name: propName(e.proposal.name) }))}</div>
-        <div class="text">${md(e.proposal.text)}</div>${e.tally ? `<div class="tally">${esc(e.tally)}</div>` : ''}${debateUsage(history, i)}</div></div>`);
+      html.push(`${sys(e.text, 'end')}<div class="att ${ok ? 'ok' : 'open'}">${cardIcon(ok ? 'check' : 'warn')}<div class="ah">${ok ? (e.proposal.name === '의장 결론' ? esc(tr('room.chairConclusion')) : esc(tr('room.conclusion', { name: propName(e.proposal.name) }))) : esc(tr('room.noConsensus', { name: propName(e.proposal.name) }))}</div>
+        <div class="ab"><div class="text">${md(e.proposal.text)}</div>${e.tally ? `<div class="tally">${esc(e.tally)}</div>` : ''}${debateUsage(history, i)}</div></div>`);
     } else if (e.event === 'pick') {
       const [head, ...rest] = e.text.split('\n');
-      html.push(`<div class="att pick">${cardIcon('file')}<div class="ab"><div class="ah">${esc(head)}</div>${rest.length ? `<pre class="pickf">${esc(rest.join('\n'))}</pre>` : ''}${e.patch ? `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>` : ''}${e.files.length ? `<div class="tally">${esc(tr('room.takeHint'))}</div>` : ''}</div></div>`);
+      html.push(`<div class="att pick">${cardIcon('file')}<div class="ah">${esc(head)}</div><div class="ab">${rest.length ? `<pre class="pickf">${esc(rest.join('\n'))}</pre>` : ''}${e.patch ? `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>` : ''}${e.files.length ? `<div class="tally">${esc(tr('room.takeHint'))}</div>` : ''}</div></div>`);
     } else if (e.event === 'ask') {
       // AI가 도구를 써도 되는지 묻는다. 기다리는 동안만 버튼이 있다
       const open = state.asking?.some(a => a.id === e.ask), end = open || e.form === 'choice' ? null : askEnd(e, history, i); if (end) boxed.add(e.ask);
       const aic = end ? (end.cls === ' yes' ? 'check' : 'x') : e.form === 'plan' ? 'plan' : e.form === 'choice' ? 'ask' : 'shield';
-      if (e.form) { (open ? asks : html).push(`<div class="att ask form${open ? ' open' : end?.cls ?? ''}" data-form="${esc(e.ask)}">${cardIcon(aic)}<div class="ab">${e.form === 'plan' ? planHtml(e, open, end) : choiceHtml(e, open, history)}</div></div>`); continue; }
-      (open ? asks : html).push(`<div class="att ask${open ? ' open' : end?.cls ?? ''}">${cardIcon(aic)}<div class="ab"><div class="ah">${end?.html ?? ''}${esc(open ? e.text : e.tool)}</div>${open && e.why ? `<p class="why">${esc(e.why)}</p>` : ''}${e.note ? `<p class="why">${esc(tr('ask.note', { text: e.note }))}</p>` : ''}${e.what ? `<pre>${esc(e.what)}</pre>` : ''}${!e.patch ? '' : open ? `<div class="pt">${patchHtml(e.patch)}</div>` : `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>`}${open ? `<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.allow'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.deny'))}</button></div>` : ''}</div></div>`);
+      if (e.form) { (open ? asks : html).push(`<div class="att ask form${open ? ' open' : end?.cls ?? ''}" data-form="${esc(e.ask)}">${cardIcon(aic)}${e.form === 'plan' ? planHtml(e, open, end) : choiceHtml(e, open, history)}</div>`); continue; }
+      const cmd = !open && e.what ? `<code class="ask-cmd" title="${esc(e.what)}">${esc(e.what.replace(/\s+/g, ' ').trim())}</code>` : '';
+      const ab = open
+        ? `<div class="ab">${e.why ? `<p class="why">${esc(e.why)}</p>` : ''}${e.note ? `<p class="why">${esc(tr('ask.note', { text: e.note }))}</p>` : ''}${e.what ? `<pre>${esc(e.what)}</pre>` : ''}${e.patch ? `<div class="pt">${patchHtml(e.patch)}</div>` : ''}<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.allow'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.deny'))}</button></div></div>`
+        : (e.note || e.patch ? `<div class="ab">${e.note ? `<p class="why">${esc(tr('ask.note', { text: e.note }))}</p>` : ''}${e.patch ? `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>` : ''}</div>` : '');
+      (open ? asks : html).push(`<div class="att ask${open ? ' open' : end?.cls ?? ''}">${cardIcon(aic)}<div class="ah">${end?.html ?? ''}<span class="ask-tool">${esc(open ? e.text : e.tool)}</span>${cmd}</div>${ab}</div>`);
     } else if (e.event === 'answer' && (e.picks || boxed.has(e.ask))) { // 답은 물은 상자에 있다. 상자가 앞쪽에 접혀 안 보이면 줄로 적는다
     } else if (e.event === 'changes') { // Discord에서 부르는 알림. 웹에서는 답이 온 것으로 안다
     } else if (e.event === 'did') { // 일하는 중에 새 말을 읽기 전까지 한 일과 말

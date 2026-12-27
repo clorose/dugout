@@ -309,7 +309,7 @@ const cardIcon = k => `<span class="cn" aria-hidden="true"><svg viewBox="0 0 24 
 // Stop Hook이 답을 돌려보낸 자리. Hook이 보낸 글을 그대로 보여 준다: 어떤 Hook인지 모르므로 뜻을 풀어 쓰지 않는다. 긴 것만 앞부분을 보이고 접는다 (채널과 열린 세션이 같이 쓴다)
 function hookHtml(why, k, open) {
   const t = String(why ?? ''), lines = t.split('\n'), head = lines.slice(0, 8).join('\n').slice(0, 600), rest = t.slice(head.length);
-  return `<div class="hookln">${cardIcon('warn')}<div class="ab"><p><b>Stop hook feedback:</b> ${esc(head)}</p>${rest ? `<details data-patch="${esc(k)}"${open ? ' open' : ''}><summary>${esc(tr('common.showMore'))}</summary><p>${esc(rest.replace(/^\n/, ''))}</p></details>` : ''}</div></div>`;
+  return `<div class="hookln">${cardIcon('warn')}<div class="ah"><b>Stop hook feedback:</b> </div><div class="ab"><p>${esc(head)}</p>${rest ? `<details data-patch="${esc(k)}"${open ? ' open' : ''}><summary>${esc(tr('common.showMore'))}</summary><p>${esc(rest.replace(/^\n/, ''))}</p></details>` : ''}</div></div>`;
 }
 // 짝 기기의 1:1 채널 (lib/peer-rooms.mjs). 권한·토론 전환·삭제는 그 기기에서만 한다
 const isFar = id => /^p:/.test(id ?? '');
