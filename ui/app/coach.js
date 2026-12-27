@@ -132,7 +132,9 @@ $('#roomW').addEventListener('click', e => { if (e.target.closest('[data-leftall
 function drawPlan(box, list) {
   const last = `${current} ${lastView?.history?.at(-1)?.ts}`; if (box.last !== last) { box.last = last; loadLeft(current, 0); }
   const talkBtn = w => `<button type="button" class="tlk" data-talk="${esc(w.subject)}">${esc(itemOf(w.subject)?.title ?? w.title ?? w.subject)}</button>`;
+  // stay = 끝나서 결과는 받았고, 그 작업이 머지되기를 기다리는 것 (lib/watch.mjs). 저쪽이 다시 일하면(busy) 다시 끝나기를 기다린다
+  const landing = w => w.stay && !w.busy;
   // check = 커밋·머지를 시켜 두고 lycao가 확인하는 것 (lib/commit-ask.mjs)
-  const html = leftHtml(LEFT.get(current)?.d) + (list.length ? `<h2>${esc(tr('coach.plan'))}</h2>${list.map(w => `<div class="step" data-w="${esc(w.id)}"><span>${w.check ? talkBtn(w) : esc(tr('coach.when', { title: '\u0001' })).replace('\u0001', () => talkBtn(w))} ${esc(w.task ?? '')}</span><em>${esc(tr(w.check ? 'coach.doing' : 'coach.waiting'))}</em><button type="button" class="x" data-wx aria-label="${esc(tr('watch.cancel'))}" title="${esc(tr('watch.cancel'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`).join('')}` : '');
+  const html = leftHtml(LEFT.get(current)?.d) + (list.length ? `<h2>${esc(tr('coach.plan'))}</h2>${list.map(w => `<div class="step" data-w="${esc(w.id)}"><span>${w.check || landing(w) ? talkBtn(w) : esc(tr('coach.when', { title: '\u0001' })).replace('\u0001', () => talkBtn(w))} ${esc(w.task ?? '')}</span><em>${esc(tr(w.check ? 'coach.doing' : landing(w) ? 'coach.landing' : 'coach.waiting'))}</em><button type="button" class="x" data-wx aria-label="${esc(tr('watch.cancel'))}" title="${esc(tr('watch.cancel'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`).join('')}` : '');
   box.classList.add('cplan'); if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }

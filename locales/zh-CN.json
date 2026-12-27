@@ -1775,6 +1775,7 @@
   "coach.input": "和教练说",
   "coach.plan": "已交代的工作",
   "coach.when": "{title} 完成后",
+  "coach.landing": "等待合并",
   "coach.waiting": "等待中",
   "coach.gone": "该聊天不存在，可能已关闭或删除。",
   "home.off": "原文件夹当前在 {branch} 分支，不是 {base}。现在合并会进入 {branch} 而不是 {base}。用户点击教练行的 `切换到 {base}` 后，当前工作会移到新的工作树，原文件夹切换到 {base}。",

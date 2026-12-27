@@ -1775,6 +1775,7 @@
   "coach.input": "코치에게 말하기",
   "coach.plan": "맡겨 둔 일",
   "coach.when": "{title} 끝나면",
+  "coach.landing": "머지 대기 중",
   "coach.waiting": "기다리는 중",
   "coach.gone": "그 채팅이 없습니다. 닫혔거나 지워졌습니다.",
   "home.off": "원래 폴더가 {base} 브랜치가 아니라 {branch} 브랜치입니다. 이대로 머지하면 {base} 브랜치가 아니라 {branch}에 들어갑니다. 사용자가 코치 줄의 `{base}으로 전환`을 누르면 현재 작업을 새 워크트리로 옮기고 {base} 브랜치로 전환합니다.",

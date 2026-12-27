@@ -54,7 +54,8 @@ test('기다리기: 묻고 멈춘 것이나 안 합친 것도 그대로 알리�
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'), wait = () => addWatch(b.id, a.id, { task: '넣기' });
   writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '색은 어떻게 할까요?'); wait();
   const [[, first]] = await check(); assert.match(first, /색은 어떻게/); assert.match(first, /커밋하지 않은 파일 1개/); assert.equal(existsSync(join(src, 'm.txt')), false);
-  assert.match(first, /계속 기다립니다/); assert.equal(watchesOf(b.id).length, 1); assert.deepEqual(await check(), []); // 다 들어갈 때까지 계속 기다리되, 같은 답으로 또 깨우지 않는다
+  assert.match(first, /계속 기다립니다/); assert.deepEqual(watchesOf(b.id).map(w => [w.stay, w.busy]), [[true, false]]); // 화면이 '머지 대기 중'으로 보인다
+  assert.deepEqual(await check(), []); // 다 들어갈 때까지 계속 기다리되, 같은 답으로 또 깨우지 않는다
   wait(); assert.deepEqual(await check(), []);
   ai(a, '빨강으로 했습니다', { merge: { title: 'feat: 빨강' } }); assert.match((await check())[0][1], /모두 main에/); assert.deepEqual(watchesOf(b.id), []);
 });

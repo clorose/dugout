@@ -1775,6 +1775,7 @@
   "coach.input": "Message the coach",
   "coach.plan": "Handed over",
   "coach.when": "When {title} finishes:",
+  "coach.landing": "Waiting for merge",
   "coach.waiting": "Waiting",
   "coach.gone": "That chat is gone. It was closed or deleted.",
   "home.off": "The original folder is on {branch}, not {base}. Merging now goes into {branch}, not {base}. If the user presses `Switch to {base}` on the coach row, the work moves to a new worktree and the original folder switches to {base}.",

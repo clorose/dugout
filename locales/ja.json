@@ -1775,6 +1775,7 @@
   "coach.input": "コーチに話す",
   "coach.plan": "任せてある仕事",
   "coach.when": "{title}が終わったら",
+  "coach.landing": "マージ待ち",
   "coach.waiting": "待機中",
   "coach.gone": "そのチャットはありません。閉じられたか削除されました。",
   "home.off": "元のフォルダは {base} ではなく {branch} ブランチです。このままマージすると {base} ではなく {branch} に入ります。ユーザーがコーチの行の `{base} に切り替え` を押すと、現在の作業を新しいワークツリーに移して {base} に切り替えます。",
