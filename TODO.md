@@ -30,6 +30,7 @@ npm에 `lycao@0.1.1`까지 올렸다 (2026-12-27). GitHub 릴리스와 태그는
 0.1.x와 상관없이 나중에 할 것:
 
 - 서브에이전트 표시가 Orca와 닮았다. 알약 단추 대신 답 속 `한 일` 줄 아래에 이어서 보이기
+- 코드 색칠을 직접 만들어 highlight.js를 대신하기. highlight.js(BSD-3)와 Prism(MIT)을 참고하고, 코드나 규칙을 옮겨 오면 그 라이선스 글을 `ui/vendor/`에 함께 넣는다. 같은 파일을 highlight.js로도 칠해 어긋나는 곳을 찾는다. 바꿀 곳은 `ui/app/fileview.js`의 `codeHtml`과 `ui/app.css`의 `.fvs`
 
 ## 1.0 — 정식 출시
 
