@@ -294,11 +294,22 @@ function msg({ id, label, role, model, ts, took, html = null, vote, cont, me, ti
         ${main}</div></div>`;
 }
 
+// 채팅창 인라인 액션 카드 공용 아이콘 (C안 타임라인 원형 노드 / A안 좌측 레일 인라인 아이콘 겸용)
+const CARD_IC = {
+  merge: 'M7 19V5M17 19c0-5.5-10-4.5-10-10M4 8l3-3 3 3',
+  shield: 'M12 3l7 3v5c0 4.5-3 8.2-7 9.8C8 19.2 5 15.5 5 11V6l7-3z',
+  check: 'M5 13l4 4L19 7',
+  x: 'M6 6l12 12M18 6L6 18',
+  ask: 'M9 9a3 3 0 1 1 4.5 2.6c-.9.5-1.5 1.2-1.5 2.4m0 3.5h.01',
+  plan: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  file: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5',
+  warn: 'M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+};
+const cardIcon = k => `<span class="cn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${CARD_IC[k] ?? CARD_IC.file}"/></svg></span>`;
 // Stop Hook이 답을 돌려보낸 자리. Hook이 보낸 글을 그대로 보여 준다: 어떤 Hook인지 모르므로 뜻을 풀어 쓰지 않는다. 긴 것만 앞부분을 보이고 접는다 (채널과 열린 세션이 같이 쓴다)
-const HOOK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.2"/></svg>';
 function hookHtml(why, k, open) {
   const t = String(why ?? ''), lines = t.split('\n'), head = lines.slice(0, 8).join('\n').slice(0, 600), rest = t.slice(head.length);
-  return `<div class="hookln">${HOOK_SVG}<div><p><b>Stop hook feedback:</b> ${esc(head)}</p>${rest ? `<details data-patch="${esc(k)}"${open ? ' open' : ''}><summary>${esc(tr('common.showMore'))}</summary><p>${esc(rest.replace(/^\n/, ''))}</p></details>` : ''}</div></div>`;
+  return `<div class="hookln">${cardIcon('warn')}<div class="ab"><p><b>Stop hook feedback:</b> ${esc(head)}</p>${rest ? `<details data-patch="${esc(k)}"${open ? ' open' : ''}><summary>${esc(tr('common.showMore'))}</summary><p>${esc(rest.replace(/^\n/, ''))}</p></details>` : ''}</div></div>`;
 }
 // 짝 기기의 1:1 채널 (lib/peer-rooms.mjs). 권한·토론 전환·삭제는 그 기기에서만 한다
 const isFar = id => /^p:/.test(id ?? '');

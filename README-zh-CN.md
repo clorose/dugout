@@ -27,7 +27,7 @@
    - *为何未签名*：Apple 开发者签名每年需要 99 美元费用，lycao 是免费开源工具，完整源码公开在 GitHub。如果不愿手动放行，可使用下方的 Web UI（CLI）。
 3. 关闭窗口后应用仍会留在菜单栏运行；退出应用时，AI 正在执行的任务也会运行到结束。若本机已有正在运行的 lycao，打开应用会直接接入该界面。
 
-- **限制**：仅支持 Apple Silicon（macOS 13.5+）。Intel Mac、Linux 与 Windows（WSL）请使用下方 Web UI（CLI）（Linux 与 Windows 应用计划在 1.0 推出）。暂不支持自动更新。
+- **限制**：仅支持 Apple Silicon（macOS 13.5+）。Intel Mac、Linux 与 Windows（WSL）请使用下方 Web UI（CLI）（Linux 与 Windows 应用计划推出）。暂不支持自动更新。
 
 ### Web UI / CLI（macOS · Linux · WSL）
 

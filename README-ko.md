@@ -27,7 +27,7 @@ Node가 앱 안에 들어 있어 따로 설치할 필요가 없습니다.
    - *서명하지 않은 이유*: 애플 개발자 등록비(연 99달러)를 내지 않은 무료 오픈소스 도구입니다. 소스는 GitHub에 공개돼 있으며, 허용하기 싫으면 아래 웹 UI(CLI)로 쓰면 됩니다.
 3. 창을 닫아도 메뉴바에 남아 계속 실행되고, 앱을 끝내도 AI가 하던 일은 끝까지 갑니다. 이미 켜 둔 lycao가 있으면 그 화면을 그대로 엽니다.
 
-- **한계**: Apple Silicon(macOS 13.5 이상) 전용입니다. Intel 맥, Linux, Windows(WSL)는 아래 웹 UI(CLI)를 사용하세요(Linux·Windows 앱은 1.0에 낼 계획입니다). 자동 업데이트는 아직 없습니다.
+- **한계**: Apple Silicon(macOS 13.5 이상) 전용입니다. Intel 맥, Linux, Windows(WSL)는 아래 웹 UI(CLI)를 사용하세요(Linux·Windows 앱은 출시 계획입니다). 자동 업데이트는 아직 없습니다.
 
 ### 웹 UI / CLI (macOS · Linux · WSL)
 
