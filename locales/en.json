@@ -1779,6 +1779,7 @@
   "home.elsewhere": "Another folder is using {base}: {path}",
   "home.hidden": "Some files are hidden from git (sparse checkout or assume-unchanged), so the work cannot be moved safely.",
   "home.submodule": "A submodule has changes, so the work cannot be moved. Commit the submodule first.",
+  "home.covered": "Files git ignores here are also in {base} or the current commit and would be overwritten: {files}",
   "home.busy": "\"{title}\" is working or waiting for an answer in the original folder. You can move it when it finishes.",
   "home.nothing": "Already on {base} with nothing to move.",
   "home.differs": "The copy did not match, so nothing was changed in the original folder.",

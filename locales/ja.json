@@ -1779,6 +1779,7 @@
   "home.elsewhere": "別のフォルダが {base} を使っています: {path}",
   "home.hidden": "git に変更を見せない設定のファイル（sparse checkout、assume-unchanged）があり、安全に移せません。",
   "home.submodule": "サブモジュールに変更があるため移せません。先にサブモジュールをコミットしてください。",
+  "home.covered": "git が無視しているファイルが {base} または現在のコミットにも入っており、移すと上書きされます: {files}",
   "home.busy": "\"{title}\" が元のフォルダで作業中か、返事を待っています。終わってから移せます。",
   "home.nothing": "すでに {base} で、移す変更はありません。",
   "home.differs": "移した内容が元と違うため止めました。元のフォルダはそのままです。",

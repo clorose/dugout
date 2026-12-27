@@ -1779,6 +1779,7 @@
   "home.elsewhere": "另一个文件夹正在使用 {base}：{path}",
   "home.hidden": "有些文件对 git 隐藏了改动（sparse checkout、assume-unchanged），无法安全移动。",
   "home.submodule": "子模块有改动，无法移动。请先提交子模块。",
+  "home.covered": "git 忽略的文件同时存在于 {base} 或当前提交中，移动会将其覆盖：{files}",
   "home.busy": "\"{title}\" 正在原文件夹工作或等待回复，结束后才能移动。",
   "home.nothing": "已在 {base}，没有要移动的改动。",
   "home.differs": "移动后的内容与原来不一致，已停止。原文件夹未改动。",
