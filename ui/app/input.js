@@ -11,6 +11,7 @@ function escStop(e) {
   escAt = Date.now(); b.click(); return true;
 }
 document.addEventListener('keydown', e => {
+  if (document.body.inert) return; // 아직 첫 화면을 받는 중 (boot.js)
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); return; }
   if ((e.metaKey || e.ctrlKey) && e.key === ',' && !e.altKey) { e.preventDefault(); if (!document.querySelector('dialog[open]')) openSet(); return; }
   if (e.key === 'Escape' && !e.isComposing && escStop(e)) { e.preventDefault(); return; }

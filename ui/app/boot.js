@@ -1,9 +1,10 @@
 (async () => {
+  document.body.inert = true; // 문구와 AI 목록을 받기 전에 누르면 키 이름이 보이고, 연 화면은 아래의 showDash가 닫는다
   await until(loadI18n);
   ADAPTERS = await until(async () => { const l = await (await api('/api/adapters')).json(); return Array.isArray(l) && l; });
-  api('/api/sessions/clis').then(r => r.json()).then(r => { LIVE = r; if (!$('#newView').hidden) renderSeats(); }).catch(() => {});
+  until(() => api('/api/sessions/clis').then(r => r.json())).then(r => { LIVE = r; if (!$('#newView').hidden) renderSeats(); });
   await until(loadMine);
-  showDash(); screen('list');
+  document.body.inert = false; showDash(); screen('list');
   if (MINE.fresh) { showPane('firstView'); screen('detail'); renderSet(); }
   if (MINE.fresh || MINE.models.length) loadSetup(); // 로그인이 풀린 AI를 왼쪽 메뉴에 알린다
   await until(() => refresh().catch(e => { if (!DASHDATA) return false; console.error(e); })); restoreCmd(); // 목록이 온 뒤의 오류는 다시 부른다고 낫지 않는다
