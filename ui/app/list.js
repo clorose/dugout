@@ -163,13 +163,15 @@ const unseenOf = d => [...new Map([...rooms(d), ...(d.sessions ?? []), ...coachL
 let DEBATES = { total: 0, rooms: [] };
 async function loadDebates() {
   const r = await api(`/api/search?q=&mode=debate&limit=${shown}`).then(r => r.json()).catch(() => null);
-  if (r) { DEBATES = r; renderDash(); }
+  if (!r) return false; // boot.js의 until이 다시 부른다
+  DEBATES = r; renderDash();
 }
 // 지난 대화: /clear로 비운 채널의 앞 대화(lib/past.mjs)와 저장해 둔 Claude Code 대화. 저장은 기본이 꺼져 있다 (lib/archive.mjs)
 let ARCH = { on: false, total: 0, sessions: [], projects: [] }, archProject = null, currentArch = null;
 async function loadArchive() {
   const r = await api(`/api/archive?limit=${shown}${archProject ? `&project=${encodeURIComponent(archProject)}` : ''}`).then(r => r.json()).catch(() => null);
-  if (!r || r.sessions == null) return;
+  if (!r) return false;
+  if (r.sessions == null) return;
   if (archProject && !r.projects.some(p => p.name === archProject)) { archProject = null; return loadArchive(); }
   ARCH = r; if (FILTER === 'archive' || !r.total) renderDash(); else renderNav();
 }
@@ -186,7 +188,8 @@ const archBar = () => `<div class="archbar"><div><span>${esc(ARCH.on ? tr('arch.
 let TRASH = { items: [] };
 async function loadTrash() {
   const r = await api('/api/trash').then(x => x.json()).catch(() => null);
-  if (!r || !Array.isArray(r.items)) return;
+  if (!r) return false;
+  if (!Array.isArray(r.items)) return;
   TRASH = r;
   if (FILTER === 'trash') renderDash(); else renderNav();
 }

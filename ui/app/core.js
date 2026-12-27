@@ -72,9 +72,10 @@ async function loadI18n(langQuery = '') {
   try {
     const q = langQuery ? `?lang=${encodeURIComponent(langQuery)}` : '';
     const r = await api(`/api/i18n${q}`).then(x => x.json());
-    if (r && r.messages) { I18N.locale = r.locale; I18N.pref = r.pref; I18N.messages = r.messages; I18N.fallback = r.fallback || r.messages; }
-  } catch {}
-  applyI18n();
+    if (!r?.messages) return false;
+    I18N.locale = r.locale; I18N.pref = r.pref; I18N.messages = r.messages; I18N.fallback = r.fallback || r.messages;
+  } catch { return false; }
+  applyI18n(); // 문구를 못 받았으면 부르지 않는다. 화면의 글이 키 이름으로 바뀐다
 }
 $('#langSel')?.addEventListener('change', async e => {
   const pref = e.target.value;

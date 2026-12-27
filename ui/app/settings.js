@@ -16,7 +16,7 @@ const fnName = f => tr(`set.fn.${f}`);
 const usedBy = id => [...(MINE.base === id ? [tr('set.base')] : []), ...MINE.functions.filter(f => MINE.fns[f] === id).map(fnName)];
 
 async function loadMine() {
-  try { const r = await api('/api/models').then(x => x.json()); if (r.models) { MINE = r; renderHow(); } } catch {}
+  try { const r = await api('/api/models').then(x => x.json()); if (r.models) { MINE = r; renderHow(); } } catch { return false; }
 }
 // 고치기. 여러 개를 빨리 눌러도 누른 순서대로 보내고, 마지막 답이 온 뒤에 한 번만 다시 그린다 → 고쳤으면 true
 let editing = Promise.resolve(), editsLeft = 0;
