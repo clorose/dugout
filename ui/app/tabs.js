@@ -38,9 +38,9 @@ function tabHtml(t, on) {
   if (x && (t.t !== x.title || String(t.c) !== String(c))) { t.t = x.title; t.c = c; tabDirty = true; }
   return `<div class="tab ${on ? 'on' : ''} ${x ? isNew(x) ? 'unseen' : x.status === 'working' ? 'working' : '' : ''} ${x && isPacking(x) ? 'packing' : ''}" data-tab="${esc(t.id)}" role="presentation"><button type="button" class="tgo" role="tab" aria-selected="${on}" tabindex="${on ? 0 : -1}" aria-label="${esc([name, c.map(k => AGENT_LABEL[k] ?? k).join(', '), st].filter(Boolean).join(' · '))}">${c.length ? face(c, !!x && (isNew(x) || x.status === 'working'), solo ? rowSeed(t.id) : null) : ''}<span class="tn">${esc(name)}</span></button><button type="button" class="tcl" tabindex="-1" aria-label="${esc(tr('tabs.close', { title: name }))}">${TAB_X}</button></div>`;
 }
-let tabDirty = false, tabHtmlWas = '', tabOnWas = null;
+let tabDirty = false, tabHtmlWas = '', tabOnWas = null, tabDrag = false;
 function drawTabs() {
-  if (!DASHDATA) return;
+  if (!DASHDATA || tabDrag) return; // 끄는 동안 다시 그리면 잡고 있던 탭이 사라진다
   const l = seenTabs(), id = tabOpen(), here = l.some(t => t.id === id), show = l.length > 0, box = $('#tabRow');
   $('#main').classList.toggle('tabbed', show); $('#tabs').hidden = !show;
   if (!show) { box.replaceChildren(); tabHtmlWas = ''; tabOnWas = null; $('#tabPeek').hidden = true; return; }
@@ -69,7 +69,7 @@ function tabEdges() {
 // 마우스를 올리면: 잘린 제목 전체, 프로젝트와 브랜치, 상태, 마지막 답
 let peekT = 0;
 function peekTab(el) {
-  clearTimeout(peekT); const p = $('#tabPeek'); if (!el || el.classList.contains('on')) return p.hidden = true;
+  clearTimeout(peekT); const p = $('#tabPeek'); if (!el || tabDrag || el.classList.contains('on')) return p.hidden = true;
   const show = () => {
     const t = TABS.find(t => t.id === el.dataset.tab), x = t && tabTalk(t.id); if (!t || !el.isConnected) return;
     p.innerHTML = `<b>${esc(x?.title || t.t || tr('common.untitled'))}</b>${x ? `<small>${esc([x.projectName, brOf(x)].filter(Boolean).join(' · '))}</small>${stateOf(x)[2] === 'reply' && !isNew(x) ? '' : pill(stateOf(x))}${x.reply?.text ? `<p>${said(x)}${esc(x.reply.text.slice(0, 200))}</p>` : ''}` : ''}`;
@@ -77,12 +77,30 @@ function peekTab(el) {
   };
   if (p.hidden) peekT = setTimeout(show, 350); else show();
 }
+// 탭 옮기기: id를 next 앞으로, 없으면 prev 뒤로. 감춰 둔 탭(gone)은 제자리에 있는다. 마우스는 바로 끌고, 손가락은 꾹 누른 뒤 끈다 (그냥 밀면 탭 줄이 넘어간다). 키보드는 Alt+←/→
+function moveTab(id, next, prev) {
+  const t = TABS.find(t => t.id === id); if (t) {
+    const l = TABS.filter(x => x !== t), n = l.findIndex(x => x.id === next), p = l.findIndex(x => x.id === prev); delete t.pass;
+    l.splice(n >= 0 ? n : p >= 0 ? p + 1 : l.length, 0, t); TABS = l; saveTabs();
+  }
+  tabHtmlWas = ''; drawTabs();
+}
+if (window.Sortable) Sortable.create($('#tabRow'), {
+  draggable: '.tab', filter: '.tcl', preventOnFilter: false, direction: 'horizontal', animation: 140, forceFallback: true, fallbackOnBody: true, fallbackTolerance: 6, delay: 300, delayOnTouchOnly: true, touchStartThreshold: 6, scroll: $('#tabRow'), scrollSensitivity: 48, bubbleScroll: false,
+  onStart: () => { peekTab(null); tabDrag = true; },
+  onEnd: e => { tabDrag = false; moveTab(e.item.dataset.tab, e.item.nextElementSibling?.dataset.tab, e.item.previousElementSibling?.dataset.tab); },
+});
 $('#tabRow').addEventListener('click', e => { const t = TABS.find(t => t.id === e.target.closest('.tab')?.dataset.tab); if (!t) return; if (e.target.closest('.tcl')) closeTab(t.id); else if (t.id !== tabOpen()) toTab(t); });
 $('#tabRow').addEventListener('auxclick', e => { const t = e.target.closest('.tab'); if (t && e.button === 1) { e.preventDefault(); closeTab(t.dataset.tab); } }); // 가운데 단추
 $('#tabRow').addEventListener('keydown', e => {
   const t = e.target.closest('.tab'); if (!t) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); closeTab(t.dataset.tab); return $('#tabRow .on .tgo')?.focus(); }
   if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  if (e.altKey) {
+    e.preventDefault(); const right = e.key === 'ArrowRight', to = right ? t.nextElementSibling : t.previousElementSibling; if (!to) return;
+    const id = t.dataset.tab; moveTab(id, right ? to.nextElementSibling?.dataset.tab : to.dataset.tab, right ? to.dataset.tab : null);
+    const l = [...$('#tabRow').children], i = l.findIndex(x => x.dataset.tab === id); l[i].querySelector('.tgo').focus(); $('#navSay').textContent = tr('nav.movedTo', { name: l[i].querySelector('.tn').textContent, total: l.length, pos: i + 1 }); return;
+  }
   e.preventDefault(); const l = [...$('#tabRow').children], to = l[(l.indexOf(t) + (e.key === 'ArrowRight' ? 1 : l.length - 1)) % l.length]; to.querySelector('.tgo').focus();
 });
 $('#tabRow').addEventListener('wheel', e => { if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); $('#tabRow').scrollLeft += e.deltaY; }, { passive: false });
