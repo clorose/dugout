@@ -50,6 +50,16 @@ test('올리기: 그 브랜치만 올린다. 원격이 앞서 있으면 덮어�
   writeFileSync(join(a, '.git/hooks/pre-push'), '#!/bin/sh\nexec sleep 5\n'); assert.match((await pushBranch(a, 'main', { timeout: 300 })).error, /멈췄습니다/);
 });
 
+test('처음 올리기: 원격만 있고 한 번도 안 올렸으면 같은 이름 브랜치로 올리고 이어 둔다. 어디로 올릴지 모르거나 원격에 다른 것이 있으면 올리지 않는다', async () => {
+  const far = n => { const x = join(tmp, `${n}.git`); git(tmp, 'init', '-q', '--bare', '-b', 'main', x); return x; }, one = (d, m) => git(d, 'commit', '-q', '--allow-empty', '-m', m), make = n => { const d = join(tmp, n); mkdirSync(d); git(d, 'init', '-q', '-b', 'main'); one(d, n); one(d, '둘'); return d; };
+  const f = far('new1'), a = make('new-a'); git(a, 'remote', 'add', 'origin', f); git(a, 'checkout', '-q', '-b', 'feat/x'); one(a, '작업 중'); // 다른 브랜치에서 일하고 있어도 main만 올린다
+  const plan = pushPlan(a, 'main'); assert.deepEqual([plan.n, plan.list.map(x => x[1])], [2, ['둘', 'new-a']]); assert.deepEqual(await pushBranch(a, 'main'), { ok: true, n: 2 }); assert.equal(git(f, 'branch', '--format=%(refname:short) %(subject)'), 'main 둘'); assert.equal(git(a, 'rev-parse', '--abbrev-ref', 'main@{upstream}'), 'origin/main'); assert.deepEqual(await pushBranch(a, 'main'), { ok: true, n: 0 });
+  const e = far('new2'), b = join(tmp, 'new-b'); git(tmp, 'clone', '-q', e, b); git(b, 'checkout', '-q', '-B', 'main'); one(b, '첫'); assert.deepEqual(await pushBranch(b, 'main'), { ok: true, n: 1 }); // 빈 저장소를 clone한 것
+  const c = make('new-c'); git(c, 'remote', 'add', 'origin', f); assert.equal((await pushBranch(c, 'main')).code, 'behind'); assert.equal(git(f, 'log', '-1', '--format=%s', 'main'), '둘'); // 원격에 이미 다른 것이 있다
+  const d = make('new-d'); git(d, 'remote', 'add', 'x', e); git(d, 'remote', 'add', 'y', f); assert.equal((await pushBranch(d, 'main')).code, 'noRemote');
+  git(d, 'remote', 'add', 'origin', 'https://me:tok123@github.com/me/repo.git'); const p = pushPlan(d, 'main'); assert.match(p.view, /^https:\/\/github\.com\/me\/repo\/commits\/\w{12}$/); assert.doesNotMatch(JSON.stringify(p), /tok123/);
+});
+
 test('올리는 중에 또 부탁하면: 같은 방에는 한 번만 적고, 그사이 새로 합친 것은 이어서 올린다', async () => {
   const far = join(tmp, 'twice.git'), d = join(tmp, 'twice'), one = m => git(d, 'commit', '-q', '--allow-empty', '-m', m), room = n => { const x = join(root, n); mkdirSync(x); R.saveState(x, { mode: 'solo', members: [] }); return x; }, notes = x => R.loadHistory(x).map(e => [e.event, e.text]);
   git(tmp, 'init', '-q', '--bare', '-b', 'main', far); mkdirSync(d); git(d, 'init', '-q', '-b', 'main'); one('하나'); git(d, 'remote', 'add', 'origin', far); git(d, 'push', '-q', '-u', 'origin', 'main'); writeFileSync(join(d, '.git/hooks/pre-push'), '#!/bin/sh\nsleep 0.4\n'); chmodSync(join(d, '.git/hooks/pre-push'), 0o755);

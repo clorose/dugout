@@ -155,6 +155,12 @@ test('채팅의 [[push]]: 사용자가 시켰을 때만, 먼저 합치고 lycao�
   ai(a, '또'); assert.match(await push('푸시 드가자'), /푸시를 시킨 말을.*찾지 못했습니다/); // 한 번 시킨 것은 한 번만
 });
 
+test('채팅의 [[push]]: 커밋이 하나도 없는 새 저장소면 첫 커밋을 하라고 돌려보내고, 커밋하면 처음 올린다', async () => {
+  const d = realpathSync(mkdtempSync(join(tmp, 'fresh-'))), far = join(tmp, 'fresh.git'); git(tmp, 'init', '-q', '--bare', '-b', 'main', far); git(d, 'init', '-q', '-b', 'main'); git(d, 'remote', 'add', 'origin', far); writeFileSync(join(d, 'a.txt'), 'a\n');
+  const a = chan(d, '새 저장소'), push = async () => { postRelay(a.id, { op: 'push', to: '', text: '푸시 드가자' }); const r = await run([talk(a, '새 저장소')]); await pushesDone(); return r.back[0]?.[1]; };
+  user(a, '푸시 드가자'); ai(a, '네'); assert.match(await push(), /커밋이 하나도 없습니다/); git(d, 'add', '-A'); git(d, 'commit', '-qm', '첫 커밋'); assert.equal(await push(), undefined); assert.equal(R.loadHistory(a.dir).at(-1).event, 'pushed'); assert.equal(git(far, 'log', '-1', '--format=%s', 'main'), '첫 커밋');
+});
+
 test('넘기기: 먼저 합쳐 둔 것도, 받는 폴더가 옛것이면 받아 오라고 적는다. 이미 최신이거나 다른 저장소면 적지 않는다', async () => {
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'), c = chan(repo(), '소리'), all = [talk(a, '모델'), talk(b, '게임'), talk(c, '소리')], tell = async to => { postRelay(a.id, { op: 'tell', to, text: '문서를 읽어' }); return (await run(all)).said[0][1]; };
   user(a, '게임 방에 시켜'); ai(a, '네'); assert.doesNotMatch(await tell('게임'), /git merge/);

@@ -1732,6 +1732,7 @@
   "push.slow": "It did not finish within 10 minutes, so it was stopped.",
   "push.notAsked": "[lycao] Not pushed. No recent message from the user in this chat matches the words that asked for a push. If the user did ask, copy their words exactly and write `[[push: the user's words]]` again at the end of your reply. If they did not, or it is unclear, ask the user whether to push.",
   "push.notMerged": "[lycao] Not pushed. Merging first failed: {msg}\nTell the user.",
+  "push.noCommits": "[lycao] Not pushed yet. This repository has no commits. If you have finished checking, make the first commit on `main` and write `[[push: the user's words]]` again at the end of your reply. Being asked to push is permission to commit.",
   "push.noGit": "[lycao] Not pushed. The folder of this chat is not a git repository. Tell the user.",
   "push.unmerged": "[lycao] Not pushed yet. This chat has work that is not merged into {into}.\nUncommitted files: {files}, unmerged commits: {commits}. If you have finished checking, write `[[merge: commit title]]` and `[[push: the user's words]]` together at the end of your reply. If you work directly on {into} in this folder, commit first and then write `[[push: the user's words]]`. Being asked to push is permission to merge. If the rest must be left out, write only `[[push: the user's words]]` again.",
   "coach.st.working": "working",
