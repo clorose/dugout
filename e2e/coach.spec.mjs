@@ -66,7 +66,7 @@ test('커밋 시키기: 남은 작업이 있는 채팅만 위에 나오고, 거�
       { match: '어디까지', reply: '[[look: replies]]' }, { match: '꺼내 본 정보입니다', reply: '둘 다 답을 마쳤습니다.' },
       { match: '커밋시켜', reply: '남은 작업이 있는 채팅에 시킵니다.\n[[commit: all]]' }, { match: '지금까지 한 일을 커밋하고', reply: '덜 끝나서 그대로 두었습니다.' }, { match: '이제 해', reply: '합쳤습니다.' }]);
     await page.setViewportSize({ width: 1440, height: 900 }); await go(page, app); const w = page.locator('#roomW'), rows = w.locator('.step');
-    await expect(w).toContainText('남은 작업'); await expect(rows).toHaveCount(1); await expect(rows).toContainText('작물 모델 깎기'); await expect(rows).toContainText('커밋 안 한 파일 1개'); expect(app.aiCalls()).toHaveLength(0); await shot(page, 'left');
+    await expect(w).toContainText('남은 작업'); await expect(rows).toHaveCount(1); await expect(rows).toContainText('작물 모델 깎기'); await expect(rows).toContainText('미커밋 파일 1개'); expect(app.aiCalls()).toHaveLength(0); await shot(page, 'left');
     const say = async t => { await page.locator('#input').fill(t); await page.locator('#send').click(); };
     await say('어디까지 됐어?'); await expect(page.locator('#log')).toContainText('둘 다 답을 마쳤습니다', { timeout: 15000 }); await expect(page.locator('#log')).not.toContainText('look'); await expect(page.locator('#log')).not.toContainText('꺼내 본 정보');
     await say('커밋 안 한 애들 커밋시켜'); await expect(page.locator('#log')).toContainText('커밋과 머지를 시켰습니다: "작물 모델 깎기"', { timeout: 15000 });

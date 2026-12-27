@@ -88,7 +88,7 @@ test('허락과 합치기는 그 자리에서 바로 된다', async ({ page }) =
   await open(page); const p = ask(page, '빌드 확인'); await expect(p).toContainText('pnpm build'); await shot(page, 'asks'); expect(lastAi(permId)).toBeUndefined();
   await p.getByRole('button', { name: '허용', exact: true }).click(); await expect.poll(() => lastAi(permId), { timeout: 15_000 }).toBe('빌드했습니다.'); await expect(page.locator('#hqLogs .hfn').first()).toBeVisible();
   const g = ask(page, '변경 기록'); await expect(g).toContainText('📝 Docs: 변경 기록 추가'); expect(existsSync(join(app.proj('delta-app'), 'NOTE.md'))).toBe(false);
-  await g.getByRole('button', { name: '합치기' }).click(); await expect.poll(() => existsSync(join(app.proj('delta-app'), 'NOTE.md')), { timeout: 15_000 }).toBe(true); await expect(page.locator('#hqLogs').getByRole('button', { name: '합치기' })).toHaveCount(0); await shot(page, 'done');
+  await g.getByRole('button', { name: '머지' }).click(); await expect.poll(() => existsSync(join(app.proj('delta-app'), 'NOTE.md')), { timeout: 15_000 }).toBe(true); await expect(page.locator('#hqLogs').getByRole('button', { name: '머지' })).toHaveCount(0); await shot(page, 'done');
 });
 
 test('번호 지시: AI 없이 나뉘고, 받는 곳이 먼저 보이고, 취소하면 아무 데도 안 가고, 확인하면 그 채팅에 간다', async ({ page }) => {
