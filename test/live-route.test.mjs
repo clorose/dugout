@@ -4,7 +4,9 @@
 //   tty는 지어낸 값(/dev/ttys99x)만 쓴다. lycao 터미널(pty:)의 유효한 id, 붙은 기기(p:), SSH(r:) 세션을 여는 길은 여기서 다루지 않는다
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -402,4 +404,55 @@ T('Orca 터미널은 그 칸을 닫고, Orca 채팅은 닫지 않는다', async 
   assert.deepEqual(await closeSession('o-close-term'), { ok: true });
   await assert.rejects(closeSession('o-close-chat'), /Orca에서 우클릭/);
   assert.deepEqual(calls('orca').filter(c => c.args[1] === 'close').map(c => c.args), [['terminal', 'close', '--terminal', 'term_C', '--json']]);
+});
+
+// ---------- 숨긴 채팅과 워크트리 (웹 API) ----------
+// 이 파일의 가짜 orca·ps·osascript를 물려받는 임시 서버. git 때문에 PATH에 /usr/bin:/bin을 덧붙이되 가짜가 먼저다
+const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { stdio: 'pipe', env: { PATH: '/usr/bin:/bin', HOME, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' } });
+// 커밋 하나가 있는 저장소와 이름마다의 워크트리 (브랜치 이름 = 워크트리 이름)
+const shopWith = (name, trees) => {
+  const main = dir(name); git(main, 'init', '-q', '-b', 'main'); writeFileSync(join(main, 'a.txt'), '1\n'); git(main, 'add', '-A'); git(main, 'commit', '-qm', 'i');
+  return { main, ...Object.fromEntries(trees.map(t => { const p = join(tmp, 'wts', name, t); git(main, 'worktree', 'add', '-q', '-b', t, p); return [t, p]; })) };
+};
+const withServer = async fn => {
+  const port = await new Promise(r => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
+  assert.ok(![4747, 4790].includes(port));
+  const env = { PATH: `${BIN}:/usr/bin:/bin`, HOME, LYCAO_ROOT: ROOT, DUGOUT_ROOT: ROOT, DUGOUT_CLAUDE_DIR: CLAUDE, DUGOUT_CODEX_DIR: CODEX, DUGOUT_ORCA: ORCA, DUGOUT_TMUX: TMUX, DUGOUT_LSOF: '/nonexistent' };
+  const server = spawn(process.execPath, [fileURLToPath(new URL('../ui/server.mjs', import.meta.url)), '--port', String(port)], { env, stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    await new Promise((r, no) => { server.stdout.once('data', r); server.once('exit', () => no(new Error('서버가 꺼짐'))); });
+    await fn(async path => (await fetch(`http://127.0.0.1:${port}${path}`)).json());
+  } finally { if (server.exitCode === null && server.signalCode === null) { const gone = new Promise(r => server.once('exit', r)); server.kill(); await gone; } }
+};
+
+// [Reg] [ST] 숨긴 채팅도 열려 있다: 그 워크트리는 '열린 채팅이 없는 워크트리'가 아니고, 실제로 닫히면 다시 나온다
+T('워크트리 목록: 숨긴 채팅의 워크트리는 그 채팅이 열려 있는 동안 나오지 않고, 닫히면 다시 나온다', async () => {
+  const at = shopWith('api-shop', ['hid', 'free']), mine = chat('o-main', at.main, { repo: 'api-shop' });
+  reset({ agents: [mine, chat('o-hid', at.hid, { repo: 'api-shop' })] }); hideSession('o-hid');
+  await withServer(async get => {
+    const branches = async () => (await get('/api/projects/worktrees?name=api-shop')).worktrees.map(w => w.branch).sort();
+    assert.deepEqual(await branches(), ['free']);
+    writeFileSync(SCENARIO, JSON.stringify({ agents: [mine] }));
+    assert.deepEqual(await branches(), ['free', 'hid']);
+  });
+});
+
+// [Reg] [DT] [L3·Neg] 숨긴 채팅 줄의 left: 워크트리에 남은 것이 있을 때만. 깨끗한 워크트리와 원래 폴더의 채팅에는 없다
+T('대시보드: 숨긴 채팅의 워크트리에 커밋 안 한 파일이나 안 합친 커밋이 있으면 그 줄에 left가 붙는다', async () => {
+  const at = shopWith('left-shop', ['work', 'ahead', 'clean']);
+  for (const t of ['work', 'ahead']) { writeFileSync(join(at[t], 'done.txt'), '1\n'); git(at[t], 'add', '-A'); git(at[t], 'commit', '-qm', t); }
+  writeFileSync(join(at.work, 'x.txt'), '1\n'); writeFileSync(join(at.work, 'y.txt'), '1\n'); writeFileSync(join(at.main, 'home.txt'), '1\n');
+  // 남은 것이 있는 쪽의 updatedAt을 낮춰 뒤에 세게 한다: 그쪽이 다 세어졌을 때 없어야 할 쪽도 이미 센 것이다
+  const ids = { 'o-clean': at.clean, 'o-home': at.main, 'o-ahead': at.ahead, 'o-work': at.work };
+  reset({ agents: Object.entries(ids).map(([id, cwd], i) => chat(id, cwd, { repo: 'left-shop', updatedAt: 100 - i })) });
+  for (const id of Object.keys(ids)) hideSession(id);
+  await withServer(async get => {
+    const read = async () => Object.fromEntries((await get('/api/dashboard')).hidden.map(x => [x.id, x.left]));
+    const want = { files: 2, commits: 1, base: 'main' }, only = { files: 0, commits: 1, base: 'main' };
+    let got = await read();
+    for (let i = 0; i < 50 && !(got['o-work']?.files === 2 && got['o-work'].commits === 1 && got['o-ahead']); i++) { await new Promise(r => setTimeout(r, 100)); got = await read(); }
+    got = await read();
+    assert.deepEqual(Object.keys(got).sort(), Object.keys(ids).sort());
+    assert.deepEqual([got['o-work'], got['o-ahead'], got['o-clean'], got['o-home']], [want, only, undefined, undefined]);
+  });
 });

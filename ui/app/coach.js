@@ -84,7 +84,7 @@ function projServer(s) {
 function treeTab(l) {
   if (!l) return `<div class="dnote">${esc(tr('common.loading'))}</div>`;
   if (!l.length) return pEmpty('empty.treesTitle');
-  return `<section class="dsec plist idle"><ul>${l.map(w => { const name = w.branch ?? tr('wt.detached', { at: w.head }), left = [w.files && tr('wt.files', { n: w.files }), w.commits && tr('wt.commits', { n: w.commits, base: w.base })].filter(Boolean).join(' · ');
+  return `<section class="dsec plist idle"><ul>${l.map(w => { const name = w.branch ?? tr('wt.detached', { at: w.head }), left = leftWords(w);
     return `<li>${WH.branch}<div><b>${esc(name)}</b><small title="${esc(w.path)}">${left ? `<em>${esc(left)}</em>` : esc(w.path)}</small></div><button type="button" class="qb" data-wtopen="${esc(w.path)}" aria-label="${esc(`${name} · ${tr('wt.open')}`)}">${esc(tr('wt.open'))}</button></li>`; }).join('')}</ul></section>`;
 }
 function pickTab(k) { PTAB = k; shown = PAGE; $('#dashBody').scrollTop = 0; renderDash(); $(`#dashList [data-ptab="${k}"]`)?.focus({ preventScroll: true }); }

@@ -55,7 +55,7 @@ const bgPill = () => `<span class="pill-st bg" title="${esc(tr('bg.running'))}">
 // 대화를 압축하는 중이라 답하고 있지 않다. 일하는 중과 색과 그림이 다르다
 const isPacking = x => x.status === 'working' && !!x.packing && !x.asking;
 // 줄의 상태 → [글, 색, 그림]. 답할 차례는 무엇을 기다리는지(물어봄·허락·머지·답)로 나눈다
-const stateOf = x => x.archived === 'moved' ? [tr('status.moved'), 'kept', 'go'] : x.archived ? [tr('tag.gray'), 'kept', 'box']
+const stateOf = x => x.archived === 'moved' ? [tr('status.moved'), 'moved', 'go'] : x.archived ? [tr('tag.gray'), 'kept', 'box']
   : isPacking(x) ? [tr('status.packing'), 'packing', 'pack']
   : x.source ? (x.status === 'working' ? [tr('status.working'), 'working', 'work'] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.askYou'), 'waiting', 'ask'] : /* 허락인지 물음인지는 열린 세션이 알려 주지 않는다 */ x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''])
   : x.status === 'merge' ? [`${tr('act.take')} · ${x.files}`, 'merge', 'merge'] /* 토론에서 바꾼 파일. 1:1에서 합칠 것이 있는 것은 목록에 띄우지 않는다 (merge.js) */
@@ -115,19 +115,22 @@ const appOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orc
   : x.source === 'tmux' || x.source === 'pty' ? `${x.source === 'pty' ? 'lycao' : 'tmux'} · ${AGENT_LABEL[x.agent] ?? x.agent}`
   : x.source === 'orca' ? `${x.kind === 'terminal' ? tr('src.orcaTerm') : tr('src.orcaChat')}`
   : x.term ? `${x.term === 'iterm' ? 'iTerm2' : 'Terminal'} · ${AGENT_LABEL[x.agent] ?? x.agent}` : `${x.where ?? 'Terminal'} · ${tr('common.readOnly')}`;
+// lycao로 이전한 대화가 간 채팅을 부르는 말. 번호가 없으면 'lycao 채팅'
+const movedChat = x => noOf(x.movedTo) ? tr('moved.no', { n: noOf(x.movedTo) }) : tr('moved.chat');
 function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
   const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : '') : [x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
   return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isPacking(x) ? 'packing' : ''} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), rowSeed(x.id), true)}
     <div class="l0">${rowNo(x.id)}<span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${rowPill(x)}<span class="tm">${esc(tm)}</span></div>
-    ${x.reply?.text ? `<div class="l2">${said(x)}${esc(x.reply.text)}</div>` : ''}
+    ${x.archived === 'moved' ? `<div class="l2"><b>${esc(tr('moved.row', { chat: movedChat(x) }))}</b></div>` : x.reply?.text ? `<div class="l2">${said(x)}${esc(x.reply.text)}</div>` : ''}
     ${whLine(x, whereItems(x), brItem(x), lateItem(x))}</div>`;
 }
 // 숨긴 채팅: 열린 세션 맨 아래에 늘 접어 둔다. 펼친 것은 저장하지 않고, 다른 화면에 갔다 오면 다시 접힌다
 let hidOpen = false;
+const leftWords = w => [w.files && tr('wt.files', { n: w.files }), w.commits && tr('wt.commits', { n: w.commits, base: w.base })].filter(Boolean).join(' · '); // 폴더에 남은 것
 const hiddenRow = x => `<div class="dr idle" title="${esc(x.title ?? '')}">${face(x.members?.map(m => m.cli) ?? [x.agent], false, rowSeed(x.id), true)}
-    <div class="l0"><span class="tt">${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span><button type="button" class="btn ghost sm" data-unhide="${esc(x.id)}">${esc(tr('act.unhide'))}</button></div></div>`;
+    <div class="l0"><span class="tt">${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span><button type="button" class="btn ghost sm" data-unhide="${esc(x.id)}">${esc(tr('act.unhide'))}</button></div>${x.left ? `<div class="kept-left">${esc(leftWords(x.left))}</div>` : ''}</div>`;
 const hiddenHtml = (l = []) => l.length ? `<section class="dsec stale hid${hidOpen ? '' : ' folded'}"><h3><button type="button" class="sectog" data-hidden aria-expanded="${hidOpen}">${CHV}<span>${esc(tr('list.hidden'))} · ${l.length}</span></button></h3>${hidOpen ? l.map(hiddenRow).join('') : ''}</section>` : '';
 // 목록 줄에 넣을 것. 앱 아이콘이 있는 곳은 이름 대신 아이콘을 쓴다 (글로만 적는 곳은 whereOf)
 function whereItems(x) {

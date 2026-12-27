@@ -17,8 +17,11 @@ const agentNow = (working, packing, since) => working ? tr(packing ? 'status.pac
 const agentHead = (x, id) => drawHead('agentTitle', { id, project: x?.projectName, place: x && placeOf(x), title: x?.title ?? tr('common.untitled'), own: x?.ownTitle ?? null, fixed: !x });
 // 채널로 이전한 대화: 어디로 갔는지 답장 칸 위에 알린다. 여기에 답하면 옛 대화에 들어간다
 function drawMoved(x) {
-  const to = x?.archived === 'moved' ? x.movedTo : null, el = $('#agentMoved'); if (el.dataset.to === (to ?? '')) return;
-  el.dataset.to = to ?? ''; el.hidden = !to; el.innerHTML = to ? `<span>${esc(tr('moved.note'))}</span><button type="button" class="btn ghost sm" data-to-room>${esc(tr('moved.open'))}</button>` : '';
+  const to = x?.archived === 'moved' ? x.movedTo : null, el = $('#agentMoved'), no = to && noOf(to), can = x?.canReply !== false; el.hidden = !to; el.dataset.to = to ?? '';
+  const name = to && tr(no ? 'moved.named' : 'moved.nameOnly', { n: no, title: itemOf(to)?.title ?? x.title ?? tr('common.untitled') });
+  const html = to ? `<span><b>${esc(tr('moved.note'))}</b>${esc([tr('moved.when', { date: new Date(x.movedAt).toLocaleDateString(I18N.locale || 'ko-KR', { month: 'long', day: 'numeric' }), chat: name }), can && tr('moved.apart')].filter(Boolean).join(' '))}</span><button type="button" class="btn" data-to-room>${esc(tr('moved.open', { chat: movedChat(x) }))}</button>` : '';
+  if (el.drawn !== html) el.innerHTML = el.drawn = html; // 5초마다 불러도 누르는 중인 버튼이 바뀌지 않게
+  if (x) hint($('#agentIn'), !can ? tr('agent.readOnlyHint') : to ? tr('moved.reply', { app: x.source === 'orca' ? 'Orca' : tr('src.terminal') }) : tr('common.replyPlaceholder'));
 }
 $('#agentMoved').onclick = e => { if (e.target.closest('[data-to-room]')) open($('#agentMoved').dataset.to); };
 async function openAgent(id) {
@@ -27,7 +30,7 @@ async function openAgent(id) {
   current = null; currentSrv = null; currentArch = null; currentAgent = id; markSel(); $('#agentView > footer').hidden = false; $('#agentBody').classList.remove('arch');
   showPane('agentView'); screen('detail');
   const x = DASHDATA?.sessions?.find(s => s.id === id);
-  agentHead(x, id); drawMoved(x);
+  agentHead(x, id);
   agentSubBase = x ? whereOf(x) : '';
   $('#agentSub').textContent = [agentSubBase, agentNow(x?.status === 'working', x?.packing, x?.since)].filter(Boolean).join(' · ');
   const can = x?.canReply !== false;
@@ -35,7 +38,7 @@ async function openAgent(id) {
   $('#agentKeys').hidden = !['tmux', 'pty'].includes(x?.source === 'peer' ? x.via : x?.source) && x?.term !== 'iterm'; // Terminal.app은 키를 따로 못 보낸다
   $('#agentActs').innerHTML = agentMenu(x) ? dotsBtn('agentMore') : '';
   $('#agentErr').textContent = ''; $('#agentStop').hidden = true; $('#agentStop').disabled = false; LINK = ''; AGENTBG = []; drawBg();
-  const ta = $('#agentIn'); ta.value = DRAFTS[id] ?? ''; ta.disabled = !can; hint(ta, can ? tr('common.replyPlaceholder') : tr('agent.readOnlyHint')); syncAgent();
+  const ta = $('#agentIn'); ta.value = DRAFTS[id] ?? ''; ta.disabled = !can; hint(ta, can ? tr('common.replyPlaceholder') : tr('agent.readOnlyHint')); drawMoved(x); syncAgent();
   drawQueue($('#agentQ')); drawWatches($('#agentW'));
   $('#agentBody').innerHTML = '<div class="dskel"></div><div class="dskel"></div>';
   await loadAgent(id, false);

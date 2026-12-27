@@ -323,3 +323,11 @@ test('이전함: 목록에 moved와 옮긴 곳을 붙이고, 일하는 중이거
   setTag('s', 'gray', now + 1000); assert.equal(mark()[0], 'tag'); setTag('s', null, now + 1000);
   rmSync(state); assert.deepEqual(mark(), [null, null], '새 채널이 지워짐');
 });
+test('이전함: 이전한 대화에는 옮긴 곳과 함께 옮긴 때(movedAt, ms)가 붙고 보통 대화에는 없다', () => {
+  // [Reg] [DT] 요구사항 4
+  const to = 'moved-at-to'; mkdirSync(join(ROOT, to), { recursive: true }); writeFileSync(join(ROOT, to, 'state.json'), '{}');
+  setMoved('s', to, now - 5000);
+  const [gone, plain, again] = markSessions([{ id: 's', status: 'idle' }, { id: 'other', status: 'idle' }, { id: 's', status: 'working' }], loadTags(), now);
+  assert.deepEqual([gone.movedTo, gone.movedAt], [to, now - 5000]);
+  for (const x of [plain, again]) assert.deepEqual(['movedTo' in x, 'movedAt' in x], [false, false]);
+});

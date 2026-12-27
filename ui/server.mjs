@@ -22,8 +22,8 @@ import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { mergeView, mergeFileDiff, writeTitle, openTree } from '../lib/merge.mjs';
-import { makeWorktree, workDir, discardWorktree, idleWorktrees, treeState, intoOf } from '../lib/worktree.mjs';
-import { gapOf, homeOf } from '../lib/branch.mjs';
+import { makeWorktree, workDir, discardWorktree, idleWorktrees, dirtyCount, treeState, intoOf } from '../lib/worktree.mjs';
+import { gapOf, homeOf, topOf } from '../lib/branch.mjs';
 import { animalName } from '../lib/animal-name.mjs';
 import { modelSettings, editModels } from '../lib/models.mjs';
 import { planRoles, styleList, STYLES, DUTIES, cleanRole, kindOf } from '../lib/roles.mjs';
@@ -299,6 +299,8 @@ async function handle(req, res) {
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
     for (const x of [...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions]) if (x.source !== 'peer' && x.source !== 'remote' && !x.host) { const g = gapOf(untilde(x.at ?? x.project ?? '')); for (const k of ['behind', 'ahead']) if (g?.[k]) x[k] = { n: g[k], base: g.base }; } // 채팅 줄의 'n커밋 뒤'와 'main에 없는 커밋 n개'
+    // 숨긴 채팅의 워크트리는 워크트리 탭에 안 나오므로 거기 남은 것을 그 줄에 적는다. 원래 폴더의 것은 코치 줄의 '정리'에 나온다
+    for (const x of away) if (!['peer', 'remote'].includes(x.source) && !x.host && x.project) { const at = untilde(x.project), t = topOf(at); if (t?.tree) { const files = dirtyCount(t.top), g = gapOf(at); if (files || g?.ahead) x.left = { files, commits: g?.ahead ?? 0, base: g?.base }; } }
     return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, orders: loadTags().orders, times: timesOf(), jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
@@ -363,7 +365,7 @@ async function handle(req, res) {
   }
   // 이 프로젝트에서 열린 채팅이 없는 워크트리 (보기만). 프로젝트 화면이 열 때와 30초마다 부른다
   if (req.method === 'GET' && p === '/api/projects/worktrees') {
-    const name = url.searchParams.get('name') ?? '', chats = [...indexedRooms(), ...await liveSessions()];
+    const name = url.searchParams.get('name') ?? '', away = [], chats = [...indexedRooms(), ...await liveSessions(away), ...away]; // 숨긴 채팅도 열려 있다
     const at = await folderOf(name, chats);
     return json(res, 200, { home: at ? await homeLeft(at) : null, worktrees: at ? (await idleWorktrees(untilde(at), chats.map(x => x.at ?? x.project).filter(Boolean).map(untilde))).map(w => ({ ...w, path: tilde(w.path) })) : [] });
   }

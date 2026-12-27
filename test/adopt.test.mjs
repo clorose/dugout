@@ -172,3 +172,17 @@ test('전에 옮긴 것: moved가 이미 있으면 그대로 두고, tags.json�
   rmSync(TAGS); await markMoved(); assert.deepEqual(tagsNow().moved['mm-late'], { to: 'mm-h', at: 8000 });
   const broken = '{"tags": {"mm-late": "gr'; writeFileSync(TAGS, broken); await markMoved(); assert.equal(readFileSync(TAGS, 'utf8'), broken);
 });
+
+test('코치의 워크트리 목록: 숨기거나 보관하거나 이전한 채팅의 워크트리는 그 채팅이 열려 있는 동안 빼고, 닫히면 다시 낸다', async () => {
+  // [Reg] [Pair] [ST] 요구사항 1·2: 목록에서 안 보일 뿐 열린 채팅이다
+  const { coachLook, openCoach } = await import('../lib/coach.mjs'), { hideSession } = await import('../lib/live.mjs'), { setMoved } = await import('../lib/tags.mjs');
+  Object.assign(process.env, { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' });
+  const cwd = dir('tree-shop'), git = (...x) => execFileSync('git', ['-C', cwd, ...x], { encoding: 'utf8' }); git('init', '-q', '-b', 'main'); writeFileSync(join(cwd, 'a.txt'), '1\n'); git('add', '-A'); git('commit', '-qm', 'i');
+  const names = ['wt-arch', 'wt-free', 'wt-hid', 'wt-moved'], at = n => join(tmp, 'wts', n); for (const n of names) git('worktree', 'add', '-q', '-b', n, at(n));
+  const chats = names.filter(n => n !== 'wt-free').map(n => ({ orcaSessionId: `o-${n}`, kind: 'chat', agent: 'claude', state: 'done', worktreeId: `r::${at(n)}`, repo: 'tree-shop', hostId: 'local', title: n, lastAssistantMessage: '네', updatedAt: Date.now() }));
+  const coach = join(ROOT, openCoach('tree-shop', cwd)), listed = async () => ((await coachLook(coach, [{ what: 'trees' }])).match(/wt-[a-z]+(?= · )/g) ?? []).sort();
+  createRoom(join(ROOT, 'tree-new'), { title: '옮긴 곳', mode: 'solo', with: 'claude', cwd });
+  hideSession('o-wt-hid'); setTag('o-wt-arch', 'gray'); setMoved('o-wt-moved', 'tree-new');
+  orca(chats); assert.deepEqual(await listed(), ['wt-free']);
+  orca(); assert.deepEqual(await listed(), names);
+});
