@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-merge-')), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
 const { takeMarks } = await import('../lib/marks.mjs');
-const { askedTitle, writeTitle, titleOf, mergeView } = await import('../lib/merge.mjs');
+const { askedTitle, writeTitle, titleOf, mergeView, mergeFileDiff } = await import('../lib/merge.mjs');
 const W = await import('../lib/worktree.mjs'), E = await import('../lib/engine.mjs'), R = await import('../lib/room.mjs');
 const { roomInfo, canMerge } = await import('../lib/dashboard.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -106,4 +106,20 @@ test('옮겨 온 대화: 하던 변경을 빼고 합치면 AI가 바꾼 것으�
   assert.deepEqual([W.changes(r.next), W.commitsOf(r.next), W.keptFiles(r.next)], [[], 0, ['b.txt']]);
   put(wt.path, { 'c.txt': 'c\n' }); assert.deepEqual(files(W.changes(r.next)), ['c.txt']);
   const r2 = W.mergeWorktree(r.next, 'y', W.keptFiles(r.next)); assert.equal(read(src, 'c.txt'), 'c\n'); assert.deepEqual(W.changes(r2.next), []); assert.equal(git(src, 'status', '--porcelain'), 'M b.txt');
+});
+
+test('머지 화면 정보와 파일별 diff: 브랜치·커밋 해시를 주고 pending에 없는 경로는 차단한다', () => {
+  const src = repo(), { dir } = E.openRoom({ key: 'k', cwd: src, seats: [{ cli: 'claude', model: null }], title: 'diff', task: true }), st = R.loadState(dir);
+  put(st.cwd, { 'a.txt': 'a\n수정됨\n' });
+  git(st.cwd, 'add', 'a.txt'); git(st.cwd, 'commit', '-qm', '✨ Feat: a 수정');
+  put(st.cwd, { 'b.txt': 'b\n바뀜\n', 'new.txt': '첫줄\n둘째줄\n' });
+  const view = mergeView(dir, st);
+  assert.equal(view.branch, st.worktree.branch);
+  assert.equal(view.commitItems.length, 1);
+  assert.equal(view.commitItems[0][1], '✨ Feat: a 수정');
+  assert.match(view.commitItems[0][0], /^[0-9a-f]{7,}$/);
+  assert.match(mergeFileDiff(st, 'b.txt'), /\+바뀜/);
+  assert.match(mergeFileDiff(st, 'new.txt'), /\+첫줄\n\+둘째줄/);
+  assert.equal(mergeFileDiff(st, 'a.txt'), ''); // 이미 커밋되어 pending에 없음
+  assert.equal(mergeFileDiff(st, '../etc/passwd'), ''); // 임의 경로 차단
 });

@@ -5,32 +5,79 @@ const mergeAskAt = v => { const h = v.history, wt = v.state.worktree; if (!wt ||
 const mergeAsk = e => `<div class="mask"><div><b>${esc(tr('merge.ask'))}</b><span>${esc(e.merge.title)}</span></div><button type="button" class="btn sm" data-mergeopen>${esc(tr('merge.open'))}</button></div>`;
 const mergeable = r => !!r && !r.copy && r.status !== 'working' && !!(r.files || r.commits);
 
-let MERGE = null; // { id, files, commits, repo, busy }
-const mergeDlg = $('#mergeDlg'), mergeTitle = $('#mergeTitle'), mergeErr = $('#mergeErr');
+let MERGE = null; // { id, files, commits, commitItems, repo, branch, into, picks, diffs, openDiffs, filter, busy }
+const mergeDlg = $('#mergeDlg'), mergeTitle = $('#mergeTitle'), mergeErr = $('#mergeErr'), mergeFilter = $('#mergeFilter');
 const mergeCall = (id, act, json) => api(`/api/rooms/${encodeURIComponent(id)}/${act}`, json ? { json } : undefined).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
-const mergePicks = () => [...$('#mergeFiles').querySelectorAll('input:checked')].map(x => x.value);
 const FMARK = { A: '+', D: '−', R: '→', M: '~' };
+const splitFile = p => { const i = p.lastIndexOf('/'); return i < 0 ? [p, ''] : [p.slice(i + 1), p.slice(0, i)]; };
+const mergeDiffHtml = raw => {
+  if (!raw) return `<div class="m-dnote">${esc(tr('merge.diffEmpty'))}</div>`;
+  const lines = raw.split('\n').map(l => {
+    const cls = l.startsWith('@@') ? 'hunk' : l[0] === '+' && !l.startsWith('+++') ? 'add' : l[0] === '-' && !l.startsWith('---') ? 'del' : '';
+    return `<span${cls ? ` class="${cls}"` : ''}>${esc(l) || ' '}</span>`;
+  }).join('');
+  return `<pre class="m-dpre">${lines}</pre>`;
+};
+function syncTitleCnt() {
+  const n = mergeTitle.value.length, el = $('#mergeTitleCnt');
+  el.textContent = tr(n > 50 ? 'merge.charWarn' : 'merge.charCount', { n });
+  el.classList.toggle('warn', n > 50);
+}
+function undoSpec(m) {
+  const repo = (m.repo || '').split('/').pop();
+  const f = m.files.filter(x => !x.kept).length || m.files.length, c = m.commits.length;
+  if (f && c) return { label: tr('merge.undoBoth'), ask: tr('undo.confirmBoth', { files: f, commits: c, repo }) };
+  if (!f && c) return { label: tr('merge.undoCommits', { n: c }), ask: tr('undo.confirmCommits', { n: c, repo }) };
+  return { label: tr('merge.undoFiles'), ask: tr('undo.confirm', { n: f, repo }) };
+}
+function renderMergeFiles() {
+  const m = MERGE; if (!m) return;
+  const q = m.filter.trim().toLowerCase(), list = q ? m.files.filter(f => f.file.toLowerCase().includes(q)) : m.files;
+  $('#mergeFiles').innerHTML = list.map(f => {
+    const [name, dir] = splitFile(f.file), open = m.openDiffs.has(f.file);
+    const diffBody = !open ? '' : `<div class="m-diffbox">${m.diffs.has(f.file) ? mergeDiffHtml(m.diffs.get(f.file)) : `<div class="m-dnote">${esc(tr('merge.diffLoading'))}</div>`}</div>`;
+    return `<div class="mf-wrap"><div class="mf-row"><label class="mf"><input type="checkbox" value="${esc(f.file)}"${m.picks.has(f.file) ? ' checked' : ''}><span class="k ${f.status}" aria-hidden="true">${FMARK[f.status] ?? '~'}</span><span class="n" title="${esc(f.file)}"><span class="m-fn">${esc(name)}</span>${dir ? `<span class="m-fd">${esc(dir)}</span>` : ''}</span>${f.kept ? `<small>${esc(tr('merge.kept'))}</small>` : ''}</label><button type="button" class="m-diff" data-mdiff="${esc(f.file)}" aria-expanded="${open}">${esc(tr(open ? 'merge.diffHide' : 'merge.diff'))}</button></div>${diffBody}</div>`;
+  }).join('');
+}
 function syncMerge() {
-  const n = mergePicks().length, m = MERGE; if (!m) return;
-  $('#mergeTitleBox').hidden = !n; $('#mergeCount').textContent = m.files.length ? `${n}/${m.files.length}` : '';
-  $('#mergeLeft').hidden = n === m.files.length;
-  $('#mergeGo').disabled = !!m.busy || !n && !m.commits.length; $('#mergeUndo').disabled = !!m.busy;
+  const m = MERGE; if (!m) return;
+  const n = m.picks.size, total = m.files.length;
+  $('#mergeTitleBox').hidden = !n;
+  $('#mergeCount').textContent = total ? `${n}/${total}` : '';
+  const allBtn = $('#mergeAll'); allBtn.hidden = !total;
+  allBtn.textContent = tr(total && n === total ? 'merge.unselectAll' : 'merge.selectAll');
+  $('#mergeLeft').hidden = !total || n === total;
+  $('#mergeGo').disabled = !!m.busy || !n && !m.commits.length;
+  $('#mergeUndo').disabled = !!m.busy;
+  syncTitleCnt();
 }
 async function openMerge(id) {
-  const m = MERGE = { id, files: [], commits: [] }, r = await mergeCall(id, 'merge'); if (MERGE !== m) return;
+  const m = MERGE = { id, files: [], commits: [], commitItems: [], picks: new Set(), diffs: new Map(), openDiffs: new Set(), filter: '', busy: false };
+  const r = await mergeCall(id, 'merge'); if (MERGE !== m) return;
   if (r.error) { MERGE = null; return popup(r.error); }
   if (!r.files.length && !r.commits.length) { MERGE = null; return popup(tr('merge.empty')); }
   Object.assign(m, r);
-  $('#mergeH').textContent = tr('merge.head', { into: r.into || tr('merge.noBranch') }); mergeErr.textContent = '';
+  m.picks = new Set(r.files.filter(f => !f.kept).map(f => f.file));
+  const into = r.into || tr('merge.noBranch'), repoName = (r.repo || '').split('/').pop();
+  $('#mergeH').textContent = tr('merge.head', { into }); mergeErr.textContent = '';
+  $('#mergeRoute').innerHTML = [repoName && `<span>${esc(repoName)}</span>`, r.branch && `<span class="br">${esc(r.branch)}</span><span aria-hidden="true">→</span><span class="br">${esc(into)}</span>`].filter(Boolean).join('<span aria-hidden="true">·</span>');
   mergeTitle.value = r.title ?? ''; mergeTitle.placeholder = tr('merge.titleHint');
-  $('#mergeFilesBox').hidden = !r.files.length; $('#mergeCommitsBox').hidden = !r.commits.length;
-  $('#mergeFiles').innerHTML = r.files.map(f => `<label class="mf"><input type="checkbox" value="${esc(f.file)}"${f.kept ? '' : ' checked'}><span class="k ${f.status}" aria-hidden="true">${FMARK[f.status] ?? '~'}</span><span class="n" title="${esc(f.file)}"><bdi>${esc(f.file)}</bdi></span>${f.kept ? `<small>${esc(tr('merge.kept'))}</small>` : ''}</label>`).join('');
-  $('#mergeCommits').innerHTML = r.commits.map(c => `<li>${esc(c)}</li>`).join('');
-  $('#mergeGo').textContent = tr('merge.go'); $('#mergeUndo').textContent = tr('act.undoFiles'); syncMerge(); mergeDlg.showModal();
-  if (r.title || !mergePicks().length) return;
+  mergeFilter.value = ''; mergeFilter.placeholder = tr('merge.filter'); mergeFilter.hidden = r.files.length <= 8;
+  $('#mergeFilesBox').hidden = !r.files.length;
+  const cBox = $('#mergeCommitsBox'), items = r.commitItems?.length ? r.commitItems : r.commits.map(t => ['', t]);
+  cBox.hidden = !items.length; cBox.open = !r.files.length || items.length <= 3;
+  $('#mergeCommitCount').textContent = tr('merge.commitCount', { n: items.length });
+  $('#mergeCommits').innerHTML = items.map(([h, t]) => `<li title="${esc(t)}"><span>${esc(t)}</span>${h ? `<code>${esc(h)}</code>` : ''}</li>`).join('');
+  $('#mergeGo').textContent = tr('merge.go');
+  $('#mergeUndo').textContent = undoSpec(m).label;
+  renderMergeFiles(); syncMerge();
+  if (!mergeDlg.open) mergeDlg.show();
+  (m.picks.size ? mergeTitle : $('#mergeClose')).focus();
+  if (r.title || !m.picks.size) return;
   mergeTitle.placeholder = tr('merge.titleWait'); // 적어 둔 제목이 없으면 그 대화의 AI가 짓는다. 그사이 직접 쓰면 그대로 둔다
   const t = await mergeCall(id, 'merge?title'); if (MERGE !== m) return;
-  if (!mergeTitle.value && t.title) mergeTitle.value = t.title; mergeTitle.placeholder = tr('merge.titleHint');
+  if (!mergeTitle.value && t.title) { mergeTitle.value = t.title; syncTitleCnt(); }
+  mergeTitle.placeholder = tr('merge.titleHint');
 }
 async function mergeRun(act, btn, word, body) {
   const m = MERGE, was = btn.textContent; m.busy = true; btn.textContent = word; mergeErr.textContent = ''; syncMerge();
@@ -41,17 +88,48 @@ async function mergeRun(act, btn, word, body) {
 }
 $('#mergeForm').onsubmit = e => {
   e.preventDefault(); if (!MERGE || MERGE.busy) return;
-  const picks = mergePicks(), title = mergeTitle.value.trim();
+  const picks = [...MERGE.picks], title = mergeTitle.value.trim();
   if (picks.length && !title) { mergeErr.textContent = tr('merge.needTitle'); return mergeTitle.focus(); }
-  mergeRun('merge', $('#mergeGo'), tr('act.merging'), { title, skip: MERGE.files.map(f => f.file).filter(f => !picks.includes(f)) });
+  mergeRun('merge', $('#mergeGo'), tr('act.merging'), { title, skip: MERGE.files.map(f => f.file).filter(f => !MERGE.picks.has(f)) });
 };
 $('#mergeUndo').onclick = async () => {
   const m = MERGE; if (!m || m.busy) return;
-  const n = itemOf(m.id)?.files || m.files.length;
-  if (await popup(tr('undo.confirm', { n, repo: m.repo.split('/').pop() }), { ok: tr('act.undoFiles'), danger: true }) && MERGE === m) mergeRun('discard', $('#mergeUndo'), tr('act.undoing'), {});
+  const u = undoSpec(m);
+  if (await popup(u.ask, { ok: u.label, danger: true }) && MERGE === m) mergeRun('discard', $('#mergeUndo'), tr('act.undoing'), {});
 };
-$('#mergeFiles').onchange = syncMerge;
+$('#mergeFiles').onchange = e => {
+  const m = MERGE, inp = e.target; if (!m || inp.type !== 'checkbox') return;
+  inp.checked ? m.picks.add(inp.value) : m.picks.delete(inp.value);
+  syncMerge();
+};
+$('#mergeFiles').onclick = async e => {
+  const b = e.target.closest('[data-mdiff]'), m = MERGE; if (!b || !m) return;
+  const f = b.dataset.mdiff;
+  if (m.openDiffs.has(f)) { m.openDiffs.delete(f); return renderMergeFiles(); }
+  m.openDiffs.add(f); renderMergeFiles();
+  if (m.diffs.has(f)) return;
+  const r = await mergeCall(m.id, `merge?file=${encodeURIComponent(f)}`);
+  if (MERGE !== m) return;
+  m.diffs.set(f, r.error ? '' : (r.diff ?? ''));
+  if (m.openDiffs.has(f)) renderMergeFiles();
+};
+$('#mergeAll').onclick = () => {
+  const m = MERGE; if (!m || m.busy) return;
+  if (m.picks.size === m.files.length) m.picks.clear();
+  else m.files.forEach(f => m.picks.add(f.file));
+  renderMergeFiles(); syncMerge();
+};
+mergeFilter.oninput = () => { if (!MERGE) return; MERGE.filter = mergeFilter.value; renderMergeFiles(); };
+mergeTitle.oninput = syncTitleCnt;
 $('#mergeClose').onclick = () => mergeDlg.close();
+$('#mergeScrim').addEventListener('mousedown', e => { e.preventDefault(); if (mergeDlg.open) mergeDlg.close(); });
 mergeDlg.addEventListener('close', () => { MERGE = null; });
-mergeDlg.addEventListener('mousedown', e => { if (e.target === mergeDlg) mergeDlg.close(); });
+// showModal은 긴 대화에서 레이아웃을 통째로 다시 계산해 느리다 → settings.js와 같이 show() + Esc/Tab으로 다룬다
+document.addEventListener('keydown', e => {
+  if (!mergeDlg.open || e.defaultPrevented || e.isComposing || document.querySelector('dialog:modal')) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return mergeDlg.close(); }
+  if (e.key !== 'Tab') return;
+  const l = [...mergeDlg.querySelectorAll('button, input, summary, [tabindex="0"]')].filter(x => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length), on = document.activeElement, first = l[0], last = l.at(-1);
+  if (!mergeDlg.contains(on) || on === (e.shiftKey ? first : last)) { e.preventDefault(); (e.shiftKey ? last : first)?.focus(); }
+});
 $('#log').addEventListener('click', e => { if (e.target.closest('[data-mergeopen]')) openMerge(current); });
