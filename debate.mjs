@@ -49,7 +49,7 @@ import { loadTitles, setTitle } from './lib/titles.mjs';
 import { keepPast } from './lib/past.mjs';
 import { postRelay, tooMany } from './lib/relay.mjs';
 import { coachLook, coachNow } from './lib/coach.mjs';
-import { keepVisuals, readyVisuals } from './lib/visuals.mjs';
+import { keepVisuals, moreVisuals, readyVisuals } from './lib/visuals.mjs';
 import { withEffort } from './lib/effort.mjs';
 import { ensureRunner } from './lib/runner.mjs';
 import { stepLog } from './lib/steps.mjs';
@@ -213,8 +213,9 @@ const putAway = () => { try { history.splice(0, Infinity, ...keepPast(dir)); } c
 if (solo && history.some((e, i) => i && e.event === 'cleared')) putAway();
 const echo = true;
 // 답에 적힌 그림·HTML은 그때의 것을 복사해 둔다. 격리한 참가자는 자기가 볼 수 있는 폴더의 것만
+const visFrom = m => ({ cwd: state.cwd, only: m.isolated ? (solo ? [state.cwd] : []) : null });
 const add = entry => {
-  const m = entry.kind === 'ai' && members.find(x => x.id === entry.id), vis = m && keepVisuals(dir, entry.text, { cwd: state.cwd, only: m.isolated ? (solo ? [state.cwd] : []) : null });
+  const m = entry.kind === 'ai' && members.find(x => x.id === entry.id), vis = m && keepVisuals(dir, entry.text, visFrom(m));
   return appendHistory(dir, history, vis ? { ...entry, vis } : entry, { echo });
 };
 const save = () => { if (solo) for (const m of members) if (m.sessionId && !m.fork) markOwn(m.sessionId); saveState(dir, state); };
@@ -426,7 +427,7 @@ async function syncLive() {
 }
 // 진행 상황 (lib/steps.mjs): 답하는 동안 progress.json에 적고, 끝나면(실패·중단도) 비우며 기록에 넣을 것을 꺼낸다
 const PROGRESS = join(dir, 'progress.json');
-const doing = stepLog(t => short(t));
+const doing = stepLog(t => short(t), (text, had) => moreVisuals(dir, text, had, visFrom(members[0]))); // 1:1 작업에서만 쓴다
 let progress = null, progressTimer = null; // progress = { turn, who, at } 지금 답하는 차례
 const saveProgress = () => {
   progressTimer = null; if (!progress) return;

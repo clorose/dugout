@@ -45,3 +45,20 @@ document.getElementById('r').textContent='뚫린 것: '+l.join(',');setTimeout((
     const url = await page.locator('#log .vis iframe').getAttribute('src'), direct = await page.context().newPage(), r = await direct.goto(new URL(url, home).href); expect(r.status()).toBe(404); // 틀 밖에서는 열리지 않는다
   } finally { await app.stop(); out.close(); }
 });
+for (const width of [1440, 390]) test(`${width}px: 답하는 도중에 띄운 그림도 보인다. 복사해 두지 않은 예전 답은 폴더에 남은 파일을 띄우고, 없으면 까닭을 알린다`, async ({ page }) => {
+  const app = await launch({ projects: ['alpha-web'], seed: a => {
+    const cwd = a.proj('alpha-web'), room = join(a.root, 'room-mid'); mkdirSync(room, { recursive: true }); const d = readyVisuals(room), ts = Date.now() - 6e4, said = '네 장입니다.\n\n![민트 (라임)](mint.png)\n\n![표](t & 1.html)\n\n![없는 것](none.png)';
+    writeFileSync(join(d, 'mint.png'), PNG); writeFileSync(join(d, 't & 1.html'), '<div id="box" style="height:180px">표</div>'); const vis = keepVisuals(room, '![새](mint.png)', { cwd });
+    a.seedRoom('room-mid', { title: '도중 그림', cwd, seen: Date.now(), history: [{ kind: 'user', ts, text: '그려줘' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ts + 1000, text: '예전 답 끝', steps: [{ text: said }, { tool: 'run', what: 'ls' }] }, { kind: 'user', ts: ts + 2000, text: '또' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 2, ts: ts + 3000, text: '새 답 끝', steps: [{ text: '![새](mint.png)', vis }] }] });
+  } });
+  try {
+    await page.setViewportSize({ width, height: 900 }); await gotoApp(page, app); await page.evaluate(() => open('room-mid')); await expect(page.locator('#log')).toContainText('새 답 끝');
+    if (width < 721) { const l = page.locator('#log .later'); await expect(l).toHaveCount(4); for (let n = 4; n; n--) { await l.first().click(); await expect(l).toHaveCount(n - 1); } }
+    const pics = page.locator('#log .upimg.made img'); await expect(pics).toHaveCount(2); for (const i of [0, 1]) await expect.poll(() => pics.nth(i).evaluate(x => x.naturalWidth)).toBe(1);
+    await expect(pics.nth(0)).toHaveAttribute('alt', '민트 (라임)'); await expect(pics.nth(1)).toHaveAttribute('src', /\/shown\//); await expect(page.locator('#log .visno')).toHaveText('없는 것 · 파일을 찾을 수 없습니다');
+    const f = page.locator('#log .vis iframe'); await expect(page.frameLocator('#log .vis iframe').locator('#box')).toHaveText('표'); await expect.poll(() => f.evaluate(x => x.offsetHeight)).toBe(180);
+    await page.locator('[data-visbig]').click(); await expect(page.frameLocator('#visDlg iframe').locator('#box')).toHaveText('표'); await page.keyboard.press('Escape'); await expect(page.locator('#log')).not.toContainText('![');
+    // 일하는 중에도 바로 뜬다
+    await page.evaluate(v => { lastView = { ...lastView, running: true }; onProgress({ who: 'claude', turn: 9, at: 1, steps: [{ text: '그리는 중\n\n![새](mint.png)', vis: v }] }); }, await page.evaluate(() => lastView.history.at(-1).steps[0].vis)); await expect(page.locator('#log .m.live .upimg img, #log .m.live .later')).toHaveCount(1);
+  } finally { await app.stop(); }
+});

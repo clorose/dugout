@@ -573,6 +573,7 @@ function sendFile(req, res, url, where) {
   const f = openedFile(q.get('path'), { ...where, from: base && !base.no ? base.full : null });
   if (q.get('raw') !== '1') { const { buf, ...o } = f; return json(res, 200, f.kind === 'html' ? { ...o, text: undefined } : o); }
   if (f.kind === 'image') { res.writeHead(200, { ...shownHeaders(`x.${f.ext}`), 'cache-control': 'no-cache' }); return res.end(f.buf); }
+  if (dest === 'iframe' && f.kind !== 'html') { res.writeHead(404, shownHeaders('x.html')); return res.end(framed(`<p>${tt('err.noImage')}</p>`, readFileSync(join(here, 'app.css'), 'utf8'))); }
   if (f.kind !== 'html' || (dest && dest !== 'iframe')) return json(res, 404, { error: tt('err.noImage') });
   res.writeHead(200, shownHeaders('x.html')); return res.end(framed(withLocalImages(f.text, dirname(f.full)), readFileSync(join(here, 'app.css'), 'utf8')));
 }

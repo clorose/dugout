@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync, statSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
-import { visualLines, keepVisuals, plainVisuals, readyVisuals, shownPath, shownHeaders, framed, ownVisuals } from '../lib/visuals.mjs';
+import { visualLines, keepVisuals, plainVisuals, readyVisuals, shownPath, shownHeaders, framed, ownVisuals, moreVisuals } from '../lib/visuals.mjs';
+import { stepLog } from '../lib/steps.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-vis-'))), room = join(base, 'room'), cwd = join(base, 'proj'); mkdirSync(room); mkdirSync(cwd);
 after(() => rmSync(base, { recursive: true, force: true }));
@@ -51,4 +52,14 @@ test('내보내는 이름과 머리글: shown 밖은 못 읽고, HTML과 SVG는 
 });
 test('Discord와 목록에는 경로 없이 제목만 나간다', () => {
   assert.equal(plainVisuals('앞\n![표](/Users/me/a.html)\n![](/tmp/b.png)\n```\n![c](d.png)\n```', t => `[${t}]`), '앞\n[표]\n[b.png]\n```\n![c](d.png)\n```'); assert.equal(plainVisuals('그대로'), '그대로');
+});
+
+test('답하는 도중에 띄운 그림은 그 말을 할 때의 것을 남긴다. 말이 자라면 새로 적힌 것만 더하고, 없던 파일은 다시 찾는다', () => {
+  const l = stepLog(t => t, (t, had) => moreVisuals(room, t, had, { cwd })), put = (id, text) => { l.put({ id, text }); return l.list().find(s => s.text === text).vis; };
+  writeFileSync(join(vis, 'm1.png'), PNG); const a = put('a', '첫 장\n![가](m1.png)\n![나](m2.png)'); assert.match(a['m1.png'], /\.png$/); assert.deepEqual(a['m2.png'], { no: 'gone' });
+  const two = Buffer.concat([PNG, Buffer.from('2')]); writeFileSync(join(vis, 'm1.png'), two); writeFileSync(join(vis, 'm2.png'), PNG); // 같은 이름으로 다시 그렸다
+  const b = put('a', '첫 장\n![가](m1.png)\n![나](m2.png)\n끝'); assert.equal(b['m1.png'], a['m1.png']); assert.equal(b['m2.png'], a['m1.png']);
+  l.put({ id: 't', tool: 'Read', input: { file_path: 'x' }, done: true }); const c = put('c', '![다시](m1.png)'); assert.notEqual(c['m1.png'], a['m1.png']);
+  const { steps } = l.take('답'); assert.deepEqual(steps.map(s => s.vis), [b, undefined, c]); assert.ok(!('vis' in steps[1])); assert.ok(shownPath(room, c['m1.png']));
+  l.put({ id: 'd', text: '그림 없는 말' }); assert.deepEqual(l.take().steps, [{ text: '그림 없는 말' }]);
 });

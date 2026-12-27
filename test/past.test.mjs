@@ -31,6 +31,11 @@ test('지난 대화 목록: 저장이 꺼져 있어도 나오고, 프로젝트�
   const id = all.sessions[0].id, a = await A.archivedTurns(id), b = await A.archivedTurns(id, a.start), c = await A.archivedTurns(id, b.start);
   assert.deepEqual([a.items.length, b.items.length, c.items.length, c.start], [40, 40, 10, 0]); assert.deepEqual([...c.items, ...b.items, ...a.items].map(x => x.text).slice(0, 3), ['말0', '답0', '말1']);
 });
+test('답하는 도중에 띄운 그림도 함께 옮기고, 대화를 지우면 그 그림도 지운다', async () => {
+  const dir = room('mid', [U(1, '하나'), AI(2, '답', { steps: [{ text: '도중', vis: { 'x.png': IMG(1) } }] }), CL(3), U(4, '둘'), AI(5, '답2', { steps: [{ text: '도중2', vis: { 'y.png': IMG(2) } }] })]); P.keepPast(dir);
+  const x = P.listPast().find(x => x.room === '방 mid'), d = P.pastShown(x.id); assert.deepEqual([existsSync(join(d, 'shown', IMG(1))), existsSync(join(dir, 'shown', IMG(1))), existsSync(join(dir, 'shown', IMG(2)))], [true, false, true]);
+  await A.removeArchived('session', x.id); assert.equal(existsSync(d), false);
+});
 test('지우면 파일에 글자가 남지 않는다: 말 하나, 대화 하나, 프로젝트. 엉뚱한 번호는 거절한다', async () => {
   const dir = room('c', [U(1, '비밀은 파랑'), AI(2, '초록 답', { vis: { 'x.png': IMG(1) } }), U(3, '보라'), AI(4, '남는 답'), CL(5)]); P.keepPast(dir);
   const x = P.listPast().find(x => x.room === '방 c'), d = P.pastShown(x.id), it = P.pastTurns(x.id).items;

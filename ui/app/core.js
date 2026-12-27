@@ -166,13 +166,15 @@ const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/
 //   Orca 채팅은 vis = { orca: 세션 }. 답에 적힌 `::orca-visual{file=… title=…}` 줄을 Orca에서 읽어 와 보인다 (lib/orca-chat.mjs의 chatVisual)
 //   지난 대화는 vis에 url도 넣어 옮겨 둔 그림을 읽는다 (archVisUrl)
 //   vis = { id: 방, map: { 답에 적힌 경로: shown의 이름 | { no: 못 띄우는 까닭 } } }    알려 준 높이는 기억해서 다시 그려도 보던 자리가 밀리지 않게 한다
-const VIS_H = {}, VIS_MAX = 1200, visUrl = (id, n) => apiUrl(`/api/rooms/${encodeURIComponent(id)}/shown/${n}`), orcaVisUrl = (id, n) => apiUrl(`/api/sessions/${encodeURIComponent(id)}/visual/${n}`), archVisUrl = (id, n) => apiUrl(`/api/archive/shown?id=${encodeURIComponent(id)}&name=${n}`);
+const VIS_H = {}, VIS_MAX = 1200, visUrl = (id, n) => apiUrl(`/api/rooms/${encodeURIComponent(id)}/${n.startsWith('file?') ? '' : 'shown/'}${n}`), orcaVisUrl = (id, n) => apiUrl(`/api/sessions/${encodeURIComponent(id)}/visual/${n}`), archVisUrl = (id, n) => apiUrl(`/api/archive/shown?id=${encodeURIComponent(id)}&name=${n}`);
 const visFrame = (id, n, title, url = visUrl) => `<iframe src="${url(id, n)}" title="${title}" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy"${VIS_H[n] ? ` style="height:${VIS_H[n]}px"` : ''}></iframe>`;
 const visFig = (id, n, name, url) => later(n, name, `<figure class="vis"><figcaption><span>${name}</span><button type="button" data-visbig="${n}" aria-label="${esc(tr('common.expand'))}" title="${esc(tr('common.expand'))}">${ICON.grow}</button></figcaption>${visFrame(id, n, name, url)}</figure>`);
+//   loose = map에 없으면 대화의 폴더에 남은 파일을 바로 띄운다 (fileview.js와 같은 길, lib/files.mjs)
+const LOOSE = /^(?!(?:https?|data|blob):).+\.(?:png|jpe?g|gif|webp|svg|html?)$/i;
 function visHtml(vis, title, path) {
-  const v = vis.map[path], name = title || path.split('/').pop(), url = vis.url ?? visUrl;
+  const v = Object.hasOwn(vis.map, path) ? vis.map[path] : `file?raw=1&path=${encodeURIComponent(path.replace(/&(amp|lt|gt|quot|#39);/g, (_, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[k]))}`, name = title || path.split('/').pop(), url = vis.url ?? visUrl;
   if (v?.no) return `<div class="visno">${name} · ${esc(tr(`vis.${v.no}`))}</div>`;
-  return v.endsWith('.html') ? visFig(vis.id, v, name, url)
+  return /\.html?$/i.test(v) ? visFig(vis.id, v, name, url)
     : later(v, name, `<a class="upimg made" href="${url(vis.id, v)}" target="_blank" rel="noopener"><img src="${url(vis.id, v)}" alt="${name}" loading="lazy"${IMG_SIZE[v] ? ` style="${IMG_SIZE[v]}"` : ''} data-up="${v}"></a>`);
 }
 //   파일 링크([이름](경로))는 이름만 보이고, 누르면 그 파일을 연다 (fileview.js). 연 문서를 그릴 때는 vis = { doc: true }: 제목 크기를 나누고 문서 속 그림을 띄운다
@@ -207,7 +209,7 @@ function md(s, vis) {
     const line = lines[n];
     if (/^\u0000\d+\u0000$/.test(line.trim())) { flush(); out.push(line.trim()); }
     else if (!line.trim()) flush();
-    else if (vis && (m = line.match(/^\s*!\[([^\]\n]*)\]\((?:&lt;)?(.+?)(?:&gt;)?\)\s*$/)) && Object.hasOwn(vis.map, m[2])) { flush(); out.push(visHtml(vis, m[1].trim(), m[2])); }
+    else if (vis && (m = line.match(/^\s*!\[([^\]\n]*)\]\((?:&lt;)?(.+?)(?:&gt;)?\)\s*$/)) && (Object.hasOwn(vis.map, m[2]) || (vis.loose && LOOSE.test(m[2])))) { flush(); out.push(visHtml(vis, m[1].trim(), m[2])); }
     else if ((m = line.match(/^\s*::orca-visual\{(.*\bfile=&quot;([\w-][\w.-]*\.html)&quot;.*)\}\s*$/))) { flush(); const name = m[1].match(/title=&quot;(.*?)&quot;/)?.[1] || m[2]; out.push(orca ? visFig(orca, m[2], name, orcaVisUrl) : `<div class="visno">${name} · ${esc(tr('vis.orca'))}</div>`); }
     else if (line.includes('|') && isRule(lines[n + 1]) && cells(line).length === cells(lines[n + 1]).length) {
       flush();
