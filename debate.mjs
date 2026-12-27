@@ -28,7 +28,7 @@ import { homedir } from 'node:os';
 import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
-import { changes, commitsOf, gitDirOf, makeWorktree, reopenWorktree, repoOf, workDir } from './lib/worktree.mjs';
+import { changes, commitsOf, gitDirOf, makeWorktree, pullBase, reopenWorktree, repoOf, workDir } from './lib/worktree.mjs';
 import { topOf } from './lib/branch.mjs';
 import { takeMoved } from './lib/home-folder.mjs';
 import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
@@ -710,6 +710,16 @@ async function ownFolder(slash = false) {
   state.worktree = wt; state.cwd = workDir(wt); const kept = !!me.sessionId && !!me.adapter.canFork; if (kept) me.fork = true; else me.sessionId = null; // 세션은 폴더에 묶여 있어서 새 폴더에서 갈라 이어 간다
   save(); add({ kind: 'system', event: 'adopted', text: [tt(moved ? 'home.moved' : 'adopt.tree', { path: tilde(state.cwd), branch: wt.branch }) + carriedNote(wt), moved && ran ? tt('home.killed') : '', kept ? '' : tt('adopt.read', { name: me.label })].filter(Boolean).join(' ') });
 }
+// 기본 브랜치보다 뒤처졌으면 AI가 일을 시작하기 전에 새 커밋을 받아 온다 (lib/worktree.mjs의 pullBase). 알림은 사용자 말 앞에 남고 AI에게도 함께 간다
+//   겹쳐서 못 받으면 건드리지 않고 AI에게 맡긴다. 같은 커밋으로 두 번 알리지 않는다. 뒤에서 도는 명령이 있으면 쓰는 코드가 도중에 바뀌므로 다음 말에 받는다
+function freshen(slash = false) {
+  const wt = openTree(state); if (!wt || slash || live?.s.tasks?.length) return;
+  let r = null; try { r = pullBase(wt); } catch {} if (!r) return;
+  if (r.next) { state.worktree = r.next; delete state.pullTold; add({ kind: 'system', event: 'pulled', text: tt('pull.done', { into: r.into, n: r.n, from: r.from.slice(0, 7), to: r.to.slice(0, 7) }) }); return save(); }
+  if (state.pullTold === r.tip || ['read', 'plan'].includes(members[0].perm)) return;
+  state.pullTold = r.tip; const more = r.files.length - 5, files = r.files.slice(0, 5).join(', ') + (more > 0 ? ` ${tt('pull.more', { n: more })}` : '');
+  add({ kind: 'system', event: 'pull-stuck', text: files ? tt('pull.overlap', { into: r.into, n: r.n, files }) : tt('pull.failed', { into: r.into, n: r.n, msg: r.why ?? '' }) }); save();
+}
 // /clear: AI가 앞 대화를 잊고 새 대화로 시작한다. 모든 AI가 이 길로 온다. 채팅은 비우고 앞 대화는 따로 새 파일로 남긴다 (lib/past.mjs의 keepPast). 비운 자리의 표시(cleared)만 남는다
 //   켜 둔 AI가 스스로 비울 수 있으면(s.clear) 켜 둔 채 비운다: 뒤에서 도는 명령이 꺼지지 않는다. 아니면 끄고, 다음 말에 새로 켠다
 //   새 대화로 바뀐 것을 확인한 뒤에만 표시를 남긴다. 세션을 이어 가지 않으므로 다음 말에는 작업 규칙부터 다시 알린다
@@ -818,7 +828,7 @@ try {
       break;
     }
     lastActive = Date.now();
-    let lost = null; if (solo) try { await reopenFolder(); if (!isClear(msgs[0])) await ownFolder(msgs[0].startsWith('/')); } catch (e) { lost = e; }
+    let lost = null; if (solo) try { await reopenFolder(); if (!isClear(msgs[0])) { const slash = msgs[0].startsWith('/'); await ownFolder(slash); freshen(slash); } } catch (e) { lost = e; }
     if (solo && isClear(msgs[0])) { await clearTalk(); if (lost) endRound('error', lost.message); continue; } // /명령은 대기열이 하나씩 준다 (nextOut)
     for (const t of msgs) add({ kind: 'user', text: t });
     if (lost) { endRound('error', lost.message); continue; }
