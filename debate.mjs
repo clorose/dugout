@@ -104,7 +104,7 @@ function briefing(me, others, late, lang) {
   return prompt('debate', { name: me.label, others: others.map(o => `"${o.label}"`).join(', '), late, here: !late, full: !compact, isolated: me.isolated, picked, files: picked && ws().files.join(', '), folder: !me.isolated && !picked, noedit: !picked,
     chair, vote: !chair, compact, compactVote: compact && !chair, enChair: en && chair, enVote: en && !chair, follow: !compact && !en }).trimEnd();
 }
-const COACH_RULES = 4; // 코치 지침(locales/prompts/*/coach.md)이 크게 바뀌면 올린다. 그 전에 시작한 코치에게 다음 말에 새 지침을 한 번 알린다
+const COACH_RULES = 5; // 코치 지침(locales/prompts/*/coach.md)이 크게 바뀌면 올린다. 그 전에 시작한 코치에게 다음 말에 새 지침을 한 번 알린다
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
   if (state.coach) { delete me.coachSaw; me.coachRules = COACH_RULES; return prompt('coach', { project: state.coach, cwd: state.cwd }); }
@@ -114,7 +114,7 @@ function soloBriefing(me) {
 // 한 단위의 일이 끝나면 합치자고 묻는 법 (lib/merge.mjs). 새 대화의 규칙에도, 이 기능이 생기기 전에 시작한 대화에도 한 번 알린다
 const tellMerge = me => { if (state.coach || me.mergeTold || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = true; return `\n\n${prompt('merge-ask')}`; };
 // 다른 대화를 기다리거나 일을 넘기는 법과 푸시를 맡기는 법 (lib/relay.mjs). 한 번만 알린다. 안내가 크게 바뀌면 RELAY_RULES를 올려 다시 알린다
-const RELAY_RULES = 3;
+const RELAY_RULES = 4;
 const tellRelay = me => { if (state.coach || me.relayTold === RELAY_RULES) return ''; me.relayTold = RELAY_RULES; return `\n\n${prompt('relay')}`; };
 // 지금 대화 제목. 바꾼 이름은 state.json이 아니라 titles.json에 있다 (lib/titles.mjs)
 const roomId = () => dir.split('/').pop();

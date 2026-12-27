@@ -30,6 +30,16 @@ test('허락은 푸시한 뒤에 사라지고, 다른 대화의 말은 lycao가 
   ]) assert.equal(pushOrdered(h), want, JSON.stringify(h));
 });
 
+test('AI가 옮겨 적은 말: 사용자가 정말 한 말이면 말투를 따지지 않는다. 지어낸 말, lycao가 넣은 말, 그 뒤에 말린 것, 이미 푸시한 것은 아니다', () => {
+  const u = text => ({ kind: 'user', text }), ai = text => ({ kind: 'ai', text }), pushed = { kind: 'system', event: 'pushed', text: '' };
+  for (const t of ['푸시 드가자', '푸시 가자', '푸시', '푸시 박아', '푸시 하셈', '푸시 진행해', 'push 드가자', '이제 세상에 내보내자', '아직 푸시 안 했으면 드가자']) assert.equal(pushOrdered([u(t)], t), true, t);
+  for (const [want, said, ...h] of [
+    [true, '푸시 드가자', u('색 바꾸고 푸시  드가자 그리고 자라')], [true, '"푸시 드가자"', u('푸시 드가자'), ai('네'), u('글자도 키워')], [true, 'ㅇㅇ', ai('올릴까요?'), u('ㅇㅇ')], [true, '푸시 드가자', u('푸시 드가자'), u('아직 푸시 안 했어?')],
+    [false, '푸시 드가자', u('색 바꿔')], [false, '', u('푸시 드가자')], [false, '푸시 드가자', ai('푸시 드가자')], [false, '푸시 드가자', u('[lycao] 푸시 드가자')], [false, '푸시 드가자', u('> 푸시 드가자\n이게 뭔 말이야')], [false, 'ㅇ', u('안녕하세ㅇ')],
+    [false, '푸시 드가자', u('푸시 드가자'), u('아니 푸시하지 마')], [false, '푸시하지 마', u('푸시하지 마')], [false, '푸시 드가자', u('푸시 드가자'), pushed], [false, '푸시 드가자', u('푸시 드가자'), ...Array.from({ length: 8 }, () => u('다른 일'))],
+  ]) assert.equal(pushOrdered(h, said), want, JSON.stringify([said, h]));
+});
+
 test('올리기: 그 브랜치만 올린다. 원격이 앞서 있으면 덮어쓰지 않고, 실패하면 까닭을 적되 주소의 토큰은 가린다', async () => {
   const far = join(tmp, 'far.git'), a = join(tmp, 'a'), b = join(tmp, 'b'), head = r => git(far, 'log', '-1', '--format=%s', r), one = (d, m) => git(d, 'commit', '-q', '--allow-empty', '-m', m);
   git(tmp, 'init', '-q', '--bare', '-b', 'main', far); mkdirSync(a); git(a, 'init', '-q', '-b', 'main'); one(a, '하나'); assert.match((await pushBranch(a, 'main')).error, /연결된 원격 저장소가 없습니다/);

@@ -31,6 +31,7 @@ const put = (t, f = 'm.txt') => writeFileSync(join(t.cwd, f), 'm\n');
 
 test('코치만 쓰는 줄: 다른 채팅이 적으면 떼지 않는다', () => {
   assert.deepEqual(takeMarks('시킵니다.\n[[commit: all | push]]', { coach: true }), { text: '시킵니다.', relays: [{ op: 'commit', to: 'all', text: 'push' }] });
+  assert.deepEqual(takeMarks('시킵니다.\n[[commit: all | push: 푸시 드가자]]', { coach: true }).relays, [{ op: 'commit', to: 'all', text: 'push: 푸시 드가자' }]);
   assert.deepEqual(takeMarks('[[look: replies | a]]\n[[look: left]]', { coach: true }), { text: '', looks: [{ what: 'replies', id: 'a' }, { what: 'left', id: '' }] });
   assert.equal(takeMarks('설명.\n[[commit: all]]').text, '설명.\n[[commit: all]]');
 });
@@ -48,13 +49,14 @@ test('남은 작업이 있는 채팅에만 시키고, 됐는지는 git으로 확
 
 test('푸시: 사용자가 시켰을 때만 한다. 채팅에는 커밋과 머지만 시키고, 모두 합쳐지면 lycao가 직접 올린다', async () => {
   const f = farm(true), a = f.chat('모델'), b = f.chat('소리'), far = () => git(join(tmp, `${basename(f.d)}.git`), 'log', '-1', '--format=%s', 'main'); put(a); put(b, 'b.txt'); f.user('커밋하고 머지해');
-  const no = await f.ask('all', 'push'); assert.deepEqual(no.said, []); assert.match(no.back[0], /푸시를 시키지 않았습니다/); assert.deepEqual(watchesOf(f.id), []);
-  f.user('푸시까지 해'); const { said } = await f.ask('all', 'push'); assert.deepEqual(said.map(x => x[0]).sort(), ['모델', '소리']); for (const x of said) { assert.match(x[1], /커밋하고 main에 합쳐/); assert.doesNotMatch(x[1], /푸시해|푸시까지/); }
+  const no = await f.ask('all', 'push'); assert.deepEqual(no.said, []); assert.match(no.back[0], /푸시를 시킨 말을.*찾지 못했습니다/); assert.deepEqual(watchesOf(f.id), []);
+  f.user('푸시까지 드가자'); assert.match((await f.ask('all', 'push: 배포해')).back[0], /찾지 못했습니다/); const { said } = await f.ask('all', 'push: 푸시까지 드가자'); // 옮겨 적은 말은 다 합친 뒤 올릴 때까지 따라간다
+  assert.deepEqual(said.map(x => x[0]).sort(), ['모델', '소리']); for (const x of said) { assert.match(x[1], /커밋하고 main에 합쳐/); assert.doesNotMatch(x[1], /푸시해|푸시까지/); }
   f.did(a, '합쳐도 됩니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), /푸시는 나머지 채팅까지/); assert.equal(hasRelays(), false); assert.equal(far(), 'x');
   f.did(b, '합쳐도 됩니다', { merge: { title: 'feat: 소리' } }); await f.check(); assert.match(f.notes().at(-1), /소리: main에 머지됐습니다/);
   const p = await f.run(); await pushesDone(); assert.deepEqual([p.said, p.back], [[], []]); assert.equal(git(join(tmp, `${basename(f.d)}.git`), 'rev-parse', 'main'), git(f.d, 'rev-parse', 'main')); assert.equal(hasRelays(), false); assert.match(R.loadHistory(f.dir).at(-1).text, /main 브랜치를 푸시했습니다/);
   // 한 번 시킨 것으로 두 번 올리지 않는다. 다시 시켰는데 올릴 것이 없으면 없다고 적는다
-  assert.match((await f.ask('all', 'push')).back[0], /푸시를 시키지 않았습니다/); f.user('푸시해'); assert.deepEqual((await f.ask('all', 'push')).said, []); assert.match(f.notes().at(-1), /푸시까지 되어 있습니다/);
+  assert.match((await f.ask('all', 'push')).back[0], /푸시를 시킨 말을.*찾지 못했습니다/); f.user('푸시해'); assert.deepEqual((await f.ask('all', 'push')).said, []); assert.match(f.notes().at(-1), /푸시까지 되어 있습니다/);
 });
 
 test('푸시: 채팅이 하나도 없거나 이미 합친 것만 올리라고 해도 코치가 올린다. 못 올리면 까닭을 적는다', async () => {

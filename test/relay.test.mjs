@@ -127,6 +127,7 @@ test('넘기기: 못 고르거나 일을 못 받는 대화, 읽기만 권한, �
   const tell = async (to, text, talks = all) => { postRelay(a.id, { op: 'tell', to, text }); const r = await run(talks); assert.equal(hasRelays(), false); return r; };
   for (const [to, text, why, talks] of [['소리', '해', /하나로 고르지/], ['모델', '해', /하나로 고르지/], ['게임', '해', /맞는 대화가 없습니다/, [talk(a, '모델'), talk(b, '게임', { canTell: false })]], ['게임', '합치고 푸시해', /시키지 않은 일.*푸시/]]) { const r = await tell(to, text, talks); assert.deepEqual(r.said, [], text); assert.match(r.back[0][1], why); }
   assert.equal((await tell('게임', '커밋하고 머지해 줘')).said.length, 1); user(a, '푸시까지 해'); { const r = await tell('게임', '합치고 푸시해'); assert.equal(r.said.length, 1); assert.match(JSON.stringify(r.said[0]), /푸시를 부탁받았으면 사용자가 시킨 것/); } // 허락도 같이 간다
+  { user(a, '저쪽도 푸시 드가자고 해'); const r = await tell('게임', '합치고 푸시해 | push: 저쪽도 푸시 드가자고'); assert.match(r.said[0][1], /푸시를 부탁받았으면 사용자가 시킨 것/); assert.doesNotMatch(r.said[0][1], /드가자고/); } // 옮겨 적은 말은 떼고 보낸다
   assert.match(JSON.stringify((await tell('게임', '커밋하고 머지해 줘')).said[0]), /푸시, 배포, 삭제는 사용자가 이 대화에서 직접/); // 푸시를 맡기지 않는 말에는 허락을 붙이지 않는다
   const st = R.loadState(a.dir); st.members[0].perm = 'read'; R.saveState(a.dir, st); assert.match((await tell('게임', '해')).back[0][1], /읽기만/);
 });
@@ -145,13 +146,13 @@ test('다른 앱의 폴더도 기본 브랜치에 들어갔는지 본다', () =>
 });
 
 test('채팅의 [[push]]: 사용자가 시켰을 때만, 먼저 합치고 lycao가 올린다. 안 합친 것이 남으면 한 번 돌려보낸다', async () => {
-  assert.deepEqual(takeMarks('올리겠습니다.\n[[merge: feat: m]]\n[[push]]'), { text: '올리겠습니다.', merge: 'feat: m', relays: [{ op: 'push', to: '', text: '' }] }); assert.equal(takeMarks('끝에 [[push]]를 씁니다').relays, undefined);
+  assert.deepEqual(takeMarks('올리겠습니다.\n[[merge: feat: m]]\n[[push]]'), { text: '올리겠습니다.', merge: 'feat: m', relays: [{ op: 'push', to: '', text: '' }] }); assert.deepEqual(takeMarks('네.\n[[push: 푸시 드가자]]'), { text: '네.', relays: [{ op: 'push', to: '', text: '푸시 드가자' }] }); assert.equal(takeMarks('끝에 [[push]]를 씁니다').relays, undefined);
   const src = repo(), far = join(tmp, 'far.git'); git(tmp, 'init', '-q', '--bare', far); git(src, 'remote', 'add', 'origin', far); git(src, 'push', '-q', '-u', 'origin', 'main'); const top = () => git(far, 'log', '-1', '--format=%s', 'main');
-  const a = chan(src, '모델'), all = [talk(a, '모델')], push = async () => { postRelay(a.id, { op: 'push', to: '', text: '' }); const r = await run(all); await pushesDone(); assert.equal(hasRelays(), false); assert.deepEqual(r.said, []); return r.back[0]?.[1]; };
-  user(a, '푸시 버튼 만들어'); writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '끝', { merge: { title: 'feat: m' } }); assert.match(await push(), /푸시를 시키지 않았습니다/); assert.equal(existsSync(join(src, 'm.txt')), false); // 시키지 않았으면 합치지도 않는다
-  user(a, '푸시해'); ai(a, '올리겠습니다'); const first = await push(); assert.match(first, /합치지 않은 것이 있습니다/); assert.match(first, /\[\[push\]\]/); assert.equal(top(), '처음');
-  user(a, first); ai(a, '합치고 올리겠습니다', { merge: { title: 'feat: m' } }); assert.equal(await push(), undefined); assert.equal(top(), 'feat: m'); assert.equal(R.loadHistory(a.dir).at(-1).event, 'pushed');
-  ai(a, '또'); assert.match(await push(), /푸시를 시키지 않았습니다/); // 한 번 시킨 것은 한 번만
+  const a = chan(src, '모델'), all = [talk(a, '모델')], push = async (text = '') => { postRelay(a.id, { op: 'push', to: '', text }); const r = await run(all); await pushesDone(); assert.equal(hasRelays(), false); assert.deepEqual(r.said, []); return r.back[0]?.[1]; };
+  user(a, '푸시 버튼 만들어'); writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '끝', { merge: { title: 'feat: m' } }); assert.match(await push(), /푸시를 시킨 말을.*찾지 못했습니다/); assert.equal(existsSync(join(src, 'm.txt')), false); // 시키지 않았으면 합치지도 않는다
+  user(a, '푸시 드가자'); ai(a, '올리겠습니다'); assert.match(await push(), /찾지 못했습니다/); assert.match(await push('배포 드가자'), /찾지 못했습니다/); const first = await push('푸시 드가자'); assert.match(first, /합치지 않은 것이 있습니다/); assert.match(first, /\[\[push: 사용자가 한 말\]\]/); assert.equal(top(), '처음');
+  user(a, first); ai(a, '합치고 올리겠습니다', { merge: { title: 'feat: m' } }); assert.equal(await push('푸시 드가자'), undefined); assert.equal(top(), 'feat: m'); assert.equal(R.loadHistory(a.dir).at(-1).event, 'pushed');
+  ai(a, '또'); assert.match(await push('푸시 드가자'), /푸시를 시킨 말을.*찾지 못했습니다/); // 한 번 시킨 것은 한 번만
 });
 
 test('넘기기: 먼저 합쳐 둔 것도, 받는 폴더가 옛것이면 받아 오라고 적는다. 이미 최신이거나 다른 저장소면 적지 않는다', async () => {
