@@ -1781,7 +1781,7 @@
   "tidy.toCoach": "Ask the coach",
   "tidy.commit": "Commit {n}",
   "tidy.drop": "Throw out {n}",
-  "tidy.move": "Move to a new folder",
+  "tidy.move": "Move to new worktree",
   "tidy.dropAsk": "Throws out {n} files. New files leave the folder and changed files return to the last commit.\nThey stay in the trash for 30 days and can be restored.",
   "tidy.ask": "Check the uncommitted files in the original folder. Commit what we need and throw out the rest. Leave anything unclear and ask me.",
   "tidy.askSome": "Only look at these files:",
