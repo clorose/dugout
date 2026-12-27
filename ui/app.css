@@ -1020,6 +1020,11 @@
   .fvbody iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
   .fvcode { position:relative; display:flex; width:max-content; min-width:100%; margin:10px 0 24px; } .fvcode pre { margin:0; font:12.5px/20px var(--mono); white-space:pre; tab-size:4; } .fvcode i { position:absolute; left:0; right:0; background:var(--amber-bg); box-shadow:inset 3px 0 0 var(--amber); }
   .fvn { position:sticky; left:0; flex:none; min-width:52px; padding:0 12px 0 10px; text-align:right; color:var(--muted); background:var(--bg); user-select:none; } .fvs { position:relative; padding:0 24px 0 4px; }
+  /* 코드 색 (highlight.js가 붙인 이름표) */
+  .fvs { --c-key:#0b5cc4; --c-str:#a8321f; --c-num:#08704a; --c-com:#4c744c; --c-fn:#75560f; --c-type:#1c6b82; --c-attr:#0a3f8f; } [data-theme="dark"] .fvs { --c-key:#6cb0ee; --c-str:#dd9a7c; --c-num:#b5cea8; --c-com:#7da06f; --c-fn:#dcdcaa; --c-type:#4ec9b0; --c-attr:#9cdcfe; }
+  .fvs :is(.hljs-keyword, .hljs-literal, .hljs-name, .hljs-selector-tag, .hljs-section, .hljs-operator) { color:var(--c-key); } .fvs :is(.hljs-string, .hljs-regexp, .hljs-link) { color:var(--c-str); } .fvs :is(.hljs-number, .hljs-symbol, .hljs-bullet) { color:var(--c-num); } .fvs :is(.hljs-comment, .hljs-quote) { color:var(--c-com); }
+  .fvs :is(.hljs-title, .hljs-selector-class, .hljs-selector-id, .hljs-meta) { color:var(--c-fn); } .fvs :is(.hljs-type, .hljs-built_in, .hljs-title.class_, .hljs-selector-pseudo, .hljs-selector-attr) { color:var(--c-type); } .fvs :is(.hljs-attr, .hljs-attribute, .hljs-property, .hljs-variable, .hljs-template-variable) { color:var(--c-attr); }
+  .fvs :is(.hljs-subst, .hljs-params) { color:var(--text); } .fvs .hljs-addition { color:var(--green); } .fvs .hljs-deletion { color:var(--red); } .fvs .hljs-emphasis { font-style:italic; } .fvs .hljs-strong { font-weight:700; }
   .endbar { position:relative; height:0; z-index:4; }
   .to-end { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:var(--raise); color:var(--tx-2); border:1px solid var(--line-2); box-shadow:0 4px 14px var(--shadow); cursor:pointer; }
   .to-end:hover { color:var(--text); background:var(--soft); }

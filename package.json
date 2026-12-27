@@ -238,6 +238,8 @@
     "ui/logo.svg",
     "ui/mark.svg",
     "ui/server.mjs",
+    "ui/vendor/highlight.LICENSE",
+    "ui/vendor/highlight.min.js",
     "ui/vendor/sortable.LICENSE",
     "ui/vendor/sortable.min.js"
   ],

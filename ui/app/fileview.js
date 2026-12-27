@@ -7,6 +7,20 @@ const fileLines = p => { const m = p.match(/#L(\d+)(?:C\d+)?(?:-L?(\d+)(?:C\d+)?
 const fileAt = () => (current ? lastView?.history?.findLast(e => e.kind === 'ai')?.ts : HIST?.items?.findLast(x => x.role === 'ai')?.at) ?? 0;
 const fileUrl = (path, from, raw) => `${FV.base}?path=${encodeURIComponent(path)}${from ? `&from=${encodeURIComponent(from)}` : ''}${raw ? '&raw=1' : ''}`;
 
+// 코드 색: highlight.js(ui/vendor)를 처음 코드를 열 때 한 번만 불러온다. 모르는 종류이거나 너무 길거나 못 불러오면 색 없이 보인다. 색은 app.css의 .fvs
+const HL_MAX = 400_000, HL_AS = { vue: 'xml', svelte: 'xml', astro: 'xml', jsonl: 'json', json5: 'json', webmanifest: 'json', conf: 'ini', cfg: 'ini', env: 'ini', editorconfig: 'ini', npmrc: 'ini', gitconfig: 'ini', fish: 'bash', command: 'bash', dockerfile: 'bash', containerfile: 'bash', brewfile: 'ruby', gemfile: 'ruby', rakefile: 'ruby', podfile: 'ruby', makefile: 'makefile', zshrc: 'bash', zprofile: 'bash', zshenv: 'bash', bashrc: 'bash', bash_profile: 'bash', profile: 'bash' };
+let hlReady = null;
+const loadHl = () => hlReady ??= new Promise(ok => { const s = document.createElement('script'); s.src = apiUrl('/vendor/highlight.min.js'); s.onload = () => ok(true); s.onerror = () => { hlReady = null; s.remove(); ok(false); }; document.head.append(s); });
+function langOf(name, text) {
+  const n = name.toLowerCase().replace(/\.(?:example|sample|template)$/, ''), base = n.replace(/^\./, ''), ext = n.split('.').pop();
+  const run = text.match(/^#!.*?\b(node|bash|zsh|sh|python|ruby|perl|php|deno|bun)/)?.[1];
+  return [HL_AS[base], HL_AS[ext], n.includes('.') && ext, { node: 'javascript', deno: 'typescript', bun: 'typescript' }[run] ?? run].find(l => l && hljs.getLanguage(l));
+}
+async function codeHtml(name, text) {
+  if (text.length > HL_MAX || !await loadHl()) return esc(text);
+  try { const language = langOf(name, text); return language ? hljs.highlight(text, { language, ignoreIllegals: true }).value : esc(text); } catch { return esc(text); }
+}
+
 async function openFile(target, from = '') {
   const id = current ?? currentAgent; if (!id) return;
   const { path, a, b } = fileLines(target), log = current ? $('#log') : $('#agentBody'), old = FV;
@@ -29,8 +43,9 @@ async function openFile(target, from = '') {
     for (const i of body().querySelectorAll('img[data-fimg]')) { i.onerror = () => i.replaceWith(i.alt); i.src = apiUrl(fileUrl(i.dataset.fimg, r.full, true)); }
     return;
   }
-  const lines = r.text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n'), n = lines.length, on = a && a <= n, z = Math.min(b, n);
-  draw(on ? `${r.path}:${a}${z > a ? `-${z}` : ''}` : r.path, r.full, `<div class="fvcode">${on ? `<i style="top:${(a - 1) * FLINE}px;height:${(z - a + 1) * FLINE}px"></i>` : ''}<pre class="fvn" aria-hidden="true">${lines.map((_, i) => i + 1).join('\n')}</pre><pre class="fvs">${esc(lines.join('\n'))}\n</pre></div>`);
+  const lines = r.text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n'), n = lines.length, on = a && a <= n, z = Math.min(b, n), code = await codeHtml(r.name, lines.join('\n'));
+  if (FV !== me) return;
+  draw(on ? `${r.path}:${a}${z > a ? `-${z}` : ''}` : r.path, r.full, `<div class="fvcode">${on ? `<i style="top:${(a - 1) * FLINE}px;height:${(z - a + 1) * FLINE}px"></i>` : ''}<pre class="fvn" aria-hidden="true">${lines.map((_, i) => i + 1).join('\n')}</pre><pre class="fvs">${code}\n</pre></div>`);
   if (on) body().scrollTop = Math.max(0, (a - 1) * FLINE - body().clientHeight / 4);
 }
 // 닫았으면 true. look = 대화가 다시 보이니 새 답을 읽은 것으로 적는다 (다른 화면으로 옮기는 중이면 false)

@@ -21,7 +21,7 @@ for (const width of [1440, 390]) test(`${width}px: 누르면 그 줄이 열리�
     await link.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); const top = await page.locator('#log').evaluate(x => x.scrollTop);
     await link.click(); await expect(path).toHaveText('ui/app.css:104-116');
     const seen = await page.locator('.fvbody').evaluate(b => { const m = b.querySelector('.fvcode i').getBoundingClientRect(), r = b.getBoundingClientRect(); return [m.top >= r.top && m.bottom <= r.bottom, m.height]; }); expect(seen).toEqual([true, 260]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: `/tmp/tokshot/fv-code-${width}.png` });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/fv-code-${width}.png` });
     // 보는 동안 다시 그려도 그대로고, 입력칸에 쓸 수 있고, 새 답이 오면 알린다
     const y = await page.locator('.fvbody').evaluate(b => b.scrollTop); await page.locator('#input').fill('이어서 해 줘'); await expect(page.locator('.fvback em')).toBeHidden();
     app.appendHistory('room-f', { kind: 'ai', id: 'claude', label: 'Claude', turn: 99, ts: Date.now(), text: '새로 온 답' }); await expect(page.locator('.fvback em')).toHaveText('새 답'); await page.evaluate(() => refresh());
@@ -29,7 +29,7 @@ for (const width of [1440, 390]) test(`${width}px: 누르면 그 줄이 열리�
     await page.locator('.fvback').click(); await expect(view).toHaveCount(0); expect(Math.abs(await page.locator('#log').evaluate(x => x.scrollTop) - top)).toBeLessThan(2); await page.locator('#input').fill('');
     // 문서: 글로 그리고, 안에 든 링크와 그림은 그 문서의 폴더에서 찾는다. 스크립트는 돌지 않는다
     await page.locator('#log .flk', { hasText: '규칙' }).click(); await expect(view.locator('h1')).toHaveText('게임 규칙'); await expect(view.locator('td').first()).toHaveText('뽑기'); await expect.poll(() => view.locator('img').evaluate(i => i.naturalWidth)).toBe(1); expect(await page.evaluate(() => window.bad)).toBeUndefined();
-    await page.screenshot({ path: `/tmp/tokshot/fv-doc-${width}.png` });
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/fv-doc-${width}.png` });
     await view.locator('.flk').click(); await expect(view.locator('h1')).toHaveText('다음'); await view.locator('.flk').click(); await expect(view.locator('.fvno')).toContainText('폴더 밖'); await page.keyboard.press('Escape'); await expect(view).toHaveCount(0); await expect(page.locator('#chat')).toBeVisible();
     // HTML은 가둬서 띄우고, 비밀값 파일과 폴더 밖은 열지 않는다
     await page.locator('#log .flk', { hasText: '시안' }).click(); await expect(page.frameLocator('.fview iframe').locator('#p')).toHaveText('막힘'); await page.keyboard.press('Escape');
@@ -50,5 +50,21 @@ test('터미널에서 켠 세션의 답에서도 그 세션의 폴더 안 파일
     await gotoApp(page, app); await page.evaluate(() => openAgent('cc:11111111-2222-4333-8444-555555555555'));
     await page.locator('#agentBody .flk', { hasText: 'note.md' }).click(); await expect(page.locator('#agentView .fview h1')).toHaveText('메모'); await page.keyboard.press('Escape');
     await expect(page.locator('.fview')).toHaveCount(0); await page.locator('#agentBody .flk', { hasText: '밖' }).click(); await expect(page.locator('.fvno')).toContainText('폴더 밖');
+  } finally { await app.stop(); }
+});
+test('코드는 종류에 맞게 색이 들어가고, 코드 속 태그는 글자로만 보인다. 모르는 종류는 색 없이 보인다', async ({ page }) => {
+  const js = `// 로그인 확인\nimport { hash } from './hash.mjs';\n\nexport class Session {\n  static MAX = 30;\n  async check(user, pass) {\n    if (!user || pass.length < 8) return null; // 짧은 것은 거절\n    const tag = '<img src=x onerror="window.bad=1">';\n    return (await hash(\`\${user}:\${pass}\`)) === user.key ? { ok: true, tag } : null;\n  }\n}\n`;
+  const app = await launch({ projects: ['alpha-web'], seed: a => {
+    const cwd = a.proj('alpha-web'); writeFileSync(join(cwd, 'login.mjs'), js); writeFileSync(join(cwd, 'memo.xyz'), 'const a = 1;\n'); writeFileSync(join(cwd, 'Dockerfile'), 'FROM node\n# 메모\n');
+    a.seedRoom('room-c', { title: '색', cwd, seen: Date.now(), history: [{ kind: 'user', ts: Date.now() - 9e4, text: '보여줘' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: Date.now() - 8e4, text: '[login.mjs](login.mjs#L6-L7) [memo.xyz](memo.xyz) [도커](./Dockerfile)' }] });
+  } });
+  try {
+    const got = []; page.on('request', r => { if (r.url().includes('highlight')) got.push(1); }); await gotoApp(page, app); await page.evaluate(() => open('room-c')); await expect(page.locator('#log .flk')).toHaveCount(3); expect(got).toEqual([]); // 코드를 열기 전에는 불러오지 않는다
+    const code = page.locator('.fvs'), color = s => code.locator(s).first().evaluate(x => getComputedStyle(x).color);
+    await page.locator('#log .flk', { hasText: 'login' }).click(); await expect(code.locator('.hljs-comment').first()).toHaveText('// 로그인 확인'); expect(await code.textContent()).toBe(js); expect(await page.evaluate(() => window.bad)).toBeUndefined();
+    const seen = [];
+    for (const t of ['light', 'dark']) { await page.evaluate(x => setTheme(x), t); const c = await Promise.all(['.hljs-keyword', '.hljs-string', '.hljs-comment', '.hljs-number'].map(color)); expect(new Set(c).size).toBe(4); seen.push(...c); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/fv-hl-${t}.png` }); } expect(new Set(seen).size).toBe(8);
+    await page.locator('.fvback').click(); await page.locator('#log .flk', { hasText: 'memo' }).click(); await expect(code).toHaveText('const a = 1;'); await expect(code.locator('span')).toHaveCount(0);
+    await page.locator('.fvback').click(); await page.locator('#log .flk', { hasText: '도커' }).click(); await expect(code.locator('.hljs-comment')).toHaveText('# 메모'); expect(got).toHaveLength(1);
   } finally { await app.stop(); }
 });

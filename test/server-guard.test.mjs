@@ -48,7 +48,7 @@ const snapshot = (d = root, out = {}) => { for (const n of readdirSync(d).sort()
 // ui/server.mjs의 모든 라우트. 새 라우트를 넣으면 아래 "소스와 표가 같다" 테스트가 실패하니 여기에 한 줄 넣는다
 const R = 'guard-room', S = 'pty:0a1b2c3d';
 const ROUTES = [
-  ['GET', '/'], ['GET', '/avatars/claude.png'], ['GET', '/vendor/sortable.min.js'], ['GET', '/app.css'], ['GET', '/app/core.js'],
+  ['GET', '/'], ['GET', '/avatars/claude.png'], ['GET', '/vendor/sortable.min.js'], ['GET', '/vendor/highlight.min.js'], ['GET', '/app.css'], ['GET', '/app/core.js'],
   ['GET', '/api/adapters'], ['GET', '/api/setup'], ['GET', '/api/changelog'],
   ['GET', '/api/i18n'], ['POST', '/api/i18n'],
   ['GET', '/api/trash'], ['DELETE', '/api/trash'], ['POST', '/api/trash/old-room/restore'], ['DELETE', '/api/trash/old-room'],
@@ -60,7 +60,7 @@ const ROUTES = [
   ['POST', '/api/repos/shop-api/servers/add'], ['POST', '/api/repos/shop-api/servers/remove'], ['POST', '/api/repos/shop-api/servers/rename'], ['POST', '/api/repos/shop-api/servers/start'], ['POST', '/api/repos/shop-api/servers/stop'],
   ['GET', '/api/sessions/clis'], ['POST', '/api/sessions'],
   ['GET', `/api/sessions/${S}`], ['GET', `/api/sessions/${S}/history`], ['GET', '/api/sessions/abc/visual/a.html'], ['POST', `/api/sessions/${S}/seen`], ['POST', `/api/sessions/${S}/message`], ['POST', `/api/sessions/${S}/options`], ['POST', `/api/sessions/${S}/watch`],
-  ['POST', `/api/sessions/${S}/queue`], ['POST', `/api/sessions/${S}/keys`], ['POST', `/api/sessions/${S}/stop`], ['POST', `/api/sessions/${S}/close`], ['POST', `/api/sessions/${S}/hide`], ['POST', `/api/sessions/${S}/title`], ['GET', `/api/sessions/${S}/context`],
+  ['POST', `/api/sessions/${S}/queue`], ['POST', `/api/sessions/${S}/keys`], ['POST', `/api/sessions/${S}/stop`], ['POST', `/api/sessions/${S}/close`], ['POST', `/api/sessions/${S}/hide`], ['POST', `/api/sessions/${S}/title`], ['GET', `/api/sessions/${S}/context`], ['GET', `/api/sessions/${S}/file?path=a.md`],
   ['GET', '/api/chats'], ['POST', '/api/adopt'], ['GET', '/api/orca-link'], ['POST', '/api/orca-link'],
   ['GET', '/api/archive'], ['GET', '/api/archive/turns?id=s1'], ['GET', '/api/archive/shown?id=past:x&name=y'], ['POST', '/api/archive'], ['POST', '/api/archive/delete'],
   ['POST', '/api/plan'], ['POST', '/api/dispatch'], ['GET', '/api/briefing'], ['POST', '/api/briefing'], ['POST', '/api/commander'], ['POST', '/api/hq/log'], ['GET', '/api/hq/last'],
@@ -72,7 +72,7 @@ const ROUTES = [
   ['POST', '/api/rooms'],
   ['GET', `/api/rooms/${R}/events`], ['POST', `/api/rooms/${R}/seen`], ['POST', `/api/rooms/${R}/message`], ['POST', `/api/rooms/${R}/queue`], ['POST', `/api/rooms/${R}/stop`],
   ['POST', `/api/rooms/${R}/join`], ['POST', `/api/rooms/${R}/leave`], ['POST', `/api/rooms/${R}/delete`], ['POST', `/api/rooms/${R}/model`], ['POST', `/api/rooms/${R}/perm`], ['POST', `/api/rooms/${R}/answer`], ['POST', `/api/rooms/${R}/role`],
-  ['POST', `/api/rooms/${R}/summary`], ['GET', `/api/rooms/${R}/context`], ['GET', `/api/rooms/${R}/commands`], ['GET', `/api/rooms/${R}/shown/0123456789abcdef.html`], ['GET', `/api/rooms/${R}/doc?ts=1`], ['POST', `/api/rooms/${R}/work`], ['GET', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/discard`], ['POST', `/api/rooms/${R}/switch`], ['POST', `/api/rooms/${R}/title`], ['POST', `/api/rooms/${R}/watch`], ['GET', `/api/rooms/${R}/before`],
+  ['POST', `/api/rooms/${R}/summary`], ['GET', `/api/rooms/${R}/context`], ['GET', `/api/rooms/${R}/file?path=a.md`], ['GET', `/api/rooms/${R}/commands`], ['GET', `/api/rooms/${R}/shown/0123456789abcdef.html`], ['GET', `/api/rooms/${R}/doc?ts=1`], ['POST', `/api/rooms/${R}/work`], ['GET', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/discard`], ['POST', `/api/rooms/${R}/switch`], ['POST', `/api/rooms/${R}/title`], ['POST', `/api/rooms/${R}/watch`], ['GET', `/api/rooms/${R}/before`],
 ];
 const pathOf = p => encodeURI(p).split('?')[0], plain = p => p.split('?')[0];
 
