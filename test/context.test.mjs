@@ -5,8 +5,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, rmSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dgl-ctx-'))), CL = join(tmp, 'claude'), CX = join(tmp, 'codex'), cwd = join(tmp, 'shop'), LOG = join(tmp, 'log');
-Object.assign(process.env, { HOME: tmp, LYCAO_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: CL, DUGOUT_CODEX_DIR: CX, LOG }); mkdirSync(cwd);
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dgl-ctx-'))), CL = join(tmp, 'claude'), CX = join(tmp, 'codex'), cwd = join(tmp, 'shop'), AG = join(tmp, 'agy'), LOG = join(tmp, 'log');
+Object.assign(process.env, { HOME: tmp, LYCAO_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: CL, DUGOUT_CODEX_DIR: CX, DUGOUT_AGY_DIR: AG, LOG }); mkdirSync(cwd);
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const { ringOf, roomRing, fileOf, insideOf, shape } = await import('../lib/context.mjs'), { folderOf } = await import('../lib/transcript.mjs');
 
@@ -46,4 +46,42 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => { 
   assert.equal(args[args.indexOf('--resume') + 1], 's-2'); assert.equal(said.type, 'control_request'); assert.equal(readFileSync(f, 'utf8'), was);
   appendFileSync(f, JSON.stringify(call(2000, 'm9')) + '\n'); await insideOf(f, { bin }); assert.equal(readFileSync(LOG, 'utf8').trim().split('\n').length, 4, '바뀌면 다시 묻는다');
   assert.equal(await insideOf(f + 'x'.repeat(0), { bin: '/nonexistent' }).then(v => v?.total), 1, '묻은 것을 다시 쓴다'); assert.equal(await insideOf(claude('s-3', [5]), { bin: '/nonexistent' }), null);
+});
+
+// Antigravity 기록: 도구 결과(GENERIC)에는 토큰이 없고, 압축(CHECKPOINT)에는 적혀 있을 수 있다
+const plan = (fresh, read, model = 'gemini-3-pro') => ({ type: 'PLANNER_RESPONSE', content: '답', model, input_tokens: fresh, cache_read_tokens: read, output_tokens: 7 });
+const asks = { type: 'USER_INPUT', content: '장바구니 합계가 틀려' }, result = (n = 10) => ({ type: 'GENERIC', content: '가'.repeat(n) }), packed = { type: 'CHECKPOINT', input_tokens: 999_999, cache_read_tokens: 999_999, model: 'gemini-3-pro' };
+const agyLog = (sid, base = AG) => join(base, 'brain', sid, '.system_generated', 'logs', 'transcript_full.jsonl');
+const lines = l => l.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join('\n') + '\n';
+const agy = (sid, l, base) => { const f = agyLog(sid, base); mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(f, lines(l)); return f; };
+
+test('agy 링은 마지막 호출이 읽은 양과 그 모델이다. 더하지 않고, Claude의 압축 크기는 붙지 않는다. 환경 변수가 없으면 홈의 기록을 읽는다', () => {
+  // [L1·EP] R1, R2
+  writeFileSync(join(CL, 'settings.json'), JSON.stringify({ autoCompactWindow: 400_000 }));
+  agy('a-1', [asks, plan(30_000, 0, 'gemini-3-flash'), result(), plan(2_000, 40_000, 'gemini-3-flash'), result(), plan(1_500, 52_000), result()]);
+  assert.deepEqual(roomRing(room('agy', 'a-1')), { input: 53_500, model: 'gemini-3-pro' });
+  const had = [process.env.DUGOUT_AGY_DIR, process.env.DUGOUT_ORCA]; delete process.env.DUGOUT_AGY_DIR; delete process.env.DUGOUT_ORCA;
+  try { agy('a-home', [asks, plan(10, 6_000)], join(tmp, '.gemini', 'antigravity-cli')); assert.equal(roomRing(room('agy', 'a-home'))?.input, 6_010); }
+  finally { process.env.DUGOUT_AGY_DIR = had[0]; if (had[1] !== undefined) process.env.DUGOUT_ORCA = had[1]; }
+});
+test('agy: 마지막 호출 뒤에 수 MB의 도구 결과, 깨진 줄, 쓰다 만 줄이 이어져도 찾는다', () => {
+  // [L2] R2
+  const f = agy('a-2', [asks, plan(1_000, 20_000), '{"type":"PLANNER_RESPONSE","input_to', result(3 << 20), result(3 << 20)]);
+  appendFileSync(f, '{"type":"PLANNER_RESPONSE","input_tokens":77');
+  assert.deepEqual(roomRing(room('agy', 'a-2')), { input: 21_000, model: 'gemini-3-pro' });
+});
+test('agy: 압축한 뒤 호출이 없으면 링이 없고, 기록이 늘면 새 값이 나온다', () => {
+  // [ST·Seq] R3, R4
+  const f = agy('a-3', [asks, plan(5_000, 180_000)]);
+  assert.equal(roomRing(room('agy', 'a-3'))?.input, 185_000);
+  appendFileSync(f, lines([packed, asks, result()]));
+  assert.equal(roomRing(room('agy', 'a-3')), null, '압축 앞의 값이나 압축 줄의 토큰을 쓰지 않는다');
+  appendFileSync(f, lines([plan(12_000, 3_000)]));
+  assert.equal(roomRing(room('agy', 'a-3'))?.input, 15_000);
+});
+test('agy: 기록이나 세션이 없거나 세션 이름이 경로면 링이 없다', () => {
+  // [Neg] R4. brain/../../x 자리에 읽히면 값이 나올 기록을 둔다
+  const out = join(tmp, 'x', '.system_generated', 'logs'); mkdirSync(out, { recursive: true }); writeFileSync(join(out, 'transcript_full.jsonl'), lines([plan(1, 2)]));
+  mkdirSync(join(AG, 'brain'), { recursive: true }); assert.ok(existsSync(`${AG}/brain/../../x/.system_generated/logs/transcript_full.jsonl`), '자리 확인');
+  for (const sid of ['../../x', 'a-none', undefined]) assert.equal(roomRing(room('agy', sid)), null, String(sid));
 });

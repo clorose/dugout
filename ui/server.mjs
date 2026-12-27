@@ -658,7 +658,7 @@ async function roomRoute(req, res, url) {
 
     // 코치 화면의 남은 작업 (lib/coach.mjs). git을 여러 번 불러서 화면이 가끔만 묻는다
     if (req.method === 'GET' && action === 'left') return loadState(dir)?.coach ? json(res, 200, await coachLeft(dir)) : json(res, 400, { error: tt('err.badRequest') });
-    if (req.method === 'GET' && action === 'context') { const st = loadState(dir), m = st?.mode === 'solo' ? st.members?.[0] : null; return json(res, 200, await contextOf(m && fileOf(cliOf(m), m.sessionId, st.cwd), url)); }
+    if (req.method === 'GET' && action === 'context') { const st = loadState(dir), m = st?.mode === 'solo' ? st.members?.[0] : null; return json(res, 200, await contextOf(m && cliOf(m) !== 'agy' && fileOf(cliOf(m), m.sessionId, st.cwd), url)); }
     // 입력칸에 /를 치면 뜨는 목록. 토론에는 없다
     if (req.method === 'GET' && action === 'commands') { const st = loadState(dir), m = st?.mode === 'solo' ? st.members?.[0] : null; return json(res, 200, m && adapters[cliOf(m)] ? await commandsOf(adapters[cliOf(m)], st.cwd) : []); }
     if (req.method === 'POST' && action === 'title') { try { return json(res, 200, { title: setTitle(id, (await readBody(req)).title) }); } catch (e) { return json(res, 400, { error: e.message }); } }

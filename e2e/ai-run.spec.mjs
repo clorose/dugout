@@ -217,6 +217,22 @@ test('컨텍스트 링: 답에 붙은 사용량(더한 값)으로 채우지 않�
   await page.keyboard.press('Escape'); await expect(box).toHaveCount(0); await expect(ring).toBeFocused(); await expect(page.locator('#chat')).toBeVisible();
 });
 
+test('컨텍스트 링: agy는 서버가 준 ring으로만 그리고 위쪽 글자는 답의 사용량 그대로다. Claude와 다른 AI는 전과 같다', async ({ page }) => {
+  // [DT] R5: AI(agy·claude·opencode) × ring 있음/없음
+  for (const [cli, input] of [['agy', 4_050_000], ['claude', 4_050_000], ['opencode', 50_000]]) app.seedRoom(`room-ring-${cli}`, { title: `링 ${cli}`, cwd: app.proj('beta-api'), seen: Date.now(), members: [{ id: cli, cli, label: cli }],
+    history: [{ kind: 'user', ts: ago(9e4), text: '물음' }, { kind: 'ai', id: cli, label: cli, turn: 1, ts: ago(8e4), text: `${cli}의 답`, usage: { model: `${cli}-model`, input, cached: 0, output: 10 } }] });
+  await gotoApp(page, app); await openProject(page, 'beta-api');
+  const ring = page.locator('#roomCtx'), now = page.locator('#tokNow');
+  const open = async cli => { await openRoomRow(page, `링 ${cli}`); await expect(page.locator('#log')).toContainText(`${cli}의 답`); };
+  const give = () => page.evaluate(() => { lastView.ring = { input: 130_000, model: 'm', window: 1_000_000 }; roomRing(lastView); });
+
+  await open('agy'); await expect(now).toHaveText('현재 405만'); await expect.soft(ring).toBeHidden();
+  await give(); await expect(ring).toHaveAttribute('aria-label', /13%.*13만/); await expect.soft(now).toHaveText('현재 405만');
+  await open('claude'); await expect(now).toHaveText('현재 —'); await expect(ring).toBeHidden();
+  await give(); await expect(ring).toHaveAttribute('aria-label', /13%.*13만/); await expect(now).toHaveText('현재 13만');
+  await open('opencode'); await expect(now).toHaveText('현재 5만'); await expect(ring).toHaveAttribute('aria-label', /5만/);
+});
+
 test('쓰던 글은 채널마다 따로 남는다: 다른 채널을 열면 그 채널의 것으로 바뀌고, 돌아오면 그대로 있다', async ({ page }) => {
   for (const title of ['쓰던 채널', '옆 채널']) await newRoom(page, { mode: 'solo', cwd: app.proj('beta-api'), title, seats: [{ cli: 'claude' }] });
   await gotoApp(page, app); await openProject(page, 'beta-api');
