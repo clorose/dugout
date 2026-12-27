@@ -7,12 +7,7 @@
 
 ## 0.1.x — lycao
 
-npm에 `lycao@0.1.1`까지 올렸다 (2026-12-27). GitHub 릴리스와 태그는 `lycao-v0.1.0`(커밋 `de3fa80`), `lycao-v0.1.1`(커밋 `1a57915`). GitHub 작업은 릴리스 글만 만드니, `.dmg`는 `node desktop/build.mjs`로 만들어 `gh release upload`로 붙인다.
-
-0.1.2 올리는 차례 (끝나면 이 묶음을 지우고 위의 줄을 고친다):
-
-- 사용자가 `cd ~/20_Dev/dugout && npm publish`
-- 맥 앱을 만들어 깔고, 태그 `lycao-v0.1.2`와 릴리스를 만들고 `.dmg`를 붙인다
+npm에 `lycao@0.1.2`까지 올렸다 (2026-12-28). GitHub 릴리스와 태그는 `lycao-v0.1.0`(커밋 `de3fa80`), `lycao-v0.1.1`(커밋 `1a57915`), `lycao-v0.1.2`(커밋 `0d6fe9d`). GitHub 작업은 릴리스 글만 만드니, `.dmg`는 `node desktop/build.mjs`로 만들어 `gh release upload`로 붙인다.
 
 머지·푸시에서 아직 확인하지 않은 것 (`test-design`으로 찾았다. 회귀 시험도 그 절차로):
 
