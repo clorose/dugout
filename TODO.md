@@ -50,6 +50,7 @@ npm에 `lycao@0.1.1`까지 올렸다 (2026-12-27). GitHub 릴리스와 태그는
 
 ## 0.x — 언제든 할 것
 
+- bare 저장소에 붙인 워크트리는 기본 브랜치를 찾지 못한다(`lib/branch.mjs`의 `read`가 `…/.git/worktrees/…`만 원래 저장소로 안다). 그래서 `M`과 커밋 수가 안 나온다
 - 리눅스 앱: 서버는 이미 돈다. `desktop/build.mjs`에 리눅스 묶기, 알림(`notify.rs`는 맥만), 트레이 아이콘
 - 윈도우 앱(`.exe`), 리눅스 앱 다음에. 먼저 WSL 없이 윈도우에서 도는 것이 되어야 한다: `/bin/sh`로 켜는 곳(`ui/server.mjs`의 `onPath`, `lib/servers.mjs`), `ps`·`lsof`로 찾는 곳(`lib/live.mjs`, `lib/servers.mjs`), 터미널(`lib/ptyd.mjs`의 유닉스 소켓과 셸), 멈추기 신호, 격리(`lib/sandbox.mjs`). 그 전까지 윈도우는 WSL로 쓴다
 - 웹: 의장 토론을 회의처럼 보여 주기 (의장석·참가자 자리, 지금 말하는 사람 강조, 지목은 화살표, 경고는 ⚠️, 쟁점별 합의·갈린 점 칸). 재료는 기록의 `kind: 'chair'`(`next`, `warn`)와 결론

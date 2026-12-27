@@ -510,7 +510,7 @@
   "tag.grayTitle": "アーカイブ · タグを外すまで",
   "tag.autoTitle": "{n}日間返信がなくアーカイブ済み · AIが新しく返信すると戻ります",
   "row.gone": "作業フォルダなし",
-  "row.main": "元のフォルダで作業中の会話",
+  "row.main": "{base} ブランチで作業中のチャット",
   "row.behind": "{n} コミット遅れ",
   "row.behindTip": "{base} に入ったコミット {n} 件がこのチャットにはまだありません",
   "src.orcaTerm": "Orcaターミナル",

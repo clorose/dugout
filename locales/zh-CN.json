@@ -510,7 +510,7 @@
   "tag.grayTitle": "归档 · 直到移除标签",
   "tag.autoTitle": "{n} 天无回复已归档 · AI 再次回复后会重新出现",
   "row.gone": "工作文件夹已不存在",
-  "row.main": "在原始文件夹中工作的对话",
+  "row.main": "在 {base} 分支上工作的聊天",
   "row.behind": "落后 {n} 个提交",
   "row.behindTip": "{base} 中有 {n} 个提交尚未进入此聊天",
   "src.orcaTerm": "Orca 终端",

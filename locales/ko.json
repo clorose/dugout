@@ -510,7 +510,7 @@
   "tag.grayTitle": "보관함 · 태그를 뗄 때까지",
   "tag.autoTitle": "{n}일 동안 답이 없어 보관됨 · AI가 새로 답하면 다시 올라옵니다",
   "row.gone": "작업 폴더 없음",
-  "row.main": "원래 폴더에서 일하는 대화",
+  "row.main": "{base} 브랜치에서 일하는 채팅",
   "row.behind": "{n}커밋 뒤",
   "row.behindTip": "{base}에 들어간 커밋 {n}개가 이 채팅에는 아직 없습니다",
   "src.orcaTerm": "Orca 터미널",

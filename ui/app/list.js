@@ -85,10 +85,10 @@ const WH = {
   orca: () => `<img class="wi app" src="${apiUrl('/avatars/orca.png')}" alt="Orca">`,
 };
 const whItem = (icon, text, cls = '') => `<span class="w ${cls}">${icon}${text ? `<span>${esc(text)}</span>` : ''}</span>`;
-// 브랜치는 기본 브랜치(main)도 적는다. 원래 폴더에서 일하는 대화는 브랜치 모양 대신 M을 붙인다 (서버의 lib/branch.mjs가 폴더를 보고 정한다. 토론은 파일을 고치지 않아서 붙이지 않는다). 프로젝트 이름과 같으면 적지 않는다. 폴더 위치는 마우스를 올리면 나온다
+// 브랜치는 기본 브랜치(main)도 적는다. 지금 기본 브랜치에서 일하는 대화는 브랜치 모양 대신 M을 붙인다 (서버의 lib/branch.mjs가 정한다. 토론은 파일을 고치지 않아서 붙이지 않는다). 프로젝트 이름과 같으면 적지 않는다. 폴더 위치는 마우스를 올리면 나온다
 const brOf = x => x.branch && x.branch !== x.projectName ? x.branch : '';
 const inMain = x => !!x.main && x.mode !== 'debate';
-const brItem = x => x.gone ? whItem('', tr('row.gone'), 'gone') : inMain(x) ? whItem(`<b class="wm" role="img" aria-label="${esc(tr('row.main'))}" title="${esc(tr('row.main'))}">M</b>`, brOf(x), 'br main') : brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
+const brItem = x => x.gone ? whItem('', tr('row.gone'), 'gone') : inMain(x) ? whItem(`<b class="wm" role="img" aria-label="${esc(tr('row.main', { base: x.branch }))}" title="${esc(tr('row.main', { base: x.branch }))}">M</b>`, brOf(x), 'br main') : brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
 // 기본 브랜치에 아직 안 합친 커밋 수와 기본 브랜치보다 뒤처진 커밋 수 (lib/branch.mjs의 gapOf)
 const lateItem = x => { const l = [x.ahead && esc(tr('wt.commits', x.ahead)), x.behind && `<span title="${esc(tr('row.behindTip', x.behind))}">${esc(tr('row.behind', x.behind))}</span>`].filter(Boolean); return l.length ? `<span class="late">${l.join(' · ')}</span>` : ''; };
 const placeOf = x => [x.at ?? x.project, x.branch].filter(Boolean).join(' · ');
