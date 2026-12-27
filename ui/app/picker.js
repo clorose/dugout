@@ -200,7 +200,7 @@ async function askOrcaLink() {
   if (!LINK) return true;
   if (LINK === 'peer') { await popup(tr('orca.askPeer')); return false; }
   const id = currentAgent;
-  if (!await popup(`${tr('orca.ask')}\n\n${tr('orca.what')}\n${tr('orca.offWhere')}`, { ok: tr('orca.allow') })) return false;
+  if (!await popup(tr('orca.what'), { title: tr('orca.ask'), note: tr('orca.offWhere'), ok: tr('orca.allow') })) return false;
   const r = await api('/api/orca-link', { json: { on: true } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (currentAgent !== id) return false;
   if (!r.on) { $('#agentErr').textContent = r.error ?? tr('common.netError'); return false; }

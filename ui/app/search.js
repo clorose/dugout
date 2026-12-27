@@ -134,7 +134,7 @@ const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr
 // 토론에서 바꾼 파일을 원래 폴더로 옮기거나 두고 가는 버튼 (채널 화면 위쪽). 옮기지 않으면 지워지므로 먼저 묻는다. 1:1의 머지는 merge.js
 async function rowAct(b) {
   const box = b.closest('[data-id]'), act = b.dataset.act, err = box.querySelector('.aerr'), id = box.dataset.id, was = b.lastChild.textContent;
-  if (act === 'discard' && !await popup(tr('undo.confirmTake', { n: itemOf(id)?.files ?? 0 }), { ok: tr('act.noTake'), danger: true })) return;
+  if (act === 'discard' && !await popup(tr('undo.confirmTake', { n: itemOf(id)?.files ?? 0 }), { title: tr('act.noTake'), ok: tr('act.noTake'), danger: true })) return;
   if (!b.isConnected || box.dataset.id !== id) return;
   box.querySelectorAll('[data-act]').forEach(x => x.disabled = true);
   b.lastChild.textContent = act === 'merge' ? tr('act.taking') : tr('act.undoing'); err.textContent = '';

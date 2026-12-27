@@ -6,16 +6,28 @@ const input = $('#input');
 
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 // 알림·확인·글 받기 창. 브라우저의 alert·confirm·prompt는 데스크톱 앱(맥 웹뷰)에서 안 떠서 쓰지 않는다
-//   popup(글) = 알림, popup(글, { ok, danger }) = 확인(true/false), popup(글, { value }) = 글 받기(글/취소는 null)
-function popup(text, { ok = '', danger = false, value = null } = {}) {
+//   popup(글) = 알림
+//   popup(글, { title, rows, note, ok, danger }) = 확인(true/false). rows = [{ label, value?, mono?, route?: [from, to], chips?: string[] }]
+//   popup(글, { value }) = 글 받기(글/취소는 null)
+function popup(text, { title = '', rows = null, note = '', ok = '', danger = false, value = null } = {}) {
   return new Promise(done => {
     const d = document.createElement('dialog'), typed = value !== null, choice = typed || ok;
-    d.className = 'askbox'; d.setAttribute('aria-label', text);
-    d.innerHTML = `<form method="dialog"><p>${esc(text)}</p>${typed ? `<input value="${esc(value)}" aria-label="${esc(text)}" autocomplete="off" spellcheck="false">` : ''}<div class="pb">${choice ? `<button type="button" class="btn ghost" data-no>${esc(tr('common.cancel'))}</button>` : ''}<button type="submit" class="btn${danger ? ' danger' : ''}" value="ok">${esc(ok || tr(typed ? 'common.save' : 'common.close'))}</button></div></form>`;
+    const rowHtml = r => {
+      const val = r.route ? `<span class="mono">${esc(r.route[0])}<span class="arr" aria-hidden="true">→</span>${esc(r.route[1])}</span>`
+        : r.chips ? `<div class="ask-chips">${r.chips.map(c => `<span class="ask-chip" title="${esc(c)}">${esc(c)}</span>`).join('')}</div>`
+        : `<span${r.mono ? ' class="mono"' : ''}>${esc(r.value)}</span>`;
+      return `<div class="ask-row"><dt>${esc(r.label)}</dt><dd>${val}</dd></div>`;
+    };
+    const kvHtml = rows?.length ? `<dl class="ask-kv">${rows.map(rowHtml).join('')}</dl>` : '';
+    const headHtml = title ? `<h3 class="ask-t">${esc(title)}</h3>` : '';
+    const bodyHtml = text ? `<p class="ask-p">${esc(text)}</p>` : '';
+    const noteHtml = note ? `<p class="ask-note">${esc(note)}</p>` : '';
+    d.className = 'askbox'; d.tabIndex = -1; d.setAttribute('aria-label', title || text);
+    d.innerHTML = `<form method="dialog" class="ask-f"><div class="ask-b">${headHtml}${bodyHtml}${kvHtml}${typed ? `<input value="${esc(value)}" aria-label="${esc(title || text)}" autocomplete="off" spellcheck="false">` : ''}${noteHtml}</div><div class="pb">${choice ? `<button type="button" class="btn ghost" data-no>${esc(tr('common.cancel'))}</button>` : ''}<button type="submit" class="btn${danger ? ' danger' : ''}" value="ok">${esc(ok || tr(typed ? 'common.save' : 'common.close'))}</button></div></form>`;
     d.querySelector('[data-no]')?.addEventListener('click', () => d.close(''));
     d.addEventListener('close', () => { const yes = d.returnValue === 'ok', v = d.querySelector('input')?.value; d.remove(); done(typed ? (yes ? v : null) : yes); });
     document.body.append(d); d.showModal();
-    const i = d.querySelector('input'); if (i) i.select(); (i ?? d.querySelector('[value=ok]')).focus();
+    const i = d.querySelector('input'); if (i) { i.focus(); i.select(); } else d.focus({ preventScroll: true });
   });
 }
 // 다국어(i18n) 런타임 (lib/i18n.mjs + /api/i18n)
