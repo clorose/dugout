@@ -28,7 +28,9 @@ import { homedir } from 'node:os';
 import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
-import { changes, commitsOf, gitDirOf, makeWorktree, reopenWorktree, workDir } from './lib/worktree.mjs';
+import { changes, commitsOf, gitDirOf, makeWorktree, reopenWorktree, repoOf, workDir } from './lib/worktree.mjs';
+import { branchOf } from './lib/branch.mjs';
+import { takeMoved } from './lib/home-folder.mjs';
 import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
 import { handoff, isSummed } from './lib/handoff.mjs';
 import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule, planRoles, STYLES, styleText } from './lib/roles.mjs';
@@ -697,14 +699,16 @@ async function reopenFolder() {
 }
 // 다른 앱에서 옮겨 온 채널인데 아직 하던 폴더에서 일하면(2026-12-23 전에 옮긴 것) 자기 작업 폴더로 옮긴다. 지금 옮겨 오는 것(lib/adopt.mjs)과 같다
 //   뒤에서 도는 명령이 있으면 그것이 끝난 다음 말에 옮긴다. 채널끼리 넘긴 것(renew)은 사용자가 고른 폴더라서 그대로 둔다. 저장소가 아니거나 못 옮기면 하던 폴더에서 계속한다
-async function ownFolder() {
-  const from = state.from, me = members[0], old = state.cwd;
-  if (!from?.chat || from.stay || from.file?.endsWith('history.jsonl') || state.worktree || state.coach || live?.s.tasks?.length) return;
-  let wt = null; try { wt = makeWorktree(old, roomId(), { move: true }); } catch (e) { add({ kind: 'system', event: 'stayed', text: tt('adopt.stay', { path: tilde(old), msg: e.message.split('\n')[0] }) }); }
-  if (!wt) { from.stay = true; return save(); }
+//   저장소의 원래 폴더에서 바로 일하던 채널도 같다 (커밋이 없던 새 저장소에서 연 것 등). 원래 폴더에는 늘 main을 둔다
+//   코치 줄에서 main으로 돌렸으면(lib/home-folder.mjs) 하던 작업이 옮겨 간 폴더에서 이어 간다. 원래 폴더의 코드가 바뀌었으므로 뒤에서 돌던 명령도 끈다
+async function ownFolder(slash = false) {
+  const from = state.from, me = members[0], old = state.cwd, moved = takeMoved(dir), ran = live?.s.tasks?.length;
+  if (state.worktree || state.coach || !moved && (slash || ran || from?.stay || state.stay || (from ? !from.chat || from.file?.endsWith('history.jsonl') : !branchOf(old).main))) return;
+  let wt = moved?.wt ?? null; if (!wt) try { wt = makeWorktree(moved?.at ?? old, roomId(), { move: true }); } catch (e) { add({ kind: 'system', event: 'stayed', text: tt('adopt.stay', { path: tilde(old), msg: e.message.split('\n')[0] }) }); }
+  if (!wt) { if (from) from.stay = true; else if (repoOf(old)) state.stay = true; return save(); } // 커밋이 아직 없는 저장소면 생긴 뒤에 옮긴다
   if (live) await closeLive();
   state.worktree = wt; state.cwd = workDir(wt); const kept = !!me.sessionId && !!me.adapter.canFork; if (kept) me.fork = true; else me.sessionId = null; // 세션은 폴더에 묶여 있어서 새 폴더에서 갈라 이어 간다
-  save(); add({ kind: 'system', event: 'adopted', text: [tt('adopt.tree', { path: tilde(state.cwd) }) + carriedNote(wt), kept ? '' : tt('adopt.read', { name: me.label })].filter(Boolean).join(' ') });
+  save(); add({ kind: 'system', event: 'adopted', text: [tt(moved ? 'home.moved' : 'adopt.tree', { path: tilde(state.cwd), branch: wt.branch }) + carriedNote(wt), moved && ran ? tt('home.killed') : '', kept ? '' : tt('adopt.read', { name: me.label })].filter(Boolean).join(' ') });
 }
 // /clear: AI가 앞 대화를 잊고 새 대화로 시작한다. 모든 AI가 이 길로 온다. 채팅은 비우고 앞 대화는 따로 새 파일로 남긴다 (lib/past.mjs의 keepPast). 비운 자리의 표시(cleared)만 남는다
 //   켜 둔 AI가 스스로 비울 수 있으면(s.clear) 켜 둔 채 비운다: 뒤에서 도는 명령이 꺼지지 않는다. 아니면 끄고, 다음 말에 새로 켠다
@@ -814,7 +818,7 @@ try {
       break;
     }
     lastActive = Date.now();
-    let lost = null; if (solo) try { await reopenFolder(); if (!isClear(msgs[0]) && !msgs[0].startsWith('/')) await ownFolder(); } catch (e) { lost = e; }
+    let lost = null; if (solo) try { await reopenFolder(); if (!isClear(msgs[0])) await ownFolder(msgs[0].startsWith('/')); } catch (e) { lost = e; }
     if (solo && isClear(msgs[0])) { await clearTalk(); if (lost) endRound('error', lost.message); continue; } // /명령은 대기열이 하나씩 준다 (nextOut)
     for (const t of msgs) add({ kind: 'user', text: t });
     if (lost) { endRound('error', lost.message); continue; }

@@ -21,6 +21,29 @@ function coachSay(p) {
 }
 const coachRow = p => { const c = coachOf(p); return `<button type="button" class="crow${c && c.id === current ? ' sel' : ''}${c?.unseen ? ' unseen' : ''}" data-coach><span class="cface">${COACH_SVG}</span><span class="ct"><b>${esc(tr('coach.title'))}</b><span>${esc(coachSay(p))}</span></span></button>`; };
 
+// 원래 폴더의 브랜치 (lib/home-folder.mjs). 늘 기본 브랜치여야 합친 결과가 보인다. 아니면 빨갛게 알리고, 누르면 하던 작업을 새 작업 폴더로 옮긴 뒤 돌린다
+let homeBusy = null;
+function homeRow(p) {
+  const h = coachOf(p)?.home; if (!h?.base) return '';
+  const left = IDLE.get(p)?.home, on = h.branch === h.base, off = homeBusy === p ? ' disabled' : '', btn = (act, text) => `<button type="button" class="qb" data-home="${act}"${off}>${esc(text)}</button>`;
+  if (!on) return `<div class="chome off">${WH.branch}<span title="${esc(h.branch ?? '')}">${esc(h.branch ?? tr('home.detached'))}</span><em>${esc(tr('home.notBase', { base: h.base }))}</em>${btn('main', tr('home.toBase', { base: h.base }))}</div>`;
+  return `<div class="chome"><b class="wm" aria-hidden="true">M</b><span title="${esc(tr('home.onBase', { base: h.base }))}">${esc(h.base)}</span>${left?.behind ? `<em>${esc(tr('home.behind', { n: left.behind }))}</em>${btn('pull', tr('home.pull'))}` : left?.files ? `<em>${esc(tr('home.files', { n: left.files }))}</em>${btn('main', tr('home.move'))}` : ''}</div>`;
+}
+async function goHome(p, act) {
+  if (homeBusy) return; homeBusy = p; renderDash();
+  const call = (q, o) => api(`/api/projects/home${q}`, o).then(r => r.json()).catch(() => ({ error: tr('common.netError') })), list = l => l.map(t => t.title).join(', ');
+  try {
+    if (act === 'main') {
+      const v = await call(`?name=${encodeURIComponent(p)}`); if (v.error || v.stop) return void await popup(v.error ?? v.stop);
+      const on = v.branch === v.base, rooms = v.talks.filter(t => !t.tell), told = v.talks.filter(t => t.tell);
+      const text = [tr(on ? 'home.askFiles' : 'home.askMain', { branch: v.branch ?? tr('home.detached'), base: v.base, n: v.files }), rooms.length && tr('home.askRooms', { list: list(rooms) }), told.length && tr('home.askTell', { list: list(told) }), tr('home.askKeep')].filter(Boolean).join('\n\n');
+      if (!await popup(text, { ok: on ? tr('home.move') : tr('home.toBase', { base: v.base }) })) return;
+    }
+    const r = await call('', { json: { name: p, do: act, tell: true } });
+    if (r.error) await popup(r.error); else if (r.failed?.length) await popup(tr('home.failed', { list: r.failed.join(', '), path: r.path }));
+  } finally { homeBusy = null; IDLE.delete(p); await refresh(); loadIdle(); }
+}
+
 let PTAB = 'chat';
 const projTalks = p => { const l = talksOf(DASHDATA, p), d = x => !!x.kind && !x.source; return [l.filter(x => !d(x)), l.filter(d)]; };
 // 채팅 번호. 서버가 매기고(lib/numbers.mjs), 브리핑과 코치도 같은 번호를 쓴다
@@ -30,7 +53,7 @@ function projectHtml(d) {
   const [chats, debates] = projTalks(PROJECT), srv = SRV.project === PROJECT ? SRV.list : null, idle = IDLE.get(PROJECT)?.list ?? null;
   const tabs = [['chat', 'proj.chats', chats.length + debates.length], ['server', 'proj.servers', srv?.length], ['tree', 'proj.trees', idle?.length]]
     .map(([k, key, n]) => `<button type="button" role="tab" data-ptab="${k}" aria-selected="${PTAB === k}" tabindex="${PTAB === k ? 0 : -1}">${esc(tr(key))}<span>${n ?? ''}</span></button>`).join('');
-  return `<div class="phead">${coachRow(PROJECT)}<div class="ptabs" role="tablist">${tabs}</div></div>${PTAB === 'server' ? serverTab(srv) : PTAB === 'tree' ? treeTab(idle) : chatTab(d, chats, debates)}`;
+  return `<div class="phead">${coachRow(PROJECT)}${homeRow(PROJECT)}<div class="ptabs" role="tablist">${tabs}</div></div>${PTAB === 'server' ? serverTab(srv) : PTAB === 'tree' ? treeTab(idle) : chatTab(d, chats, debates)}`;
 }
 function chatTab(d, chats, debates) {
   if (!chats.length && !debates.length) return pEmpty('empty.talksTitle', 'empty.talksDesc');
@@ -59,6 +82,7 @@ function treeTab(l) {
 function pickTab(k) { PTAB = k; shown = PAGE; $('#dashBody').scrollTop = 0; renderDash(); $(`#dashList [data-ptab="${k}"]`)?.focus({ preventScroll: true }); }
 $('#dashList').addEventListener('click', e => {
   const t = e.target.closest('[data-ptab]'); if (t) return pickTab(t.dataset.ptab);
+  const h = e.target.closest('[data-home]'); if (h && PROJECT) return goHome(PROJECT, h.dataset.home);
   if (e.target.closest('[data-coach]') && PROJECT) openCoach(PROJECT);
 });
 $('#dashList').addEventListener('keydown', e => {

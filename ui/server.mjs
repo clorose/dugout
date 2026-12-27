@@ -37,7 +37,7 @@ import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { addHqLog, forgetTalk, hqLog } from '../lib/hq-log.mjs';
 import { numbers } from '../lib/numbers.mjs';
-import { canCoach, coachLeft, coaches, noteShown, openCoach } from '../lib/coach.mjs';
+import { canCoach, catchUp, coachLeft, coaches, homeLeft, homeView, noteShown, openCoach, toMain } from '../lib/coach.mjs';
 import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, stopHeld, deliver } from '../lib/queue.mjs';
 import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
 import { watchView, giveWork, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
@@ -333,11 +333,22 @@ async function handle(req, res) {
     const name = String((await readBody(req))?.name ?? '');
     try { return json(res, 200, { id: openCoach(name, await folderOf(name, [...indexedRooms(), ...await liveSessions()])) }); } catch (e) { return json(res, 400, { error: e.message }); }
   }
+  // 프로젝트의 원래 폴더를 늘 main으로 (lib/home-folder.mjs). GET = 누르기 전에 보여 줄 것, POST { name, do: 'main' | 'pull', tell }
+  if (p === '/api/projects/home' && (req.method === 'GET' || req.method === 'POST')) {
+    const b = req.method === 'POST' ? await readBody(req) : null, name = String((b ? b.name : url.searchParams.get('name')) ?? '');
+    try {
+      const at = await folderOf(name, [...indexedRooms(), ...await liveSessions()]); if (!at) throw new Error(tt('coach.noFolder', { project: name }));
+      if (!b) return json(res, 200, await homeView(at));
+      if (b.do === 'pull') return json(res, 200, catchUp(at));
+      if (b.do !== 'main') return json(res, 400, { error: tt('err.badRequest') });
+      return json(res, 200, await toMain(at, { tell: b.tell === true, say: (id, t) => say(id, t, { hold: true, keep: true }) }));
+    } catch (e) { return json(res, 400, { error: e.message }); }
+  }
   // 이 프로젝트에서 열린 채팅이 없는 워크트리 (보기만). 프로젝트 화면이 열 때와 30초마다 부른다
   if (req.method === 'GET' && p === '/api/projects/worktrees') {
     const name = url.searchParams.get('name') ?? '', chats = [...indexedRooms(), ...await liveSessions()];
     const at = await folderOf(name, chats);
-    return json(res, 200, { worktrees: at ? (await idleWorktrees(untilde(at), chats.map(x => x.at ?? x.project).filter(Boolean).map(untilde))).map(w => ({ ...w, path: tilde(w.path) })) : [] });
+    return json(res, 200, { home: at ? await homeLeft(at) : null, worktrees: at ? (await idleWorktrees(untilde(at), chats.map(x => x.at ?? x.project).filter(Boolean).map(untilde))).map(w => ({ ...w, path: tilde(w.path) })) : [] });
   }
   // 프로젝트 삭제·되살리기 (lycao에서만 뺀다. 폴더는 그대로). { name, on: true | false }
   if (req.method === 'POST' && p === '/api/projects/remove') {

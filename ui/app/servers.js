@@ -66,9 +66,9 @@ async function loadServers() {
 const IDLE = new Map(), IDLE_EVERY = 30_000; // 프로젝트 → { list, at }
 async function loadIdle() {
   const p = PROJECT, had = IDLE.get(p); if (!p || (had && Date.now() - had.at < IDLE_EVERY)) return;
-  const mine = { list: had?.list ?? null, at: Date.now() }; IDLE.set(p, mine);
+  const mine = { list: had?.list ?? null, home: had?.home ?? null, at: Date.now() }; IDLE.set(p, mine);
   const r = await api(`/api/projects/worktrees?name=${encodeURIComponent(p)}`).then(r => r.json()).catch(() => null); if (!r?.worktrees) return;
-  mine.list = r.worktrees; if (p === PROJECT) renderDash();
+  mine.list = r.worktrees; mine.home = r.home; if (p === PROJECT) renderDash();
 }
 $('#dashList').addEventListener('click', e => { const b = e.target.closest('[data-wtopen]'); if (b) openNew(b.dataset.wtopen, 'solo', true); });
 // ---------- 서버 하나: 로그를 보고, 켜고 끄고, 그 로그로 AI에게 일을 시킨다 ----------
