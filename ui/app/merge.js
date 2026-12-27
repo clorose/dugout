@@ -2,10 +2,25 @@
 // 파일이 바뀐 것만으로는 아무것도 띄우지 않는다. AI가 한 단위의 일을 끝내고 묻거나(mergeAsk), 사용자가 채널 ⋯ 메뉴에서 연다 (lib/merge.mjs)
 // 아직 답하지 않은 물음의 자리: 마지막으로 합치거나 되돌린 뒤에 AI가 물은 것 중 맨 나중 것 하나
 const mergeAskAt = v => { const h = v.history, wt = v.state.worktree; if (!wt || wt.done || v.running) return -1; const cut = h.findLastIndex(e => ['merge', 'discard', 'cleared'].includes(e.event)); return h.findLastIndex((e, i) => i > cut && e.merge); };
+// 이미 머지된 요청의 자리 → 해당 merge 이벤트 (외부에서 머지된 것은 제외). 머지 완료(.gitg) 바로 앞에서 완료 노드로 남아 이어진다
+function mergeDoneMap(h) {
+  const m = new Map(); let last = -1;
+  for (let i = 0; i < h.length; i++) {
+    const e = h[i];
+    if (e.merge) last = i;
+    else if (e.event === 'merge') { if (last >= 0 && !e.git?.elsewhere) m.set(last, e); last = -1; }
+    else if (e.event === 'discard' || e.event === 'cleared') last = -1;
+  }
+  return m;
+}
 function mergeAsk(e, view) {
-  const row = itemOf(current), into = row?.into || view?.state?.worktree?.into || '';
+  const row = itemOf(current), into = view?.into || row?.into || '';
   const bits = [row?.files ? tr('merge.filesCount', { n: row.files }) : '', row?.commits ? (row.commits === 1 ? tr('git.count1') : tr('git.count', { n: row.commits })) : ''].filter(Boolean).join(' · ');
-  return `<div class="mask">${cardIcon('merge')}<div class="ab"><div class="mk-hd"><b>${into ? `<span class="gt">${esc(into)}</span> ` : ''}${esc(tr('merge.ask'))}</b>${bits ? `<span class="mk-meta">${esc(bits)}</span>` : ''}</div><span class="mk-t">${esc(e.merge.title)}</span><div class="mk-act"><button type="button" class="btn sm" data-mergeopen>${esc(tr('merge.open'))}</button></div></div></div>`;
+  return `<div class="mask">${cardIcon('merge')}<div class="ah"><b>${into ? `<span class="gt">${esc(into)}</span> ` : ''}${esc(tr('merge.ask'))}</b>${bits ? `<span class="mk-meta">${esc(bits)}</span>` : ''}</div><div class="ab"><span class="mk-t">${esc(e.merge.title)}</span></div><div class="mk-act"><button type="button" class="btn sm" data-mergeopen>${esc(tr('merge.open'))}</button></div></div>`;
+}
+function mergeAskDone(e, mergeEv, view) {
+  const into = mergeEv?.git?.into || view?.into || itemOf(current)?.into || '';
+  return `<div class="mask done">${cardIcon('check')}<div class="ah"><b>${into ? `<span class="gt">${esc(into)}</span> ` : ''}${esc(tr('merge.requested'))}</b>${e.ts ? `<span class="mk-meta">${esc(hm(e.ts))}</span>` : ''}</div></div>`;
 }
 const mergeable = r => !!r && !r.copy && r.status !== 'working' && !!(r.files || r.commits);
 

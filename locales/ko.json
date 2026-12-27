@@ -1580,6 +1580,7 @@
   "set.rest": "브리핑에 대기 중인 채팅도 보기",
   "set.restDesc": "끄면 활동 중인 채팅만 나옵니다. 번호는 브리핑에 나오는 채팅에만 붙습니다.",
   "merge.ask": "머지 준비됨",
+  "merge.requested": "머지 요청 완료",
   "merge.open": "머지 열기",
   "merge.menuSub": "변경 파일 {files}개 · 커밋 {commits}개",
   "merge.head": "{into} 머지",

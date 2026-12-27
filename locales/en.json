@@ -1580,6 +1580,7 @@
   "set.rest": "Show waiting chats in Briefing",
   "set.restDesc": "When off, Briefing lists only current chats. Only chats listed in Briefing get a number.",
   "merge.ask": "Ready to merge",
+  "merge.requested": "Merge requested",
   "merge.open": "Review & merge",
   "merge.menuSub": "{files} changed files · {commits} commits",
   "merge.head": "Merge into {into}",
