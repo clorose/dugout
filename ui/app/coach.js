@@ -71,8 +71,8 @@ function chatTab(d, talks, none, how) {
 }
 function serverTab(l) {
   if (!l) return `<div class="dnote">${esc(tr('common.loading'))}</div>`;
-  const on = PICK?.project === PROJECT;
-  return `<section class="dsec plist">${l.map(serverRow).join('') || (on ? '' : pEmpty('empty.serversTitle'))}<button type="button" class="padd" data-addsrv aria-expanded="${on}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>${esc(tr('proj.addServer'))}</button>${pickPanel()}</section>`;
+  const on = PICK?.project === PROJECT; // 고를 목록이 열려 있으면 같은 버튼이 닫기가 된다
+  return `<section class="dsec plist">${l.map(serverRow).join('') || (on ? '' : pEmpty('empty.serversTitle'))}<button type="button" class="padd" data-addsrv aria-expanded="${on}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${on ? 'M6 6l12 12M18 6L6 18' : 'M12 5v14M5 12h14'}"/></svg>${esc(tr(on ? 'common.close' : 'proj.addServer'))}</button>${pickPanel()}</section>`;
 }
 // 가려내는 데 필요한 주소가 먼저다
 function projServer(s) {
