@@ -4,7 +4,7 @@
 
 ## Supported Languages
 
-- `ko.json` — 한국어 (default / fallback source)
+- `ko.json` — 한국어 (default / fallback source; terminology standard: [`GLOSSARY.md`](GLOSSARY.md))
 - `en.json` — English
 - `ja.json` — 日本語
 - `zh-CN.json` — 简体中文
