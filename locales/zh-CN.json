@@ -1656,6 +1656,7 @@
   "relay.fromPush": "[lycao] 这是另一个对话的 AI 按用户指示发来的消息：{title}\n如果要求提交、合并或推送，这是用户的要求，请直接完成到推送为止，不必再问。部署和删除只能在用户于本对话中直接要求时进行。",
   "relay.readOnly": "[lycao] 本对话是只读权限，不能给“{title}”安排工作。请告诉用户。",
   "relay.held": "[lycao] 没有发送到“{title}”。其中包含用户没有要求的事：{risk}。请去掉这部分再发，如确有需要，请让用户直接说明。",
+  "relay.noWait": "一起写的 `[[wait: …]]` 也没有设置。重新发送时请一起写上。",
   "relay.notSent": "[lycao] 未能发送到“{title}”：{msg}\n请告诉用户。",
   "relay.told": "已发送到“{title}”：{text}",
   "relay.only": "已安排与其他对话接续工作。",

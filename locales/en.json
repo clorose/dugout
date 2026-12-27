@@ -1656,6 +1656,7 @@
   "relay.fromPush": "[lycao] A message from the AI in another chat, sent on the user's instruction: {title}\nIf it asks you to commit, merge or push, the user has asked for it, so do all of it, including the push, without asking again. Deploy or delete only when the user asked for it directly in this chat.",
   "relay.readOnly": "[lycao] This chat is read-only, so it cannot give work to \"{title}\". Tell the user.",
   "relay.held": "[lycao] Not sent to \"{title}\". It includes something the user did not ask for: {risk}. Send it again without that part or, if it is needed, ask the user to say so directly.",
+  "relay.noWait": "The `[[wait: …]]` you wrote with it was not set either. Write it again when you resend.",
   "relay.notSent": "[lycao] Could not send to \"{title}\": {msg}\nTell the user.",
   "relay.told": "Sent to \"{title}\": {text}",
   "relay.only": "Handed over so the chats continue the work together.",
