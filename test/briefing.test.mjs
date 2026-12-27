@@ -98,8 +98,8 @@ test('답장은 그 방·세션으로, "머지해"는 바로 머지', async () =
   writeFileSync(join(st.cwd, 'b.txt'), 'x');
   assert.match(await reply({ kind: 'room', id: 'w1' }, '머지해줘', opt), /합쳤습니다/);
   assert.ok(existsSync(join(repo, 'b.txt'))); assert.equal(sent.length, 2);
-  // 부작용: 작업이 닫히고, 방 기록에 머지가 남고, 본 것으로 친다
-  assert.equal(loadState(dir).worktree.done, 'merged');
+  // 부작용: 채팅과 작업 폴더는 남고(새 요구 R1), 방 기록에 머지가 남고, 본 것으로 친다
+  assert.equal(loadState(dir).worktree.done, undefined); assert.ok(existsSync(st.cwd));
   const last = loadHistory(dir).at(-1);
   assert.deepEqual([last.kind, last.event], ['system', 'merge']); assert.match(last.text, /합쳤습니다/);
   assert.equal(roomInfo('w1').unseen, false);

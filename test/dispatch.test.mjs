@@ -61,7 +61,7 @@ test('나누고, 이어 받을 방을 찾고, 보낸다', async () => {
   const sent = [];
   const { results } = await dispatch(items.slice(1), { send: (dir, text) => sent.push([dir.split('/').pop(), text]) });
   assert.deepEqual(results.map(r => r.ok), [true, true, true]);
-  assert.equal(loadState(w).worktree.done, 'merged');
+  assert.equal(loadState(w).worktree.done, undefined); assert.ok(existsSync(wt.path), '머지해도 작업 폴더는 남는다');
   const mergeNote = loadHistory(w).at(-1);
   assert.deepEqual([mergeNote.kind, mergeNote.event], ['system', 'merge'], '방 기록에 머지가 남는다');
   assert.equal(git(wiz, 'log', '--oneline').toString().trim().split('\n').length, 2, 'wizord에 합쳐졌다');

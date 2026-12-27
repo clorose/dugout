@@ -103,7 +103,7 @@ test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI�
   await expect(dlg).toBeVisible(); await expect(page.locator('#mergeTitle')).toHaveValue('chore: SKIP.md 수정', { timeout: 10_000 });
   await page.locator('#mergeGo').click(); await expect(dlg).toBeHidden();
   await expect.poll(() => existsSync(`${repo}/SKIP.md`)).toBe(true); expect(app.git(repo, 'status', '--porcelain')).toBe('');
-  expect(existsSync(`${app.root}/.worktrees/${id}`)).toBe(false); expect(branches()).not.toContain(app.state(id).worktree.branch); expect(app.state(id).worktree.done).toBeTruthy();
+  expect(existsSync(`${app.root}/.worktrees/${id}`)).toBe(true); expect(branches()).toContain(app.state(id).worktree.branch); expect(app.state(id).worktree.done).toBeFalsy(); // 합친 뒤에도 이 폴더에서 이어 간다
 });
 
 test('물어 둔 작업을 다른 곳에서 합치면 물음과 실패 표시가 사라지고 합쳤다고 나온다', async ({ page }) => {

@@ -341,21 +341,24 @@ test('!코드리뷰: 처음부터 작업으로 연 방에서도 그 작업을 �
 // ---------- 작업 방: 머지·버리기 ----------
 const task = (more = {}) => { const src = repo(), o = open({ task: true, seats: [SEATS.duo[0]], cwd: src, title: `환불 고치기 ${++seq}`, ...more }); return { ...o, src }; };
 
-test('작업 방의 !머지: 바뀐 파일을 커밋해 원래 폴더의 지금 브랜치에 합치고 워크트리와 브랜치를 지운다', async () => {
-  // [L1·EP] README "`!머지`: 바뀐 파일을 커밋하고 원래 폴더에서 지금 체크아웃된 브랜치에 합친 뒤 워크트리와 브랜치를 지운다"
+test('작업 방의 !머지: 바뀐 파일을 커밋해 원래 폴더의 지금 브랜치에 합치고 채팅과 워크트리는 남긴다', async () => {
+  // [L1·EP] 새 요구 R1: 합쳐도 지우지 않고 채팅이 끝나지 않는다
   const { dir, src, state } = task();
   writeFileSync(join(state.cwd, 'pay.ts'), 'export const fee = 200;\n');
   writeFileSync(join(state.cwd, 'refund.ts'), 'export const refund = true;\n');
   const r = await run(dir, '!머지');
-  assert.equal(r.closed, true);
+  assert.deepEqual([r.done, r.closed], [true, undefined]);
+  assert.deepEqual([r.git.into, r.git.n], ['main', 1]);
   assert.match(r.text, /`main` 브랜치에 합쳤습니다 \(커밋 1개\)/);
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 200;\n');
   assert.equal(readFileSync(join(src, 'refund.ts'), 'utf8'), 'export const refund = true;\n');
   assert.equal(git(src, 'log', '-1', '--format=%s'), 'chore: pay.ts 외 1개 수정'); // 대화 제목이 아니다. AI가 없으면 파일 이름을 쓴다
   assert.equal(git(src, 'status', '--porcelain'), '');
-  assert.deepEqual(made(src), []);
-  assert.ok(!existsSync(state.worktree.path));
-  assert.equal(R.loadState(dir).worktree.done, 'merged');
+  assert.deepEqual(made(src), [state.worktree.branch]);
+  assert.equal(git(state.cwd, 'rev-parse', 'HEAD'), git(src, 'rev-parse', 'HEAD'));
+  assert.equal(git(state.cwd, 'status', '--porcelain'), '');
+  const st = R.loadState(dir);
+  assert.deepEqual([st.cwd, st.worktree.path, st.worktree.done], [state.cwd, state.worktree.path, undefined]);
 });
 
 test('작업 방의 !버리기: 워크트리와 브랜치를 지우고 원래 폴더는 그대로 둔다', async () => {
@@ -372,26 +375,44 @@ test('작업 방의 !버리기: 워크트리와 브랜치를 지우고 원래 �
   assert.equal(R.loadState(dir).worktree.done, 'discarded');
 });
 
-test('작업 방의 !머지: 바뀐 것이 없으면 합칠 것이 없다고 알리고 작업을 닫는다', async () => {
-  // [L2·BV] 바뀐 파일 0개
-  const { dir, src } = task(), head = git(src, 'rev-parse', 'HEAD');
+test('작업 방의 !머지: 바뀐 것이 없으면 합칠 것이 없다고 알리고 채팅과 워크트리를 그대로 둔다', async () => {
+  // [L2·BV] 바뀐 파일 0개. 새 요구 R3
+  const { dir, src, state } = task(), head = git(src, 'rev-parse', 'HEAD');
   const r = await run(dir, '!머지');
-  assert.equal(r.closed, true);
-  assert.match(r.text, /^바뀐 게 없어서 합칠 것이 없습니다/);
-  assert.deepEqual([git(src, 'rev-parse', 'HEAD'), made(src).join()], [head, '']);
+  assert.equal(r.closed, undefined);
+  assert.doesNotMatch(r.text, /닫았|끝났/);
+  assert.deepEqual([git(src, 'rev-parse', 'HEAD'), made(src)], [head, [state.worktree.branch]]);
+  assert.ok(existsSync(state.cwd));
+  assert.equal(R.loadState(dir).worktree.done, undefined);
+});
+
+test('머지한 작업 방은 이어서 고쳐 또 합치고 토론으로도 바꾼다', async () => {
+  // [Seq] 새 요구 R1·R2: 머지 → 수정 → 머지 → 토론. "이미 끝난 작업"이 되지 않는다
+  const { dir, src, state } = task();
+  for (const [fee, n] of [[200, 1], [300, 2]]) {
+    writeFileSync(join(state.cwd, 'pay.ts'), `export const fee = ${fee};\n`);
+    const r = await run(dir, '!머지');
+    assert.deepEqual([r.done, r.closed, r.git?.n], [true, undefined, 1], r.text);
+    assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), `export const fee = ${fee};\n`);
+    assert.equal(git(src, 'rev-list', '--count', 'HEAD'), String(n + 1));
+  }
+  assert.doesNotMatch((await run(dir, '!토론')).text ?? '', /이미 끝난 작업/);
+  assert.equal(R.loadState(dir).mode, 'debate');
 });
 
 test('끝난 작업에는 머지·버리기·토론을 다시 할 수 없다', async () => {
-  // [ST] 진행 → 끝남(머지) → 머지·버리기·토론은 금지 전이. 두 번 합치거나 합친 것을 버리면 안 된다
-  const { dir, src, state } = task();
-  writeFileSync(join(state.cwd, 'pay.ts'), 'export const fee = 200;\n');
-  await run(dir, '!머지');
-  const head = git(src, 'rev-parse', 'HEAD'), before = stateFile(dir);
-  for (const text of ['!머지', '!버리기']) assert.deepEqual(await run(dir, text), { text: '이미 끝난 작업입니다.' }, text);
-  assert.match((await run(dir, '!토론')).text, /^이미 끝난 작업입니다/);
-  assert.equal(git(src, 'rev-parse', 'HEAD'), head);
-  assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 200;\n');
-  assert.equal(stateFile(dir), before);
+  // [ST] 진행 → 끝남(버리기, 또는 예전 버전의 머지) → 머지·버리기·토론은 금지 전이. 새로 합치거나 지우면 안 된다
+  // [Assumption] 예전에 합쳐 끝난 채팅도 명령만으로는 다시 열지 않는다 (R7은 말을 걸 때)
+  for (const done of ['discarded', 'merged']) {
+    const { dir, src } = task();
+    await run(dir, '!버리기');
+    const st = R.loadState(dir); R.saveState(dir, { ...st, worktree: { ...st.worktree, done } });
+    const head = git(src, 'rev-parse', 'HEAD'), before = stateFile(dir);
+    for (const text of ['!머지', '!버리기']) assert.deepEqual(await run(dir, text), { text: '이미 끝난 작업입니다.' }, `${done} ${text}`);
+    assert.match((await run(dir, '!토론')).text, /^이미 끝난 작업입니다/);
+    assert.equal(git(src, 'rev-parse', 'HEAD'), head);
+    assert.equal(stateFile(dir), before);
+  }
 });
 
 test('AI가 일하는 중에는 머지도 버리기도 하지 않는다', async t => {

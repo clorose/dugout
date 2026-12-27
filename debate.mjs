@@ -29,7 +29,7 @@ import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
 import { changes, commitsOf, gitDirOf, makeWorktree, reopenWorktree, repoOf, workDir } from './lib/worktree.mjs';
-import { branchOf } from './lib/branch.mjs';
+import { topOf } from './lib/branch.mjs';
 import { takeMoved } from './lib/home-folder.mjs';
 import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
 import { handoff, isSummed } from './lib/handoff.mjs';
@@ -688,14 +688,14 @@ async function soloTurn() {
   state.speaking = null; save();
   if (state.worktree) reportChanges();
 }
-// 작업 폴더가 없어졌으면 다시 만들고 이 방에서 이어 간다. 폴더는 lycao가 만든 것이라 사용자가 방을 새로 열게 하지 않는다. 만들 수 없으면 멈춘다
+// 작업 폴더가 없어졌거나 끝낸 작업이라 지웠으면 다시 만들고 이 방에서 이어 간다. 다른 채널이 이어받은 것(moved)은 만들지 않는다. 폴더는 lycao가 만든 것이라 사용자가 방을 새로 열게 하지 않는다. 만들 수 없으면 멈춘다
 const noFolder = () => new Error(tt('err.cwdMissing', { path: tilde(state.cwd) }));
 async function reopenFolder() {
   if (existsSync(state.cwd)) return;
   if (live) await closeLive(); // 없어진 폴더에서 켜져 있던 AI
-  const old = state.worktree, r = old && !old.done && reopenWorktree(old); if (!r) throw noFolder();
+  const old = state.worktree, r = old && old.done !== 'moved' && reopenWorktree(old); if (!r) throw noFolder();
   state.worktree = r.wt; save();
-  add({ kind: 'system', event: 'reopened', text: [tt(r.kept ? 'sys.reopenedKept' : 'sys.reopened', { path: tilde(state.cwd), branch: r.wt.branch }), old.from && existsSync(old.from) ? tt('sys.reopenedFrom', { path: tilde(old.from) }) : ''].filter(Boolean).join(' ') });
+  add({ kind: 'system', event: 'reopened', text: [tt(old.done ? 'sys.reopenedDone' : r.kept ? 'sys.reopenedKept' : 'sys.reopened', { path: tilde(state.cwd), branch: r.wt.branch }), old.from && existsSync(old.from) ? tt('sys.reopenedFrom', { path: tilde(old.from) }) : ''].filter(Boolean).join(' ') });
 }
 // 다른 앱에서 옮겨 온 채널인데 아직 하던 폴더에서 일하면(2026-12-23 전에 옮긴 것) 자기 작업 폴더로 옮긴다. 지금 옮겨 오는 것(lib/adopt.mjs)과 같다
 //   뒤에서 도는 명령이 있으면 그것이 끝난 다음 말에 옮긴다. 채널끼리 넘긴 것(renew)은 사용자가 고른 폴더라서 그대로 둔다. 저장소가 아니거나 못 옮기면 하던 폴더에서 계속한다
@@ -703,7 +703,7 @@ async function reopenFolder() {
 //   코치 줄에서 main으로 돌렸으면(lib/home-folder.mjs) 하던 작업이 옮겨 간 폴더에서 이어 간다. 원래 폴더의 코드가 바뀌었으므로 뒤에서 돌던 명령도 끈다
 async function ownFolder(slash = false) {
   const from = state.from, me = members[0], old = state.cwd, moved = takeMoved(dir), ran = live?.s.tasks?.length;
-  if (state.worktree || state.coach || !moved && (slash || ran || from?.stay || state.stay || (from ? !from.chat || from.file?.endsWith('history.jsonl') : !branchOf(old).main))) return;
+  if (state.worktree || state.coach || !moved && (slash || ran || from?.stay || state.stay || (from ? !from.chat || from.file?.endsWith('history.jsonl') : topOf(old)?.tree !== false))) return;
   let wt = moved?.wt ?? null; if (!wt) try { wt = makeWorktree(moved?.at ?? old, roomId(), { move: true }); } catch (e) { add({ kind: 'system', event: 'stayed', text: tt('adopt.stay', { path: tilde(old), msg: e.message.split('\n')[0] }) }); }
   if (!wt) { if (from) from.stay = true; else if (repoOf(old)) state.stay = true; return save(); } // 커밋이 아직 없는 저장소면 생긴 뒤에 옮긴다
   if (live) await closeLive();

@@ -171,8 +171,9 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   d.user(tk, '!merge'); await said(tk, '`main` 브랜치에 합쳤습니다 (커밋 1개)');
   assert.ok(existsSync(join(WIZORD, 'codex-made.txt')));
   assert.equal(git('log', '-1', '--format=%s'), 'chore: codex-made.txt 수정'); // 대화 제목을 쓰지 않는다. 가짜 AI가 제목을 못 지어 파일 이름을 쓴다
-  assert.equal(git('branch', '--format=%(refname:short)'), 'main');
-  assert.deepEqual(readdirSync(join(root, '.worktrees')), []);
+  const branches = git('branch', '--format=%(refname:short)'); // 새 요구 R1: 합친 채팅의 브랜치와 작업 폴더는 남는다
+  assert.equal(branches.split('\n').length, 2);
+  assert.equal(readdirSync(join(root, '.worktrees')).length, 1);
 
   // 격리된 AI는 워크트리만 고칠 수 있고 원래 폴더의 파일은 못 읽는다. !버리기면 원래 폴더에 아무것도 안 남는다
   d.user('10', '!격리 클쨩'); await said('10', '**Claude 🔒 ⭐, Codex**');
@@ -182,7 +183,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.match(spoke(tk2, 'Claude'), /claude 작업함\n비밀 파일 막힘/);
   d.user(tk2, '!버리기'); await said(tk2, '바꾼 파일을 되돌렸습니다');
   assert.ok(!existsSync(join(WIZORD, 'claude-made.txt')));
-  assert.equal(git('branch', '--format=%(refname:short)'), 'main');
+  assert.equal(git('branch', '--format=%(refname:short)'), branches); // 버린 것만 없어진다
 
   // 같은 스레드에서 토론 → 작업 → 토론(리뷰) → 머지. 원래 폴더의 커밋 안 된 변경도 가져가서 토론이 본 코드에서 작업한다
   writeFileSync(join(WIZORD, 'dirty.txt'), '커밋 안 함');

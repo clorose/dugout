@@ -284,3 +284,33 @@ test('[R7] 넘겨받아 사용자가 고른 폴더에 있는 채팅과 이미 �
     for (const [r, cwd] of [[handed, d], [tree, side]]) { const g = await talk(r); assert.deepEqual([g.st.cwd, g.st.worktree ?? null], [cwd, null]); }
   } finally { drop(handed, tree); }
 });
+
+// 새 요구 R10: 원래 폴더인지로 가른다. 원래 폴더가 보는 브랜치는 상관없다
+for (const [name, at] of [['feat/… 브랜치', d => onBranch(d, `feat/direct-${n}`)], ['브랜치 없이 커밋만 꺼낸 상태', d => git(d, 'switch', '-q', '--detach')]])
+  test(`원래 폴더가 ${name}여도 거기서 바로 일하던 채팅은 다음 말에 자기 작업 폴더로 옮긴다`, async () => {
+    const d = repo(); at(d); put(d, 'app.js', '하던 것\n'); const was = [work(d), git(d, 'rev-parse', '--abbrev-ref', 'HEAD')], a = room(d);
+    try {
+      const g = await talk(a);
+      assert.equal(g.log.filter(e => e.event === 'adopted').length, 1);
+      assert.deepEqual([g.st.cwd, g.st.worktree.repo], [g.st.worktree.path, d]);
+      assert.ok(g.st.cwd.startsWith(join(ROOT, '.worktrees')) && g.calls.every(c => c.cwd === g.st.cwd));
+      assert.equal(read(g.st.cwd, 'app.js'), '하던 것\n');
+      assert.deepEqual([work(d), git(d, 'rev-parse', '--abbrev-ref', 'HEAD')], was, '원래 폴더는 그대로');
+    } finally { drop(a); }
+  });
+
+test('따로 만든 워크트리가 main을 보고 있어도 그 폴더의 채팅은 옮기지 않는다', async () => {
+  const d = onBranch(repo(), 'feat/home-side'), side = join(tmp, `main-side-${++n}`); git(d, 'worktree', 'add', '-q', side, 'main'); const a = room(side);
+  try {
+    const g = await talk(a);
+    assert.deepEqual([g.st.cwd, g.st.worktree ?? null, g.log.filter(e => e.event === 'adopted').length], [side, null, 0]);
+  } finally { drop(a); }
+});
+
+test('저장소가 아닌 폴더의 채팅은 옮기지 않는다', async () => {
+  const plain = join(tmp, 'plain-chat'); mkdirSync(plain); const a = room(plain);
+  try {
+    const g = await talk(a);
+    assert.deepEqual([g.st.cwd, g.st.worktree ?? null, g.log.filter(e => e.event === 'adopted').length], [plain, null, 0]);
+  } finally { drop(a); }
+});

@@ -371,6 +371,50 @@ test('1:1 작업: 작업 폴더가 없어지면 다시 만들어 이어 가고, 
   start(); await talk('셋', 1); rmSync(wt.path, { recursive: true }); rmSync(src, { recursive: true });
   postToInbox(dir, '넷'); await until(() => loadHistory(dir).at(-1).kind === 'end' && !lockHolder(dir), '실패'); assert.match(loadHistory(dir).at(-1).text, /작업 폴더가 없습니다/); assert.deepEqual([evs('retry').length, evs('session-reset').length, loadState(dir).members[0].sessionId], [0, 0, 'S1']);
 });
+// 새 요구 R7·R8: 끝난 표시(done)가 있고 작업 폴더가 없는 채널. branch = 같은 이름의 옛 브랜치(옛 커밋 b.txt)를 남긴다. 원래 폴더는 그 뒤에 c.txt를 커밋했다
+async function doneRoom(name, done, { branch = false } = {}) {
+  const W = await import('../lib/worktree.mjs'), { saveState } = await import('../lib/room.mjs'), { execFileSync } = await import('node:child_process'), src = join(tmp, name); mkdirSync(src);
+  const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
+  const commit = (cwd, f) => { writeFileSync(join(cwd, f), f); git(cwd, 'add', '-A'); git(cwd, 'commit', '-qm', f); };
+  git(src, 'init', '-q', '-b', 'main'); commit(src, 'a.txt');
+  const r = room(), wt = W.makeWorktree(src, basename(r.dir)); commit(wt.path, 'b.txt');
+  git(src, 'worktree', 'remove', '--force', wt.path); if (!branch) git(src, 'branch', '-D', wt.branch); commit(src, 'c.txt');
+  const st = loadState(r.dir); st.members[0].sessionId = 'S1'; saveState(r.dir, { ...st, cwd: wt.path, worktree: { ...wt, done } });
+  return { ...r, src, wt, git, evs: k => loadHistory(r.dir).filter(e => e.event === k) };
+}
+for (const [done, branch] of [['merged', false], ['merged', true], ['discarded', true]])
+  test(`1:1 작업: ${done}로 끝난 채널(옛 브랜치 ${branch ? '있음' : '없음'})에 말을 걸면 원래 폴더의 지금 커밋으로 작업 폴더를 만들어 답하고, 다시 합칠 수 있다`, async () => {
+    const r = await doneRoom(`done-${done}-${branch}`, done, { branch });
+    postToInbox(r.dir, '이어서'); r.start(); await until(() => loadHistory(r.dir).some(e => e.kind === 'ai' || e.kind === 'end') && !isBusy(r.dir), '답');
+    assert.deepEqual([r.ais(), r.evs('reopened').length], [['답'], 1], loadHistory(r.dir).at(-1).text);
+    assert.doesNotMatch(r.evs('reopened')[0].text, /남아 있지 않/);
+    const st = loadState(r.dir);
+    assert.deepEqual([st.cwd, st.worktree.path, st.worktree.done, st.members[0].sessionId], [r.wt.path, r.wt.path, undefined, 'S1']);
+    assert.equal(r.git(r.wt.path, 'rev-parse', 'HEAD'), r.git(r.src, 'rev-parse', 'HEAD'));
+    assert.deepEqual([existsSync(join(r.wt.path, 'c.txt')), existsSync(join(r.wt.path, 'b.txt'))], [true, false]);
+    assert.equal(r.git(r.wt.path, 'branch', '--show-current'), st.worktree.branch);
+    const args = r.mine().find(c => c.start).start; assert.equal(args[args.indexOf('--resume') + 1], 'S1');
+    assert.deepEqual([r.evs('retry').length, r.evs('session-reset').length], [0, 0]);
+    writeFileSync(join(r.wt.path, 'd.txt'), 'd');
+    const merged = await roomCommand(r.dir, { name: '머지', args: '', title: 'fix: d' });
+    assert.deepEqual([merged.done, merged.closed], [true, undefined], merged.text);
+    assert.deepEqual([existsSync(join(r.src, 'd.txt')), existsSync(join(r.src, 'b.txt'))], [true, false]);
+    await releaseIdle(r.dir);
+  });
+test('1:1 작업: 끝난 채널에 /clear로 말을 걸어도 작업 폴더를 만든다', async () => {
+  const r = await doneRoom('done-clear', 'merged');
+  postToInbox(r.dir, '/clear'); r.start(); await until(() => r.evs('cleared').length === 1 && !isBusy(r.dir), '비움');
+  assert.ok(existsSync(join(r.wt.path, 'c.txt'))); assert.equal(loadState(r.dir).worktree.done, undefined); assert.equal(loadHistory(r.dir).some(e => e.kind === 'end'), false);
+  await releaseIdle(r.dir);
+});
+for (const [name, done, gone] of [['다른 채널이 이어받은(moved)', 'moved', false], ['원래 저장소가 없어진', 'merged', true]])
+  test(`1:1 작업: ${name} 채널은 작업 폴더를 만들지 않고 없다고 알린다`, async () => {
+    const r = await doneRoom(`done-no-${done}`, done);
+    if (gone) rmSync(r.src, { recursive: true });
+    postToInbox(r.dir, '이어서'); r.start(); await until(() => loadHistory(r.dir).some(e => e.kind === 'end') && !lockHolder(r.dir), '실패');
+    assert.match(loadHistory(r.dir).at(-1).text, /작업 폴더가 없습니다/);
+    assert.deepEqual([existsSync(r.wt.path), r.ais(), r.evs('reopened').length, loadState(r.dir).worktree.done], [false, [], 0, done]);
+  });
 // 0.7: 2026-12-23 전에 옮겨 온 채널은 하던 폴더에서 바로 일하고 있었다
 test('1:1 작업: 예전에 옮겨 온 채널은 다음 말에 자기 작업 폴더로 옮겨 이어 간다. 채널끼리 넘긴 것과 저장소가 아닌 것은 그대로 둔다', async () => {
   const { saveState } = await import('../lib/room.mjs'), { execFileSync } = await import('node:child_process'), src = join(tmp, 'moved-old'); mkdirSync(src);

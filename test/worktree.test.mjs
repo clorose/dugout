@@ -40,6 +40,16 @@ const head = dir => git(dir, 'rev-parse', 'HEAD');
 const taskBranches = dir => git(dir, 'branch', '--format=%(refname:short)').split('\n').filter(b => /^[a-z]+-[a-z]+$/.test(b)).join('\n');
 // 원래 폴더가 한 글자도 안 바뀌었는지 볼 때 쓴다: 커밋, 커밋 안 된 변경, stash
 const snapshot = dir => ({ head: head(dir), status: git(dir, 'status', '--porcelain', '-uall'), stash: git(dir, 'stash', 'list') });
+// 합친 결과에서 이어 쓸 워크트리(next)를 뺀 것. next는 '머지 뒤에도 이어 쓴다' 시험들이 본다
+const summary = ({ next, ...r }) => r;
+// 합친 직후의 작업 폴더: 남아 있고, 바뀐 것이 없고, 원래 폴더의 최신 커밋을 본다
+function kept(shop, wt, r) {
+  assert.ok(existsSync(wt.path), '작업 폴더가 남는다');
+  assert.equal(r.next?.path, wt.path);
+  assert.deepEqual([changes(r.next), commitsOf(r.next)], [[], 0]);
+  assert.equal(head(wt.path), head(shop));
+  assert.equal(git(wt.path, 'status', '--porcelain', '-uall'), '');
+}
 
 // ---------- repoOf · workDir · gitDirOf ----------
 
@@ -149,7 +159,7 @@ test('머지: 가져간 폴더 링크가 그대로면 합치고, 원래 폴더�
   rmSync(join(shop, 'deps')); symlinkSync(b, join(shop, 'deps'));
   assert.throws(() => mergeWorktree(wt, 'chore: 링크'), /deps/);
   rmSync(join(shop, 'deps')); symlinkSync(a, join(shop, 'deps'));
-  assert.deepEqual(mergeWorktree(wt, 'chore: 링크'), { merged: 1, into: 'main' });
+  assert.deepEqual(summary(mergeWorktree(wt, 'chore: 링크')), { merged: 1, into: 'main' });
   assert.equal(readlinkSync(join(shop, 'deps')), a); assert.equal(read(a, 'keep.txt'), '그대로\n');
 });
 
@@ -265,18 +275,19 @@ test('바뀐 파일: 한글 이름을 그대로 알린다', () => {
 
 // ---------- 머지 ----------
 
-// [L1·EP] README !머지: 바뀐 파일을 커밋하고 원래 폴더에서 지금 체크아웃된 브랜치에 합친 뒤 워크트리와 브랜치를 지운다
-test('머지: 커밋 안 한 변경을 받은 메시지로 커밋해 원래 브랜치에 합치고, 워크트리와 브랜치를 지운다', () => {
+// [L1·EP] README !머지: 바뀐 파일을 커밋하고 원래 폴더에서 지금 체크아웃된 브랜치에 합친 다. 새 요구 R1: 워크트리와 브랜치는 남긴다
+test('머지: 커밋 안 한 변경을 받은 메시지로 커밋해 원래 브랜치에 합치고, 워크트리와 브랜치는 남긴다', () => {
   const shop = repo(), wt = makeWorktree(shop, roomId());
   write(wt.path, 'app.js', APP.replace('0.1', '0.2')); write(wt.path, 'coupon.js', 'export const coupon = 0.05;\n');
-  assert.deepEqual(mergeWorktree(wt, 'chore: 세금 계산 고치기'), { merged: 1, into: 'main' });
+  const r = mergeWorktree(wt, 'chore: 세금 계산 고치기');
+  assert.deepEqual(summary(r), { merged: 1, into: 'main' });
   assert.equal(read(shop, 'app.js'), APP.replace('0.1', '0.2'));
   assert.equal(read(shop, 'coupon.js'), 'export const coupon = 0.05;\n');
   assert.equal(git(shop, 'log', '-1', '--format=%s'), 'chore: 세금 계산 고치기');
   assert.equal(git(shop, 'status', '--porcelain'), '');
-  assert.ok(!existsSync(wt.path));
-  assert.equal(taskBranches(shop), '');
-  assert.equal(git(shop, 'worktree', 'list', '--porcelain').match(/^worktree /gm).length, 1, '남은 워크트리는 원래 폴더뿐');
+  kept(shop, wt, r);
+  assert.equal(taskBranches(shop), wt.branch);
+  assert.equal(git(shop, 'worktree', 'list', '--porcelain').match(/^worktree /gm).length, 2, '원래 폴더와 작업 폴더');
 });
 
 // [L1·EP] [Assumption] AI가 이미 다 커밋했으면 그 커밋들을 그대로 합친다 (빈 커밋을 더 만들지 않는다)
@@ -284,7 +295,7 @@ test('머지: AI가 이미 다 커밋했으면 커밋을 더 만들지 않고 �
   const shop = repo(), wt = makeWorktree(shop, roomId());
   write(wt.path, 'a.js', '1\n'); git(wt.path, 'add', '-A'); git(wt.path, 'commit', '-q', '-m', 'AI 첫 커밋');
   write(wt.path, 'b.js', '2\n'); git(wt.path, 'add', '-A'); git(wt.path, 'commit', '-q', '-m', 'AI 둘째 커밋');
-  assert.deepEqual(mergeWorktree(wt, 'chore: 쓰이지 않을 제목'), { merged: 2, into: 'main' });
+  assert.deepEqual(summary(mergeWorktree(wt, 'chore: 쓰이지 않을 제목')), { merged: 2, into: 'main' });
   assert.deepEqual(git(shop, 'log', '--format=%s').split('\n'), ['AI 둘째 커밋', 'AI 첫 커밋', '처음']);
 });
 
@@ -293,18 +304,22 @@ test('머지: AI 커밋 뒤에 남은 변경이 있으면 그것까지 커밋한
   const shop = repo(), wt = makeWorktree(shop, roomId());
   write(wt.path, 'a.js', '1\n'); git(wt.path, 'add', '-A'); git(wt.path, 'commit', '-q', '-m', 'AI 커밋');
   write(wt.path, 'b.js', '2\n');
-  assert.deepEqual(mergeWorktree(wt, 'chore: 남은 것'), { merged: 2, into: 'main' });
+  assert.deepEqual(summary(mergeWorktree(wt, 'chore: 남은 것')), { merged: 2, into: 'main' });
   assert.deepEqual(git(shop, 'log', '--format=%s').split('\n'), ['chore: 남은 것', 'AI 커밋', '처음']);
   assert.equal(read(shop, 'b.js'), '2\n');
 });
 
-// [L2·EP] 바뀐 것이 없으면 합칠 것이 없다. 워크트리와 브랜치만 치우고 원래 폴더에는 커밋이 안 생긴다
-test('머지: AI가 바꾼 것이 없으면 nothing이고 원래 폴더에 커밋이 생기지 않는다', () => {
+// [L2·EP] [Seq] 새 요구 R3: 합칠 것이 없으면 원래 폴더에 커밋이 안 생기고 워크트리와 브랜치도 남는다. 그 뒤에 고치면 합쳐진다
+test('머지: AI가 바꾼 것이 없으면 nothing이고 워크트리가 남아, 그 뒤에 고친 것을 합칠 수 있다', () => {
   const shop = repo(), wt = makeWorktree(shop, roomId()), before = snapshot(shop);
-  assert.deepEqual(mergeWorktree(wt, 'chore: 없음'), { nothing: true });
+  const r = mergeWorktree(wt, 'chore: 없음');
+  assert.deepEqual(summary(r), { nothing: true });
   assert.deepEqual(snapshot(shop), before);
-  assert.ok(!existsSync(wt.path));
-  assert.equal(taskBranches(shop), '');
+  assert.equal(r.next?.path, wt.path);
+  assert.ok(existsSync(wt.path) && taskBranches(shop) === wt.branch);
+  write(wt.path, 'coupon.js', '5%\n');
+  assert.equal(mergeWorktree(r.next, 'chore: 쿠폰').merged, 1);
+  assert.equal(read(shop, 'coupon.js'), '5%\n');
 });
 
 // [L3·Neg] 가져온 변경은 사용자의 것이다. AI가 아무것도 안 했으면 그것을 대신 커밋하면 안 된다
@@ -312,9 +327,10 @@ test('머지: 가져온 변경만 있고 AI가 고친 것이 없으면 커밋하
   const shop = repo();
   write(shop, 'app.js', APP + 'const coupon = 0.05;\n'); write(shop, 'memo.txt', '메모\n');
   const before = snapshot(shop), wt = makeWorktree(shop, roomId());
-  assert.deepEqual(mergeWorktree(wt, 'chore: 없음'), { nothing: true });
+  assert.equal(mergeWorktree(wt, 'chore: 없음').nothing, true);
   assert.deepEqual(snapshot(shop), before);
   assert.equal(read(shop, 'app.js'), APP + 'const coupon = 0.05;\n');
+  assert.equal(read(wt.path, 'memo.txt'), '메모\n', '작업 폴더도 남는다');
 });
 
 // [L1·EP] README: 가져갔던 커밋 안 된 변경이 원래 폴더에 그대로 있으면 잠시 치워 두고 합친다(합친 결과에 들어 있다)
@@ -323,7 +339,7 @@ test('머지: 가져갔던 변경(수정·새 파일·삭제)이 원래 폴더�
   write(shop, 'app.js', APP + 'const coupon = 0.05;\n'); write(shop, 'memo.txt', '메모\n'); rmSync(join(shop, 'legacy.js'));
   const wt = makeWorktree(shop, roomId());
   write(wt.path, 'ai.js', 'AI가 만든 파일\n');
-  assert.deepEqual(mergeWorktree(wt, 'chore: 쿠폰'), { merged: 1, into: 'main' });
+  assert.deepEqual(summary(mergeWorktree(wt, 'chore: 쿠폰')), { merged: 1, into: 'main' });
   assert.equal(git(shop, 'status', '--porcelain'), '', '치워 둔 변경이 커밋 안 된 채로 다시 나오지 않는다');
   assert.equal(git(shop, 'show', 'HEAD:app.js') + '\n', APP + 'const coupon = 0.05;\n');
   assert.equal(git(shop, 'show', 'HEAD:memo.txt'), '메모');
@@ -355,7 +371,7 @@ test('순서: 또 고쳐서 거절된 뒤 원래 폴더를 되돌리고 다시 �
   write(shop, 'memo.txt', '메모\n더 쓴 줄\n');
   assert.throws(() => mergeWorktree(wt, 'chore: 쿠폰'), /또 바뀌어서/);
   write(shop, 'memo.txt', '메모\n');
-  assert.deepEqual(mergeWorktree(wt, 'chore: 쿠폰'), { merged: 1, into: 'main' });
+  assert.deepEqual(summary(mergeWorktree(wt, 'chore: 쿠폰')), { merged: 1, into: 'main' });
   assert.equal(read(shop, 'ai.js'), 'AI가 만든 파일\n');
   assert.equal(git(shop, 'status', '--porcelain'), '');
   assert.equal(git(shop, 'stash', 'list'), '');
@@ -377,7 +393,7 @@ test('머지: AI가 안 건드린 파일의 커밋 안 된 변경은 그대로 �
   const shop = repo(), wt = makeWorktree(shop, roomId());
   write(wt.path, 'ai.js', 'AI가 만든 파일\n');
   write(shop, 'lib/price.js', 'export const price = 2000;\n');
-  assert.deepEqual(mergeWorktree(wt, 'chore: 파일 추가'), { merged: 1, into: 'main' });
+  assert.deepEqual(summary(mergeWorktree(wt, 'chore: 파일 추가')), { merged: 1, into: 'main' });
   assert.equal(read(shop, 'ai.js'), 'AI가 만든 파일\n');
   assert.equal(git(shop, 'status', '--porcelain'), ' M lib/price.js');
   assert.equal(read(shop, 'lib/price.js'), 'export const price = 2000;\n');
@@ -424,7 +440,7 @@ test('머지: 치워 두고 합치는 데 성공해도 사용자가 쌓아 둔 s
   write(shop, 'memo.txt', '메모\n');
   const wt = makeWorktree(shop, roomId());
   write(wt.path, 'ai.js', 'AI가 만든 파일\n');
-  assert.deepEqual(mergeWorktree(wt, 'chore: 파일 추가'), { merged: 1, into: 'main' });
+  assert.deepEqual(summary(mergeWorktree(wt, 'chore: 파일 추가')), { merged: 1, into: 'main' });
   assert.equal(git(shop, 'stash', 'list'), 'stash@{0}: On main: 사용자가 쌓아 둔 것');
   assert.match(git(shop, 'stash', 'show', '-p', 'stash@{0}'), /\+export const price = 9999;/);
   assert.equal(git(shop, 'status', '--porcelain'), '');
@@ -435,7 +451,7 @@ test('머지: 원래 브랜치에 그사이 다른 커밋이 생겼어도 충돌
   const shop = repo(), wt = makeWorktree(shop, roomId());
   write(wt.path, 'ai.js', 'AI가 만든 파일\n');
   write(shop, 'notes.md', '사용자가 그사이 커밋한 것\n'); git(shop, 'add', '-A'); git(shop, 'commit', '-q', '-m', '사용자 커밋');
-  assert.deepEqual(mergeWorktree(wt, 'chore: 파일 추가'), { merged: 1, into: 'main' });
+  assert.deepEqual(summary(mergeWorktree(wt, 'chore: 파일 추가')), { merged: 1, into: 'main' });
   assert.equal(read(shop, 'ai.js'), 'AI가 만든 파일\n');
   assert.equal(read(shop, 'notes.md'), '사용자가 그사이 커밋한 것\n');
   const subjects = git(shop, 'log', '--format=%s').split('\n');
@@ -448,7 +464,7 @@ test('머지: 작업을 시작한 뒤 원래 폴더가 다른 브랜치로 옮�
   const shop = repo(), wt = makeWorktree(shop, roomId());
   write(wt.path, 'ai.js', 'AI가 만든 파일\n');
   git(shop, 'checkout', '-q', '-b', 'feature/coupon');
-  assert.deepEqual(mergeWorktree(wt, 'chore: 파일 추가'), { merged: 1, into: 'feature/coupon' });
+  assert.deepEqual(summary(mergeWorktree(wt, 'chore: 파일 추가')), { merged: 1, into: 'feature/coupon' });
   assert.equal(git(shop, 'rev-parse', 'main'), wt.base, 'main은 그대로');
   assert.equal(git(shop, 'show', 'feature/coupon:ai.js'), 'AI가 만든 파일');
 });
@@ -471,9 +487,70 @@ test('머지: 한글 이름의 가져간 변경도 치워 두고 합친다', () 
   write(shop, '가격표.txt', '1000원\n2000원\n');
   const wt = makeWorktree(shop, roomId());
   write(wt.path, 'ai.js', 'AI가 만든 파일\n');
-  assert.deepEqual(mergeWorktree(wt, 'chore: 파일 추가'), { merged: 1, into: 'main' });
+  assert.deepEqual(summary(mergeWorktree(wt, 'chore: 파일 추가')), { merged: 1, into: 'main' });
   assert.equal(git(shop, 'status', '--porcelain'), '');
   assert.equal(read(shop, '가격표.txt'), '1000원\n2000원\n');
+});
+
+// ---------- 머지 뒤에도 이어 쓴다 (새로 만든 채팅) ----------
+
+// [Seq] [Inv] 새 요구 R1: 원래 폴더가 앞서 있었어도 머지 직후 작업 폴더는 원래 폴더의 최신 커밋과 같고, 바뀐 파일·안 합친 커밋은 0
+test('이어 쓰기: 원래 폴더가 그사이 앞서 있었어도 머지하면 작업 폴더가 합친 커밋에 맞춰진다', () => {
+  const shop = repo(), wt = makeWorktree(shop, roomId());
+  write(wt.path, 'ai.js', 'AI\n');
+  write(shop, 'notes.md', '그사이 커밋\n'); git(shop, 'add', '-A'); git(shop, 'commit', '-q', '-m', '사용자 커밋');
+  const r = mergeWorktree(wt, 'chore: ai');
+  kept(shop, wt, r);
+  assert.equal(read(wt.path, 'notes.md'), '그사이 커밋\n');
+});
+
+// [Seq] 새 요구 R2: 고치고 합치기를 되풀이하면 매번 새로 바뀐 것만 합쳐진다 (AI가 직접 커밋한 것 포함)
+test('이어 쓰기: 세 번 고치고 합쳐도 매번 새 커밋 하나만 들어간다', () => {
+  const shop = repo(); let wt = makeWorktree(shop, roomId());
+  for (const [i, byAi] of [[1, false], [2, true], [3, false]]) {
+    write(wt.path, `step${i}.js`, `${i}\n`);
+    if (byAi) { git(wt.path, 'add', '-A'); git(wt.path, 'commit', '-q', '-m', `합치기 ${i}`); }
+    assert.deepEqual(changes(wt), [{ status: 'A', file: `step${i}.js` }]);
+    const r = mergeWorktree(wt, `합치기 ${i}`);
+    assert.deepEqual(summary(r), { merged: 1, into: 'main' });
+    kept(shop, wt, r); wt = r.next;
+  }
+  assert.deepEqual(git(shop, 'log', '--format=%s').split('\n'), ['합치기 3', '합치기 2', '합치기 1', '처음']);
+});
+
+// [Seq] [Inv] 새 요구 R2·R4: 한 번 합친 뒤의 머지가 실패해도 원래 폴더와 작업 폴더는 머지 전 그대로다
+for (const [name, block, why] of [
+  ['충돌', shop => { write(shop, 'app.js', APP.replace('500', '700')); git(shop, 'commit', '-q', '-am', '수수료 700'); }, /충돌/],
+  ['원래 폴더에서 같은 파일을 고침', shop => write(shop, 'app.js', APP.replace('500', '700')), /또 바뀌어서 합치지 않았습니다: app\.js/],
+]) test(`이어 쓰기: 두 번째 머지가 실패하면(${name}) 양쪽 다 그대로다`, () => {
+  const shop = repo(), wt = makeWorktree(shop, roomId());
+  write(wt.path, 'first.js', '1\n');
+  const next = mergeWorktree(wt, 'chore: 첫 번째').next;
+  assert.ok(next && existsSync(wt.path), '첫 머지 뒤에 작업 폴더가 남는다');
+  write(next.path, 'app.js', APP.replace('500', '900'));
+  block(shop);
+  const before = snapshot(shop);
+  assert.throws(() => mergeWorktree(next, 'chore: 두 번째'), why);
+  assert.deepEqual(snapshot(shop), before);
+  assert.equal(read(next.path, 'app.js'), APP.replace('500', '900'));
+  assert.deepEqual(changes(next), [{ status: 'M', file: 'app.js' }]);
+});
+
+// [EP] [Reg] 새 요구 R5: AI가 작업 폴더의 브랜치를 바꿨거나 detached로 커밋했어도 지금 보는 커밋이 합쳐진다
+for (const [name, act] of [
+  ['다른 브랜치로 바꿔 커밋', p => { git(p, 'switch', '-q', '-c', 'feat/ai'); write(p, 'ai.js', 'AI\n'); git(p, 'add', '-A'); git(p, 'commit', '-q', '-m', 'AI'); }],
+  ['다른 브랜치로 바꾸고 커밋 안 함', p => { git(p, 'switch', '-q', '-c', 'feat/ai'); write(p, 'ai.js', 'AI\n'); }],
+  ['detached로 커밋', p => { git(p, 'switch', '-q', '--detach'); write(p, 'ai.js', 'AI\n'); git(p, 'add', '-A'); git(p, 'commit', '-q', '-m', 'AI'); }],
+]) test(`머지: AI가 작업 폴더에서 ${name}해도 실제로 합쳐지고, 이어서 또 합친다`, () => {
+  const shop = repo(), wt = makeWorktree(shop, roomId());
+  act(wt.path);
+  const r = mergeWorktree(wt, 'chore: ai');
+  assert.deepEqual(summary(r), { merged: 1, into: 'main' });
+  assert.equal(existsSync(join(shop, 'ai.js')) && read(shop, 'ai.js'), 'AI\n', '합쳤다고 했으면 원래 폴더에 있어야 한다');
+  kept(shop, wt, r);
+  write(wt.path, 'more.js', '더\n');
+  assert.equal(mergeWorktree(r.next, 'chore: more').merged, 1);
+  assert.equal(read(shop, 'more.js'), '더\n');
 });
 
 // ---------- 버리기 ----------
