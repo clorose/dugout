@@ -314,10 +314,12 @@ async function endRename(save) {
 }
 $('#tagnav').addEventListener('keydown', e => { if (!e.target.matches('input.rn')) return; if (e.key === 'Enter') { e.preventDefault(); endRename(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endRename(false); } });
 $('#tagnav').addEventListener('focusout', e => { if (e.target.matches('input.rn')) endRename(true); });
+// 원래 폴더를 이 컴퓨터의 파일 관리자로 연다. 폰에서는 창이 여기에 안 뜨므로 메뉴에 넣지 않는다 (isLocal)
+async function openProj(name) { const r = await api('/api/projects/open', { json: { name } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') })); if (r.error) popup(r.error); }
 // 왼쪽 프로젝트 줄과 태그 줄의 우클릭(폰은 길게 누르기)
 function sideMenu(el, x, y) {
   const p = el.closest('#projects [data-p], #projMore [data-p]')?.dataset.p, t = el.closest('#tagnav [data-f^="tag-"]')?.dataset.f.slice(4);
-  if (p) { menuAt(x, y, [[tr('act.removeProj'), () => removeProj(p), 'danger']]); return true; }
+  if (p) { menuAt(x, y, [...(isLocal ? [[tr('act.openFolder'), () => openProj(p)]] : []), [tr('act.removeProj'), () => removeProj(p), 'danger']]); return true; }
   if (t) { menuAt(x, y, [[tr('act.rename'), () => startRename(t)], ...(DASHDATA?.tagNames?.[t] ? [[tr('tag.resetTo', { name: tr(`tag.${t}`) }), async () => { renaming = t; renderNav(); $('#tagnav input.rn').value = ''; endRename(true); }]] : [])]); return true; }
   return false;
 }

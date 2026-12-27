@@ -32,7 +32,8 @@ import { briefing, briefPlan } from '../lib/briefing.mjs';
 import { headquarters } from '../lib/hq.mjs';
 import { jobs, approve, dismiss } from '../lib/commander.mjs';
 import { loadManager, saveManager, managerState, managerSettings, tickManager } from '../lib/manager.mjs';
-import { blocked } from '../lib/guard.mjs';
+import { blocked, fromHere } from '../lib/guard.mjs';
+import { openFolder } from '../lib/open-ui.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { addHqLog, forgetTalk, hqLog } from '../lib/hq-log.mjs';
@@ -361,6 +362,15 @@ async function handle(req, res) {
       if (b.do === 'keep' && !title) throw new Error(tt('merge.needTitle'));
       await freeHome(at); if (b.do === 'drop') return json(res, 200, dropFiles(at, picks));
       const r = await keepFiles(at, title, picks); return json(res, 200, { ...r, ...((r.secret.length || !r.n) && { note: keptText(r) }) });
+    } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // 프로젝트의 원래 폴더를 이 컴퓨터의 파일 관리자로 연다. { name }. 경로는 받지 않는다
+  if (req.method === 'POST' && p === '/api/projects/open') {
+    const name = String((await readBody(req))?.name ?? '');
+    try {
+      if (!fromHere(req)) throw new Error(tt('err.openHere'));
+      const at = await folderOf(name, [...indexedRooms(), ...await liveSessions()]); if (!at) throw new Error(tt('coach.noFolder', { project: name }));
+      await openFolder(untilde(at)); return json(res, 200, { ok: true });
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 이 프로젝트에서 열린 채팅이 없는 워크트리 (보기만). 프로젝트 화면이 열 때와 30초마다 부른다
