@@ -95,7 +95,7 @@ async function look() {
   const x = DASHDATA.sessions?.find(s => s.id === id), was = unseenOf(DASHDATA).some(s => s.id === id);
   // asked = 시킨 압축이 끝났다는 줄. 목록이 새 답으로 세니(lib/dashboard.mjs의 roomInfo) 여기서도 읽은 것으로 적어야 점이 사라진다
   const at = current ? lastView?.history?.findLast(e => e.kind === 'ai' || e.kind === 'end' || e.asked)?.ts : x?.unseen ? timeOf(x) : null;
-  if (!at || looked === id + at || (current && $('#chat').hidden)) return;
+  if (!at || looked === id + at || (current && $('#chat').hidden) || FV) return; // 파일을 보는 중이면 뒤의 대화는 안 본 것이다
   looked = id + at;
   await api(`/api/${current ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/seen`, { json: { at } }).catch(() => { looked = ''; });
   if (was) refresh();
@@ -122,6 +122,7 @@ function blankPane() {
   renderDash();
 }
 function showPane(id) {
+  closeFile(false);
   if (id !== 'srvView') currentSrv = null;
   if (id !== 'agentView') currentArch = null;
   if (id !== 'firstView' && !$('#firstView').hidden) leaveFirst();

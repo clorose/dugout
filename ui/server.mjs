@@ -61,6 +61,7 @@ import { setTag, setTagName, setTimes, timesOf, loadTags, setOrder } from '../li
 import { setTitle, linkTitle, loadTitles } from '../lib/titles.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
 import { shownPath, shownHeaders, framed, withLocalImages } from '../lib/visuals.mjs';
+import { findFile, readFile as openedFile } from '../lib/files.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
 import { checkSetup } from '../lib/setup.mjs';
 import { SUPPORTED_LOCALES, clearI18nCache, resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
@@ -386,7 +387,7 @@ async function handle(req, res) {
     try { const o = { cli: b.cli, cwd: checkCwd(b.cwd ?? ''), text: b.text }; return json(res, 201, hasPty() ? await startPtySession(o) : await startSession(o)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 세션 하나: 대화 마지막 쪽(GET), 그 앞 대화(history?key=&before=), 답장(message), 선택 창 키(keys, tmux만), 끝내기(close, tmux와 Orca 터미널)
-  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|options|queue|keys|stop|stop-task|close|hide|seen|history|watch|title|context))?$/);
+  const sm = p.match(/^\/api\/sessions\/([^/]+)(?:\/(message|options|queue|keys|stop|stop-task|close|hide|seen|history|watch|title|context|file))?$/);
   if (sm) {
     // tmux 칸 id에 %가 있어서, 인코딩 안 하고 보낸 주소(tmux:%0)도 그대로 받는다 (잘못된 인코딩으로 서버가 죽지 않게)
     let id = sm[1]; try { id = decodeURIComponent(id); } catch {}
@@ -395,6 +396,7 @@ async function handle(req, res) {
       // 읽어 가는 것만으로는 본 것이 아니다. 사용자가 그 화면을 보고 있을 때 화면이 seen으로 알린다
       if (req.method === 'GET' && !act) { const d = await sessionDetail(id); linkTitle(id, sessionFile(id)); if (d?.usage && d.agent === 'claude' && d.source !== 'peer') d.usage = { ...d.usage, cap: claudeCap() }; return d ? json(res, 200, { ...d, ...queueView(id, d) }) : json(res, 404, { error: tt('err.noSession') }); }
       if (req.method === 'GET' && act === 'context') { if (!sessionFile(id)) await sessionDetail(id); return json(res, 200, await contextOf(id.startsWith('r:') ? null : sessionFile(id), url)); } // 다른 컴퓨터의 대화(r:)는 여기서 이어 켤 수 없다
+      if (req.method === 'GET' && act === 'file') { const x = (await collectSessions({ peers: false })).find(x => x.id === id), cwd = x && !x.host && x.project; return sendFile(req, res, url, cwd ? { cwd: cwd.replace(/^~(?=\/|$)/, homedir()) } : null); }
       if (req.method === 'GET' && act === 'history') { const h = await sessionHistory(id, url.searchParams.get('key'), Math.max(0, Number(url.searchParams.get('before')) || 0)); return h ? json(res, 200, h) : json(res, 404, { error: tt('err.noHistory') }); }
       if (req.method === 'POST' && act === 'seen') { const b = await readBody(req); if (b.unread) markSessionUnseen(id, Number(b.at)); else markSessionSeen(id); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && act === 'message') { const b = await readBody(req), r = await say(id, b.text, { slot: b.slot ?? null }); markSessionSeen(id); return json(res, 200, { ...r, ...queueView(id) }); }
@@ -563,6 +565,17 @@ function sendShown(req, res, f, name) {
   if (!f || (html && dest && dest !== 'iframe')) return json(res, 404, { error: tt('err.noImage') });
   res.writeHead(200, shownHeaders(name)); return res.end(html ? framed(readFileSync(f, 'utf8'), readFileSync(join(here, 'app.css'), 'utf8')) : readFileSync(f));
 }
+// 답 속 링크로 연 파일 (lib/files.mjs). raw=1이면 그림·HTML 자체를, 아니면 이름과 글을 준다. where = 그 대화의 폴더, 없으면(다른 기기의 대화) 열지 않는다
+function sendFile(req, res, url, where) {
+  const q = url.searchParams, dest = req.headers['sec-fetch-dest'];
+  if (!where) return json(res, 200, { no: 'far' });
+  const from = q.get('from'), base = from && findFile(from, where); // 연 문서 안의 링크는 그 문서가 있는 폴더에서 찾는다
+  const f = openedFile(q.get('path'), { ...where, from: base && !base.no ? base.full : null });
+  if (q.get('raw') !== '1') { const { buf, ...o } = f; return json(res, 200, f.kind === 'html' ? { ...o, text: undefined } : o); }
+  if (f.kind === 'image') { res.writeHead(200, { ...shownHeaders(`x.${f.ext}`), 'cache-control': 'no-cache' }); return res.end(f.buf); }
+  if (f.kind !== 'html' || (dest && dest !== 'iframe')) return json(res, 404, { error: tt('err.noImage') });
+  res.writeHead(200, shownHeaders('x.html')); return res.end(framed(withLocalImages(f.text, dirname(f.full)), readFileSync(join(here, 'app.css'), 'utf8')));
+}
 // 채널 하나를 다루는 길. 짝 기기의 요청도 lib/peer-server.mjs가 걸러서 여기로 보낸다
 async function roomRoute(req, res, url) {
   const p = url.pathname;
@@ -572,11 +585,12 @@ async function roomRoute(req, res, url) {
     const id = decodeURIComponent(sv[1]), name = decodeURIComponent(sv[2]); return sendShown(req, res, safeId(id) && shownPath(dirOf(id), name), name);
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|commands|watch|before|left)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|commands|watch|before|left|file)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
 
+    if (action === 'file' && req.method === 'GET') { const st = loadState(dir); return sendFile(req, res, url, { cwd: st?.cwd, worktree: st?.worktree, room: dir }); }
     if (action === 'events') {
       // 긴 대화는 기록이 몇 MB다. 압축하고, tail=1이면 두 번째부터는 앞에서 보낸 것과 달라진 곳(from번째)부터만 보낸다. 말마다 전부 다시 보내면 폰에서는 다 받기 전에 다음 것이 온다
       const gz = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '') ? createGzip({ level: 4 }) : null, tail = url.searchParams.get('tail') === '1';
