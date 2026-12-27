@@ -268,11 +268,12 @@ function showCtx(ch, x, y, extra = []) {
     if (b.dataset.tag != null) return tagIt(id, b.dataset.tag && b.dataset.tag !== it.tag ? b.dataset.tag : null);
     const title = ch.title || it.title || tr('ctx.thisChat');
     if (b.dataset.act === 'close') {
-      if (!(await popup(tr('ctx.confirmClose', { title }), { ok: tr('ctx.closeSession'), danger: true }))) return;
+      if (!(await popup('', { title: tr('ctx.confirmClose', { title }), ok: tr('ctx.closeSession'), danger: true }))) return;
       return takeOut(id, `/api/sessions/${encodeURIComponent(id)}/close`);
     }
     if (b.dataset.act === 'hide') return takeOut(id, `/api/sessions/${encodeURIComponent(id)}/hide`, { on: true });
-    if (!(await popup(tr('ctx.confirmDelete', { title }), { ok: tr('act.delete'), danger: true }))) return;
+    const [delTitle, delNote] = tr('ctx.confirmDelete', { title }).split('\n');
+    if (!(await popup('', { title: delTitle, note: delNote ?? '', ok: tr('act.delete'), danger: true }))) return;
     if (await takeOut(id, `/api/rooms/${encodeURIComponent(id)}/delete`)) loadTrash();
   };
 }
@@ -289,7 +290,8 @@ function menuAt(x, y, items) {
 }
 // 프로젝트 삭제: lycao에서만 뺀다 (폴더와 대화 파일은 그대로). 되살리기는 프로젝트 옆 +로 같은 폴더를 다시 추가 (lib/projects.mjs addProject)
 async function removeProj(name, on = true) {
-  if (on && !(await popup(tr('ctx.confirmRemoveProj', { name }), { ok: tr('act.removeProj'), danger: true }))) return;
+  const [rmTitle, rmNote] = tr('ctx.confirmRemoveProj', { name }).split('\n');
+  if (on && !(await popup('', { title: rmTitle, note: rmNote ?? '', ok: tr('act.removeProj'), danger: true }))) return;
   const r = await api('/api/projects/remove', { json: { name, on } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) return popup(r.error);
   $('#navSay').textContent = tr(on ? 'nav.projRemoved' : 'nav.projRestored', { name });

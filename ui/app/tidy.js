@@ -32,7 +32,7 @@ async function tidyRun(act, btn, body = {}) {
 }
 $('#tidyForm').onsubmit = e => e.preventDefault();
 $('#tidyKeep').onclick = () => { const m = TIDY; if (!m?.picks.size || m.busy) return; const title = tidyTitle.value.trim(); if (!title) { tidyErr.textContent = tr('merge.needTitle'); return tidyTitle.focus(); } tidyRun('keep', $('#tidyKeep'), { title }); };
-$('#tidyDrop').onclick = async () => { const m = TIDY; if (!m?.picks.size || m.busy) return; if (await popup(tr('tidy.dropAsk', { n: m.picks.size }), { ok: tr('tidy.drop', { n: m.picks.size }), danger: true }) && TIDY === m) tidyRun('drop', $('#tidyDrop')); };
+$('#tidyDrop').onclick = async () => { const m = TIDY; if (!m?.picks.size || m.busy) return; if (await popup(tr('tidy.dropAsk', { n: m.picks.size }), { title: tr('tidy.drop', { n: m.picks.size }), ok: tr('tidy.drop', { n: m.picks.size }), danger: true }) && TIDY === m) tidyRun('drop', $('#tidyDrop')); };
 $('#tidyMove').onclick = () => { const m = TIDY; if (!m || m.busy) return; tidyDlg.close(); goHome(m.p, 'main'); };
 // 고른 것이 있으면 그 파일만 맡긴다
 $('#tidyCoach').onclick = async () => {

@@ -116,7 +116,7 @@ $('#mergeForm').onsubmit = e => {
 $('#mergeUndo').onclick = async () => {
   const m = MERGE; if (!m || m.busy) return;
   const u = undoSpec(m);
-  if (await popup(u.ask, { ok: u.label, danger: true }) && MERGE === m) mergeRun('discard', $('#mergeUndo'), tr('act.undoing'), {});
+  if (await popup(u.ask, { title: u.label, ok: u.label, danger: true }) && MERGE === m) mergeRun('discard', $('#mergeUndo'), tr('act.undoing'), {});
 };
 $('#mergeFiles').onchange = e => {
   const m = MERGE, inp = e.target; if (!m || inp.type !== 'checkbox') return;

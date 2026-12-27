@@ -31,13 +31,20 @@ function homeRow(p) {
 }
 async function goHome(p, act) {
   if (homeBusy) return; homeBusy = p; renderDash();
-  const call = (q, o) => api(`/api/projects/home${q}`, o).then(r => r.json()).catch(() => ({ error: tr('common.netError') })), list = l => l.map(t => t.title).join(', ');
+  const call = (q, o) => api(`/api/projects/home${q}`, o).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
   try {
     if (act === 'main') {
       const v = await call(`?name=${encodeURIComponent(p)}`); if (v.error || v.stop) return void await popup(v.error ?? v.stop);
       const on = v.branch === v.base, rooms = v.talks.filter(t => !t.tell), told = v.talks.filter(t => t.tell);
-      const text = [tr(on ? 'home.askFiles' : 'home.askMain', { branch: v.branch ?? tr('home.detached'), base: v.base, n: v.files }), rooms.length && tr('home.askRooms', { list: list(rooms) }), told.length && tr('home.askTell', { list: list(told) }), tr('home.askKeep')].filter(Boolean).join('\n\n');
-      if (!await popup(text, { ok: on ? tr('home.move') : tr('home.toBase', { base: v.base }) })) return;
+      const rows = [
+        !on && { label: tr('home.rowBranch'), route: [v.branch ?? tr('home.detached'), v.base] },
+        v.files > 0 && { label: tr('home.rowFiles'), value: tr('home.rowFilesVal', { n: v.files }) },
+        rooms.length && { label: rooms.length > 1 ? tr('home.askRoomsN', { n: rooms.length }) : tr('home.askRooms'), chips: rooms.map(t => t.title) },
+        told.length && { label: told.length > 1 ? tr('home.askTellN', { n: told.length }) : tr('home.askTell'), chips: told.map(t => t.title) },
+      ].filter(Boolean);
+      const title = on ? tr('home.askFilesTitle') : tr('home.askMainTitle', { base: v.base });
+      const text = tr(on ? 'home.askFiles' : 'home.askMain', { base: v.base });
+      if (!await popup(text, { title, rows, note: tr('home.askKeep'), ok: on ? tr('home.move') : tr('home.toBase', { base: v.base }) })) return;
     }
     const r = await call('', { json: { name: p, do: act, tell: true } });
     if (r.error) await popup(r.error); else if (r.failed?.length) await popup(tr('home.failed', { list: r.failed.join(', '), path: r.path }));
