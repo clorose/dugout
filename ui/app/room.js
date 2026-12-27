@@ -153,9 +153,10 @@ const GIT_IC = { push: 'M12 19V5M6 11l6-6 6 6', merge: 'M7 19V5M17 19c0-5.5-10-4
 const gitText = t => esc(t).replace(/`([^`]+)`/g, '$1');
 const gitTitle = t => t.replace(/^(?:[^\p{L}\p{N}\s]+\s*)?(?:feat|fix|docs?|style|refactor|test|build|chore|perf|ci|revert|design|hotfix|release)(?:\([^)]*\))?!?:\s*/iu, '') || t; // "🐛 Fix: "는 떼고 보여 준다. 전체는 줄에 올리면 나온다
 const gitRow = ([h, t]) => `<li title="${esc(t)}"><span>${esc(gitTitle(t))}</span><code>${esc(h)}</code></li>`;
-const gitFmt = (key, target, { n = 0, repo = '' } = {}) => {
+const gitFmt = (key, target, { n = 0, repo = '', mine = 0, prev = 0 } = {}) => {
   const base = target ? esc(tr(key, { into: '\0', to: '\0' })).replace('\0', `<span class="gt">${esc(target)}</span>`) : esc(tr(key));
-  const cnt = n > 0 ? `<span class="gm">· ${esc(n === 1 ? tr('git.count1') : tr('git.count', { n }))}</span>` : '';
+  const split = mine > 0 && prev > 0 ? ` (${esc(tr('git.split', { mine, prev }))})` : '';
+  const cnt = n > 0 ? `<span class="gm">· ${esc(n === 1 ? tr('git.count1') : tr('git.count', { n }))}${split}</span>` : '';
   return `${base}${cnt}${repo ? `<span class="gm">(${esc(repo)})</span>` : ''}`;
 };
 function gitLegacy(e) { // e.git 필드가 없던 옛 기록도 대상·상태·개수로 정리해 보여 준다
@@ -174,10 +175,17 @@ function gitLegacy(e) { // e.git 필드가 없던 옛 기록도 대상·상태·
 }
 const pushOver = (h, i) => h.slice(i + 1).some(e => e.event === 'pushed' || e.event === 'push-failed');
 const pushLive = (h, i) => h[i]?.event === 'pushing' && !pushOver(h, i) && Date.now() - h[i].ts < PUSH_MAX;
-function gitBox(e, { ic, cls, head, why = '' }) {
-  const { list = [], n = 0, view } = e.git ?? {}, k = `g${e.ts}`, rest = list.slice(3), more = n - list.length;
-  const tail = rest.length ? `<details data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary>${esc(tr('git.more', { n: n - 3 }))}</summary><ol>${rest.map(gitRow).join('')}${more > 0 ? `<li class="rest"><span>${esc(tr('git.rest', { n: more }))}</span></li>` : ''}</ol></details>` : '';
-  return `<div class="gitg ${cls}"><div class="gn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${GIT_IC[ic]}"/></svg></div><div class="gh"><b>${head}</b>${/^https:\/\//.test(view ?? '') ? `<a href="${esc(view)}" target="_blank" rel="noopener noreferrer">${esc(tr('git.view', { to: e.git.to }))}</a>` : ''}</div>${why ? `<p>${why}</p>` : ''}${list.length ? `<i class="rail" aria-hidden="true"></i><div class="gl"><ol>${list.slice(0, 3).map(gitRow).join('')}</ol>${tail}</div>` : ''}</div>`;
+function prevMerge(h, i) {
+  let j = i - 1; while (j >= 0 && h[j]?.event === 'pushing') j--;
+  return h[j]?.event === 'merge' && h[j].git && !h[j].git.elsewhere ? h[j].git : null;
+}
+function gitBox(e, { ic, cls, head, why = '', mine = 0, prev = 0 }) {
+  const { list = [], n = 0, view } = e.git ?? {}, k = `g${e.ts}`;
+  const headN = mine > 0 && prev > 0 ? Math.min(mine, 3, list.length) : Math.min(3, list.length);
+  const rest = list.slice(headN), more = Math.max(0, n - list.length), hidden = Math.max(rest.length, n - headN);
+  const moreLabel = mine > 0 && prev > 0 && mine <= 3 ? tr('git.morePrev', { n: prev }) : tr('git.more', { n: hidden });
+  const tail = rest.length ? `<details data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary><span class="g-more">${esc(moreLabel)}</span><span class="g-less">${esc(tr('git.less'))}</span></summary><ol>${rest.map(gitRow).join('')}</ol>${more > 0 ? `<div class="g-rest">${esc(tr('git.rest', { n: more }))}</div>` : ''}</details>` : '';
+  return `<div class="gitg ${cls}"><div class="gn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${GIT_IC[ic]}"/></svg></div><div class="gh"><b>${head}</b>${/^https:\/\//.test(view ?? '') ? `<a href="${esc(view)}" target="_blank" rel="noopener noreferrer">${esc(tr('git.view', { to: e.git.to }))}</a>` : ''}</div>${why ? `<p>${why}</p>` : ''}${list.length ? `<i class="rail" aria-hidden="true"></i><div class="gl"><ol>${list.slice(0, headN).map(gitRow).join('')}</ol>${tail}</div>` : ''}</div>`;
 }
 function gitHtml(h, i) { // → 빈 글이면 결과가 바로 아래에 있다
   const e = h[i], g = e.git, to = g?.to ?? tr('git.remote');
@@ -189,9 +197,10 @@ function gitHtml(h, i) { // → 빈 글이면 결과가 바로 아래에 있다
   }
   if (e.event === 'merge-failed' && h.slice(i + 1).find(x => x.event === 'merge')?.git?.elsewhere) return ''; // 다른 곳에서 합쳐서 더 할 일이 없다
   if (e.event === 'merge-failed') return gitBox(e, { ic: 'stop', cls: 'bad', head: g ? gitFmt('git.mergeFailed') : gitLegacy(e), why: g?.why ? gitText(g.why) : '' });
-  if (e.event === 'push-failed') return gitBox(e, { ic: 'stop', cls: 'bad', head: g ? gitFmt('git.failed', to, { n: g.list?.length || g.n || 0 }) : gitLegacy(e), why: g?.code ? esc(tr(`push.${g.code}`, { into: g.into })) : g?.why ? esc(g.why) : '' });
-  if (e.event === 'pushing') return pushLive(h, i) ? gitBox(e, { ic: 'push', cls: 'off going', head: g ? gitFmt('git.pushing', to, { n: g.n || g.list?.length || 0 }) : gitLegacy(e) }) : pushOver(h, i) ? '' : sys(e.text);
-  return gitBox(e, { ic: 'push', cls: Date.now() - e.ts < 4000 ? 'up' : '', head: !g ? gitLegacy(e) : g.n ? gitFmt('git.pushed', to, { n: g.n }) : gitFmt('git.pushedNone', to) }); // 방금 올라간 것만 점이 차오른다
+  const pm = g ? prevMerge(h, i) : null, split = pm && pm.into === g.into && pm.n > 0 && g.n > pm.n ? { mine: pm.n, prev: g.n - pm.n } : {};
+  if (e.event === 'push-failed') return gitBox(e, { ic: 'stop', cls: 'bad', head: g ? gitFmt('git.failed', to, { n: g.list?.length || g.n || 0, ...split }) : gitLegacy(e), why: g?.code ? esc(tr(`push.${g.code}`, { into: g.into })) : g?.why ? esc(g.why) : '', ...split });
+  if (e.event === 'pushing') return pushLive(h, i) ? gitBox(e, { ic: 'push', cls: 'off going', head: g ? gitFmt('git.pushing', to, { n: g.n || g.list?.length || 0, ...split }) : gitLegacy(e), ...split }) : pushOver(h, i) ? '' : sys(e.text);
+  return gitBox(e, { ic: 'push', cls: Date.now() - e.ts < 4000 ? 'up' : '', head: !g ? gitLegacy(e) : g.n ? gitFmt('git.pushed', to, { n: g.n, ...split }) : gitFmt('git.pushedNone', to), ...split }); // 방금 올라간 것만 점이 차오른다
 }
 
 function renderRoom(view, first = 0) {

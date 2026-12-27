@@ -27,3 +27,8 @@ test('높이를 정하지 않은 창의 내용 칸은 flex:1 1 auto다', () => {
   const css = readFileSync(at('ui/app.css'), 'utf8');
   for (const x of ['#mergeForm', '#tidyForm', '.m-fsec', '.m-flist', '.ask-b', '#briefForm', '#changelogBody', '#mgrForm']) assert.match(css, new RegExp(`(?:^|[ }])\\${x} \\{ flex:1 1 auto;`, 'm'), x);
 });
+test('커밋·푸시 펼침 목록은 접기 버튼이 유지되고 최대 높이 스크롤이 걸린다', () => {
+  const css = readFileSync(at('ui/app.css'), 'utf8');
+  assert.doesNotMatch(css, /\.gitg details\[open\] summary\s*\{\s*display:\s*none/);
+  assert.match(css, /\.gitg details > ol \{[^}]*max-height:\s*\d+px;[^}]*overflow-y:\s*auto;/);
+});
