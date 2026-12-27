@@ -5,18 +5,6 @@
 
 1.0은 한동안 내지 않고 0.x로 계속 간다. 0.9 다음은 0.10이다. 1.0은 쓰던 명령과 저장 방식을 더 바꾸지 않아도 될 때 낸다.
 
-## 0.5 — 1:1 채널을 매일 쓸 수 있게
-
-- 쓰다가 불편한 것은 0.5.x로 바로 고쳐서 낸다
-- 1:1 작업을 따로 만든 작업 폴더가 아니라 원래 폴더에서 바로 하는 선택지 (써 보고 필요하면)
-- 실제 CLI로 재시도·세션 재시작·압축 모드(`--lang compact`) 확인
-
-## 0.6 — 데스크톱 앱
-
-- 데스크톱 앱(Tauri, `desktop/`): Node 없는 사람도 쓰게 창·메뉴바 아이콘 + 내장 Node로 `ui/server.mjs` 실행(웹 UI·Tailscale 폰 접속 유지). GitHub Releases에 `.dmg`, macOS Homebrew Cask(`brew install --cask`). 애플 서명은 하지 않고, 여는 방법과 이유(연 99달러)를 설치 안내에 적는다
-- 맥 앱은 Apple Silicon만 낸다 (Intel 맥은 `npm i -g lycao`로 브라우저에서 쓴다)
-- 자동 업데이트, 창을 닫았다가 메뉴바·Dock에서 다시 여는 동작 확인
-
 ## 0.1.x — lycao
 
 npm에 `lycao@0.1.1`까지 올렸다 (2026-12-27). GitHub 릴리스와 태그는 `lycao-v0.1.0`(커밋 `de3fa80`), `lycao-v0.1.1`(커밋 `1a57915`). GitHub 작업은 릴리스 글만 만드니, `.dmg`는 `node desktop/build.mjs`로 만들어 `gh release upload`로 붙인다.
@@ -39,7 +27,6 @@ npm에 `lycao@0.1.1`까지 올렸다 (2026-12-27). GitHub 릴리스와 태그는
 0.1.3에 넣을 것:
 
 - 채팅 탭 두 개를 겹쳐 그룹으로 묶기. 넣기 전에 PC와 폰 그림부터 보인다. 접힌 그룹에서도 새 답과 일하는 중이 보여야 하고, 옮기려다 묶이지 않아야 한다
-- 채팅 탭: 만들었다(`feat/chat-tabs`). 사용자가 실제로 써 보고 모양을 정한다
 - 지시 바의 `AI가 나누기` 모델 목록(`ui/app/dispatch.js`의 `howMenu`·`howSelect`)은 아직 등록한 모델만 나온다. 다른 곳은 모두 로그인한 AI의 모델이 나온다
 - `/clear`를 치면 누적 토큰도 0으로. 설정에 전체·주간·일간 누적 토큰 (사용자가 하자고 하면 화면 그림부터)
 
@@ -50,6 +37,9 @@ npm에 `lycao@0.1.1`까지 올렸다 (2026-12-27). GitHub 릴리스와 태그는
 
 ## 0.x — 언제든 할 것
 
+- 맥 데스크톱 앱: 자동 업데이트, macOS Homebrew Cask(`brew install --cask`), 창을 닫았다가 메뉴바·Dock에서 다시 여는 동작 확인
+- 1:1 작업을 따로 만든 작업 폴더가 아니라 원래 폴더에서 바로 하는 선택지 (써 보고 필요하면)
+- 실제 CLI로 재시도·세션 재시작·압축 모드(`--lang compact`) 확인
 - bare 저장소에 붙인 워크트리는 기본 브랜치를 찾지 못한다(`lib/branch.mjs`의 `read`가 `…/.git/worktrees/…`만 원래 저장소로 안다). 그래서 `M`과 커밋 수가 안 나온다
 - 리눅스 앱: 서버는 이미 돈다. `desktop/build.mjs`에 리눅스 묶기, 알림(`notify.rs`는 맥만), 트레이 아이콘
 - 윈도우 앱(`.exe`), 리눅스 앱 다음에. 먼저 WSL 없이 윈도우에서 도는 것이 되어야 한다: `/bin/sh`로 켜는 곳(`ui/server.mjs`의 `onPath`, `lib/servers.mjs`), `ps`·`lsof`로 찾는 곳(`lib/live.mjs`, `lib/servers.mjs`), 터미널(`lib/ptyd.mjs`의 유닉스 소켓과 셸), 멈추기 신호, 격리(`lib/sandbox.mjs`). 그 전까지 윈도우는 WSL로 쓴다
