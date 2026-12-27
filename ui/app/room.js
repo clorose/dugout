@@ -149,10 +149,29 @@ const packHtml = e => sys([tr(e.auto ? 'chat.packAuto' : 'chat.packDone'), e.fro
 // 커밋·머지·푸시: 커밋이 줄기를 타고 올라가는 그림. 채워진 점 = 원격에 올라간 커밋, 빈 점 = 아직 이 컴퓨터에만 있는 커밋
 //   git = { into, n, list: [[해시, 제목]], to, view, code, why, elsewhere } (lib/engine.mjs, lib/push.mjs). 말은 기록에 적힌 것이 아니라 이 값으로 지금 언어로 짓는다. 이 값이 없는 옛 기록만 적힌 말을 보여 준다
 const GIT_EV = new Set(['merge', 'merge-failed', 'pushing', 'pushed', 'push-failed']), PUSH_MAX = 11 * 60_000; // 푸시는 10분이면 멈춘다. 그 뒤에도 결과가 없으면 서버가 꺼졌던 것이라 올리는 중으로 보이지 않는다
-const GIT_IC = { push: 'M12 19.5V5M5.5 11.5 12 5l6.5 6.5', merge: 'M7 20V4M17 20c0-6-10-5-10-11M3.5 7.5 7 4l3.5 3.5', stop: 'M12 20V10M7 14.5l5-5 5 5M5 5h14' };
+const GIT_IC = { push: 'M12 19V5M6 11l6-6 6 6', merge: 'M7 19V5M17 19c0-5.5-10-4.5-10-10M4 8l3-3 3 3', stop: 'M12 19v-9M7.5 14l4.5-4.5 4.5 4.5M5 5h14' };
 const gitText = t => esc(t).replace(/`([^`]+)`/g, '$1');
 const gitTitle = t => t.replace(/^(?:[^\p{L}\p{N}\s]+\s*)?(?:feat|fix|docs?|style|refactor|test|build|chore|perf|ci|revert|design|hotfix|release)(?:\([^)]*\))?!?:\s*/iu, '') || t; // "🐛 Fix: "는 떼고 보여 준다. 전체는 줄에 올리면 나온다
 const gitRow = ([h, t]) => `<li title="${esc(t)}"><span>${esc(gitTitle(t))}</span><code>${esc(h)}</code></li>`;
+const gitFmt = (key, target, { n = 0, repo = '' } = {}) => {
+  const base = target ? esc(tr(key, { into: '\0', to: '\0' })).replace('\0', `<span class="gt">${esc(target)}</span>`) : esc(tr(key));
+  const cnt = n > 0 ? `<span class="gm">· ${esc(n === 1 ? tr('git.count1') : tr('git.count', { n }))}</span>` : '';
+  return `${base}${cnt}${repo ? `<span class="gm">(${esc(repo)})</span>` : ''}`;
+};
+function gitLegacy(e) { // e.git 필드가 없던 옛 기록도 대상·상태·개수로 정리해 보여 준다
+  const raw = String(e.text ?? '').replace(/`([^`]+)`/g, '$1').trim();
+  if (e.event === 'merge') {
+    const m = raw.match(/^(?:(?:.+?\/)?([^/\s]+)의\s+)?([^\s]+)\s+브랜치에\s+합쳤습니다(?:\s*\(커밋\s*(\d+)개\))?\.?$/);
+    if (m) return gitFmt('git.merged', m[2], { n: Number(m[3] || 0), repo: m[1] || '' });
+  }
+  if (e.event === 'pushed') {
+    const m = raw.match(/^([^\s]+)\s+브랜치를\s+푸시했습니다\.\s*커밋\s*(\d+)개가\s+올라갔습니다\.?$/);
+    if (m) return gitFmt('git.pushed', m[1], { n: Number(m[2] || 0) });
+    const m2 = raw.match(/^([^\s]+)\s+브랜치는\s+이미\s+모두\s+푸시되어\s+있습니다\.?$/);
+    if (m2) return gitFmt('git.pushedNone', m2[1]);
+  }
+  return gitText(e.text);
+}
 const pushOver = (h, i) => h.slice(i + 1).some(e => e.event === 'pushed' || e.event === 'push-failed');
 const pushLive = (h, i) => h[i]?.event === 'pushing' && !pushOver(h, i) && Date.now() - h[i].ts < PUSH_MAX;
 function gitBox(e, { ic, cls, head, why = '' }) {
@@ -163,16 +182,16 @@ function gitBox(e, { ic, cls, head, why = '' }) {
 function gitHtml(h, i) { // → 빈 글이면 결과가 바로 아래에 있다
   const e = h[i], g = e.git, to = g?.to ?? tr('git.remote');
   if (e.event === 'merge') {
-    if (!g) return e.text.includes('`') ? gitBox(e, { ic: 'merge', cls: 'off', head: gitText(e.text) }) : sys(e.text); // 합칠 것이 없었다는 말에는 브랜치 이름이 없다
+    if (!g) return e.text.includes('`') ? gitBox(e, { ic: 'merge', cls: 'off', head: gitLegacy(e) }) : sys(e.text); // 합칠 것이 없었다는 말에는 브랜치 이름이 없다
     let j = i + 1; while (h[j]?.event === 'pushing' && pushOver(h, j)) j++;
     if (h[j]?.git?.n >= g.n && h[j].git.into === g.into && (h[j].event === 'pushed' || pushLive(h, j))) return ''; // 합치고 바로 올렸으면 올린 것 하나로 보여 준다
-    return gitBox(e, { ic: 'merge', cls: 'off', head: esc(tr(g.elsewhere ? 'git.elsewhere' : 'git.merged', { into: g.into })) });
+    return gitBox(e, { ic: 'merge', cls: 'off', head: gitFmt(g.elsewhere ? 'git.elsewhere' : 'git.merged', g.into, { n: g.elsewhere ? 0 : g.n }) });
   }
   if (e.event === 'merge-failed' && h.slice(i + 1).find(x => x.event === 'merge')?.git?.elsewhere) return ''; // 다른 곳에서 합쳐서 더 할 일이 없다
-  if (e.event === 'merge-failed') return gitBox(e, { ic: 'stop', cls: 'bad', head: g ? esc(tr('git.mergeFailed')) : gitText(e.text), why: g?.why ? gitText(g.why) : '' });
-  if (e.event === 'push-failed') return gitBox(e, { ic: 'stop', cls: 'bad', head: g ? esc(tr('git.failed', { to })) : gitText(e.text), why: g?.code ? esc(tr(`push.${g.code}`, { into: g.into })) : g?.why ? esc(g.why) : '' });
-  if (e.event === 'pushing') return pushLive(h, i) ? gitBox(e, { ic: 'push', cls: 'off going', head: g ? esc(tr('git.pushing', { to })) : gitText(e.text) }) : pushOver(h, i) ? '' : sys(e.text);
-  return gitBox(e, { ic: 'push', cls: Date.now() - e.ts < 4000 ? 'up' : '', head: !g ? gitText(e.text) : esc(g.n ? tr('git.pushed', { to, n: g.n }) : tr('git.pushedNone', { to })) }); // 방금 올라간 것만 점이 차오른다
+  if (e.event === 'merge-failed') return gitBox(e, { ic: 'stop', cls: 'bad', head: g ? gitFmt('git.mergeFailed') : gitLegacy(e), why: g?.why ? gitText(g.why) : '' });
+  if (e.event === 'push-failed') return gitBox(e, { ic: 'stop', cls: 'bad', head: g ? gitFmt('git.failed', to, { n: g.list?.length || g.n || 0 }) : gitLegacy(e), why: g?.code ? esc(tr(`push.${g.code}`, { into: g.into })) : g?.why ? esc(g.why) : '' });
+  if (e.event === 'pushing') return pushLive(h, i) ? gitBox(e, { ic: 'push', cls: 'off going', head: g ? gitFmt('git.pushing', to, { n: g.n || g.list?.length || 0 }) : gitLegacy(e) }) : pushOver(h, i) ? '' : sys(e.text);
+  return gitBox(e, { ic: 'push', cls: Date.now() - e.ts < 4000 ? 'up' : '', head: !g ? gitLegacy(e) : g.n ? gitFmt('git.pushed', to, { n: g.n }) : gitFmt('git.pushedNone', to) }); // 방금 올라간 것만 점이 차오른다
 }
 
 function renderRoom(view, first = 0) {

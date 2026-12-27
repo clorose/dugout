@@ -91,7 +91,7 @@ test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI�
   await dlg.locator('.mf', { hasText: 'SKIP.md' }).click(); await expect(page.locator('#mergeCount')).toHaveText('1/2'); await expect(page.locator('#mergeLeft')).toBeVisible();
   await refreshNow(page); await expect(dlg.locator('.mf', { hasText: 'SKIP.md' }).locator('input')).not.toBeChecked(); // 갱신이 지나가도 고른 것이 그대로다
   await page.locator('#mergeTitle').fill('📝 Docs: 변경 기록'); await page.locator('#mergeGo').click();
-  await expect(dlg).toBeHidden(); await expect(ask).toHaveCount(0); await expect(log.locator('.gitg')).toContainText('main에 합쳤습니다');
+  await expect(dlg).toBeHidden(); await expect(ask).toHaveCount(0); await expect(log.locator('.gitg')).toContainText('main 병합 완료');
   expect(app.git(repo, 'log', '-1', '--format=%s').trim()).toBe('📝 Docs: 변경 기록'); expect(readFileSync(`${repo}/CHANGES.md`, 'utf8')).toBe('# 변경 기록\n- 첫 줄\n'); expect(existsSync(`${repo}/SKIP.md`)).toBe(false);
   expect(existsSync(`${app.root}/.worktrees/${id}/SKIP.md`)).toBe(true); // 뺀 파일은 이 대화에 남는다
 
@@ -110,7 +110,7 @@ test('물어 둔 작업을 다른 곳에서 합치면 물음과 실패 표시가
   appendFileSync(`${app.root}/${id}/history.jsonl`, JSON.stringify({ ts: Date.now(), kind: 'system', event: 'merge-failed', text: '합치지 못했습니다: 충돌', git: { why: '충돌이 나서 합치지 않았습니다' } }) + '\n');
   await expect(log.locator('.gitg.bad')).toContainText('충돌이 나서'); await expect(log.locator('.mask')).toHaveCount(1);
   app.git(at, 'add', '-A'); app.git(at, 'commit', '-qm', '소개'); app.git(repo, 'merge', '-q', app.state(id).worktree.branch);
-  await expect(log.locator('.gitg')).toHaveText('다른 곳에서 main에 합쳤습니다', { timeout: 20_000 }); await expect(log.locator('.mask')).toHaveCount(0);
+  await expect(log.locator('.gitg')).toHaveText('외부에서 main 병합됨', { timeout: 20_000 }); await expect(log.locator('.mask')).toHaveCount(0);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });
 
