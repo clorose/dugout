@@ -89,6 +89,7 @@ const whItem = (icon, text, cls = '') => `<span class="w ${cls}">${icon}${text ?
 const brOf = x => x.branch && x.branch !== x.projectName ? x.branch : '';
 const inMain = x => !!x.main && x.mode !== 'debate';
 const brItem = x => x.gone ? whItem('', tr('row.gone'), 'gone') : inMain(x) ? whItem(`<b class="wm" role="img" aria-label="${esc(tr('row.main'))}" title="${esc(tr('row.main'))}">M</b>`, brOf(x), 'br main') : brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
+const lateItem = x => x.behind ? `<span class="late" title="${esc(tr('row.behindTip', x.behind))}">${esc(tr('row.behind', x.behind))}</span>` : ''; // 기본 브랜치보다 뒤처진 커밋 수 (lib/branch.mjs의 behindOf)
 const placeOf = x => [x.at ?? x.project, x.branch].filter(Boolean).join(' · ');
 const whLine = (x, ...items) => !items.some(Boolean) ? '' : `<div class="wh"${placeOf(x) ? ` title="${esc(placeOf(x))}"` : ''}>${items.join('')}</div>`;
 const inActive = () => FILTER === 'active' && !PROJECT && !searchQ;
@@ -103,7 +104,7 @@ function dashRow(r) {
   const line2 = r.reply?.text ? `<div class="l2">${said(r)}${esc(r.reply.text)}</div>` : '';
   return `<div class="dr ${r.archived ? 'kept' : r.status} ${isPacking(r) ? 'packing' : ''} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null, r.mode === 'solo')}
     <div class="l0">${rowNo(r.id)}<span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
-    ${line2}${whLine(r, r.host ? whItem(WH.lycao(), `${r.host} · ${tr('new.modeSolo')}`) : whItem(WH.lycao(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r))}</div>`;
+    ${line2}${whLine(r, r.host ? whItem(WH.lycao(), `${r.host} · ${tr('new.modeSolo')}`) : whItem(WH.lycao(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r), lateItem(r))}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
@@ -119,7 +120,7 @@ function sessionRow(x) {
   return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isPacking(x) ? 'packing' : ''} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), rowSeed(x.id), true)}
     <div class="l0">${rowNo(x.id)}<span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${rowPill(x)}<span class="tm">${esc(tm)}</span></div>
     ${x.reply?.text ? `<div class="l2">${said(x)}${esc(x.reply.text)}</div>` : ''}
-    ${whLine(x, whereItems(x), brItem(x))}</div>`;
+    ${whLine(x, whereItems(x), brItem(x), lateItem(x))}</div>`;
 }
 // 숨긴 채팅: 열린 세션 맨 아래에 늘 접어 둔다. 펼친 것은 저장하지 않고, 다른 화면에 갔다 오면 다시 접힌다
 let hidOpen = false;
