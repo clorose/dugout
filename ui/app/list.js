@@ -89,8 +89,8 @@ const whItem = (icon, text, cls = '') => `<span class="w ${cls}">${icon}${text ?
 const brOf = x => x.branch && x.branch !== x.projectName ? x.branch : '';
 const inMain = x => !!x.main && x.mode !== 'debate';
 const brItem = x => x.gone ? whItem('', tr('row.gone'), 'gone') : inMain(x) ? whItem(`<b class="wm" role="img" aria-label="${esc(tr('row.main', { base: x.branch }))}" title="${esc(tr('row.main', { base: x.branch }))}">M</b>`, brOf(x), 'br main') : brOf(x) ? whItem(WH.branch, brOf(x), 'br') : '';
-// 기본 브랜치에 아직 안 합친 커밋 수와 기본 브랜치보다 뒤처진 커밋 수 (lib/branch.mjs의 gapOf)
-const lateItem = x => { const l = [x.ahead && `<span class="ahead" title="${esc(tr('row.aheadTip', x.ahead))}">${esc(tr('row.ahead', x.ahead))}</span>`, x.behind && `<span class="behind" title="${esc(tr('row.behindTip', x.behind))}">${esc(tr('row.behind', x.behind))}</span>`].filter(Boolean); return l.length ? `<span class="late">${l.join('<span class="sep" aria-hidden="true"> · </span>')}</span>` : ''; };
+// 기본 브랜치에 아직 안 합친 커밋 수(↑)와 기본 브랜치보다 뒤처진 커밋 수(↓) (lib/branch.mjs의 gapOf)
+const lateItem = x => { const l = [x.ahead && `<span class="ahead" title="${esc(tr('row.aheadTip', x.ahead))}">${esc(tr('row.ahead', x.ahead))}</span>`, x.behind && `<span class="behind" title="${esc(tr('row.behindTip', x.behind))}">${esc(tr('row.behind', x.behind))}</span>`].filter(Boolean); return l.length ? `<span class="late">${l.join('')}</span>` : ''; };
 const placeOf = x => [x.at ?? x.project, x.branch].filter(Boolean).join(' · ');
 const whLine = (x, ...items) => !items.some(Boolean) ? '' : `<div class="wh"${placeOf(x) ? ` title="${esc(placeOf(x))}"` : ''}>${items.join('')}</div>`;
 const inActive = () => FILTER === 'active' && !PROJECT && !searchQ;
