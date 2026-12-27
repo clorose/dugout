@@ -27,7 +27,7 @@ Node.js がアプリに同梱されているため、事前のインストール
    - *署名していない理由*: Apple Developer 登録費（年 99 ドル）をかけていない無料のオープンソースツールです。ソースコードは GitHub に公開されており、許可したくない場合は下の Web UI（CLI）をご利用ください。
 3. ウィンドウを閉じてもメニューバーに常駐し、アプリを終了しても実行中の AI 作業は最後まで継続されます。すでに起動中の lycao がある場合は、その画面をそのまま開きます。
 
-- **制限事項**: Apple Silicon（macOS 13.5 以上）専用です。Intel Mac、Linux、Windows（WSL）では下の Web UI（CLI）を使用してください（Linux・Windows アプリは 1.0 で提供予定）。自動アップデートはまだありません。
+- **制限事項**: Apple Silicon（macOS 13.5 以上）専用です。Intel Mac、Linux、Windows（WSL）では下の Web UI（CLI）を使用してください（Linux・Windows アプリはリリース予定）。自動アップデートはまだありません。
 
 ### Web UI / CLI（macOS · Linux · WSL）
 

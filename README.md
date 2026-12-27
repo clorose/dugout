@@ -27,7 +27,7 @@ No Node.js installation is needed (Node is bundled inside the app).
    - *Why it is unsigned*: Apple Developer signing costs $99/year, and lycao is a free open-source tool. The full source code is on GitHub; if you prefer not to bypass Gatekeeper, use the Web UI via npm below.
 3. Closing the window keeps lycao running in the menu bar, and quitting the app lets running AI tasks finish. If lycao is already running, opening the app attaches to that screen.
 
-- **Limitations**: Apple Silicon (macOS 13.5+) only. Intel Macs, Linux, and Windows (WSL) should use the Web UI below (Linux and Windows desktop apps are planned for 1.0). Auto-update is not available yet.
+- **Limitations**: Apple Silicon (macOS 13.5+) only. Intel Macs, Linux, and Windows (WSL) should use the Web UI below (Linux and Windows desktop apps are planned). Auto-update is not available yet.
 
 ### Web UI / CLI (macOS · Linux · WSL)
 
