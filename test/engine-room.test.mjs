@@ -439,3 +439,20 @@ test('git 저장소가 아닌 작업 방에는 합치거나 버릴 것이 없다
   }
   assert.equal(readFileSync(join(plain, 'note.md'), 'utf8'), '고친 글\n', '바로 고친 파일을 지우지 않는다');
 });
+
+// [L1·EP] [L2·BV] R3: AI가 작업 폴더에 `git init`으로 만든 저장소는 합쳐지지 않으므로 머지 결과 글에 폴더 이름을 알린다
+for (const [name, commit, other, committed] of [
+  ['다른 변경과 함께', true, true, false], ['그 폴더뿐', true, false, false], ['커밋 없는 그 폴더뿐', false, false, false], ['AI가 이미 커밋함', true, true, true],
+]) test(`작업 방의 !머지: 안쪽 저장소(${name})의 폴더 이름을 결과에 알린다`, async () => {
+  const { dir, src, state } = task(), app = join(state.cwd, 'newapp');
+  mkdirSync(app); writeFileSync(join(app, 'index.js'), 'x\n'); git(app, 'init', '-q');
+  if (commit) { git(app, 'add', '-A'); git(app, 'commit', '-q', '-m', 'inner'); }
+  if (other) writeFileSync(join(state.cwd, 'pay.ts'), 'export const fee = 200;\n');
+  if (committed) { git(state.cwd, 'add', '-A'); git(state.cwd, 'commit', '-q', '-m', 'ai'); }
+  const r = await run(dir, '!머지');
+  assert.equal(r.done, true, r.text); // 실패 오류 글에도 폴더 이름이 들어가므로 성공했는지 먼저 본다
+  assert.match(r.text, /newapp/);
+  assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), `export const fee = ${other ? 200 : 100};\n`);
+  assert.ok(existsSync(join(state.cwd, 'newapp', 'index.js')));
+  if (!committed) assert.doesNotMatch(git(src, 'ls-tree', '-r', 'HEAD'), /^160000/m);
+});

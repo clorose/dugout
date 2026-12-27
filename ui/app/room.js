@@ -147,7 +147,7 @@ $('#log').addEventListener('click', async e => {
 const packHtml = e => sys([tr(e.auto ? 'chat.packAuto' : 'chat.packDone'), e.from && e.to ? `${tok(e.from)} → ${tok(e.to)}` : e.from ? tr('chat.packWas', { from: tok(e.from) }) : ''].filter(Boolean).join(' '), 'pack', e.idle ? tr('chat.packedIdle') : '');
 // → 덩어리의 html 목록 (patchParts). first번째 말부터 그린다. 그 앞에서 아직 기다리는 물음은 빼지 않는다
 // 커밋·머지·푸시: 커밋이 줄기를 타고 올라가는 그림. 채워진 점 = 원격에 올라간 커밋, 빈 점 = 아직 이 컴퓨터에만 있는 커밋
-//   git = { into, n, list: [[해시, 제목]], to, view, code, why, elsewhere } (lib/engine.mjs, lib/push.mjs). 말은 기록에 적힌 것이 아니라 이 값으로 지금 언어로 짓는다. 이 값이 없는 옛 기록만 적힌 말을 보여 준다
+//   git = { into, n, list: [[해시, 제목]], to, view, code, why, elsewhere, nested } (lib/engine.mjs, lib/push.mjs). 말은 기록에 적힌 것이 아니라 이 값으로 지금 언어로 짓는다. 이 값이 없는 옛 기록만 적힌 말을 보여 준다
 const GIT_EV = new Set(['merge', 'merge-failed', 'pushing', 'pushed', 'push-failed']), PUSH_MAX = 11 * 60_000; // 푸시는 10분이면 멈춘다. 그 뒤에도 결과가 없으면 서버가 꺼졌던 것이라 올리는 중으로 보이지 않는다
 const GIT_IC = { push: 'M12 19V5M6 11l6-6 6 6', merge: 'M7 19V5M17 19c0-5.5-10-4.5-10-10M4 8l3-3 3 3', stop: 'M12 19v-9M7.5 14l4.5-4.5 4.5 4.5M5 5h14' };
 const gitText = t => esc(t).replace(/`([^`]+)`/g, '$1');
@@ -184,8 +184,8 @@ function gitHtml(h, i) { // → 빈 글이면 결과가 바로 아래에 있다
   if (e.event === 'merge') {
     if (!g) return e.text.includes('`') ? gitBox(e, { ic: 'merge', cls: 'off', head: gitLegacy(e) }) : sys(e.text); // 합칠 것이 없었다는 말에는 브랜치 이름이 없다
     let j = i + 1; while (h[j]?.event === 'pushing' && pushOver(h, j)) j++;
-    if (h[j]?.git?.n >= g.n && h[j].git.into === g.into && (h[j].event === 'pushed' || pushLive(h, j))) return ''; // 합치고 바로 올렸으면 올린 것 하나로 보여 준다
-    return gitBox(e, { ic: 'merge', cls: 'off', head: gitFmt(g.elsewhere ? 'git.elsewhere' : 'git.merged', g.into, { n: g.elsewhere ? 0 : g.n }) });
+    if (!g.nested && h[j]?.git?.n >= g.n && h[j].git.into === g.into && (h[j].event === 'pushed' || pushLive(h, j))) return ''; // 합치고 바로 올렸으면 올린 것 하나로 보여 준다
+    return gitBox(e, { ic: 'merge', cls: 'off', head: gitFmt(g.elsewhere ? 'git.elsewhere' : 'git.merged', g.into, { n: g.elsewhere ? 0 : g.n }), why: g.nested ? esc(tr('git.nested', { dirs: g.nested.join(', ') })) : '' });
   }
   if (e.event === 'merge-failed' && h.slice(i + 1).find(x => x.event === 'merge')?.git?.elsewhere) return ''; // 다른 곳에서 합쳐서 더 할 일이 없다
   if (e.event === 'merge-failed') return gitBox(e, { ic: 'stop', cls: 'bad', head: g ? gitFmt('git.mergeFailed') : gitLegacy(e), why: g?.why ? gitText(g.why) : '' });

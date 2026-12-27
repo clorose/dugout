@@ -17,7 +17,7 @@ Object.assign(process.env, {
 });
 for (const k of ['AI_DEBATE_ROOT', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete process.env[k];
 for (const d of [process.env.HOME, ROOT]) mkdirSync(d, { recursive: true });
-const { repoOf, makeWorktree, workDir, gitDirOf, changes, diffOf, commitsOf, mergeWorktree, discardWorktree, idleWorktrees } = await import('../lib/worktree.mjs');
+const { repoOf, makeWorktree, workDir, gitDirOf, changes, diffOf, commitsOf, mergeWorktree, discardWorktree, idleWorktrees, fileDiff } = await import('../lib/worktree.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
 // 앞 공백이 상태 표시인 출력(status --porcelain)이 있어서 끝 줄바꿈만 뗀다
@@ -648,4 +648,168 @@ test('idleWorktrees: 채팅이 없는 워크트리만 남은 변경과 함께 �
 });
 test('idleWorktrees: git 저장소가 아니거나 없는 폴더면 빈 목록', async () => {
   const d = join(tmp, 'plain-idle'); mkdirSync(d); assert.deepEqual([await idleWorktrees(d), await idleWorktrees(join(tmp, 'nope'))], [[], []]);
+});
+
+// ---------- 원래 폴더에서 끝나지 않은 git 작업 (R1) ----------
+
+// 원래 폴더의 상태 전부: 커밋, 인덱스, 파일 내용, stash, 진행 중이던 작업의 표시
+const frozen = dir => ({ ...snapshot(dir), index: git(dir, 'ls-files', '-s'), app: read(dir, 'app.js'),
+  ops: ['MERGE_HEAD', 'MERGE_MSG', 'CHERRY_PICK_HEAD', 'REVERT_HEAD'].map(f => existsSync(join(dir, '.git', f)) && read(dir, `.git/${f}`)) });
+const tax = v => APP.replace('0.1', v);
+const taxCommit = (dir, v) => { write(dir, 'app.js', tax(v)); git(dir, 'commit', '-q', '-m', `세금 ${v}`, 'app.js'); };
+// 각각 app.js 충돌을 내고 멈춘 상태를 만든다
+const OPS = {
+  머지: dir => { git(dir, 'switch', '-q', '-c', 'feat/tax'); taxCommit(dir, '0.2'); git(dir, 'switch', '-q', 'main'); taxCommit(dir, '0.3'); return () => git(dir, 'merge', 'feat/tax'); },
+  체리픽: dir => { git(dir, 'switch', '-q', '-c', 'feat/tax'); taxCommit(dir, '0.2'); git(dir, 'switch', '-q', 'main'); taxCommit(dir, '0.3'); return () => git(dir, 'cherry-pick', 'feat/tax'); },
+  리버트: dir => { taxCommit(dir, '0.2'); taxCommit(dir, '0.3'); return () => git(dir, 'revert', '--no-edit', 'HEAD~1'); },
+};
+// [L2·DT] [Inv] R1: 작업 종류 × 충돌을 얼마나 풀었는지. 'HEAD 쪽으로 풂'은 status가 깨끗하고 표시 파일만 남는 경계
+for (const [op, prepare] of Object.entries(OPS)) for (const [state, resolved, carry = true] of [['충돌을 안 푼', null], ['충돌을 안 풀었고 가져간 파일도 없는', null, false], ['다 풀고 커밋만 안 한', '0.25'], ['HEAD 쪽으로 풀고 커밋만 안 한', '0.3']]) {
+  test(`머지(R1): 원래 폴더가 ${op} ${state} 상태면 멈추고 아무것도 바꾸지 않으며, 끝낸 뒤에는 합쳐진다`, () => {
+    const shop = repo(), start = prepare(shop);
+    if (carry) write(shop, 'memo.txt', '사용자 메모\n'); // 가져간 파일이 있으면 stash가 먼저 막는다
+    const wt = makeWorktree(shop, roomId());
+    write(wt.path, 'ai.js', 'AI\n'); if (carry) write(wt.path, 'memo.txt', 'AI가 고친 메모\n');
+    assert.throws(start, '충돌로 멈춰야 하는 준비 단계');
+    if (resolved) { write(shop, 'app.js', tax(resolved)); git(shop, 'add', 'app.js'); }
+    const before = frozen(shop);
+    assert.throws(() => mergeWorktree(wt, 'chore: ai'));
+    assert.deepEqual(frozen(shop), before);
+    if (carry) assert.equal(read(shop, 'memo.txt'), '사용자 메모\n');
+    assert.equal(read(wt.path, 'ai.js'), 'AI\n');
+
+    write(shop, 'app.js', tax('0.25')); git(shop, 'add', 'app.js'); git(shop, 'commit', '-q', '--allow-empty', '-m', '충돌 해결');
+    assert.equal(mergeWorktree(wt, 'chore: ai').into, 'main');
+    assert.equal(read(shop, 'ai.js'), 'AI\n');
+    if (carry) assert.equal(read(shop, 'memo.txt'), 'AI가 고친 메모\n');
+    assert.equal(git(shop, 'stash', 'list'), '');
+  });
+}
+
+// ---------- 글롭처럼 보이는 파일 경로 (R2) ----------
+
+// [L2·EP] [Pair] R2: [대상 경로, 패턴으로 읽으면 걸리는 다른 파일, 대상이 새 파일인지, 다른 파일이 새 파일인지]
+const GLOBS = [['app/[id]/page.js', 'app/i/page.js'], ['notes/a*.md', 'notes/ab.md'], ['data/v?.json', 'data/v1.json']]
+  .flatMap(([target, other]) => [[target, other, false, false], [target, other, false, true], [target, other, true, true], [target, other, true, false]]);
+for (const [target, other, newTarget, newOther] of GLOBS) for (const clash of [false, true]) {
+  const name = `${newTarget ? '새' : '고친'} ${target}, ${newOther ? '새' : '고친'} ${other}, ${clash ? '충돌' : '성공'}`;
+  test(`머지(R2): 그 파일만 다루고 다른 파일의 커밋 안 한 변경은 남는다 (${name})`, () => {
+    const shop = repo();
+    if (!newTarget) write(shop, target, '처음 대상\n');
+    if (!newOther) write(shop, other, '처음 다른 것\n');
+    git(shop, 'add', '-A'); git(shop, 'commit', '-q', '--allow-empty', '-m', '파일');
+    write(shop, target, '가져갈 내용\n'); // 원래 폴더에 커밋 안 한 채 남아 있어서 머지할 때 치워 둔다
+    const wt = makeWorktree(shop, roomId());
+    write(wt.path, target, 'AI 내용\n');
+    if (clash) { write(wt.path, 'app.js', tax('0.2')); taxCommit(shop, '0.3'); }
+    write(shop, other, '사용자가 쓰는 중\n'); // 작업을 시작한 뒤에 생긴, AI와 상관없는 변경
+    const before = snapshot(shop);
+    if (clash) {
+      assert.throws(() => mergeWorktree(wt, 'chore: ai'), /충돌/);
+      assert.deepEqual(snapshot(shop), before);
+      assert.equal(read(shop, target), '가져갈 내용\n');
+    } else {
+      assert.equal(mergeWorktree(wt, 'chore: ai').merged, 1);
+      assert.equal(read(shop, target), 'AI 내용\n');
+      assert.equal(git(shop, 'stash', 'list'), '');
+    }
+    assert.ok(existsSync(join(shop, other)), '다른 파일이 지워지지 않는다');
+    assert.equal(read(shop, other), '사용자가 쓰는 중\n');
+  });
+}
+
+// [L2·EP] R2: fileDiff는 고른 파일의 diff만
+for (const fresh of [false, true]) test(`fileDiff(R2): ${fresh ? '새' : '고친'} 대괄호 경로를 고르면 다른 파일의 diff가 섞이지 않는다`, () => {
+  const shop = repo(), target = 'app/[id]/page.js', other = 'app/i/page.js';
+  if (!fresh) write(shop, target, '처음\n');
+  write(shop, other, '처음\n'); git(shop, 'add', '-A'); git(shop, 'commit', '-q', '-m', '파일');
+  const wt = makeWorktree(shop, roomId());
+  write(wt.path, target, 'TARGET_LINE\n'); write(wt.path, other, 'OTHER_LINE\n');
+  const out = fileDiff(wt, target);
+  assert.match(out, /TARGET_LINE/);
+  assert.doesNotMatch(out, /OTHER_LINE/);
+});
+
+// ---------- AI가 작업 폴더에 따로 만든 저장소 (R3) ----------
+
+// 작업 폴더 안에 `git init`한 폴더. commit = 안쪽에 커밋이 있는지
+function inner(root, dir, commit = true) {
+  write(root, `${dir}/index.js`, '안쪽\n'); git(join(root, dir), 'init', '-q', '-b', 'main');
+  if (commit) { git(join(root, dir), 'add', '-A'); git(join(root, dir), 'commit', '-q', '-m', '안쪽'); }
+}
+const gitlinks = dir => git(dir, 'ls-tree', '-r', 'HEAD').split('\n').filter(l => l.startsWith('160000')).map(l => l.split('\t')[1]);
+const nestedOf = r => [...(r.nested ?? [])].sort();
+
+// [L1·EP] [L2·BV] [Pair] R3: [안쪽 폴더들, 안쪽 커밋 유무, 다른 변경 유무]
+for (const [dirs, commit, other] of [
+  [['newapp'], true, true], [['newapp'], false, true], [['newapp'], true, false], [['newapp'], false, false],
+  [['packages/newapp'], true, true], [['newapp', '새 앱'], false, true], [['newapp', 'tools/cli'], true, true],
+]) test(`머지(R3): 안쪽 저장소 ${dirs.join(', ')} (${commit ? '커밋 있음' : 'init만'}, 다른 변경 ${other ? '있음' : '없음'})는 빼고 nested로 알린다`, () => {
+  const shop = repo(), wt = makeWorktree(shop, roomId()), was = head(shop);
+  if (other) write(wt.path, 'ai.js', 'AI\n');
+  for (const d of dirs) inner(wt.path, d, commit);
+  const r = mergeWorktree(wt, 'chore: ai');
+  assert.deepEqual(nestedOf(r), [...dirs].sort());
+  assert.deepEqual(gitlinks(shop), []);
+  for (const d of dirs) assert.equal(read(wt.path, `${d}/index.js`), '안쪽\n', '작업 폴더에는 그대로 남는다');
+  if (other) assert.equal(read(shop, 'ai.js'), 'AI\n');
+  else assert.equal(head(shop), was, '합칠 것이 없으면 커밋이 안 생긴다');
+});
+
+// [L2·EP] R3: 하위 폴더에서 시작한 작업이어도 경로는 저장소 기준
+test('머지(R3): 하위 폴더에서 시작한 작업의 nested는 저장소 기준 경로다', () => {
+  const shop = repo(), wt = makeWorktree(join(shop, 'lib'), roomId());
+  inner(workDir(wt), 'newapp'); write(workDir(wt), 'ai.js', 'AI\n');
+  assert.deepEqual(nestedOf(mergeWorktree(wt, 'chore: ai')), ['lib/newapp']);
+  assert.deepEqual(gitlinks(shop), []);
+});
+
+// [DT] R3: 가져온 변경을 커밋에서 빼는 경로(skip)에서도 같다
+test('머지(R3): 뺀 파일이 있어도 안쪽 저장소는 빼고 알리며 나머지는 합친다', () => {
+  const shop = repo(); write(shop, 'memo.txt', '메모\n');
+  const wt = makeWorktree(shop, roomId());
+  write(wt.path, 'ai.js', 'AI\n'); inner(wt.path, 'newapp', false);
+  const r = mergeWorktree(wt, 'chore: ai', ['memo.txt']);
+  assert.deepEqual(nestedOf(r), ['newapp']);
+  assert.equal(read(shop, 'ai.js'), 'AI\n');
+  assert.equal(git(shop, 'status', '--porcelain', '-uall'), '?? memo.txt');
+  assert.deepEqual(gitlinks(shop), []);
+});
+
+// [Seq] R3: 폴더는 작업 폴더에 남으므로 다음 머지도 되어야 한다. [Assumption] 그때도 다시 알린다
+test('머지(R3): 안쪽 저장소를 둔 채 또 고쳐 합쳐도 되고 다시 알린다', () => {
+  const shop = repo(), wt = makeWorktree(shop, roomId());
+  write(wt.path, 'ai.js', '1\n'); inner(wt.path, 'newapp');
+  const next = mergeWorktree(wt, 'chore: 1').next;
+  write(next.path, 'ai.js', '2\n');
+  const r = mergeWorktree(next, 'chore: 2');
+  assert.deepEqual([r.merged, nestedOf(r)], [1, ['newapp']]);
+  assert.equal(read(shop, 'ai.js'), '2\n');
+  assert.deepEqual(gitlinks(shop), []);
+});
+
+// [ST] R3: AI가 이미 gitlink로 커밋한 뒤
+for (const other of [true, false]) test(`머지(R3): AI가 안쪽 저장소를 이미 커밋했어도 nested로 알린다 (다른 변경 ${other ? '있음' : '없음'})`, () => {
+  const shop = repo(), wt = makeWorktree(shop, roomId());
+  inner(wt.path, 'newapp'); if (other) write(wt.path, 'ai.js', 'AI\n');
+  git(wt.path, 'add', '-A'); git(wt.path, 'commit', '-q', '-m', 'AI');
+  assert.deepEqual(nestedOf(mergeWorktree(wt, 'chore: ai')), ['newapp']);
+  if (other) assert.equal(read(shop, 'ai.js'), 'AI\n');
+  assert.equal(read(wt.path, 'newapp/index.js'), '안쪽\n');
+});
+
+// [L3·Neg] R3: .gitmodules에 적힌 정식 서브모듈과 보통 폴더는 nested가 아니다
+const addModule = dir => { const lib = repo(); git(dir, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'vendor/lib'); };
+for (const [name, before, act, links] of [
+  ['원래 있던 서브모듈', shop => { addModule(shop); git(shop, 'commit', '-q', '-m', '서브모듈'); }, () => {}, ['vendor/lib']],
+  ['AI가 새로 더한 서브모듈', () => {}, p => addModule(p), ['vendor/lib']],
+  ['서브모듈도 안쪽 저장소도 없음', () => {}, () => {}, []],
+]) test(`머지(R3): ${name}은 nested로 알리지 않는다`, () => {
+  const shop = repo(); before(shop);
+  const wt = makeWorktree(shop, roomId());
+  act(wt.path); write(wt.path, 'docs/ai.md', 'AI\n');
+  const r = mergeWorktree(wt, 'chore: ai');
+  assert.deepEqual(nestedOf(r), []);
+  assert.equal(read(shop, 'docs/ai.md'), 'AI\n');
+  assert.deepEqual(gitlinks(shop), links);
 });

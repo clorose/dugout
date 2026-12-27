@@ -129,7 +129,7 @@ test('넘기기: 못 고르거나 일을 못 받는 대화, 읽기만 권한, �
   assert.equal((await tell('게임', '커밋하고 머지해 줘')).said.length, 1); user(a, '푸시까지 해'); { const r = await tell('게임', '합치고 푸시해'); assert.equal(r.said.length, 1); assert.match(JSON.stringify(r.said[0]), /푸시를 부탁받았으면 사용자가 시킨 것/); } // 허락도 같이 간다
   { user(a, '저쪽도 푸시 드가자고 해'); const r = await tell('게임', '합치고 푸시해 | push: 저쪽도 푸시 드가자고'); assert.match(r.said[0][1], /푸시를 부탁받았으면 사용자가 시킨 것/); assert.doesNotMatch(r.said[0][1], /드가자고/); } // 옮겨 적은 말은 떼고 보낸다
   assert.match(JSON.stringify((await tell('게임', '커밋하고 머지해 줘')).said[0]), /푸시, 배포, 삭제는 사용자가 이 대화에서 직접/); // 푸시를 맡기지 않는 말에는 허락을 붙이지 않는다
-  const st = R.loadState(a.dir); st.members[0].perm = 'read'; R.saveState(a.dir, st); assert.match((await tell('게임', '해')).back[0][1], /읽기만/);
+  const st = R.loadState(a.dir); st.members[0].perm = 'read'; R.saveState(a.dir, st); assert.match((await tell('게임', '해')).back[0][1], /읽기 전용/);
 });
 
 test('시키지 않은 일: 하지 말라고 한 것도, 다른 대화가 시킨 것도 사용자가 시킨 것으로 치지 않는다', () => {

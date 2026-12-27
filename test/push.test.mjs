@@ -79,3 +79,46 @@ test('무엇이 어디로 올라가는지: 커밋 제목과 웹 주소를 적되
   const bad = R.loadHistory(dir).at(-1); assert.equal(bad.event, 'push-failed'); assert.equal(bad.git.n, 2); assert.ok(bad.git.why);
   for (let i = 0; i < 60; i++) one(`많이 ${i}`); assert.deepEqual([pushPlan(d, 'main').n, pushPlan(d, 'main').list.length], [62, 50]);
 });
+
+// ---------- R4: 하지 말라는 말과 거둔 말 ----------
+const user = text => ({ kind: 'user', text }), bot = text => ({ kind: 'ai', text });
+// [want, said, ...기록]에서 어긋난 줄만 모은다
+const wrong = rows => rows.filter(([want, said, ...h]) => pushOrdered(h, said) !== want).map(([want, said, ...h]) => `${want} 기대, said=${JSON.stringify(said)} ${h.map(e => e.text).join(' / ')}`);
+
+test('R4 금지하는 말에서 일부만 옮겨 적어도 올리지 않는다', () => {
+  // [L3·Neg] [EP] 한·영·일·중
+  assert.deepEqual(wrong([
+    ['푸시하지 마', '푸시'], ['커밋만 하고 푸시는 하지 마', '푸시'], ['아직 푸시 ㄴㄴ', '푸시'], ['나중에 푸시해', '푸시해'],
+    ["don't push", 'push'], ['please do not push yet', 'push'], ['commit it without push', 'push'],
+    ['プッシュしないで', 'プッシュ'], ['不要推送', '推送'], ['先不要推送', '推送'],
+  ].flatMap(([text, said]) => [[false, said, user(text)], [false, said, user('푸시해'), user(text)]])), []);
+});
+
+test('R4 앞선 금지와 지금 시키는 말이 한 말에 있으면, 시킨 부분을 옮긴 것은 올린다', () => {
+  // [Prio] 지금 시키는 말이 앞선 금지보다 뒤
+  assert.deepEqual(wrong([
+    ['아까는 푸시하지 말랬는데 이제 푸시해', '이제 푸시해'], ["I said don't push earlier, but now push it", 'now push it'],
+    ['さっきはプッシュしないでと言ったけど、今はプッシュして', '今はプッシュして'], ['刚才说不要推送，现在推送吧', '现在推送吧'],
+  ].map(([text, said]) => [true, said, user(text)])), []);
+});
+
+const TAKE_BACK = ['취소해', '아 잠깐 하지 마', '잠깐만', '멈춰', '그만', 'stop', 'wait', 'cancel', 'やめて', '取消'];
+// 허락을 주는 네 가지 길: 규칙, 옮겨 적은 말, 물음에 대한 대답, 다른 대화에서 붙인 허락
+const GRANTS = () => [['', [user('푸시해')]], ['푸시 드가자', [user('푸시 드가자')]], ['', [bot('푸시할까요?'), user('ㅇㅇ')]], ['', [user(`${tt('relay.fromPush', { title: 'x' })}\n합치고 푸시해`)]]];
+
+test('R4 시킨 뒤 푸시라는 말 없이 거두면 올리지 않는다', () => {
+  // [ST] 허락 → 거둠
+  assert.deepEqual(wrong(TAKE_BACK.flatMap(t => GRANTS().map(([said, h]) => [false, said, ...h, user(t)]))), []);
+  assert.deepEqual(wrong(TAKE_BACK.map(t => [false, '푸시해', user('푸시해'), bot('네'), user(t), user('글자도 키워')])), []); // [Seq] 거둔 뒤 다른 일을 시켜도 거둔 것이다
+});
+
+test('R4 거둔 뒤 다시 시키면 올린다', () => {
+  // [Seq] 허락 → 거둠 → 허락
+  assert.deepEqual(wrong(TAKE_BACK.flatMap(t => [[true, '', user('푸시해'), user(t), user('다시 푸시해')], [true, '푸시 드가자', user('푸시해'), user(t), user('푸시 드가자')]])), []);
+});
+
+test('R4 시킨 뒤의 말이 다른 일에 대한 것이면 허락은 그대로다', () => {
+  // [L3·Neg] 거둠으로 잘못 읽으면 안 되는 말. 요구사항의 네 예 뒤는 [Assumption] 같은 종류
+  const other = ['글자도 키워', '알림은 하지 마', '취소 버튼도 만들어', '스크린샷 작업은 취소해', 'add a cancel button', 'stop the dev server', '停止ボタンを作って', '添加取消按钮', '> 취소해\n이 문구 번역해', '[lycao] 취소'];
+  assert.deepEqual(wrong(other.flatMap(t => GRANTS().map(([said, h]) => [true, said, ...h, user(t)]))), []);
+});
