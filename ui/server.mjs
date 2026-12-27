@@ -23,7 +23,7 @@ import { roomCommand, pickedFiles } from '../lib/engine.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { mergeView, mergeFileDiff, writeTitle, openTree } from '../lib/merge.mjs';
 import { makeWorktree, workDir, discardWorktree, idleWorktrees, treeState, intoOf } from '../lib/worktree.mjs';
-import { behindOf, homeOf } from '../lib/branch.mjs';
+import { gapOf, homeOf } from '../lib/branch.mjs';
 import { animalName } from '../lib/animal-name.mjs';
 import { modelSettings, editModels } from '../lib/models.mjs';
 import { planRoles, styleList, STYLES, DUTIES, cleanRole, kindOf } from '../lib/roles.mjs';
@@ -298,7 +298,7 @@ async function handle(req, res) {
     for (const r of rooms) if (r.landed) noteLanded(r.id); // 다른 곳에서 합친 채팅은 물음을 거둔다
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
-    for (const x of [...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions]) if (x.source !== 'peer' && x.source !== 'remote' && !x.host) { const b = behindOf(untilde(x.at ?? x.project ?? '')); if (b?.n) x.behind = b; } // 채팅 줄의 'n커밋 뒤'
+    for (const x of [...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions]) if (x.source !== 'peer' && x.source !== 'remote' && !x.host) { const g = gapOf(untilde(x.at ?? x.project ?? '')); for (const k of ['behind', 'ahead']) if (g?.[k]) x[k] = { n: g[k], base: g.base }; } // 채팅 줄의 'n커밋 뒤'와 'main에 없는 커밋 n개'
     return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, orders: loadTags().orders, times: timesOf(), jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
