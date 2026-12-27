@@ -252,3 +252,77 @@ test('터미널 세션 AI 목록 요청(/api/sessions/clis)이 처음에 실패�
   down = false;
   await expect(live).toBeVisible({ timeout: 8_000 });
 });
+
+// 5초 주기 갱신의 요구사항. 시계를 멈춰 두고 손으로 돌리며, 붙들어 둔 /api/dashboard 요청을 센다
+async function holdDashboard(page) {
+  await page.clock.install();
+  await gotoApp(page, app);
+  await openProject(page, 'alpha-web'); // 채팅 줄은 프로젝트를 연 목록에 나온다
+  await page.clock.pauseAt(Date.now() + 1_000);
+  await settle(page); // 멈추며 돌아간 주기의 답까지 받고 센다
+  const held = [];
+  await page.route(isPath('/api/dashboard'), route => { held.push(route); });
+  return held;
+}
+// 요청이 나가거나 답이 화면에 닿을 때까지의 진짜 시간 (페이지 시계는 멈춰 있다)
+const settle = page => page.waitForTimeout(700);
+async function tick(page, ms) { await page.clock.runFor(ms); await settle(page); }
+const newRoom = (id, title) => app.seedRoom(id, { title, cwd: app.proj('alpha-web'), members: claude, history: [{ kind: 'user', ts: Date.now(), text: '새 일' }] });
+const row = (page, title) => page.locator('#dashList .dr', { hasText: title }).first();
+
+test('서버가 느리면 주기 요청은 하나만 기다리고, 늦게 온 답이 화면에 나온 뒤 5초 주기가 이어진다', async ({ page }) => {
+  // [Reg][ST][Inv] 요구 1·2
+  const held = await holdDashboard(page);
+  await tick(page, 5_000);
+  expect(held.length).toBe(1);
+  await tick(page, 20_000);
+  expect(held.length).toBe(1);
+  newRoom('room-slow', '느린 답에 담긴 채널');
+  await held[0].continue();
+  await expect(row(page, '느린 답에 담긴 채널')).toBeVisible();
+  await settle(page);
+  await tick(page, 5_000);
+  expect(held.length).toBe(2);
+});
+
+test('주기 요청의 연결이 끊겨도 다음 5초에 다시 받는다', async ({ page }) => {
+  // [EP·invalid][ST] 요구 3. 30초 대비책이 아니라 바로 다음 주기여야 한다
+  const held = await holdDashboard(page);
+  await tick(page, 5_000);
+  for (let n = 1; n <= 3; n++) {
+    expect(held.length).toBe(n);
+    await held[n - 1].abort('connectionrefused');
+    await settle(page);
+    await tick(page, 5_000);
+  }
+  expect(held.length).toBe(4);
+});
+
+test('답이 안 오면 30초쯤 뒤에 한 번 다시 받고, 버린 요청이 뒤늦게 끊겨도 새 요청은 하나만 기다린다', async ({ page }) => {
+  // [BV][Seq][Inv] 요구 1·4
+  const held = await holdDashboard(page);
+  await tick(page, 5_000);
+  await tick(page, 20_000); // 물은 지 20~25초
+  expect(held.length).toBe(1);
+  await tick(page, 15_000); // 35~40초
+  expect(held.length).toBe(2);
+  await held[0].abort('connectionrefused');
+  await settle(page);
+  await tick(page, 10_000);
+  expect(held.length).toBe(2);
+  newRoom('room-after-hang', '멈췄다 다시 받은 채널');
+  await held[1].continue();
+  await expect(row(page, '멈췄다 다시 받은 채널')).toBeVisible();
+});
+
+test('주기 요청이 기다리는 중에도 refresh()는 바로 새로 받아 화면에 낸다', async ({ page }) => {
+  // [ST][Prio] 요구 5
+  const held = await holdDashboard(page);
+  await tick(page, 5_000);
+  expect(held.length).toBe(1);
+  newRoom('room-clicked', '눌러서 바로 받은 채널');
+  await page.evaluate(() => { refresh(); }); // 답을 붙들고 있으므로 기다리지 않는다
+  await expect.poll(() => held.length).toBe(2); // 시계를 돌리지 않았는데도 나갔다
+  await held[1].continue();
+  await expect(row(page, '눌러서 바로 받은 채널')).toBeVisible();
+});

@@ -12,5 +12,11 @@
   try { const b = JSON.parse(sessionStorage.getItem('dugout:back') ?? 'null'); sessionStorage.removeItem('dugout:back');
     if (b) { if (b.p) pickFilter(null, b.p); else if (b.f && b.f !== 'hq') { pickFilter(['waiting', 'working'].includes(b.f) ? 'active' : b.f); if (b.f === 'active' && ACT_VIEWS.some(v => v[0] === b.act)) { ACT = b.act; renderDash(); } } if (b.room) open(b.room); else if (b.agent) openAgent(b.agent); } } catch {}
   for (const f of [loadDebates, loadArchive, loadTrash]) until(f); // 왼쪽 메뉴의 개수
-  setInterval(refresh, 5000);
+  // 5초마다 새로 받는다. 앞의 것이 아직이면 이번은 건너뛴다: 서버가 느릴 때 요청이 쌓이면 더 느려진다. 30초가 넘으면 끊긴 것으로 보고 다시 받는다 (잠들었다 깬 기기)
+  let asked = 0;
+  setInterval(() => {
+    if (asked && Date.now() - asked < 30_000) return;
+    const mine = asked = Date.now();
+    refresh().catch(e => console.error(e)).finally(() => { if (asked === mine) asked = 0; });
+  }, 5000);
 })();
