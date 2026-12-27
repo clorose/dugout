@@ -55,11 +55,13 @@ function projectHtml(d) {
     .map(([k, key, n]) => `<button type="button" role="tab" data-ptab="${k}" aria-selected="${PTAB === k}" tabindex="${PTAB === k ? 0 : -1}">${esc(tr(key))}<span>${n ?? ''}</span></button>`).join('');
   return `<div class="phead">${coachRow(PROJECT)}${homeRow(PROJECT)}<div class="ptabs" role="tablist">${tabs}</div></div>${PTAB === 'server' ? serverTab(srv) : PTAB === 'tree' ? treeTab(idle) : chatTab(d, chats, debates)}`;
 }
+// 채팅은 정한 순서 그대로 두고, 보관한 것만 맨 아래에 접어 둔다 (진행 중처럼 활동 중·대기 중으로 나누지 않는다)
 function chatTab(d, chats, debates) {
   if (!chats.length && !debates.length) return pEmpty('empty.talksTitle', 'empty.talksDesc');
-  const rows = l => `${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}`, f = isFolded('debate');
+  const rows = l => `${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}`, isKept = x => !!x.archived && x.status !== 'working', kept = [...chats, ...debates].filter(isKept); chats = chats.filter(x => !isKept(x)); debates = debates.filter(x => !isKept(x));
+  const part = (sec, on, name, l) => l.length ? `<section class="dsec talks${on ? '' : ' folded'}"><h3><button type="button" class="sectog" data-sec="${sec}" aria-expanded="${on}">${CHV}<span>${esc(name)} · ${l.length}</span></button></h3>${on ? rows(l) : ''}</section>` : '';
   return (d.orders?.[PROJECT] ? `<div class="pbar"><button type="button" class="btn ghost sm" data-byrecent>${esc(tr('proj.byRecent'))}</button></div>` : '') + (chats.length ? `<section class="dsec talks">${rows(chats)}</section>` : '')
-    + (debates.length ? `<section class="dsec talks${f ? ' folded' : ''}"><h3><button type="button" class="sectog" data-sec="debate" aria-expanded="${!f}">${CHV}<span>${esc(tr('proj.debates'))} · ${debates.length}</span></button></h3>${f ? '' : rows(debates)}</section>` : '');
+    + part('debate', !isFolded('debate'), tr('proj.debates'), debates) + part('keptopen', isFolded('keptopen'), tr('nav.kept'), kept); // 보관됨은 접힌 것이 기본이라 펼친 것을 적어 둔다
 }
 function serverTab(l) {
   if (!l) return `<div class="dnote">${esc(tr('common.loading'))}</div>`;
