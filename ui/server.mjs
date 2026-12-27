@@ -22,7 +22,7 @@ import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles } from '../lib/engine.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { mergeView, mergeFileDiff, writeTitle, openTree } from '../lib/merge.mjs';
-import { makeWorktree, workDir, discardWorktree, idleWorktrees, treeState } from '../lib/worktree.mjs';
+import { makeWorktree, workDir, discardWorktree, idleWorktrees, treeState, intoOf } from '../lib/worktree.mjs';
 import { homeOf } from '../lib/branch.mjs';
 import { animalName } from '../lib/animal-name.mjs';
 import { modelSettings, editModels } from '../lib/models.mjs';
@@ -604,7 +604,7 @@ async function roomRoute(req, res, url) {
         const st = loadState(dir), r = roomRing(st), history = loadHistory(dir), lines = history.map(e => JSON.stringify(e)); ring = JSON.stringify(r);
         const bg = tasksFor(dir, st); tasks = JSON.stringify(bg);
         let from = 0; if (tail) while (from < sent.length && from < lines.length && sent[from] === lines[from]) from++; sent = lines;
-        put(`data: ${JSON.stringify({ ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        put(`data: ${JSON.stringify({ ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();

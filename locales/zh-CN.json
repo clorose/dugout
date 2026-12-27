@@ -1580,6 +1580,7 @@
   "set.rest": "在简报中也显示待处理的聊天",
   "set.restDesc": "关闭后只显示当前的聊天。只有简报中显示的聊天才有编号。",
   "merge.ask": "已准备好合并",
+  "merge.requested": "已请求合并",
   "merge.open": "打开合并",
   "merge.menuSub": "更改文件 {files} 个 · 提交 {commits} 个",
   "merge.head": "合并到 {into}",

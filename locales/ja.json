@@ -1580,6 +1580,7 @@
   "set.rest": "ブリーフィングに待機中のチャットも表示",
   "set.restDesc": "オフにすると現在のチャットだけを表示します。番号はブリーフィングに表示されるチャットにだけ付きます。",
   "merge.ask": "マージ準備完了",
+  "merge.requested": "マージ依頼済み",
   "merge.open": "マージを開く",
   "merge.menuSub": "変更ファイル {files}件・コミット {commits}件",
   "merge.head": "{into} へマージ",
