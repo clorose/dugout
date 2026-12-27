@@ -136,13 +136,15 @@ async function loadAgent(id, quiet) {
   olderTurns();
 }
 // 위쪽 끝에 가까워지면 앞 대화를 이어 붙인다. 보고 있던 줄은 움직이지 않는다
+const viewing = h => (h.arch ? currentArch : currentAgent) === h.id;
 async function olderTurns(force) {
   const h = HIST, body = $('#agentBody');
-  if (!h?.key || !(h.start > 0) || histBusy || (h.err && !force) || (body.scrollTop > 600 && !force)) return;
+  if (!h?.key || !viewing(h) || // 다른 채팅으로 넘어갔으면 멈춘다. HIST는 남아 있고 가려진 칸은 맨 위로 읽혀서, 안 보면 같은 쪽을 끝없이 다시 부른다
+    !(h.start > 0) || histBusy || (h.err && !force) || (body.scrollTop > 600 && !force)) return;
   histBusy = true;
   const r = await api(h.arch ? `/api/archive/turns?id=${encodeURIComponent(h.id)}&before=${h.start}` : `/api/sessions/${encodeURIComponent(h.id)}/history?key=${encodeURIComponent(h.key)}&before=${h.start}`).then(x => x.json()).catch(() => ({ error: true }));
   histBusy = false;
-  if (!HIST || HIST.id !== h.id || HIST.key !== h.key || HIST.start !== h.start || (h.arch ? currentArch : currentAgent) !== h.id) return olderTurns();
+  if (!HIST || HIST.id !== h.id || HIST.key !== h.key || HIST.start !== h.start || !viewing(h)) return olderTurns();
   HIST.err = !!r.error;
   if (!r.error) { HIST.items = [...r.items, ...HIST.items]; HIST.start = r.start; }
   const gap = body.scrollHeight - body.scrollTop; drawTurns(HIST.who); body.scrollTop = body.scrollHeight - gap;

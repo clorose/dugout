@@ -294,7 +294,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/api/dashboard') {
     // 삭제한 프로젝트는 처음부터 뺀다 → 왼쪽 메뉴·입력 대기·허들 어디에도 안 보인다
     const off = new Set(removedProjects()), away = [], [sessions, servers] = (await Promise.all([liveSessions(away), allRunning()])).map(l => withoutRemoved(l, off));
-    const hidden = new Set(hiddenSessions()), rooms = withoutRemoved([...indexedRooms(), ...(await peerRooms()).filter(r => !hidden.has(r.id) || !away.push(r))], off).sort((a, b) => b.mtime - a.mtime), d = dashboard(rooms, sessions);
+    const hidden = new Set(hiddenSessions()), rooms = withoutRemoved([...indexedRooms({ quick: true }), ...(await peerRooms()).filter(r => !hidden.has(r.id) || !away.push(r))], off).sort((a, b) => b.mtime - a.mtime), d = dashboard(rooms, sessions);
     for (const r of rooms) if (r.landed) noteLanded(r.id); // 다른 곳에서 합친 채팅은 물음을 거둔다
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);

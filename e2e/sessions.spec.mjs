@@ -346,3 +346,81 @@ test('말을 보낸 뒤: 기본은 최신 대화로 내려가고, 설정에서 �
   // 올린 직후, 스크롤 신호가 오기 전에 새로 읽어도 아래로 끌려가지 않는다
   expect(await page.evaluate(async () => { const b = document.querySelector('#agentBody'), frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); b.scrollTop = b.scrollHeight; await frame(); agentPin = { id: currentAgent, down: true }; const low = [agentLow()]; b.scrollTop = 60; low.push(agentLow()); return low; })).toEqual([true, false]);
 });
+
+// ---------- 긴 세션의 앞 대화 이어 읽기 ----------
+// 한 번에 다 읽히지 않는 세션(말 400개)과 1:1 채팅 하나. 다른 시험의 목록에 섞이지 않게 처음 쓸 때 만든다
+const ROOM = '긴 대화에서 넘어갈 채팅', TALK = 400;
+const longSession = () => {
+  if (S.long) return S.long;
+  const pid = app.dummy('claude'), cwd = app.proj('alpha-web');
+  S.long = { pid, id: 'sess-long-0009', cwd, name: '아주 긴 대화', pane: null };
+  app.claudeSession({ ...S.long, status: 'idle', turns: Array.from({ length: TALK }, (_, i) => ({ role: i % 2 ? 'ai' : 'user', text: `긴 대화 ${i + 1}번째 말`, ts: ago((TALK - i) * 10_000) })) });
+  app.seedRoom('long-switch-room', { title: ROOM, cwd, history: [] });
+  return S.long;
+};
+// 앞 대화 요청의 before를 보낸 순서대로 모은다
+const olderAsks = (page, s) => {
+  const asks = [];
+  page.on('request', r => { const u = new URL(r.url()); if (decodeURIComponent(u.pathname) === `/api/sessions/cc:${s.id}/history`) asks.push(u.searchParams.get('before')); });
+  return asks;
+};
+const toTop = page => page.locator('#agentBody').evaluate(e => { e.scrollTop = 0; });
+// 맨 처음 말이 보일 때까지 사용자가 계속 위로 올린다
+const readToStart = async page => {
+  await expect.poll(async () => { await toTop(page); return page.locator('#turns > .tnote').first().textContent(); }, { intervals: [100], timeout: 10_000 }).toBe('대화의 처음입니다');
+  await toTop(page);
+  await expect(page.locator('#turns .turn').first().locator('.text')).toHaveText('긴 대화 1번째 말');
+  await expect(page.locator('#turns .turn').first()).toBeInViewport();
+  await expect(page.locator('#turns .turn')).toHaveCount(TALK); // 빠지거나 겹친 말이 없다
+};
+
+test('긴 세션은 위로 올리면 앞 대화를 처음까지 이어 읽고 멈춘다 (같은 곳을 두 번 부르지 않는다)', async ({ page }) => {
+  const s = longSession(), asks = olderAsks(page, s);
+  await openSession(page, s);
+  await expect(page.locator('#turns .turn').last()).toContainText(`긴 대화 ${TALK}번째 말`);
+  await expect(page.locator('#turns .turn').filter({ hasText: /긴 대화 1번째 말$/ })).toHaveCount(0); // 처음에는 뒤쪽만 온다
+  await readToStart(page);
+  const n = asks.length;
+  expect(n).toBeGreaterThan(1); // 한 번에 다 읽히지 않는 길이다
+  await toTop(page);
+  await page.waitForTimeout(1000);
+  expect(asks.length).toBe(n);
+  expect(new Set(asks).size).toBe(asks.length);
+});
+
+for (const [where, leave] of [
+  ['1:1 채팅', async page => { await page.locator('#dashList .dr', { hasText: ROOM }).click(); await expect(page.locator('#chat')).toBeVisible(); }],
+  ['새 채널 화면', async page => { await page.locator('#newBtn').click(); await expect(page.locator('#newView')).toBeVisible(); }],
+]) {
+  test(`앞 대화를 읽는 중에 ${where}으로 넘어가면 그 세션을 더 부르지 않고, 다시 열면 처음까지 읽는다`, async ({ page }) => {
+    const s = longSession(), asks = olderAsks(page, s);
+    let release; const held = new Promise(r => { release = r; }); let first = true;
+    await page.route(u => u.pathname.endsWith('/history'), async route => {
+      if (first) { first = false; await held; }
+      await route.continue();
+    });
+    // 프로젝트를 누르면 코치가 열린다. 그 답이 늦게 오면 새 채널 화면을 덮으므로, 코치가 뜬 뒤에 세션을 연다
+    await gotoApp(page, app);
+    await openProject(page, 'alpha-web');
+    await expect(page.locator('#chat')).toBeVisible();
+    const row = page.locator(`#dashList .dr[data-agent="cc:${s.id}"]`);
+    await row.click();
+    await expect(page.locator('#agentTitle .ht')).toHaveText(s.name);
+    await toTop(page);
+    await expect.poll(() => asks.length).toBe(1);
+    await leave(page);
+    await expect(page.locator('#agentView')).toBeHidden();
+    const answered = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/history'));
+    release();
+    await (await answered).finished();
+    await page.waitForTimeout(1000);
+    expect(asks.length, '넘어간 뒤 1초 동안의 앞 대화 요청 수(이미 보낸 하나 포함)').toBe(1);
+
+    asks.length = 0;
+    await row.click();
+    await expect(page.locator('#agentTitle .ht')).toHaveText(s.name);
+    await expect(page.locator('#turns .turn').last()).toContainText(`긴 대화 ${TALK}번째 말`);
+    await readToStart(page);
+    expect(new Set(asks).size).toBe(asks.length);
+  });
+}
