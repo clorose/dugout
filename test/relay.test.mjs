@@ -62,14 +62,14 @@ test('기다리기: 묻고 멈춘 것이나 안 합친 것도 그대로 알리�
 test('기다리기: 합치지 못하면 까닭을 알린다', async () => {
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임');
   writeFileSync(join(a.cwd, 'a.txt'), '저쪽\n'); writeFileSync(join(src, 'a.txt'), '이쪽\n'); git(src, 'commit', '-qam', '이쪽'); ai(a, '끝', { merge: { title: 'x' } });
-  addWatch(b.id, a.id, { task: '넣기' }); assert.match((await check())[0][1], /합치지 못했습니다/); assert.equal(readFileSync(join(src, 'a.txt'), 'utf8'), '이쪽\n'); assert.ok(R.loadHistory(a.dir).some(e => e.event === 'merge-failed'));
+  addWatch(b.id, a.id, { task: '넣기' }); assert.match((await check())[0][1], /머지하지 못했습니다/); assert.equal(readFileSync(join(src, 'a.txt'), 'utf8'), '이쪽\n'); assert.ok(R.loadHistory(a.dir).some(e => e.event === 'merge-failed'));
 });
 
 // 근거: 사용자가 고치라고 한 것: 다른 채팅이 충돌을 풀어 합쳤는데 "합칠까요?"와 실패 표시, 기다리는 중이 그대로 남아 있었다
 const events = c => R.loadHistory(c.dir).filter(e => e.event?.startsWith('merge')).map(e => [e.event, !!e.git?.elsewhere]);
 const clash = async () => { // a가 끝냈지만 main과 부딪쳐 못 합쳤고, b가 그것을 기다린다
   const src = repo(), a = chan(src, '아이콘'), b = chan(src, '받는 쪽'); writeFileSync(join(a.cwd, 'a.txt'), '저쪽\n'); git(a.cwd, 'commit', '-qam', 'feat: 아이콘'); writeFileSync(join(src, 'a.txt'), '이쪽\n'); git(src, 'commit', '-qam', '이쪽');
-  ai(a, '끝', { merge: { title: 'feat: 아이콘' } }); addWatch(b.id, a.id, { task: '받기' }); assert.match((await check())[0][1], /합치지 못했습니다/); assert.equal(watchesOf(b.id).length, 1); return { src, a, b };
+  ai(a, '끝', { merge: { title: 'feat: 아이콘' } }); addWatch(b.id, a.id, { task: '받기' }); assert.match((await check())[0][1], /머지하지 못했습니다/); assert.equal(watchesOf(b.id).length, 1); return { src, a, b };
 };
 const take = (cwd, a) => { spawnSync('git', ['-C', cwd, 'merge', '-q', R.loadState(a.dir).worktree.branch]); writeFileSync(join(cwd, 'a.txt'), '둘 다\n'); git(cwd, 'commit', '-qam', '충돌 풀기'); };
 test('다른 채팅이 받아서 합치면: 물음과 실패를 거두는 기록이 한 번 남고, 합친 채팅의 기다리기는 깨우지 않고 끝난다', async () => {
@@ -141,7 +141,7 @@ test('시키지 않은 일: 하지 말라고 한 것도, 다른 대화가 시킨
 
 test('다른 앱의 폴더도 기본 브랜치에 들어갔는지 본다', () => {
   const src = repo(), far = join(tmp, 'orca-tree'); git(src, 'worktree', 'add', '-q', '-b', 'otter', far); assert.match(mergeState(far), /모두 main에/);
-  writeFileSync(join(far, 'm.txt'), 'm\n'); assert.match(mergeState(far), /파일 1개, 합치지 않은 커밋 0개 \(브랜치 otter\)/); git(far, 'add', '-A'); git(far, 'commit', '-qm', 'm'); assert.match(mergeState(far), /파일 0개, 합치지 않은 커밋 1개/);
+  writeFileSync(join(far, 'm.txt'), 'm\n'); assert.match(mergeState(far), /파일 1개, 머지하지 않은 커밋 0개 \(브랜치 otter\)/); git(far, 'add', '-A'); git(far, 'commit', '-qm', 'm'); assert.match(mergeState(far), /파일 0개, 머지하지 않은 커밋 1개/);
   git(src, 'merge', '-q', 'otter'); assert.match(mergeState(far), /모두 main에/); writeFileSync(join(src, 'z'), ''); assert.match(mergeState(src), /main에서 바로/); assert.match(mergeState(tmp), /git 저장소가 아니/); assert.match(mergeState('/없는/폴더'), /git 저장소가 아니/);
 });
 
@@ -150,7 +150,7 @@ test('채팅의 [[push]]: 사용자가 시켰을 때만, 먼저 합치고 lycao�
   const src = repo(), far = join(tmp, 'far.git'); git(tmp, 'init', '-q', '--bare', far); git(src, 'remote', 'add', 'origin', far); git(src, 'push', '-q', '-u', 'origin', 'main'); const top = () => git(far, 'log', '-1', '--format=%s', 'main');
   const a = chan(src, '모델'), all = [talk(a, '모델')], push = async (text = '') => { postRelay(a.id, { op: 'push', to: '', text }); const r = await run(all); await pushesDone(); assert.equal(hasRelays(), false); assert.deepEqual(r.said, []); return r.back[0]?.[1]; };
   user(a, '푸시 버튼 만들어'); writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '끝', { merge: { title: 'feat: m' } }); assert.match(await push(), /푸시를 시킨 말을.*찾지 못했습니다/); assert.equal(existsSync(join(src, 'm.txt')), false); // 시키지 않았으면 합치지도 않는다
-  user(a, '푸시 드가자'); ai(a, '올리겠습니다'); assert.match(await push(), /찾지 못했습니다/); assert.match(await push('배포 드가자'), /찾지 못했습니다/); const first = await push('푸시 드가자'); assert.match(first, /합치지 않은 것이 있습니다/); assert.match(first, /\[\[push: 사용자가 한 말\]\]/); assert.equal(top(), '처음');
+  user(a, '푸시 드가자'); ai(a, '올리겠습니다'); assert.match(await push(), /찾지 못했습니다/); assert.match(await push('배포 드가자'), /찾지 못했습니다/); const first = await push('푸시 드가자'); assert.match(first, /머지하지 않은 것이 있습니다/); assert.match(first, /\[\[push: 사용자가 한 말\]\]/); assert.equal(top(), '처음');
   user(a, first); ai(a, '합치고 올리겠습니다', { merge: { title: 'feat: m' } }); assert.equal(await push('푸시 드가자'), undefined); assert.equal(top(), 'feat: m'); assert.equal(R.loadHistory(a.dir).at(-1).event, 'pushed');
   ai(a, '또'); assert.match(await push('푸시 드가자'), /푸시를 시킨 말을.*찾지 못했습니다/); // 한 번 시킨 것은 한 번만
 });

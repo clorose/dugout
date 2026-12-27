@@ -96,12 +96,12 @@ test('답장은 그 방·세션으로, "머지해"는 바로 머지', async () =
   const dir = room('w1', repo, '끝'), st = loadState(dir);
   st.worktree = makeWorktree(repo, 'w1'); st.cwd = st.worktree.path; saveState(dir, st);
   writeFileSync(join(st.cwd, 'b.txt'), 'x');
-  assert.match(await reply({ kind: 'room', id: 'w1' }, '머지해줘', opt), /합쳤습니다/);
+  assert.match(await reply({ kind: 'room', id: 'w1' }, '머지해줘', opt), /머지했습니다/);
   assert.ok(existsSync(join(repo, 'b.txt'))); assert.equal(sent.length, 2);
   // 부작용: 채팅과 작업 폴더는 남고(새 요구 R1), 방 기록에 머지가 남고, 본 것으로 친다
   assert.equal(loadState(dir).worktree.done, undefined); assert.ok(existsSync(st.cwd));
   const last = loadHistory(dir).at(-1);
-  assert.deepEqual([last.kind, last.event], ['system', 'merge']); assert.match(last.text, /합쳤습니다/);
+  assert.deepEqual([last.kind, last.event], ['system', 'merge']); assert.match(last.text, /머지했습니다/);
   assert.equal(roomInfo('w1').unseen, false);
 });
 
@@ -269,7 +269,7 @@ test('워크트리가 없는 방에 "머지해"라고 답하면 그 AI에게 글
 test('이미 머지한 작업 방에 또 "머지해"라고 답하면 그 AI에게 글로 보낸다', async () => {
   // [DT][Seq] 머지 → 머지
   const { dir, repo } = taskRoom('twice'), { sent, opt } = outbox();
-  assert.match(await reply({ kind: 'room', id: 'twice' }, '머지해', opt), /합쳤습니다/);
+  assert.match(await reply({ kind: 'room', id: 'twice' }, '머지해', opt), /머지했습니다/);
   assert.equal(readFileSync(join(repo, 'a.txt'), 'utf8'), '작업에서 고침\n');
   assert.deepEqual(sent, []);
   assert.equal(await reply({ kind: 'room', id: 'twice' }, '머지해', opt), '보냈습니다.');

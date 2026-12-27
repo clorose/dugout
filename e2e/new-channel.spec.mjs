@@ -130,7 +130,7 @@ test('바꾼 파일 되돌리기: 무엇이 되돌아가는지 먼저 묻고, �
   const box = page.locator('.askbox'); await expect(box).toContainText('변경 파일 1개를 되돌립니다'); await expect(box).toContainText('대화와 원래 폴더(repo-one)는 그대로');
   await box.locator('[data-no]').click(); expect(existsSync(file)).toBe(true); await expect(page.locator('#mergeDlg')).toBeVisible();
   await page.locator('#mergeUndo').click(); await box.locator('[value=ok]').click();
-  await expect(page.locator('#mergeDlg')).toBeHidden(); await expect(page.locator('#log')).toContainText('바꾼 파일을 되돌렸습니다');
+  await expect(page.locator('#mergeDlg')).toBeHidden(); await expect(page.locator('#log')).toContainText('변경 파일을 되돌렸습니다');
   expect(existsSync(file)).toBe(false); expect(branches()).not.toContain(app.state(id).worktree.branch);
   expect(existsSync(`${app.proj('repo-one')}/EXPERIMENT.md`)).toBe(false); expect(app.git(app.proj('repo-one'), 'rev-parse', 'HEAD')).toBe(head); expect(app.git(app.proj('repo-one'), 'status', '--porcelain')).toBe('');
 });

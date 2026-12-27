@@ -349,7 +349,7 @@ test('작업 방의 !머지: 바뀐 파일을 커밋해 원래 폴더의 지금 
   const r = await run(dir, '!머지');
   assert.deepEqual([r.done, r.closed], [true, undefined]);
   assert.deepEqual([r.git.into, r.git.n], ['main', 1]);
-  assert.match(r.text, /`main` 브랜치에 합쳤습니다 \(커밋 1개\)/);
+  assert.match(r.text, /`main` 브랜치에 머지했습니다 \(커밋 1개\)/);
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 200;\n');
   assert.equal(readFileSync(join(src, 'refund.ts'), 'utf8'), 'export const refund = true;\n');
   assert.equal(git(src, 'log', '-1', '--format=%s'), 'chore: pay.ts 외 1개 수정'); // 대화 제목이 아니다. AI가 없으면 파일 이름을 쓴다
@@ -368,7 +368,7 @@ test('작업 방의 !버리기: 워크트리와 브랜치를 지우고 원래 �
   const head = git(src, 'rev-parse', 'HEAD');
   const r = await run(dir, '!버리기');
   assert.equal(r.closed, true);
-  assert.match(r.text, /^↩️ 바꾼 파일을 되돌렸습니다/);
+  assert.match(r.text, /^↩️ 변경 파일을 되돌렸습니다/);
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 100;\n');
   assert.deepEqual([git(src, 'rev-parse', 'HEAD'), git(src, 'status', '--porcelain'), made(src).join()], [head, '', '']);
   assert.ok(!existsSync(state.worktree.path));
@@ -434,7 +434,7 @@ test('git 저장소가 아닌 작업 방에는 합치거나 버릴 것이 없다
   const { dir } = open({ task: true, seats: [SEATS.duo[0]], cwd: plain });
   for (const text of ['!머지', '!버리기']) {
     const r = await run(dir, text);
-    assert.match(r.text, /합치거나 버릴 브랜치가 없습니다/, text);
+    assert.match(r.text, /머지하거나 버릴 브랜치가 없습니다/, text);
     assert.equal(r.closed, undefined);
   }
   assert.equal(readFileSync(join(plain, 'note.md'), 'utf8'), '고친 글\n', '바로 고친 파일을 지우지 않는다');

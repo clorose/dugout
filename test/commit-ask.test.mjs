@@ -40,7 +40,7 @@ test('남은 작업이 있는 채팅에만 시키고, 됐는지는 git으로 확
   const f = farm(), a = f.chat('모델'); f.chat('끝난 방'); f.user('커밋 안 한 애들 커밋하고 머지시켜'); put(a);
   assert.deepEqual((await C.coachLook(f.dir, [{ what: 'left', id: '' }])).includes('모델'), true);
   const { back, said } = await f.ask('all'); assert.deepEqual(back, []); assert.deepEqual(said.map(x => x[0]), ['모델']);
-  for (const x of ['커밋하고 main에 합쳐', '파일 1개', '[[merge:', '다시 묻지 말고']) assert.ok(said[0][1].includes(x), x); assert.doesNotMatch(said[0][1], /푸시해 주세요/);
+  for (const x of ['커밋하고 main에 머지해', '파일 1개', '[[merge:', '다시 묻지 말고']) assert.ok(said[0][1].includes(x), x); assert.doesNotMatch(said[0][1], /푸시해 주세요/);
   assert.deepEqual(watchesOf(f.id).map(w => [w.title, w.check.push]), [['모델', false]]); await f.check(); assert.equal(f.notes().length, 1); // 시키기 전의 답으로는 확인하지 않는다
   f.did(a, '덜 끝났습니다'); await f.check(); assert.match(f.notes().at(-1), /모델: 아직 남았습니다.*파일 1개/); await f.check(); assert.equal(f.notes().length, 2); assert.equal(watchesOf(f.id).length, 1);
   f.did(a, '끝냈습니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), /모델: main에 머지됐습니다/); assert.deepEqual(watchesOf(f.id), []); assert.equal(git(f.d, 'log', '-1', '--format=%s'), 'feat: 모델');
@@ -51,7 +51,7 @@ test('푸시: 사용자가 시켰을 때만 한다. 채팅에는 커밋과 머�
   const f = farm(true), a = f.chat('모델'), b = f.chat('소리'), far = () => git(join(tmp, `${basename(f.d)}.git`), 'log', '-1', '--format=%s', 'main'); put(a); put(b, 'b.txt'); f.user('커밋하고 머지해');
   const no = await f.ask('all', 'push'); assert.deepEqual(no.said, []); assert.match(no.back[0], /푸시를 시킨 말을.*찾지 못했습니다/); assert.deepEqual(watchesOf(f.id), []);
   f.user('푸시까지 드가자'); assert.match((await f.ask('all', 'push: 배포해')).back[0], /찾지 못했습니다/); const { said } = await f.ask('all', 'push: 푸시까지 드가자'); // 옮겨 적은 말은 다 합친 뒤 올릴 때까지 따라간다
-  assert.deepEqual(said.map(x => x[0]).sort(), ['모델', '소리']); for (const x of said) { assert.match(x[1], /커밋하고 main에 합쳐/); assert.doesNotMatch(x[1], /푸시해|푸시까지/); }
+  assert.deepEqual(said.map(x => x[0]).sort(), ['모델', '소리']); for (const x of said) { assert.match(x[1], /커밋하고 main에 머지해/); assert.doesNotMatch(x[1], /푸시해|푸시까지/); }
   f.did(a, '합쳐도 됩니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), /푸시는 나머지 채팅까지/); assert.equal(hasRelays(), false); assert.equal(far(), 'x');
   f.did(b, '합쳐도 됩니다', { merge: { title: 'feat: 소리' } }); await f.check(); assert.match(f.notes().at(-1), /소리: main에 머지됐습니다/);
   const p = await f.run(); await pushesDone(); assert.deepEqual([p.said, p.back], [[], []]); assert.equal(git(join(tmp, `${basename(f.d)}.git`), 'rev-parse', 'main'), git(f.d, 'rev-parse', 'main')); assert.equal(hasRelays(), false); assert.match(R.loadHistory(f.dir).at(-1).text, /main 브랜치를 푸시했습니다/);
