@@ -22,3 +22,8 @@ test('화면 스크립트끼리 이름이 겹치지 않는다', () => {
   for (const m of all.join('\n').matchAll(/^(?:async )?function (\w+)/gm)) seen.set(m[1], (seen.get(m[1]) ?? 0) + 1);
   assert.deepEqual([...seen].filter(([, n]) => n > 1).map(([k]) => k), []);
 });
+// 맥 앱과 Safari는 높이를 정하지 않은 창에서 flex:1(바탕 0%)인 내용 칸을 높이 0으로 친다. 창이 머리 줄만 남는다. Playwright의 WebKit에서는 재현되지 않아 스타일로 본다
+test('높이를 정하지 않은 창의 내용 칸은 flex:1 1 auto다', () => {
+  const css = readFileSync(at('ui/app.css'), 'utf8');
+  for (const x of ['#mergeForm', '.m-fsec', '#briefForm', '#changelogBody', '#mgrForm']) assert.match(css, new RegExp(`(?:^|[ }])\\${x} \\{ flex:1 1 auto;`, 'm'), x);
+});
