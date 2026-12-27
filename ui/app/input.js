@@ -34,6 +34,23 @@ const themePref = () => { try { return localStorage.getItem('dugout:theme') || '
 $('#themeSeg').onclick = e => { const b = e.target.closest('[data-theme]'); if (b) setTheme(b.dataset.theme); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (themePref() === 'system') setTheme('system'); });
 setTheme(themePref());
+// 액션 카드(C안 타임라인 기본 / A안 레일)와 커밋·머지·푸시(A2 타임라인 기본 / C2 레일)는 독립 교차 선택
+function setCardStyle(s) {
+  const v = s === 'rail' ? 'rail' : 'timeline';
+  try { localStorage.setItem('dugout:cardstyle', v); } catch {}
+  document.documentElement.dataset.cardStyle = v;
+  for (const b of document.querySelectorAll('#cardSeg [data-cardstyle]')) b.setAttribute('aria-pressed', String(b.dataset.cardstyle === v));
+}
+function setGitStyle(s) {
+  const v = s === 'rail' ? 'rail' : 'timeline';
+  try { localStorage.setItem('dugout:gitstyle', v); } catch {}
+  document.documentElement.dataset.gitStyle = v;
+  for (const b of document.querySelectorAll('#gitSeg [data-gitstyle]')) b.setAttribute('aria-pressed', String(b.dataset.gitstyle === v));
+}
+$('#cardSeg').onclick = e => { const b = e.target.closest('[data-cardstyle]'); if (b) setCardStyle(b.dataset.cardstyle); };
+$('#gitSeg').onclick = e => { const b = e.target.closest('[data-gitstyle]'); if (b) setGitStyle(b.dataset.gitstyle); };
+setCardStyle((() => { try { return localStorage.getItem('dugout:cardstyle') || 'timeline'; } catch { return 'timeline'; } })());
+setGitStyle((() => { try { return localStorage.getItem('dugout:gitstyle') || 'timeline'; } catch { return 'timeline'; } })());
 // 말을 보낸 뒤: 맨 아래(최신 대화)로 내릴지, 보던 곳에 둘지. 정하지 않았으면 내린다. 1:1 채널·토론과 열린 세션이 같이 쓴다
 const sendDown = () => { try { return localStorage.getItem('dugout:senddown') !== '0'; } catch { return true; } };
 const drawSendDown = () => { for (const b of document.querySelectorAll('#sendSeg [data-down]')) b.setAttribute('aria-pressed', String((b.dataset.down === '1') === sendDown())); };

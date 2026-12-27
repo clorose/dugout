@@ -2,7 +2,11 @@
 // 파일이 바뀐 것만으로는 아무것도 띄우지 않는다. AI가 한 단위의 일을 끝내고 묻거나(mergeAsk), 사용자가 채널 ⋯ 메뉴에서 연다 (lib/merge.mjs)
 // 아직 답하지 않은 물음의 자리: 마지막으로 합치거나 되돌린 뒤에 AI가 물은 것 중 맨 나중 것 하나
 const mergeAskAt = v => { const h = v.history, wt = v.state.worktree; if (!wt || wt.done || v.running) return -1; const cut = h.findLastIndex(e => ['merge', 'discard', 'cleared'].includes(e.event)); return h.findLastIndex((e, i) => i > cut && e.merge); };
-const mergeAsk = e => `<div class="mask"><div><b>${esc(tr('merge.ask'))}</b><span>${esc(e.merge.title)}</span></div><button type="button" class="btn sm" data-mergeopen>${esc(tr('merge.open'))}</button></div>`;
+function mergeAsk(e, view) {
+  const row = itemOf(current), into = row?.into || view?.state?.worktree?.into || '';
+  const bits = [row?.files ? tr('merge.filesCount', { n: row.files }) : '', row?.commits ? (row.commits === 1 ? tr('git.count1') : tr('git.count', { n: row.commits })) : ''].filter(Boolean).join(' · ');
+  return `<div class="mask">${cardIcon('merge')}<div class="ab"><div class="mk-hd"><b>${into ? `<span class="gt">${esc(into)}</span> ` : ''}${esc(tr('merge.ask'))}</b>${bits ? `<span class="mk-meta">${esc(bits)}</span>` : ''}</div><span class="mk-t">${esc(e.merge.title)}</span><div class="mk-act"><button type="button" class="btn sm" data-mergeopen>${esc(tr('merge.open'))}</button></div></div></div>`;
+}
 const mergeable = r => !!r && !r.copy && r.status !== 'working' && !!(r.files || r.commits);
 
 let MERGE = null; // { id, files, commits, commitItems, repo, branch, into, picks, diffs, openDiffs, filter, busy }
