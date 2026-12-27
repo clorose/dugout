@@ -18,7 +18,7 @@ const agentHead = (x, id) => drawHead('agentTitle', { id, project: x?.projectNam
 async function openAgent(id) {
   addTab(id, true);
   if (es) { es.close(); es = null; }
-  current = null; currentSrv = null; currentArch = null; currentAgent = id; markSel(); $('#agentView > footer').hidden = false;
+  current = null; currentSrv = null; currentArch = null; currentAgent = id; markSel(); $('#agentView > footer').hidden = false; $('#agentBody').classList.remove('arch');
   showPane('agentView'); screen('detail');
   const x = DASHDATA?.sessions?.find(s => s.id === id);
   agentHead(x, id);
@@ -123,7 +123,7 @@ async function loadAgent(id, quiet) {
     const ns = body.querySelector('pre.screen'); ns.scrollTop = low ? ns.scrollHeight : top;
   }
   body.scrollTop = atEnd ? body.scrollHeight : keep; agentAtEnd = atEnd; if (atEnd) agentTop = body.scrollTop; // 위쪽을 읽는 중이면 적지 않는다. 적으면 사용자가 올린 것을 못 알아챈다
-  syncEnd(body, $('#agentEnd'));
+  syncEnd(body, $('#agentEnd')); fileNews();
   olderTurns();
 }
 // 위쪽 끝에 가까워지면 앞 대화를 이어 붙인다. 보고 있던 줄은 움직이지 않는다
@@ -144,7 +144,7 @@ async function openArch(id) {
   if (es) { es.close(); es = null; }
   current = null; currentAgent = null; currentSrv = null; showPane('agentView'); currentArch = id; markSel(); screen('detail'); agentLoad++;
   const x = ARCH.sessions.find(s => s.id === id), body = $('#agentBody'); HIST = null;
-  $('#agentView > footer').hidden = true; $('#agentErr').textContent = '';
+  $('#agentView > footer').hidden = true; body.classList.add('arch'); $('#agentErr').textContent = '';
   drawHead('agentTitle', { id, project: archName(x?.project), title: x?.title ?? tr('common.untitled'), fixed: true });
   $('#agentSub').textContent = [x?.first_at ? new Date(x.first_at).toLocaleDateString(I18N.locale || 'ko-KR') : null, x?.room ?? tr('arch.savedChat')].filter(Boolean).join(' · ');
   $('#agentActs').innerHTML = `<button type="button" class="btn ghost sm danger" data-archs>${esc(tr('arch.deleteChat'))}</button>`;

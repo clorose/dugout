@@ -5,6 +5,7 @@ const typing = el => el && (el.matches('input, textarea, select') || el.isConten
 let escAt = 0;
 function escStop(e) {
   if (document.querySelector('dialog[open]') || [...document.querySelectorAll('.pop')].some(x => x.offsetParent) || ctxMenu || profile || MP || selPick || (typing(e.target) && !['input', 'agentIn'].includes(e.target.id))) return false;
+  if (closeFile()) return true; // 답 속 파일을 보는 중이면 대화로 돌아가는 것이 먼저다
   if (Date.now() - escAt < 1500) return true;
   const b = [$('#stop'), $('#agentStop')].find(b => b.offsetParent && !b.disabled); if (!b || e.repeat) return !!b;
   escAt = Date.now(); b.click(); return true;
@@ -452,14 +453,14 @@ function stickEnd(box, low, down) {
 // 답에 띄운 HTML이 알려 준 높이로 맞추고, 지금 테마를 알려 준다. 우리가 띄운 틀이 보낸 것만 듣는다
 const visTheme = w => w?.postMessage({ lycaoTheme: document.documentElement.dataset.theme }, '*');
 addEventListener('message', e => {
-  const f = [...document.querySelectorAll('.vis iframe, #visDlg iframe')].find(x => x.contentWindow === e.source); if (!f) return;
+  const f = [...document.querySelectorAll('.vis iframe, #visDlg iframe, .fview iframe')].find(x => x.contentWindow === e.source); if (!f) return;
   if (e.data?.lycaoReady) return visTheme(e.source);
-  const h = Number(e.data?.lycaoHeight); if (!(h > 0) || f.closest('#visDlg')) return;
+  const h = Number(e.data?.lycaoHeight); if (!(h > 0) || f.closest('#visDlg, .fview')) return;
   const inLog = !!f.closest('#log'), box = inLog ? $('#log') : $('#agentBody'), was = f.offsetHeight, low = inLog ? logLow() : agentLow(), above = f.getBoundingClientRect().top < box.getBoundingClientRect().top, px = Math.min(Math.ceil(h), VIS_MAX);
   if (px === was) return; f.style.height = `${VIS_H[f.src.split('/').pop()] = px}px`;
   if (low) inLog ? followLog() : followAgent(); else if (above) box.scrollTop += px - was;
 });
-new MutationObserver(() => { for (const f of document.querySelectorAll('.vis iframe, #visDlg iframe')) visTheme(f.contentWindow); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+new MutationObserver(() => { for (const f of document.querySelectorAll('.vis iframe, #visDlg iframe, .fview iframe')) visTheme(f.contentWindow); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 for (const box of ['#log', '#agentBody']) $(box).addEventListener('click', e => { const b = e.target.closest('[data-visbig]'); if (!b) return; const name = b.previousElementSibling.textContent; $('#visName').textContent = name; $('#visBody').innerHTML = (box === '#log' ? visFrame(current, b.dataset.visbig, esc(name)) : visFrame(currentArch ?? currentAgent, b.dataset.visbig, esc(name), currentArch ? archVisUrl : orcaVisUrl)).replace(/ style="[^"]*"/, ''); $('#visDlg').showModal(); });
 $('#visClose').onclick = () => $('#visDlg').close();
 $('#visDlg').addEventListener('click', e => { if (e.target === $('#visDlg')) $('#visDlg').close(); });

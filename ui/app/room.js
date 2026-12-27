@@ -350,7 +350,7 @@ function applyView(view) {
   if (low && $('#log').parts?.length > LOGN * 3) delete LOGAT[current]; // 켜 둔 채 길어지면 다시 마지막 것만 남긴다
   drawLog(view);
   if (low) { log.scrollTop = log.scrollHeight; logTop = log.scrollTop; }
-  syncEnd(log, $('#logEnd')); loadEarly();
+  syncEnd(log, $('#logEnd')); loadEarly(); fileNews();
   drawTok(view);
   const lastE = history.findLast(e => e.event !== 'summary' && e.usage?.input), lastU = lastE?.usage;
   roomRing(view);

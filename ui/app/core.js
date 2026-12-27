@@ -175,16 +175,21 @@ function visHtml(vis, title, path) {
   return v.endsWith('.html') ? visFig(vis.id, v, name, url)
     : later(v, name, `<a class="upimg made" href="${url(vis.id, v)}" target="_blank" rel="noopener"><img src="${url(vis.id, v)}" alt="${name}" loading="lazy"${IMG_SIZE[v] ? ` style="${IMG_SIZE[v]}"` : ''} data-up="${v}"></a>`);
 }
+//   파일 링크([이름](경로))는 이름만 보이고, 누르면 그 파일을 연다 (fileview.js). 연 문서를 그릴 때는 vis = { doc: true }: 제목 크기를 나누고 문서 속 그림을 띄운다
+const isPath = t => /^file:\/\//i.test(t) || (!/^(?:[a-z][a-z0-9+-]*:(?!\d)|\/\/|#)/i.test(t) && (/\.\w{1,10}(?:#.*|:[\d:-]+)?$/.test(t) || (t.includes('/') && (/^(?:~|\.{1,2})?\//.test(t) || !/\s/.test(t)))));
+const TARGET = '\\(\\s*(?:&lt;([^\\n]+?)&gt;|((?:[^()\\n]|\\([^()\\n]*\\))+?))(?:\\s+&quot;[^\\n]*?&quot;)?\\s*\\)', FLINK = new RegExp(`(?<!!)\\[([^\\]\\n]+)\\]${TARGET}`, 'g'), FIMG = new RegExp(`!\\[([^\\]\\n]*)\\]${TARGET}`, 'g');
 function md(s, vis) {
-  const orca = vis?.orca; if (orca) vis = null;
+  const orca = vis?.orca, doc = vis?.doc; if (orca || doc) vis = null;
   if (vis) vis = { ...vis, map: Object.fromEntries(Object.entries(vis.map).map(([k, v]) => [esc(k), v])) };
   s = esc(String(s ?? '').replace(/[\u0000\u0001]/g, ''));
   const pres = [], keep = [], hold = h => `\u0001${keep.push(h) - 1}\u0001`;
   s = s.replace(/```[\w-]*\n([\s\S]*?)```/g, (_, c) => `\u0000${pres.push(c) - 1}\u0000`);
   const link = (u, t) => hold(`<a href="${u}" target="_blank" rel="noopener noreferrer">`) + t + hold('</a>');
   const inline = t => t.replace(/`([^`\n]+)`/g, (_, c) => hold(`<code>${c}</code>`))
+    .replace(FIMG, (all, alt, a, b) => !doc ? all : isPath(a ?? b) ? hold(`<img data-fimg="${a ?? b}" alt="${alt}">`) : alt)
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)/g, (_, w, u) => link(u, w.replace(/https?:\/\//g, hold)))
     .replace(/\[([^\]\n]+)\]\(talk:([^\s()<>&"']+)\)/g, (_, w, id) => `${hold(`<button type="button" class="tlk" data-talk="${id}">`)}${w}${hold('</button>')}`) // 코치가 말한 채팅 (coach.js의 goTalk)
+    .replace(FLINK, (all, w, a, b) => isPath(a ?? b) ? `${hold(`<button type="button" class="flk" data-file="${a ?? b}">`)}${w}${hold('</button>')}` : doc && b?.startsWith('#') ? w : all)
     .replace(/https?:\/\/(?:&amp;|[\w\-.~:/?#@!$'+,=%])+/g, u => { const end = u.match(/[.,:!?']+$/)?.[0] ?? '', url = u.slice(0, u.length - end.length); return link(url, hold(url)) + end; })
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\u0001(\d+)\u0001/g, (_, i) => keep[i]);
@@ -212,7 +217,7 @@ function md(s, vis) {
       out.push(`<div class="tw"><div><table><thead>${row(head, 'th')}</thead><tbody>${rows.map(l => row(l, 'td')).join('')}</tbody></table></div></div>`);
     }
     else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); out.push('<hr>'); }
-    else if ((m = line.match(/^#{1,6} (.*)/))) { flush(); out.push(`<h4>${inline(m[1])}</h4>`); }
+    else if ((m = line.match(/^(#{1,6}) (.*)/))) { flush(); const h = doc ? `h${m[1].length}` : 'h4'; out.push(`<${h}>${inline(m[2])}</${h}>`); }
     else if ((m = line.match(/^\s*&gt; ?(.*)/))) { flushP(); flushL(); quote.push(m[1]); }
     else if ((m = line.match(/^(\s*)[-*] (.*)/))) item('ul', m[1], m[2]);
     else if ((m = line.match(/^(\s*)(\d+)\. (.*)/))) item('ol', m[1], m[3], m[2]);

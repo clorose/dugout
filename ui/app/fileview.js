@@ -1,0 +1,51 @@
+// ---------- 답 속 파일 열기 ----------
+// 답의 파일 링크(core.js의 md가 만든 .flk)를 누르면 대화 칸을 덮고 그 파일을 보여 준다. 입력칸은 그대로 남아 보면서 말할 수 있다
+//   대화는 뒤에 그대로 두어서(inert) 닫으면 보던 자리다. 파일은 서버가 그 대화의 폴더 안에서만 찾아 준다 (lib/files.mjs)
+let FV = null; // { id, base, box, full, at, back }   full = 연 파일의 경로, at = 열 때 마지막 답의 시각, back = 누른 링크
+const FLINE = 20; // 코드 한 줄의 높이. app.css의 .fvcode와 같아야 한다
+const fileLines = p => { const m = p.match(/#L(\d+)(?:C\d+)?(?:-L?(\d+)(?:C\d+)?)?$/i) ?? p.match(/:(\d+)(?::\d+)?(?:-(\d+))?$/); return m ? { path: p.slice(0, m.index), a: Number(m[1]), b: Math.max(Number(m[1]), Number(m[2]) || 0) } : { path: p }; };
+const fileAt = () => (current ? lastView?.history?.findLast(e => e.kind === 'ai')?.ts : HIST?.items?.findLast(x => x.role === 'ai')?.at) ?? 0;
+const fileUrl = (path, from, raw) => `${FV.base}?path=${encodeURIComponent(path)}${from ? `&from=${encodeURIComponent(from)}` : ''}${raw ? '&raw=1' : ''}`;
+
+async function openFile(target, from = '') {
+  const id = current ?? currentAgent; if (!id) return;
+  const { path, a, b } = fileLines(target), log = current ? $('#log') : $('#agentBody'), old = FV;
+  if (!old) { const v = document.createElement('section'); v.className = 'fview'; v.tabIndex = -1; log.after(v); log.inert = true; FV = { box: v, log, at: fileAt(), back: document.activeElement }; }
+  const me = FV = { ...FV, id, base: `/api/${current ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/file`, full: null };
+  const name = path.replace(/#[^/]*$/, '').split('/').pop(), draw = (label, title, html) => {
+    me.box.setAttribute('aria-label', label);
+    me.box.innerHTML = `<div class="fvbar"><button type="button" class="fvback" data-fvback><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>${esc(tr('file.back'))}<em hidden>${esc(tr('wait.new'))}</em></button><span class="fvpath" title="${esc(title)}"><bdi dir="ltr">${esc(label)}</bdi></span></div><div class="fvbody" tabindex="0"></div>`;
+    me.box.querySelector('.fvbody').innerHTML = html; fileNews();
+  };
+  draw(name, name, '<div class="dskel"></div><div class="dskel"></div>'); me.box.focus({ preventScroll: true });
+  const r = isFar(id) ? { no: 'far' } : await api(fileUrl(path, from)).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  if (FV !== me) return; // 그사이 닫았거나 다른 것을 열었다
+  if (r.error || r.no) return draw(r.path ?? name, r.full ?? name, `<div class="fvno" role="alert">${esc(r.error ?? tr(`file.no.${r.no}`))}</div>`);
+  me.full = r.full; const raw = esc(apiUrl(fileUrl(r.full, '', true))), body = () => me.box.querySelector('.fvbody');
+  if (r.kind === 'image') return draw(r.path, r.full, `<div class="fvimg"><img src="${raw}" alt="${esc(r.name)}"></div>`);
+  if (r.kind === 'html') return draw(r.path, r.full, `<iframe src="${raw}" title="${esc(r.name)}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>`);
+  if (r.kind === 'md') {
+    draw(r.path, r.full, `<div class="text fvdoc">${md(r.text.replace(/\r\n?/g, '\n'), { doc: true })}</div>`);
+    for (const i of body().querySelectorAll('img[data-fimg]')) { i.onerror = () => i.replaceWith(i.alt); i.src = apiUrl(fileUrl(i.dataset.fimg, r.full, true)); }
+    return;
+  }
+  const lines = r.text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n'), n = lines.length, on = a && a <= n, z = Math.min(b, n);
+  draw(on ? `${r.path}:${a}${z > a ? `-${z}` : ''}` : r.path, r.full, `<div class="fvcode">${on ? `<i style="top:${(a - 1) * FLINE}px;height:${(z - a + 1) * FLINE}px"></i>` : ''}<pre class="fvn" aria-hidden="true">${lines.map((_, i) => i + 1).join('\n')}</pre><pre class="fvs">${esc(lines.join('\n'))}\n</pre></div>`);
+  if (on) body().scrollTop = Math.max(0, (a - 1) * FLINE - body().clientHeight / 4);
+}
+// 닫았으면 true. look = 대화가 다시 보이니 새 답을 읽은 것으로 적는다 (다른 화면으로 옮기는 중이면 false)
+function closeFile(seen = true) {
+  if (!FV) return false;
+  const { box, log, back } = FV; FV = null; box.remove(); log.inert = false;
+  if (seen) { if (back?.isConnected && log.contains(back)) back.focus({ preventScroll: true }); look(); }
+  return true;
+}
+// 보는 동안 새 답이 오면 `‹ 채팅` 옆에 알린다
+function fileNews() { const m = FV?.box.querySelector('.fvback em'); if (m) m.hidden = !(fileAt() > FV.at); }
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-fvback]')) return closeFile();
+  const b = e.target.closest('.flk'); if (!b) return;
+  if (b.closest('.fview')) return openFile(b.dataset.file, FV.full);
+  if (b.closest('.hffull') && PICKED) goTalk(PICKED); else if (!b.closest('#log, #agentBody:not(.arch)')) return; // 브리핑 카드의 답은 그 대화를 열고 보여 준다
+  openFile(b.dataset.file);
+});

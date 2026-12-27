@@ -1000,6 +1000,23 @@
   .slash .sl-n { padding:8px 10px; font:400 12.5px/1.5 var(--sans); color:var(--muted); }
   #chat, #agentView { position:relative; }
   /* 맨 아래로: 대화 칸 가운데, 입력칸·대기 중 상자 바로 위. 아래 칸이 커지면 같이 올라가서 그 안의 버튼을 덮지 않는다 */
+  /* 답 속 파일 링크와, 누르면 대화 칸을 덮는 파일 보기 (ui/app/fileview.js). 누를 수 없는 곳에서는 이름만 보인다 */
+  .logbox { flex:1; min-height:0; position:relative; display:flex; flex-direction:column; } .logbox:has(> .fview) + .endbar { display:none; }
+  .flk { display:inline; padding:0; border:0; background:none; font:inherit; color:inherit; text-align:left; overflow-wrap:anywhere; pointer-events:none; }
+  :is(#log, #agentBody:not(.arch), .hffull, .fview) .flk { pointer-events:auto; cursor:pointer; color:var(--link); text-decoration:underline; text-underline-offset:2px; } .flk:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:2px; }
+  .fview { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; background:var(--bg); outline:0; }
+  .fvbar { flex:none; display:flex; align-items:center; gap:10px; min-height:44px; padding:0 20px 0 10px; border-bottom:1px solid var(--line); }
+  .fvback { flex:none; display:flex; align-items:center; gap:4px; min-height:36px; padding:0 10px 0 6px; border-radius:6px; font-size:14px; font-weight:600; } .fvback:hover { background:var(--hover); } .fvback:focus-visible, .fvbody:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .fvback svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .fvback em { margin-left:6px; font-style:normal; font-size:12.5px; color:var(--red); }
+  .fvpath { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; direction:rtl; text-align:left; font-size:13px; color:var(--muted); }
+  .fvbody { flex:1; min-height:0; overflow:auto; position:relative; } .fvbody > .dskel { margin:16px 20px; }
+  .fvno { padding:48px 20px; text-align:center; color:var(--muted); }
+  .fvdoc { max-width:860px; padding:18px 24px 32px; font-size:15px; line-height:1.65; } .fvdoc p, .fvdoc :is(ul, ol) { margin-bottom:10px; } .fvdoc img { max-width:100%; }
+  .fvdoc h1 { margin:2px 0 10px; font-size:22px; line-height:1.35; } .fvdoc h2 { margin:24px 0 8px; font-size:18px; line-height:1.4; } .fvdoc h3 { margin:18px 0 6px; font-size:16px; } .fvdoc :is(h4, h5, h6) { margin:14px 0 4px; font-size:15px; }
+  .fvimg { display:grid; place-items:center; min-height:100%; padding:20px; } .fvimg img { max-width:100%; }
+  .fvbody iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .fvcode { position:relative; display:flex; width:max-content; min-width:100%; margin:10px 0 24px; } .fvcode pre { margin:0; font:12.5px/20px var(--mono); white-space:pre; tab-size:4; } .fvcode i { position:absolute; left:0; right:0; background:var(--amber-bg); box-shadow:inset 3px 0 0 var(--amber); }
+  .fvn { position:sticky; left:0; flex:none; min-width:52px; padding:0 12px 0 10px; text-align:right; color:var(--muted); background:var(--bg); user-select:none; } .fvs { position:relative; padding:0 24px 0 4px; }
   .endbar { position:relative; height:0; z-index:4; }
   .to-end { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:var(--raise); color:var(--tx-2); border:1px solid var(--line-2); box-shadow:0 4px 14px var(--shadow); cursor:pointer; }
   .to-end:hover { color:var(--text); background:var(--soft); }
