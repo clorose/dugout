@@ -149,7 +149,7 @@ test('jpg·gif·webp도 받고, 다시 줄 때 그 종류로 알려 준다', { t
 });
 // [L3·Neg] 그림만. 거절한 뒤 uploads에 파일이 늘지 않는다
 test('그림이 아닌 종류와 빈 본문은 400으로 거절하고 파일을 남기지 않는다', { timeout: 15000 }, async t => {
-  const rows = [['image/svg+xml', '<svg onload="alert(1)"/>', /그림 파일/], ['text/html', '<script>alert(1)</script>', /그림 파일/], ['application/octet-stream', 'MZ', /그림 파일/], ['application/json', '{"a":1}', /그림 파일/], [null, 'no type', /그림 파일/], ['image/png', '', /빈 파일/]];
+  const rows = [['image/svg+xml', '<svg onload="alert(1)"/>', /이미지 파일/], ['text/html', '<script>alert(1)</script>', /이미지 파일/], ['application/octet-stream', 'MZ', /이미지 파일/], ['application/json', '{"a":1}', /이미지 파일/], [null, 'no type', /이미지 파일/], ['image/png', '', /빈 파일/]];
   for (const [type, body, why] of rows) await t.test(`${type ?? '(종류 없음)'}${body ? '' : ' 빈 본문'}`, async () => {
     const before = uploads();
     const res = await ask('POST', '/api/upload', { headers: type ? { 'content-type': type } : {}, body: Buffer.from(body) });

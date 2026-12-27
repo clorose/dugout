@@ -196,7 +196,7 @@ test('판단하는 사이에 대화가 바뀌면 지은 답장을 보내지 않�
       const r = await judge({ mode, allow: ['commit', 'merge'], out: a.out, reads: [talkOf(a.answer), talkOf('아, 방금 테스트는 제가 돌렸습니다. 2개 실패했습니다.', { mark: 'm2' })] });
       nothingDone(r);
       assert.equal(r.job.status, 'held');
-      assert.match(r.job.report, /대화가 바뀌어서 보내지 않았어/);
+      assert.match(r.job.report, /대화가 바뀌어 보내지 않았습니다/);
       assert.equal(r.job.reply, a.out.reply);
     });
   }
@@ -208,7 +208,7 @@ test('판단하는 사이에 그 AI가 다시 일하기 시작했으면 답장�
   const r = await judge({ mode: 'full', out: a.out, reads: [talkOf(a.answer), talkOf(a.answer, { busy: '일하는 중' })] });
   nothingDone(r);
   assert.equal(r.job.status, 'held');
-  assert.match(r.job.report, /일하는 중이라 보내지 않았어/);
+  assert.match(r.job.report, /일하는 중이라 보내지 않았습니다/);
 });
 
 test('판단하는 사이에 대화가 바뀌면 머지하지 않는다', async t => {
@@ -219,7 +219,7 @@ test('판단하는 사이에 대화가 바뀌면 머지하지 않는다', async 
       const r = await judge({ mode, allow, status: 'merge', out: a.out, reads: [talkOf(a.answer), talkOf('잠깐, 테스트 하나가 깨졌습니다.', { mark: 'm2' })] });
       nothingDone(r);
       assert.equal(r.job.status, 'held');
-      assert.match(r.job.report, /대화가 바뀌어서 머지하지 않았어/);
+      assert.match(r.job.report, /대화가 바뀌어 머지하지 않았습니다/);
     });
   }
 });
@@ -239,7 +239,7 @@ test('읽어 보니 이미 일하는 중이거나 허락을 기다리는 중이�
       const r = await judge({ mode: 'full', allow: ['commit', 'merge'], kind, reads: [talkOf('rm -rf build 를 실행해도 될까요?', { busy })], out: { action: 'reply', reply: '응', report: 'r' } });
       nothingDone(r);
       assert.equal(count(r, 'ai'), 0);
-      assert.match(r.job.report, new RegExp(`이미 ${word}이라 건드리지 않았어`));
+      assert.match(r.job.report, new RegExp(`이미 ${word}이라 건드리지 않았습니다`));
       assert.notEqual(r.job.status, 'working');
     });
   }
@@ -250,7 +250,7 @@ test('감독의 답이 JSON이 아니면 실패로 남기고 아무것도 하지
   // [L2·EP·invalid]
   const r = await judge({ mode: 'full', out: '잘 모르겠어. 그냥 진행해도 될 것 같아.' });
   nothingDone(r);
-  assert.deepEqual([r.job.status, r.job.report], ['failed', '감독의 판단을 읽지 못했어.']);
+  assert.deepEqual([r.job.status, r.job.report], ['failed', '감독의 판단을 읽지 못했습니다.']);
 });
 
 test('네 가지가 아닌 행위는 답장이 무해해 보여도 보내지 않고 보류한다', async t => {

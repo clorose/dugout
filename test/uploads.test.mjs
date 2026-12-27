@@ -44,7 +44,7 @@ test('그림이 아닌 종류(html, svg, 종류 없음 등)는 거절하고 파�
   for (const type of ['text/html', 'image/svg+xml', 'application/octet-stream', 'application/pdf', '', undefined]) {
     await t.test(`종류: ${type === undefined ? '(없음)' : type || '(빈 글자)'}`, () => {
       const before = saved();
-      assert.throws(() => saveUpload(Buffer.from('<svg onload=alert(1)>'), type), /그림 파일/);
+      assert.throws(() => saveUpload(Buffer.from('<svg onload=alert(1)>'), type), /이미지 파일/);
       assert.deepEqual(saved(), before);
     });
   }

@@ -89,7 +89,7 @@ for (const [name, open, picked, said, none] of [
 test('Claude: 허락을 기다리는 중에 대신 승인으로 바꾸면 창을 거두고, 다시 하라고 돌려보낸다', async () => {
   start(); const gone = [], s = openClaude({ bin, cwd: tmp, perm: 'ask', onAsk: async q => { await s.set({ perm: 'auto' }); assert.equal(s.answer(q.id, true), false, '이미 거뒀다'); }, onAskGone: id => gone.push(id) });
   await s.turn('실행', 5000); assert.equal(gone.length, 1); const a = notes().find(n => n.answered).answered;
-  assert.equal(a.behavior, 'deny', '허락도 대신 하지 않는다'); assert.match(a.message, /거절한 것이 아닙니다/); await s.close();
+  assert.equal(a.behavior, 'deny', '허락도 대신 하지 않는다'); assert.match(a.message, /거부한 것이 아닙니다/); await s.close();
 });
 
 for (const [name, open, kind] of [['Codex', openCodex, 'codex'], ['Antigravity', openAgy, 'agy']]) test(`${name}: 일하는 중에 대신 승인으로 바꾸면 묻던 것을 거두고 새 권한으로 이어서 하게 한다. 사용자에게 다시 묻지 않는다`, async () => {
@@ -108,7 +108,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => { 
 `, { mode: 0o755 });
   start(); const gone = [], asks = []; let set = false; const s = open({ bin: f, cwd: tmp, perm: 'edit', onAsk: q => { asks.push(q.id); if (!set) { set = true; s.set({ perm: 'auto' }); } }, onAskGone: id => gone.push(id) });
   const r = await s.turn('처음 시킨 일', 5000); assert.deepEqual([r.text, r.usage.input, r.usage.output], ['이어서 했음', 200, 20], '끊은 것까지 쓴 양에 넣는다');
-  const l = notes(); assert.deepEqual([l.length, l[0].text], [2, '처음 시킨 일']); assert.match(l[1].text, /거절한 것이 아닙니다/); assert.equal(l[1].mode, kind === 'codex' ? 'auto_review' : 'auto');
+  const l = notes(); assert.deepEqual([l.length, l[0].text], [2, '처음 시킨 일']); assert.match(l[1].text, /거부한 것이 아닙니다/); assert.equal(l[1].mode, kind === 'codex' ? 'auto_review' : 'auto');
   assert.ok(asks.every(id => gone.includes(id)), '떠 있던 창은 모두 사라진다'); await s.close();
 });
 

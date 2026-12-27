@@ -188,7 +188,7 @@ test('방: 허락 요청은 기록과 state에 남고, 답은 그 AI에게만 �
   assert.equal(await releaseIdle(dir), false, '일하는 중이면 끝내지 않는다');
   assert.throws(() => answerAsk(dir, '다른 요청', true)); assert.deepEqual(await roomCommand(dir, { name: '거절', args: '' }), { ack: true });
   await until(() => ais().length === 1 && idleNow(), '답'); assert.deepEqual(ais(), ['답 deny']); assert.deepEqual(loadState(dir).asking, []);
-  assert.throws(() => answerAsk(dir, a.id, true)); assert.equal((await roomCommand(dir, { name: '허락', args: '' })).text, '기다리는 허락 요청이 없습니다.');
+  assert.throws(() => answerAsk(dir, a.id, true)); assert.equal((await roomCommand(dir, { name: '허락', args: '' })).text, '대기 중인 승인 요청이 없습니다.');
   await releaseIdle(dir);
 });
 
@@ -202,7 +202,7 @@ test('방: 대신 승인인데 Claude가 물으면 허락 창의 까닭에 AI가
     if (n === 1) postToInbox(dir, '도구:Bash');
   }
   assert.ok(why[0].includes('지어낸 까닭: 원격 브랜치를 덮어씁니다'), why[0]);
-  assert.doesNotMatch(why[1], /지어낸 까닭|위험할 수 있다고 봐/); assert.match(why[1], /모르|모릅|알 수 없|알려 ?주지/); // [Assumption] '모른다'는 말투
+  assert.doesNotMatch(why[1], /지어낸 까닭|위험할 수 있다고 봐/); assert.match(why[1], /사유 미제공/); // [Assumption] '모른다'는 말투
   await releaseIdle(dir);
 });
 

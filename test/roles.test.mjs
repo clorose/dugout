@@ -64,9 +64,9 @@ test('말하는 순서: 사용자가 또 말하면 그 뒤로 다시 공격부�
 test('말하는 순서: 빈 답으로 건너뛴 차례는 말한 것으로 세고, 참여·역할 알림은 세지 않는다', () => {
   // [DT] README "그래도 비면 그 차례를 건너뛰고" → 같은 참가자만 계속 부르면 안 된다 · [L3·Neg] 알림은 발언이 아니다
   const red = [m('a', '방어'), m('b', '공격', true), m('c', '공격', true)];
-  const skipped = { kind: 'system', id: 'b', label: 'B', text: 'B 님의 응답이 비어 있어 이번 차례를 건너뜁니다.' };
+  const skipped = { kind: 'system', id: 'b', label: 'B', text: 'B의 응답이 비어 있어 이번 차례를 건너뜁니다.' };
   assert.deepEqual(order(turnRule(red, [{ kind: 'user' }, skipped])), [['c'], false]);
-  const notice = { kind: 'system', event: 'role', who: 'b', text: 'B 님의 역할: 공격' };
+  const notice = { kind: 'system', event: 'role', who: 'b', text: 'B 역할: 공격' };
   assert.deepEqual(order(turnRule(red, [{ kind: 'user' }, notice])), [['b', 'c'], false]);
 });
 
@@ -383,7 +383,7 @@ test('레드팀: 맨 앞이 방어여도 공격 뒤에 말하고, 재확인 전�
   assert.deepEqual(ai.slice(0, 3).map(e => e.id), ['claude-2', 'codex', 'claude']); assert.deepEqual([ai[3].id, ai[4].id].sort(), ['claude-2', 'codex']);
   assert.equal(loadHistory(dir).at(-1).kind, 'end');
   for (const [i, e] of ai.entries()) assert.ok(talk[i].includes(`[당신이 맡은 일] ${e.role.name}: ${e.role.duty}`));
-  assert.ok(!talk[1].includes(said[0]) && talk[1].includes('당신이 말한 뒤에 보여 드립니다'));
+  assert.ok(!talk[1].includes(said[0]) && talk[1].includes('당신이 발언한 뒤에 공개됩니다'));
   assert.ok(talk[2].includes(said[0]) && talk[2].includes(said[1]), '방어는 공격을 다 본다');
   assert.ok(talk[ai.findLastIndex(e => e.id === 'codex')].includes(said[0]), '두 번째 차례에는 가렸던 말을 본다');
   // 안내와 남의 역할은 처음 한 번만
@@ -400,7 +400,7 @@ test('토론 방의 !역할: 도중에 바꾸면 저장되고 기록에 남는�
   assert.deepEqual(loadState(dir).members.map(m => m.role.name), ['공격', '공격', '방어']);
   await roomCommand(dir, parseCommand('!역할 클로드2 비용'));
   assert.deepEqual(loadState(dir).members[1].role, { name: '', duty: '비용' });
-  assert.equal(loadHistory(dir).at(-1).text, 'Claude 2 님의 역할: 비용');
+  assert.equal(loadHistory(dir).at(-1).text, 'Claude 2 역할: 비용');
   assert.match((await roomCommand(dir, parseCommand('!역할'))).text, /\*\*Claude 2\*\* · 비용[\s\S]*\*\*크리틱\*\*/);
   await roomCommand(dir, parseCommand('!역할 클로드2 없음')); assert.equal(loadState(dir).members[1].role, undefined);
   assert.match((await roomCommand(dir, parseCommand('!레드팀 다른 거'))).text, /새 토론은 채널에서/);

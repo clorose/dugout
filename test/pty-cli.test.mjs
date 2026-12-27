@@ -49,7 +49,7 @@ describe('lycao run / attach / ls', { concurrency: true, skip }, () => {
     // [L3·Neg] 목록을 보려고 데몬을 켜지 않는다
     const root = newRoot();
     const r = await lycao(root, ['ls']);
-    assert.deepEqual([r.code, r.out, r.err], [0, '떠 있는 세션이 없습니다.\n', '']);
+    assert.deepEqual([r.code, r.out, r.err], [0, '실행 중인 세션이 없습니다.\n', '']);
     assert.equal(daemonUp(root), false);
   });
 
@@ -97,7 +97,7 @@ describe('lycao run / attach / ls', { concurrency: true, skip }, () => {
     // [L2·BV] 세션 0개
     const root = newRoot();
     const r = await lycao(root, ['attach']);
-    assert.deepEqual([r.code, r.err, r.out], [1, '떠 있는 세션이 없습니다.\n', '']);
+    assert.deepEqual([r.code, r.err, r.out], [1, '실행 중인 세션이 없습니다.\n', '']);
   });
 
   test('세션이 둘일 때 ID 없이 lycao attach를 하면 고르라고 하고 1로 끝난다', async () => {
@@ -149,7 +149,7 @@ describe('lycao run / attach / ls', { concurrency: true, skip }, () => {
     // [Assumption] 세션이 스스로 끝났을 때 attach의 종료 코드는 0이다
     assert.equal(await a.done, 0);
     assert.ok(a.out().includes('[lycao] 세션이 끝났습니다 (종료 코드 4).'), a.out());
-    assert.ok(await until(async () => (await lycao(root, ['ls'])).out === '떠 있는 세션이 없습니다.\n'), '끝난 세션은 목록에서 빠진다');
+    assert.ok(await until(async () => (await lycao(root, ['ls'])).out === '실행 중인 세션이 없습니다.\n'), '끝난 세션은 목록에서 빠진다');
   });
 
   test('run·attach·ls가 아닌 명령은 사용법을 보이고 2로 끝난다', async t => {

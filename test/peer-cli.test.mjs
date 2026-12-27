@@ -41,7 +41,7 @@ async function fakePeer(t, secret = SECRET) {
     got.push(`${req.method} ${req.url}`);
     const ok = req.headers.authorization === `Bearer ${secret}`;
     res.writeHead(ok ? 200 : 401, { 'content-type': 'application/json' });
-    res.end(JSON.stringify(ok ? { name: 'box', os: 'wsl' } : { error: '짝 코드가 맞지 않습니다.' }));
+    res.end(JSON.stringify(ok ? { name: 'box', os: 'wsl' } : { error: '페어링 코드가 일치하지 않습니다.' }));
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   t.after(() => { srv.closeAllConnections(); srv.close(); });
@@ -54,7 +54,7 @@ test('lycao pair는 Tailscale 주소와 포트 4748로 듣는 설정을 쓰고 �
   ifaces(t, { en0: [{ family: 'IPv4', address: '192.168.0.3' }], utun4: [{ family: 'IPv4', address: '100.101.2.3' }] });
   const r = await lycao(t, 'pair');
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /100\.101\.2\.3:4748에서 듣습니다/);
+  assert.match(r.out, /100\.101\.2\.3:4748에서 수신 대기 중입니다/);
   assert.match(r.out, /이 코드는 비밀번호와 같습니다/);
   assert.doesNotMatch(r.out, /테스트용/);
   const code = r.out.match(/lycao join (dugout1:[\w-]+)/)[1], c = saved(CONF);
@@ -87,7 +87,7 @@ test('--bind와 --port로 들을 곳을, --address로 상대가 부를 주소를
   // [L1·EP] README: --bind(들을 주소)와 --address(상대가 부를 주소)를 직접 준다
   const r = await lycao(t, 'pair', '--bind', '127.0.0.1', '--address', '100.101.2.3', '--port', '5123');
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /127\.0\.0\.1:5123에서 듣습니다/);
+  assert.match(r.out, /127\.0\.0\.1:5123에서 수신 대기 중입니다/);
   assert.match(r.out, /테스트용/);
   const c = saved(CONF);
   assert.deepEqual([c.bind, c.address, c.port], ['127.0.0.1', '100.101.2.3', 5123]);
@@ -136,7 +136,7 @@ test('읽을 수 없는 짝 코드로 lycao join을 하면 이유를 알리고 1
   // [L2·EP·invalid]
   const r = await lycao(t, 'join', 'dugout1:' + Buffer.from('주소=100.101.2.3').toString('base64url'));
   assert.equal(r.code, 1);
-  assert.match(r.err, /짝 코드를 읽지 못했습니다/);
+  assert.match(r.err, /페어링 코드를 읽지 못했습니다/);
   assert.equal(existsSync(LIST), false);
 });
 
@@ -155,7 +155,7 @@ test('비밀 값이 바뀐 옛 코드로 lycao join을 하면 1로 끝나고 저
   const box = await fakePeer(t, 'n'.repeat(64));
   const r = await lycao(t, 'join', codeOf({ u: box.url, k: SECRET, n: 'win' }));
   assert.equal(r.code, 1);
-  assert.match(r.err, /짝 코드가 맞지 않습니다/);
+  assert.match(r.err, /페어링 코드가 일치하지 않습니다/);
   assert.equal(existsSync(LIST), false);
 });
 
@@ -163,15 +163,15 @@ test('비밀 값이 바뀐 옛 코드로 lycao join을 하면 1로 끝나고 저
 test('lycao unpair는 듣기를 끄고, 그 뒤 lycao peers는 듣지 않는다고 보여 준다', async t => {
   // [Seq] pair → peers → unpair → peers. README: 듣기 끄기는 lycao unpair
   await lycao(t, 'pair', '--bind', '127.0.0.1', '--port', '5123');
-  assert.match((await lycao(t, 'peers')).out, /이 기기: 127\.0\.0\.1:5123에서 듣는 중/);
+  assert.match((await lycao(t, 'peers')).out, /이 기기: 127\.0\.0\.1:5123에서 수신 대기 중/);
   const r = await lycao(t, 'unpair');
   assert.equal(r.code, 0);
-  assert.match(r.out, /듣기를 껐습니다/);
+  assert.match(r.out, /수신 대기를 중지했습니다/);
   assert.equal(saved(CONF).on, false);
   assert.equal(mode(CONF), 0o600);
   const after = await lycao(t, 'peers');
   assert.equal(after.code, 0);
-  assert.match(after.out, /이 기기: 듣지 않음/);
+  assert.match(after.out, /이 기기: 수신 꺼짐/);
   assert.match(after.out, /연결된 기기: 없음/);
 });
 
@@ -203,10 +203,10 @@ test('lycao peers는 붙은 기기마다 닿는지 보여 준다', async t => {
   const r = await lycao(t, 'peers');
   assert.equal(r.code, 0);
   const lines = r.out.split('\n');
-  assert.equal(lines[0], '이 기기: 듣지 않음 (lycao pair로 켭니다)');
+  assert.equal(lines[0], '이 기기: 수신 꺼짐 (lycao pair로 켭니다)');
   assert.equal(lines[1], `연결된 기기: win  ${box.url}  연결됨 (wsl)`);
   assert.match(lines[2], /^연결된 기기: gone  http:\/\/127\.0\.0\.1:\d+  연결 안 됨: /);
-  assert.equal(lines[3], `연결된 기기: stale  ${box.url}  연결 안 됨: 짝 코드가 맞지 않습니다.`);
+  assert.equal(lines[3], `연결된 기기: stale  ${box.url}  연결 안 됨: 페어링 코드가 일치하지 않습니다.`);
   assert.equal(lines.length, 4);
 });
 
@@ -223,6 +223,6 @@ test('pair·join·peers·unpair가 아닌 명령은 사용법을 보이고 2로 
   // [L2·EP·invalid] [Assumption] debate.mjs는 이 넷만 넘긴다
   const r = await lycao(t, 'connect', 'win');
   assert.equal(r.code, 2);
-  assert.match(r.err, /lycao끼리 짝 짓기/);
+  assert.match(r.err, /lycao 기기 페어링/);
   assert.equal(existsSync(CONF), false); assert.equal(existsSync(LIST), false);
 });

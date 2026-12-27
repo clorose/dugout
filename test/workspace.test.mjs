@@ -67,7 +67,7 @@ for (const [name, pick, file, why] of [
   ['작업 폴더 밖의 절대 경로', '/etc/hosts', '/etc/hosts', '작업 폴더 밖'],
   ['폴더 안을 거쳐 밖으로 나가는 경로', 'lib/../../x', 'lib/../../x', '작업 폴더 밖'],
   ['없는 파일', 'none.js', 'none.js', '없는 파일'],
-  ['비밀값 파일 .env', '.env', '.env', '비밀값이 있을 수 있음'],
+  ['비밀값 파일 .env', '.env', '.env', '민감 정보(비밀값) 포함 가능'],
   ['작업 폴더 밖을 가리키는 링크', 'link', 'link', '작업 폴더 밖을 가리키는 링크'],
 ])
   test(`고른 파일 확인: ${name}는 담지 않고 이유를 알린다`, () => {
@@ -94,7 +94,7 @@ test('없는 파일을 고르면 방을 만들지 않고 이유를 알린다', (
 for (const f of ['.env', 'config/.env.production', 'deploy/id_rsa', 'certs/server.pem', 'aws-credentials.json', '.npmrc'])
   test(`비밀값이 있을 파일 ${f}는 고르더라도 담지 않는다`, () => {
     const cwd = project(); put(cwd, f, 'SECRET=1\n');
-    assert.deepEqual(checkFiles(cwd, [f]), { files: [], skipped: [{ file: f, why: '비밀값이 있을 수 있음' }] });
+    assert.deepEqual(checkFiles(cwd, [f]), { files: [], skipped: [{ file: f, why: '민감 정보(비밀값) 포함 가능' }] });
   });
 // [L3·Neg] [Assumption] 이름만 비슷하고 비밀값이 없는 파일(예시 설정, 공개 키)까지 빼지는 않는다
 for (const f of ['.env.example', 'deploy/id_rsa.pub', 'environment.js'])
@@ -108,7 +108,7 @@ test('작업 폴더를 통째로 골라도 비밀값 파일은 복사 폴더에 
   const cwd = project(), dir = join(ROOT, `unit-${n}`); mkdirSync(dir, { recursive: true });
   const { files, skipped } = checkFiles(cwd, ['.']);
   assert.deepEqual([...files].sort(), ['lib/a.js', 'other.js', 'pay.js']);
-  assert.deepEqual(skipped, [{ file: '.env', why: '비밀값이 있을 수 있음' }]);
+  assert.deepEqual(skipped, [{ file: '.env', why: '민감 정보(비밀값) 포함 가능' }]);
   const ws = openWorkspace(dir, { cwd, members: [] }, cwd, files);
   assert.ok(!existsSync(join(ws.path, '.env')) && !existsSync(join(ws.base, '.env')));
   assert.equal(read(ws.path, 'pay.js'), 'old\n');

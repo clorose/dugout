@@ -355,7 +355,7 @@ test('머지: 가져간 파일을 원래 폴더에서 또 고쳤으면 합치지
   write(wt.path, 'ai.js', 'AI가 만든 파일\n');
   write(shop, 'memo.txt', '메모\n시작한 뒤에 더 쓴 줄\n');
   const before = snapshot(shop);
-  assert.throws(() => mergeWorktree(wt, 'chore: 쿠폰'), /또 바뀌어서 합치지 않았습니다: memo\.txt/);
+  assert.throws(() => mergeWorktree(wt, 'chore: 쿠폰'), /변경되어 머지하지 않았습니다: memo\.txt/);
   assert.deepEqual(snapshot(shop), before);
   assert.equal(read(shop, 'memo.txt'), '메모\n시작한 뒤에 더 쓴 줄\n');
   assert.ok(!existsSync(join(shop, 'ai.js')));
@@ -369,7 +369,7 @@ test('순서: 또 고쳐서 거절된 뒤 원래 폴더를 되돌리고 다시 �
   const wt = makeWorktree(shop, roomId());
   write(wt.path, 'ai.js', 'AI가 만든 파일\n');
   write(shop, 'memo.txt', '메모\n더 쓴 줄\n');
-  assert.throws(() => mergeWorktree(wt, 'chore: 쿠폰'), /또 바뀌어서/);
+  assert.throws(() => mergeWorktree(wt, 'chore: 쿠폰'), /변경되어 머지하지/);
   write(shop, 'memo.txt', '메모\n');
   assert.deepEqual(summary(mergeWorktree(wt, 'chore: 쿠폰')), { merged: 1, into: 'main' });
   assert.equal(read(shop, 'ai.js'), 'AI가 만든 파일\n');
@@ -383,7 +383,7 @@ test('머지: AI가 고친 파일을 원래 폴더에서도 커밋 없이 고쳤
   write(wt.path, 'app.js', APP.replace('0.1', '0.2'));
   write(shop, 'app.js', APP.replace('500', '700'));
   const before = snapshot(shop);
-  assert.throws(() => mergeWorktree(wt, 'chore: 세금'), /또 바뀌어서 합치지 않았습니다: app\.js/);
+  assert.throws(() => mergeWorktree(wt, 'chore: 세금'), /변경되어 머지하지 않았습니다: app\.js/);
   assert.deepEqual(snapshot(shop), before);
   assert.equal(read(shop, 'app.js'), APP.replace('500', '700'));
 });
@@ -411,7 +411,7 @@ test('머지: 원래 브랜치와 충돌하면 합치지 않고 원래 폴더를
   const shop = repo(), wt = makeWorktree(shop, roomId());
   conflicting(shop, wt);
   const before = snapshot(shop);
-  assert.throws(() => mergeWorktree(wt, 'chore: 세금'), /main 브랜치와 충돌이 나서 합치지 않았습니다/);
+  assert.throws(() => mergeWorktree(wt, 'chore: 세금'), /main 브랜치와 충돌이 발생해 머지하지 않았습니다/);
   assert.deepEqual(snapshot(shop), before);
   assert.equal(read(shop, 'app.js'), APP.replace('0.1', '0.3'), '충돌 표시가 남지 않는다');
   assert.ok(!existsSync(join(shop, '.git/MERGE_HEAD')), '머지 중인 상태로 두지 않는다');
@@ -475,7 +475,7 @@ test('머지: 원래 폴더가 브랜치가 아닌 커밋을 보고 있으면 �
   write(wt.path, 'ai.js', 'AI가 만든 파일\n');
   git(shop, 'checkout', '-q', '--detach');
   const before = snapshot(shop);
-  assert.throws(() => mergeWorktree(wt, 'chore: 파일 추가'), /브랜치가 아닌 커밋을 보고 있어서 합칠 수 없습니다/);
+  assert.throws(() => mergeWorktree(wt, 'chore: 파일 추가'), /브랜치가 아닌 커밋\(detached HEAD\) 상태라 머지할 수 없습니다/);
   assert.deepEqual(snapshot(shop), before);
   assert.ok(existsSync(join(wt.path, 'ai.js')) && taskBranches(shop) === wt.branch);
 });
@@ -521,7 +521,7 @@ test('이어 쓰기: 세 번 고치고 합쳐도 매번 새 커밋 하나만 들
 // [Seq] [Inv] 새 요구 R2·R4: 한 번 합친 뒤의 머지가 실패해도 원래 폴더와 작업 폴더는 머지 전 그대로다
 for (const [name, block, why] of [
   ['충돌', shop => { write(shop, 'app.js', APP.replace('500', '700')); git(shop, 'commit', '-q', '-am', '수수료 700'); }, /충돌/],
-  ['원래 폴더에서 같은 파일을 고침', shop => write(shop, 'app.js', APP.replace('500', '700')), /또 바뀌어서 합치지 않았습니다: app\.js/],
+  ['원래 폴더에서 같은 파일을 고침', shop => write(shop, 'app.js', APP.replace('500', '700')), /변경되어 머지하지 않았습니다: app\.js/],
 ]) test(`이어 쓰기: 두 번째 머지가 실패하면(${name}) 양쪽 다 그대로다`, () => {
   const shop = repo(), wt = makeWorktree(shop, roomId());
   write(wt.path, 'first.js', '1\n');

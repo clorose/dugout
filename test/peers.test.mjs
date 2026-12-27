@@ -38,7 +38,7 @@ const clean = () => { rmSync(CONF, { force: true }); rmSync(LIST, { force: true 
 const put = (f, v) => { mkdirSync(ROOT, { recursive: true }); writeFileSync(f, typeof v === 'string' ? v : JSON.stringify(v)); };
 const saved = f => JSON.parse(readFileSync(f, 'utf8'));
 const mode = f => statSync(f).mode & 0o777;
-// 짝 코드를 lib의 함수 없이 만들고 푼다 (README: dugout1:…, 코드에 든 것은 주소·비밀 값·이름)
+// 페어링 코드를 lib의 함수 없이 만들고 푼다 (README: dugout1:…, 코드에 든 것은 주소·비밀 값·이름)
 const codeOf = o => 'dugout1:' + Buffer.from(JSON.stringify(o)).toString('base64url');
 const openCode = c => JSON.parse(Buffer.from(c.replace(/^dugout1:/, ''), 'base64url').toString('utf8'));
 const freePort = () => new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -138,9 +138,9 @@ test('다시 pair해도 비밀 값이 같고, rotate를 주면 새 값이 된다
   assert.equal(mode(CONF), 0o600);
 });
 
-test('짝 코드가 아닌 글은 받지 않는다', () => {
+test('페어링 코드가 아닌 글은 받지 않는다', () => {
   // [L2·EP·invalid]
-  assert.throws(() => P.decodeCode('orca://pair?x'), /짝 코드가 아닙니다/);
+  assert.throws(() => P.decodeCode('orca://pair?x'), /페어링 코드가 아닙니다/);
 });
 
 test('Tailscale 주소가 없고 들을 주소도 안 주면 pair는 거절하고 설정을 남기지 않는다', t => {
@@ -250,20 +250,20 @@ test('짝 코드에서 주소·비밀 값·이름을 꺼낸다. 앞뒤 공백은
 });
 
 for (const [name, code, why] of [
-  ['빈 글', '', /짝 코드가 아닙니다/],
-  ['없는 값', undefined, /짝 코드가 아닙니다/],
-  ['접두어만', 'dugout1:', /짝 코드가 아닙니다/],
-  ['다른 버전 접두어', 'dugout2:' + codeOf({ u: 'http://100.101.2.3:4748', k: SECRET }).slice(8), /짝 코드가 아닙니다/],
-  ['JSON이 아닌 내용', 'dugout1:' + Buffer.from('주소=100.101.2.3').toString('base64url'), /짝 코드를 읽지 못했습니다/],
-  ['https 주소', codeOf({ u: 'https://100.101.2.3:4748', k: SECRET }), /짝 코드가 잘못됐습니다/],
-  ['경로가 붙은 주소', codeOf({ u: 'http://100.101.2.3:4748/api/tasks', k: SECRET }), /짝 코드가 잘못됐습니다/],
-  ['계정이 든 주소', codeOf({ u: 'http://user@100.101.2.3:4748', k: SECRET }), /짝 코드가 잘못됐습니다/],
-  ['주소 없음', codeOf({ k: SECRET }), /짝 코드가 잘못됐습니다/],
-  ['비밀 값 없음', codeOf({ u: 'http://100.101.2.3:4748' }), /짝 코드가 잘못됐습니다/],
-  ['31자 비밀 값', codeOf({ u: 'http://100.101.2.3:4748', k: 'k'.repeat(31) }), /짝 코드가 잘못됐습니다/],
-  ['글이 아닌 비밀 값', codeOf({ u: 'http://100.101.2.3:4748', k: 12345678901234567890123456789012 }), /짝 코드가 잘못됐습니다/],
-  ['JSON null', codeOf(null), /짝 코드가 잘못됐습니다/],
-]) test(`짝 코드가 ${name}이면 받지 않는다`, () => {
+  ['빈 글', '', /페어링 코드가 아닙니다/],
+  ['없는 값', undefined, /페어링 코드가 아닙니다/],
+  ['접두어만', 'dugout1:', /페어링 코드가 아닙니다/],
+  ['다른 버전 접두어', 'dugout2:' + codeOf({ u: 'http://100.101.2.3:4748', k: SECRET }).slice(8), /페어링 코드가 아닙니다/],
+  ['JSON이 아닌 내용', 'dugout1:' + Buffer.from('주소=100.101.2.3').toString('base64url'), /페어링 코드를 읽지 못했습니다/],
+  ['https 주소', codeOf({ u: 'https://100.101.2.3:4748', k: SECRET }), /페어링 코드가 잘못됐습니다/],
+  ['경로가 붙은 주소', codeOf({ u: 'http://100.101.2.3:4748/api/tasks', k: SECRET }), /페어링 코드가 잘못됐습니다/],
+  ['계정이 든 주소', codeOf({ u: 'http://user@100.101.2.3:4748', k: SECRET }), /페어링 코드가 잘못됐습니다/],
+  ['주소 없음', codeOf({ k: SECRET }), /페어링 코드가 잘못됐습니다/],
+  ['비밀 값 없음', codeOf({ u: 'http://100.101.2.3:4748' }), /페어링 코드가 잘못됐습니다/],
+  ['31자 비밀 값', codeOf({ u: 'http://100.101.2.3:4748', k: 'k'.repeat(31) }), /페어링 코드가 잘못됐습니다/],
+  ['글이 아닌 비밀 값', codeOf({ u: 'http://100.101.2.3:4748', k: 12345678901234567890123456789012 }), /페어링 코드가 잘못됐습니다/],
+  ['JSON null', codeOf(null), /페어링 코드가 잘못됐습니다/],
+]) test(`페어링 코드가 ${name}이면 받지 않는다`, () => {
   // [L2·EP·invalid] 실패 원인마다 하나
   assert.throws(() => P.decodeCode(code), why);
 });
@@ -315,8 +315,8 @@ test('그 기기에 닿지 않으면 붙지 않고 저장도 하지 않는다', 
 test('그 기기가 비밀 값이 틀렸다고 하면 붙지 않고 저장도 하지 않는다', async t => {
   // [L2·EP·invalid] [L3·Neg] 옛 코드(rotate 전)로는 붙지 못한다
   clean();
-  const box = await fakePeer(t, () => [401, { error: '짝 코드가 맞지 않습니다.' }]);
-  await assert.rejects(P.join(codeOf({ u: box.url, k: SECRET, n: 'win' })), /짝 코드가 맞지 않습니다\./);
+  const box = await fakePeer(t, () => [401, { error: '페어링 코드가 일치하지 않습니다.' }]);
+  await assert.rejects(P.join(codeOf({ u: box.url, k: SECRET, n: 'win' })), /페어링 코드가 일치하지 않습니다\./);
   assert.equal(existsSync(LIST), false);
 });
 
@@ -495,7 +495,7 @@ test('짝을 지으면 그쪽 세션을 보고 답장하고, 비밀 값이 틀�
   const { code } = P.pair({ bind: '127.0.0.1', port });
   const logs = [];
   stop = watchPeer({ log: m => logs.push(m) });
-  assert.ok(await until(() => logs.some(m => m.includes('듣는 중'))), logs.join('\n'));
+  assert.ok(await until(() => logs.some(m => m.includes('수신 대기 중'))), logs.join('\n'));
   assert.equal((await fetch(`http://127.0.0.1:${port}/peer/sessions`)).status, 401);
   assert.equal((await fetch(`http://127.0.0.1:${port}/peer/sessions`, { headers: { authorization: 'Bearer ' + 'x'.repeat(64) } })).status, 401);
   const j = await P.join(code, { name: 'far' });

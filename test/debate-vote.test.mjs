@@ -178,14 +178,14 @@ test('토론 중에 참가자가 들어오면 찬반을 다시 받고, 들어온
   const h = s.history(), st = s.state();
   assert.deepEqual(st.members.map(m => [m.id, m.label]), [['claude', 'Claude'], ['codex', 'Codex 1'], ['codex-2', 'Codex 2']]);
   const join = h.findIndex(e => e.event === 'join');
-  assert.equal(h[join].text, 'Codex 2 님이 들어왔습니다.');
+  assert.equal(h[join].text, 'Codex 2이(가) 들어왔습니다.');
   assert.equal(h[join + 1].event, 'reset', 'Codex가 이미 한 찬성은 초기화된다');
   assert.deepEqual(ai(h).map(e => e.id), ['claude', 'codex', 'codex-2', 'claude', 'codex']);
   assert.equal(h.at(-1).status, 'consensus');
   const newcomer = s.calls().find(c => c.who === 'Codex 2');
   assert.match(newcomer.p, /대화 도중에 들어왔습니다/);
   assert.ok(newcomer.p.includes('[사용자]\n세금을 몇 %로 둘까') && newcomer.p.includes(TAX), '지금까지의 대화와 현재 제안을 받는다');
-  assert.match(s.calls().filter(c => c.who === 'Claude')[1].p, /\[알림\] Codex 2 님이 들어왔습니다\./);
+  assert.match(s.calls().filter(c => c.who === 'Claude')[1].p, /\[알림\] Codex 2이\(가\) 들어왔습니다\./);
 });
 
 // [L1·EP] README: 토론 중에도 나갈 수 있다(control/에 {"op":"leave","who":참가자 ID}). 합의는 "현재 참가자" 전원의 찬성이다
@@ -194,7 +194,7 @@ test('토론 중에 참가자가 나가면 더 부르지 않고, 남은 참가�
   const s = setup({ Claude: [{ proposal: TAX, control: { op: 'leave', who: 'codex-2' } }, { vote: '찬성' }], Codex: [{ vote: '찬성' }], 'Codex 2': [{ vote: '반대' }] });
   assert.equal((await s.lycao('세금을 몇 %로 둘까', '--with', 'claude,codex,codex')).code, 0);
   const h = s.history();
-  assert.equal(h.find(e => e.event === 'leave').text, 'Codex 2 님이 나갔습니다.');
+  assert.equal(h.find(e => e.event === 'leave').text, 'Codex 2이(가) 나갔습니다.');
   assert.deepEqual(s.state().members.map(m => m.id), ['claude', 'codex']);
   assert.deepEqual(ai(h).map(e => e.id), ['claude', 'codex', 'claude']);
   assert.ok(!s.calls().some(c => c.who === 'Codex 2'), '나간 참가자는 부르지 않는다');
@@ -226,7 +226,7 @@ test('나중에 초대된 참가자가 제한 시간을 넘기면 그 참가자�
   assert.equal((await s.lycao('세금을 몇 %로 둘까', '--timeout', '1')).code, 0);
   const h = s.history(), left = h.find(e => e.event === 'leave');
   assert.equal(left.who, 'codex-2');
-  assert.match(left.text, /Codex 2 님이 오류로 나갔습니다/);
+  assert.match(left.text, /Codex 2 오류로 퇴장했습니다/);
   assert.deepEqual(s.state().members.map(m => m.id), ['claude', 'codex']);
   assert.deepEqual(ai(h).map(e => e.id), ['claude', 'codex', 'claude']);
   assert.equal(h.at(-1).status, 'consensus', '남은 둘이 찬성해 끝난다');

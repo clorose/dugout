@@ -100,7 +100,7 @@ test('보내지 않는 때: 감독이 지은 답장에 시키지 않은 삭제�
 });
 test('보내지 않는 때: 읽는 사이에 대화가 바뀌었으면', async () => {
   // [L3·Neg]
-  assert.match((await st('h3', ok, { reads: [talk(), talk({ mark: 'x' })] })).report, /대화가 바뀌어서/);
+  assert.match((await st('h3', ok, { reads: [talk(), talk({ mark: 'x' })] })).report, /대화가 바뀌어 /);
 });
 test('보내지 않는 때: 읽는 사이에 그 AI가 일하기 시작했으면', async () => {
   // [L3·Neg]
@@ -108,7 +108,7 @@ test('보내지 않는 때: 읽는 사이에 그 AI가 일하기 시작했으면
 });
 test('보내지 않는 때: 그 AI가 허락을 기다리는 중이면', async () => {
   // [L3·Neg]
-  assert.match((await st('h5', ok, { reads: [talk({ busy: '허락을 기다리는 중' })] })).report, /답을 기다리는 중이라 보내지 않았어/);
+  assert.match((await st('h5', ok, { reads: [talk({ busy: '허락을 기다리는 중' })] })).report, /답을 기다리는 중이라 보내지 않았습니다/);
 });
 test('보내지 않는 때: 감독의 답이 JSON이 아니면 실패로 남는다', async () => {
   // [L2·EP·invalid]
@@ -129,7 +129,7 @@ test('맡길 수 없는 때: 모르는 감독이면 거절한다', () => {
 test('보내지 않는 때: 감독이 정리한 글(polish)이 비어 있으면 실패로 남는다', async () => {
   // [L2·EP·invalid]
   const j = await st('pe', { how: 'polish', hold: false, reply: '  ', report: 'r' }, { ask: '음 초록이 나은듯' });
-  assert.deepEqual([j.status, j.report], ['failed', '감독이 정리한 글이 비어 있어.']);
+  assert.deepEqual([j.status, j.report], ['failed', '감독이 정리한 내용이 비어 있습니다.']);
 });
 test('보내지 않는 때: 대화를 읽지 못하면 감독 AI를 부르지 않고 실패로 남는다', async () => {
   // [L2·EP·invalid]
@@ -235,7 +235,7 @@ test('서버가 다시 켜져서 끊긴 일은 일하는 중으로 남지 않는
   writeFileSync(FILE, JSON.stringify([...list, { id: 'dead', target: { id: 'q' }, status: 'working', at: Date.now() }]));
   const dead = jobs().find(j => j.id === 'dead');
   assert.equal(dead.status, 'failed');
-  assert.match(dead.report, /보낸 것은 없어/);
+  assert.match(dead.report, /보낸 항목은 없습니다/);
   dismiss('dead');
 });
 

@@ -109,23 +109,23 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.ok(inThread(th3).some(m => m.as === '의장' && m.content === '🔨 쟁점이 정리돼 토론을 마칩니다.'));
   assert.ok(ends(th3)[0].content.includes('의장이 토론을 마치고 결론을 냈습니다'));
   d.user(th3, '!내보내기 클로드'); await said(th3, '번호를 붙여');
-  d.user(th3, '!내보내기 클로드2'); await said(th3, 'Claude 2 님이 나갔습니다');
+  d.user(th3, '!내보내기 클로드2'); await said(th3, 'Claude 2이(가) 나갔습니다');
   d.user(th3, '!내보내기 코덱스'); await said(th3, '먼저 다른 참가자를');
-  d.user(th3, '!초대 z.ai AGY'); await said(th3, 'GLM 님이 들어왔습니다'); await said(th3, 'Antigravity 님이 들어왔습니다');
+  d.user(th3, '!초대 z.ai AGY'); await said(th3, 'GLM이(가) 들어왔습니다'); await said(th3, 'Antigravity이(가) 들어왔습니다');
   d.user(th3, '!참가자'); await said(th3, '**Codex ⭐, Claude (opus), GLM, Antigravity**');
 
   // 격리: 격리된 참가자는 파일을 못 읽고, 격리 안내를 받는다. 나머지는 그대로 읽는다
   const spoke = (to, who) => inThread(to).filter(m => m.as === who).map(m => m.content).join('\n');
   assert.match(spoke(th, 'Codex'), /비밀 파일 읽음/);
-  d.user(th, '!격리 짚쨩'); await said(th, 'Codex 님을 격리했습니다');
+  d.user(th, '!격리 짚쨩'); await said(th, 'Codex 격리됨');
   d.user(th, '!참가자'); await said(th, '**Claude ⭐, Codex 🔒**');
   d.user('12', '!참가자'); await said('12', '다음 토론부터 이 참가자들이 말합니다');
   d.user(th, '격리 뒤에'); await until(() => ends(th).length === 4, '격리 뒤 결론');
-  const after = inThread(th).slice(inThread(th).findIndex(m => m.content.includes('격리했습니다')));
+  const after = inThread(th).slice(inThread(th).findIndex(m => m.content.includes('격리됨')));
   assert.match(after.filter(m => m.as === 'Codex').map(m => m.content).join(), /비밀 파일 막힘 · 격리 안내 받음/);
   assert.match(after.filter(m => m.as === 'Claude').map(m => m.content).join(), /비밀 파일 읽음/);
   assert.doesNotMatch(after.filter(m => m.as === 'Claude').map(m => m.content).join(), /격리 안내/);
-  d.user(th, '!격리해제 코덱스'); await said(th, 'Codex 님의 격리를 풀었습니다');
+  d.user(th, '!격리해제 코덱스'); await said(th, 'Codex 격리 해제');
 
   // 채널 기본값: 다음 토론부터 격리된 채로 시작한다
   d.user('12', '!격리 GLM'); await said('12', '이 채널에 없는 참가자입니다: GLM');
@@ -152,7 +152,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   // 먼저 말할 참가자: 채널은 줄을 다시 세우고, 토론 스레드는 다음 토론부터
   d.user('10', '!순서 짚쨩'); await said('10', '**Codex ⭐, Claude**');
   d.user('10', '!order 클로드'); await said('10', '**Claude ⭐, Codex**');
-  d.user(th, '!순서 코덱스'); await said(th, '다음 토론부터 Codex 님이 먼저 말합니다');
+  d.user(th, '!순서 코덱스'); await said(th, '다음 토론은 Codex부터 발언합니다');
   d.user(th, '!참가자'); await said(th, '**Claude, Codex ⭐**');
 
   // 작업 모드: 이름을 쓰면 그 AI가, 빼면 맨 앞 AI가 워크트리에서 일한다. 원래 폴더는 !머지 전까지 그대로
@@ -335,7 +335,7 @@ test('"!"와 "/"로 토론 종류 보기, 역할 미리 보고 고치기, 버튼
   assert.match((await said(th, '· 의장 Claude ·')).content, /Claude\(공격\), Codex\(방어\)/);
   assert.ok(!d.sent.some(m => m.content.includes('다른 곳에서')));
   assert.ok(d.sent.some(m => m.as === 'Claude · 공격'));
-  d.user(th, '!클로드 역할 비용'); await said(th, 'Claude 님의 역할: 비용');
+  d.user(th, '!클로드 역할 비용'); await said(th, 'Claude 역할: 비용');
   assert.equal(d.sent.filter(m => m.content.includes('AI들에게 토론시키기')).length, 1);
 
   // "!"로 열고 취소

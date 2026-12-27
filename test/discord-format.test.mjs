@@ -119,7 +119,7 @@ test('AI 발언: 주인을 부르지 않는다', () => {
 // test/discord.test.mjs에서 옮겼다. 단언은 그대로다
 test('의장 메시지: 경고는 눈에 띄게, 지목은 작게, 그냥 계속이면 안 올린다', () => {
   const as = { cli: 'chair', label: '의장' };
-  assert.deepEqual(render({ kind: 'chair', warn: '주제로 돌아가세요.', next: 'codex', text: '⚠️ 주제로 돌아가세요. 다음은 Codex 님.' }), [{ content: '⚠️ **논점 경고** 주제로 돌아가세요.\n-# 다음은 Codex 님', as }]);
+  assert.deepEqual(render({ kind: 'chair', warn: '주제로 돌아가세요.', next: 'codex', text: '⚠️ 주제로 돌아가세요. 다음은 Codex 님.' }), [{ content: '⚠️ **논점 경고** 주제로 돌아가세요.\n-# 다음: Codex', as }]);
   assert.deepEqual(render({ kind: 'chair', warn: null, next: 'codex', text: '다음은 Codex 님.' }), [{ content: '-# 다음은 Codex 님.', as }]);
   assert.deepEqual(render({ kind: 'chair', warn: null, next: null, text: '계속합니다.' }), []);
 });

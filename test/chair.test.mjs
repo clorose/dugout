@@ -63,7 +63,7 @@ test('의장이 경고하고 다음 발언자를 고르고, 모두 말한 뒤에
   const h = s.history();
   assert.deepEqual(h.map(e => e.kind), ['user', 'ai', 'chair', 'ai', 'chair', 'end']);
   assert.deepEqual([h[1].id, h[3].id], ['claude', 'codex']);
-  assert.equal(h[2].text, '⚠️ Claude 님, 질문은 랭킹 기준입니다. 거기로 돌아가세요. 다음은 Codex 님.');
+  assert.equal(h[2].text, '⚠️ Claude 님, 질문은 랭킹 기준입니다. 거기로 돌아가세요. 다음: Codex.');
   assert.equal(h[4].text, '쟁점이 정리돼 토론을 마칩니다.');
   assert.equal(h[5].status, 'consensus');
   assert.equal(h[5].proposal.text, '랭킹은 최근 7일 기준으로 한다.');
@@ -117,7 +117,7 @@ test('다시 물어도 답이 비면 그 차례를 건너뛰고, 토론은 나�
   t.after(() => rmSync(z.tmp, { recursive: true, force: true }));
   await z.run('주제', '--with', 'claude,codex', '--chair', 'claude');
   const h = z.history();
-  const skips = h.filter(e => e.kind === 'system' && /Claude 님의 응답이 비어 있어/.test(e.text)).length;
+  const skips = h.filter(e => e.kind === 'system' && /Claude의 응답이 비어 있어/.test(e.text)).length;
   assert.ok(skips > 0);
   assert.equal(z.read('claude.txt').split('답 글이 비어 있었습니다').length - 1, skips, '차례마다 다시 묻는 건 한 번뿐');
   assert.ok(!h.some(e => e.kind === 'ai' && e.id === 'claude'), '빈 답은 발언으로 남기지 않는다');

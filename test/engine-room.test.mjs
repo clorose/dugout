@@ -77,7 +77,7 @@ test('토론 방의 !순서: 다음 토론부터 그 참가자가 먼저 말하�
   const { dir } = open();
   assert.deepEqual(await run(dir, '!순서 코덱스'), { ack: true });
   assert.equal(R.loadState(dir).first, 'codex');
-  assert.deepEqual(texts(dir), ['다음 토론부터 Codex 님이 먼저 말합니다.']);
+  assert.deepEqual(texts(dir), ['다음 토론은 Codex부터 발언합니다.']);
   assert.match((await run(dir, '!참가자')).text, /\*\*Claude, Codex ⭐\*\*/);
   assert.deepEqual(pending(dir), []);
 });
@@ -97,7 +97,7 @@ test('토론 방의 !초대: 쉬는 방에는 바로 들어오고 알림이 기�
   const k = key(), { dir } = open({ key: k });
   assert.deepEqual(await run(dir, '!초대 GLM 클로드:opus'), { ack: true });
   assert.deepEqual(R.loadState(dir).members.map(m => [m.id, m.label, m.model, m.base]), [['claude', 'Claude 1', null, true], ['codex', 'Codex', null, true], ['glm', 'GLM', null, false], ['claude-2', 'Claude 2', 'opus', false]]);
-  assert.deepEqual(texts(dir), ['GLM 님이 들어왔습니다.', 'Claude 2 님이 들어왔습니다.']);
+  assert.deepEqual(texts(dir), ['GLM이(가) 들어왔습니다.', 'Claude 2이(가) 들어왔습니다.']);
   assert.equal(E.hasSeats(k), false, '채널의 기본 참가자는 그대로다');
 });
 
@@ -115,7 +115,7 @@ test('토론 방의 !내보내기: 셋에서 하나는 나가고, 둘만 남으�
   const { dir } = open({ seats: SEATS.trio });
   assert.deepEqual(await run(dir, '!내보내기 코덱스'), { ack: true });
   assert.deepEqual(ids(dir), ['claude', 'glm']);
-  assert.deepEqual(texts(dir), ['Codex 님이 나갔습니다.']);
+  assert.deepEqual(texts(dir), ['Codex이(가) 나갔습니다.']);
   const before = stateFile(dir);
   assert.equal((await run(dir, '!내보내기 GLM')).text, '토론은 둘 이상이 있어야 합니다. 먼저 다른 참가자를 초대해 주세요.');
   assert.equal(stateFile(dir), before);

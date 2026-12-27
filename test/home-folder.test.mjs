@@ -191,9 +191,9 @@ test('[R6] 받기: 알려진 origin/main까지 앞으로만 간다. 네트워크
 });
 for (const [name, change, mine, why] of [
   ['갈라졌을 때', undefined, d => { put(d, 'local.js', 'l\n'); commit(d); }, /바로 받을 수 없습니다/],
-  ['안 한 변경과 겹칠 때', undefined, d => put(d, 'app.js', 'editing\n'), /커밋하지 않은 변경/],
+  ['안 한 변경과 겹칠 때', undefined, d => put(d, 'app.js', 'editing\n'), /미커밋 변경/],
   ['스테이지한 변경과 겹칠 때', undefined, d => { put(d, 'app.js', 'staged\n'); git(d, 'add', 'app.js'); }, Error],
-  ['새 파일과 겹칠 때', d => put(d, 'add.js', 'remote\n'), d => put(d, 'add.js', 'mine\n'), /커밋하지 않은 변경/],
+  ['새 파일과 겹칠 때', d => put(d, 'add.js', 'remote\n'), d => put(d, 'add.js', 'mine\n'), /미커밋 변경/],
   ['무시한 파일과 겹칠 때', d => put(d, '.env', 'remote\n'), d => { appendFileSync(join(d, '.git/info/exclude'), '.env\n'); put(d, '.env', 'mine\n'); }, Error],
   ['원래 폴더가 main이 아닐 때', undefined, d => onBranch(d, 'feat/x'), /기본 브랜치/],
 ]) test(`[R6] 받기를 하지 않는다: ${name}`, () => { const { d } = behind(change); mine(d); forget(); const was = snap(d); assert.throws(() => pullHome(d), why); assert.deepEqual(snap(d), was); });
