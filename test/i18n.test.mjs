@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, statSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -114,4 +114,79 @@ test('번역 파일에 같은 키가 두 번 없다 (뒤의 것이 앞의 것을
     const keys = [...readFileSync(join(LOCALES_DIR, `${l}.json`), 'utf8').matchAll(/^\s*"([^"]+)":/gm)].map(m => m[1]);
     assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), [], l);
   }
+});
+
+// locales/GLOSSARY.md 기준 자동 검사: ko.json 전체, 한국어 프롬프트, index.html, README-ko.md에 금지어가 남지 않게 막는다
+test('한국어 용어집(locales/GLOSSARY.md) 준수: 금지어 0건', () => {
+  const ROOT_DIR = join(LOCALES_DIR, '..');
+  const ko = JSON.parse(readFileSync(join(LOCALES_DIR, 'ko.json'), 'utf8'));
+  const promptsDir = join(LOCALES_DIR, 'prompts', 'ko');
+  const promptFiles = readdirSync(promptsDir).filter(f => f.endsWith('.md')).sort();
+
+  // 예외만 먼저 지운 뒤 금지어를 찾는다 (Discord 명령 !허락/!거절, 일반 동사 "읽기만 하-", 토론 "합치고 추리-", 따옴표 안 사용자 입력 예시 "합쳐")
+  const stripExceptions = s => s
+    .replace(/![허락거절]+/g, '')
+    .replace(/읽기만\s*(?:합니다|하며|한다)/g, '')
+    .replace(/합치고\s*추리[기며는고다림]/g, '')
+    .replace(/"[^"]*합[쳐치][^"]*"/g, '')
+    .replace(/민감 정보\(비밀값\)/g, '');
+
+  const RULES = [
+    ['허락', /허락/],
+    ['거절', /거절/],
+    ['대신 승인', /대신 승인/],
+    ['읽기만', /읽기만/],
+    ['권한 더 쓰기', /권한 더 쓰기/],
+    ['합치기/합칠/합쳤/합치지', /합치기|합칠|합쳤|합치지|합쳐/],
+    ['바꾼 파일', /바꾼 파일/],
+    ['그림/사진', /그림|사진/],
+    ['단추', /단추/],
+    ['표(DB 테이블)', /표를 만들/],
+    ['포스트그레', /포스트그레/],
+    ['짝 짓기/짝 코드/짝 기기', /짝\s*(?:짓기|지은|코드|기기)/],
+    ['듣는 중/듣지 않음/듣기', /듣는 중|듣지 않|듣기를 껐|듣기 시작/],
+    ['띄우다/떠 있는 세션', /떠 있는 세션|띄우고|띄울 때|띄우는 중|띄우지 못/],
+    ['되살리다', /되살/],
+    ['열쇠 파일', /열쇠 파일/],
+    ['비밀값(단독)', /비밀값/],
+    ['조종', /조종/],
+    ['정하실', /정하실/],
+    ['하던 대화/하던 일', /하던 대화|하던 일/],
+    ['쉬는 대화/쉬는 동안', /쉬는 대화|쉬는 동안/],
+    ['한참 멈춘', /한참 멈춘/],
+    ['말을 보낸 뒤/보던 곳에 있기', /말을 보낸 뒤|보던 곳에 있기/],
+    ['답이 오면 알림', /답이 오면 알림/],
+    ['쓴 공간', /쓴 공간/],
+    ['AI ~님 호칭', /(?<!아)님(?=[을를은는이가의 ."]|에게)/],
+    ['옛 이름/오타(허들·짚쨩)', /허들|짚쨩/],
+  ];
+
+  const bad = [];
+  const scan = (where, text) => {
+    const clean = stripExceptions(text);
+    for (const [label, re] of RULES) {
+      if (re.test(clean)) bad.push(`${where} [${label}]: ${text.replace(/\s+/g, ' ').slice(0, 90)}`);
+    }
+  };
+
+  for (const [k, v] of Object.entries(ko)) {
+    scan(`locales/ko.json:${k}`, v);
+    if (/^(?:cmd|mgr)\./.test(k) && !/(?:Placeholder|preset\d+Text)$/.test(k) && /(?:않았어|못했어|없어\.|있어\.|올렸어|정해 줘)/.test(v)) {
+      bad.push(`locales/ko.json:${k} [반말]: ${v}`);
+    }
+  }
+  for (const f of promptFiles) {
+    for (const [i, line] of readFileSync(join(promptsDir, f), 'utf8').split('\n').entries()) {
+      scan(`locales/prompts/ko/${f}:${i + 1}`, line);
+    }
+  }
+  const html = readFileSync(join(ROOT_DIR, 'ui', 'index.html'), 'utf8')
+    .replace(/<script[\s\S]*?<\/script>/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '');
+  for (const [i, line] of html.split('\n').entries()) scan(`ui/index.html:${i + 1}`, line);
+  for (const [i, line] of readFileSync(join(ROOT_DIR, 'README-ko.md'), 'utf8').split('\n').entries()) {
+    scan(`README-ko.md:${i + 1}`, line);
+  }
+
+  assert.deepEqual(bad, [], `용어집 위반 ${bad.length}건:\n${bad.join('\n')}`);
 });
