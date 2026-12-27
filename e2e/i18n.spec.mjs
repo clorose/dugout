@@ -93,7 +93,7 @@ for (const locale of LOCALES) {
       // 토론: 역할 이름, 표결, 제안 이름, 의장, 끝난 표시
       await nav();
       await openProject(page, 'beta-api');
-      await openRoomRow(page, 'Log retention');
+      await page.locator('#dashList [data-ptab="debate"]').click(); await openRoomRow(page, 'Log retention');
       await expect(page.locator('#chat')).toContainText('Fine, ninety days.');
       await clean('토론');
 
@@ -126,7 +126,7 @@ test('한국어로 되돌리면 기준 값이 원래 글자로 보인다', async
   await gotoApp(page, app);
   await setLang(page, 'en');
   await openProject(page, 'beta-api');
-  await openRoomRow(page, 'Log retention');
+  await page.locator('#dashList [data-ptab="debate"]').click(); await openRoomRow(page, 'Log retention');
   await expect(page.locator('#chat')).not.toContainText('설계자');
   await setLang(page, 'ko');
   await expect(page.locator('#chat')).toContainText('설계자');

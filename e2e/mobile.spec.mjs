@@ -93,6 +93,7 @@ test('폰: 토론 대화와 참가자 패널을 열고 닫아도 넘치지 않�
   await gotoApp(page, app);
   await page.locator('#listBack').tap();
   await page.locator('#projects [data-p="beta-api"]').tap({ position: { x: 22, y: 16 } });
+  await page.locator('#dashList [data-ptab="debate"]').tap(); // 토론은 따로 탭에 있다
   await page.locator('#dashList .dr[data-id="room-m2"]').tap();
   await expect(page.locator('#log')).toContainText('감사 대응을 생각하면 90일이 낫습니다.');
   await page.locator('#peopleBtn').tap();
@@ -103,7 +104,7 @@ test('폰: 토론 대화와 참가자 패널을 열고 닫아도 넘치지 않�
 
 test('폰: 새로 누른 대화가 늦게 와도 앞에서 보던 대화가 남아 있지 않는다', async ({ page }) => {
   await gotoApp(page, app); await page.locator('#listBack').tap();
-  await page.locator('#projects [data-p="beta-api"]').tap({ position: { x: 22, y: 16 } }); await page.locator('#dashList .dr[data-id="room-m2"]').tap();
+  await page.locator('#projects [data-p="beta-api"]').tap({ position: { x: 22, y: 16 } }); await page.locator('#dashList [data-ptab="debate"]').tap(); await page.locator('#dashList .dr[data-id="room-m2"]').tap();
   const log = page.locator('#log'); await expect(log).toContainText('감사 대응을 생각하면 90일이 낫습니다.'); await page.locator('#back').tap(); await page.locator('#listBack').tap();
   let go; const held = new Promise(r => { go = r; }); await page.route('**/api/rooms/room-m1/events*', async r => { await held; await r.continue(); });
   await page.locator('#projects [data-p="alpha-web"]').tap({ position: { x: 22, y: 16 } }); await page.locator('#dashList .dr[data-id="room-m1"]').tap();
@@ -116,7 +117,7 @@ test('폰: 새로 누른 대화가 늦게 와도 앞에서 보던 대화가 남�
 test('폰: 오는 중인 대화를 나와 다른 대화를 열면, 늦게 온 앞 대화가 그려지지 않는다', async ({ page }) => {
   await gotoApp(page, app); await page.locator('#listBack').tap(); const log = page.locator('#log'), row = id => page.locator(`#dashList .dr[data-id="${id}"]`), proj = async n => page.locator(`#projects [data-p="${n}"]`).tap({ position: { x: 22, y: 16 } });
   let go; const held = new Promise(r => { go = r; }); await page.route('**/api/rooms/room-m2/events*', async r => { await held; await r.continue().catch(() => {}); });
-  await proj('beta-api'); await row('room-m2').tap(); await expect(log.locator('.dload')).toBeVisible(); await page.locator('#back').tap(); await page.locator('#listBack').tap();
+  await proj('beta-api'); await page.locator('#dashList [data-ptab="debate"]').tap(); await row('room-m2').tap(); await expect(log.locator('.dload')).toBeVisible(); await page.locator('#back').tap(); await page.locator('#listBack').tap();
   await proj('alpha-web'); await row('room-m1').tap(); await expect(log).toContainText('끝 줄: 이대로 배포를 시작할까요?'); go(); await page.waitForTimeout(400);
   await expect(log).not.toContainText('감사 대응'); await expect(page.locator('#title')).toContainText(LONG_TITLE.slice(0, 20));
 });

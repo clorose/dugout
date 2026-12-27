@@ -284,7 +284,7 @@ test('토론: 모두 찬성하면 합의로 끝나고, 결론 정리를 누르�
   const id = await newRoom(page, { mode: 'debate', cwd: app.proj('beta-api'), title: '캐시 위치 정하기', seats: [{ cli: 'claude' }, { cli: 'codex' }], text: '캐시를 어디에 둘까' });
   await gotoApp(page, app);
   await openProject(page, 'beta-api');
-  await openRoomRow(page, '캐시 위치 정하기');
+  await page.locator('#dashList [data-ptab="debate"]').click(); await openRoomRow(page, '캐시 위치 정하기');
 
   await expect.poll(() => app.history(id).findLast(e => e.kind === 'end')?.status, { timeout: 20_000 }).toBe('consensus');
   await expect(page.locator('#log')).toContainText('처음에는 프로세스 메모리에 캐시를 둔다');
