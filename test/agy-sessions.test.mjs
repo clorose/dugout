@@ -1,14 +1,15 @@
 // 열린 Antigravity 채팅(Orca)의 기록 읽기 (lib/agy-sessions.mjs): 생각과 한 일, 할 일 목록이 화면까지 간다
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { agyDb, len, stepOf } from './_agy-db.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dg-agy-')), AGY = join(tmp, 'agy'), ORCA = join(tmp, 'orca'), SC = join(tmp, 'sc.json');
 Object.assign(process.env, { HOME: tmp, LYCAO_ROOT: join(tmp, 'root'), DUGOUT_AGY_DIR: AGY, DUGOUT_ORCA: ORCA, DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: join(tmp, 'c'), DUGOUT_CODEX_DIR: join(tmp, 'x') });
 writeFileSync(ORCA, `#!${process.execPath}\nconst sc = JSON.parse(require('fs').readFileSync(${JSON.stringify(SC)})), a = process.argv.slice(2); console.log(JSON.stringify({ ok: true, result: a[1] === 'list' ? { agents: sc.agents } : { entries: sc.entries } }));`, { mode: 0o755 });
-const { readAgyTurns, findAgyTranscript } = await import('../lib/agy-sessions.mjs'), { sessionDetail, sessionHistory, sessionFile } = await import('../lib/live.mjs'), { toHistory } = await import('../lib/adopt.mjs'), { loadHistory } = await import('../lib/room.mjs');
+const { readAgyTurns, findAgyTranscript, agyWhyOf } = await import('../lib/agy-sessions.mjs'), { sessionDetail, sessionHistory, sessionFile } = await import('../lib/live.mjs'), { toHistory } = await import('../lib/adopt.mjs'), { loadHistory } = await import('../lib/room.mjs');
 
 let sec = 0; const at = () => new Date(Date.UTC(2026, 11, 26, 12, 0, sec++)).toISOString(), J = JSON.stringify;
 const user = t => ({ type: 'USER_INPUT', source: 'USER_EXPLICIT', created_at: at(), content: `<USER_REQUEST>\n${t}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\n시각\n</ADDITIONAL_METADATA>` });
@@ -35,4 +36,36 @@ test('열린 채팅: 같은 말을 한 기록을 찾아 한 일까지 보이고,
 test('시각 없는 말을 채널로 옮겨도 1970년이 되지 않고, 이미 0으로 적힌 채널은 뒤의 시각으로 읽는다', () => {
   assert.deepEqual(toHistory([{ role: 'user', text: '가', ts: null }, { role: 'ai', text: '나', ts: null }], { id: 'agy', cli: 'agy', label: 'A', at: 777 }).map(e => e.ts), [777, 777]);
   const dir = join(tmp, 'root', 'r'); mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'history.jsonl'), [{ kind: 'user', ts: 0 }, { kind: 'ai', ts: 0 }, { kind: 'system', ts: 50 }, { kind: 'user', ts: 60 }].map(e => J(e) + '\n').join('')); assert.deepEqual(loadHistory(dir).map(e => e.ts), [50, 50, 50, 60]);
+});
+
+// 근거: 요구사항 '대신 승인'의 허락 까닭. agy는 요청에 까닭을 싣지 않고 대화 DB(conversations/<대화>.db)에 적는다
+test('허락의 까닭: 대화 DB에서 같은 호출 번호의 ask 판단에 적힌 까닭을 읽고, DB는 바꾸지 않는다', async () => {
+  // [L1·EP] [DT] 다른 호출(번호가 앞부분만 같은 것 포함)의 까닭과 같은 호출의 allow 판단 까닭은 고르지 않는다. [Inv] 읽기만
+  const why = '저장소 밖의 배포 설정을 지우는 명령이라 사용자 확인이 필요합니다. '.repeat(4).trim(), d = agyDb(AGY, 'why-a');
+  d.add(null, stepOf('call-12', [['ask', '다른 호출의 까닭']]), stepOf('call-1', [['allow', '읽기만 하는 명령'], ['ask', why]]), stepOf('call-3', [['ask', '뒤 호출의 까닭']])); d.db.close();
+  const before = readFileSync(d.file), at = statSync(d.file).mtimeMs;
+  assert.equal(await agyWhyOf('why-a', 'call-1', 1), why); assert.equal(await agyWhyOf('why-a', 'call-12'), '다른 호출의 까닭');
+  assert.deepEqual(readFileSync(d.file), before); assert.equal(statSync(d.file).mtimeMs, at);
+});
+test('허락의 까닭: DB, 호출, 까닭이 없거나 모양이 깨졌거나 대화 번호가 경로이면 던지지 않고 null이다', async () => {
+  // [L2·EP·invalid] [L3·Neg] 원인마다 따로 본다
+  const d = agyDb(AGY, 'why-b'); d.add(stepOf('allowed', [['allow', '안전한 명령']]), stepOf('silent', [['ask']]), stepOf('blank', [['ask', '']]), stepOf('plain')); d.db.close();
+  for (const [name, call] of [['allow 판단뿐', 'allowed'], ['ask에 까닭 없음', 'silent'], ['빈 까닭', 'blank'], ['판단 없음', 'plain'], ['호출 없음', 'nope']]) assert.equal(await agyWhyOf('why-b', call, 1), null, name);
+  assert.equal(await agyWhyOf('why-none', 'c', 2), null, 'DB 없음'); assert.equal(existsSync(join(AGY, 'conversations', 'why-none.db')), false, '없는 DB를 만들지 않는다');
+  const whole = stepOf('c', [['ask', '까닭']]); let n = 0;
+  for (const [name, blob] of [['잘린 메시지', whole.subarray(0, whole.length - 9)], ['길이가 넘침', Buffer.concat([len(4, len(1, 'c')), Buffer.from([0x92, 0x02, 0x7f, 1])])], ['끝나지 않는 varint', Buffer.alloc(12, 0xff)], ['글이 든 칸', 'c ask 까닭']]) {
+    const x = agyDb(AGY, `bad-${++n}`); x.add(blob); x.db.close(); assert.equal(await agyWhyOf(`bad-${n}`, 'c', 1), null, name);
+  }
+  writeFileSync(join(AGY, 'conversations', 'junk.db'), 'SQLite가 아닌 파일'); assert.equal(await agyWhyOf('junk', 'c', 1), null, 'DB가 아님');
+  const e = agyDb(AGY, 'empty'); e.db.exec('drop table steps'); e.db.close(); assert.equal(await agyWhyOf('empty', 'c', 1), null, '표 없음');
+  const out = agyDb(join(AGY, 'conversations'), 'x'), over = join(AGY, 'conversations', 'conversations', 'x.db'); out.add(whole); out.db.close(); assert.ok(existsSync(over));
+  const up = agyDb(join(AGY, 'up'), 'y'); up.add(whole); up.db.close();
+  for (const id of ['conversations/x', '../up/conversations/y', join(AGY, 'up', 'conversations', 'y'), '', null, undefined]) assert.equal(await agyWhyOf(id, 'c', 1), null, `대화 번호 ${id}`);
+});
+test('허락의 까닭: 묻고 나서 조금 뒤에 적힌 것도 tries번 안에서 찾는다', async () => {
+  // [Seq] 100ms 간격으로 다시 본다. [Assumption] 쓰는 쪽이 DB를 연 채(WAL) 적는다
+  const d = agyDb(AGY, 'why-late'); d.db.exec('pragma journal_mode = wal'); d.add(stepOf('earlier', [['ask', '앞 것']]));
+  assert.equal(await agyWhyOf('why-late', 'late', 1), null);
+  const timer = setTimeout(() => d.add(stepOf('late', [['ask', '늦게 적힌 까닭']])), 350);
+  try { assert.equal(await agyWhyOf('why-late', 'late'), '늦게 적힌 까닭'); } finally { clearTimeout(timer); d.db.close(); }
 });

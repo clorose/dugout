@@ -85,7 +85,7 @@ async function turn(e) {
     const h = await ask({ subtype: 'hook_callback', callback_id: 'perm', input: { tool_name: tool } });
     if (h.hookSpecificOutput) how = '훅이 막음'; else {
       const Q = { questions: [{ question: '계절은?', header: '계절', options: [{ label: '봄', description: '따뜻함' }, { label: '여름', description: '' }] }, { question: '과일은?', multiSelect: true, options: [{ label: '사과' }, { label: '배' }] }] };
-      const r = await ask({ subtype: 'can_use_tool', tool_name: tool, input: tool === 'AskUserQuestion' ? Q : tool === 'ExitPlanMode' ? { plan: '## 할 일' } : { command: 'x' } }); how = r.behavior;
+      const r = await ask({ subtype: 'can_use_tool', tool_name: tool, ...(p.includes('#까닭') && { decision_reason: '지어낸 까닭: 원격 브랜치를 덮어씁니다' }), input: tool === 'AskUserQuestion' ? Q : tool === 'ExitPlanMode' ? { plan: '## 할 일' } : { command: 'x' } }); how = r.behavior;
       if (['AskUserQuestion', 'ExitPlanMode'].includes(tool)) how += ' ' + JSON.stringify(r.updatedInput?.answers ?? r.updatedPermissions ?? r.message);
     }
   }
@@ -189,6 +189,20 @@ test('방: 허락 요청은 기록과 state에 남고, 답은 그 AI에게만 �
   assert.throws(() => answerAsk(dir, '다른 요청', true)); assert.deepEqual(await roomCommand(dir, { name: '거절', args: '' }), { ack: true });
   await until(() => ais().length === 1 && idleNow(), '답'); assert.deepEqual(ais(), ['답 deny']); assert.deepEqual(loadState(dir).asking, []);
   assert.throws(() => answerAsk(dir, a.id, true)); assert.equal((await roomCommand(dir, { name: '허락', args: '' })).text, '기다리는 허락 요청이 없습니다.');
+  await releaseIdle(dir);
+});
+
+test('방: 대신 승인인데 Claude가 물으면 허락 창의 까닭에 AI가 적은 까닭이 그대로 들어가고, 적지 않았으면 모른다고 적는다', async () => {
+  // [L1·EP] [L2·EP] 요구사항 '대신 승인'의 허락 까닭. can_use_tool의 decision_reason → history와 state.asking의 why
+  const { dir, start, ais, idleNow } = room({ perm: 'auto' }), why = [];
+  postToInbox(dir, '도구:Bash #까닭'); start();
+  for (const n of [1, 2]) {
+    const [a] = await until(() => loadState(dir)?.asking?.length && loadState(dir).asking, '요청'), e = loadHistory(dir).findLast(x => x.event === 'ask');
+    assert.equal(a.why, e.why); why.push(e.why); answerAsk(dir, a.id, true); await until(() => ais().length === n && idleNow(), '답');
+    if (n === 1) postToInbox(dir, '도구:Bash');
+  }
+  assert.ok(why[0].includes('지어낸 까닭: 원격 브랜치를 덮어씁니다'), why[0]);
+  assert.doesNotMatch(why[1], /지어낸 까닭|위험할 수 있다고 봐/); assert.match(why[1], /모르|모릅|알 수 없|알려 ?주지/); // [Assumption] '모른다'는 말투
   await releaseIdle(dir);
 });
 

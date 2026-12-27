@@ -3,18 +3,20 @@
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openCodex } from '../lib/codex-live.mjs';
 import { openAgy } from '../lib/agy-live.mjs';
 import { openClaude } from '../lib/claude-live.mjs';
+import { agyDb, stepOf } from './_agy-db.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-rpc-'))), bin = join(tmp, 'ai'), LOG = join(tmp, 'log');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
+const AGY = process.env.DUGOUT_AGY_DIR = join(tmp, 'agy'); // 진짜 Antigravity 대화를 읽지 않는다
 // "실행"이 든 말이면 명령을 돌려도 되는지 묻고 결과를 답한다
 writeFileSync(bin, `#!/usr/bin/env node
-require(${JSON.stringify(fileURLToPath(new URL('_live-cli.cjs', import.meta.url)))})(process.argv.slice(2), async ({ prompt, ask }) => prompt === '물어봐' ? await ask('AskUserQuestion', { questions: [{ question: '점심?', options: ['밥', '빵'] }, { question: '토핑?', multiSelect: true, options: ['치즈', '파', '김'] }] }) : prompt.startsWith('쓰기 ') ? (await ask('Write', { path: prompt.slice(3), file_path: prompt.slice(3) }) ? '했음' : '못 함') : prompt.includes('실행') ? (await ask('Bash', { command: 'rm x' }) ? '했음' : '못 함') : '답',
+require(${JSON.stringify(fileURLToPath(new URL('_live-cli.cjs', import.meta.url)))})(process.argv.slice(2), async ({ prompt, ask }) => /^(두고 )?호출 /.test(prompt) ? (require('fs').appendFileSync(${JSON.stringify(LOG)}, JSON.stringify({ askedAt: Date.now() }) + '\\n'), prompt.startsWith('두고 ') ? (ask('Bash', { command: 'rm x', callId: prompt.split(' ')[2] }), await new Promise(r => setTimeout(r, 200)), '그만둠') : await ask('Bash', { command: 'rm x', callId: prompt.split(' ')[1] }) ? '했음' : '못 함') : prompt === '물어봐' ? await ask('AskUserQuestion', { questions: [{ question: '점심?', options: ['밥', '빵'] }, { question: '토핑?', multiSelect: true, options: ['치즈', '파', '김'] }] }) : prompt.startsWith('쓰기 ') ? (await ask('Write', { path: prompt.slice(3), file_path: prompt.slice(3) }) ? '했음' : '못 함') : prompt.includes('실행') ? (await ask('Bash', { command: 'rm x' }) ? '했음' : '못 함') : '답',
   n => require('fs').appendFileSync(${JSON.stringify(LOG)}, JSON.stringify(n) + '\\n'));
 `, { mode: 0o755 });
 const notes = () => readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l));
@@ -108,4 +110,34 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => { 
   const r = await s.turn('처음 시킨 일', 5000); assert.deepEqual([r.text, r.usage.input, r.usage.output], ['이어서 했음', 200, 20], '끊은 것까지 쓴 양에 넣는다');
   const l = notes(); assert.deepEqual([l.length, l[0].text], [2, '처음 시킨 일']); assert.match(l[1].text, /거절한 것이 아닙니다/); assert.equal(l[1].mode, kind === 'codex' ? 'auto_review' : 'auto');
   assert.ok(asks.every(id => gone.includes(id)), '떠 있던 창은 모두 사라진다'); await s.close();
+});
+
+// 근거: 요구사항 '대신 승인'의 허락 까닭. agy의 요청에는 까닭이 없어 대화 DB에서 toolCallId로 찾는다
+const askedAt = () => existsSync(LOG) ? +(readFileSync(LOG, 'utf8').match(/"askedAt":(\d+)/)?.[1] ?? 0) : 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const judged = (sessionId, ...steps) => { const d = agyDb(AGY, sessionId); d.add(...steps); d.db.close(); };
+
+test('Antigravity: 대신 승인에서 물으면 대화 DB의 까닭을 said로 넘기고, 못 찾아도 허락 요청은 사용자에게 온다', async t => {
+  // [L1·EP] [L2·EP]
+  judged('why-auto', stepOf('call-7', [['ask', '작업 폴더의 파일을 지웁니다']]));
+  const asks = [], s = openAgy({ bin, cwd: tmp, sessionId: 'why-auto', perm: 'auto', onAsk: q => { asks.push(q); s.answer(q.id, true); } }); t.after(() => s.kill());
+  assert.equal((await s.turn('호출 call-7', 5000)).text, '했음'); assert.equal((await s.turn('호출 call-unknown', 5000)).text, '했음');
+  assert.deepEqual(asks.map(q => [q.tool, q.input.command, q.said || null]), [['Bash', 'rm x', '작업 폴더의 파일을 지웁니다'], ['Bash', 'rm x', null]]); await s.close();
+});
+
+test('Antigravity: 대신 승인이 아니면 대화 DB를 보지 않고 바로 묻는다', async t => {
+  // [L3·Neg] 까닭이 적혀 있어도 넘기지 않고, 적혀 있지 않아도 다시 보느라(100ms x 10) 늦어지지 않는다
+  judged('why-manual', stepOf('call-7', [['ask', '보면 안 되는 까닭']]));
+  for (const perm of ['ask', 'edit']) for (const call of ['call-7', 'call-unknown']) {
+    start(); const asks = [], s = openAgy({ bin, cwd: tmp, sessionId: 'why-manual', perm, onAsk: q => { asks.push([q.said ?? null, Date.now() - askedAt() < 600]); s.answer(q.id, true); } }); t.after(() => s.kill());
+    assert.equal((await s.turn(`호출 ${call}`, 5000)).text, '했음'); assert.deepEqual(asks, [[null, true]], `${perm} ${call}`); await s.close();
+  }
+});
+
+test('Antigravity: 까닭을 찾는 사이에 전체 액세스로 바꾸거나 차례가 끝나면 사용자에게 묻지 않는다', async t => {
+  // [ST] [Seq] 까닭이 없는 호출이라 찾는 데 1초쯤 걸린다
+  judged('why-gone', stepOf('call-7', [['ask', '다른 호출의 까닭']])); start(); const asks = [], s = openAgy({ bin, cwd: tmp, sessionId: 'why-gone', perm: 'auto', onAsk: q => asks.push(q) }); t.after(() => s.kill());
+  const full = s.turn('호출 call-unknown', 5000); while (!askedAt()) await sleep(20);
+  await sleep(150); await s.set({ perm: 'full' }); assert.equal((await full).text, '했음'); await sleep(1300); assert.deepEqual(asks, [], '전체 액세스');
+  await s.set({ perm: 'auto' }); assert.equal((await s.turn('두고 호출 call-unknown', 5000)).text, '그만둠'); await sleep(1300); assert.deepEqual(asks, [], '끝난 차례'); await s.close();
 });

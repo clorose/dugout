@@ -13,7 +13,7 @@ delete process.env.DUGOUT_ORCA_RUNTIME;
 writeFileSync(ORCA, `#!${process.execPath}\nconst sc = JSON.parse(require('fs').readFileSync(${JSON.stringify(SC)})), a = process.argv.slice(2); console.log(JSON.stringify({ ok: true, result: a[1] === 'list' ? { agents: sc.agents } : { entries: sc.entries } }));`, { mode: 0o755 });
 const orca = (agents = [], entries = []) => writeFileSync(SC, JSON.stringify({ agents, entries })); orca();
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
-const { adopt, earlier, pastChats, toHistory, PAGE } = await import('../lib/adopt.mjs');
+const { adopt, earlier, markMoved, pastChats, toHistory, PAGE } = await import('../lib/adopt.mjs');
 const { loadState, loadHistory, saveState, createRoom, appendHistory, postToInbox, markOwn } = await import('../lib/room.mjs');
 const { loadTags, setTag } = await import('../lib/tags.mjs');
 
@@ -63,13 +63,16 @@ test('지난 Codex 대화: 첫 줄이 길어도 세션을 찾아 가른다', asy
   assert.deepEqual([r.remembers, st.cwd, st.members[0].sessionId, st.members[0].fork], [true, cwd, 'cccc-1', true]);
 });
 
-test('가를 수 없는 AI의 Orca 채팅은 옮겨 적은 대화만 갖고 새 세션으로 시작하고, 원래 채팅은 보관한다', async () => {
+test('가를 수 없는 AI의 Orca 채팅은 옮겨 적은 대화만 갖고 새 세션으로 시작하고, 원래 채팅은 보관하지 않고 이전함으로 적는다. 색 태그는 새 채널로 간다', async () => {
   const cwd = dir('game'), agent = state => ({ orcaSessionId: 'o-1', kind: 'chat', agent: 'antigravity', state, worktreeId: `r::${cwd}`, repo: 'game', hostId: 'local', title: '규칙 정리', lastAssistantMessage: '네', updatedAt: 1 });
   orca([agent('working')], []); await assert.rejects(adopt({ id: 'o-1' }), /답하는 중/); assert.equal(loadTags().tags['o-1'], undefined);
+  setTag('o-1', 'blue'); const since = Date.now();
   orca([agent('done')], [{ kind: 'message', role: 'user', text: '규칙 알려줘' }, { kind: 'message', role: 'assistant', text: '네' }]);
   const r = await adopt({ id: 'o-1' }), { st, log } = room(r.id);
   assert.deepEqual([r.remembers, st.title, st.members[0].cli, st.members[0].sessionId, st.members[0].fork], [false, '규칙 정리', 'agy', null, undefined]);
-  assert.deepEqual(log.slice(0, 2).map(e => e.text), ['규칙 알려줘', '네']); assert.equal(loadTags().tags['o-1'], 'gray');
+  assert.deepEqual(log.slice(0, 2).map(e => e.text), ['규칙 알려줘', '네']);
+  // [L1·EP] [Inv] 요구사항 2: 회색 대신 moved에 적는다
+  const t = loadTags(); assert.deepEqual([t.tags['o-1'], t.tags[r.id], t.moved['o-1'].to], [undefined, 'blue', r.id]); assert.ok(t.moved['o-1'].at >= since && t.moved['o-1'].at <= Date.now());
 });
 
 test('가져올 수 없는 것: 다른 기기, 없는 대화, 경로를 넣은 key, 없어진 폴더. 방이 생기지 않는다', async () => {
@@ -95,7 +98,7 @@ test('새 대화로 넘기기: 채널은 최근 말만 옮겨 새 세션으로 �
   assert.deepEqual(n.st.from, { chat: 'old-room', fresh: true, file: join(old, 'history.jsonl'), start: 10 });
   const e = await earlier(r.id); assert.deepEqual([e.items.length, e.items[0].text, e.items.at(-1).text, e.start, e.items.some(x => x.usage)], [10, '물음 1', '답 5', 0, false]);
   assert.deepEqual([n.log.length, n.log[0].text, n.log.some(e => e.usage), n.log.at(-1).event], [401, '물음 6', false, 'adopted']);
-  assert.deepEqual([loadTags().tags['old-room'], loadTags().tags[r.id]], ['gray', 'red']); assert.equal(readFileSync(join(old, 'history.jsonl'), 'utf8'), was); assert.equal(loadState(old).members[0].sessionId, 's-old');
+  assert.deepEqual([loadTags().tags['old-room'], loadTags().tags[r.id]], ['gray', 'red']); assert.equal(loadTags().moved?.['old-room'], undefined); assert.equal(readFileSync(join(old, 'history.jsonl'), 'utf8'), was); assert.equal(loadState(old).members[0].sessionId, 's-old');
 });
 test('넘길 수 없는 것: 토론, 없는 채널, 폴더 밖, 답을 기다리는 말이 있을 때, 머지하지 않은 작업', async () => {
   const cwd = dir('shop'), mk = (id, o) => { const d = join(ROOT, id), st = createRoom(d, { title: id, mode: 'solo', with: 'claude', cwd, ...o }); return [d, st]; };
@@ -131,4 +134,41 @@ test('git 저장소에서 하던 대화: lycao 워크트리로 옮기고, 머지
   assert.deepEqual([roomInfo(id).closed, roomInfo(id).status, existsSync(st.cwd)], [false, 'waiting', true]);
   writeFileSync(join(st.cwd, 'c.txt'), 'x'); const n = (await adopt({ room: id })).id, now = room(n).st;
   assert.deepEqual([now.cwd, now.worktree.path, roomInfo(n).files, roomInfo(id).closed], [st.cwd, st.cwd, 1, true]);
+});
+
+test('이전함으로 표시된 열린 채팅은 전처럼 코치와 브리핑의 답할 대화에 들어가지 않는다', async () => {
+  // [L3·Neg] 요구사항 2
+  const { coachNow, openCoach } = await import('../lib/coach.mjs'), { liveSessions } = await import('../lib/live.mjs'), { dashboard } = await import('../lib/dashboard.mjs'), { situation } = await import('../lib/hq.mjs'), { briefPlan } = await import('../lib/briefing.mjs');
+  const cwd = dir('moved-proj'), coach = join(ROOT, openCoach('moved-proj', cwd));
+  orca([{ orcaSessionId: 'o-3', kind: 'chat', agent: 'antigravity', state: 'done', worktreeId: `r::${cwd}`, repo: 'moved-proj', hostId: 'local', title: '옮길 채팅', lastAssistantMessage: '네', updatedAt: Date.now() }], [{ kind: 'message', role: 'user', text: '해 줘' }, { kind: 'message', role: 'assistant', text: '네' }]);
+  const seen = async () => { const sessions = dashboard([], await liveSessions()).sessions; return [(await coachNow(coach)).includes('ID: o-3'), situation({ rooms: [], sessions, order: ['moved-proj'] }).flatMap(p => p.talks).some(x => x.id === 'o-3'), (await briefPlan({ rooms: [], sessions })).items.some(x => x.id === 'o-3')]; };
+  assert.deepEqual(await seen(), [true, true, true], '옮기기 전');
+  const { id } = await adopt({ id: 'o-3' });
+  assert.equal(loadTags().moved?.['o-3']?.to, id); assert.deepEqual(await seen(), [false, false, false], '옮긴 뒤');
+});
+
+// ---------- 전에 옮긴 것 (markMoved) ----------
+const TAGS = join(ROOT, 'tags.json'), tagsNow = () => JSON.parse(readFileSync(TAGS, 'utf8'));
+const movedRoom = (id, from, created) => { const d = join(ROOT, id), st = createRoom(d, { title: id, mode: 'solo', with: 'claude', cwd: dir('shop') }); saveState(d, { ...st, created, ...(from && { from }) }); };
+
+test('전에 옮긴 것: 방의 from.chat과 만든 때로 moved를 채우고 그 채팅의 회색만 뗀다. 지난 대화 파일과 채널에서 넘긴 것은 두고, 다시 켜도 나중에 단 회색은 남는다', async () => {
+  // [DT] [Seq] 요구사항 2
+  movedRoom('mm-a', { chat: 'mm-gray' }, 1000); movedRoom('mm-b', { chat: 'mm-blue', file: join(CL, 'projects', 'p', 'mm.jsonl'), start: 0 }, 2000);
+  movedRoom('mm-c', { chat: 'claude:mm-past' }, 3000); movedRoom('mm-d', { chat: 'codex:mm-past' }, 4000);
+  movedRoom('mm-e', { chat: 'mm-renewed', fresh: true, file: join(ROOT, 'mm-a', 'history.jsonl') }, 5000); movedRoom('mm-f', { chat: 'mm-a' }, 6000); movedRoom('mm-g', null, 7000);
+  const kept = { 'claude:mm-past': 'gray', 'codex:mm-past': 'gray', 'mm-renewed': 'gray', 'mm-a': 'gray', 'mm-other': 'gray' };
+  writeFileSync(TAGS, JSON.stringify({ tags: { ...kept, 'mm-gray': 'gray', 'mm-blue': 'blue' }, names: { red: '급한 것' } }));
+  await markMoved();
+  const t = tagsNow(); assert.deepEqual(Object.fromEntries(Object.entries(t.moved).filter(([k]) => /mm-/.test(k))), { 'mm-gray': { to: 'mm-a', at: 1000 }, 'mm-blue': { to: 'mm-b', at: 2000 } });
+  assert.deepEqual(t.tags, { ...kept, 'mm-blue': 'blue' }); assert.deepEqual(t.names, { red: '급한 것' });
+  setTag('mm-gray', 'gray'); await markMoved(); assert.equal(loadTags().tags['mm-gray'], 'gray');
+});
+
+test('전에 옮긴 것: moved가 이미 있으면 그대로 두고, tags.json이 없으면 만들고, 깨져 있으면 덮어쓰지 않는다', async () => {
+  // [ST] [L2·EP] 요구사항 2
+  movedRoom('mm-h', { chat: 'mm-late' }, 8000);
+  const had = JSON.stringify({ tags: { 'mm-late': 'gray' }, moved: { x: { to: 'mm-a', at: 1 } } });
+  writeFileSync(TAGS, had); await markMoved(); assert.equal(readFileSync(TAGS, 'utf8'), had);
+  rmSync(TAGS); await markMoved(); assert.deepEqual(tagsNow().moved['mm-late'], { to: 'mm-h', at: 8000 });
+  const broken = '{"tags": {"mm-late": "gr'; writeFileSync(TAGS, broken); await markMoved(); assert.equal(readFileSync(TAGS, 'utf8'), broken);
 });

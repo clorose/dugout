@@ -520,7 +520,7 @@ function asked(me, q) {
     return save();
   }
   const what = askWhat(q.input), diff = askDiff(q.input), tool = TOOL_WORD[q.tool] ? tt(TOOL_WORD[q.tool]) : q.tool;
-  const k = askWhy({ why: q.why, perm: permOf(me.adapter, me.perm), tool: q.tool, cmdAsks: me.adapter.cmdAsks }), why = k ? tt(k) : '', note = q.note && String(q.note).trim() !== what ? short(String(q.note)).slice(0, 300) : '';
+  const said = cut(String(q.said ?? '').trim(), 1000), k = askWhy({ why: q.why, perm: permOf(me.adapter, me.perm), tool: q.tool, cmdAsks: me.adapter.cmdAsks, said }), why = k ? tt(k, { text: said }) : '', note = q.note && String(q.note).trim() !== what ? short(String(q.note)).slice(0, 300) : '';
   (state.asking ??= []).push({ id: q.id, who: me.id, tool, what, why });
   add({ kind: 'system', event: 'ask', who: me.id, ask: q.id, tool, what, why, ...(note && { note }), ...(diff && { patch: diff }), ping: true, text: tt('sys.ask', { name: me.label, tool }) });
   save();

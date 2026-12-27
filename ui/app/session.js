@@ -15,13 +15,19 @@ let agentLoad = 0, agentAt = null, agentSubBase = '';
 // 제목 밑의 상태. 열어 둔 채로 일이 끝나거나 압축을 시작하면 함께 바뀐다 (목록의 stateOf와 같은 말을 쓴다)
 const agentNow = (working, packing, since) => working ? tr(packing ? 'status.packing' : 'status.working') : since ? ago(since) : null;
 const agentHead = (x, id) => drawHead('agentTitle', { id, project: x?.projectName, place: x && placeOf(x), title: x?.title ?? tr('common.untitled'), own: x?.ownTitle ?? null, fixed: !x });
+// 채널로 이전한 대화: 어디로 갔는지 답장 칸 위에 알린다. 여기에 답하면 옛 대화에 들어간다
+function drawMoved(x) {
+  const to = x?.archived === 'moved' ? x.movedTo : null, el = $('#agentMoved'); if (el.dataset.to === (to ?? '')) return;
+  el.dataset.to = to ?? ''; el.hidden = !to; el.innerHTML = to ? `<span>${esc(tr('moved.note'))}</span><button type="button" class="btn ghost sm" data-to-room>${esc(tr('moved.open'))}</button>` : '';
+}
+$('#agentMoved').onclick = e => { if (e.target.closest('[data-to-room]')) open($('#agentMoved').dataset.to); };
 async function openAgent(id) {
   addTab(id, true);
   if (es) { es.close(); es = null; }
   current = null; currentSrv = null; currentArch = null; currentAgent = id; markSel(); $('#agentView > footer').hidden = false; $('#agentBody').classList.remove('arch');
   showPane('agentView'); screen('detail');
   const x = DASHDATA?.sessions?.find(s => s.id === id);
-  agentHead(x, id);
+  agentHead(x, id); drawMoved(x);
   agentSubBase = x ? whereOf(x) : '';
   $('#agentSub').textContent = [agentSubBase, agentNow(x?.status === 'working', x?.packing, x?.since)].filter(Boolean).join(' · ');
   const can = x?.canReply !== false;

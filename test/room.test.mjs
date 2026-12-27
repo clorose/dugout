@@ -575,3 +575,14 @@ test('허락 창에 적는 까닭: AI가 알려 준 것이 먼저이고, 없으�
   assert.equal(w({ perm: 'auto', tool: 'Bash' }), 'ask.why.risk'); assert.equal(w({ perm: 'ask', tool: 'Bash' }), 'ask.why.ask');
   assert.equal(w({ perm: 'edit', tool: 'Bash', cmdAsks: true }), 'ask.why.cmd'); assert.equal(w({ perm: 'edit', tool: 'Bash' }), 'ask.why.edit'); assert.equal(w({ perm: 'plan', tool: 'Bash' }), null, '모르면 지어내지 않는다');
 });
+
+test('허락 창에 적는 까닭: 위험 판단이면 AI가 쓴 까닭이 있을 때만 그것을 적고, 다른 까닭은 쓴 말이 있어도 그대로다', async () => {
+  // [DT] 요구사항: 판단이 risk(auto의 기본값 또는 why='risk')이고 said가 있으면 ask.why.said, 없으면 ask.why.risk
+  const { askWhy } = await import('../lib/perm.mjs'), said = '원격 브랜치를 덮어씁니다';
+  for (const [o, want] of [[{ perm: 'auto' }, 'said'], [{ why: 'risk', perm: 'auto' }, 'said'], [{ why: 'risk', perm: 'ask' }, 'said']]) {
+    assert.equal(askWhy({ ...o, tool: 'Bash', said }), `ask.why.${want}`); assert.equal(askWhy({ ...o, tool: 'Bash', said: '' }), 'ask.why.risk');
+  }
+  for (const why of ['out', 'net', 'rule', 'ask', 'cmd', 'edit']) assert.equal(askWhy({ why, perm: 'auto', tool: 'Bash', said }), `ask.why.${why}`, why);
+  assert.equal(askWhy({ perm: 'ask', tool: 'Bash', said }), 'ask.why.ask'); assert.equal(askWhy({ perm: 'edit', tool: 'Bash', said }), 'ask.why.edit');
+  assert.equal(askWhy({ perm: 'edit', tool: 'Bash', cmdAsks: true, said }), 'ask.why.cmd'); assert.equal(askWhy({ perm: 'plan', tool: 'Bash', said }), null);
+});

@@ -65,7 +65,7 @@ function projectHtml(d) {
 // 채팅은 정한 순서 그대로 두고, 보관한 것만 맨 아래에 접어 둔다 (진행 중처럼 활동 중·대기 중으로 나누지 않는다)
 function chatTab(d, talks, none, how) {
   if (!talks.length) return pEmpty(none, how);
-  const rows = l => `${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}`, isKept = x => !!x.archived && x.status !== 'working', kept = talks.filter(isKept), live = talks.filter(x => !isKept(x)), on = isFolded('keptopen');
+  const rows = l => `${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}`, kept = talks.filter(isKept), live = talks.filter(x => !isKept(x)), on = isFolded('keptopen');
   return (d.orders?.[PROJECT] ? `<div class="pbar"><button type="button" class="btn ghost sm" data-byrecent>${esc(tr('proj.byRecent'))}</button></div>` : '') + (live.length ? `<section class="dsec talks">${rows(live)}</section>` : '')
     + (kept.length ? `<section class="dsec talks${on ? '' : ' folded'}"><h3><button type="button" class="sectog" data-sec="keptopen" aria-expanded="${on}">${CHV}<span>${esc(tr('nav.kept'))} · ${kept.length}</span></button></h3>${on ? rows(kept) : ''}</section>` : ''); // 보관됨은 접힌 것이 기본이라 펼친 것을 적어 둔다
 }

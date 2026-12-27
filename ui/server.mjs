@@ -44,7 +44,7 @@ import { freeHome, keptText } from '../lib/tidy.mjs';
 import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, stopHeld, deliver } from '../lib/queue.mjs';
 import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
 import { watchView, giveWork, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
-import { adopt, pastChats, earlier } from '../lib/adopt.mjs';
+import { adopt, pastChats, earlier, markMoved } from '../lib/adopt.mjs';
 import { rotOf } from '../lib/rot.mjs';
 import { withAgents } from '../lib/subagents.mjs';
 import { roomRing, ringOf, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
@@ -814,6 +814,7 @@ async function roomRoute(req, res, url) {
   json(res, 404, { error: 'not found' });
 }
 
+try { markMoved(); } catch (e) { console.error(e); }
 server.listen(PORT, '127.0.0.1', () => console.log(`lycao UI: http://localhost:${PORT}`));
 // lycao끼리 통신: lycao pair로 켠 기기에서만 Tailscale 주소로 듣는다 (lib/peer-server.mjs). 기본은 꺼짐
 watchPeer({ rooms: (req, res, url) => withLocale(requestLocale(String(req.headers['accept-language'] ?? '')), () => roomRoute(req, res, url)) });

@@ -38,6 +38,7 @@ const ST_ICON = {
   ask: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8M12 17.5h.01"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   merge: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 3.5 5 10 5"/>',
+  go: '<path d="M4 12h15M13 6l6 6-6 6"/>',
   box: '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4"/>',
 };
 const pill = ([word, cls, ico]) => word ? `<span class="pill-st ${cls} ${ico ?? ''}">${ico === 'work' ? '<i class="spin" aria-hidden="true"></i>' : ico === 'pack' ? '<i class="sqz" aria-hidden="true"></i>' : ico ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ST_ICON[ico]}</svg>` : ''}${esc(word)}</span>` : '';
@@ -54,7 +55,7 @@ const bgPill = () => `<span class="pill-st bg" title="${esc(tr('bg.running'))}">
 // 대화를 압축하는 중이라 답하고 있지 않다. 일하는 중과 색과 그림이 다르다
 const isPacking = x => x.status === 'working' && !!x.packing && !x.asking;
 // 줄의 상태 → [글, 색, 그림]. 답할 차례는 무엇을 기다리는지(물어봄·허락·머지·답)로 나눈다
-const stateOf = x => x.archived ? [tr('tag.gray'), 'kept', 'box']
+const stateOf = x => x.archived === 'moved' ? [tr('status.moved'), 'kept', 'go'] : x.archived ? [tr('tag.gray'), 'kept', 'box']
   : isPacking(x) ? [tr('status.packing'), 'packing', 'pack']
   : x.source ? (x.status === 'working' ? [tr('status.working'), 'working', 'work'] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.askYou'), 'waiting', 'ask'] : /* 허락인지 물음인지는 열린 세션이 알려 주지 않는다 */ x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''])
   : x.status === 'merge' ? [`${tr('act.take')} · ${x.files}`, 'merge', 'merge'] /* 토론에서 바꾼 파일. 1:1에서 합칠 것이 있는 것은 목록에 띄우지 않는다 (merge.js) */
@@ -155,7 +156,8 @@ function activeView(l) {
   for (const x of l) { const k = actGroupOf(x); if (inView(ACT, k)) g[k].push(x); }
   return g;
 }
-const keptOf = d => byTime([...(d.archived ?? []), ...(d.sessions ?? []).filter(x => x.archived && x.status !== 'working')]);
+const isKept = x => !!x.archived && x.archived !== 'moved' && x.status !== 'working'; // 이전한 것은 보관이 아니다
+const keptOf = d => byTime([...(d.archived ?? []), ...(d.sessions ?? []).filter(x => isKept(x))]);
 // 새로 온 것 = 안 본 답(토론 결론 포함)과 허락 대기. 빨강은 여기에만 쓴다: 줄을 빨갛게 하는 것과 배지가 세는 것이 같아야 배지 1을 보고 온 사람이 그 줄을 찾는다
 const isNew = x => !x.archived && (!!x.unseen || (!!x.source && x.status !== 'working' && ['blocked', 'waiting'].includes(x.state)));
 const unseenOf = d => [...new Map([...rooms(d), ...(d.sessions ?? []), ...coachList(d)].filter(isNew).map(x => [x.id, x])).values()];
