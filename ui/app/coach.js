@@ -1,4 +1,4 @@
-// ---------- 프로젝트 화면: 코치와 탭(채팅 · 서버 · 워크트리) ----------
+// ---------- 프로젝트 화면: 코치와 탭(채팅 · 토론 · 서버 · 워크트리) ----------
 // 프로젝트를 누르면 오른쪽에 코치(lib/coach.mjs)가 먼저 나온다. 코치의 한 줄은 AI 없이 만든다. AI는 말을 걸 때와 맡겨 둔 일이 끝났을 때만 돈다
 const COACH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="6"/><path d="M9 8h12v4h-6.4"/><circle cx="9" cy="14" r="1.6"/></svg>'; // 호루라기
 const coachList = d => Object.values(d?.coaches ?? {}), coachOf = p => DASHDATA?.coaches?.[p] ?? null, isCoach = id => !!id && coachList(DASHDATA).some(c => c.id === id);
@@ -27,7 +27,7 @@ function homeRow(p) {
   const h = coachOf(p)?.home; if (!h?.base) return '';
   const left = IDLE.get(p)?.home, on = h.branch === h.base, off = homeBusy === p ? ' disabled' : '', btn = (act, text) => `<button type="button" class="qb" data-home="${act}"${off}>${esc(text)}</button>`;
   if (!on) return `<div class="chome off">${WH.branch}<span title="${esc(h.branch ?? '')}">${esc(h.branch ?? tr('home.detached'))}</span><em>${esc(tr('home.notBase', { base: h.base }))}</em>${btn('main', tr('home.toBase', { base: h.base }))}</div>`;
-  return `<div class="chome"><b class="wm" aria-hidden="true">M</b><span title="${esc(tr('home.onBase', { base: h.base }))}">${esc(h.base)}</span>${left?.behind ? `<em>${esc(tr('home.behind', { n: left.behind }))}</em>${btn('pull', tr('home.pull'))}` : left?.files ? `<em>${esc(tr('home.files', { n: left.files }))}</em>${btn('main', tr('home.move'))}` : ''}</div>`;
+  return `<div class="chome"><b class="wm" aria-hidden="true">M</b><span title="${esc(tr('home.onBase', { base: h.base }))}">${esc(h.base)}</span>${left?.behind ? `<em>${esc(tr('home.behind', { n: left.behind }))}</em>${btn('pull', tr('home.pull'))}` : left?.files ? `<em>${esc(tr('home.files', { n: left.files }))}</em>${btn('files', tr('home.tidy'))}` : ''}</div>`;
 }
 async function goHome(p, act) {
   if (homeBusy) return; homeBusy = p; renderDash();
@@ -51,17 +51,16 @@ const noOf = id => DASHDATA?.nos?.[id] ?? null, rowNo = id => (inProject() || in
 const pEmpty = (a, b = '') => `<div class="dempty"><b>${esc(tr(a))}</b>${b ? esc(tr(b)) : ''}</div>`;
 function projectHtml(d) {
   const [chats, debates] = projTalks(PROJECT), srv = SRV.project === PROJECT ? SRV.list : null, idle = IDLE.get(PROJECT)?.list ?? null;
-  const tabs = [['chat', 'proj.chats', chats.length + debates.length], ['server', 'proj.servers', srv?.length], ['tree', 'proj.trees', idle?.length]]
-    .map(([k, key, n]) => `<button type="button" role="tab" data-ptab="${k}" aria-selected="${PTAB === k}" tabindex="${PTAB === k ? 0 : -1}">${esc(tr(key))}<span>${n ?? ''}</span></button>`).join('');
-  return `<div class="phead">${coachRow(PROJECT)}${homeRow(PROJECT)}<div class="ptabs" role="tablist">${tabs}</div></div>${PTAB === 'server' ? serverTab(srv) : PTAB === 'tree' ? treeTab(idle) : chatTab(d, chats, debates)}`;
+  const tabs = [['chat', 'proj.chats', chats.length, ICON.chat], ['debate', 'proj.debates', debates.length, ICON.talk], ['server', 'proj.servers', srv?.length, ICON.plug(false)], ['tree', 'proj.trees', idle?.length, WH.branch]]
+    .map(([k, key, n, icon]) => `<button type="button" role="tab" data-ptab="${k}" aria-selected="${PTAB === k}" tabindex="${PTAB === k ? 0 : -1}">${icon}${esc(tr(key))}<span>${n ?? ''}</span></button>`).join('');
+  return `<div class="phead">${coachRow(PROJECT)}${homeRow(PROJECT)}<div class="ptabs" role="tablist">${tabs}</div></div>${PTAB === 'server' ? serverTab(srv) : PTAB === 'tree' ? treeTab(idle) : PTAB === 'debate' ? chatTab(d, debates, 'empty.debatesTitle', 'empty.debatesDesc') : chatTab(d, chats, 'empty.talksTitle', 'empty.talksDesc')}`;
 }
 // 채팅은 정한 순서 그대로 두고, 보관한 것만 맨 아래에 접어 둔다 (진행 중처럼 활동 중·대기 중으로 나누지 않는다)
-function chatTab(d, chats, debates) {
-  if (!chats.length && !debates.length) return pEmpty('empty.talksTitle', 'empty.talksDesc');
-  const rows = l => `${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}`, isKept = x => !!x.archived && x.status !== 'working', kept = [...chats, ...debates].filter(isKept); chats = chats.filter(x => !isKept(x)); debates = debates.filter(x => !isKept(x));
-  const part = (sec, on, name, l) => l.length ? `<section class="dsec talks${on ? '' : ' folded'}"><h3><button type="button" class="sectog" data-sec="${sec}" aria-expanded="${on}">${CHV}<span>${esc(name)} · ${l.length}</span></button></h3>${on ? rows(l) : ''}</section>` : '';
-  return (d.orders?.[PROJECT] ? `<div class="pbar"><button type="button" class="btn ghost sm" data-byrecent>${esc(tr('proj.byRecent'))}</button></div>` : '') + (chats.length ? `<section class="dsec talks">${rows(chats)}</section>` : '')
-    + part('debate', !isFolded('debate'), tr('proj.debates'), debates) + part('keptopen', isFolded('keptopen'), tr('nav.kept'), kept); // 보관됨은 접힌 것이 기본이라 펼친 것을 적어 둔다
+function chatTab(d, talks, none, how) {
+  if (!talks.length) return pEmpty(none, how);
+  const rows = l => `${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}`, isKept = x => !!x.archived && x.status !== 'working', kept = talks.filter(isKept), live = talks.filter(x => !isKept(x)), on = isFolded('keptopen');
+  return (d.orders?.[PROJECT] ? `<div class="pbar"><button type="button" class="btn ghost sm" data-byrecent>${esc(tr('proj.byRecent'))}</button></div>` : '') + (live.length ? `<section class="dsec talks">${rows(live)}</section>` : '')
+    + (kept.length ? `<section class="dsec talks${on ? '' : ' folded'}"><h3><button type="button" class="sectog" data-sec="keptopen" aria-expanded="${on}">${CHV}<span>${esc(tr('nav.kept'))} · ${kept.length}</span></button></h3>${on ? rows(kept) : ''}</section>` : ''); // 보관됨은 접힌 것이 기본이라 펼친 것을 적어 둔다
 }
 function serverTab(l) {
   if (!l) return `<div class="dnote">${esc(tr('common.loading'))}</div>`;
@@ -84,7 +83,7 @@ function treeTab(l) {
 function pickTab(k) { PTAB = k; shown = PAGE; $('#dashBody').scrollTop = 0; renderDash(); $(`#dashList [data-ptab="${k}"]`)?.focus({ preventScroll: true }); }
 $('#dashList').addEventListener('click', e => {
   const t = e.target.closest('[data-ptab]'); if (t) return pickTab(t.dataset.ptab);
-  const h = e.target.closest('[data-home]'); if (h && PROJECT) return goHome(PROJECT, h.dataset.home);
+  const h = e.target.closest('[data-home]'); if (h && PROJECT) return h.dataset.home === 'files' ? openTidy(PROJECT) : goHome(PROJECT, h.dataset.home);
   if (e.target.closest('[data-coach]') && PROJECT) openCoach(PROJECT);
 });
 $('#dashList').addEventListener('keydown', e => {

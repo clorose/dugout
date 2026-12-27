@@ -324,7 +324,7 @@ function open(id, go = true) {
   es = apiEvents(`/api/rooms/${encodeURIComponent(id)}/events?tail=1`);
   es.onerror = e => { if (e.target.readyState === 2 && current === id && !itemOf(id)) { closeTab(id, true); popup(tr('coach.gone')); } }; // 다른 기기에서 지운 채널의 탭
   let hist = []; // 처음에는 기록을 모두, 그다음부터는 from번째 뒤로 달라진 것만 온다
-  es.onmessage = e => { const v = JSON.parse(e.data); const was = hist; hist = v.history = v.from ? [...hist.slice(0, v.from), ...v.history] : v.history; if (was.length && hist[0]?.event === 'cleared' && was[0]?.ts !== hist[0].ts) loadArchive(); applyView(v); logOf = id; look(); };
+  es.onmessage = e => { const v = JSON.parse(e.data); const was = hist; hist = v.history = v.from ? [...hist.slice(0, v.from), ...v.history] : v.history; if (was.length && hist[0]?.event === 'cleared' && was[0]?.ts !== hist[0].ts) loadArchive(); applyView(v); logOf = id; look(); if (was.length && hist.slice(was.length).some(e => e.event === 'tidied')) { IDLE.delete(PROJECT); loadIdle(); } }; // 코치가 정리했으면 남은 파일 수를 다시 센다
   es.addEventListener('progress', e => onProgress(JSON.parse(e.data)));
   es.addEventListener('tasks', e => { if (current === id && lastView?.state) { lastView.state.tasks = JSON.parse(e.data); drawBg(); } });
   // 짝 기기에 닿지 않을 때. 이 줄이 오면 브라우저가 5초마다 다시 붙는다

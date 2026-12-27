@@ -303,6 +303,22 @@
     <div class="ma"><button type="button" class="lnk m-undo" id="mergeUndo"></button><button type="submit" class="btn" id="mergeGo"></button></div>
   </form>
 </dialog>
+<dialog id="tidyDlg" aria-modal="true" aria-labelledby="tidyH">
+  <div class="fhead m-head"><div class="m-hd"><b id="tidyH" data-i18n="tidy.title">커밋 안 한 파일</b><div id="tidyRoute" class="m-route"></div></div><button type="button" id="tidyClose" data-i18n="common.close">닫기</button></div>
+  <form id="tidyForm">
+    <div class="m-tsec" id="tidyTitleBox" hidden>
+      <div class="m-tbar"><label for="tidyTitle" data-i18n="merge.titleLabel">커밋 제목</label></div>
+      <input id="tidyTitle" maxlength="100" placeholder="커밋 제목 입력" data-i18n-placeholder="merge.titleHint" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="m-fsec">
+      <div class="mh"><b data-i18n="merge.files">변경 파일</b><small id="tidyCount"></small><button type="button" class="m-tlink" id="tidyAll"></button></div>
+      <input type="search" id="tidyFilter" class="m-filter" placeholder="파일 검색…" data-i18n-placeholder="merge.filter" autocomplete="off" spellcheck="false" hidden>
+      <div id="tidyFiles" class="m-flist"></div>
+    </div>
+    <p class="err-text m-err" id="tidyErr" role="alert"></p>
+    <div class="ma"><button type="button" class="lnk m-undo" id="tidyMove" data-i18n="tidy.move">새 폴더로 옮기기</button><button type="button" class="btn ghost danger" id="tidyDrop"></button><button type="button" class="btn ghost" id="tidyKeep"></button><button type="button" class="btn" id="tidyCoach" data-i18n="tidy.toCoach">코치에게 맡기기</button></div>
+  </form>
+</dialog>
 <div id="mergeScrim"></div>
 
 <dialog id="watchDlg" aria-labelledby="wdHead">
@@ -398,6 +414,7 @@
 <script src="/app/fileview.js"></script>
 <script src="/app/search.js"></script>
 <script src="/app/merge.js"></script>
+<script src="/app/tidy.js"></script>
 <script src="/app/brief.js"></script>
 <script src="/app/pics.js"></script>
 <script src="/app/session.js"></script>

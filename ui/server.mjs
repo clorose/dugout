@@ -38,6 +38,9 @@ import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { addHqLog, forgetTalk, hqLog } from '../lib/hq-log.mjs';
 import { numbers } from '../lib/numbers.mjs';
 import { canCoach, catchUp, coachLeft, coaches, homeLeft, homeView, noteShown, openCoach, toMain } from '../lib/coach.mjs';
+import { homeNow } from '../lib/home-folder.mjs';
+import { dropFiles, homeFiles, keepFiles, showFile } from '../lib/home-files.mjs';
+import { freeHome, keptText } from '../lib/tidy.mjs';
 import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, stopHeld, deliver } from '../lib/queue.mjs';
 import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
 import { watchView, giveWork, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
@@ -343,6 +346,19 @@ async function handle(req, res) {
       if (b.do === 'pull') return json(res, 200, catchUp(at));
       if (b.do !== 'main') return json(res, 400, { error: tt('err.badRequest') });
       return json(res, 200, await toMain(at, { tell: b.tell === true, say: (id, t) => say(id, t, { hold: true, keep: true }) }));
+    } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // 원래 폴더의 커밋 안 한 파일 (lib/home-files.mjs). GET = 목록, file을 주면 그 파일의 내용. POST { name, do: 'keep' | 'drop', files, title }
+  if (p === '/api/projects/files' && (req.method === 'GET' || req.method === 'POST')) {
+    const b = req.method === 'POST' ? await readBody(req) : null, q = k => url.searchParams.get(k), name = String((b ? b.name : q('name')) ?? '');
+    try {
+      const found = await folderOf(name, [...indexedRooms(), ...await liveSessions()]); if (!found) throw new Error(tt('coach.noFolder', { project: name })); const at = untilde(found);
+      if (!b) return json(res, 200, q('file') ? showFile(at, q('file')) : { files: homeFiles(at), branch: (await homeNow(at))?.branch });
+      if (!['keep', 'drop'].includes(b.do) || !Array.isArray(b.files)) return json(res, 400, { error: tt('err.badRequest') });
+      const want = new Set(b.files), picks = homeFiles(at).filter(x => want.has(x.file)), title = String(b.title ?? '').split('\n')[0].trim().slice(0, 200); if (picks.length < want.size) throw new Error(tt('tidy.changed'));
+      if (b.do === 'keep' && !title) throw new Error(tt('merge.needTitle'));
+      await freeHome(at); if (b.do === 'drop') return json(res, 200, dropFiles(at, picks));
+      const r = await keepFiles(at, title, picks); return json(res, 200, { ...r, ...((r.secret.length || !r.n) && { note: keptText(r) }) });
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 이 프로젝트에서 열린 채팅이 없는 워크트리 (보기만). 프로젝트 화면이 열 때와 30초마다 부른다

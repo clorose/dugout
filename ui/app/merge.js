@@ -49,14 +49,16 @@ function undoSpec(m) {
   if (!f && c) return { label: tr('merge.undoCommits', { n: c }), ask: tr('undo.confirmCommits', { n: c, repo }) };
   return { label: tr('merge.undoFiles'), ask: tr('undo.confirm', { n: f, repo }) };
 }
+// 파일 한 줄: 체크, 상태, 이름, 폴더, 옆에 적을 것, 펼쳐 보기 (tidy.js도 쓴다)
+function fileRow(f, { on, open, body, side, view }) {
+  const [name, dir] = splitFile(f.file);
+  return `<div class="mf-wrap"><div class="mf-row"><label class="mf"><input type="checkbox" value="${esc(f.file)}"${on ? ' checked' : ''}><span class="k ${f.status}" aria-hidden="true">${FMARK[f.status] ?? '~'}</span><span class="n" title="${esc(f.file)}"><span class="m-fn">${esc(name)}</span>${dir ? `<span class="m-fd">${esc(dir)}</span>` : ''}</span>${side ? `<small>${esc(side)}</small>` : ''}</label><button type="button" class="m-diff" data-mdiff="${esc(f.file)}" aria-expanded="${open}">${esc(open ? tr('merge.diffHide') : view)}</button></div>${open ? `<div class="m-diffbox">${body()}</div>` : ''}</div>`;
+}
 function renderMergeFiles() {
   const m = MERGE; if (!m) return;
   const q = m.filter.trim().toLowerCase(), list = q ? m.files.filter(f => f.file.toLowerCase().includes(q)) : m.files;
-  $('#mergeFiles').innerHTML = list.map(f => {
-    const [name, dir] = splitFile(f.file), open = m.openDiffs.has(f.file);
-    const diffBody = !open ? '' : `<div class="m-diffbox">${m.diffs.has(f.file) ? mergeDiffHtml(m.diffs.get(f.file)) : `<div class="m-dnote">${esc(tr('merge.diffLoading'))}</div>`}</div>`;
-    return `<div class="mf-wrap"><div class="mf-row"><label class="mf"><input type="checkbox" value="${esc(f.file)}"${m.picks.has(f.file) ? ' checked' : ''}><span class="k ${f.status}" aria-hidden="true">${FMARK[f.status] ?? '~'}</span><span class="n" title="${esc(f.file)}"><span class="m-fn">${esc(name)}</span>${dir ? `<span class="m-fd">${esc(dir)}</span>` : ''}</span>${f.kept ? `<small>${esc(tr('merge.kept'))}</small>` : ''}</label><button type="button" class="m-diff" data-mdiff="${esc(f.file)}" aria-expanded="${open}">${esc(tr(open ? 'merge.diffHide' : 'merge.diff'))}</button></div>${diffBody}</div>`;
-  }).join('');
+  $('#mergeFiles').innerHTML = list.map(f => fileRow(f, { on: m.picks.has(f.file), open: m.openDiffs.has(f.file), side: f.kept ? tr('merge.kept') : '', view: tr('merge.diff'),
+    body: () => m.diffs.has(f.file) ? mergeDiffHtml(m.diffs.get(f.file)) : `<div class="m-dnote">${esc(tr('merge.diffLoading'))}</div>` })).join('');
 }
 function syncMerge() {
   const m = MERGE; if (!m) return;
@@ -141,14 +143,15 @@ $('#mergeAll').onclick = () => {
 mergeFilter.oninput = () => { if (!MERGE) return; MERGE.filter = mergeFilter.value; renderMergeFiles(); };
 mergeTitle.oninput = syncTitleCnt;
 $('#mergeClose').onclick = () => mergeDlg.close();
-$('#mergeScrim').addEventListener('mousedown', e => { e.preventDefault(); if (mergeDlg.open) mergeDlg.close(); });
+const fileDlg = () => $('#mergeDlg[open], #tidyDlg[open]'); // 이 창과 커밋 안 한 파일 창(tidy.js)은 닫기와 Tab을 같이 다룬다
+$('#mergeScrim').addEventListener('mousedown', e => { e.preventDefault(); fileDlg()?.close(); });
 mergeDlg.addEventListener('close', () => { MERGE = null; });
 // showModal은 긴 대화에서 레이아웃을 통째로 다시 계산해 느리다 → settings.js와 같이 show() + Esc/Tab으로 다룬다
 document.addEventListener('keydown', e => {
-  if (!mergeDlg.open || e.defaultPrevented || e.isComposing || document.querySelector('dialog:modal')) return;
-  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return mergeDlg.close(); }
+  const dlg = fileDlg(); if (!dlg || e.defaultPrevented || e.isComposing || document.querySelector('dialog:modal')) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return dlg.close(); }
   if (e.key !== 'Tab') return;
-  const l = [...mergeDlg.querySelectorAll('button, input, summary, [tabindex="0"]')].filter(x => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length), on = document.activeElement, first = l[0], last = l.at(-1);
-  if (!mergeDlg.contains(on) || on === (e.shiftKey ? first : last)) { e.preventDefault(); (e.shiftKey ? last : first)?.focus(); }
+  const l = [...dlg.querySelectorAll('button, input, summary, [tabindex="0"]')].filter(x => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length), on = document.activeElement, first = l[0], last = l.at(-1);
+  if (!dlg.contains(on) || on === (e.shiftKey ? first : last)) { e.preventDefault(); (e.shiftKey ? last : first)?.focus(); }
 });
 $('#log').addEventListener('click', e => { if (e.target.closest('[data-mergeopen]')) openMerge(current); });

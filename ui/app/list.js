@@ -189,9 +189,9 @@ async function loadTrash() {
   TRASH = r;
   if (FILTER === 'trash') renderDash(); else renderNav();
 }
-const trashRow = x => `<div class="dr idle" data-trash="${esc(x.id)}">${face((x.members ?? []).map(m => m.cli))}
-    <div class="l0"><span class="tt">${esc(x.title)}</span><span class="tm">${ago(x.deletedAt)}</span></div>
-    ${whLine({ projectName: x.projectName }, whItem(WH.lycao(), `${x.mode === 'solo' ? tr('new.modeSolo') : tr('new.modeDebate')} · ${tr('trash.daysLeft', { n: x.daysLeft })}`))}
+const trashRow = x => `<div class="dr idle" data-trash="${esc(x.id)}">${x.files ? `<span class="fc tfile" aria-hidden="true">${ICON.trash}</span>` : face((x.members ?? []).map(m => m.cli))}
+    <div class="l0"><span class="tt">${esc(x.files ? tr('trash.filesTitle', { project: x.projectName, n: x.files, file: x.title }) : x.title)}</span><span class="tm">${ago(x.deletedAt)}</span></div>
+    ${whLine({ projectName: x.projectName }, whItem(WH.lycao(), `${x.files ? tr('trash.files') : x.mode === 'solo' ? tr('new.modeSolo') : tr('new.modeDebate')} · ${tr('trash.daysLeft', { n: x.daysLeft })}`))}
     <div class="acts"><button type="button" class="btn sm" data-tr-restore="${esc(x.id)}">${esc(tr('trash.restore'))}</button><button type="button" class="btn ghost sm danger" data-tr-del="${esc(x.id)}">${ICON.trash}${esc(tr('trash.deleteForever'))}</button><span class="aerr" role="alert"></span></div></div>`;
 const trashBar = () => `<div class="archbar"><div><span>${esc(tr('trash.notice'))}</span>${TRASH.items.length ? `<button type="button" class="btn ghost sm danger" data-tr-empty>${esc(tr('trash.emptyBtn'))}</button>` : ''}</div></div>`;
 const listOf = (d, k) => k === 'trash' ? TRASH.items : k === 'archive' ? ARCH.sessions : k === 'debates' ? DEBATES.rooms : k === 'agents' ? (d.sessions ?? []) : k === 'active' ? activeOf(d) : k === 'kept' ? keptOf(d) : k.startsWith('tag-') ? byTime([...rooms(d), ...(d.sessions ?? [])].filter(x => `tag-${x.tag}` === k)) : d[k] ?? [];
