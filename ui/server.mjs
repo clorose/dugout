@@ -538,7 +538,7 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/debate/plan') {
     const b = await readBody(req), seats = Array.isArray(b.seats) ? b.seats : [];
     if (!String(b.text ?? '').trim()) return json(res, 400, { error: tt('err.needTopic') });
-    if (seats.length < 2 || seats.length > 20) return json(res, 400, { error: tt(st.mode === 'group' ? 'err.groupTwo' : 'err.needTwo') });
+    if (seats.length < 2 || seats.length > 20) return json(res, 400, { error: tt('err.needTwo') });
     const prev = b.prev && STYLES[b.prev.style] ? { style: b.prev.style, roles: seats.map((_, i) => cleanRole(b.prev.roles?.[i])), files: Array.isArray(b.prev.files) ? b.prev.files.map(String).slice(0, 500) : [] } : null;
     let cwd; try { cwd = b.cwd?.trim() ? checkCwd(b.cwd.trim()) : null; } catch (e) { return json(res, 400, { error: e.message }); }
     return json(res, 200, await planRoles({ style: STYLES[b.style] ? b.style : '토론', text: String(b.text).trim(), seats: seats.map(s => ({ label: String(s.label) })), cwd, prev, ask: String(b.ask ?? '') }));
@@ -714,7 +714,7 @@ async function roomRoute(req, res, url) {
       if (action === 'join' && !adapters[b.who]) return json(res, 400, { error: tt('err.unknownMemberNamed', { name: b.who }) });
       if (action === 'join' && st.mode === 'solo') return json(res, 400, { error: tt('err.soloNoInvite') });
       if (action === 'leave' && !st.members.some(m => m.id === b.who)) return json(res, 400, { error: tt('err.notMember', { name: b.who }) });
-      if (action === 'leave' && st.members.length <= 2) return json(res, 400, { error: tt('err.needTwo') });
+      if (action === 'leave' && st.members.length <= 2) return json(res, 400, { error: tt(st.mode === 'group' ? 'err.groupTwo' : 'err.needTwo') });
       postControl(dir, action, b.who, b.model);
       applyControlIfIdle(dir);
       return json(res, 200, { ok: true });
