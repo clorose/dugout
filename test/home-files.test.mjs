@@ -327,7 +327,7 @@ test('[R6] 코치가 아닌 채팅이 맡긴 keep·drop은 아무 일도 하지 
 });
 test('[R6] 코치가 꺼내 보는 files: 파일마다 적고, 많으면 폴더로 묶었다가 폴더를 대면 그 안을 보인다', async () => {
   const d = repo(), { dir } = coachOf(d), look = id => C.coachLook(dir, [{ what: 'files', id }]);
-  assert.match(await look(''), /미커밋 파일이 없습니다/);
+  assert.match(await look(''), /변경 파일이 없습니다/);
   put(d, 'app.js', '2\n'); put(d, 'n.js', 'n\n'); const a = await look(''); assert.match(a, /~ app\.js \|/); assert.match(a, /\+ n\.js \|/);
   for (let i = 0; i < 201; i++) put(d, `gen/f${i}.txt`, 'g');
   const all_ = await look(''); assert.match(all_, /^gen\/ \| /m); assert.doesNotMatch(all_, /f7\.txt/); assert.match(await look('gen'), /gen\/f7\.txt/);

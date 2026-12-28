@@ -15,7 +15,7 @@ for (const [name, viewport] of [['데스크톱', { width: 1440, height: 900 }], 
     const go = () => page.evaluate(() => pickFilter(null, 'alpha-web')), tab = page.locator('[data-ptab="tree"]'), again = () => page.evaluate(() => { IDLE.clear(); return refresh(); }), box = page.locator('#dashList .idle');
     await gotoApp(page, app); await go(); await expect(tab).toHaveText('워크트리2'); await expect(box.locator('li')).toHaveCount(0);
     await expect(page.locator('#dashList .talks .dr')).toHaveCount(2); // 워크트리에서 하는 대화도 원래 프로젝트에 묶인다
-    await tab.click(); await expect(box.locator('li')).toHaveCount(2); await expect(box.locator('li').first()).toContainText('fix/two'); await expect(box.locator('li').first()).toContainText('미커밋 파일 1개');
+    await tab.click(); await expect(box.locator('li')).toHaveCount(2); await expect(box.locator('li').first()).toContainText('fix/two'); await expect(box.locator('li').first()).toContainText('변경 파일 1개');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.evaluate(() => refresh()); await expect(box.locator('li')).toHaveCount(2);
     await page.screenshot({ path: test.info().outputPath('open.png') });
     await box.locator('li').first().getByRole('button').click(); await expect(page.locator('#whoNote')).toContainText('새 워크트리를 만들지 않고'); await page.screenshot({ path: test.info().outputPath('new.png') });
