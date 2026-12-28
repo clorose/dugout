@@ -151,7 +151,7 @@ function renderPicker() {
   if (!regHome) wantDirty(shown);
 }
 function setCwd(p) { cwdValue = p; syncCwd(); renderSeats(); }
-const syncCwd = () => { $('#cwdBtn').innerHTML = `${ICON_FOLDER}${cwdValue ? esc(cwdValue.split('/').pop()) : solo1() ? tr('cwd.pickPrompt') : tr('cwd.title')}${ICON_DOWN}`; $('#cwdBtn').title = cwdValue || tr('cwd.noFolderTitle'); };
+const syncCwd = () => { $('#cwdBtn').innerHTML = `${ICON_FOLDER}<span class="tx">${cwdValue ? esc(cwdValue.split('/').pop()) : solo1() ? tr('cwd.pickPrompt') : tr('cwd.title')}</span>${ICON_DOWN}`; $('#cwdBtn').title = cwdValue || tr('cwd.noFolderTitle'); };
 $('#cwdQ').oninput = e => { fq = e.target.value.trim(); $('#fList').scrollTop = 0; renderPicker(); };
 // Enter = 거른 결과의 첫 폴더
 const chooseFolder = p => {
