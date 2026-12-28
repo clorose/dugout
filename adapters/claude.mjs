@@ -5,6 +5,7 @@ import { tt } from '../lib/i18n.mjs';
 import { splitEffort } from '../lib/effort.mjs';
 import { openClaude } from '../lib/claude-live.mjs';
 import { claudeCommands } from '../lib/commands.mjs';
+import { claudeUsage } from '../lib/usage.mjs';
 
 // modelUsage는 세션 누적이라 이전 차례에 쓴 모델도 들어 있다. 이번 호출에서 쓴 모델에만 canonicalModel이 붙어 있어서
 // 그중 출력이 가장 많은 것(보조 모델 제외)을 이번 차례 모델로 본다.
@@ -38,6 +39,7 @@ export default {
       return 'unknown';
     },
   },
+  usage() { return claudeUsage(this.bin); }, // 구독 한도를 얼마나 썼는지 (lib/usage.mjs)
   // 세션을 갈라서 이어 갈 수 있다 (토론 세션을 1:1 작업 방으로 넘길 때 원래 방의 세션은 그대로 둔다)
   canFork: true,
   perms: ['read', 'plan', 'ask', 'edit', 'auto', 'full'], // 1:1 작업에서 고를 수 있는 권한 (lib/perm.mjs). 승인 요청은 켜 둘 때(live)만 된다

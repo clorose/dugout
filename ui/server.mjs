@@ -72,6 +72,7 @@ import { findFile, readFile as openedFile } from '../lib/files.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
 import { checkUpdate, updateInfo } from '../lib/update.mjs';
 import { checkSetup } from '../lib/setup.mjs';
+import { usageNow } from '../lib/usage.mjs';
 import { SUPPORTED_LOCALES, clearI18nCache, resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
 import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash } from '../lib/trash.mjs';
 import { createHash } from 'node:crypto';
@@ -262,6 +263,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && (p === '/vendor/sortable.min.js' || p === '/vendor/highlight.min.js')) { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }); return res.end(readFileSync(join(here, p.slice(1)))); }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? tt('common.latestAuto') : (a.defaultModel ?? null), latest: !!a.defaultModel?.startsWith('latest:'), effort: !!a.canEffort, perms: a.perms ?? [], live: !!a.live }))); // latest면 화면이 고른 언어로 다시 쓴다 (목록은 처음 한 번만 받아 가므로)
   if (req.method === 'GET' && p === '/api/setup') return json(res, 200, await checkSetup());
+  if (req.method === 'GET' && p === '/api/usage') return json(res, 200, await usageNow({ fresh: url.searchParams.get('fresh') === '1' })); // 구독 한도. 설정의 내 모델을 볼 때만 부른다
   // 내 모델과 기능별 모델 (lib/models.mjs). CLI가 가진 모델 목록은 /api/models/<cli>
   if (req.method === 'GET' && p === '/api/models') return json(res, 200, modelSettings());
   if (req.method === 'POST' && p === '/api/models') {

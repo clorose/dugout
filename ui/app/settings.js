@@ -43,6 +43,21 @@ async function loadSetup() {
   } else setErr = tr('common.netError');
   renderSet(true);
 }
+// 구독 한도를 얼마나 썼는지 (lib/usage.mjs). 내 모델 탭을 보고 있을 때만 읽는다. undefined = 아직, null = 못 읽었다
+let USAGE = {}, usageBusy = false;
+async function loadUsage(fresh = false) {
+  if (usageBusy || !$('#setDlg').open || setTab !== 'models') return;
+  usageBusy = true; const r = await api(`/api/usage${fresh ? '?fresh=1' : ''}`).then(x => x.ok ? x.json() : null).catch(() => null); usageBusy = false;
+  USAGE = r ?? Object.fromEntries(setAis().map(a => [a.id, USAGE[a.id] ?? null])); renderSet(true);
+}
+const USES = ['claude', 'codex', 'agy']; // 한도를 읽을 수 있는 AI
+const resetText = at => { const d = new Date(at), near = at - Date.now() < 86_400_000; return tr('use.reset', { time: near ? hm(at) : d.toLocaleDateString(I18N.locale || 'ko-KR', { month: 'short', day: 'numeric' }) }); };
+function useHtml(a) {
+  if (!USES.includes(a.id) || aiState(a) !== 'yes') return '';
+  const l = USAGE[a.id]; if (!l) return `<p class="ai-use none">${esc(tr(l === null ? 'use.failed' : 'use.loading'))}</p>`;
+  const one = w => { const name = tr(`use.${w.kind}`), say = tr('use.aria', { name, pct: w.used }); return `<span class="use1"><span class="ring ${levelOf(w.used)}" role="img" aria-label="${esc(say)}" title="${esc(say)}">${ringSvg(w.used)}</span><span>${esc(name)} <b>${w.used}%</b></span>${w.at ? `<small>${esc(resetText(w.at))}</small>` : ''}</span>`; };
+  return l.map(g => `<div class="ai-use">${g.name ? `<span class="use-g">${esc(g.name)}</span>` : ''}${g.windows.map(one).join('')}</div>`).join('');
+}
 const needList = cli => { if (!LISTS[cli]?.length) modelsOf(cli).then(l => { LISTS[cli] = l; renderSet(true); }); };
 
 const setCmd = cmd => `<div class="cmdline"><code tabindex="0">${esc(cmd)}</code><button type="button" class="btn ghost sm" data-cp="${esc(cmd)}">${esc(tr('act.copy'))}</button></div>`;
@@ -76,7 +91,7 @@ function setAi(a, first) {
   const rows = mine.map(m => { const arm = setArm === m.id; return `<li class="${arm ? 'arm' : ''}"><span class="nm">${esc(m.name)}</span><span class="use">${esc(arm ? dropNote(m) : usedBy(m.id).join(', '))}</span>${arm ? '' : effortSel(m)}<button type="button" class="rm${arm ? ' armed' : ''}" data-drop="${esc(m.id)}" aria-label="${esc(arm ? tr('set.removeSure') : tr('set.removeAria', { name: m.name }))}">${esc(tr(arm ? 'set.removeSure' : 'set.remove'))}</button></li>`; }).join('');
   const p = open && setPicks(a.id);
   return `<section class="ai" data-ai="${a.id}"><div class="ai-h">${av(a.id, a.label, 'sm')}<b>${esc(a.label)}</b><span class="ai-st ${cls}"><i></i>${esc(tr(word))}</span>`
-    + (can ? `<button type="button" class="btn ghost sm" data-pick="${a.id}" aria-expanded="${open}">${esc(tr(open ? 'set.fold' : 'set.addModel'))}</button>` : st === 'off' ? wayBtns(a) : '') + '</div><div class="ai-b">'
+    + (can ? `<button type="button" class="btn ghost sm" data-pick="${a.id}" aria-expanded="${open}">${esc(tr(open ? 'set.fold' : 'set.addModel'))}</button>` : st === 'off' ? wayBtns(a) : '') + `</div><div class="ai-b">${first ? '' : useHtml(a)}`
     + (a.id === 'glm' && ['off', 'no'].includes(st) ? `<p class="ai-note">${esc(tr('set.glmNote'))}</p>` : '')
     + (st === 'off' ? setCmd(a.installs[wayOf(a)]) : st === 'no' || st === 'unknown' ? setCmd(a.loginCmd) : '')
     + (rows && !(first && open) ? `<ul class="mdls">${rows}</ul>` : can && !open ? `<p class="ai-none">${esc(tr('set.noModel'))}</p>` : '')
@@ -142,7 +157,7 @@ function paintPicks(input) {
 const goTab = t => { setTab = t; setArm = null; setErr = ''; renderSet(); drawTimes(); drawNote(); $('#setBody').scrollTop = 0; };
 function openSet(tab = setTab) {
   if (!$('#setDlg').open) { setArm = null; setErr = ''; fillArchSet(); fillOrcaSet(); $('#setDlg').show(); $('#setBody').focus(); }
-  goTab(tab); loadMine().then(() => renderSet(true)); loadSetup();
+  goTab(tab); loadMine().then(() => renderSet(true)); loadSetup(); loadUsage();
 }
 // Orca 접속 정보를 읽어도 되는지. 체크하면 바로 적용한다
 async function fillOrcaSet() { $('#orcaErr').textContent = ''; const r = await api('/api/orca-link').then(x => x.json()).catch(() => null); if (r) $('#orcaLink').checked = r.on; }
@@ -166,12 +181,12 @@ for (const box of setBoxes()) {
     }
     if (setArm) { setArm = null; renderSet(); }
     if (d.fnpick != null) pickFn(b, d.fnpick);
-    else if (d.tab) { goTab(d.tab); $(`#setTab-${d.tab}`).focus(); }
+    else if (d.tab) { goTab(d.tab); loadUsage(); $(`#setTab-${d.tab}`).focus(); }
     else if (d.way) { const [c, w] = d.way.split(':'); setHow[c] = w; renderSet(); }
     else if (d.pick) { if (!setOpen.delete(d.pick)) { setOpen.add(d.pick); needList(d.pick); } setQ[d.pick] = ''; renderSet(); box.querySelector(`[data-sq="${d.pick}"]`)?.focus(); }
     else if (d.addm) { const c = d.addm.slice(0, d.addm.indexOf(':')); editMine({ op: 'add', id: d.addm }).then(ok => { if (ok) { setQ[c] = ''; setOpen.delete(c); renderSet(); } }); }
     else if (d.cp) { navigator.clipboard ? navigator.clipboard.writeText(d.cp).then(() => true, () => false).then(said) : said(false); function said(ok) { b.textContent = tr(ok ? 'act.copied' : 'common.copyFail'); setTimeout(() => { if (b.isConnected) b.textContent = tr('act.copy'); }, 1400); } }
-    else if ('recheck' in d) loadSetup();
+    else if ('recheck' in d) { loadSetup(); loadUsage(true); }
     else if ('start' in d) showDash();
   });
   box.addEventListener('change', e => {
@@ -198,4 +213,4 @@ $('.set-tabs').addEventListener('keydown', e => {
   e.preventDefault(); const t = l[(l.findIndex(x => x.dataset.tab === setTab) + n + l.length) % l.length]; goTab(t.dataset.tab); t.focus();
 });
 // 터미널에서 설치하거나 로그인하고 돌아오면 다시 확인한다
-addEventListener('focus', () => { loadMine().then(() => renderSet(true)); if ($('#setDlg').open || !$('#firstView').hidden) loadSetup(); });
+addEventListener('focus', () => { loadMine().then(() => renderSet(true)); if ($('#setDlg').open || !$('#firstView').hidden) loadSetup(); loadUsage(); });

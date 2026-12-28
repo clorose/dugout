@@ -18,7 +18,7 @@ module.exports = function live(args, turn, note = () => {}) {
       out({ type: 'result', subtype: 'success', result, session_id: sid, usage: { input_tokens: 1200, output_tokens: 80 } });
     });
     if (e.type === 'control_response') { waits[e.response.request_id]?.(e.response.response); delete waits[e.response.request_id]; return; }
-    note(e.request); out({ type: 'control_response', response: { subtype: 'success', request_id: e.request_id, ...(e.request.subtype === 'initialize' && { response: { commands: [{ name: 'my-skill', description: '지어낸 스킬' }, { name: 'compact', description: 'Free up context', argumentHint: '<optional>' }, { name: 'context', description: 'Show context' }, { name: 'model', description: 'x' }] } }) } });
+    note(e.request); out({ type: 'control_response', response: { subtype: 'success', request_id: e.request_id, ...(e.request.subtype === 'get_usage' && { response: { rate_limits: { five_hour: { utilization: 35, resets_at: new Date(Date.now() + 3600e3).toISOString() }, seven_day: { utilization: 88, resets_at: null } } } }), ...(e.request.subtype === 'initialize' && { response: { commands: [{ name: 'my-skill', description: '지어낸 스킬' }, { name: 'compact', description: 'Free up context', argumentHint: '<optional>' }, { name: 'context', description: 'Show context' }, { name: 'model', description: 'x' }] } }) } });
   };
   const thread = 'fake-codex-thread', total = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }; let turnNo = 0, steered = null;
   const codex = e => {

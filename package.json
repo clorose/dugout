@@ -129,6 +129,7 @@
     "lib/transcript.mjs",
     "lib/trash.mjs",
     "lib/update.mjs",
+    "lib/usage.mjs",
     "lib/uploads.mjs",
     "lib/visuals.mjs",
     "lib/watch-env.mjs",

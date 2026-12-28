@@ -1269,10 +1269,10 @@
   .cu { padding:14px 16px; width:min(300px, calc(100vw - 16px)); overflow:auto; outline:none; } .cu-h, .cu-r { display:flex; justify-content:space-between; gap:12px; } .cu-h { font-size:14px; } .cu span:last-child { color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
   .cu-rot { margin:4px 0 10px; padding:10px 0; border:solid var(--line); border-width:1px 0; } .cu-rot .cu-h { font-size:13.5px; } .cu-rot .cu-h span:last-child { font-weight:600; } .cu-rot.early .cu-h span:last-child, .cu-rot.warn .cu-h span:last-child { color:var(--amber); } .cu-rot.bad .cu-h span:last-child { color:var(--red); } .cu-rot ul { margin:6px 0 0; padding:0; list-style:none; color:var(--tx-2); font-size:12.5px; } .cu-rot li { padding:1.5px 0; overflow-wrap:anywhere; } .cu-rot .btn { margin-top:10px; width:100%; justify-content:center; } .cu-rot p { margin:6px 0 0; } .cu-rot .err-text:empty { display:none; } .cu-rot .err-text { color:var(--red); }
   .cu > * { flex:none; } .cu-bar { height:6px; margin:10px 0; border-radius:3px; background:var(--line-2); overflow:hidden; } .cu-bar i { display:block; height:100%; border-radius:3px; background:var(--text); } .cu-r { padding:2.5px 0; } .cu hr { border:0; border-top:1px solid var(--line); margin:10px 0; } .cu p { margin:6px 0; font-size:12.5px; color:var(--muted); } .cu-l { color:var(--muted); }
-  .ctx-ring .bg { fill:none; stroke:var(--line-2); stroke-width:2.6; }
-  .ctx-ring .fg { fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; transition:stroke-dashoffset .2s; }
-  .ctx-ring.warn { color:var(--amber); }
-  .ctx-ring.hot { color:var(--red); }
+  .ctx-ring .bg, .ring .bg { fill:none; stroke:var(--line-2); stroke-width:2.6; }
+  .ctx-ring .fg, .ring .fg { fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; transition:stroke-dashoffset .2s; }
+  .ctx-ring.warn, .ring.warn { color:var(--amber); }
+  .ctx-ring.hot, .ring.hot { color:var(--red); }
   .mp-btn[hidden], .perm-btn[hidden], .ctx-ring[hidden], #projNew[hidden] { display:none; }
   /* 드래그 선택한 글 바로 위에 뜨는 "채팅에 추가" 플로팅 버튼 */
   .sel-quote { position:fixed; z-index:20; display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 11px; border-radius:9px; border:1px solid var(--line-2); background:var(--raise); color:var(--text); font:500 12.5px/1 var(--sans); box-shadow:0 6px 18px var(--shadow); cursor:pointer; white-space:nowrap; }
@@ -1433,6 +1433,11 @@
   .cmdline .btn { flex:none; min-width:52px; }
 
   /* 등록한 모델 */
+  /* 구독 한도: 창마다 동그라미 하나 */
+  .ai-use { display:flex; flex-wrap:wrap; align-items:center; gap:4px 20px; min-height:28px; margin:2px 0; font-size:13px; color:var(--tx-2); } .ai-use.none { margin:2px 0; font-size:12.5px; color:var(--muted); }
+  .use-g { flex:none; width:92px; color:var(--muted); font-size:12.5px; }
+  .use1 { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; font-variant-numeric:tabular-nums; } .use1 b { font-weight:600; color:var(--text); } .use1 small { font-size:12px; color:var(--muted); }
+  .ring { display:inline-flex; color:var(--tx-2); } .ring svg { width:18px; height:18px; transform:rotate(-90deg); }
   .mdls { margin:4px 0 0; padding:0; list-style:none; }
   .mdls li { display:flex; align-items:center; gap:10px; min-height:34px; font-size:13.5px; }
   .mdls .nm { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -1494,6 +1499,7 @@
     .set-tabs { flex-direction:row; padding:6px 10px; border-right:0; border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
     .set-tabs button { flex:1 0 auto; min-height:40px; text-align:center; font-size:14px; }
     .set-body { padding:14px 16px 28px; }
+    .use-g { width:100%; }
     .ai-h { flex-wrap:wrap; } .how { margin-left:0; width:100%; } .how button { flex:1; min-height:40px; font-size:14px; }
     .ai-b { margin-left:0; } .ai-h .btn, .cmdline .btn, .set-top .btn { height:40px; padding:0 14px; }
     .mdls li { min-height:44px; } .mdls .rm { height:40px; padding:0 12px; } .mdls .ef { height:40px; }

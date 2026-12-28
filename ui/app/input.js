@@ -225,17 +225,19 @@ async function tagIt(id, color) {
 // 한 번에 담을 수 있는 크기. window = 기록에 적힌 실제 값(Codex). Claude는 4.5까지와 Opus 4.1·Sonnet 4 등이 20만, 그 뒤는 100만 (platform.claude.com 모델 표, 2026-12-21)
 const CTX_200K = /claude-3|(opus|sonnet|haiku)-4-([0-5](-|$)|\d{8})/;
 const ctxLimit = (m, window, input = 0) => window || (/gemini|agy|1m|1000k/i.test(m ?? '') || (/claude|opus|sonnet|haiku|fable/i.test(m ?? '') && !CTX_200K.test(m)) || input > 200_000 ? 1_000_000 : 200_000);
+// 얼마나 찼는지 보이는 동그라미. 색은 levelOf가 정한다 (.ring.warn, .ring.hot)
+const levelOf = pct => pct >= 85 ? 'hot' : pct >= 70 ? 'warn' : '';
+function ringSvg(pct) { const r = 7, c = 2 * Math.PI * r, off = c * (1 - pct / 100); return `<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="${r}"/><circle class="fg" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>`; }
 // cap = 사용자가 정한 압축 크기 (Claude의 autoCompactWindow). cli = 이 컴퓨터에 기록이 있는 AI. Claude는 안에 든 것까지, Claude와 Codex는 Rot 지수를 물어볼 수 있다
 function renderCtxRing(el, input, model, window, cap, cli) {
   if (!el) return;
   if (!input) { el.hidden = true; RING.delete(el); if (MP?.btn === el) closePick(); return; }
-  const lim = Math.min(ctxLimit(model, window, input), cap || Infinity), pct = Math.min(100, Math.round((input / lim) * 100)), r = 7, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
+  const lim = Math.min(ctxLimit(model, window, input), cap || Infinity), pct = Math.min(100, Math.round((input / lim) * 100));
   el.hidden = false; RING.set(el, { input, lim, cli });
-  el.classList.toggle('warn', pct >= 70 && pct < 85);
-  el.classList.toggle('hot', pct >= 85);
+  for (const k of ['warn', 'hot']) el.classList.toggle(k, levelOf(pct) === k);
   el.title = tr('tok.ctx', { pct, in: tok(input), lim: tok(lim) });
   el.setAttribute('aria-label', el.title);
-  syncHtml(el, `<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="${r}"/><circle class="fg" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>`);
+  syncHtml(el, ringSvg(pct));
 }
 const canCloseAgent = x => x && (x.source === 'tmux' || x.source === 'pty' || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal'));
 // 읽은 답이 남아 있을 때만 안 읽음으로 되돌릴 수 있다

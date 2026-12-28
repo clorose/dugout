@@ -7,6 +7,7 @@ import { EFFORTS, splitEffort } from '../lib/effort.mjs';
 import { tt } from '../lib/i18n.mjs';
 import { openCodex } from '../lib/codex-live.mjs';
 import { codexCommands } from '../lib/commands.mjs';
+import { codexUsage } from '../lib/usage.mjs';
 
 const codexDir = () => process.env.DUGOUT_CODEX_DIR || join(homedir(), '.codex');
 
@@ -40,6 +41,7 @@ export default {
       return 'unknown';
     },
   },
+  usage() { return codexUsage(this.bin); }, // 구독 한도를 얼마나 썼는지 (lib/usage.mjs)
   perms: ['read', 'ask', 'edit', 'auto', 'full'],
   // 1:1 작업에서 켜 둔 채 쓴다 (lib/codex-live.mjs)
   push: true, // 일하는 중에 말을 넣을 수 있다 (지금 보내기, 작업 중간에)

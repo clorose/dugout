@@ -28,7 +28,7 @@ npm에 `lycao@0.1.2`까지 올렸다 (2026-12-28). GitHub 릴리스와 태그는
 
 - 0.1.3을 올릴 때 맥 앱 파일 세 개를 모두 붙이고, 그 앱을 직접 설치한다. 진짜 GitHub 릴리스로 업데이트되는지는 0.1.4를 올릴 때 처음 확인된다(시험은 임시 서버로 했다)
 - 왼쪽 메뉴에 `사용량` 탭 (그림을 보여 줬다: 위는 모델마다 5시간·주간 사용량과 다시 차는 시각, 아래는 채팅별 Rot 지수). PC 하단 한 줄도 그림을 보여 줬다. 폰은 늘 보이는 것을 붙이지 않는다
-  - 읽는 법(토큰이 들지 않는 것을 확인함): Claude는 stream-json 제어 요청 `get_usage`의 `rate_limits`, Codex는 `codex app-server`의 `account/rateLimits/read`, Antigravity는 `agy -p "/usage" --output-format json`. GLM은 못 찾았다
+  - 읽는 법(토큰이 들지 않는 것을 확인함): Claude는 stream-json 제어 요청 `get_usage`의 `rate_limits`, Codex는 `codex app-server`의 `account/rateLimits/read`, Antigravity는 `agy -p "/usage" --output-format json`. GLM은 못 찾았다. 읽는 코드는 `lib/usage.mjs`에 있고 설정의 `내 모델`이 쓴다
   - Rot 지수는 이미 있다(`lib/rot.mjs`, 컨텍스트 링을 누르면 나온다). Antigravity는 찬 정도만 센다
 - 채팅 탭 두 개를 겹쳐 그룹으로 묶기. 넣기 전에 PC와 폰 그림부터 보인다. 접힌 그룹에서도 새 답과 일하는 중이 보여야 하고, 옮기려다 묶이지 않아야 한다
 - 지시 바의 `AI가 나누기` 모델 목록(`ui/app/dispatch.js`의 `howMenu`·`howSelect`)은 아직 등록한 모델만 나온다. 다른 곳은 모두 로그인한 AI의 모델이 나온다

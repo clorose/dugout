@@ -62,6 +62,16 @@ test('쓰던 사람은 첫 실행 안내 없이, 쓰던 모델이 이미 등록�
   } finally { await app.stop(); }
 });
 
+test('내 모델: 구독 한도를 얼마나 썼는지 원으로 보인다. 못 읽은 AI는 그렇다고 적고, 로그아웃한 AI에는 없다', async ({ page }) => {
+  const app = await launch({ projects: ['alpha-web'], seed(a) { seedRoom(a); a.fakeState('login.json', { codex: false }); } });
+  try {
+    const errors = watchErrors(page), ai = id => page.locator(`#setPane-models [data-ai="${id}"]`); await gotoApp(page, app); await openSettings(page);
+    await expect(ai('claude').locator('.use1')).toHaveText([/^5시간 35%.+초기화$/, '주간 88%']); await expect(ai('claude').locator('.ring.hot')).toHaveCount(1); // 88%는 빨강
+    await expect(ai('claude').locator('.ring svg')).toHaveCount(2); await expect(ai('codex').locator('.ai-use')).toHaveCount(0);
+    expect(errors).toEqual([]); expect(app.aiCalls()).toEqual([]);
+  } finally { await app.stop(); }
+});
+
 test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한 번 더 눌러야 빠지고, 등록한 것만 다른 화면에 나온다', async ({ page }) => {
   const app = await launch({ projects: ['alpha-web'], seed(a) { seedRoom(a); a.fakeState('models.json', { opencode: Array.from({ length: 1200 }, (_, i) => `provider/model-${String(i + 1).padStart(4, '0')}`) }); } });
   try {

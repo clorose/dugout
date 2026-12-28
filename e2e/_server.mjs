@@ -66,6 +66,7 @@ const arg = k => { const i = args.indexOf(k); return i < 0 ? null : args[i + 1];
     else { console.log(on ? 'Logged in' : 'Not logged in'); process.exit(on ? 0 : 1); }
     return;
   }
+  if (tool === 'agy' && arg('-p') === '/usage') { log({ op: 'usage' }); console.log('{}'); return; } // 구독 한도 (lib/usage.mjs). 빈 답 = 못 읽었다
   // 규칙에 맞는 답을 낸다. ask = { tool, input }이면 그 도구를 써도 되는지 묻고(켜 둔 AI만), 거절하면 reply 대신 denied로 답한다
   const turn = async ({ prompt, ask }) => {
     const n = count() + 1;
