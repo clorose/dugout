@@ -217,7 +217,7 @@ test('컨텍스트 링: 답에 붙은 사용량(더한 값)으로 채우지 않�
   await page.keyboard.press('Escape'); await expect(box).toHaveCount(0); await expect(ring).toBeFocused(); await expect(page.locator('#chat')).toBeVisible();
 });
 
-test('컨텍스트 링: agy는 서버가 준 ring으로만 그리고 위쪽 글자는 답의 사용량 그대로다. Claude와 다른 AI는 전과 같다', async ({ page }) => {
+test('컨텍스트 링: agy는 서버가 준 ring으로만 그리고 위쪽 `현재`는 어느 AI든 쓴 양이다', async ({ page }) => {
   // [DT] R5: AI(agy·claude·opencode) × ring 있음/없음
   for (const [cli, input] of [['agy', 4_050_000], ['claude', 4_050_000], ['opencode', 50_000]]) app.seedRoom(`room-ring-${cli}`, { title: `링 ${cli}`, cwd: app.proj('beta-api'), seen: Date.now(), members: [{ id: cli, cli, label: cli }],
     history: [{ kind: 'user', ts: ago(9e4), text: '물음' }, { kind: 'ai', id: cli, label: cli, turn: 1, ts: ago(8e4), text: `${cli}의 답`, usage: { model: `${cli}-model`, input, cached: 0, output: 10 } }] });
@@ -228,8 +228,8 @@ test('컨텍스트 링: agy는 서버가 준 ring으로만 그리고 위쪽 글�
 
   await open('agy'); await expect(now).toHaveText('현재 405만'); await expect.soft(ring).toBeHidden();
   await give(); await expect(ring).toHaveAttribute('aria-label', /13%.*13만/); await expect.soft(now).toHaveText('현재 405만');
-  await open('claude'); await expect(now).toHaveText('현재 —'); await expect(ring).toBeHidden();
-  await give(); await expect(ring).toHaveAttribute('aria-label', /13%.*13만/); await expect(now).toHaveText('현재 13만');
+  await open('claude'); await expect(now).toHaveText('현재 405만'); await expect(ring).toBeHidden();
+  await give(); await expect(ring).toHaveAttribute('aria-label', /13%.*13만/); await expect(now).toHaveText('현재 405만');
   await open('opencode'); await expect(now).toHaveText('현재 5만'); await expect(ring).toHaveAttribute('aria-label', /5만/);
 });
 

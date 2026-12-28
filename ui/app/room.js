@@ -323,14 +323,12 @@ function renderPeople(state) {
 }
 
 // 대화상대 칸의 토큰. 1:1은 위쪽과 같이 현재와 누적을 나누고, 누적을 끄면 여기서도 숨긴다. 토론은 참가자마다 쓴 양
-let TOKNOW = '';
 const usageRow = (name, note, ...n) => `<tr><td>${esc(name)}${note ? `<small>${esc(note)}</small>` : ''}</td>${n.map(x => `<td${n.length < 2 ? ' colspan="2"' : ''}>${esc(x)}</td>`).join('')}</tr>`;
 function drawUsage(view) {
   if (!view) return;
-  const { state, history } = view, used = history.filter(e => e.usage), sum = sumUsage(history), solo = state.mode === 'solo', all = !solo || tokSumOn();
-  $('#usageIO').hidden = !all;
+  const { state, history } = view, used = history.filter(e => e.usage), sum = sumUsage(history), now = nowUsage(history), solo = state.mode === 'solo';
   $('#usage').innerHTML = !used.length && !sum.input ? `<div class="info" style="margin:4px 16px">${esc(tr('room.noHistory'))}</div>` : `<table>${solo
-    ? usageRow(tr('tok.now', { n: '' }).trim(), tr('tok.nowTitle'), TOKNOW) + (all ? usageRow(tr('tok.sum', { n: '' }).trim(), tr('tok.sumTitle'), tok(sum.input), tok(sum.output)) : '')
+    ? usageRow(tr('tok.now', { n: '' }).trim(), tr('tok.nowTitle'), tok(now.input), tok(now.output)) + (tokSumOn() ? usageRow(tr('tok.sum', { n: '' }).trim(), tr('tok.sumTitle'), tok(sum.input), tok(sum.output)) : '')
     : Object.values(Object.groupBy(used, e => e.id)).map(es => { const u = sumUsage(es); return usageRow(es[0].label, [...new Set(es.map(e => e.usage.model).filter(Boolean))].join(', '), tok(u.input), tok(u.output)); }).join('')
       + `<tr class="sum"><td>${esc(tr('common.total'))}</td><td>${tok(sum.input)}</td><td>${tok(sum.output)}</td></tr>`}</table>`;
 }
@@ -349,21 +347,21 @@ const drawRoomQueue = v => drawQueue($('#roomQ'), v.running || v.held ? v.queue 
 function roomRing({ state, history, ring }) {
   const m = state.mode === 'solo' ? state.members[0] : null, cli = m && cliOf(m.id), agy = cli === 'agy', last = ring && !agy || ['claude', 'codex'].includes(cli) ? null : history.slice(cutOf(history) + 1).findLast(e => e.kind === 'ai' && e.usage?.input)?.usage;
   const pk = m && !ring && !last && history.slice(cutOf(history) + 1).findLast(e => e.event === 'compacted'), u = (agy ? last : null) ?? ring ?? last ?? (pk?.to ? { input: pk.to, model: history.findLast(e => e.usage?.model)?.usage.model } : null); // 압축한 뒤 아직 답이 없으면 기록 파일로는 모른다
-  const fresh = !history.slice(cutOf(history) + 1).some(e => e.kind === 'ai'); // 답을 받았는데 기록을 못 찾으면 0이 아니라 모르는 것이다
-  TOKNOW = u?.input ? tok(u.input) : fresh ? '0' : '—'; $('#tokNow').textContent = m ? tr('tok.now', { n: TOKNOW }) : ''; $('#tokNow').title = tr('tok.nowTitle');
   const c = agy ? ring : u; // Antigravity는 기록을 못 찾으면 비워 둔다. 답에 붙은 usage로 채우면 늘 꽉 찬다
   renderCtxRing($('#roomCtx'), state.mode === 'group' ? 0 : c?.input || 0, c?.model, c?.window, c?.cap, cli);
-  drawUsage({ state, history });
 }
-// 위쪽의 토큰: 현재(지금 대화에 든 양, /clear를 하면 0부터) · 누적(이 채널에서 쓴 것을 모두 더한 양, 옆 단추로 끈다). 토론은 AI가 여럿이라 누적만 있다
-const tokSumOn = () => { try { return localStorage.getItem('dugout:toksum') !== '0'; } catch { return true; } };
+// 위쪽의 토큰은 쓴 양이다: 현재 = 이번 대화에 쓴 것(/clear를 하면 0부터), 누적 = 이 채팅에서 쓴 것 모두(/clear해도 그대로, 설정에서 켠다). 대화가 찬 정도는 아래 동그라미(roomRing)에만 나온다
+const tokSumOn = () => { try { return localStorage.getItem('dugout:toksum') === '1'; } catch { return false; } };
+const nowUsage = history => sumUsage(history.slice(cutOf(history) + 1)); // 비운 자리(cleared)에는 앞 대화가 쓴 양(used)이 적혀 있어서 그것까지 뺀다
 function drawTok(view) {
   if (!view) return;
-  const u = sumUsage(view.history), solo = view.state.mode === 'solo', on = !solo || tokSumOn(), word = tr(on ? 'tok.sumHide' : 'tok.sumShow');
-  $('#roomTok').hidden = !(u.input || u.output);
-  $('#tokSum').hidden = !on; $('#tokSum').textContent = tr('tok.sum', { n: tok(u.input + u.output) }); $('#tokSum').title = `${tr('tok.sumTitle')} · ${tr('tok.roomTitleUsage', { usage: usageText(u) })}`;
-  const eye = $('#tokEye'); eye.hidden = !solo; eye.setAttribute('aria-pressed', String(on)); eye.title = word; eye.setAttribute('aria-label', word);
+  const all = sumUsage(view.history), now = nowUsage(view.history), on = tokSumOn(), say = (el, key, u) => { el.textContent = tr(`tok.${key}`, { n: tok(u.input + u.output) }); el.title = `${tr(`tok.${key}Title`)} · ${usageText(u)}`; };
+  $('#roomTok').hidden = !(all.input || all.output);
+  say($('#tokNow'), 'now', now); say($('#tokSum'), 'sum', all); $('#tokSum').hidden = !on;
 }
+const drawTokSum = () => { for (const b of document.querySelectorAll('#sumSeg [data-toksum]')) b.setAttribute('aria-pressed', String((b.dataset.toksum === '1') === tokSumOn())); };
+$('#sumSeg').onclick = e => { const b = e.target.closest('[data-toksum]'); if (!b) return; try { localStorage.setItem('dugout:toksum', b.dataset.toksum); } catch {} drawTokSum(); drawTok(lastView); drawUsage(lastView); };
+drawTokSum();
 // /clear로 비운 자리 (기록의 cleared). 화면은 그 뒤만 보여 주고, 앞 대화는 단추를 눌러 펼친다
 const cutOf = h => h.findLastIndex(e => e.event === 'cleared'), PAST = new Set(); // PAST = 앞 대화를 펼친 채널
 const isCut = v => { const c = cutOf(v.history); return !c || c > 0 && !PAST.has(current); };
@@ -427,7 +425,7 @@ function applyView(view) {
   drawLog(view);
   if (low) { log.scrollTop = log.scrollHeight; logTop = log.scrollTop; }
   syncEnd(log, $('#logEnd')); loadEarly(); fileNews();
-  drawTok(view);
+  drawTok(view); drawUsage(view);
   const lastE = history.findLast(e => e.event !== 'summary' && e.usage?.input), lastU = lastE?.usage;
   roomRing(view);
   syncRoomModel(state, lastU && { cli: lastE.cli ?? lastE.id, model: lastU.model });

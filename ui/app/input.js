@@ -511,7 +511,6 @@ function openSide(view) {
   if (on && view === 'use') { drawSubUse(); loadUsage(); }
 }
 $('#tokOpen').onclick = () => openSide('use');
-$('#tokEye').onclick = () => { try { localStorage.setItem('dugout:toksum', tokSumOn() ? '0' : '1'); } catch {} drawTok(lastView); drawUsage(lastView); };
 $('#peopleBtn').onclick = () => openSide('who');
 $('#closePeople').onclick = () => openSide(null);
 $('#inviteBtn').onclick = e => {

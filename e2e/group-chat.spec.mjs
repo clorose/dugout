@@ -125,7 +125,7 @@ test('위쪽 단추 둘은 다른 것을 연다: 토큰 = 사용량, 참가자 =
   await gotoApp(page, app); await openChat(page, 'use-claude');
   const panel = page.locator('#people'), tokBtn = page.locator('#tokOpen'), ppl = page.locator('#peopleBtn');
   const shows = async (view, head) => { await expect(panel).toHaveClass(/open/); await expect(page.locator('#sideH')).toHaveText(head); await expect(page.locator(view === 'use' ? '#usePane' : '#whoPane')).toBeVisible(); await expect(page.locator(view === 'use' ? '#whoPane' : '#usePane')).toBeHidden(); await expect(tokBtn).toHaveAttribute('aria-expanded', String(view === 'use')); await expect(ppl).toHaveAttribute('aria-expanded', String(view === 'who')); };
-  await tokBtn.click(); await shows('use', '사용량'); await expect(page.locator('#usage tr')).toHaveText([/현재/, /누적.*1,200.*340/s]);
+  await tokBtn.click(); await shows('use', '사용량'); await expect(page.locator('#usage tr')).toHaveText([/현재.*1,200.*340/s]);
   const sub = page.locator('#subUse'); await expect(sub.locator('.ring')).toHaveCount(2); await expect(sub).toContainText('구독 사용량'); await expect(sub).toContainText('35%'); await expect(sub).toContainText('88%'); await shot(page, 'use');
   await ppl.click(); await shows('who', '대화상대'); await expect(page.locator('#inRoom .person')).toHaveCount(1);
   await ppl.click(); await expect(panel).not.toHaveClass(/open/); await expect(ppl).toHaveAttribute('aria-expanded', 'false');
