@@ -51,6 +51,7 @@ import { loadTitles, setTitle } from './lib/titles.mjs';
 import { keepPast } from './lib/past.mjs';
 import { postRelay, tooMany } from './lib/relay.mjs';
 import { newAsk } from './lib/ask.mjs';
+import { runGroup } from './lib/group.mjs';
 import { coachLook, coachNow } from './lib/coach.mjs';
 import { keepVisuals, moreVisuals, readyVisuals } from './lib/visuals.mjs';
 import { withEffort } from './lib/effort.mjs';
@@ -206,6 +207,7 @@ if (!acquireLock(dir)) {
 }
 
 const state = loadState(dir);
+if (state.mode === 'group') { await runGroup(dir, state); process.exit(); } // 그룹 채팅은 토론·1:1과 진행이 다르다 (lib/group.mjs)
 const members = state.members;
 const solo = state.mode === 'solo';
 const ws = () => solo ? null : openOf(state); // 고른 파일만 복사해 놓고 하는 토론이면 그 폴더

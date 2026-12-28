@@ -169,7 +169,7 @@ let moreWas = false; // 누르는 순간 열려 있었나 (바깥을 누르면 �
 $('#roomActs').addEventListener('mousedown', e => { moreWas = !!(e.target.closest('#roomMore') && (ctxMenu?.from || $('#roomActs .pop'))); });
 // 채팅은 새 토론에서 리뷰하고, 토론은 작업으로 전환한다. 리뷰 토론은 결론을 원래 채팅에 보낸다. 다 채널을 읽은 뒤에만 나온다
 function debateActs(id, solo) {
-  const st = curState; if (!st || isFar(id) || isCoach(id) || (st.mode === 'solo') !== solo) return [];
+  const st = curState; if (!st || isFar(id) || isCoach(id) || st.mode === 'group' || (st.mode === 'solo') !== solo) return [];
   if (solo) return st.worktree?.done ? [] : [{ label: tr('act.reviewDebate'), sub: tr('act.reviewDebateSub'), run: openReview }];
   const of = st.review && itemOf(st.review.room);
   if (of) return [{ label: tr('act.reviewSend'), sub: tr('act.reviewSendSub', { title: of.title }), run: () => openWatch(true, true, { id: of.id, name: watchName(of) }) }];
@@ -186,7 +186,7 @@ function roomMenu(b) { // 막 열어서 대화를 아직 못 읽었을 수 있�
   showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, [
     ...(solo && mergeable(itemOf(id)) ? [{ label: tr('merge.open'), sub: tr('merge.menuSub', { files: itemOf(id).files, commits: itemOf(id).commits }), run: () => openMerge(id) }] : []),
     ...debateActs(id, solo),
-    ...(solo && !isFar(id) ? [{ label: tr('act.watch'), sub: tr('watch.sub'), run: () => openWatch(false, true) }] : []), ...(isFar(id) ? [] : [{ label: tr('act.give'), sub: tr('watch.giveSub'), run: () => openWatch(true, true) }])]);
+    ...(solo && !isFar(id) ? [{ label: tr('act.watch'), sub: tr('watch.sub'), run: () => openWatch(false, true) }] : []), ...(isFar(id) || (itemOf(id) ?? curState)?.mode === 'group' ? [] : [{ label: tr('act.give'), sub: tr('watch.giveSub'), run: () => openWatch(true, true) }])]);
   ctxMenu.style.left = Math.max(8, r.right - ctxMenu.offsetWidth) + 'px';
   ctxMenu.from = b; b.setAttribute('aria-expanded', 'true');
 }

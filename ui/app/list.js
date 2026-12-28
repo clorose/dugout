@@ -60,9 +60,9 @@ const stateOf = x => x.archived === 'moved' ? [tr('status.moved'), 'moved', 'go'
   : x.source ? (x.status === 'working' ? [tr('status.working'), 'working', 'work'] : ['blocked', 'waiting'].includes(x.state) ? [tr('status.askYou'), 'waiting', 'ask'] : /* 허락인지 물음인지는 열린 세션이 알려 주지 않는다 */ x.wait ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''])
   : x.status === 'merge' ? [`${tr('act.take')} · ${x.files}`, 'merge', 'merge'] /* 토론에서 바꾼 파일. 1:1에서 합칠 것이 있는 것은 목록에 띄우지 않는다 (merge.js) */
   : x.asking ? ['choice', 'plan'].includes(x.asking) ? [tr('status.askYou'), 'waiting', 'ask'] : [tr('status.blocked'), 'waiting', 'lock'] // 골라 달라거나 계획을 봐 달라는 것과, 도구를 써도 되는지 묻는 것
-  : x.status === 'working' ? [x.speaking && x.mode !== 'solo' ? tr('status.turn', { name: x.speaking }) : tr('status.working'), 'working', 'work']
+  : x.status === 'working' ? [x.speaking && x.mode === 'debate' ? tr('status.turn', { name: x.speaking }) : tr('status.working'), 'working', 'work']
   : x.status === 'waiting' ? asked(x.id) ? [tr('status.ask'), 'waiting', 'ask'] : waitPill(x) : ['', ''];
-const kindName = k => k === '토론' ? tr('new.modeDebate') : STYLE_KEY[k] ? tr(`style.${STYLE_KEY[k]}.title`) : k; // 서버의 토론 종류 이름(한국어 기준 값) → 고른 언어
+const kindName = k => k === 'group' ? tr('new.modeGroup') : k === '토론' ? tr('new.modeDebate') : STYLE_KEY[k] ? tr(`style.${STYLE_KEY[k]}.title`) : k; // 서버의 토론 종류 이름(한국어 기준 값) → 고른 언어
 const kindTag = k => k ? `<span class="kind">${esc(kindName(k))}</span>` : '';
 // named: 옆에 이름을 글로 적지 않는 곳. 화면 낭독기가 로고 대신 읽는다
 const face = (clis, dot, seed = null, named = false) => `<span class="fc ${clis.length > 1 ? 'duo' : ''}" ${named ? `role="img" aria-label="${esc(clis.map(c => AGENT_LABEL[c] ?? c).join(', '))}"` : 'aria-hidden="true"'}>${[...new Set(clis), ...clis.slice(1)].slice(0, Math.min(2, clis.length)).map(c => av(c, AGENT_LABEL[c] ?? c, '', clis.length === 1 ? seed : null)).join('')}${dot ? '<span class="dot"></span>' : ''}</span>`;
@@ -106,7 +106,7 @@ function dashRow(r) {
   const line2 = r.reply?.text ? `<div class="l2">${said(r)}${esc(r.reply.text)}</div>` : '';
   return `<div class="dr ${r.archived ? 'kept' : r.status} ${isPacking(r) ? 'packing' : ''} ${isNew(r) ? 'unseen' : ''} ${r.id === current ? 'sel' : ''}" data-id="${esc(r.id)}" title="${esc(r.title)}" role="link" tabindex="0">${face((r.members ?? []).map(m => m.cli), isNew(r) || ['merge', 'working'].includes(r.status), r.mode === 'solo' ? rowSeed(r.id) : null, r.mode === 'solo')}
     <div class="l0">${rowNo(r.id)}<span class="tt">${PINNED.has(r.id) ? PIN_SVG() : ''}${tagDot(r)}${kindTag(r.kind)}${pjOf(r)}${esc(r.title)}</span>${st}<span class="tm">${tm}</span></div>
-    ${line2}${whLine(r, r.host ? whItem(WH.lycao(), `${r.host} · ${tr('new.modeSolo')}`) : whItem(WH.lycao(), r.mode === 'solo' ? tr('new.modeSolo') : membersWord(r)), brItem(r), lateItem(r))}</div>`;
+    ${line2}${whLine(r, r.host ? whItem(WH.lycao(), `${r.host} · ${tr('new.modeSolo')}`) : whItem(WH.lycao(), r.mode === 'solo' ? tr('new.modeSolo') : r.mode === 'group' ? tr('new.modeGroup') : membersWord(r)), ...(r.mode === 'group' ? [] : [brItem(r), lateItem(r)]))}</div>`;
 }
 // 열린 세션 줄: Orca 채팅·터미널, tmux 칸, 그 밖의 Claude Code 세션. 눌러서 대화 전체를 보고, 답장할 수 있는 곳(Orca·tmux)이면 그 창에 답한다
 const AGENT_LABEL = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', opencode: 'OpenCode', glm: 'GLM' };
@@ -200,7 +200,7 @@ async function loadTrash() {
 }
 const trashRow = x => `<div class="dr idle" data-trash="${esc(x.id)}">${x.files ? `<span class="fc tfile" aria-hidden="true">${ICON.trash}</span>` : face((x.members ?? []).map(m => m.cli))}
     <div class="l0"><span class="tt">${esc(x.files ? tr('trash.filesTitle', { project: x.projectName, n: x.files, file: x.title }) : x.title)}</span><span class="tm">${ago(x.deletedAt)}</span></div>
-    ${whLine({ projectName: x.projectName }, whItem(WH.lycao(), `${x.files ? tr('trash.files') : x.mode === 'solo' ? tr('new.modeSolo') : tr('new.modeDebate')} · ${tr('trash.daysLeft', { n: x.daysLeft })}`))}
+    ${whLine({ projectName: x.projectName }, whItem(WH.lycao(), `${x.files ? tr('trash.files') : tr(x.mode === 'solo' ? 'new.modeSolo' : x.mode === 'group' ? 'new.modeGroup' : 'new.modeDebate')} · ${tr('trash.daysLeft', { n: x.daysLeft })}`))}
     <div class="acts"><button type="button" class="btn sm" data-tr-restore="${esc(x.id)}">${esc(tr('trash.restore'))}</button><button type="button" class="btn ghost sm danger" data-tr-del="${esc(x.id)}">${ICON.trash}${esc(tr('trash.deleteForever'))}</button><span class="aerr" role="alert"></span></div></div>`;
 const trashBar = () => `<div class="archbar"><div><span>${esc(tr('trash.notice'))}</span>${TRASH.items.length ? `<button type="button" class="btn ghost sm danger" data-tr-empty>${esc(tr('trash.emptyBtn'))}</button>` : ''}</div></div>`;
 const listOf = (d, k) => k === 'trash' ? TRASH.items : k === 'archive' ? ARCH.sessions : k === 'debates' ? DEBATES.rooms : k === 'agents' ? (d.sessions ?? []) : k === 'active' ? activeOf(d) : k === 'kept' ? keptOf(d) : k.startsWith('tag-') ? byTime([...rooms(d), ...(d.sessions ?? [])].filter(x => `tag-${x.tag}` === k)) : d[k] ?? [];

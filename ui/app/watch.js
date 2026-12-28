@@ -7,7 +7,7 @@ const watchName = s => (s.source ? [s.projectName, whereOf(s).replace(` · ${tr(
 // 고를 수 있는 대화: 보관하지 않은 채널과 열린 세션. 일하는 것 먼저, 그다음 최근 것. 넘기기는 말을 넣을 수 있는 1:1만. 짝 기기의 채널은 서버가 끝난 때를 모른다
 function watchables(self, give) {
   if (!DASHDATA) return [];
-  const on = x => x.status === 'working', ok = x => x.id !== self && (!give || (x.source ? x.canReply !== false : x.mode === 'solo' && !x.closed));
+  const on = x => x.status === 'working', ok = x => x.id !== self && x.mode !== 'group' && (!give || (x.source ? x.canReply !== false : x.mode === 'solo' && !x.closed));
   return [...new Map([...rooms(DASHDATA).filter(r => !r.archived && !isFar(r.id) && !isCoach(r.id)), ...(DASHDATA.sessions ?? [])].filter(ok).map(x => [x.id, x])).values()].sort((a, b) => on(b) - on(a) || (timeOf(b) ?? 0) - (timeOf(a) ?? 0));
 }
 function openWatch(give, room, pick = null) { // pick = 미리 고른 대화 { id, name }

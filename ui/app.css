@@ -1166,6 +1166,17 @@
   .slash .sl { padding:7px 10px; border-radius:8px; cursor:pointer; } .slash .sl[aria-selected="true"] { background:var(--soft); box-shadow:inset 0 0 0 1px var(--line-2); }
   .slash .sl code { padding:0; border:0; background:none; font:500 13px/1.5 var(--mono); color:var(--text); } .slash .sl .hint { margin-left:8px; font:400 12.5px/1.5 var(--mono); color:var(--muted); }
   .slash .sl small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 12.5px/1.5 var(--sans); color:var(--tx-2); }
+  .slash .sl.who { display:flex; align-items:center; gap:8px; font:400 13.5px/1.4 var(--sans); } .slash .sl.who b { flex:none; font-weight:600; } .slash .sl.who .d { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; color:var(--muted); }
+  /* 그룹 채팅 (group.js): 채팅 고르는 목록은 새 채널 화면과 대화상대 칸이 같이 쓴다 */
+  #guests { margin-bottom:14px; } #guests[hidden], #guestOn[hidden] { display:none; }
+  #guestOn { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; } .gchip { display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:4px 8px 4px 4px; border-radius:8px; background:var(--soft); font-size:13px; } .gchip:hover { background:var(--hover); } .gchip span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .gchip > svg { width:12px; height:12px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; color:var(--muted); }
+  .gq { width:100%; padding:8px 11px; border:1px solid var(--line-2); border-radius:8px; background:var(--bg); color:var(--text); font:14px/1.5 var(--sans); } .gq:focus-visible { outline:2px solid var(--accent); outline-offset:-1px; }
+  .gl { margin-top:6px; } .gl .adi .av { width:30px; height:30px; min-width:30px; } .gl .adi small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .gl .adi[aria-pressed=true] { box-shadow:none; } .gl .adi + .adi { margin-top:2px; } .gk { flex:none; min-width:16px; font-size:13px; font-weight:600; color:var(--tx-2); text-align:right; }
+  .gpg { display:flex; gap:12px; align-items:center; justify-content:center; padding:8px 0 0; font-size:13px; color:var(--muted); } .gpg[hidden] { display:none; }
+  #invite > .gq { width:calc(100% - 32px); margin:0 16px; } #invite > .gl { padding:0 8px; }
+  .passln { margin:0 20px 12px 64px; font-size:12.5px; color:var(--muted); } .text b.at { font-weight:650; }
+  .profile [data-chatgo] { margin-top:10px; width:100%; }
+  @media (max-width:720px) { .gq { font-size:16px; } .passln { margin-left:56px; margin-right:12px; } .gpg .btn { min-height:44px; padding:0 18px; } .gchip { min-height:36px; } }
   .slash .sl-n { padding:8px 10px; font:400 12.5px/1.5 var(--sans); color:var(--muted); }
   #chat, #agentView { position:relative; }
   /* 맨 아래로: 대화 칸 가운데, 입력칸·대기 중 상자 바로 위. 아래 칸이 커지면 같이 올라가서 그 안의 버튼을 덮지 않는다 */

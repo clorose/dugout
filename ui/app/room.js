@@ -214,6 +214,7 @@ function askTalkHtml(a) {
 }
 function renderRoom(view, first = 0) {
   const { state, history } = view, talks = (view.asks ?? []).filter(a => !first || a.at >= (history[first]?.ts ?? 0)).sort((a, b) => a.at - b.at), woke = new Set((view.asks ?? []).map(a => a.wake).filter(Boolean)); // woke = 답이 왔다고 AI를 깨운 말. 물은 상자에 답이 있어 다시 보이지 않는다
+  const group = state.mode === 'group', callable = group ? [...state.members, ...history.filter(e => e.kind === 'ai')] : [], calls = h => group ? markCalls(h, callable) : h;
   $('#log').classList.toggle('dm', !view.kind);
   const html = [], boxed = new Set(), asks = []; // boxed = 상자로 그린 허락 요청, asks = 답을 기다리는 허락 요청. 진행 상황보다 아래(맨 끝)에 둔다
   const askAt = mergeAskAt(view), doneAsk = mergeDoneMap(history);
@@ -226,10 +227,10 @@ function renderRoom(view, first = 0) {
     const cont = continues(prev, e) && !e.took; // 걸린 시간은 이름 줄에 보인다
     if (e.kind === 'user' && state.coach && /^\[(?:lycao|duggle)\]/.test(e.text)) html.push(coachNote(e));
     else if (e.kind === 'user') {
-      html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:md(e.text), cont, me:true }));
+      html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:calls(md(e.text)), cont, me:true }));
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
-      html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, role:e.role, model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, took:e.took, before:stepsFold(e), html:bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis }), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+      html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, role:e.role, model:group ? member ? chatOf(member) : e.from : e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, took:e.took, before:stepsFold(e), html:calls(bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis })), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
       if (i === askAt) html.push(mergeAsk(e, view));
       else if (doneAsk.has(i)) html.push(mergeAskDone(e, doneAsk.get(i), view));
     } else if (e.kind === 'chair') {
@@ -258,6 +259,8 @@ function renderRoom(view, first = 0) {
     } else if (e.event === 'changes') { // Discord에서 부르는 알림. 웹에서는 답이 온 것으로 안다
     } else if (e.event === 'did') { // 일하는 중에 새 말을 읽기 전까지 한 일과 말
       html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, ts:e.ts, before:stepsFold(e), cont }));
+    } else if (e.event === 'pass') { // 이어서 넘긴 것은 마지막 것이 한 줄로 그린다
+      if (history[i + 1]?.event === 'pass') continue; let j = i; while (history[j - 1]?.event === 'pass') j--; html.push(passHtml(history.slice(j, i + 1)));
     } else if (e.event === 'compacted') {
       html.push(packHtml(e));
     } else if (e.event === 'cleared') {
@@ -278,22 +281,22 @@ function renderRoom(view, first = 0) {
   }
   html.push(...talks.map(askTalkHtml));
   if (html.length && state.mode !== 'solo') html.push(docOffer(view));
-  return html.length ? [...html, '<div id="liveSlot" hidden></div>', ...asks] : state.coach ? [coachEmpty(state.coach)] : [`<div class="placeholder">${esc(state.mode === 'solo' ? tr('room.startSolo', { name: state.members[0]?.label ?? '' }) : tr('room.startDebate'))}</div>`];
+  return html.length ? [...html, '<div id="liveSlot" hidden></div>', ...asks] : state.coach ? [coachEmpty(state.coach)] : [`<div class="placeholder">${esc(group ? tr('grp.start') : state.mode === 'solo' ? tr('room.startSolo', { name: state.members[0]?.label ?? '' }) : tr('room.startDebate'))}</div>`];
 }
 
 // ---------- 대화상대 패널 ----------
 function renderPeople(state) {
   const members = state?.members ?? [];
-  const solo = state.mode === 'solo';
-  $('#inRoom').innerHTML = members.map(m => `<div class="person">${av(m.id, m.label)}<div class="name" data-who="${esc(m.id)}">${esc(m.label)}${roleWord(m.id) ? `<small title="${esc(roleWord(m.id))}">${esc(roleWord(m.id))}</small>` : ''}${m.model ? `<small>${esc(modelText(m.model))}</small>` : ''}</div>
+  const solo = state.mode === 'solo', group = state.mode === 'group';
+  if (group) groupPeople(state); else $('#inRoom').innerHTML = members.map(m => `<div class="person">${av(m.id, m.label)}<div class="name" data-who="${esc(m.id)}">${esc(m.label)}${roleWord(m.id) ? `<small title="${esc(roleWord(m.id))}">${esc(roleWord(m.id))}</small>` : ''}${m.model ? `<small>${esc(modelText(m.model))}</small>` : ''}</div>
     ${!solo && members.length > 2 ? `<button class="btn ghost sm" data-leave="${m.id}">${esc(tr('act.kick'))}</button>` : ''}</div>`).join('') || '<div class="person" style="color:var(--muted)">—</div>';
   $('#inviteHead').hidden = $('#invite').hidden = solo;
-  $('#invite').innerHTML = ADAPTERS.map(a => { const n = members.filter(m => (m.cli ?? m.id) === a.id).length; return `<div class="person">${av(a.id, a.label)}<div class="name">${esc(a.label)}<small>${esc(n ? tr('chat.inRoomCount', { n }) : adapterModel(a) ?? tr('common.defaultModel'))}</small></div>
+  if (!group) $('#invite').innerHTML = ADAPTERS.map(a => { const n = members.filter(m => (m.cli ?? m.id) === a.id).length; return `<div class="person">${av(a.id, a.label)}<div class="name">${esc(a.label)}<small>${esc(n ? tr('chat.inRoomCount', { n }) : adapterModel(a) ?? tr('common.defaultModel'))}</small></div>
       <button class="btn sm" data-join="${a.id}">${esc(tr('act.invite'))}</button></div>`; }).join('');
-  $('#roomInfo').innerHTML = `${esc(tr('cwd.title'))}<br>${state.workspace && !state.workspace.done ? `${esc(state.workspace.src)}<br>${esc(tr('room.copiedFiles', { n: state.workspace.files.length }))}` : esc(state.cwd)}<br><br>${esc(solo ? tr('room.soloInfo') : `${tr('room.maxRounds', { n: state.maxRounds ?? 6 })}${state.lang === 'en' ? tr('room.langEn') : state.lang === 'compact' ? tr('room.langCompact') : ''}`)}`;
+  if (group) $('#roomInfo').textContent = tr('grp.info'); else $('#roomInfo').innerHTML = `${esc(tr('cwd.title'))}<br>${state.workspace && !state.workspace.done ? `${esc(state.workspace.src)}<br>${esc(tr('room.copiedFiles', { n: state.workspace.files.length }))}` : esc(state.cwd)}<br><br>${esc(solo ? tr('room.soloInfo') : `${tr('room.maxRounds', { n: state.maxRounds ?? 6 })}${state.lang === 'en' ? tr('room.langEn') : state.lang === 'compact' ? tr('room.langCompact') : ''}`)}`;
   $('#peopleBtn').hidden = false;
   $('#peopleBtn .faces').innerHTML = members.slice(0, 3).map(m => av(m.id, m.label, 'sm')).join('');
-  $('#peopleBtn .cnt').textContent = members.length;
+  $('#peopleBtn .cnt').textContent = group ? tr('grp.count', { n: members.length + 1 }) : members.length; // 그룹 채팅은 나까지 센다
 }
 
 // 대화상대 칸의 토큰. 1:1은 위쪽과 같이 현재와 누적을 나누고, 누적을 끄면 여기서도 숨긴다. 토론은 참가자마다 쓴 양
@@ -314,9 +317,9 @@ function applyTitle({ state, history, kind, named }) {
   if (state.coach) { drawHead('title', { id: current, title: tr('coach.title'), fixed: true, note: tr('coach.only', { project: state.coach }) }); document.title = `${tr('coach.roomTitle', { project: state.coach })} · lycao`; return hint(input, tr('coach.input')); }
   const own = state.title || history.find(e => e.kind === 'user')?.text.slice(0, 30) || tr('new.title'), title = named ?? own;
   const row = DASHDATA && rooms(DASHDATA).find(r => r.id === current);
-  drawHead('title', { id: current, room: true, project: row?.projectName, place: row && placeOf(row), kind, title, own: named ? own : null });
+  drawHead('title', { id: current, room: true, project: row?.projectName, place: row && placeOf(row), kind: state.mode === 'group' ? 'group' : kind, title, own: named ? own : null });
   noteTab(current, title, state.members.map(m => cliOf(m.id)));
-  document.title = `${title} · lycao`; hint(input, tr('chat.inputTo', { title }));
+  document.title = `${title} · lycao`; hint(input, state.mode === 'group' ? tr('grp.input') : tr('chat.inputTo', { title }));
 }
 const drawRoomQueue = v => drawQueue($('#roomQ'), v.running || v.held ? v.queue : [], [], v.when, v.running ? (v.state.sent ?? []).map(x => x.text) : [], v.push, v.held);
 // Claude·Codex는 대화 기록에서 읽은 값만 쓴다. 답에 붙은 usage는 그 차례에 부른 것을 다 더한 값이라 훨씬 크다
@@ -326,7 +329,7 @@ function roomRing({ state, history, ring }) {
   const fresh = !history.slice(cutOf(history) + 1).some(e => e.kind === 'ai'); // 답을 받았는데 기록을 못 찾으면 0이 아니라 모르는 것이다
   TOKNOW = u?.input ? tok(u.input) : fresh ? '0' : '—'; $('#tokNow').textContent = m ? tr('tok.now', { n: TOKNOW }) : ''; $('#tokNow').title = tr('tok.nowTitle');
   const c = agy ? ring : u; // Antigravity는 기록을 못 찾으면 비워 둔다. 답에 붙은 usage로 채우면 늘 꽉 찬다
-  renderCtxRing($('#roomCtx'), c?.input || 0, c?.model, c?.window, c?.cap, cli);
+  renderCtxRing($('#roomCtx'), state.mode === 'group' ? 0 : c?.input || 0, c?.model, c?.window, c?.cap, cli);
   drawUsage({ state, history });
 }
 // 위쪽의 토큰: 현재(지금 대화에 든 양, /clear를 하면 0부터) · 누적(이 채널에서 쓴 것을 모두 더한 양, 옆 단추로 끈다). 토론은 AI가 여럿이라 누적만 있다
@@ -389,7 +392,7 @@ function applyView(view) {
   $('#typing').textContent = !running ? ''
     : state.asking?.length ? tr(state.asking[0].kind ? 'room.waitingYou' : 'room.askingYou', { name: labelOf(state.asking[0].who) })
     : state.task && state.speaking ? tr('room.writingDocBy', { name: labelOf(state.speaking) })
-    : state.compacting ? tr('room.compacting') : state.packing ? tr('room.packing') : state.speaking ? tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
+    : state.compacting ? tr('room.compacting') : state.packing ? tr('room.packing') : state.mode === 'group' ? state.speaking ? tr('grp.reading', { name: whoIs(state.members.find(m => m.id === state.speaking) ?? { label: labelOf(state.speaking) }) }) : '' : state.speaking ? tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
   $('#stop').hidden = !running;
   input.disabled = false;
   syncSend();

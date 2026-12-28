@@ -138,7 +138,7 @@ function renderNav() {
   if (pressing) { pendingDash = true; return; }
   // 다시 그려도 키보드로 고른 줄을 놓치지 않게 한다
   const ae = document.activeElement?.closest?.('#side .fl'), back = ae && ['f', 'p'].map(k => ae.dataset[k] != null && `#side [data-${k}="${CSS.escape(ae.dataset[k])}"]`).find(Boolean);
-  const fresh = unseenOf(d), news = { active: activeOf(d).filter(isNew).length, debates: fresh.filter(x => !x.source && x.mode !== 'solo' && x.status !== 'merge').length };
+  const fresh = unseenOf(d), news = { active: activeOf(d).filter(isNew).length, debates: fresh.filter(x => !x.source && x.mode === 'debate' && x.status !== 'merge').length };
   const fHtml = FILTERS.map(([k, key]) => { const c = k === 'hq' ? hqTodo() : k === 'trash' ? TRASH.items.length : k === 'archive' ? ARCH.projects.reduce((a, p) => a + Number(p.n), 0) : k === 'debates' ? DEBATES.total : listOf(d, k).length;
     return `${k === 'servers' ? '<div class="nav-sep"></div>' : ''}<button type="button" class="fl ${c ? '' : 'zero'} ${news[k] ? 'hot' : ''}" data-f="${k}" ${!PROJECT && !searchQ && FILTER === k ? 'aria-current="true"' : ''}>${markOf(k, c)}<span class="tx">${esc(tr(key))}</span>${badge(news[k])}<span class="c">${c}</span></button>`; }).join('');
   if (fHtml !== lastFiltersHtml) { syncHtml($('#filters'), lastFiltersHtml = fHtml); }

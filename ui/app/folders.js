@@ -219,6 +219,11 @@ $('#newForm').onsubmit = async e => {
     FILTER = 'agents'; PROJECT = null; renderDash();
     return openAgent(r.id);
   }
+  if (mode === 'group') {
+    $('#create').disabled = true; const r = await api('/api/rooms', { json: { mode, title: f.get('title'), text: f.get('text'), chats: GROUP.map(r => r.id) } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+    renderSeats(); if (r.error) { $('#newErr').textContent = r.error; return; }
+    e.target.reset(); return open(r.id);
+  }
   if (mode === 'debate' && style && !ROLES) { if (f.get('text').trim()) makeRoles(); return; }
   const body = { title: f.get('title'), text: f.get('text'), mode, seats, roles: mode === 'debate' && ROLES ? ROLES.roles : [], files: mode === 'debate' && cwdValue && !reviewing() ? ROLES?.files ?? [] : [], ...(reviewing() && { review: review.room }), chair: mode === 'debate' ? chair : null, cwd: cwdValue, here: workHere(), lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
   $('#create').disabled = true;

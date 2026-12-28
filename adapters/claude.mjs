@@ -60,9 +60,9 @@ export default {
   // perm: 1:1 작업의 권한 (1:1 작업은 보통 live로 켜 두고, 이것은 그러지 못할 때). ask는 물어볼 곳이 없어서 edit처럼 한다. auto = 위험한 일만 Claude Code가 골라 막는다, full = 아무것도 막지 않는다. 둘 다 도구와 폴더를 제한하지 않는다
   //   격리한 참가자는 어느 권한이든 lycao 샌드박스를 벗어나지 못한다
   // fork: 이어 가되 새 세션 ID로 (원래 세션에는 이번 대화가 붙지 않는다)
-  async turn({ sandbox, prompt, sessionId, cwd, model: spec, timeoutMs, write, perm, fork }) {
+  async turn({ sandbox, prompt, sessionId, cwd, model: spec, timeoutMs, write, perm, fork, dirs = [] }) {
     const { model, effort } = splitEffort(spec);
-    const args = ['-p', '--output-format', 'json', '--add-dir', readyUploads()]; // 붙여넣은 이미지(lib/uploads.mjs)를 작업 폴더 밖에서도 읽게 한다
+    const args = ['-p', '--output-format', 'json', '--add-dir', readyUploads(), ...dirs]; // 붙여넣은 이미지(lib/uploads.mjs)를 작업 폴더 밖에서도 읽게 한다
     if (sessionId) args.push('--resume', sessionId, ...(fork ? ['--fork-session'] : []));
     if (model) args.push('--model', model);
     if (effort) args.push('--effort', effort);

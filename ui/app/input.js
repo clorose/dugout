@@ -183,11 +183,13 @@ function showProfile(who, anchor) {
   const r = (anchor.closest('.m')?.querySelector('.gut .who') ?? anchor).getBoundingClientRect();
   profile = document.createElement('div');
   profile.className = 'profile';
-  profile.innerHTML = `<div class="top">${av(who, labelOf(who))}<div><b>${esc(labelOf(who))}</b><small>${esc(m ? (curState.mode === 'solo' ? tr('new.modeSolo') : m.base ? tr('chat.memberBase') : tr('chat.memberInvited')) : tr('chat.memberLeft'))}</small></div></div>`
+  profile.innerHTML = `<div class="top">${av(who, labelOf(who))}<div><b>${esc(labelOf(who))}</b><small>${esc(m && isGroup() ? chatOf(m) : m ? (curState.mode === 'solo' ? tr('new.modeSolo') : m.base ? tr('chat.memberBase') : tr('chat.memberInvited')) : tr('chat.memberLeft'))}</small></div></div>`
     + (m ? `<div class="lb">${esc(tr('common.model'))}<button type="button" class="mp-btn box" aria-haspopup="dialog" aria-expanded="false"></button></div><div class="note">${esc(tr('chat.modelNote'))}</div>` : '')
-    + (m && curState.mode !== 'solo' ? `<label>${esc(tr('chat.duty'))}<select class="roleSel"><option value="">${esc(tr('chat.dutyCustom'))}</option>${Object.keys(STYLES.duties).map(n => `<option value="${esc(n)}" ${m.role?.name === n ? 'selected' : ''}>${esc(dutyName(n))}</option>`).join('')}</select></label>
+    + (m && isGroup() && itemOf(m.room) ? `<button type="button" class="btn sm" data-chatgo="${esc(m.room)}">${esc(tr('grp.openChat'))}</button>` : '')
+    + (m && curState.mode !== 'solo' && !isGroup() ? `<label>${esc(tr('chat.duty'))}<select class="roleSel"><option value="">${esc(tr('chat.dutyCustom'))}</option>${Object.keys(STYLES.duties).map(n => `<option value="${esc(n)}" ${m.role?.name === n ? 'selected' : ''}>${esc(dutyName(n))}</option>`).join('')}</select></label>
       <textarea class="roleDuty" aria-label="${esc(tr('chat.dutyAria'))}" placeholder="${esc(tr('chat.dutyPlaceholder'))}">${esc(m.role ? dutyShown(m.role) : '')}</textarea><button type="button" class="btn sm roleSave">${esc(tr('chat.dutySave'))}</button>` : '');
   document.body.append(profile);
+  const go = profile.querySelector('[data-chatgo]'); if (go) go.onclick = () => { closeProfile(); open(go.dataset.chatgo); };
   // 슬랙처럼 아바타 오른쪽에 위를 맞춰 띄우고, 화면 아래로 넘치면 위로 올린다 (카드 높이는 목록을 불러온 뒤 기준)
   const h = Math.max(210, profile.offsetHeight);
   profile.style.left = Math.min(r.right + 8, innerWidth - profile.offsetWidth - 8) + 'px';
@@ -501,7 +503,7 @@ $('#logEnd').onclick = () => { autoscroll = true; logTop = 0; slideEnd($('#log')
 $('#agentEnd').onclick = () => { agentPin = null; agentAtEnd = true; agentTop = 0; slideEnd($('#agentBody')); };
 $('#tokOpen').onclick = () => $('#people').classList.toggle('open');
 $('#tokEye').onclick = () => { try { localStorage.setItem('dugout:toksum', tokSumOn() ? '0' : '1'); } catch {} drawTok(lastView); drawUsage(lastView); };
-$('#peopleBtn').onclick = () => $('#people').classList.toggle('open');
+$('#peopleBtn').onclick = () => { $('#people').classList.toggle('open'); if (isGroup()) groupPeople(curState); };
 $('#closePeople').onclick = () => $('#people').classList.remove('open');
 $('#people').onclick = async e => {
   const j = e.target.closest('[data-join]'), l = e.target.closest('[data-leave]');

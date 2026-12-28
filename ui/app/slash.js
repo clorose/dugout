@@ -11,6 +11,7 @@ function loadSlash(k) {
 const slashHits = (l, q) => { const has = l.filter(c => c.name.toLowerCase().includes(q)), first = c => c.name.toLowerCase().startsWith(q); return [...has.filter(first), ...has.filter(c => !first(c))]; };
 function closeSlash() { SLASH.open = false; $('#slash').hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
 function drawSlash() {
+  const c = callHits(); if (c) return drawCalls(c);
   const k = slashKey(), q = input.value.match(/^\/([\w:-]*)$/)?.[1].toLowerCase();
   if (!k || q == null || document.activeElement !== input || SLASH.off === input.value) return closeSlash();
   SLASH.off = null; loadSlash(k);
@@ -19,6 +20,14 @@ function drawSlash() {
   SLASH.at = SLASH.open && SLASH.q === q ? Math.max(0, SLASH.list.findIndex(c => c.name === was)) : 0; SLASH.q = q; SLASH.open = true;
   const box = $('#slash'); box.hidden = false; input.setAttribute('aria-expanded', 'true');
   box.innerHTML = `<div class="sl-h" id="slashH">${esc(tr('slash.title'))}</div><div role="listbox" aria-labelledby="slashH" id="slashList">${SLASH.list.map((c, i) => `<div role="option" id="sl${i}" class="sl" data-i="${i}" aria-selected="${i === SLASH.at}"><code>/${esc(c.name)}</code>${c.hint ? `<span class="hint">${esc(c.hint)}</span>` : ''}<small>${esc(c.desc)}</small></div>`).join('')}</div>${ready ? SLASH.list.length ? '' : `<div class="sl-n">${esc(tr('slash.none'))}</div>` : `<div class="sl-n">${esc(tr('slash.loading'))}</div>`}`;
+  markSlash();
+}
+// 그룹 채팅에서 @를 쳤을 때: 참가자 이름 (group.js의 callHits)
+function drawCalls(c) {
+  if (document.activeElement !== input || SLASH.off === input.value) return closeSlash();
+  SLASH.at = SLASH.open && SLASH.q === `@${c.q}` ? Math.min(SLASH.at, c.list.length - 1) : 0; Object.assign(SLASH, { off: null, q: `@${c.q}`, list: c.list, put: c.put, open: true });
+  const box = $('#slash'); box.hidden = false; input.setAttribute('aria-expanded', 'true');
+  box.innerHTML = `<div class="sl-h" id="slashH">${esc(tr('grp.call'))}</div><div role="listbox" aria-labelledby="slashH" id="slashList">${c.list.map((x, i) => `<div role="option" id="sl${i}" class="sl who" data-i="${i}" aria-selected="${i === SLASH.at}">${av(x.id, x.name, 'sm')}<b>${esc(x.name)}</b><span class="d">${esc(x.desc)}</span></div>`).join('')}</div>`;
   markSlash();
 }
 function markSlash() {
@@ -30,6 +39,7 @@ function markSlash() {
 // 뒤에 붙일 말이 없는 명령은 바로 보내고, 나머지는 입력칸에 채워 넣는다. Tab은 늘 채우기만 한다
 function pickSlash(i, run = true) {
   const c = SLASH.list[i]; if (!c) return;
+  if (SLASH.q?.startsWith('@')) { SLASH.put(c); SLASH.off = input.value; closeSlash(); input.dispatchEvent(new Event('input')); return input.focus(); }
   input.value = `/${c.name}${c.run ? '' : ' '}`; SLASH.off = input.value; closeSlash(); input.dispatchEvent(new Event('input')); input.focus();
   if (run && c.run) $('#send').click();
 }

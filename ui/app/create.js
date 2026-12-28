@@ -1,6 +1,6 @@
 // ---------- 새 채널 ----------
 // 가운데 화면에서 바로 시작한다. 참가자 = 자리 목록. 자리마다 CLI와 모델이 따로라 같은 CLI를 여러 번 넣을 수 있다 (Claude 1, Claude 2).
-// 자리 순서 = 말하는 순서 (칩을 끌어서 바꾼다). mode: debate(둘 이상이 토론) | solo(하나와 1:1 작업, 파일 수정)
+// 자리 순서 = 말하는 순서 (칩을 끌어서 바꾼다). mode: group(있는 채팅을 초대한 그룹 채팅, group.js) | debate(둘 이상이 토론) | solo(하나와 1:1 작업, 파일 수정)
 let seats = [], mode = 'debate', openMenu = null, chair = 'claude'; // chair = 의장 CLI (토론만, null = 의장 없이 찬반 투표)
 // 토론 종류. style: '' = 역할 없이 바로 시작, 그 밖에는 종류 이름
 // ROLES = 시작 전에 보여 주는 각자 할 일 { style, roles }. 참가자나 종류를 바꾸면 지운다
@@ -84,7 +84,7 @@ function showNew(on) { if (on) showPane('newView'); }
 let LIVE = { tmux: false, clis: [] };
 const solo1 = () => mode === 'solo' || mode === 'live';
 function setMode(m) {
-  mode = m;
+  mode = m; if (m === 'group') return; // 자리 대신 채팅을 고른다
   if (m === 'live') { if (!LIVE.clis.some(c => c.id === seats[0]?.cli)) seats = [{ cli: LIVE.clis[0]?.id ?? 'claude', model: null }]; else seats = seats.slice(0, 1); if (!cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? ''); }
   else if (m === 'solo') { seats = seats.slice(0, 1); if (!cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? ''); }
   else if (seats.length < 2) seats.push({ cli: secondCli(seats[0]?.cli), model: null });
@@ -115,13 +115,14 @@ function soloNote() {
   const key = { ok: 'new.noteSolo', empty: 'new.noteEmpty', none: 'new.noteNoGit' }[TREE[p]]; return key ? tr(key, { cwd: p }) : ' ';
 }
 function renderSeats() {
-  const solo = solo1(), live = mode === 'live';
+  const solo = solo1(), live = mode === 'live', group = mode === 'group';
   const liveCli = LIVE.clis.find(c => c.id === seats[0]?.cli);
-  $('#newHead').textContent = live ? tr('new.headLiveCli', { name: liveCli?.label ?? seats[0]?.cli }) : solo ? tr('new.headSoloTo', { name: seatName(0) }) : tr('new.headDebate');
+  $('#newHead').textContent = group ? tr('new.headGroup') : live ? tr('new.headLiveCli', { name: liveCli?.label ?? seats[0]?.cli }) : solo ? tr('new.headSoloTo', { name: seatName(0) }) : tr('new.headDebate');
   // 채팅·터미널 세션은 입력칸 하단의 통합 선택 버튼 하나만 둔다(중복 '바꾸기' 제거). 토론은 자리 순서·의장이 필요해 위에 둔다
-  $('#seatChips').hidden = solo;
+  $('#seatChips').hidden = solo || group; $('#cwdBtn').hidden = group; renderGuests();
   $('#soloSeat').hidden = !solo;
-  if (solo) {
+  if (group) $('#soloSeat').innerHTML = $('#seatChips').innerHTML = '';
+  else if (solo) {
     const x0 = seats[0];
     $('#seatChips').innerHTML = '';
     $('#soloSeat').innerHTML = x0
@@ -134,22 +135,22 @@ function renderSeats() {
       // 의장: 토론하지 않고 진행만 한다. 참가자와 같은 AI여도 세션이 따로다
       + `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="${esc(tr('new.chairTitle'))}">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>${esc(tr('common.chair'))}</b><small>${esc(chair ? ADAPTERS.find(a => a.id === chair)?.label ?? chair : tr('new.noChair'))}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>`;
   }
-  $('#modeSeg').innerHTML = [['solo', tr('new.modeSolo')], ['debate', tr('new.modeDebate')], ...(LIVE.tmux && LIVE.clis.length ? [['live', tr('new.modeLive')]] : [])].map(([v, t]) => `<button type="button" role="tab" aria-selected="${mode === v}" data-mode="${v}" class="${mode === v ? 'on' : ''}">${esc(t)}</button>`).join('');
-  $('#whoNote').textContent = live ? (cwdValue ? `${tr('new.noteLive', { cwd: cwdValue })}${$('#newForm').text.value.trim() && !liveCli?.firstArg ? tr('new.noteLiveNoFirst') : ''}` : tr('new.needCwd'))
+  $('#modeSeg').innerHTML = [['solo', tr('new.modeSolo')], ['group', tr('new.modeGroup')], ['debate', tr('new.modeDebate')], ...(LIVE.tmux && LIVE.clis.length ? [['live', tr('new.modeLive')]] : [])].map(([v, t]) => `<button type="button" role="tab" aria-selected="${mode === v}" data-mode="${v}" class="${mode === v ? 'on' : ''}">${esc(t)}</button>`).join('');
+  $('#whoNote').textContent = group ? GROUP.length < 2 ? tr('new.needChats') : tr('new.noteGroup', { names: GROUP.map(r => `${membersWord(r)}(${r.title})`).join(', ') }) : live ? (cwdValue ? `${tr('new.noteLive', { cwd: cwdValue })}${$('#newForm').text.value.trim() && !liveCli?.firstArg ? tr('new.noteLiveNoFirst') : ''}` : tr('new.needCwd'))
     : solo ? (cwdValue ? soloNote() : tr('new.needCwdSolo'))
     : seats.length < 2 ? tr('new.needTwo') : orderNote() ? tr('new.orderStyle', { order: orderNote() }) : `${tr('new.orderSeats', { order: seats.map((_, i) => seatName(i)).join(' → ') })}${chair ? tr('new.orderChair') : ''}`;
   const text = $('#newForm').text.value.trim();
   // 첫 메시지가 있으면 바로 시작, 비어 있으면 빈 채널만 만든다
-  $('#create').innerHTML = live ? esc(tr('new.createLive')) : text ? `${esc(solo ? tr('new.createSolo') : tr('new.createDebate'))} <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg>` : esc(tr('new.createPlain'));
-  $('#create').disabled = solo ? seats.length !== 1 || !cwdValue : seats.length < 2 || planBusy || (!!style && !text);
+  $('#create').innerHTML = group ? esc(tr('new.createGroup')) : live ? esc(tr('new.createLive')) : text ? `${esc(solo ? tr('new.createSolo') : tr('new.createDebate'))} <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg>` : esc(tr('new.createPlain'));
+  $('#create').disabled = group ? GROUP.length < 2 : solo ? seats.length !== 1 || !cwdValue : seats.length < 2 || planBusy || (!!style && !text);
   renderStyles();
   $('#reviewNote').hidden = !reviewing(); if (reviewing()) $('#reviewNote').textContent = tr(review.files ? 'new.reviewNote' : 'new.reviewNoteTalk', { title: review.title });
   // 종류를 골랐으면 먼저 각자 할 일을 정해 보여 주고, 그다음에 시작한다
   if (mode === 'debate' && style && !ROLES) $('#create').textContent = planBusy ? tr('new.planningRoles') : tr('new.planRoles');
   if (mode === 'debate' && planBusy && !ROLES) $('#whoNote').textContent = tr('new.planning');
-  $('#newForm').text.placeholder = live ? tr('new.placeholderLive') : solo ? tr('new.placeholderSolo') : tr('new.placeholderDebate');
+  $('#newForm').text.placeholder = group ? tr('new.placeholderGroup') : live ? tr('new.placeholderLive') : solo ? tr('new.placeholderSolo') : tr('new.placeholderDebate');
   $('#newForm').elements.title.placeholder = tr(solo ? 'new.namePlaceholderSolo' : 'new.namePlaceholder');
-  for (const r of document.querySelectorAll('#adv .debate-only')) r.hidden = solo;
+  for (const r of document.querySelectorAll('#adv .debate-only')) r.hidden = solo || group;
   $('#advBtn').hidden = live;
   keepPick(); // 자리를 새로 그려도 떠 있는 고르기 창을 그 자리에 잇는다
 }
@@ -209,7 +210,7 @@ function openNew(presetCwd = '', presetMode = 'debate', here = false, of = null)
   if (es) { es.close(); es = null; }
   closePick(); current = null; currentAgent = null; markSel(); screen('detail');
   $('#newForm').reset(); $('#newErr').textContent = ''; $('#adv').hidden = true;
-  mode = presetMode; review = of; openMenu = null; chair = firstCli(); style = ''; dropRoles();
+  mode = presetMode; review = of; GROUP = []; openMenu = null; chair = firstCli(); style = ''; dropRoles();
   seats = (presetMode === 'debate' ? [chair, secondCli(chair)] : [chair]).map(cli => ({ cli, model: null }));
   if (of) { style = '코드리뷰'; seats = [of.seat, { cli: secondCli(of.seat.cli), model: null }]; $('#newForm').text.value = tr('dbt.review'); $('#newForm').elements.title.value = tr('new.reviewTitle', { title: of.title }); }
   TREE = {}; cwdValue = presetCwd; cwdHere = here ? presetCwd : ''; syncCwd(); renderSeats(); loadFolders();

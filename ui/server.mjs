@@ -21,6 +21,7 @@ import {
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles, workerOf } from '../lib/engine.mjs';
 import { asksOf, cancelAsk } from '../lib/ask.mjs';
+import { openGroup, inviteTo } from '../lib/group.mjs';
 import { reviewTarget, openReview } from '../lib/review.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { mergeView, mergeFileDiff, writeTitle, openTree } from '../lib/merge.mjs';
@@ -124,7 +125,7 @@ function setWatch(id, b) {
 }
 // AI가 이름으로 고를 수 있는 대화 (lib/relay.mjs). 다른 기기의 세션은 뺀다
 const talksNow = async () => [
-  ...indexedRooms().filter(r => r.archived !== 'tag').map(r => ({ id: r.id, title: r.title, project: r.projectName, cwd: loadState(dirOf(r.id))?.cwd, ai: r.members.map(m => m.label).join(', '), at: r.mtime, working: r.status === 'working', canTell: r.mode === 'solo' && !r.closed })),
+  ...indexedRooms().filter(r => r.archived !== 'tag' && r.mode !== 'group').map(r => ({ id: r.id, title: r.title, project: r.projectName, cwd: loadState(dirOf(r.id))?.cwd, ai: r.members.map(m => m.label).join(', '), at: r.mtime, working: r.status === 'working', canTell: r.mode === 'solo' && !r.closed })),
   ...(await collectSessions({ peers: false })).filter(s => s.source !== 'remote').map(s => ({ id: s.id, title: s.title, project: s.projectName, cwd: s.project, ai: s.agent, at: s.reply?.ts ?? s.since, working: s.status === 'working', canTell: s.canReply !== false })),
 ];
 setInterval(async () => { if (watching) return; watching = true; try {
@@ -537,7 +538,7 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/debate/plan') {
     const b = await readBody(req), seats = Array.isArray(b.seats) ? b.seats : [];
     if (!String(b.text ?? '').trim()) return json(res, 400, { error: tt('err.needTopic') });
-    if (seats.length < 2 || seats.length > 20) return json(res, 400, { error: tt('err.needTwo') });
+    if (seats.length < 2 || seats.length > 20) return json(res, 400, { error: tt(st.mode === 'group' ? 'err.groupTwo' : 'err.needTwo') });
     const prev = b.prev && STYLES[b.prev.style] ? { style: b.prev.style, roles: seats.map((_, i) => cleanRole(b.prev.roles?.[i])), files: Array.isArray(b.prev.files) ? b.prev.files.map(String).slice(0, 500) : [] } : null;
     let cwd; try { cwd = b.cwd?.trim() ? checkCwd(b.cwd.trim()) : null; } catch (e) { return json(res, 400, { error: e.message }); }
     return json(res, 200, await planRoles({ style: STYLES[b.style] ? b.style : '토론', text: String(b.text).trim(), seats: seats.map(s => ({ label: String(s.label) })), cwd, prev, ask: String(b.ask ?? '') }));
@@ -569,6 +570,11 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/rooms') {
     const b = await readBody(req);
     const text = b.text?.trim();
+    if (b.mode === 'group') { // 채팅 여럿을 초대한 그룹 채팅 (lib/group.mjs)
+      let id; try { id = openGroup({ chats: b.chats, title: String(b.title ?? ''), text: text ?? '' }); } catch (e) { return json(res, 400, { error: e.message }); }
+      if (text) { postToInbox(dirOf(id), text); ensureRunner(dirOf(id)); }
+      return json(res, 201, { id });
+    }
     const autoTitle = b.mode === 'solo' && !b.title?.trim(); // 1:1은 임시 이름으로 시작하고 AI가 한 번 짓는다
     const title = b.title?.trim() || (autoTitle ? animalName() : text ? text.split('\n')[0].slice(0, 30) : null);
     // seats = [{ cli, model }] 말하는 순서대로. 같은 CLI가 여러 번 와도 된다. 없으면 기본 멤버
@@ -704,6 +710,7 @@ async function roomRoute(req, res, url) {
       const b = await readBody(req);
       // join의 who는 CLI 이름 (같은 CLI를 또 넣을 수 있다), leave의 who는 참가자 ID
       const st = loadState(dir);
+      if (action === 'join' && st.mode === 'group') { try { inviteTo(dir, b.chat); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); } }
       if (action === 'join' && !adapters[b.who]) return json(res, 400, { error: tt('err.unknownMemberNamed', { name: b.who }) });
       if (action === 'join' && st.mode === 'solo') return json(res, 400, { error: tt('err.soloNoInvite') });
       if (action === 'leave' && !st.members.some(m => m.id === b.who)) return json(res, 400, { error: tt('err.notMember', { name: b.who }) });
@@ -748,7 +755,7 @@ async function roomRoute(req, res, url) {
     if (req.method === 'POST' && action === 'role') {
       const b = await readBody(req), st = loadState(dir);
       if (!st?.members.some(m => m.id === b.who)) return json(res, 400, { error: tt('err.notMember', { name: b.who }) });
-      if (st.mode === 'solo') return json(res, 400, { error: tt('err.dutyDebateOnly') });
+      if (st.mode === 'solo' || st.mode === 'group') return json(res, 400, { error: tt('err.dutyDebateOnly') });
       postControl(dir, 'role', b.who, null, { role: cleanRole(b.role) });
       applyControlIfIdle(dir);
       return json(res, 200, { ok: true });
@@ -806,7 +813,7 @@ async function roomRoute(req, res, url) {
     if (req.method === 'POST' && action === 'switch') {
       const b = await readBody(req);
       const name = b?.to === 'solo' ? '작업' : null; // 채팅을 토론으로 바꾸지는 않는다. 리뷰는 새 토론을 연다 (POST /api/rooms의 review)
-      if (!name || loadState(dir)?.coach) return json(res, 400, { error: tt('err.needSwitchMode') });
+      if (!name || loadState(dir)?.coach || loadState(dir)?.mode === 'group') return json(res, 400, { error: tt('err.needSwitchMode') });
       const r = await roomCommand(dir, { name, args: String(b?.args ?? '') });
       if (r.send) { postToInbox(dir, r.send); ensureRunner(dir); return json(res, 200, { ok: true, text: r.text ?? null }); }
       return json(res, 400, { error: r.text ?? tt('err.cannotSwitch') });
