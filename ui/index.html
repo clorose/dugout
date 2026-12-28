@@ -230,7 +230,7 @@
         <div class="set-row"><b id="lbT-read" data-i18n="set.timeRead">읽은 대화 활동 유지 시간</b><select id="timeRead" class="set-sel" data-time="read" aria-labelledby="lbT-read"></select></div>
         <div class="set-row"><b id="lbT-stale" data-i18n="set.timeStale">오래 멈춘 대화 접기</b><select id="timeStale" class="set-sel" data-time="stale" aria-labelledby="lbT-stale"></select></div>
         <div class="set-row"><b id="lbT-auto" data-i18n="set.timeAuto">응답 없는 대화 자동 보관</b><select id="timeAuto" class="set-sel" data-time="auto" aria-labelledby="lbT-auto"></select></div>
-        <div class="set-row" id="updRow" hidden><div><b id="lbUpd" data-i18n="upd.label">새 버전 확인</b><small class="set-note" id="updDesc"></small><small class="set-note upd-now"><span id="updSay" role="status"></span> <button type="button" id="updCheck" data-i18n="upd.checkNow">지금 확인</button></small></div><div class="theme two" id="updSeg" role="group" aria-labelledby="lbUpd"><button type="button" data-upd="0" data-i18n="set.noteOff">끔</button><button type="button" data-upd="1" data-i18n="set.noteOn">켬</button></div></div>
+        <div class="set-row" id="updRow" hidden><div><b id="lbUpd" data-i18n="upd.label">업데이트 확인</b><small class="set-note" id="updDesc"></small><small class="set-note upd-now"><span id="updSay" role="status"></span> <button type="button" id="updCheck" data-i18n="upd.checkNow">지금 확인</button></small></div><div class="theme two" id="updSeg" role="group" aria-labelledby="lbUpd"><button type="button" data-upd="0" data-i18n="set.noteOff">끔</button><button type="button" data-upd="1" data-i18n="set.noteOn">켬</button></div></div>
         <p class="err-text" id="timeErr" role="alert"></p>
       </div>
       <div id="setPane-orca" role="tabpanel" aria-labelledby="setTab-orca" hidden>
@@ -346,7 +346,7 @@
 <dialog id="updDlg" aria-labelledby="updH">
   <div class="fhead"><b id="updH"></b><button type="button" id="updClose" data-i18n="common.close">닫기</button></div>
   <div class="upd-b"><p id="updText"></p><div id="updCmd"></div><progress id="updBar" max="100" hidden></progress><p class="err-text" id="updErr" role="alert"></p>
-    <div class="upd-f"><a id="updNotes" target="_blank" rel="noopener" data-i18n="upd.notes">달라진 점</a><button type="button" class="btn sm" id="updGo" autofocus data-i18n="upd.go">업데이트하고 다시 켜기</button></div></div>
+    <div class="upd-f"><a id="updNotes" target="_blank" rel="noopener" data-i18n="upd.notes">릴리스 노트</a><button type="button" class="btn sm" id="updGo" autofocus data-i18n="upd.go">업데이트 및 재시작</button></div></div>
 </dialog>
 <dialog id="changelogDlg">
   <div class="fhead"><b id="changelogHead" data-i18n="app.changelog">업데이트 노트</b><button type="button" id="changelogClose" data-i18n="common.close">닫기</button></div>

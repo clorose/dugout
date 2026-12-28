@@ -56,7 +56,7 @@ test('맥 앱: 켜면 한 번 확인하고, 창에서 눌러야 한 번만 설�
   await expect.poll(() => asked(page, 'update-install')).toBe(1);
   await say(page, { state: 'getting', pct: 37 });
   await expect(page.locator('#updGo')).toContainText('37%'); await expect(page.locator('#updBar')).toHaveAttribute('value', '37'); await expect(page.locator('#updGo')).toBeDisabled();
-  await say(page, { state: 'putting' }); await expect(page.locator('#updGo')).toContainText('설치하는 중'); await expect(page.locator('#updGo')).toBeDisabled();
+  await say(page, { state: 'putting' }); await expect(page.locator('#updGo')).toContainText('설치 중'); await expect(page.locator('#updGo')).toBeDisabled();
   expect(await asked(page, 'update-install')).toBe(1);
   await say(page, { state: 'failed', text: '서명이 맞지 않습니다' });
   await expect(page.locator('#updErr')).toContainText('서명이 맞지 않습니다'); await expect(page.locator('#updGo')).toBeEnabled();
