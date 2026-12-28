@@ -70,7 +70,7 @@ const ROUTES = [
   ['GET', '/api/folders'], ['GET', '/api/folders/children?path=~'], ['GET', '/api/folders/status?path=~'], ['POST', '/api/folders/prefs'], ['POST', '/api/folders/roots'],
   ['GET', '/api/models'], ['POST', '/api/models'], ['GET', '/api/models/claude'],
   ['POST', '/api/rooms'],
-  ['GET', `/api/rooms/${R}/events`], ['POST', `/api/rooms/${R}/seen`], ['POST', `/api/rooms/${R}/message`], ['POST', `/api/rooms/${R}/queue`], ['POST', `/api/rooms/${R}/stop`],
+  ['GET', `/api/rooms/${R}/events`], ['POST', `/api/rooms/${R}/seen`], ['POST', `/api/rooms/${R}/message`], ['POST', `/api/rooms/${R}/queue`], ['POST', `/api/rooms/${R}/stop`], ['POST', `/api/rooms/${R}/unask`],
   ['POST', `/api/rooms/${R}/join`], ['POST', `/api/rooms/${R}/leave`], ['POST', `/api/rooms/${R}/delete`], ['POST', `/api/rooms/${R}/model`], ['POST', `/api/rooms/${R}/perm`], ['POST', `/api/rooms/${R}/answer`], ['POST', `/api/rooms/${R}/role`],
   ['POST', `/api/rooms/${R}/summary`], ['GET', `/api/rooms/${R}/context`], ['GET', `/api/rooms/${R}/file?path=a.md`], ['GET', `/api/rooms/${R}/commands`], ['GET', `/api/rooms/${R}/shown/0123456789abcdef.html`], ['GET', `/api/rooms/${R}/doc?ts=1`], ['POST', `/api/rooms/${R}/work`], ['GET', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/discard`], ['POST', `/api/rooms/${R}/switch`], ['POST', `/api/rooms/${R}/title`], ['POST', `/api/rooms/${R}/watch`], ['GET', `/api/rooms/${R}/before`],
 ];

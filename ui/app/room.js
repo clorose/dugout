@@ -105,7 +105,7 @@ $('#changelogClose').onclick = () => $('#changelogDlg').close();
 $('#changelogDlg').addEventListener('click', e => { if (e.target === $('#changelogDlg')) $('#changelogDlg').close(); });
 
 const openPatch = new Set(); // 펼쳐 둔 '바뀐 내용 보기' (새 글이 와서 다시 그려도 그대로 펼친다)
-for (const box of ['#log', '#agentBody']) $(box).addEventListener('toggle', e => { const k = e.target.dataset?.patch; if (k) openPatch[e.target.open ? 'add' : 'delete'](k); }, true);
+for (const box of ['#log', '#agentBody']) $(box).addEventListener('toggle', e => { const k = e.target.dataset?.patch; if (k) openPatch[e.target.open ? 'add' : 'delete'](k); const s = e.target.dataset?.shut; if (s) openPatch[e.target.open ? 'delete' : 'add'](`!${s}`); }, true);
 const patchHtml = p => `<pre>${p.split('\n').map(l => `<span class="${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}">${esc(l) || ' '}</span>`).join('')}</pre>`;
 // 선택지로 물은 것 (Claude의 AskUserQuestion). 고르는 중에 다시 그려도 고른 것이 남게 따로 둔다: 물음 id → 질문마다 고른 번호들
 const PICKS = {};
@@ -203,15 +203,26 @@ function gitHtml(h, i) { // → 빈 글이면 결과가 바로 아래에 있다
   return gitBox(e, { ic: 'push', cls: Date.now() - e.ts < 4000 ? 'up' : '', head: !g ? gitLegacy(e) : g.n ? gitFmt('git.pushed', to, { n: g.n, ...split }) : gitFmt('git.pushedNone', to), ...split }); // 방금 올라간 것만 점이 차오른다
 }
 
+// 다른 채팅에 물은 것(펼쳐 보임)과 다른 채팅에 답한 것(한 줄로 접힘). 기록이 아니라 방의 asks.json에서 온다 (lib/ask.mjs)
+//   펼친 것은 openPatch가 기억한다. 물은 것은 처음부터 펼쳐 두므로 접은 것을 같은 곳에 거꾸로 적는다
+function askTalkHtml(a) {
+  const k = `q${a.id}`, shut = `!${k}`, on = a.out ? !openPatch.has(shut) : openPatch.has(k), who = `${a.peer.label ?? ''}${a.peer.label ? `(${a.peer.title})` : a.peer.title}`;
+  const row = (m, ts, body) => `<div class="qa">${av(m.cli, m.label, 'sm')}<div><div class="qn">${esc(m.label ?? '')}<time>${esc(hm(ts))}</time></div><div class="text">${body}</div></div></div>`;
+  const end = a.state === 'wait' ? `<div class="qw"><i class="spin" aria-hidden="true"></i><span>${esc(tr('ask.waiting', { ai: a.peer.label ?? a.peer.title }))}</span><button type="button" class="btn ghost sm" data-askx="${esc(a.id)}">${esc(tr('common.cancel'))}</button></div>`
+    : a.state === 'cancel' ? `<div class="qw">${esc(tr('ask.cancelled'))}</div>` : a.state === 'fail' ? `<div class="qw bad">${esc(tr('ask.failed', { msg: a.error }))}</div>` : row(a.out ? a.peer : a.me, a.doneAt, md(a.answer));
+  return `<details class="qtalk${a.out ? '' : ' in'}" data-${a.out ? 'shut' : 'patch'}="${k}"${on ? ' open' : ''}><summary>${a.out ? '' : av(a.peer.cli, a.peer.label, 'sm')}<span>${esc(tr(a.out ? 'ask.out' : 'ask.in', { who }))}</span></summary>${row(a.out ? a.me : a.peer, a.at, md(a.text))}${end}</details>`;
+}
 function renderRoom(view, first = 0) {
-  const { state, history } = view;
+  const { state, history } = view, talks = (view.asks ?? []).filter(a => !first || a.at >= (history[first]?.ts ?? 0)).sort((a, b) => a.at - b.at), woke = new Set((view.asks ?? []).map(a => a.wake).filter(Boolean)); // woke = 답이 왔다고 AI를 깨운 말. 물은 상자에 답이 있어 다시 보이지 않는다
   $('#log').classList.toggle('dm', !view.kind);
   const html = [], boxed = new Set(), asks = []; // boxed = 상자로 그린 허락 요청, asks = 답을 기다리는 허락 요청. 진행 상황보다 아래(맨 끝)에 둔다
   const askAt = mergeAskAt(view), doneAsk = mergeDoneMap(history);
   for (let i = 0; i < history.length; i++) {
     const e = history[i], prev = i > first ? history[i - 1] : undefined;
     if (i < first && !(e.event === 'ask' && state.asking?.some(a => a.id === e.ask))) continue;
+    if (i >= first) while (talks.length && talks[0].at < e.ts) html.push(askTalkHtml(talks.shift()));
     if (i < first) { /* 날짜는 보이는 말에만 */ } else if (!i && e.event === 'cleared') { /* 비운 자리는 안 보인다 */ } else if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
+    if (e.kind === 'user' && woke.has(e.text.split('\n')[0])) continue;
     const cont = continues(prev, e) && !e.took; // 걸린 시간은 이름 줄에 보인다
     if (e.kind === 'user' && state.coach && /^\[(?:lycao|duggle)\]/.test(e.text)) html.push(coachNote(e));
     else if (e.kind === 'user') {
@@ -265,6 +276,7 @@ function renderRoom(view, first = 0) {
       html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.event === 'tidied' ? 'lines' : e.kind === 'end' ? 'end' : ''));
     }
   }
+  html.push(...talks.map(askTalkHtml));
   if (html.length && state.mode !== 'solo') html.push(docOffer(view));
   return html.length ? [...html, '<div id="liveSlot" hidden></div>', ...asks] : state.coach ? [coachEmpty(state.coach)] : [`<div class="placeholder">${esc(state.mode === 'solo' ? tr('room.startSolo', { name: state.members[0]?.label ?? '' }) : tr('room.startDebate'))}</div>`];
 }
@@ -351,6 +363,7 @@ async function loadEarly(force) {
 }
 $('#log').addEventListener('scroll', () => loadEarly(), { passive: true });
 $('#log').addEventListener('click', e => { if (e.target.closest('[data-early]')) loadEarly(true); });
+$('#log').addEventListener('click', async e => { const b = e.target.closest('[data-askx]'); if (!b) return; b.disabled = true; const r = await post('unask', { id: b.dataset.askx }); if (r?.error) { b.disabled = false; popup(r.error); } });
 // 긴 채널을 처음부터 다 그리면 열 때와 창 크기를 바꿀 때 화면이 멈춘다. 마지막 LOGN개만 그리고, 위로 올리면 앞쪽을 이어 그린다
 const LOGN = 60, LOGAT = {}; // LOGAT = 채널 id → 그리기 시작한 말의 시각
 const showFrom = (h, i) => { i = Math.max(0, i); while (i > 0 && h[i - 1].ts === h[i].ts) i--; LOGAT[current] = h[i]?.ts; return i; };

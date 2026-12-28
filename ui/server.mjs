@@ -20,6 +20,7 @@ import {
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles, workerOf } from '../lib/engine.mjs';
+import { asksOf, cancelAsk } from '../lib/ask.mjs';
 import { reviewTarget, openReview } from '../lib/review.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { mergeView, mergeFileDiff, writeTitle, openTree } from '../lib/merge.mjs';
@@ -638,7 +639,7 @@ async function roomRoute(req, res, url) {
     const id = decodeURIComponent(sv[1]), name = decodeURIComponent(sv[2]); return sendShown(req, res, safeId(id) && shownPath(dirOf(id), name), name);
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|commands|watch|before|left|file)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|unask|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|commands|watch|before|left|file)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
@@ -650,13 +651,13 @@ async function roomRoute(req, res, url) {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', ...(gz && { 'content-encoding': 'gzip', vary: 'accept-encoding' }) }); gz?.pipe(res);
       const put = t => { if (gz) { gz.write(t); gz.flush(constants.Z_SYNC_FLUSH); } else res.write(t); };
       let sent = [];
-      const files = [join(dir, 'history.jsonl'), join(dir, 'state.json'), join(dir, 'inbox'), join(ROOT, 'watches.json')];
+      const files = [join(dir, 'history.jsonl'), join(dir, 'state.json'), join(dir, 'asks.json'), join(dir, 'inbox'), join(ROOT, 'watches.json')];
       let ring = 'null', tasks = '';
       const send = () => {
         const st = loadState(dir), r = roomRing(st), history = loadHistory(dir), lines = history.map(e => JSON.stringify(e)); ring = JSON.stringify(r);
         const bg = tasksFor(dir, st); tasks = JSON.stringify(bg);
         let from = 0; if (tail) while (from < sent.length && from < lines.length && sent[from] === lines[from]) from++; sent = lines;
-        put(`data: ${JSON.stringify({ ping: true, ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && noFolder(dir, st), ...(st?.mode === 'debate' && { worker: workerOf(st, history)?.label }) })}\n\n`);
+        put(`data: ${JSON.stringify({ ping: true, ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), asks: asksOf(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && noFolder(dir, st), ...(st?.mode === 'debate' && { worker: workerOf(st, history)?.label }) })}\n\n`);
       };
       send();
       const listener = () => send();
@@ -831,6 +832,7 @@ async function roomRoute(req, res, url) {
       try { await trashRoom(id); forgetTalk(id); return json(res, 200, { ok: true }); }
       catch (e) { return json(res, 500, { error: e.message }); }
     }
+    if (req.method === 'POST' && action === 'unask') return json(res, 200, { ok: cancelAsk(dir, String((await readBody(req))?.id ?? '')) }); // 다른 채팅에 물은 것을 거둔다 (lib/ask.mjs)
     if (req.method === 'POST' && action === 'stop') {
       return json(res, 200, { ok: !!stopRoom(dir) });
     }

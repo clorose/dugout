@@ -214,6 +214,15 @@
   #log.dm .att { margin-left:20px; }
   @media (max-width:720px) { .att, #log.dm .att, .hookln, .mask { margin-left:12px; margin-right:12px; } }
 
+  /* 다른 채팅에 물은 것과 답한 것 (room.js의 askTalkHtml) */
+  .qtalk { margin:12px 20px 12px 64px; max-width:640px; border-left:2px solid var(--line-2); padding:2px 0 2px 14px; }
+  .qtalk > summary { display:flex; align-items:center; gap:6px; width:fit-content; max-width:100%; font-size:13px; font-weight:600; color:var(--tx-2); cursor:pointer; list-style:none; } .qtalk > summary::-webkit-details-marker { display:none; }
+  .qtalk > summary > span { min-width:0; overflow-wrap:anywhere; } .qtalk > summary::after { content:''; flex:none; width:6px; height:6px; border:solid var(--muted); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); transition:transform .12s; } .qtalk[open] > summary::after { transform:translateY(-2px) rotate(45deg); }
+  .qtalk.in { border-left:0; padding-left:0; } .qtalk.in > summary { font-weight:400; color:var(--muted); } .qtalk.in > .qa { margin-left:9px; }
+  .qtalk .av.sm { width:20px; min-width:20px; height:20px; border-radius:6px; } .qa { display:grid; grid-template-columns:20px minmax(0,1fr); gap:9px; margin-top:10px; } .qa .qn { font-size:13px; font-weight:600; } .qa .qn time { margin-left:6px; font-size:12px; font-weight:400; color:var(--muted); } .qa .text { overflow-wrap:anywhere; } .qa .text > :first-child { margin-top:0; }
+  .qw { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--muted); } .qw.bad { color:var(--red); overflow-wrap:anywhere; }
+  #log.dm .qtalk { margin-left:20px; } @media (max-width:720px) { .qtalk, #log.dm .qtalk { margin-left:12px; margin-right:12px; } }
+
   .placeholder { margin:60px auto; color:var(--muted); text-align:center; }
 
   #chat > footer { padding:0 20px 6px; }

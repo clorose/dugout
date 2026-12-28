@@ -78,14 +78,16 @@ const arg = k => { const i = args.indexOf(k); return i < 0 ? null : args[i + 1];
     return no ? rule.denied || '거절됨' : rule.reply != null ? rule.reply : '가짜 ' + tool + '의 ' + n + '번째 답입니다.';
   };
   if (require('./_live-cli.cjs')(args, turn, request => log({ op: 'control', request, pid: process.pid }))) return;
-  let reply; try { reply = await turn({ prompt: await stdin() }); } catch (e) { console.error(String(e)); process.exit(1); }
+  let reply; try { reply = await turn({ prompt: tool === 'agy' ? arg('-p') || '' : await stdin() }); } // agy는 프롬프트를 -p 인자로만 받는다
+   catch (e) { console.error(String(e)); process.exit(1); }
   if (tool === 'claude') console.log(JSON.stringify({ result: reply, session_id: 'fake-claude-session', usage: { input_tokens: 1200, output_tokens: 80 } }));
   else if (tool === 'codex') {
     const out = arg('-o'); if (out) fs.writeFileSync(out, reply);
     console.log(JSON.stringify({ type: 'thread.started', thread_id: 'fake-codex-thread' }));
     console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: reply } }));
     console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 900, output_tokens: 60 } }));
-  } else console.log(reply);
+  } else if (tool === 'agy') console.log(JSON.stringify({ status: 'SUCCESS', conversation_id: 'fake-agy-conversation', response: reply, usage: { input_tokens: 700, output_tokens: 40 } }));
+  else console.log(reply);
 })();
 `;
 

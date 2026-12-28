@@ -50,6 +50,7 @@ import { takeMarks } from './lib/marks.mjs';
 import { loadTitles, setTitle } from './lib/titles.mjs';
 import { keepPast } from './lib/past.mjs';
 import { postRelay, tooMany } from './lib/relay.mjs';
+import { newAsk } from './lib/ask.mjs';
 import { coachLook, coachNow } from './lib/coach.mjs';
 import { keepVisuals, moreVisuals, readyVisuals } from './lib/visuals.mjs';
 import { withEffort } from './lib/effort.mjs';
@@ -116,7 +117,7 @@ function soloBriefing(me) {
 // 한 단위의 일이 끝나면 합치자고 묻는 법 (lib/merge.mjs). 새 대화의 규칙에도, 이 기능이 생기기 전에 시작한 대화에도 한 번 알린다
 const tellMerge = me => { if (state.coach || me.mergeTold || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = true; return `\n\n${prompt('merge-ask')}`; };
 // 다른 대화를 기다리거나 일을 넘기는 법과 푸시를 맡기는 법 (lib/relay.mjs). 한 번만 알린다. 안내가 크게 바뀌면 RELAY_RULES를 올려 다시 알린다
-const RELAY_RULES = 4;
+const RELAY_RULES = 5;
 const tellRelay = me => { if (state.coach || me.relayTold === RELAY_RULES) return ''; me.relayTold = RELAY_RULES; return `\n\n${prompt('relay')}`; };
 // 지금 대화 제목. 바꾼 이름은 state.json이 아니라 titles.json에 있다 (lib/titles.mjs)
 const roomId = () => dir.split('/').pop();
@@ -126,12 +127,12 @@ const tellTitle = me => { const title = titleNow(), first = !!state.autoTitle &&
 // 답 끝에 적은 줄(lib/marks.mjs)을 뗀다 → { said: 기록에 넣을 것, title: 새 제목, relays: 다른 대화에 할 것 }. 합칠 것이 없으면 합치자고 묻지 않는다
 function saidBy(raw) {
   const { text, merge, title, relays } = takeMarks(raw, { coach: !!state.coach }), wt = merge && openTree(state);
-  return { title, relays, said: { text: text || (relays ? tt(relays.some(r => r.op !== 'push') ? 'relay.only' : 'push.only') : merge ? tt('merge.ready') : title ? tt('sys.titled', { title }) : text), ...(wt && hasWork(wt) && { merge: { title: merge } }) } };
+  return { title, relays, said: { text: text || (relays ? tt(relays.every(r => r.op === 'push') ? 'push.only' : relays.every(r => r.op === 'ask') ? 'ask.only' : 'relay.only') : merge ? tt('merge.ready') : title ? tt('sys.titled', { title }) : text), ...(wt && hasWork(wt) && { merge: { title: merge } }) } };
 }
 function relay(list = []) {
   if (!list.length) return;
   if (tooMany(history)) return void add({ kind: 'system', event: 'relay-stopped', text: tt('relay.tooMany') });
-  for (const x of list) postRelay(roomId(), x);
+  for (const x of list) postRelay(roomId(), x.op === 'ask' ? { ...x, ask: newAsk(dir, members[0], x) } : x);
 }
 function retitle(me, title) {
   if (!title || title === titleNow()) return;
