@@ -263,6 +263,19 @@ test('휴지통: 영구 삭제와 비우기는 한 번 더 눌러야 하고, 확
   expect(existsSync(app.roomDir('room-keep'))).toBe(true); // 휴지통 밖의 대화는 건드리지 않는다
 });
 
+test('폴더 열기: 이름 옆 아이콘과 우클릭 메뉴에서 그 프로젝트의 폴더를 연다. 브리핑과 찾기에서는 아이콘이 없다', async ({ page }) => {
+  // 진짜 Finder가 뜨지 않게 요청을 가로챈다
+  const asked = []; await page.route('**/api/projects/open', r => { asked.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true } }); });
+  await gotoApp(page, app); const btn = page.locator('#projOpen');
+  await expect(btn).toBeHidden();
+  await page.locator('#projects [data-p="gamma-cli"]').click({ button: 'right' });
+  await expect(page.locator('.ctx button svg')).toHaveCount(2); await page.locator('.ctx button', { hasText: '폴더 열기' }).click();
+  await expect.poll(() => asked).toEqual([{ name: 'gamma-cli' }]);
+  await openProject(page, 'gamma-cli'); await expect(btn).toHaveAccessibleName('폴더 열기'); await btn.click();
+  await expect.poll(() => asked.length).toBe(2); expect(asked[1]).toEqual({ name: 'gamma-cli' });
+  await page.locator('#dashQ').fill('감마'); await expect(page.locator('#listTitle')).not.toHaveText('gamma-cli'); await expect(btn).toBeHidden();
+});
+
 test('프로젝트 삭제: lycao에서만 빠지고 폴더와 대화는 남는다. +로 같은 폴더를 다시 추가하면 돌아온다', async ({ page }) => {
   // [ST] README "프로젝트 삭제": 보임 → 삭제(메뉴·브리핑에서 빠짐) → 되살리기. [L3·Neg] 확인을 취소하면 그대로
   const pop = page.locator('dialog.askbox');

@@ -284,11 +284,11 @@ function showCtx(ch, x, y, extra = []) {
     if (await takeOut(id, `/api/rooms/${encodeURIComponent(id)}/delete`)) loadTrash();
   };
 }
-// 메뉴 하나를 x, y에 띄운다. items = [[글, 할 일, 'danger'?]]
+// 메뉴 하나를 x, y에 띄운다. items = [[글, 할 일, 'danger'?, 앞에 붙일 아이콘?]]
 function menuAt(x, y, items) {
   closeCtx();
   ctxMenu = document.createElement('div'); ctxMenu.className = 'ctx';
-  ctxMenu.innerHTML = items.map(([t, , c], i) => `<button type="button" data-i="${i}" class="${c ?? ''}">${esc(t)}</button>`).join('');
+  ctxMenu.innerHTML = items.map(([t, , c, ico], i) => `<button type="button" data-i="${i}" class="${c ?? ''}${ico ? ' ic' : ''}">${ico ?? ''}${esc(t)}</button>`).join('');
   document.body.append(ctxMenu);
   ctxMenu.style.left = Math.min(x, innerWidth - ctxMenu.offsetWidth - 8) + 'px';
   ctxMenu.style.top = Math.min(y, innerHeight - ctxMenu.offsetHeight - 8) + 'px';
@@ -325,7 +325,7 @@ async function openProj(name) { const r = await api('/api/projects/open', { json
 // 왼쪽 프로젝트 줄과 태그 줄의 우클릭(폰은 길게 누르기)
 function sideMenu(el, x, y) {
   const p = el.closest('#projects [data-p], #projMore [data-p]')?.dataset.p, t = el.closest('#tagnav [data-f^="tag-"]')?.dataset.f.slice(4);
-  if (p) { menuAt(x, y, [...(isLocal ? [[tr('act.openFolder'), () => openProj(p)]] : []), [tr('act.removeProj'), () => removeProj(p), 'danger']]); return true; }
+  if (p) { menuAt(x, y, [...(isLocal ? [[tr('act.openFolder'), () => openProj(p), '', ICON.folder]] : []), [tr('act.removeProj'), () => removeProj(p), 'danger', ICON.trash]]); return true; }
   if (t) { menuAt(x, y, [[tr('act.rename'), () => startRename(t)], ...(DASHDATA?.tagNames?.[t] ? [[tr('tag.resetTo', { name: tr(`tag.${t}`) }), async () => { renaming = t; renderNav(); $('#tagnav input.rn').value = ''; endRename(true); }]] : [])]); return true; }
   return false;
 }

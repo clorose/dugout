@@ -544,6 +544,7 @@
   .ctx button { display:block; width:100%; text-align:left; padding:7px 10px; border-radius:6px; font-size:14px; }
   .ctx button:hover { background:var(--hover); }
   .ctx .danger { color:var(--red); }
+  .ctx button.ic { display:flex; align-items:center; gap:9px; } .ctx button.ic svg { flex:none; width:16px; height:16px; color:var(--muted); } .ctx button.ic.danger svg { color:inherit; }
   .ctx .no { color:var(--muted); cursor:default; } .ctx .no:hover { background:none; } .ctx .no small { display:block; margin-top:2px; font-size:12px; line-height:1.45; }
   .ctx .ex { max-width:290px; border-bottom:1px solid var(--line-2); border-radius:6px 6px 0 0; } .ctx .ex small { display:block; margin-top:2px; color:var(--muted); font-size:12px; line-height:1.45; word-break:keep-all; }
   .ctx .tags { display:flex; gap:2px; padding:4px 4px 6px; } .ctx .tags .tg { width:26px; height:26px; padding:0; margin:0; border-radius:50%; display:grid; place-items:center; background:transparent; }
@@ -1223,7 +1224,7 @@
   #projects .fl .pnew:hover { background:var(--soft); color:var(--text); }
   #projects .fl .pnew svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
   @media (hover:none) { #projects .fl .pnew { display:none; } }
-  #projNew { margin-left:auto; flex:none; }
+  #projNew { margin-left:auto; flex:none; } #projOpen { flex:none; width:26px; height:26px; margin-left:-4px; } #projOpen[hidden] { display:none; } #projOpen svg { width:17px; height:17px; }
   .mp-btn { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:260px; height:28px; padding:0 6px; border-radius:6px; color:var(--tx-2); font:500 12.5px/1 var(--sans); }
   .mp-btn:hover:not(:disabled), .mp-btn[aria-expanded="true"] { background:var(--hover); color:var(--text); }
   .mp-btn:disabled { opacity:1; }

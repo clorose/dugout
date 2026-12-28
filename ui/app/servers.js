@@ -185,7 +185,8 @@ function renderActSeg(l) {
   ACT_VIEWS.forEach(([k, key], i) => { const b = box.children[i], n = String(k === 'all' ? l.length : l.filter(x => inView(k, actGroupOf(x))).length); b.classList.toggle('on', ACT === k); b.setAttribute('aria-pressed', ACT === k); if (b.firstChild.textContent !== tr(key)) b.firstChild.textContent = tr(key); if (b.lastChild.textContent !== n) b.lastChild.textContent = n; });
 }
 $('#actSeg').onclick = e => { const b = e.target.closest('[data-act-view]'); if (!b) return; ACT = b.dataset.actView; shown = PAGE; $('#dashBody').scrollTop = 0; renderDash(); };
-function setHead(title, n, sub = '') { $('#listTitle').textContent = title; $('#listCount').textContent = n; $('#listSub').textContent = sub; }
+// proj = 이름 옆에 폴더 열기를 둘 프로젝트. 파일 관리자 창은 lycao가 켜진 컴퓨터에 뜨므로 그 컴퓨터에서 볼 때만 보인다
+function setHead(title, n, sub = '', proj = null) { $('#projOpen').hidden = !(proj && isLocal); $('#listTitle').textContent = title; $('#listCount').textContent = n; $('#listSub').textContent = sub; }
 const moreBtn = l => l.length > shown ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: l.length - shown }))}</button>` : '';
 // 프로젝트의 대화 순서: 상단 고정 → 최근 활동 순(보관됨은 아래로). 끌어서 옮긴 적이 있으면 옮긴 자리를 지키고, 그 뒤에 새로 연 것만 위에 둔다
 function talksOf(d, p = PROJECT) {
@@ -236,7 +237,7 @@ function renderDash() {
   if (PROJECT) {
     // 프로젝트: 코치와 탭(채팅·서버·워크트리)은 coach.js가 그린다
     n = '';
-    setHead(PROJECT, n);
+    setHead(PROJECT, n, '', PROJECT);
     $('#projNew').hidden = false;
     html = projectHtml(d);
   } else {
@@ -289,6 +290,7 @@ $('#projAddBtn').onclick = () => openPicker(async p => {
   if (r.error) return popup(r.error);
   await refresh(); pickFilter(null, r.name);
 }, tr('nav.addProject'));
+$('#projOpen').innerHTML = ICON.folder; $('#projOpen').onclick = () => PROJECT && openProj(PROJECT);
 $('#projNew').onclick = () => PROJECT && openNewFor(PROJECT);
 
 // 폰에서는 한 화면씩: 메뉴(nav) → 목록(list) → 오른쪽(detail)
