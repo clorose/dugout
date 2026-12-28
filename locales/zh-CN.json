@@ -568,6 +568,7 @@
   "mgr.jobDraftQueued": "撰写回复后加入队列",
   "mgr.jobHeld": "已搁置 · 需要你确认",
   "mgr.jobFailed": "无法判断",
+  "mgr.now.first": "即将首次检查",
   "mgr.stuck": "超过1分钟无响应",
   "mgr.now.fail": "检查失败 · {why}",
   "mgr.now.checked": "{ago}检查",

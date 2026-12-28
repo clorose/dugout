@@ -568,6 +568,7 @@
   "mgr.jobDraftQueued": "Wrote a reply and queued it",
   "mgr.jobHeld": "On hold · needs the owner's review",
   "mgr.jobFailed": "Could not decide",
+  "mgr.now.first": "First check soon",
   "mgr.stuck": "No response for 1m+",
   "mgr.now.fail": "Check failed · {why}",
   "mgr.now.checked": "Checked {ago}",

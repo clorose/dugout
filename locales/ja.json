@@ -568,6 +568,7 @@
   "mgr.jobDraftQueued": "返信を作成してキューに追加",
   "mgr.jobHeld": "保留 · オーナーの確認が必要",
   "mgr.jobFailed": "判断できず",
+  "mgr.now.first": "まもなく初回チェック",
   "mgr.stuck": "1分以上応答なし",
   "mgr.now.fail": "チェック失敗 · {why}",
   "mgr.now.checked": "{ago}チェック",

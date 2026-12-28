@@ -568,6 +568,7 @@
   "mgr.jobDraftQueued": "답장을 써서 대기열에 넣음",
   "mgr.jobHeld": "보류 · 확인 필요",
   "mgr.jobFailed": "판단하지 못함",
+  "mgr.now.first": "곧 첫 점검",
   "mgr.stuck": "1분 넘게 응답 없음",
   "mgr.now.fail": "점검 실패 · {why}",
   "mgr.now.checked": "{ago} 점검",
