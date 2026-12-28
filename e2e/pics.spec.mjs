@@ -55,8 +55,15 @@ test('뱃지: 붙인 그림의 글자에만 딱 맞게 덮이고, 줄이 바뀌�
   await ta.evaluate((e, i) => { e.setRangeText('', i - 1, i, 'end'); e.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward' })); }, (await seatOf(ta, 2))[1]); await expect(b).toHaveCount(0); await expect(ta).toHaveValue(/하고 {1,2}끝$/); await expect(thumbs(page)).toHaveCount(0); expect(await page.evaluate(() => DRAFTS['pic-b'])).not.toMatch(/[\u2060\u2064]/);
   // 뱃지를 고른 채 "["로 시작하는 글을 써도 친 글이 남는다
   await ta.fill(''); await paste(page, '#input', 90, 60, 'gold'); await expect(b).toHaveCount(1); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('[이'); await expect(ta).toHaveValue('[이'); await expect(b).toHaveCount(0);
-  await ta.fill('줄\n'.repeat(20)); await page.keyboard.press('ControlOrMeta+End'); await paste(page, '#input', 90, 60, 'navy'); await expect(b).toHaveCount(1); await ta.evaluate(e => { e.scrollTop = 1e6; });
-  const off = () => page.evaluate(() => [$('#chat .picov').scrollTop, $('#input').scrollTop]); await expect.poll(async () => { const [x, y] = await off(); return y > 0 && Math.abs(x - y) <= 1; }).toBe(true); await ta.evaluate(e => { e.scrollTop = 40; }); await expect.poll(off).toEqual([40, 40]); await ta.fill('');
+  await ta.fill('줄\n'.repeat(20)); await page.keyboard.press('ControlOrMeta+End'); await paste(page, '#input', 90, 60, 'navy'); await expect(b).toHaveCount(1); // 글과 뱃지는 한 상자에서 같이 움직인다. 스크롤한 바로 그 순간(다음 그림을 그리기 전)에도 글에서 떨어져 있지 않다
+  const gap = top => ta.evaluate((e, top) => { e.box.scrollTop = top; const y = x => Math.round(x.getBoundingClientRect().top); return [y(document.querySelector('#chat .picov')) - y(e), e.scrollTop, e.box.scrollTop > 0]; }, top);
+  expect(await gap(1e6)).toEqual([0, 0, true]); expect(await gap(40)).toEqual([0, 0, true]);
+  // 줄을 늘리면 커서가 있는 끝이 보이고, 위로 옮기면 따라 올라간다. 너비가 바뀌어 줄이 늘어도 잘리지 않는다
+  const low = () => ta.evaluate(e => Math.round(e.box.scrollHeight - e.box.clientHeight - e.box.scrollTop)), whole = () => ta.evaluate(e => e.scrollHeight - e.clientHeight);
+  await page.keyboard.press('ControlOrMeta+End'); for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+Enter'); await page.keyboard.type('끝줄'); await expect.poll(low).toBeLessThan(8); expect((await ta.boundingBox()).height).toBeGreaterThan(400); expect(await ta.evaluate(e => e.box.clientHeight)).toBeLessThanOrEqual(200);
+  for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowUp'); await expect.poll(() => ta.evaluate(e => e.box.scrollTop)).toBeLessThan(12);
+  await page.keyboard.type('긴 글이 좁아지면 줄이 늘어난다 '.repeat(6)); await page.setViewportSize({ width: 320, height: 844 }); await expect.poll(whole).toBeLessThanOrEqual(1); await expect.poll(same).toEqual([true, true]);
+  await ta.fill('');
 });
 
 // 폰은 1px 선을 더 가늘게 그려 입력칸 너비가 소수점이 된다. 덮는 글의 너비를 반올림하면 줄 끝에 걸린 글자가 다른 줄로 가서 뱃지가 밀린다

@@ -48,7 +48,7 @@ function renderPlan() {
     <input data-i="${i}" value="${esc(it.text)}" ${it.merge && !it.error ? 'disabled' : ''} aria-label="${esc(tr('plan.textAria', { name: it.name ?? '' }))}"><button type="button" class="rm" data-rm="${i}" aria-label="${esc(tr('act.remove'))}">${X}</button>${guess(it)}${to(it, i)}${alias(it, i)}</div>`).join('')}
     <div class="pf"><span class="msg">${[[PLAN.filter(it => !it.path && !it.target).length, n => esc(tr('plan.needProj', { n }))], [PLAN.filter(it => it.path && (it.error || noTalk(it))).length, n => esc(tr('plan.skipCount', { n }))]].filter(x => x[0]).map(([n, f]) => f(n)).join(' · ')}</span><button type="button" class="btn ghost sm" data-cancel>${esc(tr('common.cancel'))}</button><button type="button" class="btn sm" data-send ${ok.length ? '' : 'disabled'}>${esc(tr('act.sendCount', { n: ok.length }))}</button></div></div>`)}`;
 }
-const syncCmd = () => { hint(cmdIn); $('#cmdGo').disabled = !cmdIn.value.trim() || uploading(cmdIn); cmdIn.style.height = 'auto'; cmdIn.style.height = Math.min(cmdIn.scrollHeight, 240) + 'px'; syncSeats(); keepCmd(); seeTo(); };
+const syncCmd = () => { hint(cmdIn); $('#cmdGo').disabled = !cmdIn.value.trim() || uploading(cmdIn); cmdIn.fitText?.(); syncSeats(); keepCmd(); seeTo(); };
 // 쓰던 지시는 새로고침해도 남긴다. 누구에게 쓰던 것인지와, 쓸 때 보던 프로젝트의 글자도 같이 적는다: 그사이 순서가 바뀌어도 A/는 쓸 때의 A다
 let cmdBack = false; // 되살리기 전에는 적지 않는다 (빈 칸으로 덮어쓰지 않게)
 function keepCmd() { if (!cmdBack) return; const text = cmdIn.value || PLAN && PLAN_TEXT || ''; if (text.trim()) DRAFTS['hq:cmd'] = { text, seats: [...(SEATS ?? [])], ...(PICKED && { pick: PICKED }) }; else if (DRAFTS['hq:cmd']) delete DRAFTS['hq:cmd']; }

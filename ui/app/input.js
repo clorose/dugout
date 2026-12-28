@@ -112,7 +112,7 @@ function syncSend() { $('#send').disabled = input.disabled || !saysSome(input) |
 function fitInput(ta, max, box, low, down) {
   if (hasQuote(ta.value)) max = Math.max(max, Math.min(360, Math.round(innerHeight * .4))); // 답글을 여러 개 달면 한눈에 보이게 더 키운다
   const end = low(), top = box.scrollTop;
-  ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, max) + 'px';
+  ta.box.style.maxHeight = `${max}px`; ta.fitText();
   if (end) down(); else box.scrollTop = top;
 }
 const logDown = () => { const l = $('#log'); l.scrollTop = l.scrollHeight; logTop = l.scrollTop; }, agentDown = () => { const l = $('#agentBody'); l.scrollTop = l.scrollHeight; agentTop = l.scrollTop; };
@@ -356,7 +356,7 @@ function insertQuote(raw, inChat, exact = false) {
   const ta = inChat ? input : $('#agentIn'), q = clipQuote(raw, exact); if (ta.disabled || !q) return;
   const had = ta.value.trimEnd(); ta.focus();
   ta.value = `${had ? `${had}\n\n` : ''}${q.split('\n').map(l => `> ${l}`).join('\n')}\n\n`;
-  ta.setSelectionRange(ta.shown.length, ta.shown.length); ta.dispatchEvent(new Event('input')); ta.scrollTop = ta.scrollHeight;
+  ta.setSelectionRange(ta.shown.length, ta.shown.length); ta.dispatchEvent(new Event('input')); ta.box.scrollTop = ta.box.scrollHeight;
 }
 // 드래그로 선택한 대화 글 바로 위에 "채팅에 추가" 플로팅 버튼 표시
 let selPick = null;

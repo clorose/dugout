@@ -242,7 +242,7 @@
   #send svg { width:16px; height:16px; }
   .stop-btn { flex:none; width:32px; height:28px; border-radius:6px; display:grid; place-items:center; color:var(--red); border:1.5px solid var(--red); background:var(--red-bg); } .stop-btn[hidden] { display:none; } .stop-btn:hover { background:var(--red); color:#fff; } .stop-btn:disabled { opacity:.45; } .stop-btn svg { width:14px; height:14px; fill:currentColor; }
   /* 크게 쓰기: 입력칸을 화면 절반 넘게 키운다. 위에 마지막 답은 남겨 둔다. 높이는 글에 맞춰 style로 들어가서 여기서 이긴다 */
-  .composer.big textarea { height:58dvh !important; max-height:none !important; }
+  .composer.big .picin { height:58dvh; max-height:none !important; } .composer.big textarea { min-height:58dvh; }
   /* 대화 입력칸의 아랫줄: 왼쪽(크게 보기·권한), 가운데(모델·컨텍스트), 오른쪽(중단·보내기). 중단이 생기고 없어져도 가운데는 움직이지 않는다 */
   .bar.tri { display:grid; grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr); gap:12px; } .bar.tri > div { display:flex; align-items:center; gap:10px; min-width:0; } .bar.tri > :last-child { justify-content:flex-end; }
   .bigbtn { flex:none; width:30px; height:28px; border-radius:6px; display:grid; place-items:center; color:var(--muted); }
@@ -251,7 +251,7 @@
   .addpic { border-radius:50%; width:28px; background:var(--soft); color:var(--tx-2); } .addpic:hover { background:var(--line); } .composer:has(textarea:disabled) .addpic { opacity:.4; pointer-events:none; }
   .bigbtn .c, .big .bigbtn .o { display:none; } .big .bigbtn .c { display:inline; }
   .bighint { display:none; white-space:nowrap; font-size:calc(12px*var(--fz)); color:var(--muted); } .big .bighint { display:inline; } .big .hint { display:none; }
-  @media (pointer:coarse) { .bigbtn { width:40px; height:40px; } .composer.big textarea { height:46dvh !important; } }
+  @media (pointer:coarse) { .bigbtn { width:40px; height:40px; } .composer.big .picin { height:46dvh; } .composer.big textarea { min-height:46dvh; } }
   .replying { margin:8px 0 4px; font-size:calc(13px*var(--fz)); color:var(--muted); animation:breathe 1.4s ease-in-out infinite; } @keyframes breathe { 50% { opacity:.45; } } @media (prefers-reduced-motion:reduce) { .replying { animation:none; } }
   #typing { height:20px; font-size:calc(12px*var(--fz)); color:var(--muted); padding:2px 2px 0; }
 
@@ -284,7 +284,7 @@
   /* 한 번에 지시 */
   .cmd { margin:16px 8px 4px; }
   .cmd .composer { background:var(--raise); }
-  .cmd textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 2px; min-height:52px; max-height:200px; background:transparent; }
+  .cmd textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 2px; min-height:52px; background:transparent; }
   .cmd .bar { align-items:center; gap:10px; }
   .cmd .hint { font-size:calc(12px*var(--fz)); color:var(--muted); margin-right:auto; padding-left:0; }
   .cmd .qhelp { flex:none; width:22px; height:22px; margin-left:4px; border:1px solid var(--line-2); border-radius:50%; background:transparent; color:var(--muted); font:600 calc(12px*var(--fz))/1 var(--sans); cursor:pointer; }
@@ -888,7 +888,7 @@
   /* 입력칸에 붙인 그림의 뱃지. 글자 너비에 딱 맞아야 해서 안쪽 여백으로 늘리지 않는다 */
   /* 안드로이드 크롬은 폰에서 textarea의 글자만 조금 키워 그린다(text autosizing). 덮는 글과 크기가 달라지므로 끈다 */
   textarea, .picov { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
-  .picin { position:relative; } .picov { position:absolute; top:0; left:0; box-sizing:border-box; overflow:hidden; color:transparent; white-space:pre-wrap; pointer-events:none; user-select:none; } .picov[hidden] { display:none; }
+  .picin { position:relative; overflow-y:auto; } .picin > textarea { overflow:hidden; } .picov { position:absolute; top:0; left:0; width:100%; box-sizing:border-box; overflow:hidden; color:transparent; white-space:pre-wrap; pointer-events:none; user-select:none; } .picov[hidden] { display:none; }
   .picb { position:relative; } .picb > i { position:absolute; inset:-.1em 0; display:flex; align-items:center; justify-content:center; gap:.28em; border-radius:.45em; background:linear-gradient(var(--accent-bg),var(--accent-bg)),var(--pb,var(--raise)); color:var(--accent); font-size:.82em; font-style:normal; font-weight:600; line-height:1; white-space:nowrap; } .picb svg { flex:none; width:1em; height:1em; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
   /* 입력칸 속 인용 말풍선: 입력칸이 비워 둔 두세 줄 위에 덮는다 */
   .picq { position:relative; } .qbar { position:absolute; inset:3px -4px 5px; box-sizing:border-box; display:flex; align-items:center; gap:8px; padding:0 6px 0 10px; border-radius:10px; background:var(--soft); border:1px solid var(--line); color:var(--tx-2); font-size:calc(12.5px*var(--fz)); font-style:normal; line-height:1.45; }
@@ -1139,7 +1139,7 @@
   #turns .turn { position:relative; } .tdel { position:absolute; z-index:1; top:-6px; right:0; padding:4px; border:0; border-radius:6px; background:transparent; color:var(--muted); font-size:calc(12px*var(--fz)); cursor:pointer; opacity:0; } .tdel svg { width:14px; height:14px; display:block; } .turn:hover .tdel, .tdel:focus-visible, .tdel.armed { opacity:1; } .tdel:hover, .tdel.armed { color:var(--red); background:var(--soft); } @media (hover:none) { .tdel { opacity:1; padding:8px; } }
   .cmd { margin:0; padding:12px; }
   .cmd .composer { background:var(--bg); --pb:var(--bg); }
-  .cmd textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 2px; min-height:72px; max-height:240px; background:transparent; }
+  .cmd textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 2px; min-height:72px; background:transparent; } .cmd .picin { max-height:240px; }
   .cmd .bar { align-items:center; gap:10px; }
   .cmd .hint { font-size:calc(12px*var(--fz)); color:var(--muted); margin-right:auto; padding-left:6px; }
   .plan input { background:var(--bg); }

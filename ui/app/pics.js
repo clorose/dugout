@@ -24,6 +24,14 @@ function picBox(ta, keep) {
   // 뱃지: 글자와 똑같은 글을 투명하게 겹쳐 놓고, 그림 자리에만 뱃지를 칠한다. 입력칸(textarea)에는 글자만 들어가서다
   const wrap = document.createElement('div'), over = document.createElement('div'); wrap.className = 'picin'; over.className = 'picov'; over.hidden = true; over.setAttribute('aria-hidden', 'true'); ta.before(wrap); wrap.append(ta, over);
   const shown = () => TA_VALUE.get.call(ta);
+  // 스크롤은 글과 뱃지를 함께 담은 상자(wrap)가 한다. 입력칸은 늘 글 높이만큼 다 펴 둔다. 따로 움직이면 뱃지가 한 박자 늦게 따라온다
+  //   ta.scrollTop = 줄이 늘어 커서를 보이려고 브라우저가 입력칸 속을 먼저 올린 만큼. 그만큼 상자를 올린다
+  let wide = 0; ta.box = wrap;
+  ta.fitText = () => {
+    const top = wrap.scrollTop + ta.scrollTop, was = ta.offsetHeight; ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight}px`; ta.scrollTop = 0;
+    wrap.scrollTop = ta.offsetHeight > was && document.activeElement === ta && ta.selectionEnd === shown().length ? wrap.scrollHeight : top; // 끝에 쓰다가 늘어난 줄은 WebKit이 보여 주지 않는다
+    wide = ta.clientWidth; fit();
+  };
   // 뱃지(.picb i: 글자 .82배, 아이콘 1em, 사이 .28em)가 들어갈 만큼의 칸 수
   const gaps = n => { const s = getComputedStyle(ta), size = parseFloat(s.fontSize) || 14, w = (font, t) => textWide(`${font} ${s.fontFamily}`, t); return Math.ceil((w(`600 ${size * .82}px`, `${tr('chat.imageTag')} ${n}`) + size * 1.75) / w(`${s.fontWeight} ${size}px`, '\u00a0')); };
   // 이미 붙은 그림은 번호가 그대로고, 새 그림은 다음 번호를 받는다
@@ -52,11 +60,10 @@ function picBox(ta, keep) {
     let out = '', at = 0; for (const m of quotesIn(t)) { const say = t.slice(at, m.a).replace(/\n$/, ''); out += `${at || say ? `${say}\n\n` : ''}${quotes.get(m.n)}\n\n`; at = m.b; }
     return (out + t.slice(at)).replace(PIC_NO, (...m) => pics.get(picNo(m))?.tag ?? m[0]);
   };
-  // 너비는 소수점까지 맞춘다. clientWidth는 반올림한 값이라 폰에서 입력칸보다 넓어지고, 줄 끝에 걸리는 글자가 다른 줄로 가서 뱃지가 밀린다
   const fit = () => {
     if (over.hidden) return; const s = getComputedStyle(ta);
     for (const k of ['font', 'letterSpacing', 'wordSpacing', 'lineHeight', 'padding', 'textAlign', 'textIndent', 'tabSize', 'wordBreak', 'overflowWrap', 'lineBreak']) over.style[k] = s[k];
-    over.style.width = `calc(100% - ${ta.offsetWidth - ta.clientWidth}px)`; over.style.height = `${ta.clientHeight}px`; over.scrollTop = ta.scrollTop;
+    over.style.height = `${ta.offsetHeight}px`;
   };
   const cover = l => {
     over.hidden = !l.length; if (!l.length) return over.replaceChildren();
@@ -115,7 +122,7 @@ function picBox(ta, keep) {
   };
   ta.addEventListener('beforeinput', () => { from = ta.selectionStart === ta.selectionEnd ? null : ta.selectionStart; });
   ta.addEventListener('input', e => { const fix = marks(was).length > 0 && mend(); draw(); if (fix) { e.stopImmediatePropagation(); ta.dispatchEvent(new Event('input')); } });
-  ta.addEventListener('scroll', () => { over.scrollTop = ta.scrollTop; }); new ResizeObserver(fit).observe(ta);
+  new ResizeObserver(() => requestAnimationFrame(() => { if (ta.clientWidth !== wide) ta.fitText(); else fit(); })).observe(ta); // 너비가 바뀌면 줄 수도 바뀐다. 알림을 받은 자리에서 바로 크기를 바꾸면 브라우저가 오류를 낸다
   // 커서는 뱃지 속에 서지 않는다. 화살표로 지나가면 건너편으로, 누르면 가까운 쪽으로 간다
   const snap = () => {
     if (document.activeElement !== ta || composing) return; const p = ta.selectionStart; if (p !== ta.selectionEnd) return;

@@ -21,7 +21,7 @@ const keepLook = (k, v) => { try { if (v) localStorage.setItem(k, v); else local
 function applyFont() {
   const s = document.documentElement; for (const k of FONTS) { const n = fontOf(k); if (n) s.style.setProperty(`--${k}`, `"${n}"`); else s.style.removeProperty(`--${k}`); }
   const z = fontSize(); if (z === 'm') delete s.dataset.fs; else s.dataset.fs = z;
-  for (const ta of document.querySelectorAll('.picin > textarea')) if (ta.value) ta.value = ta.value; // 쓰던 글의 이미지 뱃지 자리를 새 너비로 다시 잡는다
+  for (const ta of document.querySelectorAll('.picin > textarea')) { if (ta.value) ta.value = ta.value; ta.fitText(); } // 쓰던 글의 이미지 뱃지 자리를 새 너비로 다시 잡는다
 }
 const FONT_OWN = {}; // 직접 입력을 골랐다
 function drawFont() {
