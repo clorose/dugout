@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-tags-'));
 process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root'); mkdirSync(join(tmp, 'root', '.index'), { recursive: true });
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열린 세션을 읽지 않게
-const { setTag, setTagName, loadTags, markArchive, markSessions, sessionWait, setTimes, timesOf, TIMES, COLORS, ARCHIVE, TAG_NAME_MAX, setOrder, setMoved } = await import('../lib/tags.mjs');
+const { setTag, setTagName, loadTags, markArchive, markSessions, sessionWait, setTimes, timesOf, TIMES, COLORS, ARCHIVE, TAG_NAME_MAX, setMoved } = await import('../lib/tags.mjs');
 const { createRoom, appendHistory, markSeen, ROOT } = await import('../lib/room.mjs');
 const { roomInfo, dashboard } = await import('../lib/dashboard.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -152,9 +152,9 @@ test('회색을 다른 색으로 바꿔 보관을 풀어도 그때부터 2일을
 });
 test('태그 파일이 없거나 깨져 있어도 빈 태그로 읽는다', () => {
   // [L2·EP·invalid] [Assumption] 화면이 태그 파일 때문에 멈추지 않는다
-  assert.deepEqual(loadTags(), { tags: {}, kept: {}, names: {}, times: {}, orders: {}, moved: {} });
+  assert.deepEqual(loadTags(), { tags: {}, kept: {}, names: {}, times: {}, moved: {} });
   writeFileSync(FILE, '{"tags": {"a": "bl');
-  assert.deepEqual(loadTags(), { tags: {}, kept: {}, names: {}, times: {}, orders: {}, moved: {} });
+  assert.deepEqual(loadTags(), { tags: {}, kept: {}, names: {}, times: {}, moved: {} });
 });
 
 // ---------- 태그 이름 ----------
@@ -297,19 +297,13 @@ test('목록을 나누는 시간을 바꾸면 자동 보관도 그 날짜를 따
   assert.equal(setTimes({ clock: 24 }).clock, 24);
 });
 
-test('끌어서 옮긴 대화 순서: 프로젝트마다 남고, null이면 지운다. 다른 것(태그)은 그대로고 잘못된 값은 저장하지 않는다', () => {
-  setTag('ord-a', 'red'); setOrder('shop', ['b', 'a', 'b']); setOrder('__proto__', ['x']); assert.deepEqual(loadTags().orders.shop, ['b', 'a']); assert.ok(Object.hasOwn(loadTags().orders, '__proto__'));
-  for (const [p, ids] of [['', ['a']], [null, ['a']], ['shop', undefined], ['shop', []], ['shop', [1]], ['shop', 'a'], ['shop', Array(1001).fill('a')]]) assert.throws(() => setOrder(p, ids));
-  assert.deepEqual(loadTags().orders.shop, ['b', 'a']); setOrder('shop', null); setOrder('__proto__', null); assert.deepEqual(Object.keys(loadTags().orders), []); assert.equal(loadTags().tags['ord-a'], 'red');
-});
-
 // ---------- 이전함 ----------
 test('이전함: 원래 대화의 태그를 떼고 어디로 언제 옮겼는지 적는다. 다른 것을 저장해도 남는다', () => {
   // [L1·EP] [Inv] 요구사항 2: tags.json의 moved
   setTag('orca-1', 'gray', now); setTag('keep', 'green', now);
   setMoved('orca-1', 'room-new', now);
   assert.deepEqual([loadTags().tags, onDisk().moved], [{ keep: 'green' }, { 'orca-1': { to: 'room-new', at: now } }]);
-  setTag('keep', null, now); setTag('other', 'red', now); setTagName('red', '급한 것'); setTimes({ auto: 7 }); setOrder('shop', ['a']);
+  setTag('keep', null, now); setTag('other', 'red', now); setTagName('red', '급한 것'); setTimes({ auto: 7 });
   assert.deepEqual(loadTags().moved, { 'orca-1': { to: 'room-new', at: now } });
   const before = Date.now(); setMoved('orca-2', 'room-2'); const { at } = loadTags().moved['orca-2']; assert.ok(at >= before && at <= Date.now()); assert.equal(loadTags().moved['orca-1'].to, 'room-new');
 });

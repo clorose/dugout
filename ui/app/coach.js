@@ -66,7 +66,7 @@ function projectHtml(d) {
 function chatTab(d, talks, none, how) {
   if (!talks.length) return pEmpty(none, how);
   const rows = l => `${l.slice(0, shown).map(rowOf).join('')}${moreBtn(l)}`, kept = talks.filter(isKept), live = talks.filter(x => !isKept(x)), on = isFolded('keptopen');
-  return (d.orders?.[PROJECT] ? `<div class="pbar"><button type="button" class="btn ghost sm" data-byrecent>${esc(tr('proj.byRecent'))}</button></div>` : '') + (live.length ? `<section class="dsec talks">${rows(live)}</section>` : '')
+  return (live.length ? `<section class="dsec talks">${rows(live)}</section>` : '')
     + (kept.length ? `<section class="dsec talks${on ? '' : ' folded'}"><h3><button type="button" class="sectog" data-sec="keptopen" aria-expanded="${on}">${CHV}<span>${esc(tr('nav.kept'))} · ${kept.length}</span></button></h3>${on ? rows(kept) : ''}</section>` : ''); // 보관됨은 접힌 것이 기본이라 펼친 것을 적어 둔다
 }
 function serverTab(l) {

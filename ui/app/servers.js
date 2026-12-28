@@ -188,40 +188,12 @@ $('#actSeg').onclick = e => { const b = e.target.closest('[data-act-view]'); if 
 // proj = 이름 옆에 폴더 열기를 둘 프로젝트. 파일 관리자 창은 lycao가 켜진 컴퓨터에 뜨므로 그 컴퓨터에서 볼 때만 보인다
 function setHead(title, n, sub = '', proj = null) { $('#projOpen').hidden = !(proj && isLocal); $('#listTitle').textContent = title; $('#listCount').textContent = n; $('#listSub').textContent = sub; }
 const moreBtn = l => l.length > shown ? `<button type="button" class="btn ghost sm dmore" data-morerows>${esc(tr('hq.quietMore', { n: l.length - shown }))}</button>` : '';
-// 프로젝트의 대화 순서: 상단 고정 → 최근 활동 순(보관됨은 아래로). 끌어서 옮긴 적이 있으면 옮긴 자리를 지키고, 그 뒤에 새로 연 것만 위에 둔다
+// 프로젝트의 대화 순서: 상단 고정 → 최근 활동 순(보관됨은 아래로)
 function talksOf(d, p = PROJECT) {
-  const seen = new Set(), at = new Map((d.orders?.[p] ?? []).map((id, i) => [id, i])), pos = x => at.get(x.id) ?? -1;
+  const seen = new Set();
   return ['active', 'agents', 'recent', 'kept'].flatMap(k => listOf(d, k)).filter(x => x.projectName === p && !seen.has(x.id) && seen.add(x.id))
-    .sort((a, b) => (PINNED.has(b.id) - PINNED.has(a.id)) || (!!a.archived - !!b.archived) || pos(a) - pos(b) || ((timeOf(b) ?? 0) - (timeOf(a) ?? 0)));
+    .sort((a, b) => (PINNED.has(b.id) - PINNED.has(a.id)) || (!!a.archived - !!b.archived) || ((timeOf(b) ?? 0) - (timeOf(a) ?? 0)));
 }
-async function saveOrder(ids) {
-  const p = PROJECT, d = DASHDATA; d.orders = { ...d.orders, [p]: ids ?? undefined }; lastDashHtml = ''; renderDash();
-  const r = await api('/api/order', { json: { project: p, ids } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
-  if (r.error) popup(r.error); refresh().catch(() => {});
-}
-// id를 before 앞으로 (before가 없으면 after 뒤로). 접어 두거나 '더 보기'에 가린 대화의 순서도 함께 적는다
-function moveTalk(id, before, after = null) {
-  const ids = talksOf(DASHDATA).map(x => x.id).filter(x => x !== id), i = before != null ? ids.indexOf(before) : after != null ? ids.indexOf(after) + 1 : ids.length;
-  ids.splice(i < 0 ? ids.length : i, 0, id); return saveOrder(ids);
-}
-const talkId = r => r?.matches?.('.dr') ? r.dataset.id ?? r.dataset.agent : null;
-// 마우스는 바로 끌고, 손가락은 꾹 누른 뒤 끈다 (그냥 밀면 스크롤, 누른 채 가만히 있으면 메뉴)
-function dragTalks() {
-  if (!window.Sortable) return;
-  for (const box of document.querySelectorAll('#dashList .dsec.talks')) if (!Sortable.get(box)) Sortable.create(box, {
-    draggable: '.dr', filter: 'button, input, a, .acts', preventOnFilter: false, animation: 120, forceFallback: true, fallbackTolerance: 6, delay: 300, delayOnTouchOnly: true, touchStartThreshold: 6, scroll: $('#dashBody'), bubbleScroll: true,
-    onStart: () => { dragging = true; longPressed = false; closeCtx(); },
-    onEnd: e => { dragging = false; pendingDash = false; lastDashHtml = ''; if (e.oldIndex === e.newIndex) return renderDash(); moveTalk(talkId(e.item), talkId(e.item.nextElementSibling), talkId(e.item.previousElementSibling)); },
-  });
-}
-$('#dashList').addEventListener('click', e => { if (e.target.closest('[data-byrecent]')) saveOrder(null); });
-// 키보드는 Alt+↑/↓
-$('#dashList').addEventListener('keydown', e => {
-  const row = e.target.closest('.dsec.talks .dr'), up = e.key === 'ArrowUp'; if (!row || row !== e.target || !e.altKey || !(up || e.key === 'ArrowDown')) return;
-  e.preventDefault(); const id = talkId(row), to = up ? row.previousElementSibling : row.nextElementSibling; if (!talkId(to)) return;
-  const rows = [...row.parentElement.querySelectorAll('.dr')]; moveTalk(id, up ? talkId(to) : talkId(to.nextElementSibling), up ? null : talkId(to));
-  $(`#dashList .dr:is([data-id="${CSS.escape(id)}"], [data-agent="${CSS.escape(id)}"])`)?.focus({ preventScroll: true }); $('#navSay').textContent = tr('nav.movedTo', { name: row.querySelector('.tt').textContent, total: rows.length, pos: rows.indexOf(row) + (up ? 0 : 2) });
-});
 function renderDash() {
   const d = DASHDATA; if (!d) return;
   drawTabs();
@@ -264,7 +236,7 @@ function renderDash() {
   if (FILTER === 'trash' && !PROJECT && !searchQ) html = trashBar() + (html || `<div class="dempty"><div class="ico">${ICON.trash}</div><b>${empty[0]}</b>${empty[1]}</div>`);
   const out = (html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>${empty[0]}</b>${empty[1]}</div>`) + (FILTER === 'agents' && !PROJECT ? hiddenHtml(d.hidden) : '');
   if (out !== lastDashHtml) {
-    syncHtml(list, lastDashHtml = out); dragTalks();
+    syncHtml(list, lastDashHtml = out);
     $('#dashBody').scrollTop = top;
   }
 }
