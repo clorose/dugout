@@ -93,7 +93,7 @@
   /* 시스템 알림: 날짜 구분선처럼 가운데 */
   .sys { display:flex; align-items:center; gap:12px; margin:10px 20px; font-size:12.5px; color:var(--muted); text-align:center; }
   .sys::before, .sys::after { content:''; flex:1; border-top:1px solid var(--line); }
-  .sys span { max-width:75%; } .sys.lines span { white-space:pre-line; overflow-wrap:anywhere; }
+  .sys span { max-width:75%; word-break:keep-all; overflow-wrap:anywhere; } .sys.lines span { white-space:pre-line; overflow-wrap:anywhere; }
   .hookln { --c:var(--amber); --surf:var(--amber-bg); position:relative; display:grid; grid-template-columns:22px minmax(0,1fr); column-gap:10px; max-width:920px; margin:10px 20px; padding:2px 0; font-size:13px; line-height:1.5; color:var(--tx-2); }
   .hookln::before { content:''; position:absolute; left:10.25px; top:24px; bottom:2px; width:1.5px; background:var(--amber-line); }
   .hookln .ah { min-height:22px; display:flex; align-items:baseline; } .hookln b { font-weight:600; color:var(--amber); } .hookln p { margin:2px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; } .hookln summary { width:max-content; margin-top:4px; cursor:pointer; font-size:12px; color:var(--muted); } .hookln details p { margin-top:4px; max-height:420px; overflow:auto; }
@@ -272,6 +272,7 @@
   #usage td small { display:block; color:var(--muted); font-size:11.5px; }
   #usage tr.sum td { font-weight:700; border-bottom:0; }
   #people h2 small { font-weight:400; }
+  #people[data-view=use] #whoPane, #people[data-view=who] #usePane { display:none; } #subUse h2 { margin-top:24px; } .sub1 { margin:0 16px; padding:10px 0; } .sub1 + .sub1 { border-top:1px solid var(--line); } .subh { display:flex; align-items:center; gap:8px; margin-bottom:4px; font-size:14px; } .subh b { font-weight:600; } #subUse .use-g { width:100%; } #subUse .ai-use { gap:2px 20px; }
   .info { margin:16px; font-size:13px; color:var(--muted); line-height:1.6; word-break:break-all; }
 
   /* 한 번에 지시 */
@@ -1175,27 +1176,11 @@
   .slash .sl code { padding:0; border:0; background:none; font:500 13px/1.5 var(--mono); color:var(--text); } .slash .sl .hint { margin-left:8px; font:400 12.5px/1.5 var(--mono); color:var(--muted); }
   .slash .sl small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 12.5px/1.5 var(--sans); color:var(--tx-2); }
   .slash .sl.who { display:flex; align-items:center; gap:8px; font:400 13.5px/1.4 var(--sans); } .slash .sl.who b { flex:none; font-weight:600; } .slash .sl.who .d { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; color:var(--muted); }
-  /* 그룹 채팅 (group.js): 채팅 고르는 목록은 새 채널 화면(입력칸 아래 카드)과 대화상대 칸이 같이 쓴다 */
-  #guestOn[hidden], #guestList[hidden] { display:none; }
-  .gchip { display:inline-flex; align-items:center; gap:6px; height:34px; max-width:220px; padding:0 9px 0 6px; border-radius:9px; border:1px solid var(--line); background:var(--raise); font-size:12.5px; } .gchip:hover { border-color:var(--line-2); background:var(--accent-bg); } .gchip .av.sm { width:20px; height:20px; min-width:20px; font-size:10px; } .gchip span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:550; } .gchip > svg { width:12px; height:12px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; color:var(--muted); }
-  #guestList { border:1px solid var(--line); border-radius:12px; background:var(--raise); overflow:hidden; }
-  .ghead { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--line); background:var(--side); }
-  .gq { flex:1; min-width:0; height:32px; padding:0 10px; border:1px solid var(--line); border-radius:8px; background:var(--raise); color:var(--text); font:13px/1.4 var(--sans); } .gq:focus-visible { outline:none; border-color:var(--accent); }
-  .gcnt { flex:none; font-size:12px; font-weight:600; color:var(--tx-2); white-space:nowrap; } .gcnt[hidden] { display:none; }
-  .gl .adi { width:100%; border-radius:0; padding:8px 12px; gap:10px; border-bottom:1px solid var(--line); } .gl .adi:last-child { border-bottom:0; }
-  .gl .adi .av.sm { width:24px; height:24px; min-width:24px; font-size:11px; border-radius:6px; }
-  .gl .adi .t { display:flex; align-items:baseline; gap:6px; min-width:0; }
-  .gl .adi b { font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .gl .adi small { flex:none; font-size:11.5px; color:var(--muted); white-space:nowrap; }
-  .gl .adi[aria-pressed=true] { background:var(--accent-bg); box-shadow:none; }
-  .gk { flex:none; font-size:12.5px; font-weight:600; color:var(--tx-2); text-align:right; }
-  .gk.chk { width:18px; height:18px; border-radius:5px; border:1.5px solid var(--line-2); display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:var(--on-accent); }
-  .gk.chk.on { background:var(--accent); border-color:var(--accent); }
-  .gpg { display:flex; gap:10px; align-items:center; justify-content:center; padding:6px 10px; border-top:1px solid var(--line); background:var(--side); font-size:12px; color:var(--muted); } .gpg[hidden] { display:none; }
-  #invite > .ghead { border-bottom:0; background:transparent; padding:0 16px 8px; } #invite > .gl .adi { padding:7px 14px; border-bottom:0; border-radius:8px; } #invite > .gl .adi .t { flex-direction:column; gap:1px; } #invite > .gpg { border-top:0; background:transparent; }
+  /* 그룹 채팅 (group.js) */
+  #invite .info { margin:0 16px 6px; word-break:keep-all; } .forked { margin:-2px 0 14px; text-align:center; }
   .passln { margin:0 20px 12px 64px; font-size:12.5px; color:var(--muted); } .text b.at { font-weight:650; }
   .profile [data-chatgo] { margin-top:10px; width:100%; }
-  @media (max-width:720px) { .gq { font-size:16px; height:36px; } .gl .adi .t { flex-direction:column; gap:1px; } .passln { margin-left:56px; margin-right:12px; } .gpg .btn { min-height:34px; padding:0 12px; } .gchip { max-width:170px; } }
+  @media (max-width:720px) { .passln { margin-left:56px; margin-right:12px; } }
   .slash .sl-n { padding:8px 10px; font:400 12.5px/1.5 var(--sans); color:var(--muted); }
   #chat, #agentView { position:relative; }
   /* 맨 아래로: 대화 칸 가운데, 입력칸·대기 중 상자 바로 위. 아래 칸이 커지면 같이 올라가서 그 안의 버튼을 덮지 않는다 */
@@ -1318,7 +1303,7 @@
     #agentBody { padding:14px 16px 20px; }
     #people.open { width:100%; }
     #roomActs .aerr { display:none; }
-    #chat > header:has(#roomTok:not([hidden])) { flex-wrap:wrap; height:auto; min-height:56px; padding-block:6px; row-gap:0; } #chat > header .ah { flex:1 1 90px; } #roomTok { order:9; margin-left:34px; padding:0; background:none; }
+    #chat > header:has(#roomTok:not([hidden])) { flex-wrap:wrap; height:auto; min-height:56px; padding-block:6px; row-gap:0; } #chat > header .ah { flex:1 1 90px; } #roomTok { order:9; flex:1 0 calc(100% - 34px); margin-left:34px; padding:0; background:none; }
     :is(#chat, #agentView) > header .ah { display:flex; flex-wrap:wrap; align-items:center; column-gap:6px; } .hl { display:contents; } .hl .sl { display:none; }
     .hl .ht { flex:1 1 calc(100% - 40px); } .hl input.ht { flex-basis:100%; height:27px; font-size:16px; } .hl .pen { width:34px; height:28px; margin:-4px 0; }
     .hl .pjn { order:2; max-width:45%; font-size:12px; color:var(--muted); } #agentView > header .ah small { order:3; flex:1; min-width:0; }

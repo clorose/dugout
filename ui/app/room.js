@@ -248,7 +248,7 @@ function renderRoom(view, first = 0) {
       html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:calls(md(e.text)), cont, me:true }));
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
-      html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, role:e.role, model:group ? member ? chatOf(member) : e.from : e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, took:e.took, before:stepsFold(e), html:calls(bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis })), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+      html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, role:e.role, model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, took:e.took, before:stepsFold(e), html:calls(bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis })), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
       if (i === askAt) html.push(mergeAsk(e, view));
       else if (doneAsk.has(i)) html.push(mergeAskDone(e, doneAsk.get(i), view));
     } else if (e.kind === 'chair') {
@@ -287,6 +287,8 @@ function renderRoom(view, first = 0) {
       html.push(gitBox(e, { ic: 'merge', cls: e.ok ? 'off' : 'off wait', head: `<button type="button" class="tlk chk${e.ok ? '' : ' no'}" data-talk="${esc(e.talk)}">${esc(e.text)}</button>` }));
     } else if (GIT_EV.has(e.event)) {
       html.push(gitHtml(history, i));
+    } else if (e.event === 'branched') { // 분기한 그룹 채팅의 첫 줄
+      const of = state.split?.room; html.push(sys(e.text)); if (of) html.push(`<div class="forked"><button type="button" class="btn ghost sm" data-chatgo="${esc(of)}">${esc(tr('grp.openChat'))}</button></div>`);
     } else if (e.event === 'hook') {
       html.push(hookHtml(e.why, `h${e.ts}`, openPatch.has(`h${e.ts}`)));
     } else {
@@ -306,13 +308,15 @@ function renderRoom(view, first = 0) {
 function renderPeople(state) {
   const members = state?.members ?? [];
   const solo = state.mode === 'solo', group = state.mode === 'group';
-  if (group) groupPeople(state); else $('#inRoom').innerHTML = members.map(m => `<div class="person">${av(m.id, m.label)}<div class="name" data-who="${esc(m.id)}">${esc(m.label)}${roleWord(m.id) ? `<small title="${esc(roleWord(m.id))}">${esc(roleWord(m.id))}</small>` : ''}${m.model ? `<small>${esc(modelText(m.model))}</small>` : ''}</div>
+  $('#inRoom').innerHTML = members.map(m => `<div class="person">${av(m.id, m.label)}<div class="name" data-who="${esc(m.id)}">${esc(m.label)}${roleWord(m.id) ? `<small title="${esc(roleWord(m.id))}">${esc(roleWord(m.id))}</small>` : ''}${m.model ? `<small>${esc(modelText(m.model))}</small>` : ''}</div>
     ${!solo && members.length > 2 ? `<button class="btn ghost sm" data-leave="${m.id}">${esc(tr('act.kick'))}</button>` : ''}</div>`).join('') || '<div class="person" style="color:var(--muted)">—</div>';
-  $('#inviteHead').hidden = $('#invite').hidden = solo;
-  if (!group) $('#invite').innerHTML = ADAPTERS.map(a => { const n = members.filter(m => (m.cli ?? m.id) === a.id).length; return `<div class="person">${av(a.id, a.label)}<div class="name">${esc(a.label)}<small>${esc(n ? tr('chat.inRoomCount', { n }) : adapterModel(a) ?? tr('common.defaultModel'))}</small></div>
-      <button class="btn sm" data-join="${a.id}">${esc(tr('act.invite'))}</button></div>`; }).join('');
-  if (group) $('#roomInfo').textContent = tr('grp.info'); else $('#roomInfo').innerHTML = `${esc(tr('cwd.title'))}<br>${state.workspace && !state.workspace.done ? `${esc(state.workspace.src)}<br>${esc(tr('room.copiedFiles', { n: state.workspace.files.length }))}` : esc(state.cwd)}<br><br>${esc(solo ? tr('room.soloInfo') : `${tr('room.maxRounds', { n: state.maxRounds ?? 6 })}${state.lang === 'en' ? tr('room.langEn') : state.lang === 'compact' ? tr('room.langCompact') : ''}`)}`;
-  $('#peopleBtn').hidden = false;
+  // 1:1에서 초대하면 그 대화를 분기해 그룹 채팅을 연다. 코치와 다른 기기의 채팅에서는 초대하지 않는다
+  const can = !solo || !state.coach && !isFar(current); $('#inviteHead').hidden = $('#invite').hidden = !can;
+  const clis = solo || group ? pickClis(solo ? cliOf(members[0]?.id) : '') : null, html = (solo ? `<p class="info">${esc(tr('grp.inviteNote'))}</p>` : '') + ADAPTERS.filter(a => !clis || clis.includes(a.id)).map(a => { const n = members.filter(m => (m.cli ?? m.id) === a.id).length; return `<div class="person">${av(a.id, a.label)}<div class="name">${esc(a.label)}<small>${esc(n && !solo ? tr('chat.inRoomCount', { n }) : adapterModel(a) ?? tr('common.defaultModel'))}</small></div>
+      <button type="button" class="btn sm" data-join="${a.id}">${esc(tr('act.invite'))}</button></div>`; }).join('');
+  const box = $('#invite'), key = `${current}|${members.map(m => m.id)}|${html}`; if (box.was !== key) { box.innerHTML = html; box.was = key; } // 그대로면 다시 그리지 않는다. 초대하는 중인 단추가 바뀌지 않게
+  $('#roomInfo').innerHTML = `${esc(tr('cwd.title'))}<br>${state.workspace && !state.workspace.done ? `${esc(state.workspace.src)}<br>${esc(tr('room.copiedFiles', { n: state.workspace.files.length }))}` : esc(state.cwd)}<br><br>${esc(group ? tr('grp.info') : solo ? tr('room.soloInfo') : `${tr('room.maxRounds', { n: state.maxRounds ?? 6 })}${state.lang === 'en' ? tr('room.langEn') : state.lang === 'compact' ? tr('room.langCompact') : ''}`)}`;
+  $('#peopleBtn').hidden = false; drawSubUse();
   $('#peopleBtn .faces').innerHTML = members.slice(0, 3).map(m => av(m.id, m.label, 'sm')).join('');
   $('#peopleBtn .cnt').textContent = group ? tr('grp.count', { n: members.length + 1 }) : members.length; // 그룹 채팅은 나까지 센다
 }
@@ -364,9 +368,10 @@ const cutOf = h => h.findLastIndex(e => e.event === 'cleared'), PAST = new Set()
 const isCut = v => { const c = cutOf(v.history); return !c || c > 0 && !PAST.has(current); };
 const clearedHtml = (e, open) => `<div class="cleared"><b>${esc(e.text)}</b><span>${esc(tr('room.clearedNote'))}</span><button type="button" class="btn ghost sm" data-past aria-expanded="${open}">${esc(tr(open ? 'room.pastHide' : 'room.pastShow'))}</button></div>`;
 $('#log').addEventListener('click', e => {
+  const go = e.target.closest('[data-chatgo]'); if (go) return open(go.dataset.chatgo);
   if (!e.target.closest('[data-past]')) return;
-  const log = $('#log'), open = !PAST.has(current); PAST[open ? 'add' : 'delete'](current); if (open) { const h = withEarly(lastView).history; showFrom(h, cutOf(h) - LOGN); } drawLog(lastView);
-  if (open) { autoscroll = false; const c = [...log.querySelectorAll('.cleared')].at(-1); log.scrollTop += c.getBoundingClientRect().top - log.getBoundingClientRect().top - log.clientHeight / 2; logTop = log.scrollTop; loadEarly(); } // 앞 대화의 끝과 새 대화의 시작이 함께 보이게
+  const log = $('#log'), show = !PAST.has(current); PAST[show ? 'add' : 'delete'](current); if (show) { const h = withEarly(lastView).history; showFrom(h, cutOf(h) - LOGN); } drawLog(lastView);
+  if (show) { autoscroll = false; const c = [...log.querySelectorAll('.cleared')].at(-1); log.scrollTop += c.getBoundingClientRect().top - log.getBoundingClientRect().top - log.clientHeight / 2; logTop = log.scrollTop; loadEarly(); } // 앞 대화의 끝과 새 대화의 시작이 함께 보이게
   log.querySelector('[data-past]')?.focus({ preventScroll: true });
 });
 // 다른 곳에서 옮겨 온 채널의 앞 대화: 맨 위로 올리면 원래 기록에서 이어 읽는다 (lib/adopt.mjs earlier). 채널 id → { items, start(0이면 끝), busy, err }
@@ -410,7 +415,7 @@ function applyView(view) {
   $('#typing').textContent = !running ? ''
     : state.asking?.length ? tr(state.asking[0].kind ? 'room.waitingYou' : 'room.askingYou', { name: labelOf(state.asking[0].who) })
     : state.task && state.speaking ? tr('room.writingDocBy', { name: labelOf(state.speaking) })
-    : state.compacting ? tr('room.compacting') : state.packing ? tr('room.packing') : state.mode === 'group' ? state.speaking ? tr('grp.reading', { name: whoIs(state.members.find(m => m.id === state.speaking) ?? { label: labelOf(state.speaking) }) }) : '' : state.speaking ? tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
+    : state.compacting ? tr('room.compacting') : state.packing ? tr('room.packing') : state.mode === 'group' ? state.speaking ? tr('grp.reading', { name: labelOf(state.speaking) }) : '' : state.speaking ? tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
   $('#stop').hidden = !running;
   input.disabled = false;
   syncSend();

@@ -7,17 +7,18 @@ AIs in this chat:
 - If you have nothing to add, or would only repeat what was said, write only `[[pass]]`. Do not send a reply that is only a greeting or agreement.
 - Call another AI with `@name` only when you really need its answer. It will reply right away.
 - Say only what you know or have checked, and mark guesses as guesses. The other AIs can be wrong too, so say so when they are.
-- You can read files, but do not edit them or run commands. The user hands out work in the original chats. Apart from `[[pass]]`, do not write any `[[…]]` lines.
-<<chat>>
+- You can read files, but do not edit them or run commands. The user hands out work in 1:1 chats. Apart from `[[pass]]`, do not write any `[[…]]` lines.
+<<fork>>
 
-This is the recent conversation from the chat where you were working with the user. That chat stays as it is, and nothing said here is kept there.
-<recent>
-{chat}
-</recent>
-<</chat>>
-<<file>>
-If you need anything earlier, look in this file: {file}
-<</file>>
+This group chat was forked from the conversation above. You remember that conversation in full, and the other AIs get a summary of it. The original chat goes on separately, and nothing said here is kept there. Do not continue the work you were doing here.
+<</fork>>
+<<before>>
+
+This group chat was forked from a 1:1 chat between the user and an AI. This is what was said there.
+<earlier>
+{before}
+</earlier>
+<</before>>
 
 <group>
 {talk}

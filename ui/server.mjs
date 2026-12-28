@@ -21,7 +21,7 @@ import {
 import { ensureRunner } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles, workerOf } from '../lib/engine.mjs';
 import { asksOf, cancelAsk } from '../lib/ask.mjs';
-import { openGroup, inviteTo } from '../lib/group.mjs';
+import { openGroup, branchGroup } from '../lib/group.mjs';
 import { reviewTarget, openReview } from '../lib/review.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { mergeView, mergeFileDiff, writeTitle, openTree } from '../lib/merge.mjs';
@@ -263,7 +263,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && (p === '/vendor/sortable.min.js' || p === '/vendor/highlight.min.js')) { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }); return res.end(readFileSync(join(here, p.slice(1)))); }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? tt('common.latestAuto') : (a.defaultModel ?? null), latest: !!a.defaultModel?.startsWith('latest:'), effort: !!a.canEffort, perms: a.perms ?? [], live: !!a.live }))); // latest면 화면이 고른 언어로 다시 쓴다 (목록은 처음 한 번만 받아 가므로)
   if (req.method === 'GET' && p === '/api/setup') return json(res, 200, await checkSetup());
-  if (req.method === 'GET' && p === '/api/usage') return json(res, 200, await usageNow({ fresh: url.searchParams.get('fresh') === '1' })); // 구독 한도. 설정의 내 모델을 볼 때만 부른다
+  if (req.method === 'GET' && p === '/api/usage') return json(res, 200, await usageNow({ fresh: url.searchParams.get('fresh') === '1' })); // 구독 한도. 설정의 내 모델이나 채팅의 사용량 칸을 볼 때만 부른다
   // 내 모델과 기능별 모델 (lib/models.mjs). CLI가 가진 모델 목록은 /api/models/<cli>
   if (req.method === 'GET' && p === '/api/models') return json(res, 200, modelSettings());
   if (req.method === 'POST' && p === '/api/models') {
@@ -572,8 +572,11 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/rooms') {
     const b = await readBody(req);
     const text = b.text?.trim();
-    if (b.mode === 'group') { // 채팅 여럿을 초대한 그룹 채팅 (lib/group.mjs)
-      let id; try { id = openGroup({ chats: b.chats, title: String(b.title ?? ''), text: text ?? '' }); } catch (e) { return json(res, 400, { error: e.message }); }
+    if (b.mode === 'group') { // 작업 폴더를 정하고 AI를 초대한 그룹 채팅 (lib/group.mjs)
+      let id; try {
+        const odd = Array.isArray(b.seats) && b.seats.find(x => !adapters[x?.cli]); if (odd) throw new Error(tt('err.unknownMemberNamed', { name: odd?.cli })); if (!b.cwd?.trim()) throw new Error(tt('err.groupNeedsCwd'));
+        id = openGroup({ seats: b.seats, cwd: checkCwd(b.cwd.trim()), title: String(b.title ?? ''), text: text ?? '' });
+      } catch (e) { return json(res, 400, { error: e.message }); }
       if (text) { postToInbox(dirOf(id), text); ensureRunner(dirOf(id)); }
       return json(res, 201, { id });
     }
@@ -712,9 +715,8 @@ async function roomRoute(req, res, url) {
       const b = await readBody(req);
       // join의 who는 CLI 이름 (같은 CLI를 또 넣을 수 있다), leave의 who는 참가자 ID
       const st = loadState(dir);
-      if (action === 'join' && st.mode === 'group') { try { inviteTo(dir, b.chat); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); } }
       if (action === 'join' && !adapters[b.who]) return json(res, 400, { error: tt('err.unknownMemberNamed', { name: b.who }) });
-      if (action === 'join' && st.mode === 'solo') return json(res, 400, { error: tt('err.soloNoInvite') });
+      if (action === 'join' && st.mode === 'solo') { try { return json(res, 201, { id: branchGroup(id, { cli: b.who, model: b.model ?? null }) }); } catch (e) { return json(res, 400, { error: e.message }); } } // 1:1에 초대하면 분기해 그룹 채팅을 연다
       if (action === 'leave' && !st.members.some(m => m.id === b.who)) return json(res, 400, { error: tt('err.notMember', { name: b.who }) });
       if (action === 'leave' && st.members.length <= 2) return json(res, 400, { error: tt(st.mode === 'group' ? 'err.groupTwo' : 'err.needTwo') });
       postControl(dir, action, b.who, b.model);

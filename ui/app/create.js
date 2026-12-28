@@ -1,6 +1,6 @@
 // ---------- 새 채널 ----------
 // 가운데 화면에서 바로 시작한다. 참가자 = 자리 목록. 자리마다 CLI와 모델이 따로라 같은 CLI를 여러 번 넣을 수 있다 (Claude 1, Claude 2).
-// 자리 순서 = 말하는 순서 (칩을 끌어서 바꾼다). mode: group(있는 채팅을 초대한 그룹 채팅, group.js) | debate(둘 이상이 토론) | solo(하나와 1:1 작업, 파일 수정)
+// 자리 순서 = 말하는 순서 (칩을 끌어서 바꾼다). mode: group(작업 폴더를 정하고 AI를 초대한 그룹 채팅) | debate(둘 이상이 토론) | solo(하나와 1:1 작업, 파일 수정)
 let seats = [], mode = 'debate', openMenu = null, chair = 'claude'; // chair = 의장 CLI (토론만, null = 의장 없이 찬반 투표)
 // 토론 종류. style: '' = 역할 없이 바로 시작, 그 밖에는 종류 이름
 // ROLES = 시작 전에 보여 주는 각자 할 일 { style, roles }. 참가자나 종류를 바꾸면 지운다
@@ -84,10 +84,13 @@ function showNew(on) { if (on) showPane('newView'); }
 let LIVE = { tmux: false, clis: [] };
 const solo1 = () => mode === 'solo' || mode === 'live';
 function setMode(m) {
-  mode = m; if (m === 'group') return; // 자리 대신 채팅을 고른다
+  mode = m;
   if (m === 'live') { if (!LIVE.clis.some(c => c.id === seats[0]?.cli)) seats = [{ cli: LIVE.clis[0]?.id ?? 'claude', model: null }]; else seats = seats.slice(0, 1); if (!cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? ''); }
   else if (m === 'solo') { seats = seats.slice(0, 1); if (!cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? ''); }
-  else if (seats.length < 2) seats.push({ cli: secondCli(seats[0]?.cli), model: null });
+  else {
+    if (seats.length < 2) seats.push({ cli: secondCli(seats[0]?.cli), model: null });
+    if (m === 'group' && !cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? '');
+  }
 }
 // 처음 자리: 등록한 모델이 있는 AI부터 (없으면 Claude와 Codex)
 const firstCli = () => { const l = MINE.models.map(m => m.cli); return !l.length || l.includes('claude') ? 'claude' : l[0]; };
@@ -97,13 +100,13 @@ function pickSeat(btn, i) {
   const x = seats[i]; openMenu = null;
   openPick(btn, { cur: { cli: x.cli, ...splitModel(x.model) }, clis: pickClis(x.cli), fresh: true,
     apply: async n => { if (n.cli !== x.cli) dropRoles(); Object.assign(x, { cli: n.cli, model: joinModel(n.model, n.effort) }); renderSeats(); return ''; },
-    ...(mode === 'debate' && { drop: seats.length > 2 ? () => { closePick(); seats.splice(seats.indexOf(x), 1); dropRoles(); renderSeats(); } : null }) });
+    ...(mode !== 'solo' && { drop: seats.length > 2 ? () => { closePick(); seats.splice(seats.indexOf(x), 1); dropRoles(); renderSeats(); } : null }) });
 }
 // 추가 메뉴: 같은 AI도 계속 넣을 수 있다. 1:1 작업이면 바꾸기
 const addMenu = () => mode === 'live'
   ? `<div class="pop menu"><div class="grp">${esc(tr('new.pickCli'))}</div>${LIVE.clis.map(c => `<button type="button" class="opt" data-add="${c.id}">${av(c.id, c.label)}<span class="tx">${esc(c.label)}</span></button>`).join('')}</div>`
   : `<div class="pop menu"><div class="grp">${esc(mode === 'solo' ? tr('new.pickWorker') : tr('new.addMember'))}</div>`
-  + ADAPTERS.map(a => { const n = seats.filter(x => x.cli === a.id).length; return `<button type="button" class="opt" data-add="${a.id}">${av(a.id, a.label)}<span class="tx">${esc(a.label)}<small>${n && mode === 'debate' ? esc(tr('new.addMemberCount', { n, name: a.label, next: n + 1 })) : ''}</small></span></button>`; }).join('') + '</div>';
+  + ADAPTERS.map(a => { const n = seats.filter(x => x.cli === a.id).length; return `<button type="button" class="opt" data-add="${a.id}">${av(a.id, a.label)}<span class="tx">${esc(a.label)}<small>${n && mode !== 'solo' ? esc(tr('new.addMemberCount', { n, name: a.label, next: n + 1 })) : ''}</small></span></button>`; }).join('') + '</div>';
 const chairMenu = () => `<div class="pop menu"><div class="grp">${esc(tr('new.chairMenuHead'))}</div>`
   + ADAPTERS.map(a => `<button type="button" class="opt" data-chair="${a.id}">${av(a.id, a.label)}<span class="tx">${esc(a.label)}</span>${chair === a.id ? '<span class="ck">✓</span>' : ''}</button>`).join('')
   + `<div class="sepl"></div><button type="button" class="opt" data-chair=""><span class="tx">${esc(tr('new.chairOff'))}<small>${esc(tr('new.chairOffDesc'))}</small></span>${chair ? '' : '<span class="ck">✓</span>'}</button></div>`;
@@ -119,10 +122,9 @@ function renderSeats() {
   const liveCli = LIVE.clis.find(c => c.id === seats[0]?.cli);
   $('#newHead').textContent = group ? tr('new.headGroup') : live ? tr('new.headLiveCli', { name: liveCli?.label ?? seats[0]?.cli }) : solo ? tr('new.headSoloTo', { name: seatName(0) }) : tr('new.headDebate');
   // 채팅·터미널 세션은 입력칸 하단의 통합 선택 버튼 하나만 둔다(중복 '바꾸기' 제거). 토론은 자리 순서·의장이 필요해 위에 둔다
-  $('#seatChips').hidden = solo || group; $('#cwdBtn').hidden = group; renderGuests();
+  $('#seatChips').hidden = solo;
   $('#soloSeat').hidden = !solo;
-  if (group) $('#soloSeat').innerHTML = $('#seatChips').innerHTML = '';
-  else if (solo) {
+  if (solo) {
     const x0 = seats[0];
     $('#seatChips').innerHTML = '';
     $('#soloSeat').innerHTML = x0
@@ -130,19 +132,19 @@ function renderSeats() {
       : '';
   } else {
     $('#soloSeat').innerHTML = '';
-    $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" id="seatBtn${i}" aria-haspopup="dialog" aria-expanded="false" data-seat="${i}" data-menu="seat${i}"><span class="ord">${i + 1}</span>${av(x.cli, seatName(i))}<span><b>${esc(seatName(i))}</b><small>${esc(modelLabel(x))}</small></span>${ICON_DOWN}</button></span>`).join('')
+    $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" id="seatBtn${i}" aria-haspopup="dialog" aria-expanded="false" data-seat="${i}" data-menu="seat${i}">${group ? '' : `<span class="ord">${i + 1}</span>`}${av(x.cli, seatName(i))}<span><b>${esc(seatName(i))}</b><small>${esc(modelLabel(x))}</small></span>${ICON_DOWN}</button></span>`).join('')
       + `<span class="schip-wrap"><button type="button" class="schip add-chip ${openMenu === 'add' ? 'on' : ''}" data-menu="add">${esc(tr('new.addSeat'))}</button>${openMenu === 'add' ? addMenu() : ''}</span>`
       // 의장: 토론하지 않고 진행만 한다. 참가자와 같은 AI여도 세션이 따로다
-      + `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="${esc(tr('new.chairTitle'))}">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>${esc(tr('common.chair'))}</b><small>${esc(chair ? ADAPTERS.find(a => a.id === chair)?.label ?? chair : tr('new.noChair'))}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>`;
+      + (group ? '' : `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="${esc(tr('new.chairTitle'))}">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>${esc(tr('common.chair'))}</b><small>${esc(chair ? ADAPTERS.find(a => a.id === chair)?.label ?? chair : tr('new.noChair'))}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>`);
   }
   $('#modeSeg').innerHTML = [['solo', tr('new.modeSolo')], ['group', tr('new.modeGroup')], ['debate', tr('new.modeDebate')], ...(LIVE.tmux && LIVE.clis.length ? [['live', tr('new.modeLive')]] : [])].map(([v, t]) => `<button type="button" role="tab" aria-selected="${mode === v}" data-mode="${v}" class="${mode === v ? 'on' : ''}">${esc(t)}</button>`).join('');
-  $('#whoNote').textContent = group ? GROUP.length < 2 ? tr('new.needChats') : tr('new.noteGroup', { names: GROUP.map(r => `${membersWord(r)}(${r.title})`).join(', ') }) : live ? (cwdValue ? `${tr('new.noteLive', { cwd: cwdValue })}${$('#newForm').text.value.trim() && !liveCli?.firstArg ? tr('new.noteLiveNoFirst') : ''}` : tr('new.needCwd'))
+  $('#whoNote').textContent = group ? cwdValue ? tr('new.noteGroup', { names: seats.map((_, i) => seatName(i)).join(', ') }) : tr('err.groupNeedsCwd') : live ? (cwdValue ? `${tr('new.noteLive', { cwd: cwdValue })}${$('#newForm').text.value.trim() && !liveCli?.firstArg ? tr('new.noteLiveNoFirst') : ''}` : tr('new.needCwd'))
     : solo ? (cwdValue ? soloNote() : tr('new.needCwdSolo'))
     : seats.length < 2 ? tr('new.needTwo') : orderNote() ? tr('new.orderStyle', { order: orderNote() }) : `${tr('new.orderSeats', { order: seats.map((_, i) => seatName(i)).join(' → ') })}${chair ? tr('new.orderChair') : ''}`;
   const text = $('#newForm').text.value.trim();
   // 첫 메시지가 있으면 바로 시작, 비어 있으면 빈 채널만 만든다
   $('#create').innerHTML = group ? esc(tr('new.createGroup')) : live ? esc(tr('new.createLive')) : text ? `${esc(solo ? tr('new.createSolo') : tr('new.createDebate'))} <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg>` : esc(tr('new.createPlain'));
-  $('#create').disabled = group ? GROUP.length < 2 : solo ? seats.length !== 1 || !cwdValue : seats.length < 2 || planBusy || (!!style && !text);
+  $('#create').disabled = group ? seats.length < 2 || !cwdValue : solo ? seats.length !== 1 || !cwdValue : seats.length < 2 || planBusy || (!!style && !text);
   renderStyles();
   $('#reviewNote').hidden = !reviewing(); if (reviewing()) $('#reviewNote').textContent = tr(review.files ? 'new.reviewNote' : 'new.reviewNoteTalk', { title: review.title });
   // 종류를 골랐으면 먼저 각자 할 일을 정해 보여 주고, 그다음에 시작한다
@@ -210,7 +212,7 @@ function openNew(presetCwd = '', presetMode = 'debate', here = false, of = null)
   if (es) { es.close(); es = null; }
   closePick(); current = null; currentAgent = null; markSel(); screen('detail');
   $('#newForm').reset(); $('#newErr').textContent = ''; $('#adv').hidden = true;
-  mode = presetMode; review = of; GROUP = []; openMenu = null; chair = firstCli(); style = ''; dropRoles();
+  mode = presetMode; review = of; openMenu = null; chair = firstCli(); style = ''; dropRoles();
   seats = (presetMode === 'debate' ? [chair, secondCli(chair)] : [chair]).map(cli => ({ cli, model: null }));
   if (of) { style = '코드리뷰'; seats = [of.seat, { cli: secondCli(of.seat.cli), model: null }]; $('#newForm').text.value = tr('dbt.review'); $('#newForm').elements.title.value = tr('new.reviewTitle', { title: of.title }); }
   TREE = {}; cwdValue = presetCwd; cwdHere = here ? presetCwd : ''; syncCwd(); renderSeats(); loadFolders();

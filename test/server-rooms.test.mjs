@@ -1,5 +1,5 @@
 // 웹 서버의 방 라우트(POST /api/rooms, /api/rooms/:id/*): 입력 검증, 상태 코드, 경로 탈출, 방 폴더에 남는 것.   node --test
-// 근거: README "참가자"(자리·ID·이름, 둘 이상, 1:1 작업 방에는 초대 불가), "웹 UI"(새 방은 이름·첫 메시지 모두 비워도 된다,
+// 근거: README "참가자"(자리·ID·이름, 둘 이상, 1:1 작업 방에 초대하면 그룹 채팅으로 분기), "웹 UI"(새 방은 이름·첫 메시지 모두 비워도 된다,
 //       서버는 홈 안의 실제로 있는 폴더만 받는다, 채널 삭제 → 휴지통), "방 폴더"(state.json, history.jsonl, inbox/, control/, seen)
 // 토론 프로세스(AI 호출)를 띄우는 성공 경로(메시지 보내기, 결론 정리, 문서로 작업, 전환, 머지)는 보지 않는다.
 //   방에 대기 중인 말을 넣지 않으므로 토론 프로세스가 뜨지 않고, PATH도 좁혀 실제 AI CLI가 불리지 않는다
@@ -173,8 +173,8 @@ test('초대하면 참가자가 늘고, 같은 AI를 또 초대하면 번호가 
   assert.deepEqual(history(id).filter(e => e.event === 'join').map(e => e.who), ['glm', 'glm-2']); // 기존 참가자에게 알림으로 전달된다
   assert.deepEqual(pending(id), []);
 });
-// [L2·EP·invalid] README: 1:1 작업 방에는 초대할 수 없다
-test('모르는 AI는 초대할 수 없고, 1:1 작업 방에는 아무도 초대할 수 없다', { timeout: 15000 }, async t => {
+// [L2·EP·invalid]
+test('CLI 이름이 아닌 것은 초대할 수 없다', { timeout: 15000 }, async t => {
   await t.test('모르는 AI', async () => {
     const id = await debate(), before = state(id).members;
     const res = await act(id, 'join', { who: 'gpt-clone' });
@@ -183,12 +183,14 @@ test('모르는 AI는 초대할 수 없고, 1:1 작업 방에는 아무도 초�
   });
   await t.test('참가자 ID(claude-2)는 CLI 이름이 아니다', async () => { const id = await debate(); assert.equal((await act(id, 'join', { who: 'claude-2' })).status, 400); });
   await t.test('who 없음', async () => { const id = await debate(); assert.equal((await act(id, 'join', {})).status, 400); });
-  await t.test('1:1 작업 방', async () => {
-    const id = await solo(), before = state(id).members;
-    const res = await act(id, 'join', { who: 'codex' });
-    assert.equal(res.status, 400); assert.match(res.json.error, /채팅에는 초대할 수 없습니다/);
-    assert.deepEqual(state(id).members, before);
-  });
+});
+// [L1] 그룹 채팅 요구사항 B: 1:1 채팅에서 초대하면 분기한 새 그룹 채팅이 열리고 원래 채팅은 그대로다
+test('1:1 작업 방에 초대하면 새 그룹 채팅이 열리고 원래 방은 바뀌지 않는다', { timeout: 15000 }, async () => {
+  const id = await solo(), before = [state(id), history(id)];
+  const res = await act(id, 'join', { who: 'codex' });
+  assert.equal(res.status, 201); assert.notEqual(res.json.id, id);
+  assert.deepEqual([state(res.json.id).mode, state(res.json.id).split.room, state(res.json.id).members.map(m => m.cli)], ['group', id, ['claude', 'codex']]);
+  assert.deepEqual([state(id), history(id)], before); assert.deepEqual(controls(id), []);
 });
 // [L2·BV] README: 토론은 둘 이상이 남아 있어야 해서 둘일 때는 내보낼 수 없다
 test('셋일 때는 내보낼 수 있고, 둘일 때는 내보낼 수 없다', { timeout: 15000 }, async () => {

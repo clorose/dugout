@@ -1,10 +1,3 @@
-<<chat>>
-その間に、あなたの元のチャットで交わされた会話:
-<recent>
-{chat}
-</recent>
-
-<</chat>>
 <group>
 {talk}
 </group>

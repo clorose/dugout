@@ -183,9 +183,9 @@ function showProfile(who, anchor) {
   const r = (anchor.closest('.m')?.querySelector('.gut .who') ?? anchor).getBoundingClientRect();
   profile = document.createElement('div');
   profile.className = 'profile';
-  profile.innerHTML = `<div class="top">${av(who, labelOf(who))}<div><b>${esc(labelOf(who))}</b><small>${esc(m && isGroup() ? chatOf(m) : m ? (curState.mode === 'solo' ? tr('new.modeSolo') : m.base ? tr('chat.memberBase') : tr('chat.memberInvited')) : tr('chat.memberLeft'))}</small></div></div>`
+  profile.innerHTML = `<div class="top">${av(who, labelOf(who))}<div><b>${esc(labelOf(who))}</b><small>${esc(m ? (curState.mode === 'solo' ? tr('new.modeSolo') : m.base ? tr('chat.memberBase') : tr('chat.memberInvited')) : tr('chat.memberLeft'))}</small></div></div>`
     + (m ? `<div class="lb">${esc(tr('common.model'))}<button type="button" class="mp-btn box" aria-haspopup="dialog" aria-expanded="false"></button></div><div class="note">${esc(tr('chat.modelNote'))}</div>` : '')
-    + (m && isGroup() && itemOf(m.room) ? `<button type="button" class="btn sm" data-chatgo="${esc(m.room)}">${esc(tr('grp.openChat'))}</button>` : '')
+    + (m?.room && isGroup() && itemOf(m.room) ? `<button type="button" class="btn sm" data-chatgo="${esc(m.room)}">${esc(tr('grp.openChat'))}</button>` : '')
     + (m && curState.mode !== 'solo' && !isGroup() ? `<label>${esc(tr('chat.duty'))}<select class="roleSel"><option value="">${esc(tr('chat.dutyCustom'))}</option>${Object.keys(STYLES.duties).map(n => `<option value="${esc(n)}" ${m.role?.name === n ? 'selected' : ''}>${esc(dutyName(n))}</option>`).join('')}</select></label>
       <textarea class="roleDuty" aria-label="${esc(tr('chat.dutyAria'))}" placeholder="${esc(tr('chat.dutyPlaceholder'))}">${esc(m.role ? dutyShown(m.role) : '')}</textarea><button type="button" class="btn sm roleSave">${esc(tr('chat.dutySave'))}</button>` : '');
   document.body.append(profile);
@@ -503,15 +503,22 @@ function slideEnd(box) {
 }
 $('#logEnd').onclick = () => { autoscroll = true; logTop = 0; slideEnd($('#log')); };
 $('#agentEnd').onclick = () => { agentPin = null; agentAtEnd = true; agentTop = 0; slideEnd($('#agentBody')); };
-$('#tokOpen').onclick = () => $('#people').classList.toggle('open');
+// 오른쪽 칸 하나를 둘이 나눠 쓴다: 토큰 단추 = 사용량(use), 참가자 단추 = 대화상대(who). 연 단추를 다시 누르면 닫는다
+function openSide(view) {
+  const p = $('#people'), on = !!view && !(p.classList.contains('open') && p.dataset.view === view); if (view) p.dataset.view = view; p.classList.toggle('open', on);
+  const h = $('#sideH'); h.dataset.i18n = p.dataset.view === 'use' ? 'use.title' : 'chat.people'; h.textContent = tr(h.dataset.i18n); $('#tokOpen').setAttribute('aria-expanded', String(on && view === 'use')); $('#peopleBtn').setAttribute('aria-expanded', String(on && view === 'who'));
+  if (on && view === 'use') { drawSubUse(); loadUsage(); }
+}
+$('#tokOpen').onclick = () => openSide('use');
 $('#tokEye').onclick = () => { try { localStorage.setItem('dugout:toksum', tokSumOn() ? '0' : '1'); } catch {} drawTok(lastView); drawUsage(lastView); };
-$('#peopleBtn').onclick = () => { $('#people').classList.toggle('open'); if (isGroup()) groupPeople(curState); };
-$('#closePeople').onclick = () => $('#people').classList.remove('open');
+$('#peopleBtn').onclick = () => openSide('who');
+$('#closePeople').onclick = () => openSide(null);
 $('#people').onclick = async e => {
   const j = e.target.closest('[data-join]'), l = e.target.closest('[data-leave]');
   if (!current || !(j || l)) return;
-  const btn = j || l; btn.disabled = true; btn.textContent = j ? tr('room.inviting') : tr('room.removing');
+  const btn = j || l, at = current; btn.disabled = true; btn.textContent = j ? tr('room.inviting') : tr('room.removing');
   const r = await post(j ? 'join' : 'leave', { who: btn.dataset.join || btn.dataset.leave });
-  if (r.error) { btn.textContent = tr('common.failed'); btn.title = r.error; }
+  if (r.error) { $('#invite').was = null; btn.disabled = false; btn.textContent = tr(j ? 'act.invite' : 'act.kick'); popup(r.error); }
+  else if (r.id && current === at) { await refresh(); if (!wide()) openSide(null); open(r.id); } // 1:1에서 초대했다. 분기한 그룹 채팅으로 간다
 };
 $('#stop').onclick = () => current && post('stop');

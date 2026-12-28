@@ -109,7 +109,7 @@ test('목록: 폴더가 없어진 대화는 작업 폴더 없음으로 적히고
   await expect(page.locator('#dashList .dr', { hasText: '결제 재시도 로직 정리' })).not.toContainText('작업 폴더 없음'); await page.screenshot({ path: test.info().outputPath('gone.png') });
 });
 
-test('대화 상대 칸의 토큰은 현재와 누적으로 나뉘고 누적을 끄면 같이 숨는다. 모델 창은 로고와 이름에서만 열린다', async ({ page }) => {
+test('사용량 칸의 토큰은 현재와 누적으로 나뉘고 누적을 끄면 같이 숨는다. 모델 창은 로고와 이름에서만 열린다', async ({ page }) => {
   await page.goto(baseUrl); await page.evaluate(() => pickFilter('active')); await page.locator('#dashList .dr', { hasText: '결제 재시도 로직 정리' }).click(); await page.locator('#tokOpen').click(); const u = page.locator('#usage');
   await expect(u.locator('tr')).toHaveText([/현재/, /누적.*1,200.*340/s]); await page.screenshot({ path: test.info().outputPath('tok.png') });
   await page.locator('#tokEye').click(); await expect(u.locator('tr')).toHaveText([/현재/]); await expect(page.locator('#usageIO')).toBeHidden(); await page.locator('#tokEye').click(); await expect(u.locator('tr')).toHaveCount(2);

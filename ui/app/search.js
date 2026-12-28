@@ -133,7 +133,7 @@ function showPane(id) {
   if (id !== 'agentView') currentArch = null;
   if (id !== 'firstView' && !$('#firstView').hidden) leaveFirst();
   for (const s of ['firstView', 'emptyView', 'hqView', 'agentView', 'srvView', 'newView', 'chat']) $('#' + s).hidden = s !== id;
-  if (id !== 'chat') $('#people').classList.remove('open');
+  if (id !== 'chat') openSide(null);
 }
 const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentArch && r.dataset.arch === currentArch) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
 

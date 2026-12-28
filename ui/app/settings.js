@@ -43,20 +43,30 @@ async function loadSetup() {
   } else setErr = tr('common.netError');
   renderSet(true);
 }
-// 구독 한도를 얼마나 썼는지 (lib/usage.mjs). 내 모델 탭을 보고 있을 때만 읽는다. undefined = 아직, null = 못 읽었다
+// 구독 한도를 얼마나 썼는지 (lib/usage.mjs). 내 모델 탭이나 채팅의 사용량 칸을 보고 있을 때만 읽는다. undefined = 아직, null = 못 읽었다
 let USAGE = {}, usageBusy = false;
+const useOpen = () => $('#people').classList.contains('open') && $('#people').dataset.view === 'use' && !$('#chat').hidden;
 async function loadUsage(fresh = false) {
-  if (usageBusy || !$('#setDlg').open || setTab !== 'models') return;
+  if (usageBusy || !useOpen() && (!$('#setDlg').open || setTab !== 'models')) return;
   usageBusy = true; const r = await api(`/api/usage${fresh ? '?fresh=1' : ''}`).then(x => x.ok ? x.json() : null).catch(() => null); usageBusy = false;
-  USAGE = r ?? Object.fromEntries(setAis().map(a => [a.id, USAGE[a.id] ?? null])); renderSet(true);
+  USAGE = r ?? Object.fromEntries(setAis().map(a => [a.id, USAGE[a.id] ?? null])); renderSet(true); drawSubUse();
 }
 const USES = ['claude', 'codex', 'agy']; // 한도를 읽을 수 있는 AI
 const resetText = at => { const d = new Date(at), near = at - Date.now() < 86_400_000; return tr('use.reset', { time: near ? hm(at) : d.toLocaleDateString(I18N.locale || 'ko-KR', { month: 'short', day: 'numeric' }) }); };
 function useHtml(a) {
   if (!USES.includes(a.id) || aiState(a) !== 'yes') return '';
-  const l = USAGE[a.id]; if (!l) return `<p class="ai-use none">${esc(tr(l === null ? 'use.failed' : 'use.loading'))}</p>`;
+  return useRows(USAGE[a.id]);
+}
+function useRows(l) {
+  if (!l) return `<p class="ai-use none">${esc(tr(l === null ? 'use.failed' : 'use.loading'))}</p>`;
   const one = w => { const name = tr(`use.${w.kind}`), say = tr('use.aria', { name, pct: w.used }); return `<span class="use1"><span class="ring ${levelOf(w.used)}" role="img" aria-label="${esc(say)}" title="${esc(say)}">${ringSvg(w.used)}</span><span>${esc(name)} <b>${w.used}%</b></span>${w.at ? `<small>${esc(resetText(w.at))}</small>` : ''}</span>`; };
   return l.map(g => `<div class="ai-use">${g.name ? `<span class="use-g">${esc(g.name)}</span>` : ''}${g.windows.map(one).join('')}</div>`).join('');
+}
+// 채팅의 사용량 칸: 이 기기에서 한도를 읽은 AI 모두. 이 채팅의 AI가 맨 앞이고, 못 읽었다는 말도 이 채팅의 AI만 한다. 다른 기기의 채팅은 계정이 다를 수 있어 보이지 않는다
+function drawSubUse() {
+  const box = $('#subUse'), mine = (curState?.members ?? []).map(m => m.cli ?? m.id), ids = [...USES].sort((a, b) => mine.includes(b) - mine.includes(a)), wait = !Object.keys(USAGE).length;
+  const l = !useOpen() || isFar(current) ? [] : ids.filter(id => USAGE[id] || (wait || USAGE[id] === null) && mine.includes(id));
+  const html = l.length ? `<h2>${esc(tr('use.sub'))}</h2>${l.map(id => `<div class="sub1"><div class="subh">${av(id, aiOf(id).label, 'sm')}<b>${esc(aiOf(id).label)}</b></div>${useRows(USAGE[id])}</div>`).join('')}` : ''; if (box.was !== html) box.innerHTML = box.was = html;
 }
 const needList = cli => { if (!LISTS[cli]?.length) modelsOf(cli).then(l => { LISTS[cli] = l; renderSet(true); }); };
 

@@ -18,7 +18,7 @@ const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 async function loadFolders() {
   try { const r = await (await api('/api/folders')).json(); if (Array.isArray(r.groups)) FOLDERS = r; } catch {}
-  if (solo1() && !cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? '');
+  if (mode !== 'debate' && !cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? '');
   if ($('#cwdDlg').open && !regHome) { if (!fView || (fView[0] !== '@' && !FOLDERS.groups.some(g => g.path === fView))) fView = startView(); renderPicker(); }
 }
 const savePrefs = () => api('/api/folders/prefs', { json: { favorites: FOLDERS.favorites.map(f => f.path), hidden: FOLDERS.hidden, hiddenRoots: FOLDERS.hiddenRoots } });
@@ -151,13 +151,13 @@ function renderPicker() {
   if (!regHome) wantDirty(shown);
 }
 function setCwd(p) { cwdValue = p; syncCwd(); renderSeats(); }
-const syncCwd = () => { $('#cwdBtn').innerHTML = `${ICON_FOLDER}<span class="tx">${cwdValue ? esc(cwdValue.split('/').pop()) : solo1() ? tr('cwd.pickPrompt') : tr('cwd.title')}</span>${ICON_DOWN}`; $('#cwdBtn').title = cwdValue || tr('cwd.noFolderTitle'); };
+const syncCwd = () => { $('#cwdBtn').innerHTML = `${ICON_FOLDER}<span class="tx">${cwdValue ? esc(cwdValue.split('/').pop()) : mode !== 'debate' ? tr('cwd.pickPrompt') : tr('cwd.title')}</span>${ICON_DOWN}`; $('#cwdBtn').title = cwdValue || tr('cwd.noFolderTitle'); };
 $('#cwdQ').oninput = e => { fq = e.target.value.trim(); $('#fList').scrollTop = 0; renderPicker(); };
 // Enter = 거른 결과의 첫 폴더
 const chooseFolder = p => {
   if (regHome) { if (p) setRoots({ add: p }); return; }
   if (pickFor) { if (!p) return; const f = pickFor; $('#cwdDlg').close(); f(p); return; }
-  if (solo1() && !p) return; setCwd(p); $('#cwdDlg').close();
+  if (mode !== 'debate' && !p) return; setCwd(p); $('#cwdDlg').close();
 };
 $('#cwdQ').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const r = $('#fList [data-sel]'); if (r) chooseFolder(r.dataset.sel); } };
 // 두 번 누르면 바로 고른다
@@ -220,7 +220,7 @@ $('#newForm').onsubmit = async e => {
     return openAgent(r.id);
   }
   if (mode === 'group') {
-    $('#create').disabled = true; const r = await api('/api/rooms', { json: { mode, title: f.get('title'), text: f.get('text'), chats: GROUP.map(r => r.id) } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+    $('#create').disabled = true; const r = await api('/api/rooms', { json: { mode, title: f.get('title'), text: f.get('text'), seats, cwd: cwdValue } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
     renderSeats(); if (r.error) { $('#newErr').textContent = r.error; return; }
     e.target.reset(); return open(r.id);
   }

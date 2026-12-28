@@ -1,10 +1,3 @@
-<<chat>>
-Said in your original chat in the meantime:
-<recent>
-{chat}
-</recent>
-
-<</chat>>
 <group>
 {talk}
 </group>
