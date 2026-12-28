@@ -10,7 +10,7 @@
     --cyan:#0b7a93; --cyan-bg:rgba(11,122,147,.1);
     --shadow:rgba(20,20,40,.16); --shadow-s:rgba(20,20,40,.08); --backdrop:rgba(30,30,40,.28);
     --fz:1; --sans:var(--font,system-ui),system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
-    --mono:var(--code,ui-monospace),ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+    --mono-sys:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace; --mono:var(--code,ui-monospace),var(--mono-sys); --mono-edit:var(--edit,var(--code,ui-monospace)),var(--mono-sys); --mono-term:var(--term,var(--code,ui-monospace)),var(--mono-sys);
   }
   :root[data-theme="dark"] {
     color-scheme:dark;
@@ -628,7 +628,7 @@
   .mf .m-fd { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:calc(11.5px*var(--fz)); color:var(--muted); }
   .m-diff { flex:none; padding:3px 6px; border:1px solid var(--line-2); border-radius:4px; font:calc(11px*var(--fz))/1 var(--mono); color:var(--muted); } .m-diff:hover, .m-diff[aria-expanded="true"] { color:var(--text); border-color:var(--accent); background:var(--accent-bg); }
   .m-diffbox { margin:2px 6px 6px 26px; border-left:2px solid var(--line-2); background:var(--soft); border-radius:0 6px 6px 0; overflow:auto; max-height:220px; }
-  .m-dpre { margin:0; padding:6px 8px; font:calc(11.5px*var(--fz))/1.5 var(--mono); color:var(--tx-2); white-space:pre; } .m-dpre span { display:block; } .m-dpre .add { color:var(--green); } .m-dpre .del { color:var(--red); } .m-dpre .hunk { color:var(--muted); }
+  .m-dpre { margin:0; padding:6px 8px; font:calc(11.5px*var(--fz))/1.5 var(--mono-edit); color:var(--tx-2); white-space:pre; } .m-dpre span { display:block; } .m-dpre .add { color:var(--green); } .m-dpre .del { color:var(--red); } .m-dpre .hunk { color:var(--muted); }
   .m-dimg { display:block; max-width:100%; max-height:200px; margin:8px; }
   #tidyDlg .ma { gap:8px; } #tidyDlg .ma .btn { margin:0; padding:8px 14px; } #tidyDrop { margin-left:auto !important; } #tidyDlg .mf small { font-variant-numeric:tabular-nums; }
   .m-dnote { padding:6px 10px; font-size:calc(12px*var(--fz)); color:var(--muted); }
@@ -954,7 +954,7 @@
   #srvView a { color:var(--link); text-decoration:underline; font:inherit; }
   #srvBody { flex:1; overflow:auto; padding:18px 24px 24px; }
   #srvBody .lbl { font-size:calc(12px*var(--fz)); color:var(--muted); margin-bottom:8px; }
-  #srvBody pre { margin:0; font:calc(12.5px*var(--fz))/1.55 var(--mono); color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; }
+  #srvBody pre { margin:0; font:calc(12.5px*var(--fz))/1.55 var(--mono-term); color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; }
   #srvView > footer { padding:0 20px 12px; }
   #srvView .composer textarea { display:block; width:100%; border:0; outline:0; resize:none; padding:10px 12px 4px; min-height:56px; background:transparent; }
   #srvView .bar { align-items:center; gap:10px; }
@@ -1098,7 +1098,7 @@
   .chairln b { font-weight:600; color:var(--tx-2); margin-right:4px; }
   .chairln.warn { color:var(--text); background:color-mix(in srgb, var(--amber) 12%, transparent); border-left:3px solid var(--amber); padding:6px 10px; border-radius:0 6px 6px 0; }
   .chair-chip { border-style:dashed; }
-  #agentBody pre.screen { margin:0; max-height:420px; overflow:auto; padding:10px 12px; border-radius:8px; background:var(--soft); border:1px solid var(--line-2); font:calc(12px*var(--fz))/1.45 var(--mono); color:var(--text); white-space:pre; }
+  #agentBody pre.screen { margin:0; max-height:420px; overflow:auto; padding:10px 12px; border-radius:8px; background:var(--soft); border:1px solid var(--line-2); font:calc(12px*var(--fz))/1.45 var(--mono-term); color:var(--text); white-space:pre; }
   @media (max-width:720px) { #agentActs [data-attach] { display:none; } .bar.tri { gap:8px; } .bar.tri > div { gap:6px; } #agentView .bar:has(.keys:not([hidden])) .hint, #agentView .bar:has(.mp-btn:not([hidden]):not(:disabled)) .hint { display:none; } }
   #agentView .keys { display:flex; gap:4px; }
   @media (max-width:720px) { #agentView .bar.tri:has(.keys:not([hidden])) { flex-wrap:wrap; } #agentView .bar.tri:has(.keys:not([hidden])) > div { display:contents; } #agentView .bar.tri .keys:not([hidden]) { order:-1; flex:1 0 100%; } #agentView .bar.tri .keys .btn { flex:1 0 auto; min-height:38px; padding:0 8px; font-size:calc(12px*var(--fz)); } #agentView .bar.tri:has(.keys:not([hidden])) .mp-btn { margin-left:auto; } } /* 폰에서는 한 줄에 다 안 들어가 모델 이름이 사라진다. 키를 윗줄로 올린다 */
@@ -1199,7 +1199,7 @@
   .fvdoc h1 { margin:2px 0 10px; font-size:calc(22px*var(--fz)); line-height:1.35; } .fvdoc h2 { margin:24px 0 8px; font-size:calc(18px*var(--fz)); line-height:1.4; } .fvdoc h3 { margin:18px 0 6px; font-size:max(16px,calc(16px*var(--fz))); } .fvdoc :is(h4, h5, h6) { margin:14px 0 4px; font-size:calc(15px*var(--fz)); }
   .fvimg { display:grid; place-items:center; min-height:100%; padding:20px; } .fvimg img { max-width:100%; }
   .fvbody iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
-  .fvcode { position:relative; display:flex; width:max-content; min-width:100%; margin:10px 0 24px; } .fvcode pre { margin:0; font:calc(12.5px*var(--fz))/calc(20px*var(--fz)) var(--mono); white-space:pre; tab-size:4; } .fvcode i { position:absolute; left:0; right:0; background:var(--amber-bg); box-shadow:inset 3px 0 0 var(--amber); }
+  .fvcode { --fl:calc(20px*var(--fz)); position:relative; display:flex; width:max-content; min-width:100%; margin:10px 0 24px; } .fvcode pre { margin:0; font:calc(12.5px*var(--fz))/var(--fl) var(--mono-edit); white-space:pre; tab-size:4; } .fvcode i { position:absolute; left:0; right:0; background:var(--amber-bg); box-shadow:inset 3px 0 0 var(--amber); }
   .fvn { position:sticky; left:0; flex:none; min-width:52px; padding:0 12px 0 10px; text-align:right; color:var(--muted); background:var(--bg); user-select:none; } .fvs { position:relative; padding:0 24px 0 4px; }
   /* 코드 색 (highlight.js가 붙인 이름표) */
   .fvs { --c-key:#0b5cc4; --c-str:#a8321f; --c-num:#08704a; --c-com:#4c744c; --c-fn:#75560f; --c-type:#1c6b82; --c-attr:#0a3f8f; } [data-theme="dark"] .fvs { --c-key:#6cb0ee; --c-str:#dd9a7c; --c-num:#b5cea8; --c-com:#7da06f; --c-fn:#dcdcaa; --c-type:#4ec9b0; --c-attr:#9cdcfe; }

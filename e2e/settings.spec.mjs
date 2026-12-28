@@ -193,6 +193,20 @@ for (const width of [1440, 390]) test(`글꼴과 글자 크기 ${width}px: 고�
   } finally { await app.stop(); }
 });
 
+test('코드 에디터 글꼴과 터미널 글꼴: 고르지 않으면 코드 글꼴을 따르고, 고르면 그것만 바뀌고, 새로고침해도 남는다', async ({ page }) => {
+  const app = await launch({ projects: ['alpha-web'], seed: seedRoom });
+  try {
+    const errors = watchErrors(page); await gotoApp(page, app);
+    const fonts = () => page.evaluate(() => Object.fromEntries(['mono', 'mono-edit', 'mono-term'].map(k => { const s = document.createElement('span'); s.style.fontFamily = `var(--${k})`; document.body.append(s); const f = getComputedStyle(s).fontFamily.split(',')[0].replaceAll('"', ''); s.remove(); return [k, f]; })));
+    const pick = async (k, name) => { await page.locator(`#${k}Sel`).selectOption('*'); await page.locator(`#${k}Own`).fill(name); await page.locator(`#${k}Own`).press('Tab'); };
+    await page.evaluate(() => openSet('look')); expect(await fonts()).toEqual({ mono: 'ui-monospace', 'mono-edit': 'ui-monospace', 'mono-term': 'ui-monospace' });
+    await pick('code', 'Code Font'); expect(await fonts()).toEqual({ mono: 'Code Font', 'mono-edit': 'Code Font', 'mono-term': 'Code Font' });
+    await pick('term', 'Term Font'); expect(await fonts()).toEqual({ mono: 'Code Font', 'mono-edit': 'Code Font', 'mono-term': 'Term Font' });
+    await pick('edit', 'Edit Font'); await gotoApp(page, app); expect(await fonts()).toEqual({ mono: 'Code Font', 'mono-edit': 'Edit Font', 'mono-term': 'Term Font' });
+    await page.evaluate(() => openSet('look')); await page.locator('#termSel').selectOption(''); expect(await fonts()).toEqual({ mono: 'Code Font', 'mono-edit': 'Edit Font', 'mono-term': 'Code Font' }); expect(errors).toEqual([]);
+  } finally { await app.stop(); }
+});
+
 test('로그인이 풀린 AI: 메뉴에 알리고, 그 모델을 쓰는 기능에서 로그인 방법으로 이어진다', async ({ page }) => {
   const app = await launch({ seed: a => { seedRoom({ ...a, proj: () => a.work }); a.fakeState('login.json', { claude: false }); } });
   try {

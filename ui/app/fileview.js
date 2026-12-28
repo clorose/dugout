@@ -2,7 +2,7 @@
 // 답의 파일 링크(core.js의 md가 만든 .flk)를 누르면 대화 칸을 덮고 그 파일을 보여 준다. 입력칸은 그대로 남아 보면서 말할 수 있다
 //   대화는 뒤에 그대로 두어서(inert) 닫으면 보던 자리다. 파일은 서버가 그 대화의 폴더 안에서만 찾아 준다 (lib/files.mjs)
 let FV = null; // { id, base, box, full, at, back }   full = 연 파일의 경로, at = 열 때 마지막 답의 시각, back = 누른 링크
-const FLINE = 20; // 코드 한 줄의 높이. app.css의 .fvcode와 같아야 한다
+const FLINE = n => `calc(var(--fl)*${n})`; // 코드 n줄의 높이. 한 줄(--fl)은 app.css의 .fvcode가 정하고, 글자 크기 설정을 따라 바뀐다
 const fileLines = p => { const m = p.match(/#L(\d+)(?:C\d+)?(?:-L?(\d+)(?:C\d+)?)?$/i) ?? p.match(/:(\d+)(?::\d+)?(?:-(\d+))?$/); return m ? { path: p.slice(0, m.index), a: Number(m[1]), b: Math.max(Number(m[1]), Number(m[2]) || 0) } : { path: p }; };
 const fileAt = () => (current ? lastView?.history?.findLast(e => e.kind === 'ai')?.ts : HIST?.items?.findLast(x => x.role === 'ai')?.at) ?? 0;
 const fileUrl = (path, from, raw) => `${FV.base}?path=${encodeURIComponent(path)}${from ? `&from=${encodeURIComponent(from)}` : ''}${raw ? '&raw=1' : ''}`;
@@ -45,8 +45,8 @@ async function openFile(target, from = '') {
   }
   const lines = r.text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n'), n = lines.length, on = a && a <= n, z = Math.min(b, n), code = await codeHtml(r.name, lines.join('\n'));
   if (FV !== me) return;
-  draw(on ? `${r.path}:${a}${z > a ? `-${z}` : ''}` : r.path, r.full, `<div class="fvcode">${on ? `<i style="top:${(a - 1) * FLINE}px;height:${(z - a + 1) * FLINE}px"></i>` : ''}<pre class="fvn" aria-hidden="true">${lines.map((_, i) => i + 1).join('\n')}</pre><pre class="fvs">${code}\n</pre></div>`);
-  if (on) body().scrollTop = Math.max(0, (a - 1) * FLINE - body().clientHeight / 4);
+  draw(on ? `${r.path}:${a}${z > a ? `-${z}` : ''}` : r.path, r.full, `<div class="fvcode">${on ? `<i style="top:${FLINE(a - 1)};height:${FLINE(z - a + 1)}"></i>` : ''}<pre class="fvn" aria-hidden="true">${lines.map((_, i) => i + 1).join('\n')}</pre><pre class="fvs">${code}\n</pre></div>`);
+  if (on) body().scrollTop = Math.max(0, body().querySelector('.fvcode i').offsetTop - body().clientHeight / 4);
 }
 // 닫았으면 true. look = 대화가 다시 보이니 새 답을 읽은 것으로 적는다 (다른 화면으로 옮기는 중이면 false)
 function closeFile(seen = true) {

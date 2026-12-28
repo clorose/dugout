@@ -41,6 +41,20 @@ for (const width of [1440, 390]) test(`${width}px: 누르면 그 줄이 열리�
     await link.click(); await expect(view).toHaveCount(1); await page.evaluate(() => showDash()); await expect(view).toHaveCount(0); expect(await page.locator('#log').evaluate(x => x.inert)).toBe(false); expect(errors.filter(e => !/Content Security Policy/.test(e))).toEqual([]); // 가둔 HTML이 막힌 것은 뺀다
   } finally { await app.stop(); }
 });
+// 글자 크기를 바꾸면 줄 높이도 바뀐다. 칠한 곳을 20px로 못박으면 뒤로 갈수록 밀린다
+for (const size of ['s', 'l']) test(`글자 크기 ${size}: 가리킨 줄에 딱 맞게 칠해지고, 파일 화면은 코드 에디터 글꼴로 나온다`, async ({ page }) => {
+  const app = await launch({ projects: ['alpha-web'], seed });
+  try {
+    await page.addInitScript(size => { localStorage.setItem('dugout:fontsize', size); localStorage.setItem('dugout:codefont', 'Code Font'); localStorage.setItem('dugout:editfont', 'Edit Font'); }, size);
+    await gotoApp(page, app); await page.evaluate(() => open('room-f')); await page.locator('#log .flk', { hasText: 'ui/app.css' }).click(); await expect(page.locator('.fvcode i')).toBeVisible();
+    const r = await page.locator('.fvbody').evaluate(b => {
+      const t = b.querySelector('.fvn').firstChild, at = n => { const i = t.data.split('\n').slice(0, n - 1).join('\n').length + 1, g = document.createRange(); g.setStart(t, i); g.setEnd(t, i + 1); return g.getBoundingClientRect(); }, m = b.querySelector('.fvcode i').getBoundingClientRect(), v = b.getBoundingClientRect(), a = at(104), z = at(116);
+      return { first: m.top <= a.top + 1 && a.top - m.top < a.height, last: z.bottom <= m.bottom + 1 && m.bottom - z.bottom < z.height, seen: m.top >= v.top && m.bottom <= v.bottom, font: getComputedStyle(b.querySelector('.fvs')).fontFamily };
+    });
+    expect(r).toMatchObject({ first: true, last: true, seen: true }); expect(r.font).toMatch(/^"?Edit Font"?,/);
+  } finally { await app.stop(); }
+});
+
 test('터미널에서 켠 세션의 답에서도 그 세션의 폴더 안 파일이 열린다', async ({ page }) => {
   const app = await launch({ projects: ['alpha-web'], sessions: true, seed: a => {
     const cwd = a.proj('alpha-web'), id = '11111111-2222-4333-8444-555555555555'; writeFileSync(join(cwd, 'note.md'), '# 메모\n');
