@@ -112,11 +112,23 @@ function renderSeats() {
   const solo = solo1(), live = mode === 'live';
   const liveCli = LIVE.clis.find(c => c.id === seats[0]?.cli);
   $('#newHead').textContent = live ? tr('new.headLiveCli', { name: liveCli?.label ?? seats[0]?.cli }) : solo ? tr('new.headSoloTo', { name: seatName(0) }) : tr('new.headDebate');
-  $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" id="seatBtn${i}" aria-haspopup="${live ? 'menu' : 'dialog'}" aria-expanded="false" ${solo ? '' : `data-seat="${i}"`} data-menu="seat${i}">${solo ? '' : `<span class="ord">${i + 1}</span>`}${av(x.cli, seatName(i))}<span><b>${esc(live ? (liveCli?.label ?? x.cli) : seatName(i))}</b><small>${esc(live ? tr('new.interactive') : modelLabel(x))}</small></span>${ICON_DOWN}</button>${openMenu === `seat${i}` ? addMenu() : ''}</span>`).join('')
-    + `<span class="schip-wrap"><button type="button" class="schip add-chip ${openMenu === 'add' ? 'on' : ''}" data-menu="add">${esc(solo ? tr('act.change') : tr('new.addSeat'))}</button>${openMenu === 'add' ? addMenu() : ''}</span>`
-    // 의장: 토론하지 않고 진행만 한다. 참가자와 같은 AI여도 세션이 따로다
-    + (mode === 'debate' ? `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="${esc(tr('new.chairTitle'))}">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>${esc(tr('common.chair'))}</b><small>${esc(chair ? ADAPTERS.find(a => a.id === chair)?.label ?? chair : tr('new.noChair'))}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>` : '');
-  $('#modeSeg').innerHTML = [['debate', tr('new.modeDebate')], ['solo', tr('new.modeSolo')], ...(LIVE.tmux && LIVE.clis.length ? [['live', tr('new.modeLive')]] : [])].map(([v, t]) => `<button type="button" data-mode="${v}" class="${mode === v ? 'on' : ''}">${esc(t)}</button>`).join('');
+  // 채팅·터미널 세션은 입력칸 하단의 통합 선택 버튼 하나만 둔다(중복 '바꾸기' 제거). 토론은 자리 순서·의장이 필요해 위에 둔다
+  $('#seatChips').hidden = solo;
+  $('#soloSeat').hidden = !solo;
+  if (solo) {
+    const x0 = seats[0];
+    $('#seatChips').innerHTML = '';
+    $('#soloSeat').innerHTML = x0
+      ? `<button type="button" class="mp-btn nv-pick ${openMenu === 'seat0' ? 'on' : ''}" id="seatBtn0" aria-haspopup="${live ? 'menu' : 'dialog'}" aria-expanded="false" data-menu="seat0">${av(x0.cli, seatName(0), 'sm')}<span class="nm">${esc(live ? (liveCli?.label ?? x0.cli) : seatName(0))}</span><span class="ef">${esc(live ? tr('new.interactive') : modelLabel(x0))}</span>${ICON_DOWN}</button>${openMenu === 'seat0' ? addMenu() : ''}`
+      : '';
+  } else {
+    $('#soloSeat').innerHTML = '';
+    $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" id="seatBtn${i}" aria-haspopup="dialog" aria-expanded="false" data-seat="${i}" data-menu="seat${i}"><span class="ord">${i + 1}</span>${av(x.cli, seatName(i))}<span><b>${esc(seatName(i))}</b><small>${esc(modelLabel(x))}</small></span>${ICON_DOWN}</button></span>`).join('')
+      + `<span class="schip-wrap"><button type="button" class="schip add-chip ${openMenu === 'add' ? 'on' : ''}" data-menu="add">${esc(tr('new.addSeat'))}</button>${openMenu === 'add' ? addMenu() : ''}</span>`
+      // 의장: 토론하지 않고 진행만 한다. 참가자와 같은 AI여도 세션이 따로다
+      + `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="${esc(tr('new.chairTitle'))}">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>${esc(tr('common.chair'))}</b><small>${esc(chair ? ADAPTERS.find(a => a.id === chair)?.label ?? chair : tr('new.noChair'))}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>`;
+  }
+  $('#modeSeg').innerHTML = [['solo', tr('new.modeSolo')], ['debate', tr('new.modeDebate')], ...(LIVE.tmux && LIVE.clis.length ? [['live', tr('new.modeLive')]] : [])].map(([v, t]) => `<button type="button" role="tab" aria-selected="${mode === v}" data-mode="${v}" class="${mode === v ? 'on' : ''}">${esc(t)}</button>`).join('');
   $('#whoNote').textContent = live ? (cwdValue ? `${tr('new.noteLive', { cwd: cwdValue })}${$('#newForm').text.value.trim() && !liveCli?.firstArg ? tr('new.noteLiveNoFirst') : ''}` : tr('new.needCwd'))
     : solo ? (cwdValue ? soloNote() : tr('new.needCwdSolo'))
     : seats.length < 2 ? tr('new.needTwo') : orderNote() ? tr('new.orderStyle', { order: orderNote() }) : `${tr('new.orderSeats', { order: seats.map((_, i) => seatName(i)).join(' → ') })}${chair ? tr('new.orderChair') : ''}`;
@@ -135,7 +147,7 @@ function renderSeats() {
   keepPick(); // 자리를 새로 그려도 떠 있는 고르기 창을 그 자리에 잇는다
 }
 let dragJustEnded = false;
-$('#seatChips').onclick = e => {
+function onSeatClick(e) {
   if (dragJustEnded) return; // 끌기가 끝난 뒤 따라오는 클릭은 무시
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
@@ -145,7 +157,9 @@ $('#seatChips').onclick = e => {
   else if (d.menu) openMenu = openMenu === d.menu ? null : d.menu;
   else if (d.add) { if (solo1()) seats = [{ cli: d.add, model: null }]; else { seats.push({ cli: d.add, model: null }); dropRoles(); } openMenu = null; }
   renderSeats();
-};
+}
+$('#seatChips').onclick = onSeatClick;
+$('#soloSeat').onclick = onSeatClick;
 // 칩을 끌어서 말하는 순서를 바꾼다. pointer 이벤트라 마우스와 터치 모두 된다.
 // 6px 넘게 움직여야 끌기로 보고, 그보다 적으면 그냥 누른 것(자리 메뉴 열기)으로 둔다
 let drag = null;
@@ -174,7 +188,7 @@ addEventListener('pointerup', () => {
   if (d.to !== null && d.to !== d.from) { const [m] = seats.splice(d.from, 1); seats.splice(d.to, 0, m); dropRoles(); }
   renderSeats();
 });
-$('#modeSeg').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { setMode(b.dataset.mode); dropRoles(); openMenu = null; syncCwd(); renderSeats(); } };
+$('#modeSeg').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { closePick(); setMode(b.dataset.mode); dropRoles(); openMenu = null; syncCwd(); renderSeats(); } };
 $('#advBtn').onclick = () => { $('#adv').hidden = !$('#adv').hidden; };
 $('#newForm').text.oninput = renderSeats;
 // 메뉴 밖을 누르거나 Esc를 누르면 메뉴를 닫는다
@@ -186,7 +200,7 @@ let cwdHere = '';
 const workHere = () => mode === 'solo' && !!cwdHere && cwdValue === cwdHere;
 function openNew(presetCwd = '', presetMode = 'debate', here = false) {
   if (es) { es.close(); es = null; }
-  current = null; currentAgent = null; markSel(); screen('detail');
+  closePick(); current = null; currentAgent = null; markSel(); screen('detail');
   $('#newForm').reset(); $('#newErr').textContent = ''; $('#adv').hidden = true;
   mode = presetMode; openMenu = null; chair = firstCli(); style = ''; dropRoles();
   seats = (presetMode === 'debate' ? [chair, secondCli(chair)] : [chair]).map(cli => ({ cli, model: null }));

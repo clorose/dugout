@@ -136,17 +136,20 @@
     <header>
       <button class="icon-btn" id="newBack" aria-label="목록으로" data-i18n-aria="nav.backToList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
       <div class="nv-title" data-i18n="new.title">새 채널</div>
+      <span class="sp"></span>
+      <button type="button" class="adopt-go" id="adoptBtn" data-i18n="adopt.open">Orca·터미널 대화 가져오기</button>
     </header>
     <div class="nv-wrap">
       <form id="newForm">
+        <div class="nv-tabs" id="modeSeg" role="tablist"></div>
         <h2 id="newHead"></h2>
-        <div class="chipsrow" id="seatChips"></div>
+        <div class="chipsrow" id="seatChips" hidden></div>
         <div class="compose">
           <textarea name="text"></textarea>
           <div class="tools">
-            <div class="seg" id="modeSeg"></div>
-            <button type="button" class="pill" id="cwdBtn"></button>
-            <button type="button" class="pill" id="advBtn" title="이름 · 언어 · 라운드" aria-label="채널 설정" data-i18n-title="new.advTitle" data-i18n-aria="new.advAria"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+            <span class="schip-wrap" id="soloSeat" hidden></span>
+            <button type="button" class="pill nv-meta" id="cwdBtn"></button>
+            <button type="button" class="pill nv-meta" id="advBtn" title="이름 · 언어 · 라운드" aria-label="채널 설정" data-i18n-title="new.advTitle" data-i18n-aria="new.advAria"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
             <span class="sp"></span>
             <button class="btn go" id="create"></button>
           </div>
@@ -161,7 +164,6 @@
         </div>
         <div class="note-line" id="whoNote"></div>
         <div class="err-text" id="newErr"></div>
-        <button type="button" class="adopt-go" id="adoptBtn" data-i18n="adopt.open">Orca·터미널 대화 가져오기</button>
       </form>
     </div>
   </section>
