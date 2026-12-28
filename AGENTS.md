@@ -9,12 +9,12 @@
 
 ## 완료 기준 (DoD)
 
-- 기능 하나가 끝났다는 것은: 공통 엔진(`lib/`)에 들어가고, 테스트가 통과하고, 임시 서버(4790)에서 화면을 확인했고, 관련 문서(`TODO.md`·`CHANGELOG.md`·`ARCHITECTURE.md`)가 갱신되고, 커밋된 상태다(머지·푸시는 요청·승인 후 완료).
+- 기능 하나가 끝났다는 것은 아래 작업 순서의 2~7을 모두 마친 상태다(머지·푸시는 요청·승인 후 완료).
 
 ## 작업 순서
 
 1. 브랜치를 만든다(`feat/…`, `fix/…`, `docs/…`, `chore/…`). 작업 성격이 바뀌면 새 브랜치를 판다. Discord 봇이 main 체크아웃(`~/20_Dev/dugout`)의 파일을 `node --watch`로 실행하므로, **main에 머지하는 순간 실제 봇이 새 코드로 다시 시작한다.** main에서 바로 고치지 않는다.
-2. 기능은 공통 엔진(`lib/`)에 먼저 넣고, 웹(`ui/server.mjs` 라우트 + `ui/index.html`·`ui/app/`)과 Discord(`discord/`)가 그걸 부르게 한다. Discord 명령을 늘리면 `discord/commands.mjs`의 `/` 메뉴에도 함께 넣는다.
+2. 기능은 `ARCHITECTURE.md`의 `공통 엔진 + 2개 화면`대로 엔진에 먼저 넣는다. Discord 명령을 늘리면 `discord/commands.mjs`의 `/` 메뉴에도 함께 넣는다.
 3. 테스트를 붙인다. 단위 테스트는 `test/*.test.mjs`(`node --test`), 화면 흐름은 E2E `e2e/*.spec.mjs`(Playwright, 지어낸 데이터로 임시 서버를 띄운다)에 둔다. 진짜 `~/.claude`·`~/.codex`·`~/.lycao`를 읽지 않게 임시 폴더를 환경 변수(`LYCAO_ROOT`, `DUGOUT_CLAUDE_DIR`, `DUGOUT_CODEX_DIR` 등)로 넘긴다.
 4. 테스트는 바꾼 것과 관련된 파일만 돌린다: `node --test test/<이름>.test.mjs`, `pnpm exec playwright test e2e/<이름>.spec.mjs`. 문서만 바꿨으면 돌리지 않는다.
    - 돌리기 전에 이번 변경으로 무엇이 깨질 수 있는지 먼저 생각하고, 깨질 수 있는데 아직 확인하지 않은 것만 돌린다. 로고·문구·스크린샷·버전 번호처럼 동작이 바뀌지 않는 변경이나 이미 통과한 테스트는 다시 돌리지 않는다.
@@ -36,7 +36,7 @@
    git -C ~/20_Dev/dugout merge --ff-only <작업 브랜치>
    git checkout <워크트리 브랜치> && git merge --ff-only main && git branch -d <작업 브랜치>
    ```
-9. 4747은 사용자가 `node --watch`로 켜 두어서 main에 머지하면 다시 시작한다. 머지 뒤 `curl localhost:4747`로 반영을 확인한다.
+9. 4747은 맥 앱이 앱 안에 든 서버로 켠다. main에 머지해도 앱을 새로 빌드해 설치하기 전에는 바뀌지 않는다.
 
 ## npm 배포
 
@@ -47,12 +47,12 @@
 - 올리기 전에 `npm publish --dry-run`으로 파일 목록을 보고, `npm pack` 한 것을 임시 prefix에 global 설치해서 명령 셋이 생기고 도는지 확인한다.
 - 올리는 것은 사용자가 자기 터미널 앱에서 `cd ~/20_Dev/dugout && npm publish`로 한다. 브라우저 인증이 필요해서 에이전트 세션 안에서는 안 된다. 성공하면 `+ lycao@<버전>`이 뜨고, `npm view`에 보이기까지 몇 분 걸린다. 버전은 올릴 때마다 바꾸고, `CHANGELOG.md`의 `[Unreleased]`를 새 버전과 날짜로 묶는다.
 - 맥 앱은 `node desktop/build.mjs`로 만든 뒤 `릴리스에 올릴 것`으로 나온 폴더의 세 파일(`.dmg`, `.app.tar.gz`, `latest.json`)을 모두 `gh release upload`로 붙인다. 하나라도 빠지면 깔린 앱이 새 버전을 못 찾는다. 서명 키는 `~/.tauri/lycao.key`이고 git·대화·로그에 내용을 적지 않는다. 키를 잃으면 이미 깔린 앱은 더 업데이트할 수 없다. 새로 만들어 덮어쓰지 않는다.
+- 릴리스 글은 태그를 올리면 GitHub 작업이 `CHANGELOG.md`에서 뽑아 만든다. 글을 다듬을 때는 GitHub 릴리스에서 바로 고치고, 저장소에 사본을 두지 않는다.
 - GitHub 태그는 `lycao-v<버전>`으로 단다. `v0.3.0`~`v0.7.0`은 이름이 duggle이던 때의 태그라 나중에 버전이 겹친다. 예전 릴리스와 태그는 지우지 않는다.
 
 ## 품질·안전 체크리스트
 
 - 바꾼 것과 관련된 테스트가 통과한다(범위는 작업 순서 4). `test/scale.test.mjs`(방 1만 개, 대시보드 50ms 안)가 실패하면 어딘가 전체 방을 훑고 있다.
-- 같은 기능이 웹과 Discord에 따로 구현되지 않고 `lib/` 엔진을 거친다.
 - 새 문구는 처음부터 `locales/` 네 언어에 넣는다. 한국어 문구·문서 용어는 [`locales/GLOSSARY.md`](locales/GLOSSARY.md)를 따른다. 화면이나 엔진의 문구를 바꿨으면 `node --test test/i18n*.test.mjs`를 돌린다(몇 초). 클로드식 한국어 문구·용어를 용어집에 맞춰 다듬는 커밋은 제목에 `클로드어 수정`을 넣는다(예: `💄 Style: 클로드어 수정 (…)`).
 - 화면 문구를 새로 쓰거나 고칠 때는 넣기 전에 제미나이에게 검토받는다. 한국어 문구는 언어 능력이 필요해서다. 어떤 상황에, 어디에 나오고, 사용자가 무엇을 알아야 하는지와 초안, 용어집의 관련 용어를 적어 묻고, 실제 대화나 코드는 보내지 않는다. 빈 폴더에서 `agy -p "$(cat ask.md)" --mode plan --sandbox --model gemini-4-neon-high --effort high < /dev/null`를 백그라운드로 돌린다.
 - UI를 수정할 때는 `ARCHITECTURE.md`의 **UI 설계 원칙**을 따른다. 5초마다 다시 그려도 쓰던 글, 누르는 중인 버튼, 줄 위치가 바뀌지 않아야 한다.
@@ -65,7 +65,7 @@
 
 ## 실행 금지 · 주의사항
 
-- **4747 서버를 켜지 않는다.** 사용자가 `lycao-ui`로 직접 켠다. 확인용은 4790 임시 서버만 쓴다.
+- **4747 서버를 켜지 않는다.** 확인용은 4790 임시 서버만 쓴다.
 - 저장소 개발용 패키지 매니저는 `pnpm`이다. 개발 명령이나 개발 문서에 `npm` 명령을 쓰지 않는다(단, `README.md`의 일반 사용자 전역 설치 안내 `npm i -g lycao`와 `npm 배포` 절차는 예외).
 - 워크트리에 다른 폴더의 `node_modules`를 링크하지 않는다. 링크한 채 `pnpm install`이나 `pnpm exec`를 돌리면 원래 폴더의 패키지 연결이 그 워크트리로 바뀌어, 워크트리를 지운 뒤 터미널 기능이 깨진다. 워크트리에서 `pnpm install`을 하면 된다(1초 안쪽. `pnpm exec`는 없으면 알아서 설치한다).
 - 셸의 `ls`는 eza 별칭이라 멈추거나 옵션이 다르다. `/bin/ls`를 쓴다.
