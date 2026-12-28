@@ -173,6 +173,26 @@ test('시간 표시: 24시간제로 바꾸면 열어 둔 대화의 시각이 바
   } finally { await app.stop(); }
 });
 
+for (const width of [1440, 390]) test(`글꼴과 글자 크기 ${width}px: 고르면 바로 바뀌고 새로고침해도 남는다. 없는 글꼴은 알리고, 되돌리면 기기 기본으로 돌아온다`, async ({ page }) => {
+  const app = await launch({ projects: ['alpha-web'], seed: seedRoom });
+  try {
+    await page.setViewportSize({ width, height: 900 }); const errors = watchErrors(page); await gotoApp(page, app);
+    const look = () => page.evaluate(() => { const s = getComputedStyle(document.body); return { font: s.fontFamily, size: parseFloat(s.fontSize), code: getComputedStyle(document.documentElement).getPropertyValue('--mono') }; }), base = await look();
+    const show = () => page.evaluate(() => openSet('look')), size = s => page.locator(`#sizeSeg [data-size="${s}"]`);
+    await show(); await expect(page.locator('#fontSel')).toHaveValue(''); await expect(page.locator('#codeSel')).toHaveValue(''); await expect(size('m')).toHaveAttribute('aria-pressed', 'true');
+
+    await size('l').click(); expect((await look()).size).toBeGreaterThan(base.size); expect(await overflowX(page)).toBe(0);
+    await page.locator('#codeSel').selectOption('*'); await page.locator('#codeOwn').fill('monospace'); await page.locator('#codeOwn').press('Tab');
+    await page.locator('#fontSel').selectOption('*'); await page.locator('#fontOwn').fill('세상에 없는 "글꼴";'); await page.locator('#fontOwn').press('Tab');
+    await expect(page.locator('#fontErr')).toHaveText('이 기기에 설치되지 않은 글꼴입니다.'); expect((await look()).font).toMatch(/^"세상에 없는 글꼴", system-ui/);
+
+    const kept = await look(); await gotoApp(page, app); expect(await look()).toEqual(kept);
+    await show(); await expect(page.locator('#fontOwn')).toHaveValue('세상에 없는 글꼴'); await expect(size('l')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#fontSel').selectOption(''); await page.locator('#codeSel').selectOption(''); await size('m').click();
+    await expect(page.locator('#fontOwn')).toBeHidden(); await expect(page.locator('#fontErr')).toHaveText(''); expect(await look()).toEqual(base); expect(errors).toEqual([]);
+  } finally { await app.stop(); }
+});
+
 test('로그인이 풀린 AI: 메뉴에 알리고, 그 모델을 쓰는 기능에서 로그인 방법으로 이어진다', async ({ page }) => {
   const app = await launch({ seed: a => { seedRoom({ ...a, proj: () => a.work }); a.fakeState('login.json', { claude: false }); } });
   try {

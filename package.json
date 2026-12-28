@@ -234,6 +234,7 @@
     "ui/app/dispatch.js",
     "ui/app/fileview.js",
     "ui/app/folders.js",
+    "ui/app/font.js",
     "ui/app/group.js",
     "ui/app/hq.js",
     "ui/app/input.js",

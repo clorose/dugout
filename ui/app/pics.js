@@ -13,7 +13,8 @@ function quoteParts(t) {
 }
 // 인용 말풍선 자리: 입력칸에는 보이지 않는 글자로 두세 줄을 비워 두고, 그 위에 말풍선을 덮는다. 첫 줄의 보이지 않는 글자가 번호다. 마지막 줄바꿈까지 한 덩어리라 아랫줄 맨 앞에서 지우면 말풍선이 통째로 빠진다
 const Q_MARK = (n, lines) => `\u2063${n.toString(2).replace(/0/g, '\u200b').replace(/1/g, '\u200c')}\u2063${'\n\u2060'.repeat(lines)}\n`, Q_NO = /\u2063([\u200b\u200c]+)\u2063(?:\n\u2060){1,2}\n/g, qNo = s => parseInt(s.replace(/\u200b/g, '0').replace(/\u200c/g, '1'), 2);
-const Q_PEN = document.createElement('canvas').getContext('2d');
+// 글의 너비. 맥 앱(WebKit)의 캔버스는 직접 설치한 글꼴을 못 써서 화면 요소로 잰다
+const textWide = (font, text) => { const s = document.createElement('span'); s.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;white-space:pre'; s.style.font = font; s.textContent = text; document.body.append(s); const w = s.getBoundingClientRect().width; s.remove(); return w; };
 const PIC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 16l-5-5L6 20"/></svg>';
 const TA_VALUE = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
 // keep = 그림 줄이 생기거나 없어질 때 보던 대화 자리를 지키는 { low, down }
@@ -24,7 +25,7 @@ function picBox(ta, keep) {
   const wrap = document.createElement('div'), over = document.createElement('div'); wrap.className = 'picin'; over.className = 'picov'; over.hidden = true; over.setAttribute('aria-hidden', 'true'); ta.before(wrap); wrap.append(ta, over);
   const shown = () => TA_VALUE.get.call(ta);
   // 뱃지(.picb i: 글자 .82배, 아이콘 1em, 사이 .28em)가 들어갈 만큼의 칸 수
-  const gaps = n => { const s = getComputedStyle(ta), size = parseFloat(s.fontSize) || 14, w = (font, t) => { Q_PEN.font = `${font} ${s.fontFamily}`; return Q_PEN.measureText(t).width; }; return Math.ceil((w(`600 ${size * .82}px`, `${tr('chat.imageTag')} ${n}`) + size * 1.75) / w(`${s.fontWeight} ${size}px`, '\u00a0')); };
+  const gaps = n => { const s = getComputedStyle(ta), size = parseFloat(s.fontSize) || 14, w = (font, t) => textWide(`${font} ${s.fontFamily}`, t); return Math.ceil((w(`600 ${size * .82}px`, `${tr('chat.imageTag')} ${n}`) + size * 1.75) / w(`${s.fontWeight} ${size}px`, '\u00a0')); };
   // 이미 붙은 그림은 번호가 그대로고, 새 그림은 다음 번호를 받는다
   const shorten = text => {
     const next = new Map(), no = new Map(); let max = Math.max(0, ...[...text.matchAll(PIC_NO)].map(picNo));
@@ -41,7 +42,7 @@ function picBox(ta, keep) {
     const l = quoteParts(text); if (!l.some(p => p.q)) return text;
     return l.map((p, i) => {
       let t = text.slice(p.a, p.b);
-      if (p.q) { const n = quotes.size + 1, say = unquote(t); quotes.set(n, t); Q_PEN.font = `12.5px ${getComputedStyle(ta).fontFamily}`; return Q_MARK(n, say.includes('\n') || Q_PEN.measureText(say).width > (ta.clientWidth || 320) - 84 ? 2 : 1); }
+      if (p.q) { const n = quotes.size + 1, say = unquote(t); quotes.set(n, t); const font = `${12.5 * (Number(getComputedStyle(document.documentElement).getPropertyValue('--fz')) || 1)}px ${getComputedStyle(ta).fontFamily}`; return Q_MARK(n, say.includes('\n') || textWide(font, say) > (ta.clientWidth || 320) - 84 ? 2 : 1); }
       if (l[i - 1]) t = t.replace(/^\n/, ''); return l[i + 1] ? `${t.replace(/\n$/, '')}\n` : t;
     }).join('');
   };

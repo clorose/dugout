@@ -164,7 +164,7 @@ function paintPicks(input) {
   box.querySelector('[data-n]').textContent = p.n; box.querySelector('.pick-l').innerHTML = p.html;
   for (const b of setBoxes()) for (const el of [b, ...b.querySelectorAll('[role=tabpanel]')]) drawn.delete(el);
 }
-const goTab = t => { setTab = t; setArm = null; setErr = ''; renderSet(); drawTimes(); drawNote(); $('#setBody').scrollTop = 0; };
+const goTab = t => { setTab = t; setArm = null; setErr = ''; renderSet(); drawTimes(); drawNote(); if (t === 'look') drawFont(); $('#setBody').scrollTop = 0; };
 function openSet(tab = setTab) {
   if (!$('#setDlg').open) { setArm = null; setErr = ''; fillArchSet(); fillOrcaSet(); $('#setDlg').show(); $('#setBody').focus(); }
   goTab(tab); loadMine().then(() => renderSet(true)); loadSetup(); loadUsage();
