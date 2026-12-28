@@ -117,8 +117,8 @@ test('승인 요청: AI가 물으면 목록과 방에 보이고, 허락·거절�
   await page.locator('#input').fill('지워줘'); await page.locator('#send').click();
   await expect(card).toContainText('명령 실행'); await expect(card).toContainText('rm old.txt'); await expect(page.locator('#typing')).toContainText('승인 대기 중');
   await refreshNow(page); await expect(page.locator('#dashList .dr', { hasText: '허락 시험' })).toContainText('권한 대기');
-  await card.getByRole('button', { name: '허용' }).click();
-  await expect(log.locator('.att.ask.yes')).toContainText('허용됨'); await expect(log.locator('.att.ask.yes')).toContainText('rm old.txt'); await expect(log.locator('.sys', { hasText: '허용됨' })).toHaveCount(0); await expect(log.locator('.m:not(.me)').last()).toContainText('지웠습니다.'); await expect(card).toHaveCount(0);
+  await card.getByRole('button', { name: '승인' }).click();
+  await expect(log.locator('.att.ask.yes')).toContainText('승인됨'); await expect(log.locator('.att.ask.yes')).toContainText('rm old.txt'); await expect(log.locator('.sys', { hasText: '승인됨' })).toHaveCount(0); await expect(log.locator('.m:not(.me)').last()).toContainText('지웠습니다.'); await expect(card).toHaveCount(0);
   await page.locator('#input').fill('고쳐줘'); await page.locator('#send').click();
   await expect(card.locator('.del')).toHaveText('-let a'); await expect(card.locator('.add')).toHaveText('+const a');
   await card.getByRole('button', { name: '거부' }).click();

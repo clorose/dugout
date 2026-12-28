@@ -105,7 +105,16 @@ $('#changelogClose').onclick = () => $('#changelogDlg').close();
 $('#changelogDlg').addEventListener('click', e => { if (e.target === $('#changelogDlg')) $('#changelogDlg').close(); });
 
 const openPatch = new Set(); // 펼쳐 둔 '바뀐 내용 보기' (새 글이 와서 다시 그려도 그대로 펼친다)
-for (const box of ['#log', '#agentBody']) $(box).addEventListener('toggle', e => { const k = e.target.dataset?.patch; if (k) openPatch[e.target.open ? 'add' : 'delete'](k); }, true);
+for (const box of ['#log', '#agentBody', '#hqFeed']) $(box)?.addEventListener('toggle', e => { const k = e.target.dataset?.patch; if (k) openPatch[e.target.open ? 'add' : 'delete'](k); }, true);
+function askWhyHtml(x, key) {
+  if (x?.whyKinds?.length) {
+    const tags = `<div class="ask-tags">${x.whyKinds.map(k => `<span>${esc(tr(`ask.risk.${k}`))}</span>`).join('')}</div>`;
+    const rk = `raw:${key}`;
+    const raw = x.whyRaw ? `<details class="ask-raw" data-patch="${esc(rk)}"${openPatch.has(rk) ? ' open' : ''}><summary>${esc(tr('ask.whyRaw'))}</summary><p>${esc(x.whyRaw)}</p></details>` : '';
+    return tags + raw;
+  }
+  return x?.why ? `<p class="why">${esc(x.why)}</p>` : '';
+}
 const patchHtml = p => `<pre>${p.split('\n').map(l => `<span class="${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}">${esc(l) || ' '}</span>`).join('')}</pre>`;
 // 선택지로 물은 것 (Claude의 AskUserQuestion). 고르는 중에 다시 그려도 고른 것이 남게 따로 둔다: 물음 id → 질문마다 고른 번호들
 const PICKS = {};
@@ -208,9 +217,18 @@ function renderRoom(view, first = 0) {
   $('#log').classList.toggle('dm', !view.kind);
   const html = [], boxed = new Set(), asks = []; // boxed = 상자로 그린 허락 요청, asks = 답을 기다리는 허락 요청. 진행 상황보다 아래(맨 끝)에 둔다
   const askAt = mergeAskAt(view), doneAsk = mergeDoneMap(history);
+  // 같은 ask ID가 이전 기록에도 남아 있을 수 있어(옛 agy JSON-RPC 순번 등), 현재 대기 중인 ID마다 가장 마지막 1건만 열린 카드로 표시한다
+  const openAskIdx = new Map();
+  if (state.asking?.length) {
+    const liveIds = new Set(state.asking.map(a => a.id));
+    for (let j = history.length - 1; j >= 0; j--) {
+      const h = history[j];
+      if (h.event === 'ask' && liveIds.has(h.ask) && !openAskIdx.has(h.ask)) openAskIdx.set(h.ask, j);
+    }
+  }
   for (let i = 0; i < history.length; i++) {
     const e = history[i], prev = i > first ? history[i - 1] : undefined;
-    if (i < first && !(e.event === 'ask' && state.asking?.some(a => a.id === e.ask))) continue;
+    if (i < first && !(e.event === 'ask' && openAskIdx.get(e.ask) === i)) continue;
     if (i < first) { /* 날짜는 보이는 말에만 */ } else if (!i && e.event === 'cleared') { /* 비운 자리는 안 보인다 */ } else if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
     const cont = continues(prev, e) && !e.took; // 걸린 시간은 이름 줄에 보인다
     if (e.kind === 'user' && state.coach && /^\[(?:lycao|duggle)\]/.test(e.text)) html.push(coachNote(e));
@@ -235,12 +253,12 @@ function renderRoom(view, first = 0) {
       html.push(`<div class="att pick">${cardIcon('file')}<div class="ah">${esc(head)}</div><div class="ab">${rest.length ? `<pre class="pickf">${esc(rest.join('\n'))}</pre>` : ''}${e.patch ? `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>` : ''}${e.files.length ? `<div class="tally">${esc(tr('room.takeHint'))}</div>` : ''}</div></div>`);
     } else if (e.event === 'ask') {
       // AI가 도구를 써도 되는지 묻는다. 기다리는 동안만 버튼이 있다
-      const open = state.asking?.some(a => a.id === e.ask), end = open || e.form === 'choice' ? null : askEnd(e, history, i); if (end) boxed.add(e.ask);
+      const open = openAskIdx.get(e.ask) === i, end = open || e.form === 'choice' ? null : askEnd(e, history, i); if (end) boxed.add(e.ask);
       const aic = end ? (end.cls === ' yes' ? 'check' : 'x') : e.form === 'plan' ? 'plan' : e.form === 'choice' ? 'ask' : 'shield';
       if (e.form) { (open ? asks : html).push(`<div class="att ask form${open ? ' open' : end?.cls ?? ''}" data-form="${esc(e.ask)}">${cardIcon(aic)}${e.form === 'plan' ? planHtml(e, open, end) : choiceHtml(e, open, history)}</div>`); continue; }
       const cmd = !open && e.what ? `<code class="ask-cmd" title="${esc(e.what)}">${esc(e.what.replace(/\s+/g, ' ').trim())}</code>` : '';
       const ab = open
-        ? `<div class="ab">${e.why ? `<p class="why">${esc(e.why)}</p>` : ''}${e.note ? `<p class="why">${esc(tr('ask.note', { text: e.note }))}</p>` : ''}${e.what ? `<pre>${esc(e.what)}</pre>` : ''}${e.patch ? `<div class="pt">${patchHtml(e.patch)}</div>` : ''}<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.allow'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.deny'))}</button></div></div>`
+        ? `<div class="ab">${askWhyHtml(e, e.ask)}${e.note ? `<p class="why">${esc(tr('ask.note', { text: e.note }))}</p>` : ''}${e.what ? `<pre>${esc(e.what)}</pre>` : ''}${e.patch ? `<div class="pt">${patchHtml(e.patch)}</div>` : ''}<div class="aa"><button type="button" class="btn" data-ask="${esc(e.ask)}" data-allow="1">${esc(tr('act.allow'))}</button><button type="button" class="btn ghost" data-ask="${esc(e.ask)}">${esc(tr('act.deny'))}</button></div></div>`
         : (e.note || e.patch ? `<div class="ab">${e.note ? `<p class="why">${esc(tr('ask.note', { text: e.note }))}</p>` : ''}${e.patch ? `<details data-patch="${e.ts}"${openPatch.has(String(e.ts)) ? ' open' : ''}><summary>${esc(tr('room.viewDiff'))}</summary>${patchHtml(e.patch)}</details>` : ''}</div>` : '');
       (open ? asks : html).push(`<div class="att ask${open ? ' open' : end?.cls ?? ''}">${cardIcon(aic)}<div class="ah">${end?.html ?? ''}<span class="ask-tool">${esc(open ? e.text : e.tool)}</span>${cmd}</div>${ab}</div>`);
     } else if (e.event === 'answer' && (e.picks || boxed.has(e.ask))) { // 답은 물은 상자에 있다. 상자가 앞쪽에 접혀 안 보이면 줄로 적는다

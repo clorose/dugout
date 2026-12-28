@@ -192,17 +192,19 @@ test('방: 허락 요청은 기록과 state에 남고, 답은 그 AI에게만 �
   await releaseIdle(dir);
 });
 
-test('방: 대신 승인인데 Claude가 물으면 허락 창의 까닭에 AI가 적은 까닭이 그대로 들어가고, 적지 않았으면 모른다고 적는다', async () => {
-  // [L1·EP] [L2·EP] 요구사항 '대신 승인'의 허락 까닭. can_use_tool의 decision_reason → history와 state.asking의 why
-  const { dir, start, ais, idleNow } = room({ perm: 'auto' }), why = [];
+test('방: 대신 승인인데 Claude가 물으면 사유 분류와 AI 원문이 함께 들어가고, 적지 않았으면 모른다고 적는다', async () => {
+  // [L1·EP] [L2·EP] 요구사항 '대신 승인'의 허락 까닭. can_use_tool의 decision_reason → history와 state.asking의 why·whyKinds·whyRaw
+  const { dir, start, ais, idleNow } = room({ perm: 'auto' }), got = [];
   postToInbox(dir, '도구:Bash #까닭'); start();
   for (const n of [1, 2]) {
     const [a] = await until(() => loadState(dir)?.asking?.length && loadState(dir).asking, '요청'), e = loadHistory(dir).findLast(x => x.event === 'ask');
-    assert.equal(a.why, e.why); why.push(e.why); answerAsk(dir, a.id, true); await until(() => ais().length === n && idleNow(), '답');
+    assert.equal(a.why, e.why); got.push({ why: e.why, kinds: e.whyKinds, raw: e.whyRaw }); answerAsk(dir, a.id, true); await until(() => ais().length === n && idleNow(), '답');
     if (n === 1) postToInbox(dir, '도구:Bash');
   }
-  assert.ok(why[0].includes('지어낸 까닭: 원격 브랜치를 덮어씁니다'), why[0]);
-  assert.doesNotMatch(why[1], /지어낸 까닭|위험할 수 있다고 봐/); assert.match(why[1], /사유 미제공/); // [Assumption] '모른다'는 말투
+  assert.deepEqual(got[0].kinds, ['delete', 'push']);
+  assert.equal(got[0].raw, '지어낸 까닭: 원격 브랜치를 덮어씁니다');
+  assert.match(got[0].why, /파일 삭제·덮어쓰기/);
+  assert.doesNotMatch(got[1].why, /지어낸 까닭|위험할 수 있다고 봐/); assert.match(got[1].why, /사유 미제공/);
   await releaseIdle(dir);
 });
 

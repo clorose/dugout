@@ -586,3 +586,22 @@ test('허락 창에 적는 까닭: 위험 판단이면 AI가 쓴 까닭이 있�
   assert.equal(askWhy({ perm: 'ask', tool: 'Bash', said }), 'ask.why.ask'); assert.equal(askWhy({ perm: 'edit', tool: 'Bash', said }), 'ask.why.edit');
   assert.equal(askWhy({ perm: 'edit', tool: 'Bash', cmdAsks: true, said }), 'ask.why.cmd'); assert.equal(askWhy({ perm: 'plan', tool: 'Bash', said }), null);
 });
+
+test('자동 승인 보류 사유 분류: 명령·경로·AI 원문에서 정해진 사유 태그를 뽑고 오탐은 피한다', async () => {
+  const { askRiskKinds } = await import('../lib/perm.mjs');
+  const cwd = '/Users/gohan/.dugout/.worktrees/2026-12-28-sample';
+  assert.deepEqual(
+    askRiskKinds({ what: "rsync -av --delete AugmentMahjong/Builds/Windows/ win:/mnt/d/AugmentMahjong_Build/", said: 'The command runs rsync with --delete to a remote machine, which permanently deletes and overwrites files.', cwd }),
+    ['remote', 'delete'],
+  );
+  assert.deepEqual(
+    askRiskKinds({ what: 'mkdir -p /Users/gohan/20_Dev/augment_mahjong/local/refs && mv "/Users/gohan/20_Dev/augment_mahjong/a.png" /Users/gohan/20_Dev/augment_mahjong/local/refs/', said: '', cwd }),
+    ['outside', 'move'],
+  );
+  assert.deepEqual(askRiskKinds({ what: 'git push origin main', cwd }), ['push']);
+  assert.deepEqual(askRiskKinds({ what: 'curl https://example.com/api', cwd }), ['network']);
+  assert.deepEqual(askRiskKinds({ what: 'cat .env.local', cwd }), ['secret']);
+  assert.deepEqual(askRiskKinds({ what: 'sudo chmod 777 foo', cwd }), ['system']);
+  assert.deepEqual(askRiskKinds({ what: 'echo hi > /tmp/out.txt', cwd }), [], '/tmp 경로는 작업 폴더 밖 오탐을 내지 않는다');
+  assert.deepEqual(askRiskKinds({ what: `cat ${cwd}/README.md`, cwd }), [], '작업 폴더 내부 경로는 오탐을 내지 않는다');
+});

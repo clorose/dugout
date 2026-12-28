@@ -44,7 +44,7 @@ import { nextOut } from './lib/queue-order.mjs';
 import { isClear } from './lib/commands.mjs';
 import { startsWithAny, tt } from './lib/i18n.mjs';
 import { prompt } from './lib/prompts.mjs';
-import { permOf, askWhy } from './lib/perm.mjs';
+import { permOf, askWhy, askRiskKinds } from './lib/perm.mjs';
 import { openTree, hasWork } from './lib/merge.mjs';
 import { takeMarks } from './lib/marks.mjs';
 import { loadTitles, setTitle } from './lib/titles.mjs';
@@ -520,9 +520,14 @@ function asked(me, q) {
     return save();
   }
   const what = askWhat(q.input), diff = askDiff(q.input), tool = TOOL_WORD[q.tool] ? tt(TOOL_WORD[q.tool]) : q.tool;
-  const said = cut(String(q.said ?? '').trim(), 1000), k = askWhy({ why: q.why, perm: permOf(me.adapter, me.perm), tool: q.tool, cmdAsks: me.adapter.cmdAsks, said }), why = k ? tt(k, { text: said }) : '', note = q.note && String(q.note).trim() !== what ? short(String(q.note)).slice(0, 300) : '';
-  (state.asking ??= []).push({ id: q.id, who: me.id, tool, what, why });
-  add({ kind: 'system', event: 'ask', who: me.id, ask: q.id, tool, what, why, ...(note && { note }), ...(diff && { patch: diff }), ping: true, text: tt('sys.ask', { name: me.label, tool }) });
+  const said = cut(String(q.said ?? '').trim(), 1000), perm = permOf(me.adapter, me.perm);
+  const k = askWhy({ why: q.why, perm, tool: q.tool, cmdAsks: me.adapter.cmdAsks, said });
+  const kinds = k === 'ask.why.risk' || k === 'ask.why.said' ? askRiskKinds({ said, what, cwd: where(me).cwd ?? state.cwd }) : [];
+  const why = kinds.length ? tt('ask.why.kinds', { list: kinds.map(x => tt(`ask.risk.${x}`)).join(' · ') }) : k ? tt(k, { text: said }) : '';
+  const whyRaw = kinds.length && said ? said : '';
+  const note = q.note && String(q.note).trim() !== what ? short(String(q.note)).slice(0, 300) : '';
+  (state.asking ??= []).push({ id: q.id, who: me.id, tool, what, why, ...(kinds.length && { whyKinds: kinds }), ...(whyRaw && { whyRaw }) });
+  add({ kind: 'system', event: 'ask', who: me.id, ask: q.id, tool, what, why, ...(kinds.length && { whyKinds: kinds }), ...(whyRaw && { whyRaw }), ...(note && { note }), ...(diff && { patch: diff }), ping: true, text: tt('sys.ask', { name: me.label, tool }) });
   save();
 }
 function noAsk(id) { if (state.asking?.some(x => x.id === id)) { state.asking = state.asking.filter(x => x.id !== id); save(); } }

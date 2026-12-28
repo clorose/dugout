@@ -141,3 +141,13 @@ test('Antigravity: 까닭을 찾는 사이에 전체 액세스로 바꾸거나 �
   await sleep(150); await s.set({ perm: 'full' }); assert.equal((await full).text, '했음'); await sleep(1300); assert.deepEqual(asks, [], '전체 액세스');
   await s.set({ perm: 'auto' }); assert.equal((await s.turn('두고 호출 call-unknown', 5000)).text, '그만둠'); await sleep(1300); assert.deepEqual(asks, [], '끝난 차례'); await s.close();
 });
+
+test('Antigravity: 프로세스가 재시작되어 같은 JSON-RPC rid가 와도 권한 요청 ID는 서로 겹치지 않는다', async t => {
+  const ids = [];
+  for (let n = 0; n < 2; n++) {
+    const s = openAgy({ bin, cwd: tmp, perm: 'ask', onAsk: q => { ids.push(q.id); s.answer(q.id, true); } }); t.after(() => s.kill());
+    assert.equal((await s.turn('호출 call-7', 5000)).text, '했음'); await s.close();
+  }
+  assert.equal(ids.length, 2);
+  assert.notEqual(ids[0], ids[1]);
+});

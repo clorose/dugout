@@ -86,7 +86,7 @@ test('감독의 제안은 물음 바로 밑에 있고, 누르면 입력칸에 �
 
 test('허락과 합치기는 그 자리에서 바로 된다', async ({ page }) => {
   await open(page); const p = ask(page, '빌드 확인'); await expect(p).toContainText('pnpm build'); await shot(page, 'asks'); expect(lastAi(permId)).toBeUndefined();
-  await p.getByRole('button', { name: '허용', exact: true }).click(); await expect.poll(() => lastAi(permId), { timeout: 15_000 }).toBe('빌드했습니다.'); await expect(page.locator('#hqLogs .hfn').first()).toBeVisible();
+  await p.getByRole('button', { name: '승인', exact: true }).click(); await expect.poll(() => lastAi(permId), { timeout: 15_000 }).toBe('빌드했습니다.'); await expect(page.locator('#hqLogs .hfn').first()).toBeVisible();
   const g = ask(page, '변경 기록'); await expect(g).toContainText('📝 Docs: 변경 기록 추가'); expect(existsSync(join(app.proj('delta-app'), 'NOTE.md'))).toBe(false);
   await g.getByRole('button', { name: '머지' }).click(); await expect.poll(() => existsSync(join(app.proj('delta-app'), 'NOTE.md')), { timeout: 15_000 }).toBe(true); await expect(page.locator('#hqLogs').getByRole('button', { name: '머지' })).toHaveCount(0); await shot(page, 'done');
 });
