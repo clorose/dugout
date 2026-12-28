@@ -1265,6 +1265,7 @@
   "pty.pickOne": "有 {n} 个会话，请选择一个 ID (lycao ls)。",
   "desktop.show": "打开 lycao",
   "desktop.quit": "退出 lycao",
+  "desktop.close": "关闭标签页",
   "ui.startFailed": "无法启动网页服务。日志：{log}",
   "ui.started": "已启动网页服务：{url}（在后台运行）",
   "ui.openInBrowser": "请在浏览器中打开：{url}",

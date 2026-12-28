@@ -1265,6 +1265,7 @@
   "pty.pickOne": "セッションが {n}個あります。ID を選んでください (lycao ls)。",
   "desktop.show": "lycao を開く",
   "desktop.quit": "lycao を終了",
+  "desktop.close": "タブを閉じる",
   "ui.startFailed": "ウェブサーバーを起動できませんでした。ログ: {log}",
   "ui.started": "ウェブサーバーを起動しました: {url}（バックグラウンドで動作します）",
   "ui.openInBrowser": "ブラウザで開いてください: {url}",

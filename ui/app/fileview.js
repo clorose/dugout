@@ -24,7 +24,7 @@ async function codeHtml(name, text) {
 async function openFile(target, from = '') {
   const id = current ?? currentAgent; if (!id) return;
   const { path, a, b } = fileLines(target), log = current ? $('#log') : $('#agentBody'), old = FV;
-  if (!old) { const v = document.createElement('section'); v.className = 'fview'; v.tabIndex = -1; log.after(v); log.inert = true; FV = { box: v, log, at: fileAt(), back: document.activeElement }; }
+  if (!old) { const v = document.createElement('section'); v.className = 'fview'; v.tabIndex = -1; log.after(v); log.inert = true; FV = { box: v, log, at: fileAt(), back: document.activeElement }; if (!history.state?.file) history.pushState({ file: 1 }, ''); }
   const me = FV = { ...FV, id, base: `/api/${current ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/file`, full: null };
   const name = path.replace(/#[^/]*$/, '').split('/').pop(), draw = (label, title, html) => {
     me.box.setAttribute('aria-label', label);
@@ -55,6 +55,9 @@ function closeFile(seen = true) {
   if (seen) { if (back?.isConnected && log.contains(back)) back.focus({ preventScroll: true }); look(); }
   return true;
 }
+// 뒤로 가기(마우스의 뒤로 버튼, 폰의 뒤로 밀기)도 채팅으로 돌아간다. 열 때 방문 기록을 한 칸 만들고, 그 칸은 다음 파일이 다시 쓴다. 백스페이스는 브라우저마다 달라서 직접 받는다
+addEventListener('popstate', () => closeFile());
+document.addEventListener('keydown', e => { if (e.key === 'Backspace' && FV && !typing(e.target) && !document.querySelector('dialog[open]')) { e.preventDefault(); closeFile(); } });
 // 보는 동안 새 답이 오면 `‹ 채팅` 옆에 알린다
 function fileNews() { const m = FV?.box.querySelector('.fvback em'); if (m) m.hidden = !(fileAt() > FV.at); }
 document.addEventListener('click', e => {

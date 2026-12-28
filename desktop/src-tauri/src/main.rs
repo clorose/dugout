@@ -15,7 +15,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use serde_json::Value;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuItem, MenuItemKind};
 use tauri::tray::TrayIconBuilder;
 use tauri::webview::NewWindowResponse;
 use tauri::utils::config::BackgroundThrottlingPolicy;
@@ -26,6 +26,7 @@ use tauri_plugin_opener::OpenerExt;
 struct App {
     host: Mutex<Option<Child>>,  // 표준 입력을 쥐고 있다. 앱이 죽으면 닫혀서 host도 끝난다
     server: Mutex<Option<Url>>,  // 지금 보여 주는 lycao 주소
+    close: Mutex<Option<MenuItem<tauri::Wry>>>, // 메뉴의 ⌘W. 글자를 고른 언어로 바꾸려고 쥐고 있다
 }
 
 fn show(app: &AppHandle) {
@@ -36,12 +37,37 @@ fn show(app: &AppHandle) {
     }
 }
 
-// 창 안에서 열 주소인지: 앱에 든 기다림 화면과 lycao 서버만. 나머지는 기본 브라우저로 보낸다
-fn inside(app: &AppHandle, url: &Url) -> bool {
-    if url.scheme() == "tauri" || url.scheme() == "about" || url.scheme() == "blob" || url.host_str() == Some("tauri.localhost") {
-        return true;
+// 기본 메뉴에서 ⌘W(창 닫기)만 탭 닫기로 바꾼다. 메뉴로 받아야 파일 미리 보기처럼 화면 속 다른 문서에 초점이 있어도 된다
+fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let menu = Menu::default(app)?;
+    let item = MenuItem::with_id(app, "close", "Close Tab", true, Some("CmdOrCtrl+W"))?;
+    let mut put = false;
+    for m in menu.items()? {
+        let MenuItemKind::Submenu(sub) = m else { continue };
+        for i in sub.items()? {
+            let MenuItemKind::Predefined(p) = &i else { continue };
+            if p.text()?.replace('&', "") != "Close Window" { continue; }
+            sub.remove(p)?;
+            if !put { sub.prepend(&item)?; put = true; }
+        }
     }
-    app.state::<App>().server.lock().unwrap().as_ref().is_some_and(|s| s.origin() == url.origin())
+    *app.state::<App>().close.lock().unwrap() = Some(item);
+    Ok(menu)
+}
+
+// 닫을 탭이나 창이 화면에 없으면(ui/app/tabs.js의 closeKey) 앱 창을 닫는다
+fn close(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") { let _ = w.eval("window.closeKey?.() || (location.href = `lycao:hide?key=${window.LYCAO_APP}`)"); }
+}
+
+// 창 안에서 열 주소인지: 앱에 든 기다림 화면과 lycao 서버만. 나머지는 기본 브라우저로 보낸다
+// 기다림 화면은 서버가 켜지기 전까지만 연다. 그 뒤에 뒤로 가기(백스페이스, 마우스의 뒤로 버튼)로 돌아가면 lycao로 다시 옮겨 줄 것이 없어 화면이 빈 채로 멈춘다
+fn inside(app: &AppHandle, url: &Url) -> bool {
+    if url.scheme() == "about" || url.scheme() == "blob" { return true; }
+    let state = app.state::<App>();
+    let server = state.server.lock().unwrap();
+    if url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost") { return server.is_none(); }
+    server.as_ref().is_some_and(|s| s.origin() == url.origin())
 }
 
 // AI의 답에 든 링크도 여기로 온다. 웹 주소와 메일만 열고, file: 이나 다른 앱을 부르는 주소는 버린다
@@ -61,6 +87,7 @@ fn hear(app: &AppHandle, line: &str, show_item: &MenuItem<tauri::Wry>, quit_item
     let Ok(m) = serde_json::from_str::<Value>(line) else { return };
     if let Some(s) = m["labels"]["show"].as_str() { let _ = show_item.set_text(s); }
     if let Some(s) = m["labels"]["quit"].as_str() { let _ = quit_item.set_text(s); }
+    if let (Some(s), Some(i)) = (m["labels"]["close"].as_str(), app.state::<App>().close.lock().unwrap().as_ref()) { let _ = i.set_text(s); }
     match m["state"].as_str() {
         Some("ready") => {
             let Some(url) = m["url"].as_str().and_then(|u| Url::parse(u).ok()) else { return };
@@ -123,6 +150,8 @@ fn main() {
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(App::default())
+        .menu(menu)
+        .on_menu_event(|app, e| if e.id.as_ref() == "close" { close(app) })
         .setup(|app| {
             let (nav, new) = (app.handle().clone(), app.handle().clone());
             // 화면이 앱 안에 있는 것을 알고, 알림을 부탁할 때 보여 주는 표. 켤 때마다 새로 만든다
@@ -144,6 +173,7 @@ fn main() {
                             #[cfg(target_os = "macos")]
                             notify::hear(url.path(), &q);
                             update::hear(&nav, url.path());
+                            if url.path() == "hide" { if let Some(w) = nav.get_webview_window("main") { let _ = w.hide(); } }
                         }
                         return false;
                     }

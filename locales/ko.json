@@ -1265,6 +1265,7 @@
   "pty.pickOne": "세션이 {n}개입니다. ID를 골라 주세요 (lycao ls).",
   "desktop.show": "lycao 열기",
   "desktop.quit": "lycao 끝내기",
+  "desktop.close": "탭 닫기",
   "ui.startFailed": "웹 서버를 켜지 못했습니다. 기록: {log}",
   "ui.started": "웹 서버를 켰습니다: {url} (뒤에서 돕니다)",
   "ui.openInBrowser": "브라우저에서 여세요: {url}",

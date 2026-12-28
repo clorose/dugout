@@ -1265,6 +1265,7 @@
   "pty.pickOne": "There are {n} sessions. Pick an ID (lycao ls).",
   "desktop.show": "Open lycao",
   "desktop.quit": "Quit lycao",
+  "desktop.close": "Close Tab",
   "ui.startFailed": "Could not start the web server. Log: {log}",
   "ui.started": "Started the web server: {url} (running in the background)",
   "ui.openInBrowser": "Open it in your browser: {url}",

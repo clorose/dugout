@@ -25,6 +25,12 @@ function closeTab(id, list = false) {
   if (id !== (current ?? currentAgent)) return renderDash();
   if (next && (wide() || !list)) toTab(next); else { showDash(); screen('list'); }
 }
+// ⌘W·Ctrl+W: 떠 있는 창이 있으면 그것을, 없으면 보던 탭을 닫는다. 닫을 것이 없으면 false (맥 앱은 그때 앱 창을 닫는다. 메뉴에서 이것을 부른다). 보통 브라우저 탭에서는 브라우저가 먼저 받아 여기까지 오지 않는다
+function closeKey() {
+  const d = [...document.querySelectorAll('dialog[open]')].at(-1), id = tabOpen(); if (d) { d.close(); return true; }
+  if (!TABS.some(t => t.id === id)) return false;
+  closeTab(id); return true;
+}
 // 닫힌 세션은 목록에서 사라진다. 짝 기기가 잠깐 끊긴 것일 수 있어서 하루는 감추기만 한다
 function seenTabs() {
   const now = Date.now(), n = TABS.length; let changed = false;
@@ -94,7 +100,6 @@ $('#tabRow').addEventListener('click', e => { const t = TABS.find(t => t.id === 
 $('#tabRow').addEventListener('auxclick', e => { const t = e.target.closest('.tab'); if (t && e.button === 1) { e.preventDefault(); closeTab(t.dataset.tab); } }); // 가운데 단추
 $('#tabRow').addEventListener('keydown', e => {
   const t = e.target.closest('.tab'); if (!t) return;
-  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); closeTab(t.dataset.tab); return $('#tabRow .on .tgo')?.focus(); }
   if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
   if (e.altKey) {
     e.preventDefault(); const right = e.key === 'ArrowRight', to = right ? t.nextElementSibling : t.previousElementSibling; if (!to) return;
