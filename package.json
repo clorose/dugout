@@ -71,6 +71,7 @@
     "lib/relay.mjs",
     "lib/review.mjs",
     "lib/claude-live.mjs",
+    "lib/wide-search.mjs",
     "lib/codex-live.mjs",
     "lib/live-core.mjs",
     "lib/steps.mjs",

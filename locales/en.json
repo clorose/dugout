@@ -1551,6 +1551,7 @@
   "ask.denied": "Denied",
   "sys.askAgainAi": "The user switched the permission to 'Auto-approve'. This is not a denial. Do the exact thing that was waiting for permission again, then continue your work. Do not mention this notice.",
   "sys.askDeniedAi": "The user denied this. Do not try the same thing another way; if you need it, explain why.",
+  "sys.wideSearchAi": "lycao blocks searches of the whole computer or the whole home folder. Do not retry with another command; search the working folder or a specific subfolder. If it is not there, ask the user where it is.",
   "sys.liveSetFailed": "Could not apply the new settings to {name}, so they were restored: {msg}",
   "err.liveGone": "The AI has stopped.",
   "err.liveBusy": "It is still replying.",
