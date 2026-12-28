@@ -28,8 +28,8 @@ for (const [s, size] of [['1440', { width: 1440, height: 900 }], ['390', { width
   app.hold(`hold-${s}`); const other = app.history(`words-${s}`);
   await go(page, `alarm-${s}`); await say(page, '문구를 화면 문구 채팅에 물어봐');
   const box = page.locator('#log .qtalk');
-  await expect(box).toHaveCount(1); await expect(box.locator('summary')).toHaveText(`Antigravity(화면 문구 ${s})에게 물어봄`, { timeout: 12_000 });
-  await expect(box).toContainText('Antigravity의 답을 기다리는 중'); await expect(page.locator('#log')).not.toContainText('[[ask');
+  await expect(box).toHaveCount(1); await expect(box.locator('summary')).toHaveText(`Antigravity(화면 문구 ${s})에게 질문함`, { timeout: 12_000 });
+  await expect(box).toContainText('Antigravity 응답 대기 중…'); await expect(page.locator('#log')).not.toContainText('[[ask');
   expect((await status(`alarm-${s}`)).status).toBe('working'); expect((await status(`words-${s}`)).status).not.toBe('working');
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/ask-wait-${s}.png` });
   app.release(`hold-${s}`);
@@ -47,8 +47,8 @@ for (const [s, size] of [['1440', { width: 1440, height: 900 }], ['390', { width
 test('취소하면 더 기다리지 않고, 늦게 온 답은 버린다. 없는 채팅이면 이유가 보인다', async ({ page }) => {
   app.rules([{ tool: 'claude', match: '물어보고 취소', reply: '[[ask: 화면 문구 x | 천천히 답해 줘]]' }, { tool: 'claude', match: '없는 채팅', reply: '[[ask: 달나라 이야기 | 있어?]]' }, { tool: 'claude', match: '대화가 없습니다', reply: '그런 채팅이 없습니다.' }, { tool: 'agy', match: '천천히', hold: 'hold-x', reply: '늦은 답' }]);
   app.hold('hold-x'); await go(page, 'alarm-x'); await say(page, '물어보고 취소');
-  await expect(page.locator('#log')).toContainText('다른 채팅에 물어보겠습니다.'); await expect(page.locator('#log .qw')).toContainText('Antigravity의 답을', { timeout: 12_000 });
-  await page.locator('#log [data-askx]').click(); await expect(page.locator('#log .qw')).toHaveText('질문을 취소했습니다'); expect((await status('alarm-x')).status).not.toBe('working');
+  await expect(page.locator('#log')).toContainText('다른 채팅에 질문합니다.'); await expect(page.locator('#log .qw')).toContainText('Antigravity 응답 대기 중', { timeout: 12_000 });
+  await page.locator('#log [data-askx]').click(); await expect(page.locator('#log .qw')).toHaveText('질문을 취소했습니다.'); expect((await status('alarm-x')).status).not.toBe('working');
   app.release('hold-x'); await page.waitForTimeout(1500); await expect(page.locator('#log')).not.toContainText('늦은 답');
-  await say(page, '없는 채팅에 물어봐'); await expect(page.locator('#log .qw.bad')).toHaveText('답을 받지 못했습니다. 물어볼 채팅을 찾지 못했습니다.', { timeout: 12_000 });
+  await say(page, '없는 채팅에 물어봐'); await expect(page.locator('#log .qw.bad')).toHaveText('응답을 받지 못했습니다. 질문할 채팅을 찾을 수 없습니다.', { timeout: 12_000 });
 });

@@ -171,7 +171,7 @@ test('빈 답과 시간 초과는 실패로 끝내 물은 채팅에 알린다. �
   // [A5][L2·EP]
   cache('s-empty', 1, 1000); cache('s-slow', 1, 1000);
   const from = chat('모델 방'), empty = chat('빈 방', { sessionId: 's-empty' }), slow = chat('느린 방', { sessionId: 's-slow' });
-  for (const [to, how, why] of [[empty, () => '  \n[[merge: feat: x]]', /비어/], [slow, () => { throw Object.assign(new Error('timeout'), { timeout: true }); }, /답이 없었/]]) {
+  for (const [to, how, why] of [[empty, () => '  \n[[merge: feat: x]]', /비어/], [slow, () => { throw Object.assign(new Error('timeout'), { timeout: true }); }, /응답이 없/]]) {
     calls = []; answer = how; const { a, back } = await askAndWait(from, to);
     assert.equal(a.state, 'fail', to.title); assert.match(a.error, why, to.title); assert.equal(a.answer, undefined);
     assert.equal(back.length, 1); assert.match(back[0][1], /^\[lycao\][^]*받지 못했습니다/); assert.match(back[0][1], why);
