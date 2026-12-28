@@ -110,7 +110,7 @@ test('앱이 준 version·text의 HTML은 실행되지 않는다', async ({ page
   await expect(page.locator('#updBtn')).toContainText(bad);
   await openLook(page); await expect(page.locator('#updSay')).toContainText(bad);
   await page.locator('#setClose').click(); await page.locator('#updBtn').click();
-  await expect(page.locator('#updH')).toContainText(bad);
+  await expect(page.locator('#updLead')).toContainText(bad);
   await say(page, { state: 'failed', text: bad }); await expect(page.locator('#updErr')).toContainText(bad);
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__pwn)).toBeUndefined();

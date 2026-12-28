@@ -29,7 +29,7 @@ function drawUpd() {
   for (const b of document.querySelectorAll('#updSeg [data-upd]')) b.setAttribute('aria-pressed', String((b.dataset.upd === '1') === updOn()));
   if (!$('#updDlg').open) return;
   if (!v) return $('#updDlg').close();
-  $('#updH').textContent = tr('upd.title', { v }); $('#updText').textContent = tr(app ? 'upd.textApp' : 'upd.textNpm', { now: UPD.now });
+  $('#updH').textContent = tr('upd.title'); $('#updLead').textContent = tr('upd.ready', { v }); $('#updText').textContent = tr(app ? 'upd.textApp' : 'upd.textNpm');
   $('#updCmd').innerHTML = UPD.command ? setCmd(UPD.command) : '';
   $('#updNotes').href = `https://github.com/clorose/lycao/releases/tag/lycao-v${encodeURIComponent(v)}`;
   $('#updBar').hidden = !updBusy(); if (st === 'putting') $('#updBar').removeAttribute('value'); else $('#updBar').value = UPD.pct;
