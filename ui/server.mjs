@@ -129,7 +129,8 @@ setInterval(async () => { if (watching) return; watching = true; try {
   if (hasWatches()) await checkWatches([...await collectSessions(), ...watchedRooms()], { detail: async id => roomAnswer(id) ?? sessionDetail(id), say: tellTalk, ask: wakeText, over: landedFor });
 } catch (e) { console.error(e.message); } finally { watching = false; } }, 3000);
 // 자율 감독 루프 (lib/manager.mjs): 사용자가 켠 경우에만 15초마다 허들 대화를 점검·실행한다
-let managing = false;
+// mgrError = 점검이 안 되고 있는 까닭. 화면이 감독 옆에 빨갛게 보인다. 앞의 점검이 1분 넘게 안 끝나는 것도 고장이다 (시계로 재지 않는다. 맥이 잠들었다 깨면 고장이 아닌데도 1분이 지나 있다)
+let managing = false, mgrStuck = 0, mgrError = null, mgrSoon = null;
 async function buildHqRows() {
   const off = new Set(removedProjects()), [sessions, servers] = (await Promise.all([liveSessions(), allRunning()])).map(l => withoutRemoved(l, off));
   const rooms = withoutRemoved(indexedRooms(), off), d = dashboard(rooms, sessions);
@@ -137,11 +138,13 @@ async function buildHqRows() {
   const order = await projectOrder(active);
   return headquarters({ rooms, sessions, servers, order });
 }
-setInterval(async () => {
-  if (managing || !loadManager().enabled) return;
+async function runManager() {
+  if (!loadManager().enabled) { mgrError = null; return; }
+  if (managing) { if (++mgrStuck >= 4) mgrError = tt('mgr.stuck'); return; }
   managing = true;
-  try { tickManager({ hqRows: await buildHqRows() }); } catch {} finally { managing = false; }
-}, 15_000);
+  try { tickManager({ hqRows: await buildHqRows() }); mgrError = null; } catch (e) { mgrError = e.message; console.error(e.message); } finally { managing = false; mgrStuck = 0; }
+}
+setInterval(runManager, 15_000);
 
 // 삭제한 방은 휴지통(~/.lycao/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 복구하거나 영구 삭제할 수 있다 (lib/trash.mjs)
 purgeTrash();
@@ -306,7 +309,7 @@ async function handle(req, res) {
     for (const x of [...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions]) if (x.source !== 'peer' && x.source !== 'remote' && !x.host) { const g = gapOf(untilde(x.at ?? x.project ?? '')); for (const k of ['behind', 'ahead']) if (g?.[k]) x[k] = { n: g[k], base: g.base }; } // 채팅 줄의 'n커밋 뒤'와 'main에 없는 커밋 n개'
     // 숨긴 채팅의 워크트리는 워크트리 탭에 안 나오므로 거기 남은 것을 그 줄에 적는다. 원래 폴더의 것은 코치 줄의 '정리'에 나온다
     for (const x of away) if (!['peer', 'remote'].includes(x.source) && !x.host && x.project) { const at = untilde(x.project), t = topOf(at); if (t?.tree) { const files = dirtyCount(t.top), g = gapOf(at); if (files || g?.ahead) x.left = { files, commits: g?.ahead ?? 0, base: g?.base }; } }
-    return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, orders: loadTags().orders, times: timesOf(), jobs: jobs(), manager: managerState(), ui: uiVersion(), appVersion: loadChangelog().version });
+    return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, orders: loadTags().orders, times: timesOf(), jobs: jobs(), manager: { ...managerState(), error: mgrError }, ui: uiVersion(), appVersion: loadChangelog().version });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
   if (req.method === 'POST' && p === '/api/upload') {
@@ -509,7 +512,8 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/api/manager') return json(res, 200, managerSettings());
   if (req.method === 'POST' && p === '/api/manager') {
     const b = await readBody(req);
-    try { saveManager(b); return json(res, 200, managerSettings()); } catch (e) { return json(res, 400, { error: e.message }); }
+    // 켜면 15초를 기다리지 않고 곧 점검한다. 버튼을 차례로 눌러 지나가는 모드로는 돌지 않게 3초 둔다
+    try { saveManager(b); clearTimeout(mgrSoon); mgrSoon = setTimeout(runManager, 3000); return json(res, 200, managerSettings()); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if (req.method === 'POST' && p === '/api/manager/tick') {
     try {
