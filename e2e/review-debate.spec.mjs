@@ -53,7 +53,7 @@ test('작업으로 전환: 묻고, 취소하면 그대로다', async ({ page }) 
   await go(page, 'talk-b'); await menu(page); await page.locator('.ctx button', { hasText: '작업으로 전환' }).click();
   await expect(page.locator('dialog[open]')).toContainText('담당 AI(Codex)가'); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/switch.png` });
   await page.keyboard.press('Escape'); await page.waitForTimeout(300); expect(state('talk-b').mode).toBe('debate');
-  await menu(page); await page.locator('.ctx button', { hasText: '작업으로 전환' }).click(); await page.locator('dialog[open] button', { hasText: '전환하고 시작' }).click();
+  await menu(page); await page.locator('.ctx button', { hasText: '작업으로 전환' }).click(); await page.locator('dialog[open] button', { hasText: '전환 후 시작' }).click();
   await expect.poll(() => state('talk-b').mode).toBe('solo'); expect(state('talk-b').members[0].cli).toBe('codex');
 });
 test('채팅을 토론으로 바꾸는 요청은 받지 않는다', async () => {
