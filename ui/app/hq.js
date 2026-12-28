@@ -58,6 +58,29 @@ function jobCard(j) {
   return `<div class="job ${j.status}"><p>${talkLink(j.target.id, j.target.title)} · ${esc(word)}</p>${j.status === 'working' ? `<p>“${esc(j.ask)}”</p>` : j.report ? `<p>${esc(j.report)}</p>` : ''}${j.reply ? `<p class="jr">${esc(tr('act.sentReply'))}: ${esc(j.reply)}</p>` : ''}
     ${JOBERR.has(j.id) ? `<p class="err-text" role="alert">${esc(JOBERR.get(j.id))}</p>` : ''}${jobCost(j) ? `<div class="jc">${esc(jobCost(j))}</div>` : ''}${j.status === 'working' ? '' : `<div class="hfa"><button type="button" class="btn ghost sm" data-job="${esc(j.id)}" data-op="drop">${esc(tr('act.confirm'))}</button></div>`}</div>`;
 }
+// 감독이 지금 무엇을 하는지 한 줄: 읽는 중 · 점검함(시킬 일 없음 / 새 답 없음) · 점검 실패 · 꺼짐. 말이 없으면 고장인지 알 수 없으므로 늘 보인다 (감독 제목 옆과 왼쪽 감독 칸)
+//   why = 읽고도 시킬 일이 없던 것. 누르면 그렇게 본 까닭이 펼쳐진다
+function mgrNow() {
+  const m = DASHDATA?.manager; if (!m) return { text: '' }; if (!m.enabled) return { text: tr('mgr.mode.off') };
+  const at = new Map((DASHDATA.hq ?? []).flatMap(r => r.talks).filter(t => t.listed).map(t => [t.id, t.at])), auto = (DASHDATA.jobs ?? []).filter(j => j.auto), nos = l => l.map(j => noOf(j.target.id)).filter(Boolean).sort((a, b) => a - b).join('·');
+  if (m.error) return { bad: true, text: tr('mgr.now.fail', { why: m.error }) };
+  const work = auto.filter(j => j.status === 'working'); if (work.length) return { busy: true, text: tr('mgr.now.reading', { no: nos(work), t: clockText(Date.now() - Math.min(...work.map(j => j.at))) }) };
+  const last = auto.filter(j => at.get(j.target.id) <= (j.talkAt ?? j.at) && !j.skipped), why = last.find(j => j.status === 'failed')?.report; if (why) return { bad: true, text: tr('mgr.now.fail', { why }) };
+  if (!m.lastTick) return { text: tr('mgr.now.first') };
+  const none = last.filter(j => j.status === 'sent' && !j.reply && !j.merged), t = ago(m.lastTick);
+  return none.length ? { why: none, text: tr('mgr.now.none', { ago: t, no: nos(none) }) } : { text: tr(last.length ? 'mgr.now.checked' : 'mgr.now.noNew', { ago: t }) };
+}
+let mgrWhyOn = false;
+const nowHtml = n => `${n.busy ? '<i class="spin" aria-hidden="true"></i>' : ''}${esc(n.text)}`;
+function drawNow() {
+  const n = mgrNow(), b = $('#mgrNow'), box = $('#mgrWhy'); const more = !!n.why || !!n.bad; mgrWhyOn &&= more; const html = nowHtml(n) + (more ? CHV : ''); // 실패한 까닭이 길면 폰에서 잘리므로 눌러서 다 본다
+  b.hidden = !n.text; b.disabled = !more; b.className = `mgrnow${n.busy ? ' busy' : ''}${n.bad ? ' bad' : ''}`; b.title = n.bad ? n.text : ''; b.setAttribute('aria-expanded', String(mgrWhyOn)); if (b.innerHTML !== html) b.innerHTML = html;
+  const why = !mgrWhyOn ? '' : n.bad ? `<div class="err-text">${esc(n.text)}</div>` : n.why.map(j => `<div>${talkLink(j.target.id, j.target.title)}<p>${esc(j.report ?? '')}</p>${jobCost(j) ? `<div class="jc">${esc(jobCost(j))}</div>` : ''}</div>`).join(''); box.hidden = !why; syncHtml(box, why);
+  const left = $('#mgrRow .mgrnow'); if (left) { left.className = b.className; if (left.innerHTML !== nowHtml(n)) left.innerHTML = nowHtml(n); }
+}
+$('#mgrNow').onclick = () => { mgrWhyOn = !mgrWhyOn; drawNow(); };
+$('#mgrWhy').addEventListener('click', e => { const b = e.target.closest('[data-talk]'); if (b) goTalk(b.dataset.talk); });
+setInterval(() => { if (document.visibilityState === 'visible' && inHq() && DASHDATA?.jobs?.some(j => j.auto && j.status === 'working')) drawNow(); }, 1000); // 읽는 중의 초
 let mgrTicking = false, hqFilter = 'all', hqQuery = '';
 const MGR_DESC = {
   off: 'mgr.desc.off',
@@ -167,7 +190,7 @@ function renderHq() {
   const nw = all.filter(x => x.status === 'working').length, sum = asks.length ? tr('hq.sumNeed', { n: asks.length }) : tr('hq.sumNone');
   $('#hqSum').textContent = asks.length ? sum : ''; $('#hqBrief').disabled = !allRows.some(r => r.talks.length);
   setHead(tr('hq.title'), ''); $('#projNew').hidden = true; $('#actSeg').hidden = true;
-  $('#mgrRow').innerHTML = `<button type="button" class="crow${current || currentAgent ? '' : ' sel'}" data-mgr><span class="cface mgr">${MGR_SVG}</span><span class="ct"><b>${esc(tr('mgr.title'))}</b><span>${esc([sum, nw && tr('hq.sumWorking', { n: nw })].filter(Boolean).join(' · '))}</span></span></button>`;
+  $('#mgrRow').innerHTML = `<button type="button" class="crow${current || currentAgent ? '' : ' sel'}" data-mgr><span class="cface mgr">${MGR_SVG}</span><span class="ct"><b>${esc(tr('mgr.title'))}</b><span>${esc([sum, nw && tr('hq.sumWorking', { n: nw })].filter(Boolean).join(' · '))}</span><span class="mgrnow"></span></span></button>`; drawNow();
   // 진행 중과 같은 줄을 쓴다. 미리보기는 묻는 말이나 요약이 정리한 말이 먼저다
   const lined = (x, t) => x.reply && t.line && t.status !== 'working' && t.status !== 'blocked' ? { ...x, reply: { ...x.reply, text: t.line } } : x, row = t => by.has(t.id) ? rowOf(lined(by.get(t.id), t)) : '';
   const old = r => { const open = staleOpen.has(r.name ?? '') || !!q; return r.stale.length ? `<div class="dsec stale${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-hqstale="${esc(r.name ?? '')}" aria-expanded="${open}" title="${esc(tr('wait.staleNote', { n: TIMES().stale }))}">${CHV}<span>${esc(tr('wait.stale'))} · ${r.stale.length}</span></button></h3>${open ? r.stale.map(row).join('') : ''}</div>` : ''; };

@@ -54,7 +54,7 @@
   <section id="hqView" hidden aria-labelledby="hqH">
     <header>
       <button class="icon-btn" id="hqBack" aria-label="목록으로" data-i18n-aria="nav.backToList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <h2 id="hqH" data-i18n="mgr.title">감독</h2><span id="hqSum"></span>
+      <h2 id="hqH" data-i18n="mgr.title">감독</h2><div class="hqst"><span id="hqSum"></span><button type="button" id="mgrNow" aria-controls="mgrWhy" aria-expanded="false" hidden></button></div>
       <button type="button" class="btn ghost sm" id="hqBrief" title="AI가 읽고 한 줄로 요약할 대화를 고릅니다." data-i18n-title="hq.briefTitle" data-i18n="hq.brief">요약</button>
       <div class="mgrwrap"><button type="button" class="btn ghost sm" id="mgrShow" aria-controls="mgrMenu" aria-expanded="false"></button>
         <div id="mgrMenu" hidden>
@@ -69,6 +69,7 @@
         </div>
       </div>
     </header>
+    <div id="mgrWhy" hidden></div>
     <div id="hqFeed"><div id="hqLogs"></div><div id="cmdPlan" aria-live="polite"></div></div>
     <form id="cmdForm" class="cmd">
       <div id="hqWaits" hidden></div>
