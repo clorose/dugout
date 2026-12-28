@@ -167,9 +167,9 @@ function renderRoomActs() {
 // 채널 ⋯ 메뉴: 목록의 우클릭 메뉴와 같은 것(색 태그·고정·안 읽음·삭제)에 머지 화면, 다른 대화 기다리기(1:1만), 넘기기를 더한다 (watch.js)
 let moreWas = false; // 누르는 순간 열려 있었나 (바깥을 누르면 닫히므로 다시 열리지 않게)
 $('#roomActs').addEventListener('mousedown', e => { moreWas = !!(e.target.closest('#roomMore') && (ctxMenu?.from || $('#roomActs .pop'))); });
-// 채팅은 새 토론에서 리뷰하고, 토론은 작업으로 전환한다. 리뷰 토론은 결론을 원래 채팅에 보낸다. 다 채널을 읽은 뒤에만 나온다
+// 채팅은 새 토론에서 리뷰하고, 토론은 작업으로 전환한다. 리뷰 토론은 결론을 원래 채팅에 보낸다. 채팅을 막 열어 아직 못 읽었으면 목록의 것으로 가린다
 function debateActs(id, solo) {
-  const st = curState; if (!st || isFar(id) || isCoach(id) || st.mode === 'group' || (st.mode === 'solo') !== solo) return [];
+  const it = itemOf(id), st = curState ?? (it?.mode === 'solo' ? { mode: 'solo', worktree: { done: it.closed } } : null); if (!st || isFar(id) || isCoach(id) || st.mode === 'group' || (st.mode === 'solo') !== solo) return [];
   if (solo) return st.worktree?.done ? [] : [{ label: tr('act.reviewDebate'), sub: tr('act.reviewDebateSub'), run: openReview }];
   const of = st.review && itemOf(st.review.room);
   if (of) return [{ label: tr('act.reviewSend'), sub: tr('act.reviewSendSub', { title: of.title }), run: () => openWatch(true, true, { id: of.id, name: watchName(of) }) }];

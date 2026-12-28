@@ -216,7 +216,8 @@ function openNew(presetCwd = '', presetMode = 'debate', here = false, of = null)
   TREE = {}; cwdValue = presetCwd; cwdHere = here ? presetCwd : ''; syncCwd(); renderSeats(); loadFolders();
   showNew(true); $('#newForm').text.focus();
 }
-function openReview() {
+async function openReview() {
+  const id = current; for (let i = 0; !curState && i < 50; i++) await new Promise(r => setTimeout(r, 100)); if (current !== id) return; // 막 열어서 아직 읽는 중이면 기다린다
   const st = curState, m = st?.members?.[0]; if (!m) return;
   openNew(st.cwd, 'debate', false, { room: current, title: itemOf(current)?.title ?? st.title ?? '', cwd: st.cwd, files: itemOf(current)?.files ?? 0, seat: { cli: m.cli, model: m.model ?? null } });
 }
