@@ -317,8 +317,9 @@ function renderPeople(state) {
   if (solo && can) $('#inviteNote').textContent = tr('grp.inviteNote');
   $('#roomInfo').innerHTML = `${esc(tr('cwd.title'))}<br>${state.workspace && !state.workspace.done ? `${esc(state.workspace.src)}<br>${esc(tr('room.copiedFiles', { n: state.workspace.files.length }))}` : esc(state.cwd)}<br><br>${esc(group ? tr('grp.info') : solo ? tr('room.soloInfo') : `${tr('room.maxRounds', { n: state.maxRounds ?? 6 })}${state.lang === 'en' ? tr('room.langEn') : state.lang === 'compact' ? tr('room.langCompact') : ''}`)}`;
   $('#peopleBtn').hidden = false; drawSubUse();
-  $('#peopleBtn .faces').innerHTML = members.slice(0, 3).map(m => av(m.id, m.label, 'sm')).join('');
+  $('#peopleBtn > .faces').innerHTML = members.slice(0, 3).map(m => av(m.id, m.label, 'sm')).join('');
   $('#peopleBtn .cnt').textContent = group ? tr('grp.count', { n: members.length + 1 }) : members.length; // 그룹 채팅은 나까지 센다
+  drawWatchers(lastView?.watchers);
 }
 
 // 대화상대 칸의 토큰. 1:1은 위쪽과 같이 현재와 누적을 나누고, 누적을 끄면 여기서도 숨긴다. 토론은 참가자마다 쓴 양

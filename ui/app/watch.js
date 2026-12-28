@@ -47,3 +47,16 @@ for (const [box, room] of [['#roomW', true], ['#agentW', false]]) $(box).addEven
   const x = e.target.closest('[data-wx]'); if (!x) return;
   const r = await sendWatch({ id: room ? current : currentAgent, room }, { op: 'remove', watch: x.closest('[data-w]').dataset.w }); if (r.error) popup(r.error);
 });
+// ---------- 보는 중 ----------
+// 이 채팅이 끝나기를 기다리는 대화들 (lib/watch.mjs의 watchedBy). 위쪽 참가자 단추에 얼굴로 뜨고, 누르면 대화상대 칸에 무엇을 하려고 기다리는지 나온다
+const watcherOf = w => { const x = itemOf(w.id), cli = w.cli ?? x?.agent ?? x?.members?.[0]?.cli; return { cli, label: w.label ?? AGENT_LABEL[cli] ?? cli ?? '', title: w.coach ? tr('coach.title') : (x?.source ? watchName(x) : x?.title) ?? w.title ?? w.id }; };
+const watcherFace = (w, cls) => { const { cli, label } = watcherOf(w); return w.coach ? `<span class="cface ${cls}">${COACH_SVG}</span>` : av(cli, label, cls); };
+function drawWatchers(l) {
+  l ??= []; // 예전 버전의 기기에 이어진 채널은 안 준다
+  const b = $('#peopleBtn'), box = $('#watchBy'), on = l.length > 0, name = [tr('chat.people'), on && tr('watch.seenN', { n: l.length })].filter(Boolean).join(' · ');
+  b.title = name; b.setAttribute('aria-label', name); b.querySelector('.seen').hidden = !on; b.querySelector('.cnt').hidden = on && curState?.members?.length === 1 && curState.mode !== 'group'; // 혼자면 얼굴로 충분하다
+  b.querySelector('.seen .faces').innerHTML = l.slice(0, 3).map(w => watcherFace(w, 'sm')).join(''); b.querySelector('.seen .more').textContent = l.length > 3 ? `+${l.length - 3}` : '';
+  const html = on ? `<h2>${esc(tr('watch.seen'))}</h2>${l.map(w => { const what = w.tasks.join(' · ') || tr('watch.seenAnswer'); return `<button type="button" class="person" data-watcher="${esc(w.id)}" title="${esc(what)}">${watcherFace(w, '')}<span class="name">${esc(watcherOf(w).title)}<small>${esc(what)}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`; }).join('')}` : '';
+  box.hidden = !on; if (box.now !== html) box.innerHTML = box.now = html; // 같으면 그대로 둔다. 누르는 중인 줄이 바뀌지 않게
+}
+$('#watchBy').onclick = e => { const b = e.target.closest('[data-watcher]'); if (!b) return; if (!wide()) openSide(null); goTalk(b.dataset.watcher); };

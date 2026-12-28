@@ -320,7 +320,7 @@ function clearRoom(id) {
   const x = itemOf(id), c = isCoach(id) && coachList(DASHDATA).find(c => c.id === id), log = $('#log');
   logOf = null; curState = null; liveEl?.remove(); liveEl = null; log.parts = []; log.innerHTML = `<div class="dload" role="status" aria-label="${esc(tr('common.loading'))}"><div class="dskel"></div><div class="dskel"></div></div>`;
   drawHead('title', { id, project: c ? undefined : x?.projectName, title: c ? tr('coach.title') : x?.title ?? '', kind: c ? undefined : x?.kind, fixed: true }); hint(input, c ? tr('coach.input') : tr('chat.inputPlaceholder'));
-  $('#typing').textContent = ''; $('#inRoom').innerHTML = ''; for (const s of ['#stop', '#roomTok', '#peopleBtn', '#logEnd']) $(s).hidden = true;
+  $('#typing').textContent = ''; $('#inRoom').innerHTML = ''; drawWatchers(); for (const s of ['#stop', '#roomTok', '#peopleBtn', '#logEnd']) $(s).hidden = true;
   drawQueue($('#roomQ')); drawWatches($('#roomW')); drawBg(); renderCtxRing($('#roomCtx'), 0); syncRoomModel(null); syncRoomPerm(null);
 }
 function open(id, go = true) {

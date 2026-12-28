@@ -47,7 +47,7 @@ import { dropFiles, homeFiles, keepFiles, showFile } from '../lib/home-files.mjs
 import { freeHome, keptText } from '../lib/tidy.mjs';
 import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, stopHeld, deliver } from '../lib/queue.mjs';
 import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
-import { watchView, giveWork, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
+import { watchView, watchedBy, giveWork, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
 import { adopt, pastChats, earlier, markMoved } from '../lib/adopt.mjs';
 import { rotOf } from '../lib/rot.mjs';
 import { withAgents } from '../lib/subagents.mjs';
@@ -663,7 +663,7 @@ async function roomRoute(req, res, url) {
         const st = loadState(dir), r = roomRing(st), history = loadHistory(dir), lines = history.map(e => JSON.stringify(e)); ring = JSON.stringify(r);
         const bg = tasksFor(dir, st); tasks = JSON.stringify(bg);
         let from = 0; if (tail) while (from < sent.length && from < lines.length && sent[from] === lines[from]) from++; sent = lines;
-        put(`data: ${JSON.stringify({ ping: true, ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), asks: asksOf(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && noFolder(dir, st), ...(st?.mode === 'debate' && { worker: workerOf(st, history)?.label }) })}\n\n`);
+        put(`data: ${JSON.stringify({ ping: true, ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), watchers: watchedBy(id), asks: asksOf(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && noFolder(dir, st), ...(st?.mode === 'debate' && { worker: workerOf(st, history)?.label }) })}\n\n`);
       };
       send();
       const listener = () => send();

@@ -52,6 +52,12 @@
   #peopleBtn .faces { display:flex; }
   #peopleBtn .faces .av { border:2px solid var(--bg); margin-left:-6px; }
   #peopleBtn .faces .av:first-child { margin-left:0; }
+  /* 보는 중: 이 채팅이 끝나기를 기다리는 대화들의 얼굴 (ui/app/watch.js의 drawWatchers) */
+  #peopleBtn .seen { display:flex; align-items:center; gap:5px; padding-left:8px; border-left:1px solid var(--line-2); } #peopleBtn .seen[hidden] { display:none; }
+  #peopleBtn .seen svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #peopleBtn .seen .cface { width:22px; height:22px; border:2px solid var(--bg); border-radius:6px; } #peopleBtn .seen .cface svg { width:13px; height:13px; } #peopleBtn .seen .faces .av { margin-left:0; } #peopleBtn .seen .more:empty { display:none; }
+  #watchBy .person { width:100%; min-height:48px; text-align:left; } #watchBy .person:hover { background:var(--hover); } #watchBy .cface { flex:none; width:32px; height:32px; } #watchBy .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #watchBy .person > svg { flex:none; width:16px; height:16px; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 
   #log { flex:1; overflow:auto; padding:8px 0 12px; }
   .day { position:relative; text-align:center; margin:18px 0 6px; }

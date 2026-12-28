@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 
 const ROOT = mkdtempSync(join(tmpdir(), 'dugw-'));
 process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = ROOT;
-const { addWatch, removeWatch, watchesOf, hasWatches, checkWatches, busyOf, moveWatches, watchedRooms, roomAnswer, tellRoom } = await import('../lib/watch.mjs');
+const { addWatch, removeWatch, watchesOf, hasWatches, checkWatches, busyOf, moveWatches, watchedRooms, roomAnswer, tellRoom, watchedBy } = await import('../lib/watch.mjs');
 test.after(() => rmSync(ROOT, { recursive: true, force: true }));
 
 const FILE = join(ROOT, 'watches.json');
@@ -268,4 +268,21 @@ test('채널도 지켜보고 지켜볼 수 있다: 일하는 중과 뒤에서 �
 test('대화를 옮기면 걸어 둔 것과 걸려 있던 것이 따라가고, 자기를 지켜보게 된 것은 버린다', () => {
   fresh(); addWatch('orca:a', 'orca:b'); addWatch('orca:c', 'orca:a'); addWatch('orca:a', 'room-new'); moveWatches('orca:a', 'room-new');
   assert.deepEqual(stored().map(w => [w.watcher, w.subject]), [['room-new', 'orca:b'], ['orca:c', 'room-new']]);
+});
+
+// ---------- watchedBy ----------
+// [L1·EP][L3·Neg] 이 채팅이 끝나기를 기다리는 대화가 한 줄씩, 할 일과 함께 나온다. 이 채팅이 기다리는 것은 안 나온다
+test('보는 중: 기다리는 대화마다 한 줄이고 할 일이 함께 나온다', () => {
+  fresh();
+  const room = (id, st) => { mkdirSync(join(ROOT, id), { recursive: true }); writeFileSync(join(ROOT, id, 'state.json'), JSON.stringify({ version: 2, mode: 'solo', cwd: ROOT, members: [{ id: 'codex', cli: 'codex', label: 'Codex' }], ...st })); writeFileSync(join(ROOT, id, 'history.jsonl'), ''); };
+  room('seen-me', { title: '로그인 API' }); room('seen-ui', { title: '로그인 화면' }); room('seen-coach', { title: '코치', coach: 'alpha' });
+  assert.deepEqual(watchedBy('seen-me'), []);
+  addWatch('seen-ui', 'seen-me', { task: '화면에 연결하기' }); addWatch('seen-ui', 'seen-me', { task: '커밋하기', check: { push: false } });
+  addWatch('seen-coach', 'seen-me', { task: '머지하기', check: { push: false } }); addWatch('tmux:%7', 'seen-me'); addWatch('seen-me', 'orca:z', { task: '내가 기다리는 것' });
+  assert.deepEqual(watchedBy('seen-me'), [
+    { id: 'seen-ui', tasks: ['화면에 연결하기', '커밋하기'], title: '로그인 화면', cli: 'codex', label: 'Codex' },
+    { id: 'seen-coach', tasks: ['머지하기'], title: '코치', cli: 'codex', label: 'Codex', coach: true },
+    { id: 'tmux:%7', tasks: [] },
+  ]);
+  assert.deepEqual(watchedBy('seen-ui'), []); fresh();
 });
