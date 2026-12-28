@@ -2,16 +2,17 @@
 // 설정 저장은 test/manager-config.test.mjs, 모드×권한×행위 표와 위험 차단은 test/manager-decision.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // 반드시 commander/manager import 전에 임시 LYCAO_ROOT 설정
 const ROOT = mkdtempSync(join(tmpdir(), 'lycao-mgr-'));
-Object.assign(process.env, { LYCAO_ROOT: ROOT, DUGOUT_ROOT: ROOT, DUGOUT_CLAUDE_DIR: join(ROOT, '.claude-none'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
+Object.assign(process.env, { LYCAO_ROOT: ROOT, DUGOUT_ROOT: ROOT, DUGOUT_CLAUDE_DIR: join(ROOT, '.claude-none'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: '/nonexistent' });
 
 const { jobs, settled, approve } = await import('../lib/commander.mjs');
 const { loadManager, saveManager, tickManager, selectTargets } = await import('../lib/manager.mjs');
+const { headquarters } = await import('../lib/hq.mjs');
 
 test.after(() => { rmSync(ROOT, { recursive: true, force: true }); });
 
@@ -404,4 +405,51 @@ test('한 번 점검에 두 대화까지만 시작하고, 나머지는 다음 �
   for (const j of r2.started) await settled(j.id);
   assert.deepEqual(sent.sort(), ['tick-a', 'tick-b', 'tick-c'], '대화마다 한 번씩만 나간다');
   assert.equal(tickManager({ hqRows: rows }, deps).started.length, 0);
+});
+
+// ---------- 감독은 브리핑 왼쪽 목록에 나오는 채팅만 본다 (headquarters가 만든 행 → selectTargets) ----------
+const NOW = Date.now(), MIN = 60_000, HOUR = 60 * MIN;
+const session = (id, o = {}) => ({ id, projectName: 'alpha', title: id, agent: 'claude', source: 'orca', status: 'idle', state: 'done', since: NOW - HOUR, canReply: true, reply: { text: `${id} 답` }, ...o });
+const room = (id, o = {}) => ({ id, title: id, projectName: 'alpha', members: [{ id: 'claude', cli: 'claude', label: 'Claude' }], mode: 'solo', status: 'waiting', unseen: false, archived: null, tag: null, mtime: NOW - HOUR, readAt: NOW - 40 * MIN, reply: { text: `${id} 답` }, files: 0, commits: 0, closed: false, ...o });
+const fromHq = (times, { sessions = [], rooms = [] }) =>
+  selectTargets({ hqRows: headquarters({ rooms, sessions, servers: [], order: ['alpha'] }, times, NOW), config: { projects: [], handled: {} }, activeJobs: [] }).map(x => x.talk.id).sort();
+const listedCases = () => ({
+  sessions: [
+    session('unread', { unseen: true }), session('read-10m', { readAt: NOW - 10 * MIN }),
+    session('read-40m', { readAt: NOW - 40 * MIN }), session('read-40m-ask', { readAt: NOW - 40 * MIN, reply: { text: '이 브랜치를 지금 main에 머지할까요?' } }),
+    session('stale', { since: NOW - 30 * HOUR, readAt: NOW - 29 * HOUR }),
+    session('kept-tag', { archived: 'tag', unseen: true }), session('kept-auto', { archived: 'auto', readAt: NOW - 90 * HOUR }),
+  ],
+  rooms: [
+    room('merge-unread', { status: 'merge', files: 1, unseen: true, readAt: 0 }), room('merge-read-10m', { status: 'merge', files: 1, readAt: NOW - 10 * MIN }),
+    room('merge-read-40m', { status: 'merge', files: 1 }), room('wait-read-40m'),
+  ],
+});
+
+test('기본 설정: 안 읽었거나 읽은 지 30분이 안 된 채팅만 고르고, 읽고 30분이 지난 것은 답·머지를 기다려도 고르지 않는다', () => {
+  // [요구 1][L2·BV] 기본 설정 = 설정을 저장하지 않은 상태
+  assert.deepEqual(fromHq(undefined, listedCases()), ['merge-read-10m', 'merge-unread', 'read-10m', 'unread']);
+});
+
+test('대기 중인 채팅도 보이게 켜면 고르되, 오래 멈춰 접힌 것과 보관한 것은 고르지 않는다', () => {
+  // [요구 2][DT]
+  assert.deepEqual(fromHq({ read: 30, stale: 24, rest: 1 }, listedCases()),
+    ['merge-read-10m', 'merge-read-40m', 'merge-unread', 'read-10m', 'read-40m', 'read-40m-ask', 'unread', 'wait-read-40m']);
+});
+
+test('[점검]으로 시작한 일에만 asked가 붙는다', async () => {
+  // [요구 4] force = 사용자가 [점검]을 눌렀다
+  saveManager({ mode: 'semi', by: 'sonnet', resetHandled: true }, ROOT);
+  const deps = { root: ROOT, read: async () => ({ turns: [], answer: '끝', cwd: ROOT, busy: null, mark: 'm' }), ai: async () => JSON.stringify({ action: 'done', reply: '', report: 'r' }) };
+  for (const [id, force] of [['asked-auto', false], ['asked-force', true]]) {
+    const r = tickManager({ hqRows: sampleRows({ id }), force }, deps);
+    await settled(r.started[0].id);
+    const j = jobs().find(x => x.id === r.started[0].id);
+    assert.deepEqual([j.auto, !!j.asked, j.status, j.reply], [true, force, 'sent', ''], id);
+  }
+});
+
+test('감독에게 주는 한국어 프롬프트에 "구단주"가 없다', () => {
+  // [요구 5]
+  for (const name of ['manager.md', 'manager-guide.md']) assert.doesNotMatch(readFileSync(new URL(`../locales/prompts/ko/${name}`, import.meta.url), 'utf8'), /구단주/, name);
 });

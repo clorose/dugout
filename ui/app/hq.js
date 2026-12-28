@@ -46,6 +46,8 @@ let HOW = ''; try { const v = localStorage.getItem('dugout:how') ?? ''; HOW = !v
 const JOBERR = new Map(); // 누른 버튼의 오류
 // 감독이 쓴 모델·시간·토큰: "sonnet 5.5 · 12초 · 입력 8.1천 · 출력 320"
 const jobCost = j => [j.usage?.model?.replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2'), j.took ? tookText(j.took) : '', j.usage ? usageText(j.usage) : ''].filter(Boolean).join(' · ');
+// 감독이 스스로 읽는 중이거나, 읽고도 시킬 것이 없던 것. 볼 것이 없어 대화에 올리지 않는다. 사용자가 맡긴 일과 [점검]을 눌러 본 것(asked)은 늘 올린다
+const quietJob = j => j.auto && !j.asked && !j.merged && (j.status === 'working' || j.status === 'sent' && !j.reply);
 // 감독이 한 일 하나. 보류한 것은 정하실 것에 들어간다
 function jobCard(j) {
   const word = {
@@ -208,7 +210,7 @@ let feedHtml = '';
 function renderFeed(asks = decisions()) {
   if ($('#hqView').hidden || !inHq()) { FEED = null; feedHtml = ''; return; }
   if (PICKED && !itemOf(PICKED)) PICKED = null;
-  const jobs = DASHDATA.jobs.filter(j => j.status !== 'held'), all = new Map([...(DASHDATA.hqLog ?? []).map(e => [`l:${e.at}`, () => logHtml(e), e.at]), ...jobs.map(j => [`j:${j.id}`, () => mgrMsg(`j:${j.id}`, j.status === 'working' ? dur(j.at) : ago(j.at), jobCard(j)), j.at])].sort((a, b) => a[2] - b[2]).map(([k, f]) => [k, f]));
+  const jobs = DASHDATA.jobs.filter(j => j.status !== 'held' && !quietJob(j)), all = new Map([...(DASHDATA.hqLog ?? []).map(e => [`l:${e.at}`, () => logHtml(e), e.at]), ...jobs.map(j => [`j:${j.id}`, () => mgrMsg(`j:${j.id}`, j.status === 'working' ? dur(j.at) : ago(j.at), jobCard(j)), j.at])].sort((a, b) => a[2] - b[2]).map(([k, f]) => [k, f]));
   for (const a of asks) all.set(a.key, () => askHtml(a)); if (!DASHDATA.hqLog?.some(e => e.to)) all.set('tip', () => tipHtml(asks.length)); // 번호로 시켜 본 적이 있으면 쓰는 법을 되풀이하지 않는다
   const first = !FEED; FEED = first ? [...all.keys()] : [...FEED.filter(k => all.has(k)), ...[...all.keys()].filter(k => !FEED.includes(k))];
   if (all.has('tip')) FEED = [...FEED.filter(k => k !== 'tip'), 'tip'];
