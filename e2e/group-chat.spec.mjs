@@ -34,15 +34,33 @@ for (const [s, size] of SIZES) test(`새 그룹 채팅: 폴더를 정하고 AI�
     { tool: 'agy', match: '버튼 문구를 어떻게', reply: '`하루 한 번` / `하루 두 번`이 좋습니다.' },
   ]);
   app.hold(`hold-${s}`);
-  const chips = page.locator('#seatChips [data-seat]'), add = async cli => { await page.locator('#seatChips [data-menu="add"]').click(); await page.locator(`[data-add="${cli}"]`).click(); };
+  const chips = page.locator('#seatChips [data-seat]'), pick = page.locator('.mp');
+  const openAdd = async () => { await page.locator('#addSeatBtn').click(); await expect(pick).toBeVisible(); };
   await gotoApp(page, app); await page.evaluate(() => openNew('', 'solo'));
   await page.locator('#modeSeg [data-mode="group"]').click();
   await expect(chips).toHaveCount(2); await expect(page.locator('#guestList')).toHaveCount(0); await expect(page.locator('#seatChips .chair-chip')).toHaveCount(0); await expect(page.locator('#styles')).toBeHidden();
-  await add('claude'); await expect(chips).toContainText(['Claude 1', 'Codex', 'Claude 2']);
+  await expect(page.locator('#addSeatBtn')).toBeVisible();
+  // + 모델 추가에서 연속으로 모델·노력 수준을 고르면 상단에 하나씩 쌓이고 닫기로 닫는다
+  await openAdd();
+  await pick.getByRole('tab', { name: 'Claude' }).click();
+  await pick.locator('.mp-m', { hasText: 'Opus' }).click();
+  await pick.getByRole('radio', { name: '매우 높음' }).click();
+  await expect(chips).toHaveCount(3);
+  await expect(chips.nth(2)).toContainText('Opus'); await expect(chips.nth(2)).toContainText('매우 높음');
+  await expect(pick).toBeVisible(); // 추가해도 닫기 전까지 열려 있다
+  await pick.locator('[data-close]').click(); await expect(pick).toHaveCount(0);
+  // x 버튼으로 개별 제거 가능, 2명 미만이면 시작 비활성
+  await page.locator('#seatChips .gchip-rm').nth(2).click(); await expect(chips).toHaveCount(2);
+  await page.locator('#seatChips .gchip-rm').nth(1).click(); await expect(chips).toHaveCount(1);
+  await expect(page.locator('#create')).toBeDisabled();
   await page.evaluate(() => openNew('', 'solo')); await page.locator('#modeSeg [data-mode="group"]').click(); await expect(chips).toHaveCount(2);
-  await add('agy'); await expect(chips).toContainText(['Claude', 'Codex', 'Antigravity']);
+  await openAdd();
+  await pick.getByRole('tab', { name: 'Antigravity' }).click();
+  await pick.locator('.mp-m').first().click();
+  await pick.locator('[data-close]').click();
+  await expect(chips).toContainText(['Claude', 'Codex', 'Antigravity']);
   await page.evaluate(() => setCwd('')); await expect(page.locator('#create')).toBeDisabled(); await expect(page.locator('#whoNote')).toContainText('작업 폴더를 선택');
-  await page.evaluate(p => setCwd(p), cwd); await expect(page.locator('#create')).toBeEnabled(); await shot(page, `new-${s}`);
+  await page.evaluate(p => setCwd(p), cwd); await expect(page.locator('#create')).toBeEnabled(); await expect(page.locator('#whoNote')).toHaveText('파일은 수정하지 않습니다.'); await shot(page, `new-${s}`);
   await page.locator('#newForm [name="text"]').fill('물 주기 알림을 하루에 두 번 보내면 귀찮을까?'); await page.locator('#create').click();
   const log = page.locator('#log');
   await expect(log).toContainText('여름에는 두 번이 필요한', { timeout: 12_000 }); await expect(log.locator('.passln')).toHaveText('Claude 읽고 넘김', { timeout: 12_000 });
@@ -63,8 +81,11 @@ for (const [s, size] of SIZES) test(`1:1 채팅에서 초대하면 분기한 그
   await page.setViewportSize(size); const id = `alarm-${s}`, title = CHATS.find(c => c[0] === id)[2], before = [app.history(id), app.state(id)], rooms = app.roomIds().length;
   app.rules([{ reply: '[[pass]]', match: '다들 어때' }, { tool: 'codex', match: '이어서 봐', reply: '앞 대화를 읽었습니다.' }]);
   await gotoApp(page, app); await openChat(page, id);
-  await page.locator('#peopleBtn').click(); await expect(page.locator('#people')).toHaveClass(/open/); await expect(page.locator('#invite')).toContainText('분기해 새 그룹 채팅');
-  await page.locator('#invite [data-join="codex"]').click();
+  await page.locator('#peopleBtn').click(); await expect(page.locator('#people')).toHaveClass(/open/); await expect(page.locator('#inviteNote')).toContainText('분기해 새 그룹 채팅');
+  const pick = page.locator('.mp');
+  await page.locator('#inviteBtn').click(); await expect(pick).toBeVisible();
+  await pick.getByRole('tab', { name: 'Codex' }).click();
+  await pick.locator('.mp-m').first().click();
   await expect(page.locator('#title')).toContainText(`${title} · 그룹 채팅`); await expect(page.locator('#log')).toContainText(`'${title}' 채팅에서 분기했습니다`);
   await expect(page.locator('#log [data-chatgo]')).toHaveText('원래 채팅 열기'); expect(app.roomIds().length).toBe(rooms + 1);
   if (s === '390') { await expect(page.locator('#people')).not.toHaveClass(/open/); await expect(page.locator('#log')).toBeInViewport(); }
@@ -75,9 +96,14 @@ for (const [s, size] of SIZES) test(`1:1 채팅에서 초대하면 분기한 그
   // 원래 AI는 원래 세션을 분기해 켠다
   await say(page, '다들 어때'); await expect(page.locator('#log .passln')).toBeVisible({ timeout: 12_000 }); await idle(page);
   const forks = app.calls('claude').filter(c => c.op === 'turn' && c.args.includes(`orig-${id}`)); expect(forks.length).toBe(1); expect(forks[0].args).toContain('--fork-session'); expect(forks[0].args.join(' ')).toContain('--permission-mode default');
-  // 더 초대: 새 방 없이 이 방에 들어온다. 둘이 될 때까지 내보낸다
+  // 더 초대: 새 방 없이 이 방에 들어온다. 선택창은 닫기 전까지 열려 있고 둘이 될 때까지 내보낸다
   if (!(await page.locator('#people').getAttribute('class'))?.includes('open')) await page.locator('#peopleBtn').click();
-  await page.locator('#invite [data-join="claude"]').click(); await expect(page.locator('#inRoom .person')).toHaveCount(3); await expect(page.locator('#inRoom')).toContainText('Claude 2');
+  await page.locator('#inviteBtn').click(); await expect(pick).toBeVisible();
+  await pick.getByRole('tab', { name: 'Claude' }).click();
+  await pick.locator('.mp-m', { hasText: 'Opus' }).click();
+  await expect(page.locator('#inRoom .person')).toHaveCount(3); await expect(page.locator('#inRoom')).toContainText('Claude 2');
+  await expect(pick).toBeVisible();
+  await pick.locator('[data-close]').click(); await expect(pick).toHaveCount(0);
   expect(app.roomIds().length).toBe(rooms + 1); expect(app.state(group).members.length).toBe(3); await shot(page, `people-${s}`);
   await page.locator('#inRoom [data-leave]').last().click(); await expect(page.locator('#inRoom .person')).toHaveCount(2); await expect(page.locator('#inRoom [data-leave]')).toHaveCount(0);
   await page.locator('#closePeople').click();

@@ -200,9 +200,12 @@
   <aside id="people" data-view="who">
     <header><span id="sideH" data-i18n="chat.people">대화상대</span><button class="icon-btn" id="closePeople" aria-label="닫기" data-i18n-aria="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <div class="list">
-      <div id="whoPane"><h2 data-i18n="chat.inRoom">참여 중</h2><div id="inRoom"></div>
-        <h2 id="inviteHead" data-i18n="chat.invite">초대하기</h2><div id="invite"></div>
-        <div class="info" id="roomInfo"></div></div>
+      <div id="whoPane">
+        <div class="who-hd"><h2 data-i18n="chat.inRoom">참여 중</h2><button type="button" class="btn ghost sm" id="inviteBtn" aria-haspopup="dialog" aria-expanded="false" data-i18n="new.addModel" hidden>+ 모델 추가</button></div>
+        <p class="info" id="inviteNote" hidden></p>
+        <div id="inRoom"></div>
+        <div class="info" id="roomInfo"></div>
+      </div>
       <div id="usePane"><h2><span data-i18n="chat.tokenUsage">토큰 사용량</span> <small id="usageIO" data-i18n="chat.tokenInOut">입력 · 출력</small></h2><div id="usage"></div>
         <div id="subUse"></div></div>
     </div>

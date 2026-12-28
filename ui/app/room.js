@@ -311,10 +311,10 @@ function renderPeople(state) {
   $('#inRoom').innerHTML = members.map(m => `<div class="person">${av(m.id, m.label)}<div class="name" data-who="${esc(m.id)}">${esc(m.label)}${roleWord(m.id) ? `<small title="${esc(roleWord(m.id))}">${esc(roleWord(m.id))}</small>` : ''}${m.model ? `<small>${esc(modelText(m.model))}</small>` : ''}</div>
     ${!solo && members.length > 2 ? `<button class="btn ghost sm" data-leave="${m.id}">${esc(tr('act.kick'))}</button>` : ''}</div>`).join('') || '<div class="person" style="color:var(--muted)">—</div>';
   // 1:1에서 초대하면 그 대화를 분기해 그룹 채팅을 연다. 코치와 다른 기기의 채팅에서는 초대하지 않는다
-  const can = !solo || !state.coach && !isFar(current); $('#inviteHead').hidden = $('#invite').hidden = !can;
-  const clis = solo || group ? pickClis(solo ? cliOf(members[0]?.id) : '') : null, html = (solo ? `<p class="info">${esc(tr('grp.inviteNote'))}</p>` : '') + ADAPTERS.filter(a => !clis || clis.includes(a.id)).map(a => { const n = members.filter(m => (m.cli ?? m.id) === a.id).length; return `<div class="person">${av(a.id, a.label)}<div class="name">${esc(a.label)}<small>${esc(n && !solo ? tr('chat.inRoomCount', { n }) : adapterModel(a) ?? tr('common.defaultModel'))}</small></div>
-      <button type="button" class="btn sm" data-join="${a.id}">${esc(tr('act.invite'))}</button></div>`; }).join('');
-  const box = $('#invite'), key = `${current}|${members.map(m => m.id)}|${html}`; if (box.was !== key) { box.innerHTML = html; box.was = key; } // 그대로면 다시 그리지 않는다. 초대하는 중인 단추가 바뀌지 않게
+  const can = !solo || !state.coach && !isFar(current);
+  $('#inviteBtn').hidden = !can;
+  $('#inviteNote').hidden = !(solo && can);
+  if (solo && can) $('#inviteNote').textContent = tr('grp.inviteNote');
   $('#roomInfo').innerHTML = `${esc(tr('cwd.title'))}<br>${state.workspace && !state.workspace.done ? `${esc(state.workspace.src)}<br>${esc(tr('room.copiedFiles', { n: state.workspace.files.length }))}` : esc(state.cwd)}<br><br>${esc(group ? tr('grp.info') : solo ? tr('room.soloInfo') : `${tr('room.maxRounds', { n: state.maxRounds ?? 6 })}${state.lang === 'en' ? tr('room.langEn') : state.lang === 'compact' ? tr('room.langCompact') : ''}`)}`;
   $('#peopleBtn').hidden = false; drawSubUse();
   $('#peopleBtn .faces').innerHTML = members.slice(0, 3).map(m => av(m.id, m.label, 'sm')).join('');

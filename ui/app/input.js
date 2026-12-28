@@ -506,6 +506,7 @@ $('#agentEnd').onclick = () => { agentPin = null; agentAtEnd = true; agentTop = 
 // 오른쪽 칸 하나를 둘이 나눠 쓴다: 토큰 단추 = 사용량(use), 참가자 단추 = 대화상대(who). 연 단추를 다시 누르면 닫는다
 function openSide(view) {
   const p = $('#people'), on = !!view && !(p.classList.contains('open') && p.dataset.view === view); if (view) p.dataset.view = view; p.classList.toggle('open', on);
+  if (!on && MP?.btn === $('#inviteBtn')) closePick();
   const h = $('#sideH'); h.dataset.i18n = p.dataset.view === 'use' ? 'use.title' : 'chat.people'; h.textContent = tr(h.dataset.i18n); $('#tokOpen').setAttribute('aria-expanded', String(on && view === 'use')); $('#peopleBtn').setAttribute('aria-expanded', String(on && view === 'who'));
   if (on && view === 'use') { drawSubUse(); loadUsage(); }
 }
@@ -513,12 +514,32 @@ $('#tokOpen').onclick = () => openSide('use');
 $('#tokEye').onclick = () => { try { localStorage.setItem('dugout:toksum', tokSumOn() ? '0' : '1'); } catch {} drawTok(lastView); drawUsage(lastView); };
 $('#peopleBtn').onclick = () => openSide('who');
 $('#closePeople').onclick = () => openSide(null);
+$('#inviteBtn').onclick = e => {
+  if (!current || !curState) return;
+  const solo = curState.mode === 'solo', clis = pickClis(solo ? cliOf(curState.members?.[0]?.id) : firstCli()), cli = clis[0] ?? 'claude';
+  openPick(e.currentTarget, { cur: { cli, model: null, effort: null }, clis, def: false, fresh: true, multi: {
+    closeOnAdd: solo,
+    onAdd: async n => {
+      const at = current, beforeIds = new Set((curState?.members ?? []).map(m => m.id));
+      const r = await post('join', { who: n.cli, model: joinModel(n.model, n.effort) });
+      if (r.error) return { error: r.error };
+      if (r.id && current === at) { await refresh(); if (!wide()) openSide(null); open(r.id); return {}; }
+      return { at, beforeIds };
+    },
+    onEffort: async (effort, added) => {
+      if (!current || current !== added?.at) return '';
+      const target = (curState?.members ?? []).find(m => !added.beforeIds?.has(m.id) && cliOf(m.id) === added.cli);
+      if (!target) return '';
+      const r = await post('model', { who: target.id, model: joinModel(splitModel(target.model).model, effort) });
+      return r.error ?? '';
+    },
+  } });
+};
 $('#people').onclick = async e => {
-  const j = e.target.closest('[data-join]'), l = e.target.closest('[data-leave]');
-  if (!current || !(j || l)) return;
-  const btn = j || l, at = current; btn.disabled = true; btn.textContent = j ? tr('room.inviting') : tr('room.removing');
-  const r = await post(j ? 'join' : 'leave', { who: btn.dataset.join || btn.dataset.leave });
-  if (r.error) { $('#invite').was = null; btn.disabled = false; btn.textContent = tr(j ? 'act.invite' : 'act.kick'); popup(r.error); }
-  else if (r.id && current === at) { await refresh(); if (!wide()) openSide(null); open(r.id); } // 1:1에서 초대했다. 분기한 그룹 채팅으로 간다
+  const l = e.target.closest('[data-leave]');
+  if (!current || !l) return;
+  l.disabled = true; l.textContent = tr('room.removing');
+  const r = await post('leave', { who: l.dataset.leave });
+  if (r.error) { l.disabled = false; l.textContent = tr('act.kick'); popup(r.error); }
 };
 $('#stop').onclick = () => current && post('stop');

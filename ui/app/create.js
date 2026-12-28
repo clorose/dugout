@@ -78,6 +78,8 @@ const ICON_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const adLabel = cli => ADAPTERS.find(a => a.id === cli)?.label ?? cli;
 const seatName = i => { const same = seats.filter(x => x.cli === seats[i].cli); return adLabel(seats[i].cli) + (same.length > 1 ? ` ${same.indexOf(seats[i]) + 1}` : ''); };
+const groupSeatBase = x => { const { model } = splitModel(x.model); if (!model) return adLabel(x.cli); return mineOf(`${x.cli}:${x.model}`)?.name || modelName(x.cli, model); };
+const groupSeatLabel = i => { const base = groupSeatBase(seats[i]), same = seats.filter(x => groupSeatBase(x) === base); return base + (same.length > 1 ? ` ${same.indexOf(seats[i]) + 1}` : ''); };
 const modelLabel = x => x.model ? (mine => mine ? mineName(mine) : (m => mineName({ name: modelName(x.cli, m.model), effort: m.effort }))(splitModel(x.model)))(mineOf(`${x.cli}:${x.model}`)) : (adapterModel(ADAPTERS.find(a => a.id === x.cli)) ?? tr('common.defaultModel'));
 function showNew(on) { if (on) showPane('newView'); }
 // live = 터미널 세션: lycao가 연 터미널(없으면 tmux)에서 대화형 CLI를 띄운다 (토론·작업 방이 아니라 열린 세션에 들어간다)
@@ -95,12 +97,29 @@ function setMode(m) {
 // 처음 자리: 등록한 모델이 있는 AI부터 (없으면 Claude와 Codex)
 const firstCli = () => { const l = MINE.models.map(m => m.cli); return !l.length || l.includes('claude') ? 'claude' : l[0]; };
 const secondCli = first => { const l = MINE.models.map(m => m.cli).filter(c => c !== first), usual = first === 'codex' ? 'claude' : 'codex'; return !l.length || l.includes(usual) ? usual : l[0]; };
-// 자리: 채팅에서 쓰는 창(picker.js)으로 AI·모델·노력 수준을 고른다. 로그인한 AI의 모델이 모두 나온다. 토론이면 여기서 뺀다
+// 자리: 채팅에서 쓰는 창(picker.js)으로 AI·모델·노력 수준을 고른다. 로그인한 AI의 모델이 모두 나온다. 토론·그룹이면 여기서 뺀다
 function pickSeat(btn, i) {
   const x = seats[i]; openMenu = null;
-  openPick(btn, { cur: { cli: x.cli, ...splitModel(x.model) }, clis: pickClis(x.cli), fresh: true,
+  openPick(btn, { cur: { cli: x.cli, ...splitModel(x.model) }, clis: pickClis(x.cli), def: mode !== 'group', fresh: true,
     apply: async n => { if (n.cli !== x.cli) dropRoles(); Object.assign(x, { cli: n.cli, model: joinModel(n.model, n.effort) }); renderSeats(); return ''; },
-    ...(mode !== 'solo' && { drop: seats.length > 2 ? () => { closePick(); seats.splice(seats.indexOf(x), 1); dropRoles(); renderSeats(); } : null }) });
+    ...(mode !== 'solo' && { drop: mode === 'group' || seats.length > 2 ? () => { closePick(); seats.splice(seats.indexOf(x), 1); dropRoles(); renderSeats(); } : null }) });
+}
+function openGroupAdd(btn) {
+  openMenu = null;
+  const cli = firstCli();
+  openPick(btn, { cur: { cli, model: null, effort: null }, clis: pickClis(cli), def: false, fresh: true, multi: {
+    onAdd: async n => {
+      const seat = { cli: n.cli, model: joinModel(n.model, n.effort) };
+      seats.push(seat); renderSeats();
+      return { seat, label: groupSeatLabel(seats.length - 1) };
+    },
+    onEffort: async (effort, added) => {
+      if (!added?.seat || !seats.includes(added.seat)) return '';
+      added.seat.model = joinModel(splitModel(added.seat.model).model, effort);
+      renderSeats();
+      return '';
+    },
+  } });
 }
 // 추가 메뉴: 같은 AI도 계속 넣을 수 있다. 1:1 작업이면 바꾸기
 const addMenu = () => mode === 'live'
@@ -121,24 +140,30 @@ function renderSeats() {
   const solo = solo1(), live = mode === 'live', group = mode === 'group';
   const liveCli = LIVE.clis.find(c => c.id === seats[0]?.cli);
   $('#newHead').textContent = group ? tr('new.headGroup') : live ? tr('new.headLiveCli', { name: liveCli?.label ?? seats[0]?.cli }) : solo ? tr('new.headSoloTo', { name: seatName(0) }) : tr('new.headDebate');
-  // 채팅·터미널 세션은 입력칸 하단의 통합 선택 버튼 하나만 둔다(중복 '바꾸기' 제거). 토론은 자리 순서·의장이 필요해 위에 둔다
-  $('#seatChips').hidden = solo;
-  $('#soloSeat').hidden = !solo;
+  // 채팅·터미널 세션은 입력칸 하단의 통합 선택 버튼 하나만 둔다. 그룹 채팅은 하단에 '+ 모델 추가'를 두고 추가된 AI를 상단 칩에 하나씩 쌓는다. 토론은 순서·의장이 필요해 위에 둔다
+  $('#seatChips').hidden = solo || (group && !seats.length);
+  $('#soloSeat').hidden = !solo && !group;
   if (solo) {
     const x0 = seats[0];
     $('#seatChips').innerHTML = '';
     $('#soloSeat').innerHTML = x0
       ? `<button type="button" class="mp-btn nv-pick ${openMenu === 'seat0' ? 'on' : ''}" id="seatBtn0" aria-haspopup="${live ? 'menu' : 'dialog'}" aria-expanded="false" data-menu="seat0">${av(x0.cli, seatName(0), 'sm')}<span class="nm">${esc(live ? (liveCli?.label ?? x0.cli) : seatName(0))}</span><span class="ef">${esc(live ? tr('new.interactive') : modelLabel(x0))}</span>${ICON_DOWN}</button>${openMenu === 'seat0' ? addMenu() : ''}`
       : '';
+  } else if (group) {
+    $('#soloSeat').innerHTML = `<button type="button" class="mp-btn nv-pick nv-add" id="addSeatBtn" aria-haspopup="dialog" aria-expanded="false" data-menu="addGroup"><span class="nm">${esc(tr('new.addModel'))}</span>${ICON_DOWN}</button>`;
+    $('#seatChips').innerHTML = seats.map((x, i) => {
+      const { effort } = splitModel(x.model), label = groupSeatLabel(i);
+      return `<span class="schip-wrap"><span class="gchip"><button type="button" class="gchip-main" id="seatBtn${i}" aria-haspopup="dialog" aria-expanded="false" data-seat="${i}" data-menu="seat${i}">${av(x.cli, adLabel(x.cli), 'sm')}<span class="nm">${esc(label)}</span>${effort ? `<span class="ef">${esc(effortName(effort))}</span>` : ''}</button><button type="button" class="gchip-rm" data-rm-seat="${i}" aria-label="${esc(tr('new.removeSeat'))}">×</button></span></span>`;
+    }).join('');
   } else {
     $('#soloSeat').innerHTML = '';
-    $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" id="seatBtn${i}" aria-haspopup="dialog" aria-expanded="false" data-seat="${i}" data-menu="seat${i}">${group ? '' : `<span class="ord">${i + 1}</span>`}${av(x.cli, seatName(i))}<span><b>${esc(seatName(i))}</b><small>${esc(modelLabel(x))}</small></span>${ICON_DOWN}</button></span>`).join('')
+    $('#seatChips').innerHTML = seats.map((x, i) => `<span class="schip-wrap"><button type="button" class="schip ${openMenu === `seat${i}` ? 'on' : ''}" id="seatBtn${i}" aria-haspopup="dialog" aria-expanded="false" data-seat="${i}" data-menu="seat${i}"><span class="ord">${i + 1}</span>${av(x.cli, seatName(i))}<span><b>${esc(seatName(i))}</b><small>${esc(modelLabel(x))}</small></span>${ICON_DOWN}</button></span>`).join('')
       + `<span class="schip-wrap"><button type="button" class="schip add-chip ${openMenu === 'add' ? 'on' : ''}" data-menu="add">${esc(tr('new.addSeat'))}</button>${openMenu === 'add' ? addMenu() : ''}</span>`
       // 의장: 토론하지 않고 진행만 한다. 참가자와 같은 AI여도 세션이 따로다
-      + (group ? '' : `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="${esc(tr('new.chairTitle'))}">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>${esc(tr('common.chair'))}</b><small>${esc(chair ? ADAPTERS.find(a => a.id === chair)?.label ?? chair : tr('new.noChair'))}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>`);
+      + `<span class="schip-wrap chair-wrap"><button type="button" class="schip chair-chip ${openMenu === 'chair' ? 'on' : ''}" data-menu="chair" title="${esc(tr('new.chairTitle'))}">${chair ? av(chair, ADAPTERS.find(a => a.id === chair)?.label ?? chair) : ''}<span><b>${esc(tr('common.chair'))}</b><small>${esc(chair ? ADAPTERS.find(a => a.id === chair)?.label ?? chair : tr('new.noChair'))}</small></span>${ICON_DOWN}</button>${openMenu === 'chair' ? chairMenu() : ''}</span>`;
   }
   $('#modeSeg').innerHTML = [['solo', tr('new.modeSolo')], ['group', tr('new.modeGroup')], ['debate', tr('new.modeDebate')], ...(LIVE.tmux && LIVE.clis.length ? [['live', tr('new.modeLive')]] : [])].map(([v, t]) => `<button type="button" role="tab" aria-selected="${mode === v}" data-mode="${v}" class="${mode === v ? 'on' : ''}">${esc(t)}</button>`).join('');
-  $('#whoNote').textContent = group ? cwdValue ? tr('new.noteGroup', { names: seats.map((_, i) => seatName(i)).join(', ') }) : tr('err.groupNeedsCwd') : live ? (cwdValue ? `${tr('new.noteLive', { cwd: cwdValue })}${$('#newForm').text.value.trim() && !liveCli?.firstArg ? tr('new.noteLiveNoFirst') : ''}` : tr('new.needCwd'))
+  $('#whoNote').textContent = group ? (!cwdValue ? tr('err.groupNeedsCwd') : seats.length < 2 ? tr('new.groupNeedTwo') : tr('new.noteGroup')) : live ? (cwdValue ? `${tr('new.noteLive', { cwd: cwdValue })}${$('#newForm').text.value.trim() && !liveCli?.firstArg ? tr('new.noteLiveNoFirst') : ''}` : tr('new.needCwd'))
     : solo ? (cwdValue ? soloNote() : tr('new.needCwdSolo'))
     : seats.length < 2 ? tr('new.needTwo') : orderNote() ? tr('new.orderStyle', { order: orderNote() }) : `${tr('new.orderSeats', { order: seats.map((_, i) => seatName(i)).join(' → ') })}${chair ? tr('new.orderChair') : ''}`;
   const text = $('#newForm').text.value.trim();
@@ -161,6 +186,8 @@ function onSeatClick(e) {
   if (dragJustEnded) return; // 끌기가 끝난 뒤 따라오는 클릭은 무시
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
+  if (d.rmSeat !== undefined) { seats.splice(Number(d.rmSeat), 1); closePick(); renderSeats(); return; }
+  if (d.menu === 'addGroup') return openGroupAdd($('#addSeatBtn'));
   const seat = mode !== 'live' && /^seat(\d+)$/.exec(d.menu ?? '');
   if (seat) { if (openMenu) { openMenu = null; renderSeats(); } return pickSeat($(`#seatBtn${seat[1]}`), Number(seat[1])); } // 터미널 세션은 모델을 CLI 안에서 골라서 CLI만 바꾼다
   if (d.chair !== undefined) { chair = d.chair || null; openMenu = null; }
@@ -174,6 +201,7 @@ $('#soloSeat').onclick = onSeatClick;
 // 6px 넘게 움직여야 끌기로 보고, 그보다 적으면 그냥 누른 것(자리 메뉴 열기)으로 둔다
 let drag = null;
 $('#seatChips').addEventListener('pointerdown', e => {
+  if (mode !== 'debate') return;
   const chip = e.target.closest('.schip[data-seat]');
   if (!chip || e.button) return;
   drag = { chip, from: Number(chip.dataset.seat), x0: e.clientX, y0: e.clientY, on: false, to: null };

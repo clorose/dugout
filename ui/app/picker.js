@@ -11,7 +11,7 @@ const joinModel = (model, effort) => (model ?? '') + (effort ? `@${effort}` : ''
 // 받아 둔 목록. 없으면 받아 오고 버튼을 다시 그린다 (로그인 전이라 비어 있으면 1분 뒤에 다시 묻는다)
 const LISTED_AT = {};
 function modelsIn(cli) {
-  if (!LISTS[cli]?.length && !(Date.now() - LISTED_AT[cli] < 60e3)) { LISTED_AT[cli] = Date.now(); modelsOf(cli).then(l => { LISTS[cli] = l; if (l.length) { redrawPicks(); renderSet(true); } if (MP) paintPick(); }); }
+  if (!LISTS[cli]?.length && !(Date.now() - LISTED_AT[cli] < 60e3)) { LISTED_AT[cli] = Date.now(); modelsOf(cli).then(l => { LISTS[cli] = l; if (l.length) { redrawPicks(); renderSet(true); if (!$('#newView').hidden) renderSeats(); } if (MP) paintPick(); }); }
   return LISTS[cli] ?? [];
 }
 // Orca 채팅은 Orca가 준 목록(list)을 쓴다
@@ -51,14 +51,15 @@ function closePick(back) {
 }
 // clis = 고를 수 있는 AI, list = 모델 목록(없으면 그 AI의 목록), def = '기본 모델'도 고를 수 있다, apply({ cli, model, effort }, before) → 오류 글 | ''
 //   own = 대화가 아니라 기능에 쓸 모델을 고른다 (openFnPick), fresh = 아직 만들지 않은 채널의 자리라 넘겨받을 대화가 없다, drop = 그 자리를 뺀다 (null = 지금은 못 뺀다)
-function openPick(btn, { cur, clis = [cur.cli], list, def = true, apply, own = null, fresh = false, drop }) {
+//   multi = 누를 때마다 하나씩 추가하고 닫기 버튼으로 닫는다 { onAdd({ cli, model, effort }), onEffort?(effort, added), closeOnAdd? }
+function openPick(btn, { cur, clis = [cur.cli], list, def = true, apply, own = null, fresh = false, drop, multi = null }) {
   if (MP?.btn === btn) return closePick(true);
   closePick();
   const el = document.createElement('div');
   el.className = 'mp'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', tr('common.pickModel'));
   el.innerHTML = `<input type="search" class="mp-q" placeholder="${esc(tr(clis.length > 1 ? 'pick.searchAll' : 'pick.search'))}" aria-label="${esc(tr('pick.search'))}" autocomplete="off" spellcheck="false"><div class="mp-b">${clis.length > 1 ? '<div class="mp-r" role="tablist" aria-orientation="vertical"></div>' : ''}<div class="mp-l"></div></div><div class="mp-f"></div>`;
   (btn.closest('dialog') ?? document.body).append(el); btn.setAttribute('aria-expanded', 'true');
-  MP = { btn, el, cur: { ...cur }, tab: cur.cli, clis, list, def, apply, own, fresh, drop, busy: false, err: '' };
+  MP = { btn, el, cur: { ...cur }, tab: cur.cli, clis, list, def, apply, own, fresh, drop, multi, added: null, busy: false, err: '' };
   paintPick(); placePick();
   el.querySelector('.mp-l .on')?.scrollIntoView({ block: 'nearest' });
   if (matchMedia('(pointer:fine)').matches) el.querySelector('.mp-q').focus(); // 폰에서는 자판이 창을 가리지 않게
@@ -73,33 +74,79 @@ const inPick = cli => MP.list ?? modelsIn(cli);
 const isCur = (cli, id) => { const c = MP.cur, l = inPick(cli); return !MP.own?.following && cli === c.cli && (id === (c.model ?? '') || (!!id && !!c.model && !l.some(x => x.id === c.model) && modelName(cli, id, l) === modelName(cli, c.model, l))); };
 function paintPick() {
   if (MP.menu) return; // 권한 메뉴 (perm.js)도 이 창을 쓴다
-  const { el, cur, tab, clis, def, err, own, fresh, drop } = MP, q = el.querySelector('.mp-q').value.trim().toLowerCase();
+  const { el, cur, tab, clis, def, err, own, fresh, drop, multi, added } = MP, q = el.querySelector('.mp-q').value.trim().toLowerCase();
   const rail = el.querySelector('.mp-r'), list = el.querySelector('.mp-l'), foot = el.querySelector('.mp-f');
-  const row = (cli, x) => { const on = isCur(cli, x.id); return `<button type="button" class="mp-m${on ? ' on' : ''}" data-cli="${cli}" data-m="${esc(x.id)}" aria-pressed="${on}">${q && clis.length > 1 ? av(cli, x.name, 'sm') : ''}<span>${esc(x.name)}</span>${on ? '<i aria-hidden="true">✓</i>' : ''}</button>`; };
+  const row = (cli, x) => {
+    if (multi) return `<button type="button" class="mp-m" data-cli="${cli}" data-m="${esc(x.id)}">${q && clis.length > 1 ? av(cli, x.name, 'sm') : ''}<span>${esc(x.name)}</span><i class="mp-plus" aria-hidden="true">+</i></button>`;
+    const on = isCur(cli, x.id);
+    return `<button type="button" class="mp-m${on ? ' on' : ''}" data-cli="${cli}" data-m="${esc(x.id)}" aria-pressed="${on}">${q && clis.length > 1 ? av(cli, x.name, 'sm') : ''}<span>${esc(x.name)}</span>${on ? '<i aria-hidden="true">✓</i>' : ''}</button>`;
+  };
   // 목록이 길면 등록해 둔 내 모델을 위에 따로 모은다
   const rows = cli => {
     let l = inPick(cli); const loading = !MP.list && !LISTS[cli];
-    if (cli === cur.cli && cur.model && !l.some(x => isCur(cli, x.id))) l = [{ id: cur.model, name: modelName(cli, cur.model, l) }, ...l];
-    if (own || fresh) for (const m of MINE.models) { const id = m.cli === cli && splitModel(m.model).model; if (id && !l.some(x => x.id === id)) l = [{ id, name: m.name }, ...l]; } // 이름을 직접 적어 등록한 것
-    if (q) return l.filter(x => `${x.name} ${x.id}`.toLowerCase().includes(q)).slice(0, 200).map(x => row(cli, x)).join('');
+    if (!multi && cli === cur.cli && cur.model && !l.some(x => isCur(cli, x.id))) l = [{ id: cur.model, name: modelName(cli, cur.model, l) }, ...l];
+    if (own || fresh || multi) for (const m of MINE.models) { const id = m.cli === cli && splitModel(m.model).model; if (id && !l.some(x => x.id === id)) l = [{ id, name: m.name }, ...l]; } // 이름을 직접 적어 등록한 것
+    if (q) {
+      const hit = l.filter(x => `${x.name} ${x.id} ${aiOf(cli).label}`.toLowerCase().includes(q)).slice(0, 200);
+      if (hit.length) return hit.map(x => row(cli, x)).join('');
+      return multi && !loading && !l.length && aiOf(cli).label.toLowerCase().includes(q) ? row(cli, { id: '', name: aiOf(cli).label }) : '';
+    }
     const top = (own?.follow ? `<button type="button" class="mp-m${own.following ? ' on' : ''}" data-follow aria-pressed="${own.following}"><span>${esc(own.follow)}</span>${own.following ? '<i aria-hidden="true">✓</i>' : ''}</button>` : '') + (def ? row(cli, { id: '', name: tr('common.defaultModel') }) : '');
     if (loading) return `${top}<p>${esc(tr('common.loading'))}</p>`;
-    const mine = l.length > 12 ? l.filter(x => MINE.models.some(m => m.cli === cli && splitModel(m.model).model === x.id)) : [];
-    return top + (mine.length ? `<p>${esc(tr('set.tabModels'))}</p>${mine.map(x => row(cli, x)).join('')}<p>${esc(tr('pick.rest'))}</p>` : '') + l.filter(x => !mine.includes(x)).map(x => row(cli, x)).join('') + (own && !l.length ? `<p>${esc(tr('pick.noModel'))}</p>` : '');
+    if (!l.length && multi && !def) return top + row(cli, { id: '', name: aiOf(cli).label });
+    const mine = (l.length > 12 || multi) ? l.filter(x => MINE.models.some(m => m.cli === cli && splitModel(m.model).model === x.id)) : [];
+    const pinMine = mine.length && mine.length < l.length;
+    return top + (pinMine ? `<p>${esc(tr('set.tabModels'))}</p>${mine.map(x => row(cli, x)).join('')}<p>${esc(tr('pick.rest'))}</p>` : '') + (pinMine ? l.filter(x => !mine.includes(x)) : l).map(x => row(cli, x)).join('') + (own && !l.length ? `<p>${esc(tr('pick.noModel'))}</p>` : '');
   };
   if (rail) rail.innerHTML = clis.map(c => `<button type="button" role="tab" data-tab="${c}" aria-selected="${c === tab && !q}" aria-label="${esc(aiOf(c).label)}" title="${esc(aiOf(c).label)}">${av(c, aiOf(c).label, 'sm')}</button>`).join('');
   const on = document.activeElement, keep = !list.contains(on) ? null : on.dataset.follow != null ? '[data-follow]' : `[data-cli="${on.dataset.cli}"][data-m="${CSS.escape(on.dataset.m)}"]`, top = list.scrollTop;
   list.innerHTML = (q ? clis.map(rows).join('') : rows(tab)) || `<p>${esc(tr('pick.noModel'))}</p>`;
   list.scrollTop = top;
   if (keep) list.querySelector(keep)?.focus({ preventScroll: true });
-  const steps = own && (own.following || !cur.model) || (own || fresh) && !q && tab !== cur.cli ? [] : effortsOf(cur.cli, cur.model, inPick(cur.cli)), at = steps.indexOf(cur.effort), had = foot.contains(on) ? on.dataset.e : null;
-  const other = !q && !own && !fresh && tab !== cur.cli;
-  foot.innerHTML = (other ? `<p class="mp-n">${esc(tr('pick.swapNote', { name: aiOf(tab).label }))}</p>` : steps.length ? `<div class="mp-e"><b>${esc(tr('effort.title'))}</b><span class="v">${esc(cur.effort ? effortName(cur.effort) : tr('effort.default'))}</span>${(def || own) && cur.effort ? `<button type="button" class="mp-d" data-e="">${esc(tr('effort.reset'))}</button>` : ''}</div>
+  const effCli = multi ? (added ? added.cli : tab) : cur.cli;
+  const effModel = multi ? (added ? added.model : inPick(tab)[0]?.id ?? null) : cur.model;
+  const steps = multi ? effortsOf(effCli, effModel, inPick(effCli))
+    : own && (own.following || !cur.model) || (own || fresh) && !q && tab !== cur.cli ? [] : effortsOf(cur.cli, cur.model, inPick(cur.cli));
+  const at = steps.indexOf(cur.effort), had = foot.contains(on) ? on.dataset.e : null;
+  const other = !multi && !q && !own && !fresh && tab !== cur.cli;
+  foot.innerHTML = (other ? `<p class="mp-n">${esc(tr('pick.swapNote', { name: aiOf(tab).label }))}</p>` : steps.length ? `<div class="mp-e"><b>${esc(tr('effort.title'))}</b><span class="v">${esc(cur.effort ? effortName(cur.effort) : tr('effort.default'))}</span>${(def || own || multi) && cur.effort ? `<button type="button" class="mp-d" data-e="">${esc(tr('effort.reset'))}</button>` : ''}</div>
     <div class="mp-s" role="radiogroup" aria-label="${esc(tr('effort.title'))}">${steps.map((e, i) => `<button type="button" role="radio" data-e="${e}" aria-checked="${i === at}" tabindex="${i === Math.max(0, at) ? 0 : -1}" class="${i <= at ? 'fill' : ''}${i === at ? ' at' : ''}" aria-label="${esc(effortName(e))}" title="${esc(effortName(e))}"></button>`).join('')}</div>` : '')
     + (drop !== undefined ? `<button type="button" class="mp-x" data-drop${drop ? '' : ' disabled'}>${esc(tr('new.dropSeat'))}</button>` : '')
-    + (err ? `<p class="mp-err" role="alert">${esc(err)}</p>` : '');
+    + (err ? `<p class="mp-err" role="alert">${esc(err)}</p>` : '')
+    + (multi ? `<div class="mp-acts"><button type="button" class="mp-close" data-close>${esc(tr('common.close'))}</button></div>` : '');
   foot.hidden = !foot.innerHTML;
   if (had != null) (foot.querySelector(`[data-e="${had}"]`) ?? foot.querySelector('.at'))?.focus();
+}
+async function addMulti(next) {
+  const p = MP; if (p.busy) return;
+  const can = effortsOf(next.cli, next.model, inPick(next.cli));
+  const effort = p.cur.effort && can.includes(p.cur.effort) ? p.cur.effort : null;
+  const item = { cli: next.cli, model: next.model, effort };
+  Object.assign(p, { busy: true, err: '' }); paintPick();
+  let res;
+  try { res = await p.multi.onAdd(item); } catch { res = { error: tr('common.netError') }; }
+  if (MP !== p) return;
+  const err = typeof res === 'string' ? res : res?.error ?? '';
+  Object.assign(p, { busy: false, err });
+  if (!err) {
+    if (p.multi.closeOnAdd) return closePick(true);
+    p.added = { ...item, ...(res && typeof res === 'object' ? res : {}) };
+    p.cur = { ...item };
+  }
+  paintPick(); placePick();
+}
+async function setMultiEffort(effort) {
+  const p = MP; if (p.busy) return;
+  p.cur = { ...p.cur, effort };
+  if (p.added && p.multi.onEffort) {
+    Object.assign(p, { busy: true, err: '' }); paintPick();
+    let err = '';
+    try { err = (await p.multi.onEffort(effort, p.added)) || ''; } catch { err = tr('common.netError'); }
+    if (MP !== p) return;
+    Object.assign(p, { busy: false, err });
+    if (!err) p.added.effort = effort;
+  }
+  paintPick(); placePick();
 }
 async function choose(next) {
   const p = MP, before = p.cur; if (p.busy) { p.next = next; return; } // 바꾸는 중에 또 누르면 마지막에 누른 것만 이어서 바꾼다
@@ -143,11 +190,12 @@ function keepPick() {
 document.addEventListener('click', e => {
   if (!MP?.el.contains(e.target)) return;
   const d = e.target.closest('button')?.dataset; if (!d) return;
-  if (d.tab) { MP.tab = d.tab; MP.el.querySelector('.mp-q').value = ''; paintPick(); MP.el.querySelector(`[data-tab="${d.tab}"]`).focus(); placePick(); }
+  if (d.tab) { MP.tab = d.tab; MP.added = null; MP.el.querySelector('.mp-q').value = ''; paintPick(); MP.el.querySelector(`[data-tab="${d.tab}"]`).focus(); placePick(); }
+  else if (d.close !== undefined) closePick(true);
   else if (d.follow !== undefined) followBase();
   else if (d.drop !== undefined) MP.drop();
-  else if (d.cli) choose({ cli: d.cli, model: d.m || null, effort: d.cli === MP.cur.cli ? MP.cur.effort : null });
-  else if (d.e !== undefined) choose({ ...MP.cur, effort: d.e || null });
+  else if (d.cli) MP.multi ? addMulti({ cli: d.cli, model: d.m || null }) : choose({ cli: d.cli, model: d.m || null, effort: d.cli === MP.cur.cli ? MP.cur.effort : null });
+  else if (d.e !== undefined) MP.multi ? setMultiEffort(d.e || null) : choose({ ...MP.cur, effort: d.e || null });
 });
 document.addEventListener('input', e => { if (MP?.el.contains(e.target)) { paintPick(); MP.el.querySelector('.mp-l').scrollTop = 0; } });
 document.addEventListener('mousedown', e => { if (MP && !MP.el.contains(e.target) && !MP.btn.contains(e.target)) closePick(); });
