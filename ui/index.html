@@ -24,7 +24,7 @@
   <nav class="nav" id="projects" aria-label="프로젝트별 · Alt와 위아래 화살표로 자리 옮기기" data-i18n-aria="nav.byProject"></nav>
   <nav class="nav" id="projMore" aria-label="다른 프로젝트" data-i18n-aria="nav.otherProjects" hidden></nav>
   <div id="navSay" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
-  <div class="side-foot set-foot"><button type="button" class="fl" id="setBtn" aria-haspopup="dialog" aria-keyshortcuts="Meta+, Control+,"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span class="tx" data-i18n="set.title">설정</span><span class="set-alert" id="setAlert" data-i18n="setup.needLogin" hidden>로그인 필요</span><kbd aria-hidden="true" data-mod=",">⌘,</kbd></button></div>
+  <div class="side-foot set-foot"><button type="button" class="fl upd" id="updBtn" aria-haspopup="dialog" hidden><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="tx" id="updBtnTx"></span></button><button type="button" class="fl" id="setBtn" aria-haspopup="dialog" aria-keyshortcuts="Meta+, Control+,"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span class="tx" data-i18n="set.title">설정</span><span class="set-alert" id="setAlert" data-i18n="setup.needLogin" hidden>로그인 필요</span><kbd aria-hidden="true" data-mod=",">⌘,</kbd></button></div>
 </aside>
 
 <section id="list">
@@ -230,6 +230,7 @@
         <div class="set-row"><b id="lbT-read" data-i18n="set.timeRead">읽은 대화 활동 유지 시간</b><select id="timeRead" class="set-sel" data-time="read" aria-labelledby="lbT-read"></select></div>
         <div class="set-row"><b id="lbT-stale" data-i18n="set.timeStale">오래 멈춘 대화 접기</b><select id="timeStale" class="set-sel" data-time="stale" aria-labelledby="lbT-stale"></select></div>
         <div class="set-row"><b id="lbT-auto" data-i18n="set.timeAuto">응답 없는 대화 자동 보관</b><select id="timeAuto" class="set-sel" data-time="auto" aria-labelledby="lbT-auto"></select></div>
+        <div class="set-row" id="updRow" hidden><div><b id="lbUpd" data-i18n="upd.label">새 버전 확인</b><small class="set-note" id="updDesc"></small><small class="set-note upd-now"><span id="updSay" role="status"></span> <button type="button" id="updCheck" data-i18n="upd.checkNow">지금 확인</button></small></div><div class="theme two" id="updSeg" role="group" aria-labelledby="lbUpd"><button type="button" data-upd="0" data-i18n="set.noteOff">끔</button><button type="button" data-upd="1" data-i18n="set.noteOn">켬</button></div></div>
         <p class="err-text" id="timeErr" role="alert"></p>
       </div>
       <div id="setPane-orca" role="tabpanel" aria-labelledby="setTab-orca" hidden>
@@ -342,6 +343,11 @@
   <div id="adPager" hidden><button type="button" class="btn ghost sm" id="adPrev" data-i18n="adopt.prev">이전</button><span id="adPage"></span><button type="button" class="btn ghost sm" id="adNext" data-i18n="adopt.next">다음</button></div>
 </dialog>
 
+<dialog id="updDlg" aria-labelledby="updH">
+  <div class="fhead"><b id="updH"></b><button type="button" id="updClose" data-i18n="common.close">닫기</button></div>
+  <div class="upd-b"><p id="updText"></p><div id="updCmd"></div><progress id="updBar" max="100" hidden></progress><p class="err-text" id="updErr" role="alert"></p>
+    <div class="upd-f"><a id="updNotes" target="_blank" rel="noopener" data-i18n="upd.notes">달라진 점</a><button type="button" class="btn sm" id="updGo" autofocus data-i18n="upd.go">업데이트하고 다시 켜기</button></div></div>
+</dialog>
 <dialog id="changelogDlg">
   <div class="fhead"><b id="changelogHead" data-i18n="app.changelog">업데이트 노트</b><button type="button" id="changelogClose" data-i18n="common.close">닫기</button></div>
   <div id="changelogBody"></div>
@@ -425,6 +431,7 @@
 <script src="/app/input.js"></script>
 <script src="/app/slash.js"></script>
 <script src="/app/notify.js"></script>
+<script src="/app/update.js"></script>
 <script src="/app/create.js"></script>
 <script src="/app/folders.js"></script>
 <script src="/app/boot.js"></script>

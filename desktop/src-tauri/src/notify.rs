@@ -1,5 +1,5 @@
 // 맥 알림. 화면(ui/app/notify.js)이 lycao: 주소로 부탁하면 띄우고, 누르면 창을 앞으로 가져와 그 대화를 연다.
-// 화면에 앱 기능을 부르는 권한을 주지 않으려고 주소로 받는다. 화면에 넣어 준 표(key)가 같을 때만 듣는다
+// 화면에 앱 기능을 부르는 권한을 주지 않으려고 주소로 받는다. 화면에 넣어 준 표(key)가 같을 때만 main.rs가 넘겨준다
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -13,7 +13,7 @@ use objc2_user_notifications::{
     UNNotificationResponse, UNNotificationSound, UNUserNotificationCenter, UNUserNotificationCenterDelegate,
 };
 use serde_json::Value;
-use tauri::{AppHandle, Manager, Url};
+use tauri::{AppHandle, Manager};
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
@@ -58,12 +58,10 @@ pub fn init(app: &AppHandle) {
     std::mem::forget(d); // 센터는 약하게만 쥔다. 앱이 끝날 때까지 둔다
 }
 
-pub fn hear(url: &Url, key: &str) {
-    let q: HashMap<_, _> = url.query_pairs().into_owned().collect();
-    if q.get("key").map(String::as_str) != Some(key) { return; }
+pub fn hear(what: &str, q: &HashMap<String, String>) {
     let Some(c) = center() else { return };
     let get = |k: &str| NSString::from_str(q.get(k).map(String::as_str).unwrap_or_default());
-    match url.path() {
+    match what {
         "allow" => {
             let done = RcBlock::new(|ok: Bool, _: *mut NSError| page("window.noteAnswer", Value::from(ok.as_bool())));
             c.requestAuthorizationWithOptions_completionHandler(UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound, &done);

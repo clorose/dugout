@@ -1,12 +1,13 @@
-// lycao 데스크톱 앱. 창·메뉴바 아이콘·링크 열기·알림만 맡는다.
+// lycao 데스크톱 앱. 창·메뉴바 아이콘·링크 열기·알림·업데이트만 맡는다.
 // 서버를 켜고 지키는 일은 내장 Node로 돌리는 desktop/host.mjs(lib/desktop.mjs)가 하고, 여기는 그 말(한 줄에 JSON 하나)을 듣는다.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(target_os = "macos")]
 mod notify;
+mod update;
 
 use std::io::{BufRead, BufReader};
-use std::collections::hash_map::RandomState;
+use std::collections::{hash_map::RandomState, HashMap};
 use std::hash::{BuildHasher, Hasher};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -120,12 +121,14 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(App::default())
         .setup(|app| {
             let (nav, new) = (app.handle().clone(), app.handle().clone());
             // 화면이 앱 안에 있는 것을 알고, 알림을 부탁할 때 보여 주는 표. 켤 때마다 새로 만든다
             let key = format!("{:016x}", RandomState::new().build_hasher().finish());
-            let mark = format!("window.LYCAO_APP = '{key}'");
+            // LYCAO_UPDATE: 스스로 업데이트할 수 있는 앱의 버전. 이것이 없는 예전 앱에는 화면이 부탁하지 않는다
+            let mark = format!("window.LYCAO_APP = '{key}'; window.LYCAO_UPDATE = '{}'", app.package_info().version);
             #[cfg(target_os = "macos")]
             notify::init(app.handle());
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -136,8 +139,12 @@ fn main() {
                 .background_throttling(BackgroundThrottlingPolicy::Disabled) // 창을 닫아 둔 동안에도 새 답을 확인해야 알릴 수 있다
                 .on_navigation(move |url| {
                     if url.scheme() == "lycao" {
-                        #[cfg(target_os = "macos")]
-                        notify::hear(url, &key);
+                        let q: HashMap<String, String> = url.query_pairs().into_owned().collect();
+                        if q.get("key") == Some(&key) {
+                            #[cfg(target_os = "macos")]
+                            notify::hear(url.path(), &q);
+                            update::hear(&nav, url.path());
+                        }
                         return false;
                     }
                     let ok = inside(&nav, url); if !ok { outside(&nav, url); }

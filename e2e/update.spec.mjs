@@ -1,0 +1,141 @@
+// 새 버전 확인 화면 (ui/app/update.js): 맥 앱은 앱에 부탁하고, npm으로 깐 곳은 명령을 보여 주고, 저장소를 받아 쓰는 곳에는 아무것도 없다
+// 근거: "새 버전 확인" 요구사항 4. 앱의 답은 updateSay를 직접 불러 흉내 내고, /api/update는 가짜 답을 준다 (npm에 닿지 않는다)
+import { test, expect } from '@playwright/test';
+import { launch, gotoApp, overflowX, watchErrors } from './_server.mjs';
+
+let app;
+test.beforeAll(async () => { app = await launch(); });
+test.afterAll(async () => { await app?.stop(); });
+
+// lycao: 주소로 가려는 시도를 적는다 (앱이 받는 부탁)
+const asApp = (page, { version = '0.1.3' } = {}) => page.addInitScript(v => {
+  window.LYCAO_APP = 'k3y'; if (v) window.LYCAO_UPDATE = v; window.__asked = [];
+  navigation.addEventListener('navigate', e => { if (e.destination.url.startsWith('lycao:')) window.__asked.push(e.destination.url); });
+}, version);
+const asked = (page, what) => page.evaluate(w => window.__asked.filter(u => w ? u === `lycao:${w}?key=k3y` : u.startsWith('lycao:update-')).length, what);
+const say = (page, m) => page.evaluate(m => window.updateSay(m), m);
+// 앱은 lycao: 주소를 모르는 브라우저의 불평만 뺀다
+const errorsOf = errors => errors.filter(e => !/lycao:|registered handler/.test(e));
+const npmRoute = async page => {
+  const calls = [];
+  await page.route('**/api/update', route => {
+    const method = route.request().method(); calls.push(method);
+    const base = { how: 'npm', version: '0.1.3', command: 'npm i -g lycao@latest' };
+    return route.fulfill({ json: method === 'POST' ? { ...base, latest: '0.1.4' } : base });
+  });
+  return calls;
+};
+const openLook = page => page.evaluate(() => openSet('look'));
+// 창이 화면 안에 있고, 창 안에서도 가로로 넘치지 않는다
+const fits = async (page, sel) => {
+  const r = await page.locator(sel).evaluate(el => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, inner: el.scrollWidth - el.clientWidth, view: document.documentElement.clientWidth }; });
+  expect(r.left, sel).toBeGreaterThanOrEqual(0); expect(r.right, sel).toBeLessThanOrEqual(r.view); expect(r.inner, `${sel} 안쪽 넘침`).toBeLessThanOrEqual(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+};
+
+test('저장소를 받아 쓰는 서버를 보통 브라우저로 열면 버튼도 설정 칸도 없다', async ({ page }) => {
+  const errors = watchErrors(page);
+  const got = page.waitForResponse(r => new URL(r.url()).pathname === '/api/update');
+  await gotoApp(page, app);
+  expect((await (await got).json()).how).toBe(null);
+  await openLook(page); await expect(page.locator('#langSel')).toBeVisible();
+  await expect(page.locator('#updBtn')).toBeHidden(); await expect(page.locator('#updRow')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('맥 앱: 켜면 한 번 확인하고, 창에서 눌러야 한 번만 설치를 부탁한다. 비율과 실패 까닭이 보이고 다시 누를 수 있다', async ({ page }) => {
+  const errors = watchErrors(page);
+  await asApp(page); await gotoApp(page, app);
+  await expect.poll(() => asked(page, 'update-check')).toBe(1);
+  await expect(page.locator('#updBtn')).toBeHidden();
+  await say(page, { state: 'new', version: '0.1.4' });
+  await expect(page.locator('#updBtn')).toBeVisible(); await expect(page.locator('#updBtn')).toHaveText('v0.1.4 업데이트');
+  await page.locator('#updBtn').click(); await expect(page.locator('#updDlg')).toBeVisible();
+  expect(await asked(page, 'update-install')).toBe(0);
+  await page.evaluate(() => { document.querySelector('#updGo').click(); document.querySelector('#updGo').click(); });
+  await expect.poll(() => asked(page, 'update-install')).toBe(1);
+  await say(page, { state: 'getting', pct: 37 });
+  await expect(page.locator('#updGo')).toContainText('37%'); await expect(page.locator('#updBar')).toHaveAttribute('value', '37'); await expect(page.locator('#updGo')).toBeDisabled();
+  await say(page, { state: 'putting' }); await expect(page.locator('#updGo')).toContainText('설치하는 중'); await expect(page.locator('#updGo')).toBeDisabled();
+  expect(await asked(page, 'update-install')).toBe(1);
+  await say(page, { state: 'failed', text: '서명이 맞지 않습니다' });
+  await expect(page.locator('#updErr')).toContainText('서명이 맞지 않습니다'); await expect(page.locator('#updGo')).toBeEnabled();
+  await page.locator('#updGo').click(); await expect.poll(() => asked(page, 'update-install')).toBe(2);
+  expect(errorsOf(errors)).toEqual([]);
+});
+
+test('LYCAO_UPDATE가 없는 예전 앱에는 아무것도 부탁하지 않고 안 보인다', async ({ page }) => {
+  await asApp(page, { version: null });
+  const got = page.waitForResponse(r => new URL(r.url()).pathname === '/api/update');
+  await gotoApp(page, app); await (await got).finished();
+  await openLook(page); await expect(page.locator('#langSel')).toBeVisible();
+  await expect(page.locator('#updRow')).toBeHidden(); await expect(page.locator('#updBtn')).toBeHidden();
+  expect(await asked(page)).toBe(0);
+});
+
+test('설정에서 끄면 버튼이 사라지고 새로고침해도 꺼진 채 확인을 부탁하지 않는다. 다시 켤 수 있다', async ({ page }) => {
+  await asApp(page); await gotoApp(page, app);
+  await expect.poll(() => asked(page, 'update-check')).toBe(1); // 적는 장치가 도는지도 여기서 확인된다
+  await say(page, { state: 'new', version: '0.1.4' }); await expect(page.locator('#updBtn')).toBeVisible();
+  await openLook(page); await page.locator('#updSeg [data-upd="0"]').click();
+  await expect(page.locator('#updBtn')).toBeHidden(); await expect(page.locator('#updSeg [data-upd="0"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload(); await page.waitForFunction(() => !document.querySelector('#updRow').hidden);
+  await openLook(page);
+  await expect(page.locator('#updSeg [data-upd="0"]')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#updBtn')).toBeHidden();
+  expect(await asked(page)).toBe(0);
+  await page.locator('#updSeg [data-upd="1"]').click();
+  await expect(page.locator('#updSeg [data-upd="1"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => asked(page, 'update-check')).toBe(1);
+  await say(page, { state: 'new', version: '0.1.4' }); await expect(page.locator('#updBtn')).toBeVisible();
+});
+
+test('npm으로 깐 곳: 창에 명령이 보이고 설치 버튼은 없다. 끄면 POST를 보내지 않는다', async ({ page }) => {
+  const calls = await npmRoute(page);
+  await gotoApp(page, app);
+  await expect(page.locator('#updBtn')).toHaveText('v0.1.4 업데이트');
+  expect(calls.filter(m => m === 'POST')).toHaveLength(1);
+  await page.locator('#updBtn').click();
+  await expect(page.locator('#updCmd code')).toHaveText('npm i -g lycao@latest'); await expect(page.locator('#updGo')).toBeHidden();
+  await page.locator('#updClose').click();
+  await openLook(page); await page.locator('#updSeg [data-upd="0"]').click(); await expect(page.locator('#updBtn')).toBeHidden();
+  calls.length = 0; await page.reload(); await page.waitForFunction(() => !document.querySelector('#updRow').hidden);
+  await page.waitForTimeout(500);
+  expect(calls).toContain('GET'); expect(calls).not.toContain('POST'); await expect(page.locator('#updBtn')).toBeHidden();
+});
+
+test('앱이 준 version·text의 HTML은 실행되지 않는다', async ({ page }) => {
+  await asApp(page); await gotoApp(page, app);
+  const bad = '<img src=x onerror="window.__pwn=1">';
+  await say(page, { state: 'new', version: bad });
+  await expect(page.locator('#updBtn')).toContainText(bad);
+  await openLook(page); await expect(page.locator('#updSay')).toContainText(bad);
+  await page.locator('#setClose').click(); await page.locator('#updBtn').click();
+  await expect(page.locator('#updH')).toContainText(bad);
+  await say(page, { state: 'failed', text: bad }); await expect(page.locator('#updErr')).toContainText(bad);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__pwn)).toBeUndefined();
+  expect(await page.locator('#updBtn img, #updRow img, #updDlg img').count()).toBe(0);
+});
+
+test.describe('폰 390px', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('맥 앱의 설정 칸과 창이 가로로 넘치지 않는다 (긴 실패 까닭 포함)', async ({ page }) => {
+    await asApp(page); await gotoApp(page, app);
+    await say(page, { state: 'new', version: '0.1.4' });
+    await openLook(page); await expect(page.locator('#updRow')).toBeVisible(); await page.locator('#updRow').scrollIntoViewIfNeeded();
+    await fits(page, '#updRow'); await fits(page, '#setDlg');
+    await page.locator('#setClose').click(); await page.evaluate(() => document.querySelector('#updBtn').click());
+    await expect(page.locator('#updDlg')).toBeVisible(); await fits(page, '#updDlg');
+    await say(page, { state: 'failed', text: 'error sending request for url (https://github.com/clorose/lycao/releases/latest/download/latest.json)' });
+    await expect(page.locator('#updErr')).toContainText('latest.json'); await fits(page, '#updDlg');
+    await page.screenshot({ path: test.info().outputPath('app-phone.png') });
+  });
+
+  test('npm으로 깐 곳의 창이 가로로 넘치지 않는다', async ({ page }) => {
+    await npmRoute(page); await gotoApp(page, app);
+    await expect(page.locator('#updBtnTx')).toHaveText('v0.1.4 업데이트');
+    await page.evaluate(() => document.querySelector('#updBtn').click());
+    await expect(page.locator('#updCmd code')).toBeVisible(); await fits(page, '#updDlg');
+  });
+});

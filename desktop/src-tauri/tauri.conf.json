@@ -16,5 +16,11 @@
     "externalBin": ["bin/lycao-node"],
     "resources": { "app": "app" },
     "macOS": { "minimumSystemVersion": "13.5", "signingIdentity": "-", "entitlements": "entitlements.plist" }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ2QkE1NDY5MzRGRDQ0QTkKUldTcFJQMDBhVlM2MXZ4N2g3ZlBLMlRwNzU5U2t1dmRrSWh0OGtmMkM1VEk3eFo0dG1kSzVZRUUK",
+      "endpoints": ["https://github.com/clorose/lycao/releases/latest/download/latest.json"]
+    }
   }
 }

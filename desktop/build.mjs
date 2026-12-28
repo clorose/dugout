@@ -2,7 +2,10 @@
 //   lycao 파일 목록은 package.json의 files를 그대로 쓴다 (npm 꾸러미와 같은 내용). Node는 nodejs.org에서 받아 공식 SHA-256과 맞는지 본다
 //   node desktop/build.mjs [--target aarch64-apple-darwin | x86_64-apple-darwin] [--app(.dmg 없이 앱만)] [--prepare(모으기만)]
 //   결과: src-tauri/target/<기기>/release/bundle/{macos/lycao.app, dmg/lycao_<버전>_<기기>.dmg}
+//   업데이트 서명 키(~/.tauri/lycao.key, 다른 곳이면 TAURI_SIGNING_PRIVATE_KEY)가 있으면 릴리스에 올릴 것을 src-tauri/target/release-files/<버전>/에 모은다: .dmg, 업데이트용 .app.tar.gz, latest.json
+//   세 개를 모두 올려야 깔린 앱이 새 버전을 찾는다. 키가 없으면 앱만 만든다. 키를 잃으면 이미 깔린 앱은 더 업데이트할 수 없다
 import { cpSync, chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
@@ -50,4 +53,16 @@ app(await node());
 console.log(`준비됨: ${target}, Node ${NODE}`);
 // CI: .dmg를 꾸미느라 Finder 창을 띄우지 않게 한다.
 // Tauri가 src-tauri/app의 package.json을 화면 프로젝트로 알고 거기서 pnpm을 돌려 pnpm-lock.yaml을 남긴다. 묶기 직전에 지운다 (tauri.conf.json의 beforeBundleCommand)
-if (!process.argv.includes('--prepare')) execFileSync('pnpm', ['exec', 'tauri', 'build', '--target', target, ...(process.argv.includes('--app') ? ['--bundles', 'app'] : [])], { cwd: here, stdio: 'inherit', env: { ...process.env, CI: 'true' } });
+if (process.argv.includes('--prepare')) process.exit(0);
+const keyFile = join(homedir(), '.tauri', 'lycao.key'), key = process.env.TAURI_SIGNING_PRIVATE_KEY || (existsSync(keyFile) ? keyFile : null), appOnly = process.argv.includes('--app');
+execFileSync('pnpm', ['exec', 'tauri', 'build', '--target', target, ...(appOnly ? ['--bundles', 'app'] : []), ...(key ? ['--config', '{"bundle":{"createUpdaterArtifacts":true}}'] : [])],
+  { cwd: here, stdio: 'inherit', env: { ...process.env, CI: 'true', ...(key && { TAURI_SIGNING_PRIVATE_KEY: key, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? '' }) } });
+if (key && !appOnly) {
+  const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')), made = process.env.CARGO_TARGET_DIR || join(tauri, 'target'), bundle = join(made, target, 'release/bundle'), out = join(made, 'release-files', version), arch = target.split('-')[0];
+  const dmg = `lycao_${version}_${arch === 'x86_64' ? 'x64' : arch}.dmg`, tar = `lycao_${version}_${arch}.app.tar.gz`, json = join(out, 'latest.json');
+  mkdirSync(out, { recursive: true });
+  cpSync(join(bundle, 'dmg', dmg), join(out, dmg)); cpSync(join(bundle, 'macos/lycao.app.tar.gz'), join(out, tar));
+  const old = existsSync(json) ? JSON.parse(readFileSync(json, 'utf8')).platforms : {}; // 다른 기기용을 먼저 만들었으면 함께 적는다
+  writeFileSync(json, JSON.stringify({ version, pub_date: new Date().toISOString(), platforms: { ...old, [`darwin-${arch}`]: { signature: readFileSync(join(bundle, 'macos/lycao.app.tar.gz.sig'), 'utf8').trim(), url: `https://github.com/clorose/lycao/releases/download/lycao-v${version}/${tar}` } } }, null, 2) + '\n');
+  console.log(`릴리스에 올릴 것: ${out}`);
+} else if (!key) console.log('업데이트 서명 키가 없어서 앱만 만들었습니다. 이 앱은 자동 업데이트로 나눠 줄 수 없습니다');

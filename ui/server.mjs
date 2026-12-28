@@ -67,6 +67,7 @@ import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
 import { shownPath, shownHeaders, framed, withLocalImages } from '../lib/visuals.mjs';
 import { findFile, readFile as openedFile } from '../lib/files.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
+import { checkUpdate, updateInfo } from '../lib/update.mjs';
 import { checkSetup } from '../lib/setup.mjs';
 import { SUPPORTED_LOCALES, clearI18nCache, resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
 import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash } from '../lib/trash.mjs';
@@ -261,6 +262,9 @@ async function handle(req, res) {
     try { return json(res, 200, editModels(b)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if (req.method === 'GET' && p === '/api/changelog') { const cl = loadChangelog(); return json(res, 200, { version: cl.version, releases: cl.releases }); }
+  // 새 버전 확인 (lib/update.mjs). GET은 어떻게 깔았는지만, POST는 npm에 묻는다
+  if (req.method === 'GET' && p === '/api/update') return json(res, 200, updateInfo());
+  if (req.method === 'POST' && p === '/api/update') { const b = await readBody(req); return json(res, 200, await checkUpdate({ force: b.force === true })); }
   // 다국어(i18n) 사전 및 언어 설정 (lib/i18n.mjs)
   if (req.method === 'GET' && p === '/api/i18n') {
     uiVersion(); // 바뀐 문구가 있으면 새로 읽게

@@ -7,7 +7,7 @@
 
 ## 0.1.x — lycao
 
-npm에 `lycao@0.1.2`까지 올렸다 (2026-12-28). GitHub 릴리스와 태그는 `lycao-v0.1.0`(커밋 `de3fa80`), `lycao-v0.1.1`(커밋 `1a57915`), `lycao-v0.1.2`(커밋 `0d6fe9d`). GitHub 작업은 릴리스 글만 만드니, `.dmg`는 `node desktop/build.mjs`로 만들어 `gh release upload`로 붙인다.
+npm에 `lycao@0.1.2`까지 올렸다 (2026-12-28). GitHub 릴리스와 태그는 `lycao-v0.1.0`(커밋 `de3fa80`), `lycao-v0.1.1`(커밋 `1a57915`), `lycao-v0.1.2`(커밋 `0d6fe9d`). GitHub 작업은 릴리스 글만 만드니, 맥 앱 파일은 직접 붙인다(`AGENTS.md`의 npm 배포).
 
 머지·푸시에서 아직 확인하지 않은 것 (`test-design`으로 찾았다. 회귀 시험도 그 절차로):
 
@@ -25,6 +25,7 @@ npm에 `lycao@0.1.2`까지 올렸다 (2026-12-28). GitHub 릴리스와 태그는
 
 0.1.3에 넣을 것:
 
+- 0.1.3을 올릴 때 맥 앱 파일 세 개를 모두 붙이고, 그 앱을 직접 설치한다. 진짜 GitHub 릴리스로 업데이트되는지는 0.1.4를 올릴 때 처음 확인된다(시험은 임시 서버로 했다)
 - 왼쪽 메뉴에 `사용량` 탭 (그림을 보여 줬다: 위는 모델마다 5시간·주간 사용량과 다시 차는 시각, 아래는 채팅별 Rot 지수). PC 하단 한 줄도 그림을 보여 줬다. 폰은 늘 보이는 것을 붙이지 않는다
   - 읽는 법(토큰이 들지 않는 것을 확인함): Claude는 stream-json 제어 요청 `get_usage`의 `rate_limits`, Codex는 `codex app-server`의 `account/rateLimits/read`, Antigravity는 `agy -p "/usage" --output-format json`. GLM은 못 찾았다
   - Rot 지수는 이미 있다(`lib/rot.mjs`, 컨텍스트 링을 누르면 나온다). Antigravity는 찬 정도만 센다
@@ -39,7 +40,7 @@ npm에 `lycao@0.1.2`까지 올렸다 (2026-12-28). GitHub 릴리스와 태그는
 
 ## 0.x — 언제든 할 것
 
-- 맥 데스크톱 앱: 자동 업데이트, macOS Homebrew Cask(`brew install --cask`), 창을 닫았다가 메뉴바·Dock에서 다시 여는 동작 확인
+- 맥 데스크톱 앱: macOS Homebrew Cask(`brew install --cask`), 창을 닫았다가 메뉴바·Dock에서 다시 여는 동작 확인
 - 1:1 작업을 따로 만든 작업 폴더가 아니라 원래 폴더에서 바로 하는 선택지 (써 보고 필요하면)
 - 실제 CLI로 재시도·세션 재시작·압축 모드(`--lang compact`) 확인
 - bare 저장소에 붙인 워크트리는 기본 브랜치를 찾지 못한다(`lib/branch.mjs`의 `read`가 `…/.git/worktrees/…`만 원래 저장소로 안다). 그래서 `M`과 커밋 수가 안 나온다
