@@ -29,13 +29,15 @@ $('#dashQ').oninput = e => {
 $('#dashQ').onkeydown = e => { if (e.key === 'Escape') { e.target.value = ''; searchQ = ''; renderDash(); e.target.blur(); } };
 
 // 서버가 새 화면을 주면 새로고침한다. 보던 곳은 되살리고, 지금 쓰는 중이면 끊지 않게 알림만 띄운다 (대화에 쓰던 글은 새로고침해도 남는다)
+// 보던 곳을 적어 둔다. 새로고침하면 boot.js가 그곳으로 돌아간다 (맥 앱의 ⌘R도 부른다)
+function keepPlace() { try { sessionStorage.setItem('dugout:back', JSON.stringify({ f: FILTER, act: ACT, p: PROJECT, room: current, agent: currentAgent })); } catch {} }
 let UI_VER = null, uiNext = false; // uiNext = 새로고침하려고 서버를 기다리는 중
 function checkUi(v) {
   if (!v) return; if (!UI_VER) { UI_VER = v; return; } if (v === UI_VER) return;
   // 화면 파일이 바뀐 것은 옛 서버가 먼저 알아채고, 곧 새 서버로 바뀌느라 잠깐 꺼진다. 그 사이에 새로고침하면 빈 화면이 되므로, 조금 기다렸다가 서버가 답하면 한다
   const ready = async () => { await new Promise(r => setTimeout(r, 1000)); await until(async () => (await api('/api/adapters')).ok); };
   const typing = () => [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(t => t.offsetParent && t.value.trim()) || !!ctxMenu || !!PLAN;
-  const reload = () => { try { sessionStorage.setItem('dugout:back', JSON.stringify({ f: FILTER, act: ACT, p: PROJECT, room: current, agent: currentAgent })); } catch {} location.reload(); };
+  const reload = () => { keepPlace(); location.reload(); };
   if (uiNext) return;
   if (!typing()) { uiNext = true; ready().then(() => { uiNext = false; if (typing()) checkUi(v); else reload(); }); return; } // 기다리는 사이에 쓰기 시작했으면 알림으로 바꾼다
   if (!$('#uiNew')) { document.body.insertAdjacentHTML('beforeend', `<div id="uiNew" role="status">${esc(tr('common.uiUpdated'))}<button type="button" class="btn sm">${esc(tr('common.reload'))}</button></div>`); $('#uiNew button').onclick = async e => { e.currentTarget.disabled = true; await ready(); reload(); }; }
@@ -73,6 +75,7 @@ async function refresh() {
   syncAppVersion(DASHDATA.appVersion);
   renderDash();
   look(); noteNew(DASHDATA);
+  if (current && esBeat && Date.now() - esBeat > ES_QUIET) linkRoom(current, Date.now());
   if (PROJECT) { loadIdle(); await loadServers(); }
   if (FILTER === 'debates') await loadDebates();
   if (FILTER === 'archive') await loadArchive();

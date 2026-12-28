@@ -13,6 +13,7 @@ function escStop(e) {
 document.addEventListener('keydown', e => {
   if (document.body.inert) return; // 아직 첫 화면을 받는 중 (boot.js)
   if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'w') { if (closeKey()) e.preventDefault(); return; }
+  if (e.key === 'F5' && APP_UPD) { e.preventDefault(); return askApp('reload'); } // 브라우저는 스스로 한다. ⌘R은 앱의 메뉴가 받는다
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); return; }
   if ((e.metaKey || e.ctrlKey) && e.key === ',' && !e.altKey) { e.preventDefault(); if (!document.querySelector('dialog[open]')) openSet(); return; }
   if (e.key === 'Escape' && !e.isComposing && escStop(e)) { e.preventDefault(); return; }

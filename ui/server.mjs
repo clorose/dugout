@@ -128,7 +128,7 @@ setInterval(async () => { if (watching) return; watching = true; try {
   if (hasRelays()) await runRelays({ talks: talksNow, back: tellTalk, say: tellTalk });
   if (hasWatches()) await checkWatches([...await collectSessions(), ...watchedRooms()], { detail: async id => roomAnswer(id) ?? sessionDetail(id), say: tellTalk, ask: wakeText, over: landedFor });
 } catch (e) { console.error(e.message); } finally { watching = false; } }, 3000);
-// 자율 감독 루프 (lib/manager.mjs): 구단주가 켠 경우에만 15초마다 허들 대화를 점검·실행한다
+// 자율 감독 루프 (lib/manager.mjs): 사용자가 켠 경우에만 15초마다 허들 대화를 점검·실행한다
 let managing = false;
 async function buildHqRows() {
   const off = new Set(removedProjects()), [sessions, servers] = (await Promise.all([liveSessions(), allRunning()])).map(l => withoutRemoved(l, off));
@@ -648,7 +648,7 @@ async function roomRoute(req, res, url) {
         const st = loadState(dir), r = roomRing(st), history = loadHistory(dir), lines = history.map(e => JSON.stringify(e)); ring = JSON.stringify(r);
         const bg = tasksFor(dir, st); tasks = JSON.stringify(bg);
         let from = 0; if (tail) while (from < sent.length && from < lines.length && sent[from] === lines[from]) from++; sent = lines;
-        put(`data: ${JSON.stringify({ ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        put(`data: ${JSON.stringify({ ping: true, ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
       };
       send();
       const listener = () => send();
@@ -659,7 +659,7 @@ async function roomRoute(req, res, url) {
       sendProgress(); watchFile(prog, { interval: 200 }, sendProgress);
       // 서브에이전트가 하는 일은 방의 파일이 아니라 Claude의 기록에서 바뀐다
       const agents = setInterval(() => { const t = JSON.stringify(tasksFor(dir, loadState(dir))); if (t !== tasks) put(`event: tasks\ndata: ${tasks = t}\n\n`); }, 2000);
-      const ping = setInterval(() => put(': ping\n\n'), 15000);
+      const ping = setInterval(() => put('event: ping\ndata: 1\n\n'), 5000); // 화면이 끊긴 것을 아는 표시 (session.js의 linkRoom)
       req.on('close', () => { gz?.destroy(); for (const f of files) unwatchFile(f, listener); unwatchFile(prog, sendProgress); clearInterval(agents); clearInterval(ping); });
       return;
     }
