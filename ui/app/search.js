@@ -155,13 +155,11 @@ async function rowAct(b) {
 }
 function renderRoomActs() {
   const box = $('#roomActs');
-  if (isCoach(current)) { box.innerHTML = ''; box.drawn = null; return; } // 코치에는 토론 전환·머지·삭제가 없다
+  if (isCoach(current)) { box.innerHTML = ''; box.drawn = null; return; } // 코치에는 머지·삭제가 없다
   if (box.querySelector('button:disabled, .pop') || box.querySelector('.aerr:not(:empty)')) return;
   const m = DASHDATA?.merge.find(r => r.id === current);
-  const canSwitch = curState && !isFar(current) && !lastView?.running && !curState.worktree?.done && (curState.mode === 'solo' || !lastView?.noCwd);
-  const swBtn = canSwitch ? `<button type="button" class="btn ghost sm" data-switch="${curState.mode === 'solo' ? 'debate' : 'solo'}">${esc(curState.mode === 'solo' ? tr('act.reviewDebate') : tr('act.switchTask'))}</button>` : '';
   box.dataset.id = current ?? '';
-  const html = (m || swBtn ? '<span class="aerr" role="alert"></span>' : '') + swBtn
+  const html = (m ? '<span class="aerr" role="alert"></span>' : '')
     + (m ? `<button type="button" class="btn sm" data-act="merge">${ICON.merge}${esc(tr('act.take'))}</button><button type="button" class="btn ghost sm" data-act="discard">${esc(tr('act.noTake'))}</button>` : '') + (current ? dotsBtn('roomMore') : '');
   if (box.drawn === html && box.innerHTML === box.now) return; // 그대로면 두어 ⋯에 둔 초점이 안 풀리게
   box.innerHTML = html; box.drawn = html; box.now = box.innerHTML;
@@ -169,11 +167,25 @@ function renderRoomActs() {
 // 채널 ⋯ 메뉴: 목록의 우클릭 메뉴와 같은 것(색 태그·고정·안 읽음·삭제)에 머지 화면, 다른 대화 기다리기(1:1만), 넘기기를 더한다 (watch.js)
 let moreWas = false; // 누르는 순간 열려 있었나 (바깥을 누르면 닫히므로 다시 열리지 않게)
 $('#roomActs').addEventListener('mousedown', e => { moreWas = !!(e.target.closest('#roomMore') && (ctxMenu?.from || $('#roomActs .pop'))); });
+// 채팅은 새 토론에서 리뷰하고, 토론은 작업으로 전환한다. 리뷰 토론은 결론을 원래 채팅에 보낸다. 다 채널을 읽은 뒤에만 나온다
+function debateActs(id, solo) {
+  const st = curState; if (!st || isFar(id) || isCoach(id) || (st.mode === 'solo') !== solo) return [];
+  if (solo) return st.worktree?.done ? [] : [{ label: tr('act.reviewDebate'), sub: tr('act.reviewDebateSub'), run: openReview }];
+  const of = st.review && itemOf(st.review.room);
+  if (of) return [{ label: tr('act.reviewSend'), sub: tr('act.reviewSendSub', { title: of.title }), run: () => openWatch(true, true, { id: of.id, name: watchName(of) }) }];
+  return lastView?.running || lastView?.noCwd ? [] : [{ label: tr('act.switchTask'), sub: tr('act.switchTaskSub'), run: () => switchTask(id, lastView?.worker) }];
+}
+async function switchTask(id, name) {
+  if (!(await popup('', { title: tr('act.switchAsk'), note: tr('act.switchAskNote', { name: name ?? 'AI' }), ok: tr('act.switchGo') }))) return;
+  const r = await api(`/api/rooms/${encodeURIComponent(id)}/switch`, { json: { to: 'solo' } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  if (r.error) popup(r.error); else refresh();
+}
 function roomMenu(b) { // 막 열어서 대화를 아직 못 읽었을 수 있어 목록의 것을 먼저 본다
   const id = current, was = moreWas; moreWas = false; closeAgentMenu(); if (was) return;
   const r = b.getBoundingClientRect(), solo = (itemOf(id) ?? curState)?.mode === 'solo';
   showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, [
     ...(solo && mergeable(itemOf(id)) ? [{ label: tr('merge.open'), sub: tr('merge.menuSub', { files: itemOf(id).files, commits: itemOf(id).commits }), run: () => openMerge(id) }] : []),
+    ...debateActs(id, solo),
     ...(solo && !isFar(id) ? [{ label: tr('act.watch'), sub: tr('watch.sub'), run: () => openWatch(false, true) }] : []), ...(isFar(id) ? [] : [{ label: tr('act.give'), sub: tr('watch.giveSub'), run: () => openWatch(true, true) }])]);
   ctxMenu.style.left = Math.max(8, r.right - ctxMenu.offsetWidth) + 'px';
   ctxMenu.from = b; b.setAttribute('aria-expanded', 'true');
@@ -181,15 +193,6 @@ function roomMenu(b) { // 막 열어서 대화를 아직 못 읽었을 수 있�
 $('#roomActs').onclick = async e => {
   const mo = e.target.closest('#roomMore');
   if (mo) return roomMenu(mo);
-  const sw = e.target.closest('[data-switch]');
-  if (sw && !sw.disabled) {
-    const to = sw.dataset.switch, err = $('#roomActs .aerr');
-    sw.disabled = true; if (err) err.textContent = '';
-    const r = await post('switch', { to });
-    sw.disabled = false;
-    if (r.error) { if (err) err.textContent = r.error; } else refresh();
-    return;
-  }
   const b = e.target.closest('[data-act]'); if (b && !b.disabled) rowAct(b);
 };
 

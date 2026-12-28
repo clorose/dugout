@@ -108,9 +108,9 @@ test('폰: 새로 누른 대화가 늦게 와도 앞에서 보던 대화가 남�
   const log = page.locator('#log'); await expect(log).toContainText('감사 대응을 생각하면 90일이 낫습니다.'); await page.locator('#back').tap(); await page.locator('#listBack').tap();
   let go; const held = new Promise(r => { go = r; }); await page.route('**/api/rooms/room-m1/events*', async r => { await held; await r.continue(); });
   await page.locator('#projects [data-p="alpha-web"]').tap({ position: { x: 22, y: 16 } }); await page.locator('#dashList .dr[data-id="room-m1"]').tap();
-  await expect(page.locator('#title')).toContainText(LONG_TITLE.slice(0, 20)); await expect(log).not.toContainText('감사 대응'); await expect(log.locator('.dload')).toBeVisible(); await expect(page.locator('#peopleBtn')).toBeHidden(); await expect(page.locator('#roomActs [data-switch]')).toHaveCount(0); await page.waitForTimeout(400);
+  await expect(page.locator('#title')).toContainText(LONG_TITLE.slice(0, 20)); await expect(log).not.toContainText('감사 대응'); await expect(log.locator('.dload')).toBeVisible(); await expect(page.locator('#peopleBtn')).toBeHidden(); await page.waitForTimeout(400);
   await page.screenshot({ path: test.info().outputPath('loading.png') });
-  go(); await expect(log).toContainText('끝 줄: 이대로 배포를 시작할까요?'); await expect(log.locator('.dload')).toHaveCount(0); await expect(page.locator('#peopleBtn')).toBeVisible(); await expect(page.locator('#roomActs [data-switch]')).toHaveCount(1);
+  go(); await expect(log).toContainText('끝 줄: 이대로 배포를 시작할까요?'); await expect(log.locator('.dload')).toHaveCount(0); await expect(page.locator('#peopleBtn')).toBeVisible();
 });
 
 // 시험은 늘 빠른 연결로 돌아서 느릴 때만 보이는 문제를 놓친다. 응답을 붙들어 두고 서로 오간다

@@ -17,6 +17,7 @@ function renderStyles() {
 }
 function renderRoles() {
   const box = $('#rolePlan');
+  if (!ROLES && !planBusy && style === '코드리뷰' && reviewing() && STYLES.styles.length) ROLES = reviewRoles();
   box.hidden = !ROLES;
   if (!ROLES) { box.innerHTML = ''; return; }
   if (box.contains(document.activeElement) && box.dataset.v === String(ROLES.v)) return; // 쓰는 중이면 다시 그리지 않는다
@@ -25,7 +26,7 @@ function renderRoles() {
   box.innerHTML = `<div class="rh"><b>${esc(styleText(STYLES.styles.find(s => s.name === ROLES.style), 'title') || ROLES.style)}</b>${esc(tr('new.rolesHint'))}</div>${ROLES.fallback ? `<div class="rh bad" role="alert">${esc(ROLES.kept ? tr('new.rolesKept') : ROLES.roles.some(Boolean) ? tr('new.rolesDefault') : tr('new.rolesNone'))}. (${esc(ROLES.fallback)})</div>` : ''}`
     + seats.map((_, i) => `<div class="rr"><b>${esc(seatName(i))}</b><div><input class="rolein" data-rn="${i}" list="roleNames" maxlength="40" aria-label="${esc(tr('new.roleNameAria', { name: seatName(i) }))}" placeholder="${esc(tr('new.roleName'))}" value="${esc(dutyName(ROLES.roles[i]?.name))}"><textarea class="rolein" data-rd="${i}" rows="2" maxlength="1000" aria-label="${esc(tr('new.roleDutyAria', { name: seatName(i) }))}" placeholder="${esc(tr('new.roleDutyPlaceholder'))}">${esc(ROLES.roles[i] ? dutyShown(ROLES.roles[i]) : '')}</textarea></div></div>`).join('')
     + `<div class="rr"><b>${esc(tr('common.chair'))}${chair ? ` ${esc(adLabel(chair))}` : ''}</b><p>${esc(chair ? tr('new.chairDesc') : tr('new.chairNone'))}</p></div>`
-    + (cwdValue ? `<div class="rr"><b>${esc(tr('new.files'))}</b><div><textarea class="rolein mono" data-rf rows="${Math.min(8, Math.max(2, (ROLES.files ?? []).length))}" aria-label="${esc(tr('new.filesAria'))}" placeholder="${esc(tr('new.filesPlaceholder'))}">${esc((ROLES.files ?? []).join('\n'))}</textarea><small>${esc(tr('new.filesNote'))}</small>${ROLES.skipped?.length ? `<small class="bad">${esc(tr('new.filesSkipped', { list: ROLES.skipped.slice(0, 5).map(x => `${x.file} (${x.why})`).join(', ') }))}${ROLES.skipped.length > 5 ? ` ${esc(tr('common.andMore', { n: ROLES.skipped.length - 5 }))}` : ''}</small>` : ''}</div></div>` : '')
+    + (cwdValue && !reviewing() ? `<div class="rr"><b>${esc(tr('new.files'))}</b><div><textarea class="rolein mono" data-rf rows="${Math.min(8, Math.max(2, (ROLES.files ?? []).length))}" aria-label="${esc(tr('new.filesAria'))}" placeholder="${esc(tr('new.filesPlaceholder'))}">${esc((ROLES.files ?? []).join('\n'))}</textarea><small>${esc(tr('new.filesNote'))}</small>${ROLES.skipped?.length ? `<small class="bad">${esc(tr('new.filesSkipped', { list: ROLES.skipped.slice(0, 5).map(x => `${x.file} (${x.why})`).join(', ') }))}${ROLES.skipped.length > 5 ? ` ${esc(tr('common.andMore', { n: ROLES.skipped.length - 5 }))}` : ''}</small>` : ''}</div></div>` : '')
     + `<div class="ask"><input id="planAsk" placeholder="${esc(tr('new.askPlaceholder'))}" aria-label="${esc(tr('new.askAria'))}" ${planBusy ? 'disabled' : ''}><button type="button" class="btn ghost sm" id="planFix" ${planBusy ? 'disabled' : ''}>${esc(planBusy ? tr('new.fixing') : tr('act.edit'))}</button></div>`;
 }
 let planSeq = 0;
@@ -33,6 +34,11 @@ let planSeq = 0;
 const STYLE_KEY = { 토론: 'roles', 레드팀: 'redteam', 코드리뷰: 'review', 아이디어: 'ideas' }; // 서버의 토론 종류 이름 → 언어 팩 키
 const styleText = (s, f) => { const key = `style.${STYLE_KEY[s?.name]}.${f}`, v = tr(key); return v === key ? s?.[f] ?? '' : v; };
 const orderNote = () => { const k = { 레드팀: 'new.orderRedteam', 코드리뷰: 'new.orderReview', 아이디어: 'new.orderIdeas' }[style]; return k ? tr(k) : ''; };
+// 채팅의 작업을 리뷰하는 새 토론 { room, title, cwd, files }. 폴더나 방식을 바꾸면 평범한 새 토론이 된다. 넘길 내용은 서버가 뽑는다 (lib/review.mjs)
+let review = null;
+const reviewing = () => mode === 'debate' && !!review && cwdValue === review.cwd;
+// 리뷰는 누가 검사하고 변호하는지 처음부터 보인다. 채팅하던 AI(맨 앞)가 변호한다
+const reviewRoles = () => ({ style, files: [], v: ++planSeq, roles: seats.map((_, i) => { const name = i ? '검사' : '변호'; return { name, duty: dutyDefault(name) || STYLES.duties[name] || '' }; }) });
 const dropRoles = () => { ROLES = null; planBusy = false; planSeq++; };
 // 역할을 정하거나(처음) 고친다(ask)
 async function makeRoles(ask = '') {
@@ -136,10 +142,11 @@ function renderSeats() {
   // 첫 메시지가 있으면 바로 시작, 비어 있으면 빈 채널만 만든다
   $('#create').innerHTML = live ? esc(tr('new.createLive')) : text ? `${esc(solo ? tr('new.createSolo') : tr('new.createDebate'))} <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg>` : esc(tr('new.createPlain'));
   $('#create').disabled = solo ? seats.length !== 1 || !cwdValue : seats.length < 2 || planBusy || (!!style && !text);
+  renderStyles();
+  $('#reviewNote').hidden = !reviewing(); if (reviewing()) $('#reviewNote').textContent = tr(review.files ? 'new.reviewNote' : 'new.reviewNoteTalk', { title: review.title });
   // 종류를 골랐으면 먼저 각자 할 일을 정해 보여 주고, 그다음에 시작한다
   if (mode === 'debate' && style && !ROLES) $('#create').textContent = planBusy ? tr('new.planningRoles') : tr('new.planRoles');
   if (mode === 'debate' && planBusy && !ROLES) $('#whoNote').textContent = tr('new.planning');
-  renderStyles();
   $('#newForm').text.placeholder = live ? tr('new.placeholderLive') : solo ? tr('new.placeholderSolo') : tr('new.placeholderDebate');
   $('#newForm').elements.title.placeholder = tr(solo ? 'new.namePlaceholderSolo' : 'new.namePlaceholder');
   for (const r of document.querySelectorAll('#adv .debate-only')) r.hidden = solo;
@@ -198,14 +205,19 @@ $('#newView').addEventListener('keydown', e => { if (e.key === 'Escape' && openM
 // here = 그 폴더(이미 있는 워크트리)에서 바로 일한다. 폴더를 바꾸면 풀린다
 let cwdHere = '';
 const workHere = () => mode === 'solo' && !!cwdHere && cwdValue === cwdHere;
-function openNew(presetCwd = '', presetMode = 'debate', here = false) {
+function openNew(presetCwd = '', presetMode = 'debate', here = false, of = null) {
   if (es) { es.close(); es = null; }
   closePick(); current = null; currentAgent = null; markSel(); screen('detail');
   $('#newForm').reset(); $('#newErr').textContent = ''; $('#adv').hidden = true;
-  mode = presetMode; openMenu = null; chair = firstCli(); style = ''; dropRoles();
+  mode = presetMode; review = of; openMenu = null; chair = firstCli(); style = ''; dropRoles();
   seats = (presetMode === 'debate' ? [chair, secondCli(chair)] : [chair]).map(cli => ({ cli, model: null }));
+  if (of) { style = '코드리뷰'; seats = [of.seat, { cli: secondCli(of.seat.cli), model: null }]; $('#newForm').text.value = tr('dbt.review'); $('#newForm').elements.title.value = tr('new.reviewTitle', { title: of.title }); }
   TREE = {}; cwdValue = presetCwd; cwdHere = here ? presetCwd : ''; syncCwd(); renderSeats(); loadFolders();
   showNew(true); $('#newForm').text.focus();
+}
+function openReview() {
+  const st = curState, m = st?.members?.[0]; if (!m) return;
+  openNew(st.cwd, 'debate', false, { room: current, title: itemOf(current)?.title ?? st.title ?? '', cwd: st.cwd, files: itemOf(current)?.files ?? 0, seat: { cli: m.cli, model: m.model ?? null } });
 }
 async function openNewFor(projectName) {
   let p = DASHDATA?.projectPaths?.[projectName]

@@ -10,11 +10,11 @@ function watchables(self, give) {
   const on = x => x.status === 'working', ok = x => x.id !== self && (!give || (x.source ? x.canReply !== false : x.mode === 'solo' && !x.closed));
   return [...new Map([...rooms(DASHDATA).filter(r => !r.archived && !isFar(r.id) && !isCoach(r.id)), ...(DASHDATA.sessions ?? [])].filter(ok).map(x => [x.id, x])).values()].sort((a, b) => on(b) - on(a) || (timeOf(b) ?? 0) - (timeOf(a) ?? 0));
 }
-function openWatch(give, room) {
-  wd = { id: room ? current : currentAgent, room, give, q: '', page: 1, pick: null };
+function openWatch(give, room, pick = null) { // pick = 미리 고른 대화 { id, name }
+  wd = { id: room ? current : currentAgent, room, give, q: '', page: 1, pick };
   $('#wdHead').textContent = tr(give ? 'watch.giveHead' : 'watch.menuHead'); $('#wdTaskName').textContent = tr(give ? 'watch.giveTask' : 'watch.task'); $('#wdGo').textContent = tr(give ? 'watch.giveGo' : 'watch.go');
   $('#wdNote').textContent = tr('watch.note') + (room && (itemOf(wd.id) ?? curState)?.mode === 'solo' ? ` ${tr(give ? 'watch.giveSay' : 'watch.say')}` : ''); // 열린 세션의 AI는 채팅으로 시켜도 모른다
-  $('#wdQ').value = $('#wdTask').value = $('#wdErr').textContent = ''; $('#wdTask').setAttribute('aria-label', $('#wdTaskName').textContent); hint($('#wdTask')); drawWatchList(); watchDlg.showModal(); if (wide()) $('#wdQ').focus(); else $('#wdClose').focus();
+  $('#wdQ').value = $('#wdTask').value = $('#wdErr').textContent = ''; $('#wdTask').setAttribute('aria-label', $('#wdTaskName').textContent); hint($('#wdTask')); drawWatchList(); watchDlg.showModal(); if (wide()) $(pick ? '#wdTask' : '#wdQ').focus(); else $('#wdClose').focus();
 }
 function drawWatchList() {
   const words = wd.q.toLowerCase().split(/\s+/).filter(Boolean), all = watchables(wd.id, wd.give), last = x => String(x.reply?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);

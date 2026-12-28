@@ -692,6 +692,7 @@ async function soloTurn() {
 const noFolder = () => new Error(tt('err.cwdMissing', { path: tilde(state.cwd) }));
 async function reopenFolder() {
   if (existsSync(state.cwd)) return;
+  if (state.review?.home && existsSync(state.review.home)) { state.cwd = state.review.home; for (const m of members) m.sessionId = null; if (state.chair) state.chair.sessionId = null; return save(); } // 리뷰하던 채팅을 머지해 폴더가 없어졌다. 세션은 폴더에 묶여 있어 기록을 다시 읽고 이어 간다
   if (live) await closeLive(); // 없어진 폴더에서 켜져 있던 AI
   const old = state.worktree, r = old && old.done !== 'moved' && reopenWorktree(old); if (!r) throw noFolder();
   state.worktree = r.wt; save();
@@ -822,13 +823,14 @@ try {
       // 사용자 메시지를 다 처리했으면 쌓인 작업 (결론 정리)
       const task = takeTask(dir);
       if (task?.op === 'compact' && solo) { await idleCompact(task); continue; }
-      if (task?.op === 'doc' && !solo) { await writeDoc(task); continue; }
+      if (task?.op === 'doc' && !solo) { if (state.review) try { await reopenFolder(); } catch {} await writeDoc(task); continue; }
       // 켜 둔 AI가 있으면 다음 말을 기다린다
       if (live?.s.alive && (live.s.tasks?.length || Date.now() - lastActive < LIVE_IDLE)) { if (live.s.tasks?.length) lastActive = Date.now(); if (state.status !== 'idle') { state.status = 'idle'; save(); } await sleep(500); continue; }
       break;
     }
     lastActive = Date.now();
-    let lost = null; if (solo) try { await reopenFolder(); if (!isClear(msgs[0])) { const slash = msgs[0].startsWith('/'); await ownFolder(slash); freshen(slash); } } catch (e) { lost = e; }
+    let lost = null; if (state.review) try { await reopenFolder(); } catch (e) { lost = e; }
+    if (solo) try { await reopenFolder(); if (!isClear(msgs[0])) { const slash = msgs[0].startsWith('/'); await ownFolder(slash); freshen(slash); } } catch (e) { lost = e; }
     if (solo && isClear(msgs[0])) { await clearTalk(); if (lost) endRound('error', lost.message); continue; } // /명령은 대기열이 하나씩 준다 (nextOut)
     for (const t of msgs) add({ kind: 'user', text: t });
     if (lost) { endRound('error', lost.message); continue; }

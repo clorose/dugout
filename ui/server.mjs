@@ -19,7 +19,8 @@ import {
   postToInbox, listInbox, takeInbox, slotInbox, moveInbox, groupInbox, nowInbox, isHeld, stopRoom, postControl, answerAsk, stopTask, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
 } from '../lib/room.mjs';
 import { ensureRunner } from '../lib/runner.mjs';
-import { roomCommand, pickedFiles } from '../lib/engine.mjs';
+import { roomCommand, pickedFiles, workerOf } from '../lib/engine.mjs';
+import { reviewTarget, openReview } from '../lib/review.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { mergeView, mergeFileDiff, writeTitle, openTree } from '../lib/merge.mjs';
 import { makeWorktree, workDir, discardWorktree, idleWorktrees, dirtyCount, treeState, intoOf } from '../lib/worktree.mjs';
@@ -88,6 +89,7 @@ const uiFiles = () => ['index.html', 'app.css', ...readdirSync(join(here, 'app')
 let UI = { at: '', v: '' };
 const uiVersion = () => { try { const fs = uiFiles(), at = fs.map(f => `${f}:${statSync(f).mtimeMs}`).join(); if (at !== UI.at) { clearI18nCache(); const h = createHash('sha1'); for (const f of fs) h.update(readFileSync(f)); UI = { at, v: h.digest('hex').slice(0, 12) }; } } catch {} return UI.v; };
 const readBody = req => new Promise(r => { let b = ''; req.on('data', d => b += d); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
+const noFolder = (dir, st) => st.cwd === dir || st.cwd.startsWith(ROOT + '/') && !homeOf(st.cwd); // 방 폴더뿐이고 프로젝트가 없다. 채팅의 워크트리를 읽는 리뷰 토론은 아니다
 const publicState = st => st && (({ session, ...st }) => ({ ...st, members: st.members.map(({ sessionId, ...m }) => m) }))(st);
 // 1:1 채널에서 뒤에서 도는 것과 서브에이전트 (lib/subagents.mjs)
 const tasksFor = (dir, st) => { const m = st?.mode === 'solo' ? st.members?.[0] : null, l = st?.tasks ?? []; return m && cliOf(m) === 'claude' && lockHolder(dir) ? withAgents(fileOf('claude', st.session ?? m.sessionId, st.cwd), l, st.status === 'running') : l; };
@@ -570,14 +572,15 @@ async function handle(req, res) {
     const title = b.title?.trim() || (autoTitle ? animalName() : text ? text.split('\n')[0].slice(0, 30) : null);
     // seats = [{ cli, model }] 말하는 순서대로. 같은 CLI가 여러 번 와도 된다. 없으면 기본 멤버
     const seats = Array.isArray(b.seats) && b.seats.length ? b.seats : BASE.map(cli => ({ cli }));
+    let review = null; if (b.review && b.mode !== 'solo') { try { review = reviewTarget(b.review); } catch (e) { return json(res, 400, { error: e.message }); } } // 채팅의 작업을 리뷰하는 토론 (lib/review.mjs)
     const bad = seats.find(x => !adapters[x?.cli]);
     if (bad) return json(res, 400, { error: tt('err.unknownMemberNamed', { name: bad?.cli }) });
     const id = newRoomId(title);
     try {
       // 작업 폴더를 안 고르면 방 폴더 (다른 방 기록을 읽지 않게). 1:1 작업은 폴더가 있어야 한다
       if (b.mode === 'solo' && !b.cwd?.trim()) throw new Error(tt('err.soloNeedsCwd'));
-      const cwd = b.cwd?.trim() ? checkCwd(b.cwd.trim()) : dirOf(id);
-      const files = b.mode !== 'solo' && b.cwd?.trim() && Array.isArray(b.files) && b.files.length ? pickedFiles(cwd, b.files) : [];
+      const cwd = review ? review.cwd : b.cwd?.trim() ? checkCwd(b.cwd.trim()) : dirOf(id);
+      const files = b.mode !== 'solo' && !review && b.cwd?.trim() && Array.isArray(b.files) && b.files.length ? pickedFiles(cwd, b.files) : [];
       const wt = b.mode === 'solo' && !(b.here === true && homeOf(cwd)) ? makeWorktree(cwd, id, { name: autoTitle ? title : null }) : null; // here = 이미 있는 워크트리에서 바로 일한다
       let st;
       try {
@@ -588,6 +591,7 @@ async function handle(req, res) {
         });
       } catch (e) { if (wt) discardWorktree(wt); throw e; }
       if (wt) { st.worktree = wt; saveState(dirOf(id), st); }
+      if (review) { openReview(dirOf(id), st, review); saveState(dirOf(id), st); }
       if (files.length) openWorkspace(dirOf(id), st, cwd, files); // 고른 파일만 복사해 놓고 토론한다
     } catch (e) { return json(res, 400, { error: e.message }); }
     if (text) { postToInbox(dirOf(id), text); ensureRunner(dirOf(id)); }
@@ -652,7 +656,7 @@ async function roomRoute(req, res, url) {
         const st = loadState(dir), r = roomRing(st), history = loadHistory(dir), lines = history.map(e => JSON.stringify(e)); ring = JSON.stringify(r);
         const bg = tasksFor(dir, st); tasks = JSON.stringify(bg);
         let from = 0; if (tail) while (from < sent.length && from < lines.length && sent[from] === lines[from]) from++; sent = lines;
-        put(`data: ${JSON.stringify({ ping: true, ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) })}\n\n`);
+        put(`data: ${JSON.stringify({ ping: true, ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && noFolder(dir, st), ...(st?.mode === 'debate' && { worker: workerOf(st, history)?.label }) })}\n\n`);
       };
       send();
       const listener = () => send();
@@ -759,7 +763,7 @@ async function roomRoute(req, res, url) {
       let dest = null;
       if (b.dest) { try { dest = checkCwd(b.dest); } catch (e) { return json(res, 400, { error: e.message }); } }
       else if (openOf(st)) { /* 원래 폴더에 저장한다 (debate.mjs) */ }
-      else if (st.cwd === dir || st.cwd.startsWith(ROOT + '/')) return json(res, 400, { error: tt('err.docNeedsFolder') });
+      else if (noFolder(dir, st)) return json(res, 400, { error: tt('err.docNeedsFolder') });
       postTask(dir, { op: 'doc', writer: b.writer || null, dest });
       ensureRunner(dirOf(id));
       return json(res, 200, { ok: true });
@@ -797,10 +801,10 @@ async function roomRoute(req, res, url) {
       ensureRunner(dirOf(nid));
       return json(res, 201, { id: nid, inherit });
     }
-    // 같은 방에서 토론 ↔ 작업 전환 (Discord !작업 · !토론과 같은 엔진 명령)
+    // 토론을 같은 방에서 작업으로 전환 (Discord !작업과 같은 엔진 명령)
     if (req.method === 'POST' && action === 'switch') {
       const b = await readBody(req);
-      const name = b?.to === 'solo' ? '작업' : b?.to === 'debate' ? '토론' : null;
+      const name = b?.to === 'solo' ? '작업' : null; // 채팅을 토론으로 바꾸지는 않는다. 리뷰는 새 토론을 연다 (POST /api/rooms의 review)
       if (!name || loadState(dir)?.coach) return json(res, 400, { error: tt('err.needSwitchMode') });
       const r = await roomCommand(dir, { name, args: String(b?.args ?? '') });
       if (r.send) { postToInbox(dir, r.send); ensureRunner(dir); return json(res, 200, { ok: true, text: r.text ?? null }); }

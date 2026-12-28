@@ -29,7 +29,7 @@ test('목록에 함께 나오고, 열어서 말하면 그쪽 AI가 답하고, �
   const row = page.locator(`#dashList [data-id="${FAR}"]`); await expect(row).toContainText('블록 놓기'); await expect(row).toContainText('win-'); await expect(row).not.toContainText('읽기 전용');
   await expect(page.locator('#dashList')).toContainText('이쪽 대화'); await expect(page.locator('#dashList')).not.toContainText('저쪽 토론');
   await row.click(); await expect(page.locator('#log')).toContainText('저쪽 기기의 답입니다.'); await expect(page.locator('#title')).toContainText('블록 놓기');
-  await expect(page.locator('#roomPerm')).toBeHidden(); await expect(page.locator('[data-switch]')).toHaveCount(0);
+  await expect(page.locator('#roomPerm')).toBeHidden();
   await page.locator('#input').fill('맥에서 보낸 말'); await page.locator('#send').click(); await expect(page.locator('#log .m:not(.me)').last()).toContainText('저쪽에서 받았습니다.'); expect(said().at(-1)).toBe('맥에서 보낸 말');
   await page.screenshot({ path: test.info().outputPath('far.png') });
   far.hold('far-hold'); await page.locator('#input').fill('오래 걸리는 일'); await page.locator('#send').click(); await expect(page.locator('#stop')).toBeVisible(); await page.waitForTimeout(600); await page.locator('#stop').click(); await expect(page.locator('#log .sys.end')).toContainText('중단'); await expect(page.locator('#stop')).toBeHidden(); far.release('far-hold');
