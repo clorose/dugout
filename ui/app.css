@@ -9,7 +9,7 @@
     --amber:#b57614; --amber-bg:rgba(181,118,20,.1); --amber-line:rgba(181,118,20,.3);
     --cyan:#0b7a93; --cyan-bg:rgba(11,122,147,.1);
     --shadow:rgba(20,20,40,.16); --shadow-s:rgba(20,20,40,.08); --backdrop:rgba(30,30,40,.28);
-    --sans:"Pretendard Variable","Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    --sans:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
     --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
   }
   :root[data-theme="dark"] {
