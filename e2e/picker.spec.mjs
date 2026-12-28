@@ -151,3 +151,11 @@ test('모델을 고른 뒤 초점이 창 밖에 있어도 Esc는 모델 창만 �
   await gotoApp(page, app); await page.evaluate(i => open(i), id); await page.locator('#roomModel').click(); await page.locator('.mp .mp-m', { hasText: 'Opus' }).click(); await expect.poll(() => app.state(id).members[0].model).toMatch(/^opus/);
   await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press('Escape'); await expect(page.locator('.mp')).toHaveCount(0); await expect(page.locator('#chat')).toBeVisible();
 });
+
+// 근거: 사용자 요구. 기본 모델이면 무엇이 켜지는지 이름이 보여야 한다. 그 AI의 설정에 적힌 것이고, 모르면 이름 없이 '기본 모델'이다
+test('새 채널: 기본 모델 옆에 실제로 켜지는 모델 이름이 나온다', async ({ page }) => {
+  await page.route('**/api/adapters', async r => { const l = await (await r.fetch()).json(), of = id => l.find(a => a.id === id); of('claude').usual = { model: 'opus', effort: null }; of('codex').usual = { model: 'gpt-7-test', effort: 'low' }; await r.fulfill({ json: l }); });
+  await gotoApp(page, app); await page.evaluate(() => openNew('', 'solo')); const btn = page.locator('#seatBtn0'), first = page.locator('.mp .mp-m').first();
+  await expect(btn).toContainText('Opus 5.6'); await btn.click(); await expect(first).toContainText('기본 모델 (Opus 5.6)');
+  await page.locator('.mp [data-tab="codex"]').click(); await expect(first).toContainText('기본 모델 (gpt-7-test · 낮음)'); await page.locator('.mp [data-tab="agy"]').click(); await expect(first).toHaveText('기본 모델');
+});

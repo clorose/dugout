@@ -2,7 +2,10 @@
 import { run } from './_spawn.mjs';
 import { readyUploads } from '../lib/uploads.mjs';
 import { tt } from '../lib/i18n.mjs';
-import { splitEffort } from '../lib/effort.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { EFFORTS, splitEffort } from '../lib/effort.mjs';
+import { CLAUDE_DIR } from '../lib/transcript.mjs';
 import { openClaude } from '../lib/claude-live.mjs';
 import { claudeCommands } from '../lib/commands.mjs';
 import { claudeUsage } from '../lib/usage.mjs';
@@ -48,6 +51,8 @@ export default {
   commands({ cwd }) { return claudeCommands(this.bin, cwd); }, // 입력칸의 / 목록 (lib/commands.mjs)
   push: true, // 일하는 중에 말을 넣을 수 있다 (지금 보내기, 작업 중간에)
   live(o) { return openClaude({ bin: this.bin, ...o }); },
+  // 모델을 고르지 않으면 켜지는 것. Claude Code의 설정 파일에서 읽고, 정해 두지 않았으면 모른다(null)
+  usual() { try { const s = JSON.parse(readFileSync(join(CLAUDE_DIR(), 'settings.json'), 'utf8')); return { model: typeof s.model === 'string' && s.model !== 'default' ? s.model.replace(/\[.*\]$/, '') || null : null, effort: EFFORTS.includes(s.effortLevel) ? s.effortLevel : null }; } catch { return { model: null, effort: null }; } },
   canEffort: true, // 노력 수준을 고를 수 있다 (models()의 efforts)
   // 목록을 주는 명령이 없어서 CLI가 받는 별칭을 쓴다. 별칭은 각 계열의 최신 모델로 연결되고,
   // 이름 옆 버전은 2026-12-22에 실제로 불러 본 결과다 (새 버전이 나오면 여기 숫자만 고친다)

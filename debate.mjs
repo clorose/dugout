@@ -128,9 +128,10 @@ const tellTitle = me => { const title = titleNow(), first = !!state.autoTitle &&
 // 답 끝에 적은 줄(lib/marks.mjs)을 뗀다 → { said: 기록에 넣을 것, title: 새 제목, relays: 다른 대화에 할 것 }. 합칠 것이 없으면 합치자고 묻지 않는다
 function saidBy(raw) {
   const { text, merge, title, relays } = takeMarks(raw, { coach: !!state.coach }), wt = merge && openTree(state);
-  return { title, relays, said: { text: text || (relays ? tt(relays.every(r => r.op === 'push') ? 'push.only' : relays.every(r => r.op === 'ask') ? 'ask.only' : 'relay.only') : merge ? tt('merge.ready') : title ? tt('sys.titled', { title }) : text), ...(wt && hasWork(wt) && { merge: { title: merge } }) } };
+  return { title, relays, said: { text: text || (relays ? tt(relays.every(r => r.op === 'push') ? 'push.only' : relays.every(r => r.op === 'ask') ? 'ask.only' : relays.every(r => r.op === 'done') ? 'relay.doneOnly' : 'relay.only') : merge ? tt('merge.ready') : title ? tt('sys.titled', { title }) : text), ...(wt && hasWork(wt) && { merge: { title: merge } }) } };
 }
 function relay(list = []) {
+  for (const x of list.filter(x => x.op === 'done')) postRelay(roomId(), x); list = list.filter(x => x.op !== 'done'); // 그만 기다리는 것은 많이 주고받았어도 받는다
   if (!list.length) return;
   if (tooMany(history)) return void add({ kind: 'system', event: 'relay-stopped', text: tt('relay.tooMany') });
   for (const x of list) postRelay(roomId(), x.op === 'ask' ? { ...x, ask: newAsk(dir, members[0], x) } : x);

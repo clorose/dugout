@@ -21,6 +21,9 @@ function modelName(cli, id, list = modelsIn(cli)) {
   const c = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2})(?!\d))?/.exec(id ?? '');
   return c ? `${c[1][0].toUpperCase()}${c[1].slice(1)} ${c[2]}${c[3] ? `.${c[3]}` : ''}` : id ? id.split('/').pop() : tr('common.defaultModel');
 }
+// 모델을 고르지 않았을 때 실제로 켜지는 모델의 이름 (그 AI의 설정에 적힌 것). 모르면 null
+const usualOf = cli => itemOf(current)?.source !== 'peer' && ADAPTERS.find(a => a.id === cli)?.usual || {}; // 다른 기기의 채팅이면 그 기기의 설정을 모른다
+const usualName = cli => { const u = usualOf(cli); return u.model ? mineName({ name: modelName(cli, u.model), effort: u.effort }) : null; };
 const mineName = m => [m.name, m.effort && effortName(m.effort)].filter(Boolean).join(' · ');
 // 방 기록과 참가자 목록에 적는 이름
 const modelText = s => { const { model, effort } = splitModel(s); return [model ? model.split('/').pop() : tr('common.defaultModel'), effort && effortName(effort)].filter(Boolean).join(' · '); };
@@ -91,7 +94,7 @@ function paintPick() {
       if (hit.length) return hit.map(x => row(cli, x)).join('');
       return multi && !loading && !l.length && aiOf(cli).label.toLowerCase().includes(q) ? row(cli, { id: '', name: aiOf(cli).label }) : '';
     }
-    const top = (own?.follow ? `<button type="button" class="mp-m${own.following ? ' on' : ''}" data-follow aria-pressed="${own.following}"><span>${esc(own.follow)}</span>${own.following ? '<i aria-hidden="true">✓</i>' : ''}</button>` : '') + (def ? row(cli, { id: '', name: tr('common.defaultModel') }) : '');
+    const top = (own?.follow ? `<button type="button" class="mp-m${own.following ? ' on' : ''}" data-follow aria-pressed="${own.following}"><span>${esc(own.follow)}</span>${own.following ? '<i aria-hidden="true">✓</i>' : ''}</button>` : '') + (def ? row(cli, { id: '', name: !MP.list && usualName(cli) ? tr('set.follow', { name: usualName(cli) }) : tr('common.defaultModel') }) : '');
     if (loading) return `${top}<p>${esc(tr('common.loading'))}</p>`;
     if (!l.length && multi && !def) return top + row(cli, { id: '', name: aiOf(cli).label });
     const mine = (l.length > 12 || multi) ? l.filter(x => MINE.models.some(m => m.cli === cli && splitModel(m.model).model === x.id)) : [];
@@ -218,7 +221,8 @@ addEventListener('keydown', e => {
 function syncRoomModel(state, lastUsage) {
   const m = state?.mode === 'solo' ? state.members?.[0] : null; if (!m) return drawPickBtn($('#roomModel'), null);
   const { model, effort } = splitModel(m.model);
-  drawPickBtn($('#roomModel'), { cli: cliOf(m.id), model: model ?? (cliOf(m.id) === lastUsage?.cli ? lastUsage.model : null), effort });
+  const cli = cliOf(m.id), used = model ?? (cli === lastUsage?.cli ? lastUsage.model : null), u = used ? {} : usualOf(cli);
+  drawPickBtn($('#roomModel'), { cli, model: used ?? u.model ?? null, effort: effort ?? u.effort ?? null });
 }
 // 고를 수 있는 AI: 로그인한 것과 지금 쓰는 것, 어댑터 순서대로
 function pickClis(cli) {

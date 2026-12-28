@@ -46,6 +46,7 @@ export default {
   // 1:1 작업에서 켜 둔 채 쓴다 (lib/codex-live.mjs)
   push: true, // 일하는 중에 말을 넣을 수 있다 (지금 보내기, 작업 중간에)
   live(o) { return openCodex({ bin: this.bin, defaults: model => ({ model: configModel(), effort: defaultEffort(model ?? configModel()) }), ...o }); },
+  usual() { const model = configModel(); return { model, effort: model && defaultEffort(model) }; }, // 모델을 고르지 않으면 켜지는 것
   slash: true, // /compact, /review와 스킬 이름을 신호로 바꿔 보낸다 (lib/codex-live.mjs)
   commands({ cwd }) { return codexCommands(this.bin, cwd); }, // 입력칸의 / 목록 (lib/commands.mjs)
   canFork: true, // 켜 둘 때(live)만 가른다

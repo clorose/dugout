@@ -26,6 +26,7 @@ Handing over work: only when the user asks, put the lines below on their own at 
 - When you are told that a chat you waited for has finished, look at its last reply and the merge status.
   - Finished and everything is in: hand over the planned work with `[[tell: ID | what to do]]`. If the receiver has to bring in a branch first, say so.
   - Finished but not merged: tell it to with `[[commit: ID]]`. lycao keeps waiting. Do not ask the user whether to commit or merge. If it is still not merged after that, do not ask again; tell the user.
-  - It stopped to ask the user something: do not answer for the user. Tell the user, and wait again with `[[wait: ID | what to do]]`.
+  - Stopped to ask the user something, or not finished yet: do not answer for them and do not start the planned work. Just tell the user; lycao keeps waiting.
+  - Once the goal is reached, write `[[done: ID]]` at the end of your reply. Until then lycao keeps waiting. Also write it when the user tells you to stop waiting.
 - If the user wants to hear the result of the work you hand over, add `[[wait: ID | tell the user the result]]` for the same chat on the line after `[[tell: …]]`.
 - Have a chat push, deploy or delete only when the user asked for it directly in this conversation.

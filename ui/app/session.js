@@ -284,7 +284,7 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
 function drawWatches(box, list = []) {
   if (box.id === 'roomW' && curState?.coach) return drawPlan(box, list); box.classList.remove('cplan');
   // task = 끝나면 할 일이 있는 것. 무엇을 하려고 기다리는지 보인다. give = 이 대화가 끝나면 저쪽에 넘기는 것
-  const html = list.map(w => { const off = esc(tr(w.give ? 'watch.giveCancel' : w.task != null ? 'watch.cancel' : 'watch.stop')); return `<span class="wchip" data-w="${esc(w.id)}" title="${esc(w.task || tr(w.busy ? 'watch.busyTitle' : 'watch.idleTitle'))}">${esc(tr(w.give ? 'watch.giving' : w.task != null ? w.stay && !w.busy ? 'coach.landing' : 'watch.waiting' : 'watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy && !w.give ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="${off}" title="${off}">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`; }).join('');
+  const html = list.map(w => { const off = esc(tr(w.give ? 'watch.giveCancel' : w.task != null ? 'watch.cancel' : 'watch.stop')); return `<span class="wchip" data-w="${esc(w.id)}" title="${esc(w.task || tr(w.busy ? 'watch.busyTitle' : 'watch.idleTitle'))}">${esc(tr(w.give ? 'watch.giving' : w.task != null ? w.stay && !w.busy ? 'coach.landing' : w.goal ? 'watch.goal' : 'watch.waiting' : 'watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy && !w.give ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="${off}" title="${off}">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`; }).join('');
   if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }
 $('#agentActs').addEventListener('click', e => {
