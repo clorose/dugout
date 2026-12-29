@@ -100,7 +100,7 @@ test('잘못된 참가자·방식·작업 폴더로는 방을 만들지 않는�
     ['참가자 칸이 비어 있음', { seats: [{ cli: 'claude' }, null] }, /./], // 거절하는 글은 정해진 것이 없다
     ['참가자가 글자로 옴', { seats: ['claude', 'codex'] }, /알 수 없는 참가자/],
     ['토론인데 혼자', { seats: [{ cli: 'claude' }] }, /둘 이상/], // README: 토론은 둘 이상
-    ['1:1 작업인데 작업 폴더 없음', { mode: 'solo', seats: [{ cli: 'claude' }] }, /작업 폴더를 골라야/], // README: 1:1 작업은 작업 폴더가 있어야 한다
+    ['1:1 작업인데 작업 폴더 없음', { mode: 'solo', seats: [{ cli: 'claude' }] }, /작업 폴더를 선택해야/], // README: 1:1 작업은 작업 폴더가 있어야 한다
     ['1:1 작업인데 둘', { mode: 'solo', seats: [{ cli: 'claude' }, { cli: 'codex' }], cwd: '~/shop-api' }, /하나여야/],
     ['모르는 방식', { mode: 'broadcast', seats: [{ cli: 'claude' }, { cli: 'codex' }] }, /알 수 없는 방식/],
     ['홈 밖의 작업 폴더', { cwd: '/etc' }, /홈 폴더 안/], // README: 서버는 홈 안의 실제로 있는 폴더만 받는다

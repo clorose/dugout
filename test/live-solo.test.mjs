@@ -213,7 +213,7 @@ test('방: 선택지로 물으면 어떤 권한이든 사용자에게 오고, �
     const { dir, start, ais, idleNow } = room({ perm }); postToInbox(dir, '도구:AskUserQuestion'); start();
     const [a] = await until(() => loadState(dir)?.asking?.length && loadState(dir).asking, '물음'); assert.deepEqual([a.kind, a.qs], ['choice', ['계절은?', '과일은?']]);
     const e = loadHistory(dir).find(x => x.event === 'ask'); assert.deepEqual([e.form, e.qs[0].opts, e.qs[1].multi], ['choice', [{ t: '봄', d: '따뜻함' }, { t: '여름', d: '' }], true]);
-    assert.match(render(e, 'me').map(x => x.content).join(''), /1\. 봄 - 따뜻함/); assert.match((await roomCommand(dir, { name: '허락', args: '' })).text, /고른 답을/);
+    assert.match(render(e, 'me').map(x => x.content).join(''), /1\. 봄 - 따뜻함/); assert.match((await roomCommand(dir, { name: '허락', args: '' })).text, /선택한 답을/);
     assert.throws(() => answerAsk(dir, a.id, true, { '계절은?': '봄' }), /질문마다/); assert.throws(() => answerAsk(dir, a.id, false, { '계절은?': '봄', '과일은?': '배' }));
     answerAsk(dir, a.id, true, { '계절은?': '봄', '과일은?': '사과, 배', '없는 질문': 'x' }); await until(() => ais().length === 1 && idleNow(), '답');
     assert.deepEqual(ais(), ['답 allow {"계절은?":"봄","과일은?":"사과, 배"}']); assert.deepEqual(loadHistory(dir).find(x => x.event === 'answer').picks, [['계절은?', '봄'], ['과일은?', '사과, 배']]);

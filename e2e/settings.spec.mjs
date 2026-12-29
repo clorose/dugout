@@ -19,9 +19,9 @@ for (const width of [1440, 390]) test(`첫 실행 ${width}px: 연결 안내 → 
     // 터미널에서 로그인하고 돌아오면(창이 다시 앞으로 오면) 스스로 다시 확인하고 모델 목록을 편다
     app.fakeState('login.json', { codex: false, agy: false, opencode: false });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(view.locator('h1')).toHaveText('쓸 모델을 고르세요');
+    await expect(view.locator('h1')).toHaveText('사용할 모델을 선택하세요');
     await view.locator('[data-ai="claude"] label', { hasText: 'Opus' }).click();
-    await expect(view.locator('.first-foot')).toContainText('고른 모델 1개');
+    await expect(view.locator('.first-foot')).toContainText('선택한 모델 1개');
     expect(await overflowX(page)).toBe(0);
     expect(saved(app)).toMatchObject({ models: [{ id: 'claude:opus' }], base: 'claude:opus', fns: {} });
 

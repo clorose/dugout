@@ -35,9 +35,9 @@ test.afterAll(async () => { const { left } = await app.stop(); expect(left).toEq
 test('1:1 채널이 어디서 고치는지 알려 준다: 커밋이 없거나 git 저장소가 아니면 원래 폴더다', async ({ page }) => {
   await gotoApp(page, app); const note = page.locator('#whoNote'), at = dir => page.evaluate(d => openNew(d, 'solo'), dir);
   app.git(app.proj('no-commit'), 'init', '-q');
-  await at(app.proj('no-commit')); await expect(note).toContainText('커밋이 없어서'); await expect(note).toContainText('바로 고칩니다');
+  await at(app.proj('no-commit')); await expect(note).toContainText('커밋이 없어서'); await expect(note).toContainText('바로 수정합니다');
   await at(app.proj('plain-notes')); await expect(note).toContainText('git 저장소가 아니어서');
-  await at(app.proj('repo-one')); await expect(note).toContainText('워크트리(git)에서 안전하게 고칩니다.');
+  await at(app.proj('repo-one')); await expect(note).toContainText('워크트리(git)에서 안전하게 수정합니다.');
 });
 
 test('프로젝트 줄의 +: 글 없이 만들면 AI를 부르지 않고, git 저장소면 작업용 워크트리와 브랜치가 따로 생긴다', async ({ page }) => {
@@ -48,7 +48,7 @@ test('프로젝트 줄의 +: 글 없이 만들면 AI를 부르지 않고, git �
   await page.locator('#projects [data-newp="repo-one"]').click();
   await expect(page.locator('#newHead')).toHaveText('Claude에게 무엇을 시킬까요?');
   await expect(page.locator('#modeSeg [data-mode="solo"]')).toHaveClass(/on/);
-  await expect(page.locator('#whoNote')).toContainText('repo-one 의 워크트리(git)에서 안전하게 고칩니다.');
+  await expect(page.locator('#whoNote')).toContainText('repo-one의 워크트리(git)에서 안전하게 수정합니다.');
   await expect(page.locator('#create')).toHaveText('만들기'); // 첫 글이 없으면 빈 채널만 만든다
   await page.locator('#create').click();
   await expect(page.locator('#chat')).toBeVisible();
@@ -176,7 +176,7 @@ test('만들 수 없는 채널: 폴더 없는 1:1, 홈 밖 폴더, 없는 폴더
   // [L3·Neg] ui/server.mjs POST /api/rooms 의 입력 검사 (화면을 거치지 않고 보내도 같다)
   const before = app.roomIds(), wt = branches();
   for (const [body, error] of [
-    [{ mode: 'solo', seats: [{ cli: 'claude' }], text: '폴더 없이' }, '채팅은 작업 폴더를 골라야 합니다.'],
+    [{ mode: 'solo', seats: [{ cli: 'claude' }], text: '폴더 없이' }, '채팅은 작업 폴더를 선택해야 합니다.'],
     [{ mode: 'solo', cwd: '/etc', seats: [{ cli: 'claude' }], text: '홈 밖' }, '홈 폴더 안의 폴더만 고를 수 있습니다'],
     [{ mode: 'solo', cwd: `${app.home}/../outside`, seats: [{ cli: 'claude' }], text: '.. 로 나가기' }, '홈 폴더 안의 폴더만 고를 수 있습니다'],
     [{ mode: 'debate', cwd: `${app.home}/work/no-such-folder`, text: '없는 폴더' }, '없는 폴더입니다'],

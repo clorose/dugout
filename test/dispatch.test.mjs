@@ -283,7 +283,7 @@ test('숫자는 그 번호의 채팅이, 글자는 그 프로젝트의 새 채�
   number('위', '최근', '보기만', '혼자');
   const sessions = [sess('위', 'app', { since: 1, reply: { text: '', ts: 1 } }), sess('최근', 'app'), sess('보기만', 'app', { canReply: false }), sess('혼자', null)], rows = [seat(1, 'app', '위', '최근')];
   const r = (await plan('1/ 가\n2/ 나\nA/ 다\n4/ 라\n3/ 마\n9/ 바\nC/ 사', { ai: never, sessions, rows })).items;
-  assert.deepEqual(r.map(i => [i.no, i.target?.id ?? i.target?.kind ?? null, i.path != null, i.error]), [['1', '위', true, null], ['2', '최근', true, null], ['A', 'new', true, null], ['4', '혼자', false, null], ['3', null, false, '3번 채팅에는 말을 걸 수 없습니다.'], ['9', null, false, '9번 채팅이 없습니다.'], ['C', null, false, 'C 프로젝트가 없습니다.']]);
+  assert.deepEqual(r.map(i => [i.no, i.target?.id ?? i.target?.kind ?? null, i.path != null, i.error]), [['1', '위', true, null], ['2', '최근', true, null], ['A', 'new', true, null], ['4', '혼자', false, null], ['3', null, false, '3번 채팅에는 메시지를 보낼 수 없습니다.'], ['9', null, false, '9번 채팅이 없습니다.'], ['C', null, false, 'C 프로젝트가 없습니다.']]);
   const gone = await plan('2/ 나', { ai: never, sessions: sessions.slice(0, 1), rows }); assert.deepEqual([gone.items[0].target, gone.items[0].error], [null, '2번 채팅이 없습니다.']); // 그사이 닫힌 대화
   const sent = []; const { results } = await dispatch([r[3]], { send: never, sendSession: async (id, t) => { sent.push([id, t]); } }); assert.deepEqual([sent, results[0].ok], [[['혼자', '라']], true]); // 프로젝트가 없는 채팅에도 간다
 });

@@ -18,7 +18,7 @@ test('프로젝트를 누르면 코치가 먼저 나온다. AI는 부르지 않�
   const app = await start(); try {
     await page.setViewportSize({ width: 1440, height: 900 }); await go(page, app);
     await expect(page.locator('#title')).toContainText('코치'); await expect(page.locator('#title')).toContainText('moon-farm만 봅니다');
-    await expect(page.locator('#log')).toContainText('작업을 지시합니다'); await expect(page.locator('[data-coach]')).toHaveClass(/sel/); await expect(page.locator('[data-coach]')).toContainText('답을 기다리는 채팅 1개');
+    await expect(page.locator('#log')).toContainText('작업을 지시합니다'); await expect(page.locator('[data-coach]')).toHaveClass(/sel/); await expect(page.locator('[data-coach]')).toContainText('응답 대기 중인 채팅 1개');
     await expect(page.locator('.dsec.talks .dr')).toHaveCount(3); await expect(page.locator('.dsec.talks .no')).toHaveText(['1', '2', '3']); await expect(page.locator('[data-ptab="tree"]')).toHaveText('워크트리1');
     await expect(page.locator('#roomPerm')).toBeHidden(); await expect(page.locator('#roomMore')).toHaveCount(0); await shot(page, 'coach');
     await page.locator('[data-ptab="tree"]').click(); await expect(page.locator('.plist li')).toContainText('feat/fishing'); await shot(page, 'trees');
@@ -47,7 +47,7 @@ test('맡겨 둔 일: 앞의 채팅이 끝나면 코치가 깨어나 다음 채�
     await page.locator('#input').fill('모델 끝나면 수확 이어서 만들게 해'); await page.locator('#send').click();
     const step = page.locator('#roomW .step'); await expect(step).toContainText('작물 모델 깎기 끝나면 밭 심기와 수확에 수확 만들기를 시키기', { timeout: 15000 }); await expect(step).toContainText('기다리는 중');
     const asked = app.aiCalls().find(c => c.prompt.includes('모델 끝나면')); expect(asked.prompt).toContain('[지금 상황]'); expect(asked.prompt).toContain('[[commit: all]]'); expect(asked.prompt).not.toContain('지침이 바뀌었습니다'); expect(asked.prompt).toMatch(/1\. 작물 모델 깎기 · Codex · 일하는 중 \| ID: r-model/); expect(asked.prompt).not.toContain('심기까지 됐습니다'); expect(asked.prompt).not.toContain('feat/fishing');
-    await expect(page.locator('[data-coach]')).toContainText('답을 기다리는 채팅 1개');
+    await expect(page.locator('[data-coach]')).toContainText('응답 대기 중인 채팅 1개');
     const n = app.aiCalls().length; await page.waitForTimeout(4000); expect(app.aiCalls()).toHaveLength(n); await expect(step).toHaveCount(1); await shot(page, 'waiting'); // 기다리는 동안 AI를 부르지 않는다
     rmSync(join(app.base, 'fake', 'hold'));
     await expect(page.locator('#log')).toContainText('에 시켰습니다', { timeout: 20000 }); await expect(page.locator('.cnote summary')).toContainText('작물 모델 깎기'); await expect(page.locator('#log .m.me')).toHaveCount(1); expect(app.aiCalls().some(c => c.prompt.includes('일을 마쳤습니다: 작물 모델 깎기') && c.prompt.includes('호박까지 만들었습니다.'))).toBe(true); await expect(step).toHaveCount(0);

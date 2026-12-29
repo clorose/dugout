@@ -368,7 +368,7 @@ test('작업 방 만들기: git 저장소가 아니면 작업 폴더를 바로 �
   const { state, header } = E.openRoom({ key: k, cwd: plain, task: true, seats: [{ cli: 'codex', model: null }], title: '로그인 버그 고쳐' });
   assert.deepEqual([state.mode, state.chair, state.cwd, state.project, 'worktree' in state], ['solo', null, plain, k, false]);
   assert.deepEqual(state.members.map(m => m.id), ['codex']);
-  assert.equal(header, `**Codex**가 맡았습니다 · git 저장소가 아니라서 ${plain}를 바로 고칩니다 · 멈추려면 !중단`);
+  assert.equal(header, `**Codex**가 맡았습니다 · git 저장소가 아니라서 ${plain}를 바로 수정합니다 · 멈추려면 !중단`);
 });
 
 test('작업 방 만들기: git 저장소면 작업마다 새 브랜치의 워크트리에서 시작하고 원래 폴더는 그대로다', () => {
@@ -388,7 +388,7 @@ test('작업 방 만들기: git 저장소면 작업마다 새 브랜치의 워�
   assert.equal(git(src, 'branch', '--show-current'), 'main');
   assert.equal(git(src, 'status', '--porcelain'), 'M pay.ts\n?? refund.ts');
   assert.deepEqual(R.loadState(dir).worktree, wt, '워크트리 정보가 방에 저장된다');
-  assert.ok(header.includes(`의 새 브랜치 \`${wt.branch}\`에서 고칩니다`) && header.includes('커밋 안 된 변경 2개도 가져감'), header);
+  assert.ok(header.includes(`의 새 브랜치 \`${wt.branch}\`에서 수정합니다`) && header.includes('커밋 안 된 변경 2개도 가져감'), header);
 });
 
 test('작업 방 만들기: 방을 못 만들면 만들던 워크트리와 브랜치를 치운다', () => {
