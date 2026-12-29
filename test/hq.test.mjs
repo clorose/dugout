@@ -247,6 +247,15 @@ test('번호는 브리핑에 나오는 채팅에만 붙는다. 대기 중인 것
   const no = off.read[1], later = l.map(x => x.id === 'read' ? { ...x, readAt: now - 40 * M } : x); assert.deepEqual(at({}, later).read, [false, no]);
   at({}, later, now + 25 * H); assert.equal(numbers().has('read'), false); rmSync(join(ROOT, 'numbers.json'), { force: true });
 });
+test('브리핑에서 제외한 채팅과 프로젝트는 나오지 않고 번호도 없다. 남은 프로젝트의 글자는 그대로다', () => {
+  // [L3·Neg] [Inv] 감독도 이 목록만 본다(lib/manager.mjs의 selectTargets)
+  rmSync(join(ROOT, 'numbers.json'), { force: true }); const l = [s('a1', 'app', { unseen: true }), s('w1', 'web', { unseen: true }), s('w2', 'web', { state: 'blocked' })];
+  const rows = off => headquarters({ rooms: [], sessions: l, servers: [], order: ['app', 'web'] }, { read: 30, stale: 24, rest: 0 }, now, off).map(r => [r.name, r.n, r.talks.map(t => t.id).sort()]);
+  assert.deepEqual(rows({ chats: {}, projects: [] }), [['app', 1, ['a1']], ['web', 2, ['w1', 'w2']]]);
+  rmSync(join(ROOT, 'numbers.json'), { force: true }); // 쓰던 번호는 하루 남으므로 처음부터 센다
+  assert.deepEqual(rows({ chats: { w2: '' }, projects: ['app'] }), [['web', 2, ['w1']]]); assert.deepEqual([...numbers().keys()], ['w1']);
+  rmSync(join(ROOT, 'numbers.json'), { force: true });
+});
 const hq = rooms => headquarters({ rooms, sessions: [], servers: [], order: ['app'] });
 
 test('허들을 열면 작업 방의 답 끝 질문을 뒤에서 읽어 두고, 묻는 대화가 먼저 지시를 받는다', async () => {

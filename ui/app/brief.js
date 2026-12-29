@@ -11,6 +11,7 @@ function drawBrief() {
   $('#briefGo').textContent = b.done ? tr('brief.again') : b.busy ? tr('hq.briefing') : tr('brief.go');
   $('#briefGo').disabled = !!b.busy || !b.done && !on.length; $('#briefGo').classList.toggle('ghost', !!b.done);
   for (const x of $('#briefBody').querySelectorAll('input')) x.disabled = !!b.busy;
+  $('#briefAll').hidden = !!b.done || b.items.length < 2; $('#briefAll').disabled = !!b.busy; $('#briefAll').textContent = tr(b.items.every(x => b.picks.has(x.id)) ? 'brief.allOff' : 'brief.all');
 }
 function listBrief() {
   const b = BRIEF, row = x => `<label class="mf bf"><input type="checkbox" value="${esc(x.id)}"${b.picks.has(x.id) ? ' checked' : ''}><span class="t">${briefName(x)}</span><small>${esc(x.saved ? tr('brief.saved') : ago(x.at))}</small></label>`;
@@ -26,6 +27,7 @@ async function openBrief() {
   Object.assign(b, r, { picks: new Set(r.items.filter(x => x.pick).map(x => x.id)) }); listBrief();
 }
 $('#briefBody').onchange = e => { const b = BRIEF; if (!b || !e.target.value) return; if (e.target.checked) b.picks.add(e.target.value); else b.picks.delete(e.target.value); drawBrief(); };
+$('#briefAll').onclick = () => { const b = BRIEF; if (!b || b.busy) return; b.picks = new Set(b.items.every(x => b.picks.has(x.id)) ? [] : b.items.map(x => x.id)); for (const x of $('#briefBody').querySelectorAll('input')) x.checked = b.picks.has(x.value); drawBrief(); };
 $('#briefForm').onsubmit = async e => {
   e.preventDefault(); const b = BRIEF; if (!b || b.busy) return;
   if (b.done) return openBrief();

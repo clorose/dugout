@@ -65,7 +65,7 @@ import { watchPeer } from '../lib/peer-server.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
 import { compactIdle } from '../lib/idle-compact.mjs';
-import { setTag, setTagName, setTimes, timesOf, loadTags } from '../lib/tags.mjs';
+import { setTag, setTagName, setTimes, setIgnored, timesOf, loadTags } from '../lib/tags.mjs';
 import { setTitle, linkTitle, loadTitles } from '../lib/titles.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
 import { shownPath, shownHeaders, framed, withLocalImages } from '../lib/visuals.mjs';
@@ -316,7 +316,7 @@ async function handle(req, res) {
     for (const x of [...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions]) if (x.source !== 'peer' && x.source !== 'remote' && !x.host) { const g = gapOf(untilde(x.at ?? x.project ?? '')); for (const k of ['behind', 'ahead']) if (g?.[k]) x[k] = { n: g[k], base: g.base }; } // 채팅 줄의 'n커밋 뒤'와 'main에 없는 커밋 n개'
     // 숨긴 채팅의 워크트리는 워크트리 탭에 안 나오므로 거기 남은 것을 그 줄에 적는다. 원래 폴더의 것은 코치 줄의 '정리'에 나온다
     for (const x of away) if (!['peer', 'remote'].includes(x.source) && !x.host && x.project) { const at = untilde(x.project), t = topOf(at); if (t?.tree) { const files = dirtyCount(t.top), g = gapOf(at); if (files || g?.ahead) x.left = { files, commits: g?.ahead ?? 0, base: g?.base }; } }
-    return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, times: timesOf(), jobs: jobs(), manager: { ...managerState(), error: mgrError }, ui: uiVersion(), appVersion: loadChangelog().version });
+    return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, times: timesOf(), ignored: loadTags().ignored, jobs: jobs(), manager: { ...managerState(), error: mgrError }, ui: uiVersion(), appVersion: loadChangelog().version });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
   if (req.method === 'POST' && p === '/api/upload') {
@@ -397,6 +397,11 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/times') {
     const b = await readBody(req);
     try { return json(res, 200, setTimes(b)); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // 브리핑에서 무시하기·되돌리기. { id, title | project, on }
+  if (req.method === 'POST' && p === '/api/ignore') {
+    const b = await readBody(req);
+    try { return json(res, 200, setIgnored({ ...b, on: b?.on !== false })); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 태그 이름 바꾸기. { color, name } (빈 이름 = 색 이름으로 되돌리기)
   if (req.method === 'POST' && p === '/api/tag-name') {

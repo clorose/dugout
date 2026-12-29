@@ -33,7 +33,7 @@ const syncSeats = () => { const busy = !!cmdIn.value.trim() || !!PLAN; if (busy 
 const SETTLED = new Set(); // 방금 답한 것. 그 AI가 일을 시작하기 전까지 다시 묻지 않게
 function decisions(by = itemsById()) {
   // 제안한 뒤에 그 채팅에 새 말이 왔으면 지난 제안이다 (보내려 해도 서버가 막는다)
-  const last = new Map((DASHDATA?.hq ?? []).flatMap(r => r.talks.map(t => [t.id, t.at]))), held = (DASHDATA?.jobs ?? []).filter(j => j.status === 'held' && !(last.get(j.target.id) > j.at)), left = new Map(held.map(j => [j.target.id, j]));
+  const last = new Map((DASHDATA?.hq ?? []).flatMap(r => r.talks.map(t => [t.id, t.at]))), held = (DASHDATA?.jobs ?? []).filter(j => j.status === 'held' && !ignored(j.target.id, j.project) && !(last.get(j.target.id) > j.at)), left = new Map(held.map(j => [j.target.id, j]));
   const keyOf = t => `t:${t.id}:${t.perm?.id ?? t.at}`, answered = t => SETTLED.has(keyOf(t)) || t.status !== 'blocked' && (DASHDATA?.hqLog ?? []).some(e => e.id === t.id && e.at > t.at);
   const asks = (DASHDATA?.hq ?? []).flatMap(r => r.talks.filter(t => by.has(t.id) && !answered(t) && (t.status === 'blocked' || left.has(t.id) || t.status !== 'working' && (t.ask || t.mergeAsk || t.draft || t.status === 'merge') && (PICKED === t.id || (inBrief(t) || left.has(t.id)) && talkGroup(t, by) !== 'stale'))).map(t => { const job = left.get(t.id); left.delete(t.id); return { key: keyOf(t), at: t.at, t, x: by.get(t.id), project: r.name, job }; }));
   return [...asks, ...[...left.values()].map(j => ({ key: `h:${j.id}`, at: j.at, t: { id: j.target.id, kind: j.target.kind, title: j.target.title, agents: [], canReply: false }, x: by.get(j.target.id), project: j.project, job: j }))].sort((a, b) => a.at - b.at);
@@ -192,12 +192,12 @@ function renderHq() {
   setHead(tr('hq.title'), ''); $('#projNew').hidden = true; $('#actSeg').hidden = true;
   $('#mgrRow').innerHTML = `<button type="button" class="crow${current || currentAgent ? '' : ' sel'}" data-mgr><span class="cface mgr">${MGR_SVG}</span><span class="ct"><b>${esc(tr('mgr.title'))}</b><span>${esc([sum, nw && tr('hq.sumWorking', { n: nw })].filter(Boolean).join(' · '))}</span><span class="mgrnow"></span></span></button>`; drawNow();
   // 진행 중과 같은 줄을 쓴다. 미리보기는 묻는 말이나 요약이 정리한 말이 먼저다
-  const lined = (x, t) => x.reply && t.line && t.status !== 'working' && t.status !== 'blocked' ? { ...x, reply: { ...x.reply, text: t.line } } : x, row = t => by.has(t.id) ? rowOf(lined(by.get(t.id), t)) : '';
+  const lined = (x, t) => x.reply && t.line && t.status !== 'working' && t.status !== 'blocked' ? { ...x, reply: { ...x.reply, text: t.line } } : x, row = t => by.has(t.id) ? `<div class="hqr">${rowOf(lined(by.get(t.id), t))}${ignBtn('chat', t.id)}</div>` : '';
   const old = r => { const open = staleOpen.has(r.name ?? '') || !!q; return r.stale.length ? `<div class="dsec stale${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-hqstale="${esc(r.name ?? '')}" aria-expanded="${open}" title="${esc(tr('wait.staleNote', { n: TIMES().stale }))}">${CHV}<span>${esc(tr('wait.stale'))} · ${r.stale.length}</span></button></h3>${open ? r.stale.map(row).join('') : ''}</div>` : ''; };
   const plug = r => r.servers.length ? `<span class="sv" title="${esc(`${tr('srv.isOn')} · ${r.servers.join(', ')}`)}">${ICON.plug(true)}</span>` : '';
   const name = r => r.n ? `<button type="button" class="hqh" data-n="${letterOf(r.n)}" title="${esc(tr('hq.newIn', { name: r.name }))}"><b>${letterOf(r.n)}</b><span>${esc(r.name)}</span>${plug(r)}</button>` : `<div class="hqh"><span>${esc(tr('hq.noProject'))}</span></div>`;
-  const html = (busy.map(r => `<section class="hqg">${name(r)}${r.live.map(row).join('')}${old(r)}</section>`).join('') || (q ? `<div class="dempty"><b>${esc(tr('list.notFoundTitle'))}</b></div>` : all.length && !restOn() ? `<div class="dempty"><b>${esc(tr('hq.emptyLive'))}</b>${esc(tr('hq.emptyLiveDesc'))}</div>` : quiet.length ? '' : `<div class="dempty"><b>${esc(tr('hq.emptyTitle'))}</b>${esc(tr('hq.emptyDesc'))}</div>`))
-    + (quiet.length ? `<div class="hqq"><div>${quiet.slice(0, quietAll ? 1e9 : 24).map(r => `<button type="button" data-n="${letterOf(r.n)}" title="${esc(tr('hq.newIn', { name: r.name }))}"><b>${letterOf(r.n)}</b>${esc(r.name)}${r.servers.length ? ICON.plug(true) : ''}</button>`).join('')}${quiet.length > 24 && !quietAll ? `<button type="button" data-quiet>${esc(tr('hq.quietMore', { n: quiet.length - 24 }))}</button>` : ''}</div></div>` : '');
+  const html = (busy.map(r => `<section class="hqg">${r.n ? `<div class="hqr">${name(r)}${ignBtn('proj', r.name)}</div>` : name(r)}${r.live.map(row).join('')}${old(r)}</section>`).join('') || (q ? `<div class="dempty"><b>${esc(tr('list.notFoundTitle'))}</b></div>` : all.length && !restOn() ? `<div class="dempty"><b>${esc(tr('hq.emptyLive'))}</b>${esc(tr('hq.emptyLiveDesc'))}</div>` : quiet.length ? '' : `<div class="dempty"><b>${esc(tr('hq.emptyTitle'))}</b>${esc(tr('hq.emptyDesc'))}</div>`))
+    + (quiet.length ? `<div class="hqq"><div>${quiet.slice(0, quietAll ? 1e9 : 24).map(r => `<button type="button" data-n="${letterOf(r.n)}" title="${esc(tr('hq.newIn', { name: r.name }))}"><b>${letterOf(r.n)}</b>${esc(r.name)}${r.servers.length ? ICON.plug(true) : ''}</button>`).join('')}${quiet.length > 24 && !quietAll ? `<button type="button" data-quiet>${esc(tr('hq.quietMore', { n: quiet.length - 24 }))}</button>` : ''}</div></div>` : '') + (ignCount() && !q ? `<button type="button" class="ignc" data-ignset>${esc(tr('ign.count', { n: ignCount() }))}</button>` : '');
   const list = $('#dashList'), first = !lastDashHtml, top = $('#dashBody').scrollTop;
   if (html !== lastDashHtml && !list.querySelector('.armed, .aerr:not(:empty), .acts button:disabled')) { syncHtml(list, lastDashHtml = html); $('#dashBody').scrollTop = top; if (first) list.querySelector('.dr.sel')?.scrollIntoView({ block: 'center' }); }
   renderFeed(asks);
@@ -317,7 +317,9 @@ function openMgr() {
 $('#mgrRow').onclick = e => { if (e.target.closest('[data-mgr]')) openMgr(); };
 // 왼쪽 목록에서 누른 것 → 처리했는지. 프로젝트를 누르면 그 프로젝트에 새로 시킬 말을 쓴다
 function hqPress(d) {
-  if ('quiet' in d) { quietAll = true; renderHq(); }
+  if ('ignore' in d) setIgnore(d.ignore === 'proj' ? { project: d.of } : { id: d.of });
+  else if ('ignset' in d) openIgn();
+  else if ('quiet' in d) { quietAll = true; renderHq(); }
   else if ('hqstale' in d) toggleHqStale(d.hqstale);
   else if (d.n) { PICKED = null; openMgr(); cmdIn.value = `${cmdIn.value.trimEnd()}${cmdIn.value.trim() ? '\n' : ''}${d.n}/ `; syncCmd(); renderFeed(); cmdIn.focus(); cmdIn.setSelectionRange(cmdIn.value.length, cmdIn.value.length); }
   else return false;

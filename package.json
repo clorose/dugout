@@ -246,6 +246,7 @@
     "ui/app/tidy.js",
     "ui/app/pull.js",
     "ui/app/brief.js",
+    "ui/app/ignore.js",
     "ui/app/coach.js",
     "ui/app/room.js",
     "ui/app/steps.js",

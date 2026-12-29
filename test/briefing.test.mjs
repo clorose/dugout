@@ -73,6 +73,17 @@ test('받기 전에 보여 줄 것: AI 없이 모두 보이고, 답을 기다리
   assert.deepEqual(plan.items.filter(x => !x.need).map(x => [x.id, x.pick, x.saved, x.chars]), [['cc:work', false, false, 'cc:work 답'.length]]); assert.ok(!('text' in plan.items[0]));
   await briefing({ ai: async () => lines(1), save: true, rooms: [], sessions, ids: ['cc:work'] }); assert.equal((await briefPlan({ rooms: [], sessions })).items.find(x => x.id === 'cc:work').saved, true);
 });
+test('요약에 처음 골라 두는 것은 브리핑에 표시하는 것과 같고, 제외한 것은 목록에도 안 나온다', async () => {
+  // [DT] 활동 중만 / 대기 중 포함 × 활동 중 · 대기 중 · 한참 멈춘 것 · 제외
+  const { briefPlan } = await import('../lib/briefing.mjs'), { setTimes, setIgnored } = await import('../lib/tags.mjs'), now = Date.now(), H = 3600_000;
+  const s = (id, ago, o) => ({ id, canReply: true, title: id, status: 'idle', projectName: 'api', reply: { text: '답', ts: now - ago * H }, readAt: now - ago * H, ...o });
+  const sessions = [s('new', 1, { unseen: true, readAt: 0 }), s('rest', 5), s('stale', 40), s('off', 1, { unseen: true }), s('offp', 1, { unseen: true, projectName: 'web' })], plan = async () => (await briefPlan({ rooms: [], sessions })).items, picks = l => l.filter(x => x.pick).map(x => x.id);
+  try {
+    setIgnored({ id: 'off' }); setIgnored({ project: 'web' });
+    const l = await plan(); assert.deepEqual(picks(l), ['new']); assert.deepEqual(l.map(x => x.id), ['new', 'rest', 'stale'], '고르지 않은 것도 목록에서 더할 수 있다');
+    setTimes({ rest: 1 }); assert.deepEqual(picks(await plan()), ['new', 'rest']);
+  } finally { rmSync(join(ROOT, 'tags.json'), { force: true }); }
+});
 test('고른 대화만 정리한다. 20개보다 많이 고르면 빼지 않고 나눠서 맡긴다', async () => {
   const sessions = Array.from({ length: 23 }, (_, i) => ({ id: `cc:p${i}`, unseen: i > 0, canReply: true, title: 't', status: 'idle', since: i + 1, reply: { text: `답${i}.`, ts: i + 1 } })), asked = [];
   const ai = async p => { asked.push(p); return JSON.stringify({ items: [...p.matchAll(/답(\d+)\./g)].map((m, i) => ({ n: i + 1, line: `줄${m[1]}` })) }); };

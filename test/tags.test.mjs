@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-tags-'));
 process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root'); mkdirSync(join(tmp, 'root', '.index'), { recursive: true });
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // 실제 ~/.claude의 열린 세션을 읽지 않게
-const { setTag, setTagName, loadTags, markArchive, markSessions, sessionWait, setTimes, timesOf, TIMES, COLORS, ARCHIVE, TAG_NAME_MAX, setMoved } = await import('../lib/tags.mjs');
+const { setTag, setTagName, loadTags, markArchive, markSessions, sessionWait, setTimes, timesOf, TIMES, COLORS, ARCHIVE, TAG_NAME_MAX, setMoved, setIgnored, isIgnored } = await import('../lib/tags.mjs');
 const { createRoom, appendHistory, markSeen, ROOT } = await import('../lib/room.mjs');
 const { roomInfo, dashboard } = await import('../lib/dashboard.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -152,10 +152,22 @@ test('회색을 다른 색으로 바꿔 보관을 풀어도 그때부터 2일을
 });
 test('태그 파일이 없거나 깨져 있어도 빈 태그로 읽는다', () => {
   // [L2·EP·invalid] [Assumption] 화면이 태그 파일 때문에 멈추지 않는다
-  assert.deepEqual(loadTags(), { tags: {}, kept: {}, names: {}, times: {}, moved: {} });
+  assert.deepEqual(loadTags(), { tags: {}, kept: {}, names: {}, times: {}, moved: {}, ignored: { chats: {}, projects: [] } });
   writeFileSync(FILE, '{"tags": {"a": "bl');
-  assert.deepEqual(loadTags(), { tags: {}, kept: {}, names: {}, times: {}, moved: {} });
+  assert.deepEqual(loadTags(), { tags: {}, kept: {}, names: {}, times: {}, moved: {}, ignored: { chats: {}, projects: [] } });
 });
+
+// ---------- 브리핑에서 제외 ----------
+test('브리핑에서 제외: 채팅과 프로젝트를 넣고 되돌린다. 태그와 시간은 그대로 남고, 같은 것을 두 번 넣어도 하나다', () => {
+  // [L1·EP] [Inv]
+  setTag('a', 'red'); setTimes({ rest: 1 }); setIgnored({ id: 'a', title: '제목' }); setIgnored({ project: 'app' }); setIgnored({ project: 'app' });
+  assert.deepEqual(loadTags().ignored, { chats: { a: '제목' }, projects: ['app'] }); assert.equal(loadTags().tags.a, 'red'); assert.equal(timesOf().rest, 1);
+  assert.deepEqual([{ id: 'a' }, { id: 'b', projectName: 'app' }, { id: 'b', projectName: 'web' }, { id: 'b' }].map(x => isIgnored(x)), [true, true, false, false]);
+  setTag('a', null); assert.deepEqual(loadTags().ignored.projects, ['app'], '다른 것을 저장해도 지워지지 않는다');
+  setIgnored({ id: 'a', on: false }); setIgnored({ project: 'app', on: false }); assert.deepEqual(loadTags().ignored, { chats: {}, projects: [] });
+  for (const bad of [{}, { id: '' }, { project: 3 }]) assert.throws(() => setIgnored(bad)); // [L2·EP·invalid]
+});
+test('제외한 세션을 채널로 옮기면 새 채널도 제외된 채다', () => { setIgnored({ id: 'orca:a', title: 'A' }); setMoved('orca:a', 'room-a'); assert.ok(isIgnored({ id: 'room-a' })); });
 
 // ---------- 태그 이름 ----------
 test('태그 이름은 기본이 색 이름이라 처음에는 붙인 이름이 없다', () => {

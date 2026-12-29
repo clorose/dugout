@@ -243,7 +243,8 @@
         <div class="set-row"><div><b id="lbSum" data-i18n="set.tokSum">누적 토큰 표시</b><small class="set-note" data-i18n="set.tokSumDesc">채팅 상단 '현재' 옆에 이 채팅에서 지금까지 사용한 토큰 합계를 표시합니다. /clear를 해도 유지되며, 이 기기에만 적용됩니다.</small></div><div class="theme two" id="sumSeg" role="group" aria-labelledby="lbSum"><button type="button" data-toksum="0" data-i18n="set.noteOff">끔</button><button type="button" data-toksum="1" data-i18n="set.noteOn">켬</button></div></div>
         <div class="set-row"><div><b id="lbNote" data-i18n="set.note">답변 도착 알림</b><small class="set-note" data-i18n="set.noteDesc">lycao를 보고 있지 않을 때 이 기기에만 알립니다. 누르면 그 대화가 열립니다.</small><p class="err-text" id="noteErr" role="alert"></p></div><div class="theme two" id="noteSeg" role="group" aria-labelledby="lbNote"><button type="button" data-note="0" data-i18n="set.noteOff">끔</button><button type="button" data-note="1" data-i18n="set.noteOn">켬</button></div></div>
         <div class="set-row"><div><b id="lbPack" data-i18n="set.pack">유휴 대화 자동 압축</b><small class="set-note" data-i18n="set.packDesc">Claude 1:1 채널이 20만 토큰을 넘고 54분간 대화가 없으면 자동 압축합니다. 재개 시 토큰 사용량을 줄이며, 이전 대화는 요약본으로 유지됩니다.</small></div><div class="theme two" id="packSeg" role="group" aria-labelledby="lbPack"><button type="button" data-pack="0" data-i18n="set.noteOff">끔</button><button type="button" data-pack="1" data-i18n="set.noteOn">켬</button></div></div>
-        <div class="set-row"><div><b id="lbRest" data-i18n="set.rest">브리핑에 대기 중인 채팅도 보기</b><small class="set-note" data-i18n="set.restDesc">끄면 활동 중인 채팅만 나옵니다. 번호는 브리핑에 나오는 채팅에만 붙습니다.</small></div><div class="theme two" id="restSeg" role="group" aria-labelledby="lbRest"><button type="button" data-rest="0" data-i18n="set.noteOff">끔</button><button type="button" data-rest="1" data-i18n="set.noteOn">켬</button></div></div>
+        <div class="set-row"><div><b id="lbRest" data-i18n="set.rest">브리핑에 표시할 채팅</b><small class="set-note" data-i18n="set.restDesc">요약을 열 때 기본으로 선택되는 채팅도 이 설정을 따릅니다. 번호는 브리핑에 표시되는 채팅에만 붙습니다.</small></div><div class="theme two" id="restSeg" role="group" aria-labelledby="lbRest"><button type="button" data-rest="0" data-i18n="set.restLive">활동 중만</button><button type="button" data-rest="1" data-i18n="set.restAll">대기 중 포함</button></div></div>
+        <div class="set-row" id="ignRow"><div><b id="lbIgn" data-i18n="act.ignore">브리핑에서 제외</b><small class="set-note" data-i18n="ign.desc">브리핑과 요약에 표시하지 않고 감독도 확인하지 않습니다. 채팅은 그대로 유지됩니다.</small><p class="err-text" id="ignErr" role="alert"></p></div><select id="ignAdd" class="set-sel" aria-labelledby="lbIgn"></select><div id="ignList"></div></div>
         <div class="set-row"><b id="lbT-read" data-i18n="set.timeRead">읽은 대화 활동 유지 시간</b><select id="timeRead" class="set-sel" data-time="read" aria-labelledby="lbT-read"></select></div>
         <div class="set-row"><b id="lbT-stale" data-i18n="set.timeStale">오래 멈춘 대화 접기</b><select id="timeStale" class="set-sel" data-time="stale" aria-labelledby="lbT-stale"></select></div>
         <div class="set-row"><b id="lbT-auto" data-i18n="set.timeAuto">응답 없는 대화 자동 보관</b><select id="timeAuto" class="set-sel" data-time="auto" aria-labelledby="lbT-auto"></select></div>
@@ -297,7 +298,7 @@
   <div class="fhead"><b id="briefH" data-i18n="hq.brief">브리핑</b><button type="button" id="briefClose" data-i18n="common.close">닫기</button></div>
   <form id="briefForm">
     <div class="mb" id="briefBody"></div>
-    <div class="ma"><p class="err-text" id="briefErr" role="alert"></p><p class="mn" id="briefSum" role="status"></p><button type="submit" class="btn" id="briefGo"></button></div>
+    <div class="ma"><p class="err-text" id="briefErr" role="alert"></p><p class="mn" id="briefSum" role="status"></p><button type="button" class="btn ghost" id="briefAll" hidden></button><button type="submit" class="btn" id="briefGo"></button></div>
   </form>
 </dialog>
 
@@ -450,6 +451,7 @@
 <script src="/app/tidy.js"></script>
 <script src="/app/pull.js"></script>
 <script src="/app/brief.js"></script>
+<script src="/app/ignore.js"></script>
 <script src="/app/pics.js"></script>
 <script src="/app/session.js"></script>
 <script src="/app/tabs.js"></script>

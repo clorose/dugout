@@ -257,6 +257,7 @@ function showCtx(ch, x, y, extra = []) {
     + (soloCli ? `<div class="vars" role="group" aria-label="${esc(tr('ctx.iconColor'))}">${[0, 1, 2, 3].map(v => `<button type="button" data-avvar="${v}" aria-pressed="${curVar === v}" title="${esc(tr('ctx.iconN', { n: v + 1 }))}"><div class="av${v ? ` v${v}` : ''}" style="background:${faceOf(soloCli) ? `url(${apiUrl(`/avatars/${faceOf(soloCli)}.png`)}) center/cover` : colorOf(soloCli)}">${faceOf(soloCli) ? '' : esc(initial(AGENT_LABEL[soloCli] ?? soloCli))}</div></button>`).join('')}</div>` : '')
     + `<button type="button" data-act="pin">${esc(PINNED.has(id) ? tr('act.unpin') : tr('act.pin'))}</button>`
     + (canUnread(it) ? `<button type="button" data-act="unread">${esc(tr('act.markUnread'))}</button>` : '')
+    + (it.mode !== 'group' ? `<button type="button" data-act="ignore">${esc(tr(ignored(id) ? 'act.unignore' : 'act.ignore'))}</button>` : '')
     + (it.archived === 'auto' ? `<button type="button" data-tag="">${esc(tr('act.unarchive'))}</button>` : '')
     + (room && !isFar(id) ? `<button type="button" class="danger" data-act="delete">${esc(tr('act.delete'))}</button>`
       : closable ? `<button type="button" class="danger" data-act="close">${esc(tr('ctx.closeSession'))}</button>`
@@ -271,6 +272,7 @@ function showCtx(ch, x, y, extra = []) {
     if (b.dataset.act === 'extra') { e.stopPropagation(); return extra[b.dataset.x].run(); } // 여는 클릭이 바깥 클릭으로도 처리되어 바로 닫히지 않게
     if (b.dataset.avvar != null) return setAvVar(id, Number(b.dataset.avvar));
     if (b.dataset.act === 'pin') return togglePin(id);
+    if (b.dataset.act === 'ignore') return setIgnore({ id }, !ignored(id));
     if (b.dataset.act === 'unread') return markUnread(it);
     if (b.dataset.tag != null) return tagIt(id, b.dataset.tag && b.dataset.tag !== it.tag ? b.dataset.tag : null);
     const title = ch.title || it.title || tr('ctx.thisChat');
@@ -325,7 +327,7 @@ async function openProj(name) { const r = await api('/api/projects/open', { json
 // 왼쪽 프로젝트 줄과 태그 줄의 우클릭(폰은 길게 누르기)
 function sideMenu(el, x, y) {
   const p = el.closest('#projects [data-p], #projMore [data-p]')?.dataset.p, t = el.closest('#tagnav [data-f^="tag-"]')?.dataset.f.slice(4);
-  if (p) { menuAt(x, y, [...(isLocal ? [[tr('act.openFolder'), () => openProj(p), '', ICON.folder]] : []), [tr('act.removeProj'), () => removeProj(p), 'danger', ICON.trash]]); return true; }
+  if (p) { menuAt(x, y, [...(isLocal ? [[tr('act.openFolder'), () => openProj(p), '', ICON.folder]] : []), [tr(ignored(null, p) ? 'act.unignore' : 'act.ignore'), () => setIgnore({ project: p }, !ignored(null, p)), '', ignored(null, p) ? ICON_EYE : ICON_EYE_OFF], [tr('act.removeProj'), () => removeProj(p), 'danger', ICON.trash]]); return true; }
   if (t) { menuAt(x, y, [[tr('act.rename'), () => startRename(t)], ...(DASHDATA?.tagNames?.[t] ? [[tr('tag.resetTo', { name: tr(`tag.${t}`) }), async () => { renaming = t; renderNav(); $('#tagnav input.rn').value = ''; endRename(true); }]] : [])]); return true; }
   return false;
 }
@@ -430,7 +432,9 @@ async function renameSrv(s, clear = false) {
 }
 const CTX_ROW = '.dr[data-id], .dr[data-agent], .dr[data-sid]';
 { const box = $('#dashList');
+  const projMenu = (el, x, y) => { const p = el.closest('.hqr')?.querySelector('[data-ignore="proj"]')?.dataset.of; if (!p) return false; menuAt(x, y, [[tr('act.ignore'), () => setIgnore({ project: p }), '', ICON_EYE_OFF]]); return true; };
   box.addEventListener('contextmenu', e => {
+    if (projMenu(e.target, e.clientX, e.clientY)) return e.preventDefault();
     const ch = e.target.closest(CTX_ROW); if (!ch) return;
     if (ch.dataset.sid) {
       const s = srvList().find(x => x.id === ch.dataset.sid); if (!s?.key) return;
@@ -441,6 +445,7 @@ const CTX_ROW = '.dr[data-id], .dr[data-agent], .dr[data-sid]';
     e.preventDefault(); showCtx(ch, e.clientX, e.clientY);
   });
   box.addEventListener('touchstart', e => {
+    if (e.target.closest('.hqh[data-n]')) { const t = e.touches[0], el = e.target; longPressed = false; pressTimer = setTimeout(() => { longPressed = projMenu(el, t.clientX, t.clientY); }, 500); return; }
     const ch = e.target.closest(CTX_ROW); if (!ch) return;
     longPressed = false;
     const t = e.touches[0];
