@@ -63,7 +63,7 @@ import { hasPty, startPtySession } from '../lib/pty.mjs';
 import { hasRelays, runRelays, wakeText, noteLanded, landedFor } from '../lib/relay.mjs';
 import { dropMerge, mergeOrAsk, settleMerges } from '../lib/conflict.mjs';
 import { watchPeer } from '../lib/peer-server.mjs';
-import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, serverLog, marks } from '../lib/servers.mjs';
+import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, restartServer, serverLog, marks } from '../lib/servers.mjs';
 import { ackLoad, loadNow, stopLoad, tickLoad } from '../lib/load.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
 import { codeSince, releaseOld } from '../lib/code-stamp.mjs';
@@ -441,7 +441,7 @@ async function handle(req, res) {
   // 레포의 개발 서버 (lib/servers.mjs). 브라우저는 명령을 보내지 못하고, 찾은 서버 중에서 고르기만 한다
   if (req.method === 'GET' && p === '/api/repos') return json(res, 200, { repos: await reposWithServers() });
   // 로그 주소는 output이다. log?id=…는 브라우저의 광고 차단기가 막는다
-  const pm = p.match(/^\/api\/repos\/([^/]+)\/servers(?:\/(start|stop|output|scripts|add|remove|rename))?$/);
+  const pm = p.match(/^\/api\/repos\/([^/]+)\/servers(?:\/(start|stop|restart|output|scripts|add|remove|rename))?$/);
   if (pm) {
     const name = decodeURIComponent(pm[1]), act = pm[2];
     try {
@@ -453,6 +453,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'rename') { const b = await readBody(req); return json(res, 200, await renameServer(name, b.key, b.label)); }
       if (req.method === 'POST' && act === 'start') return json(res, 200, await startServer(name, (await readBody(req)).key));
       if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopServer(name, (await readBody(req)).id));
+      if (req.method === 'POST' && act === 'restart') return json(res, 200, await restartServer(name, (await readBody(req)).id));
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 대화형 세션 띄우기: lycao가 직접 터미널을 연다 (lib/pty.mjs). node-pty를 못 읽는 기기면 tmux로. 띄울 수 있는 CLI 목록은 설치된 것만

@@ -108,7 +108,7 @@ function drawServer() {
     .filter(x => x[1]).map(([k, v, c]) => `<dt>${k}</dt><dd class="${c ?? ''}">${v}</dd>`).join('');
   if (info !== infoDrawn) { $('#srvInfo').innerHTML = infoDrawn = info; } // 같으면 그대로 둔다 (글자를 고르는 중에 풀리지 않게)
   const up = s.on || s.starting, acts = $('#srvActs');
-  if (!srvBusy && !acts.querySelector('.armed')) acts.innerHTML = (s.key ? `<button type="button" class="btn ghost sm" data-srv="rename">${esc(tr('act.rename'))}</button>` : '') + (s.self ? `<small>${esc(tr('srv.selfScreen'))}</small>` : s.gone && !s.key ? '' : `<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-srv="${up ? 'stop' : 'start'}">${esc(up ? tr('act.stop') : tr('act.start'))}</button>${s.key && !up ? `<button type="button" class="btn ghost sm" data-srv="remove">${esc(tr('srv.removeFromList'))}</button>` : ''}`);
+  if (!srvBusy && !acts.querySelector('.armed')) acts.innerHTML = (s.key ? `<button type="button" class="btn ghost sm" data-srv="rename">${esc(tr('act.rename'))}</button>` : '') + (s.self ? `<small>${esc(tr('srv.selfScreen'))}</small>` : s.gone && !s.key ? '' : `${s.on && s.key ? `<button type="button" class="btn ghost sm" data-srv="restart">${esc(tr('act.restart'))}</button>` : ''}<button type="button" class="btn ghost sm ${up ? 'danger' : ''}" data-srv="${up ? 'stop' : 'start'}">${esc(up ? tr('act.stop') : tr('act.start'))}</button>${s.key && !up ? `<button type="button" class="btn ghost sm" data-srv="remove">${esc(tr('srv.removeFromList'))}</button>` : ''}`);
   // 받을 대화: 켠 대화가 먼저, 그다음 이 레포에서 답장할 수 있는 열린 세션과 1:1 작업 방
   const to = $('#srvTo'), keep = to.value, opts = [...(d?.sessions ?? []).filter(x => x.canReply && (x.projectName === s.project || x.id === s.owner?.id)).map(x => [`s:${x.id}`, `${x.title ?? tr('common.untitled')}${x.id === s.owner?.id ? tr('srv.ownerTag') : ''}`, x.id === s.owner?.id]),
     ...(d ? rooms(d) : []).filter(x => x.projectName === s.project && x.mode === 'solo' && !x.closed).map(x => [`r:${x.id}`, x.title, false])].sort((a, b) => b[2] - a[2]);
@@ -204,7 +204,7 @@ function renderDash() {
   renderActSeg(inActive() ? activeOf(d) : []);
   if (searchQ) return;
   // 버튼을 누르는 중이거나 오류를 보여 주는 동안은 다시 그리지 않는다 (5초마다 새로 받아도 그 줄이 사라지지 않게)
-  if ($('#dashList .armed, #dashList .aerr:not(:empty), #dashList .acts button:disabled, #dashList [data-rowsrv]:disabled')) return;
+  if ($('#dashList .armed, #dashList .aerr:not(:empty), #dashList .acts button:disabled, #dashList [data-rowsrv]:disabled, #dashList [data-stopalltemp]:disabled')) return;
     let html, n;
   if (PROJECT) {
     // 프로젝트: 코치와 탭(채팅·서버·워크트리)은 coach.js가 그린다
@@ -236,12 +236,14 @@ function renderDash() {
   if (FILTER === 'trash' && !PROJECT && !searchQ) html = trashBar() + (html || `<div class="dempty"><div class="ico">${ICON.trash}</div><b>${empty[0]}</b>${empty[1]}</div>`);
   const out = (html || `<div class="dempty"><div class="ico">${ICON.done}</div><b>${empty[0]}</b>${empty[1]}</div>`) + (FILTER === 'agents' && !PROJECT ? hiddenHtml(d.hidden) : '');
   if (out !== lastDashHtml) {
+    const ae = document.activeElement, keepSrvQ = ae?.id === 'srvQ', pos = keepSrvQ ? [ae.selectionStart, ae.selectionEnd] : null;
     syncHtml(list, lastDashHtml = out);
     $('#dashBody').scrollTop = top;
+    if (keepSrvQ) { const q = $('#srvQ'); if (q) { q.focus({ preventScroll: true }); if (pos) q.setSelectionRange(pos[0], pos[1]); } }
   }
 }
 function pickFilter(f, p = null) {
-  if (p !== PROJECT) PTAB = 'chat';
+  if (p !== PROJECT) { PTAB = 'chat'; SRV_Q = ''; SRV_ONLY_ON = false; }
   FILTER = p ? null : f; PROJECT = p; ACT = 'all'; picked = true; shown = PAGE; hidOpen = false;
   if (searchQ) { searchQ = ''; $('#dashQ').value = ''; }
   $('#dashBody').scrollTop = 0;

@@ -51,7 +51,7 @@ async function goHome(p, act) {
   } finally { homeBusy = null; IDLE.delete(p); await refresh(); loadIdle(); }
 }
 
-let PTAB = 'chat';
+let PTAB = 'chat', SRV_Q = '', SRV_ONLY_ON = false;
 const projTalks = p => { const l = talksOf(DASHDATA, p), d = x => !!x.kind && !x.source; return [l.filter(x => !d(x)), l.filter(d)]; };
 // 채팅 번호. 서버가 매기고(lib/numbers.mjs), 브리핑과 코치도 같은 번호를 쓴다
 const noOf = id => DASHDATA?.nos?.[id] ?? null, rowNo = id => (inProject() || inHq()) && noOf(id) ? `<span class="no">${noOf(id)}</span>` : '';
@@ -69,16 +69,44 @@ function chatTab(d, talks, none, how) {
   return (live.length ? `<section class="dsec talks">${rows(live)}</section>` : '')
     + (kept.length ? `<section class="dsec talks${on ? '' : ' folded'}"><h3><button type="button" class="sectog" data-sec="keptopen" aria-expanded="${on}">${CHV}<span>${esc(tr('nav.kept'))} · ${kept.length}</span></button></h3>${on ? rows(kept) : ''}</section>` : ''); // 보관됨은 접힌 것이 기본이라 펼친 것을 적어 둔다
 }
+function srvPortHtml(p, temp = false) {
+  const cls = `srv-port${temp ? ' temp' : ''}`, tx = `:${p}${isLocal ? ' ↗' : ''}`;
+  return isLocal ? `<a class="${cls}" href="http://localhost:${p}" target="_blank" rel="noopener" title="${esc(tr('srv.openAddr'))}">${tx}</a>` : `<span class="${cls}">${tx}</span>`;
+}
+function projServerCard(s) {
+  const name = srvName(s), boot = !!s.starting;
+  const ports = boot ? `<span class="srv-st boot">${esc(tr('srv.startingDots'))}</span>`
+    : s.ports?.length ? s.ports.map(p => srvPortHtml(p)).join('')
+    : `<span class="srv-st on">${esc(tr('srv.on'))}</span>`;
+  const time = s.on && s.since ? `<span class="srv-dur">${esc(dur(s.since))}</span>` : '';
+  return `<div class="dr srv srv-card ${boot ? 'boot' : 'on'} ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0"><div class="srv-top"><span class="srv-dot ${boot ? 'boot' : 'on'}" aria-hidden="true"></span><span class="srv-nm">${esc(name)}</span>${s.self ? '' : `<button type="button" class="qb stop" data-rowsrv="stop">${esc(tr('act.stop'))}</button>`}</div><div class="srv-bot">${ports}${time}</div></div>`;
+}
+function projServerIdle(s) {
+  const name = srvName(s);
+  return `<div class="dr srv srv-idle idle ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0"><span class="srv-dot off" aria-hidden="true"></span><span class="srv-nm">${esc(name)}</span>${s.busy ? `<span class="srv-busy">${esc(tr('srv.portBusy', { port: s.port }))}</span>` : ''}${s.key ? `<button type="button" class="off" data-rmsrv aria-label="${esc(tr('srv.removeNamed', { name }))}" title="${esc(tr('srv.removeFromList'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}<button type="button" class="qb start" data-rowsrv="start">${esc(tr('act.start'))}</button></div>`;
+}
+function projServerTemp(s) {
+  const name = srvName(s), sub = [s.worktree, byWord(s), s.since ? dur(s.since) : ''].filter(Boolean).join(' · ');
+  return `<div class="dr srv srv-trow ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0"><span class="srv-dot temp" aria-hidden="true"></span><span class="srv-ttx"><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${s.ports?.length ? `<span class="srv-tports">${s.ports.map(p => srvPortHtml(p, true)).join('')}</span>` : ''}${s.self ? '' : `<button type="button" class="qb stop" data-rowsrv="stop">${esc(tr('act.stop'))}</button>`}</div>`;
+}
+function projServer(s) { return s.temp ? projServerTemp(s) : (s.on || s.starting) ? projServerCard(s) : projServerIdle(s); }
 function serverTab(l) {
   if (!l) return `<div class="dnote">${esc(tr('common.loading'))}</div>`;
-  const on = PICK?.project === PROJECT; // 고를 목록이 열려 있으면 같은 버튼이 닫기가 된다
-  return `<section class="dsec plist">${l.map(serverRow).join('') || (on ? '' : pEmpty('empty.serversTitle'))}<button type="button" class="padd" data-addsrv aria-expanded="${on}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${on ? 'M6 6l12 12M18 6L6 18' : 'M12 5v14M5 12h14'}"/></svg>${esc(tr(on ? 'common.close' : 'proj.addServer'))}</button>${pickPanel()}</section>`;
-}
-// 가려내는 데 필요한 주소가 먼저다
-function projServer(s) {
-  const up = s.on || s.starting, name = srvName(s), raw = srvRaw(s), addr = s.on ? s.ports.map(p => `localhost:${p}`).join(' ') : '';
-  const sub = [addr ? name : '', s.role && srvWord(s.role) !== name ? srvWord(s.role) : '', raw && raw !== name ? raw : '', s.starting ? tr('srv.starting') : s.on ? addr ? '' : tr('srv.on') : s.busy ? tr('srv.portBusy', { port: s.port }) : [tr('srv.off'), s.port && tr('srv.portNum', { port: s.port })].filter(Boolean).join(' · '), srvWord(s.tag), s.on && s.since ? dur(s.since) === tr('time.now') ? dur(s.since) : tr('srv.upFor', { dur: dur(s.since) }) : '', s.on ? byWord(s) : ''].filter(Boolean).join(' · ');
-  return `<div class="dr srv two ${s.on ? 'on' : 'idle'} ${isSrv(s) ? 'sel' : ''}" data-sid="${esc(s.id)}" role="link" tabindex="0">${ICON.role(s.role, s.on)}<div class="sl"><span class="nm"><span class="ad">${esc(addr || name)}</span><span class="meta" title="${esc(sub)}">${esc(sub)}</span></span>${s.key && !up ? `<button type="button" class="off" data-rmsrv aria-label="${esc(tr('srv.removeNamed', { name }))}" title="${esc(tr('srv.removeFromList'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}${s.self ? '' : `<button type="button" class="qb" data-rowsrv="${up ? 'stop' : 'start'}">${esc(tr(up ? 'act.stop' : 'act.start'))}</button>`}</div></div>`;
+  const on = PICK?.project === PROJECT;
+  const mine = l.filter(s => !s.temp), temps = l.filter(s => s.temp);
+  const needSearch = mine.length >= 6 || !!SRV_Q;
+  const ql = SRV_Q.trim().toLowerCase();
+  const filtered = mine.filter(s => (!SRV_ONLY_ON || s.on || s.starting) && (!ql || `${srvName(s)} ${s.cmd ?? ''} ${(s.ports ?? []).join(' ')}`.toLowerCase().includes(ql)));
+  const up = filtered.filter(s => s.on || s.starting), off = filtered.filter(s => !s.on && !s.starting);
+  const searchBar = needSearch ? `<div class="srv-sbar"><input id="srvQ" type="search" value="${esc(SRV_Q)}" placeholder="${esc(tr('srv.searchPlaceholder'))}" aria-label="${esc(tr('srv.searchPlaceholder'))}"><button type="button" class="srv-ftog${SRV_ONLY_ON ? ' on' : ''}" data-srvonly aria-pressed="${SRV_ONLY_ON}">${esc(tr('srv.onlyOn'))}</button></div>` : '';
+  const body = !mine.length
+    ? (temps.length || on ? '' : pEmpty('empty.serversTitle'))
+    : !filtered.length ? `<div class="dnote">${esc(tr('srv.noMatch'))}</div>`
+    : (up.length ? `<div class="srv-hd on"><span class="srv-dot on" aria-hidden="true"></span>${esc(tr('srv.on'))}<span>${up.length}</span></div><div class="srv-cards">${up.map(projServerCard).join('')}</div>` : '')
+      + (off.length ? `<div class="srv-hd off${up.length ? '' : ' first'}"><span class="srv-dot off" aria-hidden="true"></span>${esc(tr('srv.off'))}<span>${off.length}</span></div><div class="srv-idles">${off.map(projServerIdle).join('')}</div>` : '');
+  const tempOpen = isFolded('tempopen');
+  const tempSec = temps.length ? `<section class="dsec srv-temp${tempOpen ? '' : ' folded'}"><h3><button type="button" class="sectog amber" data-sec="tempopen" aria-expanded="${tempOpen}">${CHV}<span>${esc(tr('srv.tempSection'))} · ${temps.length}</span></button></h3>${tempOpen ? `<div class="srv-tlist">${temps.map(projServerTemp).join('')}</div>${temps.filter(x => !x.self).length > 1 ? `<div class="srv-tfoot"><button type="button" class="qb stop" data-stopalltemp>${esc(tr('srv.stopAllTemp'))}</button></div>` : ''}` : ''}</section>` : '';
+  return `<section class="dsec plist srv-pane">${searchBar}${body}${tempSec}<button type="button" class="padd" data-addsrv aria-expanded="${on}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${on ? 'M6 6l12 12M18 6L6 18' : 'M12 5v14M5 12h14'}"/></svg>${esc(tr(on ? 'common.close' : 'proj.addServer'))}</button>${pickPanel()}</section>`;
 }
 // 열린 채팅이 없는 워크트리 (lib/worktree.mjs의 idleWorktrees). 채팅 열기를 누르면 새 워크트리를 만들지 않고 그 폴더에서 바로 일하는 채널을 만든다 (create.js의 openNew)
 function treeTab(l) {

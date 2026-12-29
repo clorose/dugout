@@ -227,3 +227,52 @@ test('서버 별명: package.json lycao.servers와 웹 별명(names.json)을 읽
   [dev] = await m.serversOf('alias');
   assert.equal(dev.label, '예전 이름');
 });
+
+test('다중 포트 런처(dev:all)는 1줄로 묶이고 하위 패키지가 중복 꺼짐으로 나오지 않으며, 끄면 함께 꺼진다', async t => {
+  const pkgPath = join(shop, 'package.json');
+  writeFileSync(pkgPath, JSON.stringify({ packageManager: 'npm@10.0.0', scripts: { 'dev:all': '(cd web && node s.mjs) & (cd api && node s.mjs) & wait' } }));
+  t.after(() => rmSync(pkgPath, { force: true }));
+  const all = async () => { await m.runningServers({ fresh: true }); return m.serversOf('shop'); };
+  const devAll = (await m.scriptsOf('shop')).find(c => c.script === 'dev:all');
+  assert.ok(devAll, 'dev:all이 [+] 목록에 있어야 한다');
+  await m.addServer('shop', devAll.key);
+  await m.startServer('shop', devAll.key, { wait: 100 });
+  const grouped = await until(async () => (await all()).find(s => s.key === devAll.key && s.on && s.ports.length === 2));
+  const cur = await all();
+  assert.equal(cur.filter(s => !s.temp).length, 1, 'web·api가 중복 꺼짐 줄로 나오지 않고 dev:all 1줄만 나와야 한다');
+  assert.equal(grouped.ports.length, 2);
+  await m.stopServer('shop', grouped.id);
+  await until(async () => { const l = await all(); return l.some(s => s.key === devAll.key && !s.on && !s.starting); });
+  assert.equal((await all()).filter(s => s.on).length, 0, '묶인 자식 서버가 모두 꺼져야 한다');
+});
+
+test('.sh 셸 스크립트를 [+]에서 추가해 켜고 끄고 뺄 수 있으며 일회성 이름(build.sh)은 제외된다', async t => {
+  const scriptsDir = join(botty, 'scripts'); mkdirSync(scriptsDir, { recursive: true });
+  writeFileSync(join(scriptsDir, 'start.sh'), '#!/bin/sh\nexec node s.mjs\n');
+  writeFileSync(join(scriptsDir, 'build.sh'), '#!/bin/sh\necho build\n');
+  t.after(() => rmSync(scriptsDir, { recursive: true, force: true }));
+  const picks = await m.scriptsOf('botty');
+  assert.ok(picks.some(c => c.script === 'scripts/start.sh'), 'start.sh가 [+]에 나와야 한다');
+  assert.ok(!picks.some(c => c.script === 'scripts/build.sh'), 'build.sh는 제외돼야 한다');
+  const sh = picks.find(c => c.script === 'scripts/start.sh');
+  await m.addServer('botty', sh.key);
+  await m.startServer('botty', sh.key, { wait: 100 });
+  const all = async () => { await m.runningServers({ fresh: true }); return m.serversOf('botty'); };
+  const on = await until(async () => (await all()).find(s => s.key === sh.key && s.on && s.ports.length === 1));
+  assert.equal(on.name, 'scripts/start.sh');
+  await m.restartServer('botty', on.id);
+  const restarted = await until(async () => (await all()).find(s => s.key === sh.key && s.on && s.id !== on.id));
+  assert.equal(restarted.ports.length, 1);
+  await m.stopServer('botty', restarted.id);
+  await until(async () => (await all()).find(s => s.key === sh.key && !s.on && !s.starting));
+  await m.removeServer('botty', sh.key);
+});
+
+test('워크트리에서 도는 서버는 임시 실행 중(temp: true)으로 구분된다', async () => {
+  const wt = join(tmp, 'wt', 'temp-check'); git('worktree', 'add', '-q', wt, '-b', 'temp-check');
+  kids.push(spawn('node', ['s.mjs'], { cwd: join(wt, 'web'), detached: true, stdio: 'ignore' }));
+  const s = await until(async () => (await list()).find(x => x.worktree === 'temp-check'));
+  assert.equal(s.temp, true);
+  await m.stopServer('shop', s.id);
+  await until(async () => !(await list()).some(x => x.worktree === 'temp-check'));
+});

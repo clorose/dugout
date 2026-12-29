@@ -213,7 +213,10 @@ $('#dashBody').onclick = e => {
   const trD = e.target.closest('[data-tr-del]'); if (trD) return deleteTrashRow(trD, trD.dataset.trDel);
   const trE = e.target.closest('[data-tr-empty]'); if (trE) return emptyTrashAll(trE);
   const go = e.target.closest('[data-gop]'); if (go) return pickFilter(null, go.dataset.gop);
+  if (e.target.closest('a.srv-port')) return;
   if (e.target.closest('[data-addsrv]')) return togglePick();
+  if (e.target.closest('[data-srvonly]')) { SRV_ONLY_ON = !SRV_ONLY_ON; return renderDash(); }
+  const sat = e.target.closest('[data-stopalltemp]'); if (sat && !sat.disabled) return stopAllTemp(sat);
   const sec = e.target.closest('[data-sec]'); if (sec) return toggleSec(sec.dataset.sec);
   const pk = e.target.closest('[data-pick]'); if (pk) return addPick(pk.dataset.pick);
   const r = e.target.closest('.dr'), sb = e.target.closest('[data-rowsrv]');
@@ -224,6 +227,7 @@ $('#dashBody').onclick = e => {
   else if (r?.dataset.agent) openAgent(r.dataset.agent);
   else if (r?.dataset.id) open(r.dataset.id);
 };
+$('#dashBody').addEventListener('input', e => { if (e.target.id === 'srvQ') { SRV_Q = e.target.value; renderDash(); } });
 $('#dashBody').onkeydown = e => { const r = e.target.closest('.dr'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } };
 
 $('#srvInfo').onclick = e => { const b = e.target.closest('[data-owner]'); if (b) openAgent(b.dataset.owner); };
@@ -260,10 +264,18 @@ async function emptyTrashAll(b) {
 }
 
 // 끄면 그 서버를 쓰던 AI의 일도 멈출 수 있다. 한 번 더 눌러야 끈다
-function armStop(b) {
+function armStop(b, back = tr('act.stop')) {
   if (b.classList.contains('armed')) return true;
   b.classList.add('armed'); b.textContent = tr('srv.confirmStop');
-  setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = tr('act.stop'); } }, 4000);
+  setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = back; } }, 4000);
+}
+async function stopAllTemp(b) {
+  if (!armStop(b, tr('srv.stopAllTemp'))) return;
+  const targets = srvList().filter(x => x.temp && !x.self);
+  b.disabled = true; b.classList.remove('armed'); b.textContent = tr('srv.stoppingDots');
+  for (const s of targets) await srvApi(s.project, '/stop', { id: s.id });
+  b.disabled = false;
+  await refresh(); if (PROJECT) await loadServers();
 }
 // 목록에서 빼기. [+]에서 다시 넣을 수 있어서 되묻지 않는다
 async function dropSrv(s) {
@@ -287,11 +299,11 @@ $('#srvActs').onclick = async e => {
   if (act === 'rename') return renameSrv(srvNow);
   if (act === 'remove') { const r = await srvApi(c.project, '/remove', { key: srvNow.key }); if (c !== currentSrv) return; if (r.error) { $('#srvErr').className = ''; $('#srvErr').textContent = r.error; return; } $('#srvView [data-pane-close]').click(); return loadServers(); }
   if (act === 'stop' && !armStop(b)) return;
-  srvBusy = true; b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? tr('srv.startingDots') : tr('srv.stoppingDots'); $('#srvErr').className = ''; $('#srvErr').textContent = '';
+  srvBusy = true; b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? tr('srv.startingDots') : act === 'restart' ? tr('srv.restartingDots') : tr('srv.stoppingDots'); $('#srvErr').className = ''; $('#srvErr').textContent = '';
   const r = await srvApi(c.project, `/${act}`, act === 'start' ? { key: srvNow.key } : { id: srvNow.id });
   srvBusy = false;
   if (c === currentSrv && r.error) $('#srvErr').textContent = r.error.split('\n')[0];
-  await refresh();
+  await refresh(); if (PROJECT) await loadServers();
 };
 $('#srvIn').oninput = () => { DRAFTS[srvDraft()] = $('#srvIn').value; syncSrv(); };
 $('#srvIn').onkeydown = e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); return askSrv(false, true); } if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#srvSend').click(); } };
