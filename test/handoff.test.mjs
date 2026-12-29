@@ -23,7 +23,7 @@ test('긴 대화는 요약, 마지막에 주고받은 말, 아직 답하지 않�
 });
 test('아주 긴 대화도 요약할 AI에게 보내는 양과 새 세션이 받는 양이 한도를 넘지 않고, 마지막 말은 자르지 않는다', async () => {
   const { seen, ai } = fake(), said = `시작 ${'다'.repeat(9000)} 끝말`, r = await go([...talk(400, 5000), U(said)], ai);
-  assert.ok(size(seen[0]) < READ + 8000, String(size(seen[0]))); assert.ok(seen[0].includes('대답399끝') && !seen[0].includes('물음1끝')); assert.match(seen[0], /앞의 말 \d+개는 뺐습니다/);
+  assert.ok(size(seen[0]) < READ + 8000, String(size(seen[0]))); assert.ok(seen[0].includes('대답399끝') && !seen[0].includes('물음1끝')); assert.match(seen[0], /앞선 메시지 \d+개는 생략했습니다/);
   assert.ok(r.text.includes(said)); assert.ok(size(r.text) - size(said) < 40_000, String(size(r.text)));
 });
 test('허락·권한 변경 같은 알림은 요약할 AI에게 보내지 않는다', async () => {

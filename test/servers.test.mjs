@@ -173,7 +173,7 @@ test('[+]로 추가한 스크립트는 포트를 안 열어도 켜짐으로 나�
   const off = await bot(false); await m.startServer('botty', off.key, { wait: 100 });
   const on = await bot(true);
   assert.deepEqual([on.ports, on.by, on.role], [[], 'lycao', null]);
-  await assert.rejects(m.removeServer('botty', on.key), /끈 뒤에/);
+  await assert.rejects(m.removeServer('botty', on.key), /종료한 뒤에/);
   assert.ok((await m.allRunning()).some(s => s.project === 'botty' && s.name === 'bot'));
   await until(async () => /bot up/.test(await m.serverLog('botty', on.id)));
   await assert.rejects(m.startServer('botty', off.key), /이미 켜져/);

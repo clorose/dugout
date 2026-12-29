@@ -146,7 +146,7 @@ test('그 기기에 닿지 않으면 lycao join은 확인할 것을 알리고 1�
   const r = await lycao(t, 'join', codeOf({ u: `http://127.0.0.1:${port}`, k: SECRET, n: 'win' }));
   assert.equal(r.code, 1);
   assert.match(r.err, /그 기기에 연결할 수 없습니다/);
-  assert.match(r.err, /lycao-ui가 켜져 있는지/);
+  assert.match(r.err, /lycao-ui가 실행 중인지/);
   assert.equal(existsSync(LIST), false);
 });
 

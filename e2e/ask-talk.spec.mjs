@@ -21,7 +21,7 @@ const status = async id => (await (await fetch(`${app.url}/api/dashboard`)).json
 for (const [s, size] of [['1440', { width: 1440, height: 900 }], ['390', { width: 390, height: 844 }]]) test(`묻고 답을 받아 이어서 한다 (${s})`, async ({ page }) => {
   await page.setViewportSize(size);
   app.rules([
-    { tool: 'claude', match: '의 답입니다', reply: '고쳐 준 문구로 넣었습니다. `하루 한 번`, `하루 두 번` 중에 고릅니다.' },
+    { tool: 'claude', match: '의 응답입니다', reply: '고쳐 준 문구로 넣었습니다. `하루 한 번`, `하루 두 번` 중에 고릅니다.' },
     { tool: 'claude', match: '문구를 화면 문구 채팅에 물어봐', reply: `문구가 괜찮은지 물어보겠습니다.\n\n[[ask: 화면 문구 ${s} | 화분마다 알림 횟수를 고르는 버튼입니다. \`1회\` / \`2회\`로 쓰면 어떤가요?]]` },
     { tool: 'agy', match: '알림 횟수', hold: `hold-${s}`, reply: '`하루 한 번` / `하루 두 번`이 좋습니다. 숫자만 있으면 하루인지 한 주인지 알 수 없습니다.\n\n[[merge: 하지 말아야 할 것]]' },
   ]);

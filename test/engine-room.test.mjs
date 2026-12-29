@@ -289,7 +289,7 @@ test('작업 방의 !토론: 워크트리에서 바뀐 내용(diff)을 리뷰할
   assert.deepEqual(await run(dir, '!토론 수수료 바꾼 것 봐 줘'), { send: '수수료 바꾼 것 봐 줘' });
   const last = R.loadHistory(dir).at(-1);
   assert.match(last.diff, /-export const fee = 100;\n\+export const fee = 200;/);
-  assert.match(last.text, /바뀐 파일 1개$/);
+  assert.match(last.text, /변경 파일 1개$/);
   assert.match(R.fmtEntry(last), /```diff\n[\s\S]*\+export const fee = 200;/);
   assert.equal(R.loadState(dir).worktree.branch, state.worktree.branch, '워크트리는 그대로 둔다');
 });

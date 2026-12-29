@@ -349,7 +349,7 @@ test('자율 감독이 꺼져 있으면 입력 대기 대화가 있어도 AI를 
 });
 
 test('채팅으로 시켜서 기다리기: 기다리는 것이 입력칸 위에 보이고, 다른 대화가 끝나면 AI가 깨어나 이어서 한다', async ({ page }) => {
-  app.rules([{ tool: 'claude', match: '기다리던 대화가 일을 마쳤습니다', reply: '빌드 결과를 받았습니다.' }, { tool: 'claude', match: '빌드 돌려줘', hold: 'hold-watch', reply: '빌드가 끝났습니다. 오류 0개.' }, { tool: 'claude', match: '끝나면 받아서', reply: '기다리겠습니다.\n\n[[wait: 빌드 맡긴 대화 | 결과 확인하기]]' }]);
+  app.rules([{ tool: 'claude', match: '기다리던 대화가 일을 마쳤습니다', reply: '빌드 결과를 받았습니다.\n\n[[done: 빌드 맡긴 대화]]' }, { tool: 'claude', match: '빌드 돌려줘', hold: 'hold-watch', reply: '빌드가 끝났습니다. 오류 0개.' }, { tool: 'claude', match: '끝나면 받아서', reply: '기다리겠습니다.\n\n[[wait: 빌드 맡긴 대화 | 결과 확인하기]]' }]);
   app.hold('hold-watch');
   const mk = title => newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title, seats: [{ cli: 'claude' }] });
   const work = await mk('빌드 맡긴 대화'), wait = await mk('답 기다리는 대화');
@@ -358,7 +358,7 @@ test('채팅으로 시켜서 기다리기: 기다리는 것이 입력칸 위에 
   const more = page.locator('#roomMore'), menu = page.locator('.ctx'), chip = page.locator('#roomW .wchip');
 
   // 열고 닫기: 다시 누르면 닫히고, Esc는 메뉴만 닫고 ⋯로 돌아온다
-  await more.click(); await expect(menu.locator('[data-act="pin"], [data-act="delete"]')).toHaveCount(2); await expect(menu.locator('[data-act="extra"]')).toHaveCount(2);
+  await more.click(); await expect(menu.locator('[data-act="pin"], [data-act="delete"]')).toHaveCount(2); await expect(menu.locator('[data-act="extra"]')).toHaveCount(3);
   await more.click(); await expect(menu).toHaveCount(0);
   await more.click(); await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0); await expect(more).toBeFocused(); await expect(page.locator('#chat')).toBeVisible();
   await more.click(); await menu.locator('[data-act="pin"]').click();
@@ -366,7 +366,7 @@ test('채팅으로 시켜서 기다리기: 기다리는 것이 입력칸 위에 
 
   const ask = async () => { await post(page, `/api/rooms/${wait}/message`, { text: '빌드 끝나면 받아서 확인해 줘' }); await expect(chip).toContainText('빌드 맡긴 대화', { timeout: 15000 }); };
   await ask(); await expect(page.locator('#log .m:not(.me)').last()).toContainText('기다리겠습니다.'); await expect(page.locator('#log')).not.toContainText('[[wait');
-  await expect(chip).toContainText('끝나기를 기다리는 중'); await expect(chip).toHaveAttribute('title', '결과 확인하기');
+  await expect(chip).toContainText('목표 달성까지 대기 중'); await expect(chip).toHaveAttribute('title', '결과 확인하기');
   await chip.locator('[data-wx]').click(); await expect(chip).toHaveCount(0);
   await ask(); await expect(chip).toContainText('일하는 중', { timeout: 8000 });
 
@@ -381,7 +381,7 @@ test('채팅으로 시켜서 기다리기: 기다리는 것이 입력칸 위에 
 });
 
 test('⋯ 메뉴로 기다리기와 넘기기: 대화를 고르고 할 일을 적으면 입력칸 위에 보이고, 끝나면 받은 AI가 일한다', async ({ page }) => {
-  app.rules([{ tool: 'claude', match: '넘겨받아 배포 노트 쓰기', reply: '배포 노트를 썼습니다.' }, { tool: 'claude', match: '검사 결과 정리하기', reply: '검사 결과를 정리했습니다.' }, { tool: 'claude', match: '검사 돌려줘', hold: 'hold-btn', reply: '검사가 끝났습니다. 실패 0개.' }]);
+  app.rules([{ tool: 'claude', match: '넘겨받아 배포 노트 쓰기', reply: '배포 노트를 썼습니다.\n\n[[done: 검사 맡긴 대화]]' }, { tool: 'claude', match: '검사 결과 정리하기', reply: '검사 결과를 정리했습니다.\n\n[[done: 검사 맡긴 대화]]' }, { tool: 'claude', match: '검사 돌려줘', hold: 'hold-btn', reply: '검사가 끝났습니다. 실패 0개.' }]);
   app.hold('hold-btn');
   const mk = title => newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title, seats: [{ cli: 'claude' }] });
   const work = await mk('검사 맡긴 대화'), wait = await mk('정리하는 대화'), next = await mk('노트 쓰는 대화');
@@ -392,7 +392,7 @@ test('⋯ 메뉴로 기다리기와 넘기기: 대화를 고르고 할 일을 �
     await page.locator('#roomMore').click(); await page.locator('.ctx [data-act="extra"]', { hasText: item }).click(); await expect(dlg).toBeVisible(); await expect(dlg.locator('#wdGo')).toBeDisabled();
     await dlg.locator('#wdQ').fill(name); await dlg.locator('[data-pick]', { hasText: name }).click(); await dlg.locator('#wdTask').fill(task); await dlg.locator('#wdGo').click(); await expect(dlg).toBeHidden(); };
   await pick('이어서 하기', '검사 맡긴', '검사 결과 정리하기');
-  await expect(chip).toContainText('끝나기를 기다리는 중'); await expect(chip).toContainText('검사 맡긴 대화'); await expect(chip).toHaveAttribute('title', '검사 결과 정리하기');
+  await expect(chip).toContainText('목표 달성까지 대기 중'); await expect(chip).toContainText('검사 맡긴 대화'); await expect(chip).toHaveAttribute('title', '검사 결과 정리하기');
   // 넘기기: 토론은 고를 수 없다
   await openRoomRow(page, '검사 맡긴 대화'); await page.locator('#roomMore').click(); await page.locator('.ctx [data-act="extra"]', { hasText: '넘기기' }).click();
   await dlg.locator('#wdQ').fill('받지 못하는'); await expect(dlg.locator('[data-pick]')).toHaveCount(0); await dlg.locator('#wdClose').click();

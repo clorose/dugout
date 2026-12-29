@@ -194,7 +194,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   const r5 = await changed(th5);
   assert.match(r5.content, /변경 파일 1개[\s\S]*\+ claude-made\.txt/);
   d.user(th5, '!참가자'); await said(th5, '이 작업은 **Claude 🔒**가 맡고 있습니다');
-  d.user(th5, '!토론'); await said(th5, '🔀 **토론 모드로 바꿨습니다. Claude, Codex가 Claude의 작업을 리뷰합니다 · 바뀐 파일 1개');
+  d.user(th5, '!토론'); await said(th5, '🔀 **토론 모드로 바꿨습니다. Claude, Codex가 Claude의 작업을 리뷰합니다 · 변경 파일 1개');
   await until(() => ends(th5).length === 2, '리뷰 결론');
   const review = inThread(th5).slice(inThread(th5).findIndex(m => m.content.includes('토론 모드로 바꿨습니다')));
   assert.match(review.filter(m => m.as === 'Codex').map(m => m.content).join(), /diff 받음/);

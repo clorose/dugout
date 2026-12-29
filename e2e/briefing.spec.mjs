@@ -24,7 +24,7 @@ test.beforeAll(async () => {
     { tool: 'claude', match: '빌드해 줘', ask: { tool: 'Bash', input: { command: 'pnpm build' } }, reply: '빌드했습니다.', denied: '하지 않았습니다.' },
     { tool: 'claude', match: '마무리해 줘', reply: '다 만들었습니다.\n\n[[merge: 📝 Docs: 변경 기록 추가]]', write: { file: 'NOTE.md', text: '기록\n' } },
     { tool: 'claude', match: '오래 걸리는 일', hold: 'long', reply: '다 했습니다.' },
-    { tool: 'codex', reply: '이어서 했습니다.' }, { tool: 'claude', reply: '했습니다.' },
+    { tool: 'codex', match: '확인해', reply: '이어서 했습니다.\n\n[[done: 긴 작업]]' }, { tool: 'codex', reply: '이어서 했습니다.' }, { tool: 'claude', reply: '했습니다.' },
   ]);
   permId = await make('delta-app', '빌드 확인', '빌드해 줘'); mergeId = await make('delta-app', '변경 기록', '마무리해 줘');
   await expect.poll(() => lastAi(mergeId), { timeout: 20_000 }).toContain('다 만들었습니다.');
@@ -121,7 +121,7 @@ test('"3번 끝나면 4번에 …"는 맡겨 둔 일로 남고, 취소할 수 �
   await put(`${a}번 끝나면 ${b}번에 이어서 해`); await expect(w).toContainText('긴 작업'); await expect(w).toContainText('이어서 해'); await put(`${a}번 끝나면 ${b}번에 확인해`); await expect(w).toContainText(/이어서 해\s+확인해/); // 또 맡겨도 앞의 것이 남는다
   await put(`${a}번 끝나면 ${c}번에 커밋해`); await expect(w.locator('[data-w]')).toHaveCount(0); await w.locator('[data-waits]').click(); await expect(w.locator('[data-w]')).toHaveCount(2); await shot(page, 'waits');
   await w.locator('[data-w]', { hasText: '커밋해' }).locator('[data-unwait]').click(); await expect(w.locator('[data-w]')).toHaveCount(1); expect(sent('docs')).toEqual(['해 줘']);
-  app.release('long'); await expect.poll(() => sent('docs').length, { timeout: 30_000 }).toBe(2); await expect.poll(() => app.aiCalls().some(c => c.prompt.includes('이어서 해') && c.prompt.includes('확인해'))).toBe(true); /* 기록에 적힌 뒤에 AI를 부른다 */ await refreshNow(page); await expect(w).toBeHidden(); expect(sent('notes')).toEqual(before);
+  app.release('long'); await expect.poll(() => sent('docs').length, { timeout: 30_000 }).toBe(2); await expect.poll(() => app.aiCalls().some(c => c.prompt.includes('이어서 해') && c.prompt.includes('확인해'))).toBe(true); /* 기록에 적힌 뒤에 AI를 부른다 */ await expect.poll(async () => { await refreshNow(page); return w.isVisible(); }, { timeout: 15_000 }).toBe(false); /* AI가 [[done]]을 적어야 대기가 끝난다 */ expect(sent('notes')).toEqual(before);
 });
 
 test('채팅을 열면 오른쪽에 열리고, 닫으면 쓰던 지시가 남은 감독과의 대화로 돌아온다', async ({ page }) => {
