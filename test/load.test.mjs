@@ -14,6 +14,12 @@ const chatOf = ({ room, pid }) => room ? { id: room, title: `제목 ${room}` } :
 const tick = (o, now) => L.tickLoad({ chatOf, sound: () => '', ps: () => base.join('\n'), cores: 10, now, ...o });
 const wk = [row(40, 30, 0, '/bin/zsh -c node mem.mjs --token abc'), row(41, 40, 5, '/usr/bin/node mem.mjs --token abc'), row(42, 41, 0, `bash ${PW}/pw_run.sh --headless`), row(43, 42, 1, `${PW}/Playwright.app/Contents/MacOS/Playwright`), row(44, 1, 9, `${PW}/com.apple.WebKit.GPU.xpc/Contents/MacOS/GPU`)];
 
+test('소리를 끄고 켠 브라우저는 스피커로 나지 않으므로 알리지 않는다. 명령 글에 그 말이 있는 것만으로는 빼지 않는다', async () => {
+  const CR = '/Users/me/Library/Caches/ms-playwright/chromium/headless_shell', kids = off => [row(50, 30, 0, '/bin/zsh -c node shot.mjs --mute-audio x'), row(51, 50, 2, '/usr/bin/node shot.mjs'), row(52, 51, 3, `${CR} --headless${off}`), row(53, 52, 1, `${CR} --type=utility --utility-sub-type=audio.mojom.AudioService`)];
+  for (const pid of [52, 53]) { await tick({ ps: () => [...base, ...kids(' --mute-audio --x')].join('\n'), sound: () => loud(pid) }, 500); assert.deepEqual(L.loadNow(500), { now: [], past: [] }); }
+  await tick({ ps: () => [...base, ...kids('')].join('\n'), sound: () => loud(53) }, 600); assert.equal(L.loadNow(600).now.length, 1); await tick({}, 700); L.ackLoad();
+});
+
 test('소리: AI가 띄운 브라우저의 소리는 부모가 끊겨 있어도 그 채팅의 것으로 바로 잡고, 사용자의 음악은 잡지 않는다. 끝나면 확인할 때까지 남는다', async () => {
   const ps = () => [...base, row(42, 41, 0, `x`), ...wk].join('\n');
   await tick({ ps, sound: () => loud(90) }, 1000); assert.deepEqual(L.loadNow(1000), { now: [], past: [] });
