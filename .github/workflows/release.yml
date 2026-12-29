@@ -45,3 +45,35 @@ jobs:
           else
             gh release create "$TAG" --title "lycao ${TAG#lycao-}" --notes-file release-notes.md --latest
           fi
+
+  # npm에 올린다. npm의 Trusted publishing에 이 파일 이름(release.yml)을 등록해 두어서 비밀 토큰이 없다. 파일 이름을 바꾸면 npm에도 다시 등록한다
+  npm:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # Trusted publishing에는 npm 11.5.1 이상이 필요하다
+          registry-url: https://registry.npmjs.org
+
+      - name: Publish to npm
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "lycao-v$VERSION" ]; then
+            echo "::error::태그($TAG)와 package.json 버전($VERSION)이 다릅니다"
+            exit 1
+          fi
+          if [ -n "$(npm view "lycao@$VERSION" version 2>/dev/null)" ]; then
+            echo "lycao@$VERSION 은 이미 npm에 있습니다"
+            exit 0
+          fi
+          npm publish
