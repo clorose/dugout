@@ -36,7 +36,7 @@
    git -C ~/20_Dev/dugout merge --ff-only <작업 브랜치>
    git checkout <워크트리 브랜치> && git merge --ff-only main && git branch -d <작업 브랜치>
    ```
-9. 4747은 맥 앱이 앱 안에 든 서버로 켠다. main에 머지해도 앱을 새로 빌드해 설치하기 전에는 바뀌지 않는다.
+9. 4747은 맥 앱이 켠다. main에 머지하면 몇 초 뒤 앱에 업데이트 버튼이 뜨고, 사용자가 누르면 그 코드로 바뀐다(`lib/code-pack.mjs`). `desktop/src-tauri/`, `desktop/host.mjs`, `lib/desktop.mjs`, `lib/code-pack.mjs`를 고쳤으면 앱을 새로 빌드해 설치해야 바뀐다.
 
 ## npm 배포
 
@@ -46,7 +46,7 @@
 - 버전을 올리기 전에 지난 버전 뒤로 바뀐 것 중 테스트하지 않은 것이 있는지 보고, 있으면 그것만 돌린다(범위는 작업 순서 4).
 - 올리기 전에 `npm publish --dry-run`으로 파일 목록을 보고, `npm pack` 한 것을 임시 prefix에 global 설치해서 명령 셋이 생기고 도는지 확인한다.
 - 올리는 것은 사용자가 시켰을 때 버전 태그(`lycao-v<버전>`)를 푸시해서 한다. `.github/workflows/release.yml`이 GitHub 릴리스를 만든 뒤 npm에도 올린다(Trusted publishing이라 토큰이 없다). npm의 `lycao` 패키지 설정 → Trusted publishing에 사용자 `clorose`, 저장소 `lycao`, 파일 `release.yml`, `npm publish` 허용이 등록돼 있어야 한다. 등록한 뒤 2일 안에 첫 배포를 하지 않으면 등록이 사라진다. 실패하면 등록을 확인하고 GitHub에서 그 작업만 다시 돌린다. 급하면 사용자가 터미널에서 `cd ~/20_Dev/dugout && npm publish`로 올릴 수도 있다. 버전은 올릴 때마다 바꾸고, `CHANGELOG.md`의 `[Unreleased]`를 새 버전과 날짜로 묶는다.
-- 맥 앱은 `node desktop/build.mjs`로 만든 뒤 `릴리스에 올릴 것`으로 나온 폴더의 세 파일(`.dmg`, `.app.tar.gz`, `latest.json`)을 모두 `gh release upload`로 붙인다. 하나라도 빠지면 깔린 앱이 새 버전을 못 찾는다. 서명 키는 `~/.tauri/lycao.key`이고 git·대화·로그에 내용을 적지 않는다. 키를 잃으면 이미 깔린 앱은 더 업데이트할 수 없다. 새로 만들어 덮어쓰지 않는다.
+- 맥 앱은 `node desktop/build.mjs`로 만든 뒤 `릴리스에 올릴 것`으로 나온 폴더의 다섯 파일(`.dmg`, `.app.tar.gz`, `latest.json`, `lycao_code_<기기>.tar.gz`, `code.json`)을 모두 `gh release upload`로 붙인다. 하나라도 빠지면 깔린 앱이 새 버전을 못 찾는다. 서명 키는 `~/.tauri/lycao.key`이고 git·대화·로그에 내용을 적지 않는다. 키를 잃으면 이미 깔린 앱은 더 업데이트할 수 없다. 새로 만들어 덮어쓰지 않는다.
 - 릴리스 글은 태그를 올리면 GitHub 작업이 `CHANGELOG.md`에서 뽑아 만든다. 글을 다듬을 때는 GitHub 릴리스에서 바로 고치고, 저장소에 사본을 두지 않는다.
 - GitHub 태그는 `lycao-v<버전>`으로 단다. `v0.3.0`~`v0.7.0`은 이름이 duggle이던 때의 태그라 나중에 버전이 겹친다. 예전 릴리스와 태그는 지우지 않는다.
 

@@ -3,7 +3,7 @@
 //   앱 전체와 같은 서명 키(~/.tauri/lycao.key, 다른 곳이면 TAURI_SIGNING_PRIVATE_KEY)로 서명한다. 앱은 서명이 맞지 않으면 쓰지 않는다
 //   릴리스용은 desktop/build.mjs가 부른다. 이 맥에서 머지할 때마다 만드는 것은 lib/update.mjs의 watchSource가 부른다
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +23,7 @@ export function packCode({ root = ROOT, out, url = '', plat = `${process.platfor
     return info;
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) { // 링크를 거친 경로로 불러도 된다
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
   if (!arg('--out')) { console.error('node desktop/code.mjs --out <폴더> [--url <주소>]'); process.exit(2); }
   const b = packCode({ out: arg('--out'), url: arg('--url') }); console.log(`코드 묶음: v${b.version} ${b.id}`);

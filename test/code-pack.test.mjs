@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -46,6 +46,20 @@ test('받기: 새것만 쓰고, 서명이 틀리거나 오래됐거나 다른 �
 test('치우기: 쓰는 것과 바로 앞의 것, 아직 도는 프로세스의 것은 둔다', () => {
   const root = join(home, 'r2'), bundle = make(join(home, 'b2'), 1, 'base'); for (const n of [2, 3, 4, 5]) { put(root, n, `c${n}`); takeNext(root, bundle, { pub }); }
   cleanCode(root, `node ${root}/app-code/2-c2/lib/ptyd.mjs\n`); assert.deepEqual([2, 3, 4, 5].map(n => existsSync(join(root, `app-code/${n}-c${n}`))), [true, false, true, true]);
+});
+
+// GitHub 릴리스의 안내(code.json)를 읽는 쪽. 앱에 든 것처럼 build.json이 있는 폴더에서 불러온다. 네트워크는 쓰지 않는다
+test('릴리스: 새 버전이면 코드만, 껍데기가 다르거나 묶음이 없으면 앱 전체. 정한 주소가 아니면 받지 않는다', async () => {
+  const dir = make(join(home, 'rel'), 100, 'base'); mkdirSync(join(dir, 'lib')); for (const f of ['update', 'code-pack', 'branch', 'root']) copyFileSync(new URL(`../lib/${f}.mjs`, import.meta.url), join(dir, `lib/${f}.mjs`));
+  process.env.LYCAO_APP_SHELL = 's'; const m = await import(join(dir, 'lib/update.mjs')); assert.equal(process.env.LYCAO_APP_SHELL, undefined); assert.equal(m.updateInfo().how, 'code');
+  const REL = 'https://github.com/clorose/lycao/releases/', code = join(process.env.LYCAO_ROOT, 'app-code'), feed = x => async () => ({ ok: true, status: 200, json: async () => x }), look = async (x, get = feed(x)) => { const { latest, app, error } = await m.checkUpdate({ force: true, get }); return { latest, app, error }; };
+  const x = { version: '0.1.1', id: 'n', at: 200, shell: 's', files: { [PLAT]: { url: `${REL}download/lycao-v0.1.1/c.tar.gz`, sig: 'SIG' } } }, none = { latest: undefined, app: undefined, error: undefined };
+  assert.deepEqual(await look({ ...x, version: '0.1.0' }), none); assert.deepEqual(await look({ ...x, shell: 'other' }), { ...none, app: true }); assert.deepEqual(await look({ ...x, files: {} }), { ...none, app: true });
+  assert.deepEqual(await look(null, async () => ({ ok: false, status: 404 })), { ...none, app: true }); assert.equal((await look(null, async () => { throw new Error('끊김'); })).error, '끊김');
+  const got = []; const get = async u => { got.push(u); return { ok: true, status: 200, headers: new Headers(), arrayBuffer: async () => Buffer.from('묶음') }; };
+  await look({ ...x, files: { [PLAT]: { url: 'https://example.com/c.tar.gz', sig: 'SIG' } } }); assert.equal((await m.fetchCode({ get })).error, 'bad url'); assert.equal(got.length, 0); assert.ok(!existsSync(join(code, 'next.sig')));
+  assert.equal((await look(x)).latest, '0.1.1'); assert.equal((await m.fetchCode({ get })).ok, true); assert.deepEqual(got, [x.files[PLAT].url]); assert.equal(readFileSync(join(code, 'next.sig'), 'utf8'), 'SIG'); assert.equal(readFileSync(join(code, 'next.tar.gz'), 'utf8'), '묶음');
+  for (const f of ['next.sig', 'next.tar.gz']) rmSync(join(code, f));
 });
 
 test('앱을 켜 둔 채 새 코드로 바뀌고, 하던 일은 마치며, 켜지지 않는 코드는 되돌린다', { timeout: 60000 }, async t => {
