@@ -704,7 +704,7 @@ async function reopenFolder() {
   if (existsSync(state.cwd)) return;
   if (state.review?.home && existsSync(state.review.home)) { state.cwd = state.review.home; for (const m of members) m.sessionId = null; if (state.chair) state.chair.sessionId = null; return save(); } // 리뷰하던 채팅을 머지해 폴더가 없어졌다. 세션은 폴더에 묶여 있어 기록을 다시 읽고 이어 간다
   if (live) await closeLive(); // 없어진 폴더에서 켜져 있던 AI
-  const old = state.worktree, r = old && old.done !== 'moved' && reopenWorktree(old); if (!r) throw noFolder();
+  const old = state.worktree, r = old && old.done !== 'moved' && reopenWorktree(old, roomId()); if (!r) throw noFolder();
   state.worktree = r.wt; save();
   add({ kind: 'system', event: 'reopened', text: [tt(old.done ? 'sys.reopenedDone' : r.kept ? 'sys.reopenedKept' : 'sys.reopened', { path: tilde(state.cwd), branch: r.wt.branch }), old.from && existsSync(old.from) ? tt('sys.reopenedFrom', { path: tilde(old.from) }) : ''].filter(Boolean).join(' ') });
 }

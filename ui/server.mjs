@@ -5,6 +5,7 @@
 // 방의 변화를 SSE로 브라우저에 밀어준다. 대기 중인 방은 파일일 뿐이라 자원을 쓰지 않는다.
 
 import '../lib/watch-env.mjs';
+import '../lib/move-root.mjs'; // 데이터 폴더를 정하는 다른 모듈보다 먼저
 import http from 'node:http';
 import { homedir } from 'node:os';
 import { spawn, execFile } from 'node:child_process';
@@ -66,6 +67,7 @@ import { watchPeer } from '../lib/peer-server.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, restartServer, serverLog, marks } from '../lib/servers.mjs';
 import { ackLoad, loadNow, stopLoad, tickLoad } from '../lib/load.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
+import { moveTrees } from '../lib/move-trees.mjs';
 import { codeSince, releaseOld } from '../lib/code-stamp.mjs';
 import { compactIdle } from '../lib/idle-compact.mjs';
 import { setTag, setTagName, setTimes, setIgnored, timesOf, loadTags } from '../lib/tags.mjs';
@@ -125,6 +127,10 @@ setInterval(compactIdle, 30_000);
 const newSince = codeSince(); let releasing = false;
 const refreshOld = async () => { if (releasing) return; releasing = true; try { await releaseOld(newSince); } finally { releasing = false; } };
 refreshOld(); setInterval(refreshOld, 30_000);
+// 예전 자리에 있는 작업 폴더를 쉬는 채팅부터 옮긴다 (lib/move-trees.mjs)
+let movingTrees = false;
+const tidyTrees = async () => { if (movingTrees) return; movingTrees = true; try { await moveTrees(); } catch (e) { console.error(e.message); } finally { movingTrees = false; } };
+setTimeout(tidyTrees, 5000); setInterval(tidyTrees, 60_000);
 // 지켜보기: 지켜보던 대화가 일을 마치면 지켜보는 대화에 알린다. 열린 세션과 채널 모두 (lib/watch.mjs)
 let watching = false;
 const tellTalk = async (id, t) => tellRoom(id, t) || say(id, t, { hold: true, keep: true });

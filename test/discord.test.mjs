@@ -173,7 +173,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.equal(git('log', '-1', '--format=%s'), 'chore: codex-made.txt 수정'); // 대화 제목을 쓰지 않는다. 가짜 AI가 제목을 못 지어 파일 이름을 쓴다
   const branches = git('branch', '--format=%(refname:short)'); // 새 요구 R1: 합친 채팅의 브랜치와 작업 폴더는 남는다
   assert.equal(branches.split('\n').length, 2);
-  assert.equal(readdirSync(join(root, '.worktrees')).length, 1);
+  assert.equal(readdirSync(join(root, 'worktrees')).length, 1);
 
   // 격리된 AI는 워크트리만 고칠 수 있고 원래 폴더의 파일은 못 읽는다. !버리기면 원래 폴더에 아무것도 안 남는다
   d.user('10', '!격리 클쨩'); await said('10', '**Claude 🔒 ⭐, Codex**');

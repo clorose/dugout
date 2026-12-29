@@ -50,7 +50,7 @@ function walk(top, at = '', out = {}) {
   return out;
 }
 const work = d => ({ head: git(d, 'rev-parse', 'HEAD'), status: git(d, 'status', '--porcelain', '-uall'), index: git(d, 'ls-files', '-s') });
-const snap = d => ({ ...work(d), branch: git(d, 'rev-parse', '--abbrev-ref', 'HEAD'), files: walk(d), stash: git(d, 'stash', 'list'), refs: git(d, 'for-each-ref', '--format=%(refname) %(objectname)'), trees: git(d, 'worktree', 'list', '--porcelain'), made: existsSync(join(ROOT, '.worktrees')) ? readdirSync(join(ROOT, '.worktrees')) : [] });
+const snap = d => ({ ...work(d), branch: git(d, 'rev-parse', '--abbrev-ref', 'HEAD'), files: walk(d), stash: git(d, 'stash', 'list'), refs: git(d, 'for-each-ref', '--format=%(refname) %(objectname)'), trees: git(d, 'worktree', 'list', '--porcelain'), made: existsSync(join(ROOT, 'worktrees')) ? readdirSync(join(ROOT, 'worktrees')).flatMap(p => readdirSync(join(ROOT, 'worktrees', p))) : [] });
 const clean = (d, base = 'main') => assert.deepEqual([git(d, 'rev-parse', '--abbrev-ref', 'HEAD'), git(d, 'status', '--porcelain', '-uno')], [base, '']);
 // 거절하면 까닭을 말하고, 원래 폴더도 브랜치도 작업 폴더도 그대로다
 function refuses(d, why, at = d) { forget(); const was = snap(d); let err; try { moveHome(at); } catch (e) { err = e; } assert.ok(err, '거절해야 하는데 옮겼다'); assert.deepEqual(snap(d), was); assert.throws(() => { throw err; }, why); }
@@ -246,7 +246,7 @@ test('[R5] 원래 폴더의 채팅만 옮겨 간다: 첫 lycao 채팅은 옮긴 
     const got = [await talk(a), await talk(b)], first = got.filter(g => g.st.cwd === path), rest = got.filter(g => g.st.cwd !== path);
     assert.deepEqual([first.length, rest.length], [1, 1]);
     assert.equal(first[0].st.worktree.branch, name);
-    const own = rest[0].st; assert.ok(own.cwd.startsWith(join(ROOT, '.worktrees')) && own.cwd !== d); assert.notEqual(own.worktree.branch, name);
+    const own = rest[0].st; assert.ok(own.cwd.startsWith(join(ROOT, 'worktrees')) && own.cwd !== d); assert.notEqual(own.worktree.branch, name);
     assert.equal(git(own.cwd, 'rev-parse', 'HEAD'), git(path, 'rev-parse', 'HEAD')); assert.deepEqual([read(own.cwd, 'app.js'), read(own.cwd, 'new.js')], ['2\n', 'n\n']);
     for (const g of got) { assert.ok(g.calls.every(c => c.cwd === g.st.cwd), 'AI가 옮긴 폴더에서 돈다'); assert.ok(g.calls[0].args.includes('--fork-session') && g.calls[0].args.includes('S-old'), '하던 대화를 잇는다'); }
     clean(d);
@@ -269,7 +269,7 @@ test('[R7] 원래 폴더에서 바로 일하던 lycao 채팅은 다음 말에 �
   try {
     for (const [r, tail] of [[a, ''], [sub, 'web']]) {
       const g = await talk(r);
-      assert.equal(g.st.cwd, join(g.st.worktree.path, tail)); assert.equal(g.st.worktree.repo, d); assert.ok(g.st.worktree.path.startsWith(join(ROOT, '.worktrees')));
+      assert.equal(g.st.cwd, join(g.st.worktree.path, tail)); assert.equal(g.st.worktree.repo, d); assert.ok(g.st.worktree.path.startsWith(join(ROOT, 'worktrees')));
       assert.equal(read(g.st.worktree.path, 'web/a.js'), '하던 것\n'); assert.ok(g.calls.every(c => c.cwd === g.st.cwd));
       const again = await talk(r); assert.equal(again.st.cwd, g.st.cwd, '한 번만 옮긴다');
     }
@@ -293,7 +293,7 @@ for (const [name, at] of [['feat/… 브랜치', d => onBranch(d, `feat/direct-$
       const g = await talk(a);
       assert.equal(g.log.filter(e => e.event === 'adopted').length, 1);
       assert.deepEqual([g.st.cwd, g.st.worktree.repo], [g.st.worktree.path, d]);
-      assert.ok(g.st.cwd.startsWith(join(ROOT, '.worktrees')) && g.calls.every(c => c.cwd === g.st.cwd));
+      assert.ok(g.st.cwd.startsWith(join(ROOT, 'worktrees')) && g.calls.every(c => c.cwd === g.st.cwd));
       assert.equal(read(g.st.cwd, 'app.js'), '하던 것\n');
       assert.deepEqual([work(d), git(d, 'rev-parse', '--abbrev-ref', 'HEAD')], was, '원래 폴더는 그대로');
     } finally { drop(a); }

@@ -57,7 +57,7 @@ test('프로젝트 줄의 +: 글 없이 만들면 AI를 부르지 않고, git �
   const id = newest(before), st = app.state(id);
   expect(st.mode).toBe('solo');
   expect(st.members.map(m => m.cli)).toEqual(['claude']);
-  expect(st.worktree.path).toBe(`${app.root}/.worktrees/${id}`);
+  expect(st.worktree.path).toBe(`${app.root}/worktrees/repo-one/${st.worktree.branch}`);
   expect(st.cwd).toBe(st.worktree.path); // AI는 워크트리에서 일한다
   expect(existsSync(`${st.worktree.path}/README.md`)).toBe(true);
   expect(branches()).toContain(st.worktree.branch);
@@ -96,19 +96,19 @@ test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI�
   await page.locator('#mergeTitle').fill('📝 Docs: 변경 기록'); await page.locator('#mergeGo').click();
   await expect(dlg).toBeHidden(); await expect(log.locator('.mask:not(.done)')).toHaveCount(0); await expect(log.locator('.mask.done')).toContainText('main 머지 요청 완료'); await expect(log.locator('.gitg')).toContainText('main 머지 완료');
   expect(app.git(repo, 'log', '-1', '--format=%s').trim()).toBe('📝 Docs: 변경 기록'); expect(readFileSync(`${repo}/CHANGES.md`, 'utf8')).toBe('# 변경 기록\n- 첫 줄\n'); expect(existsSync(`${repo}/SKIP.md`)).toBe(false);
-  expect(existsSync(`${app.root}/.worktrees/${id}/SKIP.md`)).toBe(true); // 뺀 파일은 이 대화에 남는다
+  expect(existsSync(`${app.state(id).worktree.path}/SKIP.md`)).toBe(true); // 뺀 파일은 이 대화에 남는다
 
   // 사용자가 먼저 합칠 때는 ⋯ 메뉴에서 연다. 적어 둔 제목이 없으면 AI가 짓고, 못 지으면 파일 이름으로 채운다
   await refreshNow(page); await page.locator('#roomMore').click(); await page.locator('.ctx .ex', { hasText: '머지 열기' }).click();
   await expect(dlg).toBeVisible(); await expect(page.locator('#mergeTitle')).toHaveValue('chore: SKIP.md 수정', { timeout: 10_000 });
   await page.locator('#mergeGo').click(); await expect(dlg).toBeHidden();
   await expect.poll(() => existsSync(`${repo}/SKIP.md`)).toBe(true); expect(app.git(repo, 'status', '--porcelain')).toBe('');
-  expect(existsSync(`${app.root}/.worktrees/${id}`)).toBe(true); expect(branches()).toContain(app.state(id).worktree.branch); expect(app.state(id).worktree.done).toBeFalsy(); // 합친 뒤에도 이 폴더에서 이어 간다
+  expect(existsSync(app.state(id).worktree.path)).toBe(true); expect(branches()).toContain(app.state(id).worktree.branch); expect(app.state(id).worktree.done).toBeFalsy(); // 합친 뒤에도 이 폴더에서 이어 간다
 });
 
 test('물어 둔 작업을 다른 곳에서 합치면 물음과 실패 표시가 사라지고 합쳤다고 나온다', async ({ page }) => {
   app.rules([{ tool: 'claude', match: '소개 파일을 만들어줘', reply: '만들었습니다.\n\n[[merge: 📝 Docs: 소개]]', write: { file: 'ABOUT.md', text: '소개\n' } }]);
-  await gotoApp(page, app); const id = await makeSolo(page), repo = app.proj('repo-one'), log = page.locator('#log'), at = `${app.root}/.worktrees/${id}`;
+  await gotoApp(page, app); const id = await makeSolo(page), repo = app.proj('repo-one'), log = page.locator('#log'), at = app.state(id).worktree.path;
   await say(page, '소개 파일을 만들어줘'); await expect(log.locator('.mask')).toContainText('📝 Docs: 소개');
   appendFileSync(`${app.root}/${id}/history.jsonl`, JSON.stringify({ ts: Date.now(), kind: 'system', event: 'merge-failed', text: '합치지 못했습니다: 충돌', git: { why: '충돌이 나서 합치지 않았습니다' } }) + '\n');
   await expect(log.locator('.gitg.bad')).toContainText('충돌이 나서'); await expect(log.locator('.mask')).toHaveCount(1);
@@ -120,7 +120,7 @@ test('물어 둔 작업을 다른 곳에서 합치면 물음과 실패 표시가
 test('바꾼 파일 되돌리기: 무엇이 되돌아가는지 먼저 묻고, 그만두면 그대로다. 되돌려도 원래 폴더는 바뀌지 않는다', async ({ page }) => {
   app.rules([{ tool: 'claude', match: '실험 파일을 만들어줘', reply: '실험 파일을 만들었습니다.', write: { file: 'EXPERIMENT.md', text: '되돌릴 내용\n' } }]);
   await gotoApp(page, app);
-  const id = await makeSolo(page), file = `${app.root}/.worktrees/${id}/EXPERIMENT.md`;
+  const id = await makeSolo(page), file = `${app.state(id).worktree.path}/EXPERIMENT.md`;
   await say(page, '실험 파일을 만들어줘');
   await expect(page.locator('#log .m:not(.me)').last()).toContainText('실험 파일을 만들었습니다.');
   const head = app.git(app.proj('repo-one'), 'rev-parse', 'HEAD');

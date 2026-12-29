@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 // /var → /private/var 같은 링크 때문에 경로 비교가 어긋나지 않게 실제 경로로 잡는다
@@ -90,10 +90,10 @@ test('gitDirOf: 원래 저장소의 .git 절대 경로를 준다', () => {
 
 // ---------- 만들기 ----------
 
-// [L1·EP] 작업마다 새 브랜치의 워크트리(<ROOT>/.worktrees/)를 만들어 거기서 고친다
-test('만들기: <ROOT>/.worktrees/<방 ID>에 두 단어 이름의 새 브랜치로, 원래 폴더가 보던 커밋에서 연다', () => {
+// [L1·EP] 작업마다 새 브랜치의 워크트리(<ROOT>/worktrees/)를 만들어 거기서 고친다
+test('만들기: <ROOT>/worktrees/<프로젝트>/<브랜치>에 두 단어 이름의 새 브랜치로, 원래 폴더가 보던 커밋에서 연다', () => {
   const shop = repo(), id = roomId(), wt = makeWorktree(shop, id);
-  assert.equal(wt.path, join(ROOT, '.worktrees', id));
+  assert.equal(wt.path, join(ROOT, 'worktrees', basename(shop), wt.branch));
   assert.match(wt.branch, /^[a-z]+-[a-z]+$/);
   assert.equal(wt.repo, shop);
   assert.equal(wt.base, head(shop));
@@ -175,7 +175,7 @@ test('만들기: git이 무시하는 파일은 가져가지 않는다', () => {
 test('만들기: git 저장소가 아니면 null이고 워크트리 폴더를 만들지 않는다', () => {
   const plain = join(tmp, `plain-${++n}`), id = roomId(); mkdirSync(plain);
   assert.equal(makeWorktree(plain, id), null);
-  assert.ok(!existsSync(join(ROOT, '.worktrees', id)));
+  assert.ok(!existsSync(join(ROOT, 'worktrees', basename(plain))));
 });
 
 // [L2·EP] [Inv] [Assumption] 방 ID는 하나뿐이라 같은 ID로 또 만들 수 없고, 실패해도 먼저 하던 작업은 남는다
@@ -586,7 +586,7 @@ test('버리기: 같은 저장소의 다른 작업 워크트리와 브랜치는 
   discardWorktree(mine);
   assert.equal(taskBranches(shop), other.branch);
   assert.equal(read(other.path, 'other.js'), '다른 작업이 하던 일\n');
-  assert.deepEqual(readdirSync(join(ROOT, '.worktrees')).filter(f => f === mine.path.split('/').pop()), []);
+  assert.ok(!existsSync(mine.path) && existsSync(other.path));
 });
 
 // ---------- 하던 대화 옮기기 (move) ----------

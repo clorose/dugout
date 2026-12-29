@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dgl-adopt-'))), ROOT = join(tmp, 'root'), CL = join(tmp, 'claude'), CX = join(tmp, 'codex'), ORCA = join(tmp, 'orca'), SC = join(tmp, 'sc.json');
@@ -126,8 +126,8 @@ test('git 저장소에서 하던 대화: lycao 워크트리로 옮기고, 머지
   const cwd = dir('gitshop'), git = (...x) => execFileSync('git', ['-C', cwd, ...x], { encoding: 'utf8' }).trim(); git('init', '-q', '-b', 'main'); writeFileSync(join(cwd, 'a.txt'), '1\n'); git('add', '-A'); git('commit', '-qm', 'i'); writeFileSync(join(cwd, 'b.txt'), '하던 것\n');
   claude(cwd, 'tree-1', [u('고쳐', 1), a('고쳤습니다', 2)]);
   const { id } = await adopt({ key: 'claude:tree-1' }), { st, log } = room(id), wt = st.worktree, { roomCommand } = await import('../lib/engine.mjs'), { roomInfo } = await import('../lib/dashboard.mjs');
-  assert.deepEqual([st.cwd, wt.path, wt.from, wt.repo, st.members[0].sessionId, st.members[0].fork], [join(ROOT, '.worktrees', id), st.cwd, cwd, cwd, 'tree-1', true]);
-  assert.equal(readFileSync(join(st.cwd, 'b.txt'), 'utf8'), '하던 것\n'); assert.match(log.at(-1).text, /\.worktrees\/.*변경 1개도/);
+  assert.deepEqual([st.cwd, wt.path, wt.from, wt.repo, st.members[0].sessionId, st.members[0].fork], [join(ROOT, 'worktrees', basename(cwd), wt.branch), st.cwd, cwd, cwd, 'tree-1', true]);
+  assert.equal(readFileSync(join(st.cwd, 'b.txt'), 'utf8'), '하던 것\n'); assert.match(log.at(-1).text, /\/worktrees\/.*변경 1개도/);
   assert.deepEqual([roomInfo(id).projectName, roomInfo(id).status], ['gitshop', 'waiting']);
   assert.equal((await roomCommand(join(ROOT, id), { name: '머지', args: '' })).done, true); assert.equal(git('show', '--name-only', '--format=', 'HEAD'), 'a.txt'); // 가져온 그대로인 파일은 사용자가 하던 것이라 빼지 말라고 해야 커밋한다
   const r = await roomCommand(join(ROOT, id), { name: '머지', args: '', skip: [] }); assert.deepEqual([r.done, r.closed], [true, undefined]); assert.equal(git('show', '--name-only', '--format=', 'HEAD'), 'b.txt');

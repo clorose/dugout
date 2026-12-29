@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-engine-')), root = join(tmp, 'root'), work = join(tmp, 'work');
@@ -372,7 +372,7 @@ test('작업 방 만들기: git 저장소가 아니면 작업 폴더를 바로 �
 });
 
 test('작업 방 만들기: git 저장소면 작업마다 새 브랜치의 워크트리에서 시작하고 원래 폴더는 그대로다', () => {
-  // [L1·EP] "작업마다 새 브랜치의 워크트리(`~/.lycao/.worktrees/`)를 만들어 거기서 고친다. 원래 폴더는 `!머지` 전까지 그대로다"
+  // [L1·EP] "작업마다 새 브랜치의 워크트리(`~/.lycao/worktrees/`)를 만들어 거기서 고친다. 원래 폴더는 `!머지` 전까지 그대로다"
   //         "원래 폴더의 커밋 안 된 변경(새 파일 포함)도 가져가서 시작한다"
   const src = repo();
   writeFileSync(join(src, 'pay.ts'), 'export const fee = 200;\n'); // 커밋 안 된 변경
@@ -380,7 +380,7 @@ test('작업 방 만들기: git 저장소면 작업마다 새 브랜치의 워�
   const { dir, state, header } = E.openRoom({ key: key(), cwd: src, task: true, seats: [{ cli: 'claude', model: null }], title: '환불 처리 고쳐' });
   const id = dir.split('/').pop(), wt = state.worktree;
   assert.deepEqual([state.mode, git(state.cwd, 'branch', '--show-current'), wt.repo], ['solo', wt.branch, src]);
-  assert.equal(realpathSync(state.cwd), realpathSync(join(root, '.worktrees', id)));
+  assert.equal(realpathSync(state.cwd), realpathSync(join(root, 'worktrees', basename(state.worktree.repo), state.worktree.branch)));
   assert.equal(readFileSync(join(state.cwd, 'pay.ts'), 'utf8'), 'export const fee = 200;\n');
   assert.equal(readFileSync(join(state.cwd, 'refund.ts'), 'utf8'), 'export const refund = true;\n');
   assert.deepEqual(Object.keys(wt.carried).sort(), ['pay.ts', 'refund.ts']);

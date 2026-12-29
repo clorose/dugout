@@ -12,7 +12,7 @@ const talk = [{ kind: 'user', ts: ago(120_000), text: '화분마다 물 주는 �
 
 test.beforeAll(async () => {
   app = await launch({ gitProjects: ['garden'], seed(a) {
-    const repo = a.proj('garden'), wt = join(a.root, '.worktrees', 'chat-a');
+    const repo = a.proj('garden'), wt = join(a.root, 'worktrees', 'garden', 'chat-a');
     const base = a.git(repo, 'rev-parse', 'HEAD').trim();
     a.git(repo, 'worktree', 'add', '-q', '-b', 'chat-a', wt);
     writeFileSync(join(wt, 'alarm.js'), 'export const times = 1;\n');

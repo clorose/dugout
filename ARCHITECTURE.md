@@ -173,8 +173,9 @@
   - 경로는 `realpath`로 비교한다(`/var`와 `/private/var`).
 - **이름·하위 호환 정책**: 이름은 `lycao`(덕아웃 세계관 기반: 감독·코치). 이미 저장된 값과 다른 기기 연결이 끊기지 않게 내부 식별자는 그대로 둔다(`DUGOUT_*` 환경 변수, `dugout_*` DB 테이블, 페어링 코드 `dugout1:`, localStorage `dugout:*`, tmux 이름 `dugout-*`, `commander.json`).
 - **예전 이름(duggle)**: `DUGGLE_…` 환경 변수와 `.env`의 `DUGGLE_PROJECTS`, `[duggle]`로 시작하는 쌓인 말, `package.json`의 `duggle.servers`, 예전 맥 앱의 `duggle:` 주소를 계속 읽는다(`lib/root.mjs`, `lib/folders.mjs`, `lib/marks.mjs`, `lib/servers.mjs`, `ui/app/notify.js`). 맥 앱의 identifier는 `app.duggle.desktop`으로 둔다. 바꾸면 맥이 다른 앱으로 보아 알림 허용과 화면 설정이 사라진다
-- **데이터 폴더(`<ROOT>`)**: 기본 `~/.lycao/`. 없으면 이름을 바꾸기 전에 쓰던 `~/.duggle/`, `~/.dugout/` 순서로 찾아 그대로 쓴다(`lib/root.mjs`).
-  - 방: `<ROOT>/<방 ID>/`(ID는 `2026-12-26-amber-otter`처럼 만든 날짜와 처음 제목. 제목을 바꿔도 그대로다), 최근 변경 인덱스: `<ROOT>/.index/`, 휴지통: `<ROOT>/.trash/`(30일 뒤 자동 삭제), 워크트리: `<ROOT>/.worktrees/`
+- **데이터 폴더(`<ROOT>`)**: 기본 `~/.lycao/`. 없으면 이름을 바꾸기 전에 쓰던 `~/.duggle/`, `~/.dugout/` 순서로 찾아 쓴다(`lib/root.mjs`). 웹 서버가 켜질 때 그 폴더를 `~/.lycao/`로 옮기고 옛 이름은 링크로 남긴다(`lib/move-root.mjs`). 모듈을 불러오기만 하는 시험이나 스크립트가 진짜 폴더를 옮기지 않게 `root.mjs`에서는 옮기지 않는다. 방에 적힌 옛 경로는 읽을 때 새 경로로 바꾼다(`withRoot`).
+  - 방: `<ROOT>/<방 ID>/`(ID는 `2026-12-26-amber-otter`처럼 만든 날짜와 처음 제목. 제목을 바꿔도 그대로다), 최근 변경 인덱스: `<ROOT>/.index/`, 휴지통: `<ROOT>/.trash/`(30일 뒤 자동 삭제), 워크트리: `<ROOT>/worktrees/<프로젝트>/<브랜치>/`(어느 방의 것인지는 git이 워크트리마다 두는 폴더의 `lycao-room`에 적는다)
+  - 예전 워크트리 자리 `<ROOT>/.worktrees/<방 ID>/`: 서버가 1분마다 프로세스가 꺼진 채팅의 것부터 새 자리로 옮기고 링크를 남긴다(`lib/move-trees.mjs`). 그 폴더에서 다른 프로세스가 돌면 미루고, 방이 없는 폴더는 옮기지 않는다
   - 주요 설정·상태 파일: `project-order.json`, `folders.json`, `tags.json`, `aliases.json`, `sessions-seen.json`, `hidden-sessions.json`, `queue.json`, `watches.json`, `brief.json`, `commander.json`, `manager.json`, `models.json`, `locale.json`, `archive.json`/`archive.db`, `hosts.json`, `peer.json`, `peers.json`, `pty.sock`, `ui.log`, `.servers/`, `.discord/`, `uploads/`
 - **환경 변수**:
   - `LYCAO_ROOT` (하위 호환: `DUGOUT_ROOT`, `AI_DEBATE_ROOT`): 데이터 폴더 경로

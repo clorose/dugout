@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 
@@ -220,7 +220,7 @@ test('토론 방의 !작업: 이름을 빼면 결론을 제안한 AI가 새 브�
   assert.deepEqual(st.members.map(m => [m.id, m.label, m.sessionId]), [['codex', 'Codex', null]]);
   assert.deepEqual(st.debaters.map(m => [m.id, m.sessionId]), [['claude', null], ['codex', null]]);
   assert.deepEqual([git(st.cwd, 'branch', '--show-current'), st.worktree.repo], [st.worktree.branch, src]);
-  assert.equal(realpathSync(st.cwd), realpathSync(join(root, '.worktrees', id)));
+  assert.equal(realpathSync(st.cwd), realpathSync(join(root, 'worktrees', basename(st.worktree.repo), st.worktree.branch)));
   assert.equal(git(src, 'branch', '--show-current'), 'main', '원래 폴더는 그대로다');
   const last = R.loadHistory(dir).at(-1);
   assert.equal(last.event, 'mode');
