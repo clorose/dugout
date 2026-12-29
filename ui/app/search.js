@@ -185,6 +185,7 @@ function roomMenu(b) { // 막 열어서 대화를 아직 못 읽었을 수 있�
   const r = b.getBoundingClientRect(), solo = (itemOf(id) ?? curState)?.mode === 'solo';
   showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, [
     ...(solo && mergeable(itemOf(id)) ? [{ label: tr('merge.open'), sub: tr('merge.menuSub', { files: itemOf(id).files, commits: itemOf(id).commits }), run: () => openMerge(id) }] : []),
+    ...(itemOf(id)?.canPull ? [{ label: tr('pull.menu'), sub: itemOf(id).behind ? tr('pull.count', itemOf(id).behind) : tr('pull.zero'), run: () => openPull(id) }] : []),
     ...debateActs(id, solo),
     ...(solo && !isFar(id) ? [{ label: tr('act.watch'), sub: tr('watch.sub'), run: () => openWatch(false, true) }] : []), ...(isFar(id) || (itemOf(id) ?? curState)?.mode === 'group' ? [] : [{ label: tr('act.give'), sub: tr('watch.giveSub'), run: () => openWatch(true, true) }])]);
   ctxMenu.style.left = Math.max(8, r.right - ctxMenu.offsetWidth) + 'px';
@@ -199,6 +200,7 @@ $('#roomActs').onclick = async e => {
 $('#dashBody').onclick = e => {
   if (longPressed) { longPressed = false; return; }
   if (e.target.closest('[data-more]')) return runSearch(true);
+  const pb = e.target.closest('[data-pull]'); if (pb) return openPull(pb.dataset.pull);
   const hb = e.target.closest('button'); if (hb && inHq() && hqPress(hb.dataset)) return;
   if (e.target.closest('[data-stale]')) { try { localStorage.getItem('dugout:staleopen') ? localStorage.removeItem('dugout:staleopen') : localStorage.setItem('dugout:staleopen', '1'); } catch {} renderDash(); return $('#dashList [data-stale]')?.focus({ preventScroll: true }); }
   if (e.target.closest('[data-hidden]')) { hidOpen = !hidOpen; renderDash(); return $('#dashList [data-hidden]')?.focus({ preventScroll: true }); }

@@ -26,7 +26,8 @@ import { reviewTarget, openReview } from '../lib/review.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { mergeView, mergeFileDiff, writeTitle, openTree } from '../lib/merge.mjs';
 import { makeWorktree, workDir, discardWorktree, idleWorktrees, dirtyCount, treeState, intoOf } from '../lib/worktree.mjs';
-import { gapOf, homeOf, topOf } from '../lib/branch.mjs';
+import { counted, forget, gapOf, homeOf, topOf } from '../lib/branch.mjs';
+import { pullRoom, pullView, setAutoPull } from '../lib/pull.mjs';
 import { animalName } from '../lib/animal-name.mjs';
 import { modelSettings, editModels } from '../lib/models.mjs';
 import { planRoles, styleList, STYLES, DUTIES, cleanRole, kindOf } from '../lib/roles.mjs';
@@ -645,7 +646,7 @@ async function roomRoute(req, res, url) {
     const id = decodeURIComponent(sv[1]), name = decodeURIComponent(sv[2]); return sendShown(req, res, safeId(id) && shownPath(dirOf(id), name), name);
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|unask|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|discard|switch|title|context|commands|watch|before|left|file)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|unask|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|pull|discard|switch|title|context|commands|watch|before|left|file)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
@@ -823,6 +824,14 @@ async function roomRoute(req, res, url) {
       try {
         if (url.searchParams.has('file')) return json(res, 200, { diff: mergeFileDiff(st, url.searchParams.get('file')) });
         return json(res, 200, url.searchParams.has('title') ? { title: openTree(st) ? await writeTitle(st, openTree(st)) : '' } : mergeView(dir, st));
+      } catch (e) { return json(res, 400, { error: e.message }); }
+    }
+    // 기본 브랜치의 새 커밋: 볼 것(GET), 받기(POST), '말을 걸면 자동으로 받기' 켜고 끄기(POST { auto }) (lib/pull.mjs)
+    if (action === 'pull' && ['GET', 'POST'].includes(req.method)) {
+      try {
+        if (req.method === 'GET') return json(res, 200, pullView(dir));
+        const b = await readBody(req); if (typeof b?.auto === 'boolean') { pullView(dir); setAutoPull(dir, b.auto); return json(res, 200, { auto: b.auto }); }
+        const r = await pullRoom(dir), at = loadState(dir).worktree.path; forget(); gapOf(at); await counted(); return json(res, 200, r); // 목록의 ↓n이 받은 뒤에도 남지 않게 다시 세어 둔다
       } catch (e) { return json(res, 400, { error: e.message }); }
     }
     // 작업 브랜치 합치기·되돌리기 (Discord의 !머지 · !버리기와 같은 엔진 명령). 결과는 방 기록에도 남긴다

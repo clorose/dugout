@@ -143,7 +143,7 @@ $('#mergeAll').onclick = () => {
 mergeFilter.oninput = () => { if (!MERGE) return; MERGE.filter = mergeFilter.value; renderMergeFiles(); };
 mergeTitle.oninput = syncTitleCnt;
 $('#mergeClose').onclick = () => mergeDlg.close();
-const fileDlg = () => $('#mergeDlg[open], #tidyDlg[open]'); // 이 창과 커밋 안 한 파일 창(tidy.js)은 닫기와 Tab을 같이 다룬다
+const fileDlg = () => $('#mergeDlg[open], #tidyDlg[open], #pullDlg[open]'); // 이 창과 커밋 안 한 파일 창(tidy.js), 받기 창(pull.js)은 닫기와 Tab을 같이 다룬다
 $('#mergeScrim').addEventListener('mousedown', e => { e.preventDefault(); fileDlg()?.close(); });
 mergeDlg.addEventListener('close', () => { MERGE = null; });
 // showModal은 긴 대화에서 레이아웃을 통째로 다시 계산해 느리다 → settings.js와 같이 show() + Esc/Tab으로 다룬다

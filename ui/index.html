@@ -338,6 +338,15 @@
     <div class="ma"><button type="button" class="lnk m-undo" id="tidyMove" data-i18n="tidy.move">새 워크트리로 옮기기</button><button type="button" class="btn ghost danger" id="tidyDrop"></button><button type="button" class="btn ghost" id="tidyKeep"></button><button type="button" class="btn" id="tidyCoach" data-i18n="tidy.toCoach">코치에게 맡기기</button></div>
   </form>
 </dialog>
+<dialog id="pullDlg" aria-modal="true" aria-labelledby="pullH">
+  <div class="fhead m-head"><div class="m-hd"><b id="pullH"></b><div id="pullRoute" class="m-route"></div></div><button type="button" id="pullClose" data-i18n="common.close">닫기</button></div>
+  <form id="pullForm">
+    <div class="pl-body" id="pullBody"></div>
+    <label class="pl-auto"><input type="checkbox" id="pullAuto"><span><b data-i18n="pull.auto">말을 걸면 자동으로 받기</b><span id="pullAutoSub"></span></span></label>
+    <p class="err-text m-err" id="pullErr" role="alert"></p>
+    <div class="ma" id="pullFoot"><button type="submit" class="btn" id="pullGo"></button></div>
+  </form>
+</dialog>
 <div id="mergeScrim"></div>
 
 <dialog id="watchDlg" aria-labelledby="wdHead">
@@ -439,6 +448,7 @@
 <script src="/app/search.js"></script>
 <script src="/app/merge.js"></script>
 <script src="/app/tidy.js"></script>
+<script src="/app/pull.js"></script>
 <script src="/app/brief.js"></script>
 <script src="/app/pics.js"></script>
 <script src="/app/session.js"></script>

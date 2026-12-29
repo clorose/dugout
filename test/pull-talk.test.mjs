@@ -1,4 +1,4 @@
-// 1:1 채팅에서 말을 걸 때 기본 브랜치의 새 커밋을 받는다 (debate.mjs). 진짜 CLI 대신 작은 가짜 claude를 쓴다.   node --test
+// 기본 브랜치의 새 커밋 받기: 누를 때만 받고(lib/pull.mjs), '말을 걸면 자동으로 받기'를 켠 채팅만 말을 걸 때 받는다 (debate.mjs의 freshen). 진짜 CLI 대신 작은 가짜 claude를 쓴다.   node --test
 // 기대값의 근거: 기능 요구사항 7~10. 요구사항에 없는 것은 [Assumption]
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,6 +41,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => {
 `, { mode: 0o755 });
 
 const { createRoom, loadState, saveState, loadHistory, postToInbox, isBusy, lockHolder } = await import('../lib/room.mjs');
+const { autoPull, pullRoom, pullView, setAutoPull } = await import('../lib/pull.mjs');
 const { makeWorktree, changes, commitsOf } = await import('../lib/worktree.mjs');
 
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -56,12 +57,13 @@ function repo() {
 function advance(shop, file, text = 'main\n') { writeFileSync(join(shop, file), text); git(shop, 'add', '--', file); git(shop, 'commit', '-q', '-m', `main ${file}`); return git(shop, 'rev-parse', 'HEAD'); }
 
 // 워크트리에서 일하는 1:1 채팅. say는 말을 걸고 답이 끝날 때까지 기다린 뒤, 이번에 생긴 기록과 AI가 받은 것을 준다
-function chat(t, { perm = 'full', worktree = true, cwd } = {}) {
+function chat(t, { perm = 'full', worktree = true, auto = true, cwd } = {}) {
   const shop = repo(), dir = join(root, `room-${++n}`);
   const st = createRoom(dir, { title: '시험', cwd: cwd?.(shop) ?? shop, with: 'claude', mode: 'solo', timeout: 20 });
   st.members[0].perm = perm;
   const wt = worktree ? makeWorktree(shop, basename(dir)) : null;
   saveState(dir, { ...st, ...(wt ? { cwd: wt.path, worktree: wt } : { stay: true }) });
+  setAutoPull(dir, auto);
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, LYCAO_LIVE_IDLE: '60000' };
   const p = spawn(process.execPath, [fileURLToPath(new URL('../debate.mjs', import.meta.url)), '--room', dir], { env, stdio: 'ignore' });
   runners.push(p); t.after(() => p.kill('SIGTERM'));
@@ -101,7 +103,7 @@ test('채팅: main이 앞서 있으면 답하기 전에 받고, 알림을 사용
 });
 
 // [L1·EP] [ST] 요구 8
-test('채팅: 못 받으면 한 번만 알리고 AI에게도 전하며, main에 또 커밋이 생기면 다시 알린다', async t => {
+test('채팅: 못 받으면 사용자에게만 한 번 알리고 AI에게는 전하지 않으며, main에 또 커밋이 생기면 다시 알린다', async t => {
   const c = chat(t);
   writeFileSync(join(c.wt.path, 'coupon.js'), 'AI\n');
   const at = git(c.wt.path, 'rev-parse', 'HEAD');
@@ -109,7 +111,7 @@ test('채팅: 못 받으면 한 번만 알리고 AI에게도 전하며, main에 
   const one = await c.say('하나');
   assert.deepEqual([one.pulled.length, one.stuck.length], [0, 1]);
   before(one.history, 'pull-stuck', '하나');
-  assert.match(one.ai.say, /main/); assert.match(one.ai.say, /coupon\.js/);
+  assert.doesNotMatch(one.ai.say, /main/); // AI가 시키지 않은 머지를 하며 토큰을 쓰지 않게
   assert.equal(one.ai.head, at);
   const two = await c.say('둘');
   assert.deepEqual([two.pulled.length, two.stuck.length], [0, 0]);
@@ -117,25 +119,47 @@ test('채팅: 못 받으면 한 번만 알리고 AI에게도 전하며, main에 
   advance(c.shop, 'banner.js');
   const three = await c.say('셋');
   assert.deepEqual([three.pulled.length, three.stuck.length], [0, 1]);
-  assert.match(three.ai.say, /main[\s\S]*coupon\.js|coupon\.js[\s\S]*main/);
+  assert.doesNotMatch(three.ai.say, /main/);
   assert.equal(readFileSync(join(c.wt.path, 'coupon.js'), 'utf8'), 'AI\n');
   rmSync(join(c.wt.path, 'coupon.js'));
   const four = await c.say('넷');
   assert.deepEqual([four.pulled.length, four.stuck.length], [1, 0], '겹치던 것이 없어지면 받는다');
 });
 
-// [L3·Neg] 요구 8: 파일을 고칠 수 없는 권한
-for (const perm of ['read', 'plan']) {
-  test(`채팅: 권한이 ${perm}이면 못 받아도 알리지 않는다`, async t => {
-    const c = chat(t, { perm });
-    writeFileSync(join(c.wt.path, 'coupon.js'), 'AI\n');
-    advance(c.shop, 'coupon.js');
-    const r = await c.say('하나');
-    assert.equal(r.stuck.length, 0);
-    assert.doesNotMatch(r.ai.say, /main|coupon\.js/);
-    assert.equal(readFileSync(join(c.wt.path, 'coupon.js'), 'utf8'), 'AI\n');
-  });
-}
+// [L3·Neg] 받을지는 사용자가 정한다
+test('켜지 않은 채팅은 말을 걸어도 받지 않고, 뒤처졌다고 AI에게 말하지도 않는다', async t => {
+  const c = chat(t, { auto: false }), at = git(c.wt.path, 'rev-parse', 'HEAD'); advance(c.shop, 'coupon.js');
+  const r = await c.say('하나');
+  assert.deepEqual([r.pulled.length, r.stuck.length, r.ai.head], [0, 0, at]); assert.doesNotMatch(r.ai.say, /main/);
+});
+test('켠 채팅도 lycao가 넣은 말(다른 채팅이나 코치가 시킨 것)에는 받지 않는다', async t => {
+  const c = chat(t), at = git(c.wt.path, 'rev-parse', 'HEAD'); advance(c.shop, 'coupon.js');
+  const r = await c.say('[lycao] 다른 채팅이 끝났습니다'); assert.deepEqual([r.pulled.length, r.ai.head], [0, at]);
+  assert.equal((await c.say('하나')).pulled.length, 1);
+});
+// [L1·EP] [Seq] 받기 버튼
+test('받기: 보기만 해서는 바뀌지 않고, 누르면 AI를 부르지 않고 받으며, 다음 말에 AI가 안다', async t => {
+  const c = chat(t, { auto: false }); await c.say('하나'); const at = git(c.wt.path, 'rev-parse', 'HEAD'), tip = advance(c.shop, 'coupon.js'), sent = calls().length;
+  const v = pullView(c.dir); assert.deepEqual([v.into, v.n, v.commits.map(x => x[1]), v.stuck, v.auto], ['main', 1, ['main coupon.js'], false, false]); assert.equal(git(c.wt.path, 'rev-parse', 'HEAD'), at);
+  assert.equal((await pullRoom(c.dir)).n, 1); assert.equal(git(c.wt.path, 'rev-parse', 'HEAD'), tip); assert.equal(calls().length, sent);
+  assert.deepEqual([changes(c.state().worktree), commitsOf(c.state().worktree), pullView(c.dir).n], [[], 0, 0]); assert.equal(loadHistory(c.dir).at(-1).event, 'pulled');
+  await assert.rejects(pullRoom(c.dir), /새 커밋이 없습니다/);
+});
+test('받기: 충돌하면 폴더와 기록을 건드리지 않고 겹친 파일을 알린다', async t => {
+  const c = chat(t, { auto: false }); writeFileSync(join(c.wt.path, 'coupon.js'), 'AI\n'); const at = git(c.wt.path, 'rev-parse', 'HEAD'); advance(c.shop, 'coupon.js'); const had = loadHistory(c.dir).length, v = pullView(c.dir);
+  assert.deepEqual([v.stuck, v.files, v.n, v.commits.length], [true, ['coupon.js'], 1, 1]);
+  await assert.rejects(pullRoom(c.dir), /coupon\.js/); assert.deepEqual([git(c.wt.path, 'rev-parse', 'HEAD'), readFileSync(join(c.wt.path, 'coupon.js'), 'utf8'), loadHistory(c.dir).length], [at, 'AI\n', had]);
+});
+test('받기: 뒤에서 명령이 돌면 받지 않고 그 명령도 끄지 않는다', async t => {
+  const c = chat(t, { auto: false }); await c.say('#서버'); await until(() => c.state().tasks?.length === 1, '뒤에서 도는 것'); const pid = lockHolder(c.dir); advance(c.shop, 'coupon.js');
+  await assert.rejects(pullRoom(c.dir), /백그라운드/); assert.equal(lockHolder(c.dir), pid);
+});
+test('받기: 켜고 끄는 것은 채팅마다 따로고, 원격에만 있는 커밋과 받을 수 없는 상태를 가려 말한다', async t => {
+  const a = chat(t, { auto: false }), b = chat(t, { auto: false }); setAutoPull(a.dir, true); assert.deepEqual([autoPull(a.dir), autoPull(b.dir)], [true, false]); setAutoPull(a.dir, false); assert.equal(autoPull(a.dir), false);
+  const base = git(a.shop, 'rev-parse', 'HEAD'), tip = advance(a.shop, 'coupon.js'); git(a.shop, 'update-ref', 'refs/remotes/origin/main', tip); git(a.shop, 'reset', '-q', '--hard', base);
+  const v = pullView(a.dir); assert.deepEqual([v.n, v.remote, v.blocked], [0, 1, false]);
+  advance(b.shop, 'coupon.js'); git(b.shop, 'switch', '-q', '-c', 'other'); const w = pullView(b.dir); assert.deepEqual([w.n, w.blocked], [0, true]);
+});
 
 // [L3·Neg] [Seq] 요구 9: 명령
 test('채팅: /로 시작하는 명령에는 받지 않고 다음 말에 받는다', async t => {
