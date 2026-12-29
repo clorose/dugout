@@ -376,8 +376,10 @@ $('#log').addEventListener('click', e => {
 // 다른 곳에서 옮겨 온 채널의 앞 대화: 맨 위로 올리면 원래 기록에서 이어 읽는다 (lib/adopt.mjs earlier). 채널 id → { items, start(0이면 끝), busy, err }
 const EARLY = {};
 const withEarly = v => { const e = v.state?.from && EARLY[current]; return e?.items.length ? { ...v, history: [...e.items, ...v.history] } : v; };
-const earlyHtml = v => { const e = EARLY[current]; return !v.state?.from || isCut(v) || e?.start === 0 ? '' : `<div class="tnote early">${e?.err ? `<button type="button" class="btn ghost sm" data-early>${esc(tr('agent.loadFailed'))}</button>` : esc(tr('agent.loadingOlder'))}</div>`; };
+const olderHtml = err => `<div class="tnote early">${err ? `<button type="button" class="btn ghost sm" data-early>${esc(tr('agent.loadFailed'))}</button>` : esc(tr('agent.loadingOlder'))}</div>`, partHtml = l => l.some(e => e.lite) ? olderHtml(PART.err === current) : '';
+const earlyHtml = v => { const e = EARLY[current]; return !v.state?.from || isCut(v) || e?.start === 0 ? '' : olderHtml(e?.err); };
 async function loadEarly(force) {
+  if (force) PART.err = null;
   if (lastView && $('#log').scrollTop <= 600 && moreLog()) return;
   const id = current, log = $('#log'), e = EARLY[id] ??= { items: [], start: null }; if (!lastView?.state?.from || isCut(lastView) || e.start === 0 || e.busy || (e.err && !force) || (log.scrollTop > 600 && !force)) return;
   e.busy = true; const r = await api(`/api/rooms/${encodeURIComponent(id)}/before${e.start == null ? '' : `?at=${e.start}`}`).then(x => x.json()).catch(() => null);
@@ -391,12 +393,22 @@ $('#log').addEventListener('click', e => { if (e.target.closest('[data-early]'))
 $('#log').addEventListener('click', async e => { const b = e.target.closest('[data-askx]'); if (!b) return; b.disabled = true; const r = await post('unask', { id: b.dataset.askx }); if (r?.error) { b.disabled = false; popup(r.error); } });
 // 긴 채널을 처음부터 다 그리면 열 때와 창 크기를 바꿀 때 화면이 멈춘다. 마지막 LOGN개만 그리고, 위로 올리면 앞쪽을 이어 그린다
 const LOGN = 60, LOGAT = {}; // LOGAT = 채널 id → 그리기 시작한 말의 시각
-const showFrom = (h, i) => { i = Math.max(0, i); while (i > 0 && h[i - 1].ts === h[i].ts) i--; LOGAT[current] = h[i]?.ts; return i; };
+const backTo = (h, i) => { i = Math.max(0, i); while (i > 0 && h[i - 1].ts === h[i].ts) i--; return i; }, showFrom = (h, i) => { i = backTo(h, i); LOGAT[current] = h[i]?.ts; return i; };
 const firstOf = h => { const i = LOGAT[current] == null ? -1 : h.findIndex(e => e.ts >= LOGAT[current]); return i < 0 ? showFrom(h, h.length - LOGN) : i; };
 const partOf = view => { const cut = isCut(view) ? cutOf(view.history) : -1; return cut < 0 ? withEarly(view) : { ...view, history: view.history.slice(cut) }; };
-// 앞쪽을 더 그렸으면 true. 보던 줄은 그대로 있는다
+// 앞쪽 말은 긴 값이 빠진 채(lite) 온다. 그릴 말들의 전문을 받아 채운다 → 다 채웠나
+const PART = { busy: new Set(), err: null }; // busy = 받는 중인 채널, err = 못 받은 채널
+async function loadPart(list) {
+  const id = current, all = lastView.history, l = list.filter(e => e.lite); if (!l.length) return true; if (PART.busy.has(id)) return false;
+  const from = all.indexOf(l[0]), to = all.indexOf(l.at(-1)) + 1; PART.busy.add(id);
+  const r = await api(`/api/rooms/${encodeURIComponent(id)}/part?from=${from}&to=${to}`).then(x => x.json()).catch(() => null);
+  PART.busy.delete(id); r?.items?.forEach((x, i) => { const e = all[from + i]; if (e?.lite && e.ts === x.ts) { delete e.lite; Object.assign(e, x); } });
+  const ok = !l.some(e => e.lite); if (ok) { if (PART.err === id) PART.err = null; } else PART.err = id; return ok;
+}
+// 앞쪽을 더 그렸으면(전문을 받는 중이어도) true. 보던 줄은 그대로 있는다
 function moreLog() {
-  const log = $('#log'), h = partOf(lastView).history, i = firstOf(h); if (!i) return false;
+  const log = $('#log'), h = partOf(lastView).history, i = firstOf(h), id = current; if (!i) return false;
+  const more = h.slice(backTo(h, i - LOGN), i); if (more.some(e => e.lite)) { if (!PART.busy.has(id) && PART.err !== id) loadPart(more).then(ok => { if (current !== id) return; if (ok) moreLog(); else drawLog(lastView); }); return true; }
   if (!logLow()) autoscroll = false; // 위로 올린 것이다. 앞쪽이 붙어 자리가 늘기 전에 적는다
   showFrom(h, i - LOGN); const gap = log.scrollHeight - log.scrollTop; drawLog(lastView); log.scrollTop = log.scrollHeight - gap; logTop = log.scrollTop;
   if (log.scrollTop < 200) loadEarly();
@@ -404,8 +416,9 @@ function moreLog() {
 }
 function drawLog(view) {
   const log = $('#log'), v = partOf(view), first = firstOf(v.history);
-  patchParts(log, [first ? '' : earlyHtml(view), ...renderRoom(v, first)].filter(Boolean), liveEl);
+  patchParts(log, [first ? partHtml(v.history.slice(Math.max(0, first - LOGN), first)) : earlyHtml(view), ...renderRoom(v, first)].filter(Boolean), liveEl);
   markLast(log); placeLive();
+  const id = current, left = v.history.slice(first); if (left.some(e => e.lite) && !PART.busy.has(id) && PART.err !== id) loadPart(left).then(() => { if (current !== id) return; const low = logLow(), gap = log.scrollHeight - log.scrollTop; drawLog(lastView); log.scrollTop = low ? log.scrollHeight : log.scrollHeight - gap; });
 }
 function applyView(view) {
   const { state, history, running } = view;

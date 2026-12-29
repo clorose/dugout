@@ -67,6 +67,7 @@ import { watchPeer } from '../lib/peer-server.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, restartServer, serverLog, marks } from '../lib/servers.mjs';
 import { ackLoad, loadNow, stopLoad, tickLoad } from '../lib/load.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
+import { lite, markOf, sameUpTo } from '../lib/lite-history.mjs';
 import { moveTrees } from '../lib/move-trees.mjs';
 import { codeSince, releaseOld } from '../lib/code-stamp.mjs';
 import { compactIdle } from '../lib/idle-compact.mjs';
@@ -688,7 +689,7 @@ async function roomRoute(req, res, url) {
     const id = decodeURIComponent(sv[1]), name = decodeURIComponent(sv[2]); return sendShown(req, res, safeId(id) && shownPath(dirOf(id), name), name);
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|unask|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|pull|discard|switch|title|context|commands|watch|before|left|file)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|unask|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|pull|discard|switch|title|context|commands|watch|before|part|left|file)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
@@ -696,17 +697,17 @@ async function roomRoute(req, res, url) {
     if (action === 'file' && req.method === 'GET') { const st = loadState(dir); return sendFile(req, res, url, { cwd: st?.cwd, worktree: st?.worktree, room: dir }); }
     if (action === 'events') {
       // 긴 대화는 기록이 몇 MB다. 압축하고, tail=1이면 두 번째부터는 앞에서 보낸 것과 달라진 곳(from번째)부터만 보낸다. 말마다 전부 다시 보내면 폰에서는 다 받기 전에 다음 것이 온다
-      const gz = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '') ? createGzip({ level: 4 }) : null, tail = url.searchParams.get('tail') === '1';
+      const gz = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '') ? createGzip({ level: 4 }) : null, tail = url.searchParams.get('tail') === '1', slim = tail && url.searchParams.get('slim') === '1'; // slim = 앞쪽 말은 줄여 보내고, have에 적힌 데까지는 보내지 않는다 (lib/lite-history.mjs)
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', ...(gz && { 'content-encoding': 'gzip', vary: 'accept-encoding' }) }); gz?.pipe(res);
       const put = t => { if (gz) { gz.write(t); gz.flush(constants.Z_SYNC_FLUSH); } else res.write(t); };
-      let sent = [];
+      let sent = null;
       const files = [join(dir, 'history.jsonl'), join(dir, 'state.json'), join(dir, 'asks.json'), join(dir, 'inbox'), join(ROOT, 'watches.json')];
       let ring = 'null', tasks = '';
       const send = () => {
         const st = loadState(dir), r = roomRing(st), history = loadHistory(dir), lines = history.map(e => JSON.stringify(e)); ring = JSON.stringify(r);
         const bg = tasksFor(dir, st); tasks = JSON.stringify(bg);
-        let from = 0; if (tail) while (from < sent.length && from < lines.length && sent[from] === lines[from]) from++; sent = lines;
-        put(`data: ${JSON.stringify({ ping: true, ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: history.slice(from), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), watchers: watchedBy(id), asks: asksOf(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && noFolder(dir, st), ...(st?.mode === 'debate' && { worker: workerOf(st, history)?.label }) })}\n\n`);
+        let from = 0; if (slim && !sent) from = sameUpTo(url.searchParams.get('have'), lines); else if (tail && sent) while (from < sent.length && from < lines.length && sent[from] === lines[from]) from++; sent = lines;
+        put(`data: ${JSON.stringify({ ping: true, ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: slim ? lite(history, from, st?.asking?.map(a => a.id)) : history.slice(from), ...(slim && { mark: markOf(lines) }), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), watchers: watchedBy(id), asks: asksOf(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && noFolder(dir, st), ...(st?.mode === 'debate' && { worker: workerOf(st, history)?.label }) })}\n\n`);
       };
       send();
       const listener = () => send();
@@ -745,6 +746,8 @@ async function roomRoute(req, res, url) {
       return json(res, 200, { ok: true });
     }
     // 다른 곳에서 옮겨 온 채널의 앞 대화 (lib/adopt.mjs)
+    // 줄여 보낸 앞쪽 말의 전문 (lib/lite-history.mjs)
+    if (req.method === 'GET' && action === 'part') { const n = k => Math.max(0, Math.trunc(Number(url.searchParams.get(k))) || 0); return json(res, 200, { items: loadHistory(dir).slice(n('from'), n('to')) }); }
     if (req.method === 'GET' && action === 'before') { const at = url.searchParams.get('at'); return json(res, 200, await earlier(id, at == null ? null : Number(at)).catch(() => null) ?? { items: [], start: 0 }); }
     // 1:1 채널만 다른 대화의 답을 받는다 (토론에 넣으면 토론이 새로 시작된다). 넘기기(give)는 토론도 된다
     if (req.method === 'POST' && action === 'watch') { try { const b = await readBody(req); if (!['remove', 'give'].includes(b.op) && loadState(dir)?.mode !== 'solo') return json(res, 400, { error: tt('err.badRequest') }); setWatch(id, b); return json(res, 200, { watches: watchView(id) }); } catch (e) { return json(res, 400, { error: e.message }); } }

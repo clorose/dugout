@@ -480,6 +480,16 @@ test('닿지 않는 기기는 30초 전까지만 지난 목록을 주고, 그 �
   assert.deepEqual(await P.peerSessions({ peers, now: T + 30_000 }), []);
 });
 
+test('꺼진 기기는 처음에도 0.7초 넘게 붙들지 않고, 그다음부터는 기다리지 않는다', async t => {
+  // [Reg] 연결된 PC가 꺼져 있으면 목록을 새로 받을 때마다 4초씩 걸렸다
+  const box = await fakePeer(t, () => null); // 받기만 하고 답이 없다
+  const peers = [{ name: 'hung-win', url: box.url, secret: SECRET }], timed = async now => { const at = performance.now(); assert.deepEqual(await P.peerSessions({ peers, now }), []); return performance.now() - at; };
+  const T = Date.now(); assert.ok(await timed(T) < 1500);
+  await new Promise(r => setTimeout(r, 3600)); // 물은 것이 시간 초과로 끝난다
+  assert.ok(await timed(T + 5000) < 200); assert.equal(box.got.length, 1); // 10초 안에는 다시 묻지 않는다
+  assert.ok(await timed(T + 12_000) < 200); await new Promise(r => setTimeout(r, 100)); assert.equal(box.got.length, 2);
+});
+
 test('한 번도 닿은 적 없는 기기는 빈 목록이고, 그 기기 때문에 다른 기기의 목록이 빠지지 않는다', async t => {
   // [L2·EP] [L3·Neg] 기기 하나가 꺼져 있어도 나머지는 보인다
   const ok = await fakePeer(t, () => [200, { sessions: [{ id: 'tmux:%1', source: 'tmux' }] }]), port = await freePort();

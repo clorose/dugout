@@ -95,6 +95,7 @@
     "lib/i18n.mjs",
     "lib/load.mjs",
     "lib/live.mjs",
+    "lib/lite-history.mjs",
     "lib/macterm.mjs",
     "lib/manager.mjs",
     "lib/members.mjs",

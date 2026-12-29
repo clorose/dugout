@@ -343,6 +343,20 @@ test('방 화면은 처음에 기록을 모두 압축해 받고, 그다음부터
     writeFileSync(file, say(1, '하나') + say(2, '고친 둘')); await until(() => all() === '하나 고친 둘'); assert.equal(sent('하나'), 1); // 앞을 고치면 거기서부터 다시 보낸다
   } finally { c.abort(); await reading; }
 });
+// 채팅을 바꿀 때마다 전체를 다시 받으면 폰에서 몇 초씩 걸린다. 앞쪽은 줄여 받고, 다시 열 때는 늘어난 것만 받는다. 채운 것은 원래 기록과 같아야 한다
+test('방 화면: 앞쪽 말은 긴 값을 빼고 받아 나중에 채우고, 다시 열면 늘어난 것만 받는다', { timeout: 15000 }, async () => {
+  const id = await room({ mode: 'solo', title: '더 긴 대화', seats: [{ cli: 'claude' }], cwd: '~/shop-api' }), file = join(root, id, 'history.jsonl');
+  const rows = Array.from({ length: 200 }, (_, i) => ({ ts: i + 1, kind: 'ai', id: 'claude', text: `${i} ${'긴 답 '.repeat(100)}`, steps: [{ text: '한 일 '.repeat(100) }], usage: { input: i, output: 1 } })), put = () => writeFileSync(file, rows.map(r => JSON.stringify(r) + '\n').join(''));
+  put();
+  const get = async q => { const c = new AbortController(), res = await fetch(`http://127.0.0.1:${port}/api/rooms/${encodeURIComponent(id)}/events?tail=1&slim=1${q}`, { signal: c.signal, headers: { host: `localhost:${port}` } }); let b = ''; const dec = new TextDecoder(); try { for await (const x of res.body) { b += dec.decode(x, { stream: true }); if (b.includes('\n\n')) break; } } finally { c.abort(); } return JSON.parse(b.slice(6, b.indexOf('\n\n'))); };
+  const a = await get(''); assert.equal(a.history.length, 200); assert.deepEqual(a.history.slice(120), rows.slice(120));
+  assert.ok(a.history.slice(0, 120).every((e, i) => e.lite && !e.steps && e.text.length <= 40 && e.ts === i + 1)); assert.deepEqual(a.history.map(e => e.usage), rows.map(e => e.usage)); // 토큰 합계는 그대로다
+  const part = await (await fetch(`http://127.0.0.1:${port}/api/rooms/${encodeURIComponent(id)}/part?from=60&to=120`, { headers: { host: `localhost:${port}` } })).json(); assert.deepEqual(part.items, rows.slice(60, 120));
+  const same = await get(`&have=${a.mark}`); assert.deepEqual([same.from, same.history], [200, []]);
+  rows.push({ ts: 201, kind: 'user', text: '새 말' }); put(); const more = await get(`&have=${a.mark}`); assert.deepEqual([more.from, more.history], [200, rows.slice(200)]);
+  rows[3].text = '고친 말'; put(); const all = await get(`&have=${more.mark}`); assert.deepEqual([all.from, all.history.length], [undefined, 201]); // 앞이 달라졌으면 처음부터
+  assert.equal((await get('&have=엉뚱한-값')).history.length, 201);
+});
 // [L1·EP][L3·Neg] 화면에는 방 상태·기록·대기 중인 말이 간다. [Assumption] AI의 세션 ID는 문서에 없지만 화면에 내보내지 않는다
 test('방 화면은 방 상태와 기록을 받고, 참가자의 세션 ID는 받지 않는다', { timeout: 15000 }, async () => {
   const id = await room({ title: '세션 저장소 고르기', seats: [{ cli: 'claude' }, { cli: 'codex' }], cwd: '~/shop-api' });
