@@ -74,7 +74,7 @@ async function refresh() {
   checkUi(DASHDATA.ui);
   syncAppVersion(DASHDATA.appVersion);
   renderDash();
-  look(); noteNew(DASHDATA);
+  look(); noteNew(DASHDATA); drawLoad(DASHDATA.load);
   if (current && esBeat && Date.now() - esBeat > ES_QUIET) linkRoom(current, Date.now());
   if (PROJECT) { loadIdle(); await loadServers(); }
   if (FILTER === 'debates') await loadDebates();

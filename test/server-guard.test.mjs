@@ -52,7 +52,7 @@ const ROUTES = [
   ['GET', '/api/adapters'], ['GET', '/api/setup'], ['GET', '/api/usage'], ['GET', '/api/changelog'], ['GET', '/api/update'], ['POST', '/api/update'],
   ['GET', '/api/i18n'], ['POST', '/api/i18n'],
   ['GET', '/api/trash'], ['DELETE', '/api/trash'], ['POST', '/api/trash/old-room/restore'], ['DELETE', '/api/trash/old-room'],
-  ['GET', '/api/dashboard'],
+  ['GET', '/api/dashboard'], ['POST', '/api/load'],
   ['POST', '/api/upload'], ['GET', '/api/upload/20261215-090507-0a1b2c3d.png'],
   ['POST', '/api/tag'], ['POST', '/api/tag-name'], ['POST', '/api/times'], ['POST', '/api/ignore'],
   ['POST', '/api/projects/add'], ['GET', '/api/projects/path?name=shop-api'], ['GET', '/api/projects/worktrees?name=shop-api'], ['POST', '/api/projects/remove'], ['POST', '/api/projects/open'], ['POST', '/api/projects/coach'], ['GET', '/api/projects/home?name=shop-api'], ['POST', '/api/projects/home'], ['GET', '/api/projects/files?name=shop-api'], ['POST', '/api/projects/files'], ['POST', '/api/projects/move'],

@@ -62,7 +62,8 @@ import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { hasPty, startPtySession } from '../lib/pty.mjs';
 import { hasRelays, runRelays, wakeText, noteLanded, landedFor } from '../lib/relay.mjs';
 import { watchPeer } from '../lib/peer-server.mjs';
-import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, serverLog } from '../lib/servers.mjs';
+import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, serverLog, marks } from '../lib/servers.mjs';
+import { ackLoad, loadNow, stopLoad, tickLoad } from '../lib/load.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
 import { compactIdle } from '../lib/idle-compact.mjs';
 import { setTag, setTagName, setTimes, setIgnored, timesOf, loadTags } from '../lib/tags.mjs';
@@ -151,6 +152,17 @@ async function runManager() {
   try { tickManager({ hqRows: await buildHqRows() }); mgrError = null; } catch (e) { mgrError = e.message; console.error(e.message); } finally { managing = false; mgrStuck = 0; }
 }
 setInterval(runManager, 15_000);
+// 채팅의 AI가 이 컴퓨터에서 소리를 내거나 CPU를 많이 쓰는지 본다 (lib/load.mjs). 채널이면 그 채널, 아니면 프로세스에 남은 Claude 세션 표시로 대화를 찾는다
+const loadOwner = new Map(); setInterval(() => loadOwner.clear(), 600e3);
+const roomTitle = id => { const r = indexedRooms().find(r => r.id === id); return r && { id, title: r.title }; };
+async function loadChat({ room, pid }) {
+  if (room) return roomTitle(room) ?? { id: room, title: loadState(dirOf(room))?.title ?? room };
+  if (loadOwner.has(pid)) return loadOwner.get(pid);
+  const mark = (await marks([pid])).get(pid); let x = null;
+  if (mark?.claude) { const r = indexedRooms().find(r => loadState(dirOf(r.id))?.members?.some(m => m.sessionId === mark.claude)), s = r ?? sessionOfMark(mark, await collectSessions({ peers: false }), new Set(openSessions().map(s => s.id))); x = s ? { id: s.id, title: s.title } : null; }
+  loadOwner.set(pid, x); return x;
+}
+setInterval(() => tickLoad({ chatOf: loadChat }).catch(e => console.error(e.message)), 3000);
 
 // 삭제한 방은 휴지통(~/.lycao/.trash)으로 옮기고 30일 뒤 지운다. 꺼내서 복구하거나 영구 삭제할 수 있다 (lib/trash.mjs)
 purgeTrash();
@@ -316,7 +328,12 @@ async function handle(req, res) {
     for (const x of [...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions]) if (x.source !== 'peer' && x.source !== 'remote' && !x.host) { const g = gapOf(untilde(x.at ?? x.project ?? '')); for (const k of ['behind', 'ahead']) if (g?.[k]) x[k] = { n: g[k], base: g.base }; } // 채팅 줄의 'n커밋 뒤'와 'main에 없는 커밋 n개'
     // 숨긴 채팅의 워크트리는 워크트리 탭에 안 나오므로 거기 남은 것을 그 줄에 적는다. 원래 폴더의 것은 코치 줄의 '정리'에 나온다
     for (const x of away) if (!['peer', 'remote'].includes(x.source) && !x.host && x.project) { const at = untilde(x.project), t = topOf(at); if (t?.tree) { const files = dirtyCount(t.top), g = gapOf(at); if (files || g?.ahead) x.left = { files, commits: g?.ahead ?? 0, base: g?.base }; } }
-    return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, times: timesOf(), ignored: loadTags().ignored, jobs: jobs(), manager: { ...managerState(), error: mgrError }, ui: uiVersion(), appVersion: loadChangelog().version });
+    return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, times: timesOf(), ignored: loadTags().ignored, jobs: jobs(), load: loadNow(), manager: { ...managerState(), error: mgrError }, ui: uiVersion(), appVersion: loadChangelog().version });
+  }
+  // AI가 낸 소리·과부하: 끄거나({ stop }) 끝난 일을 확인한 것으로 적는다({ ok })
+  if (req.method === 'POST' && p === '/api/load') {
+    const b = await readBody(req); if (b.stop) return await stopLoad(String(b.stop)) ? json(res, 200, { ok: true }) : json(res, 409, { error: tt('err.loadGone') });
+    ackLoad(); return json(res, 200, { ok: true });
   }
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
   if (req.method === 'POST' && p === '/api/upload') {

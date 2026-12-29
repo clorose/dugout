@@ -1548,3 +1548,8 @@
   }
   .set-body > .err-text:empty { display:none; }
   .how button.on { background:var(--accent-bg); color:var(--text); box-shadow:inset 0 0 0 1px var(--sel-line); }
+  /* AI가 낸 소리·CPU 과부하 (load.js). 벌어질 때만 맨 위에 뜬다 */
+  #loadBar { position:fixed; z-index:50; inset:0 0 auto; min-height:44px; background:var(--raise); border-bottom:1px solid var(--line-2); } body:has(#loadBar:not([hidden])) { padding-top:var(--loadh,44px); }
+  .lrow { display:flex; align-items:center; gap:10px; min-height:44px; padding:0 14px; font-size:calc(13.5px*var(--fz)); } .lrow + .lrow { border-top:1px solid var(--line); } .lrow > svg { flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; color:var(--muted); } .lrow.on > svg, .lrow.on b { color:var(--red); }
+  .lrow p { flex:1; min-width:0; margin:0; display:flex; align-items:baseline; gap:2px 10px; overflow:hidden; white-space:nowrap; } .lrow [data-loadgo] { min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--link); } .lrow small { min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--muted); font-size:calc(12.5px*var(--fz)); }
+  @media (max-width:720px) { .lrow p { flex-wrap:wrap; padding:6px 0; } .lrow p b { flex:0 0 100%; } .lrow [data-loadgo] { flex:0 1 auto; max-width:65%; padding:0; text-align:left; } .lrow p small { flex:1 1 0; } .lrow .btn { min-height:36px; } }

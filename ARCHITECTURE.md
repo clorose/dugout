@@ -142,6 +142,7 @@
 
 ### 5. 개발 서버·웹·Discord
 
+- `lib/load.mjs`: 채팅의 AI가 돌린 것이 내는 소리와 CPU 과부하 감지. AI가 알리는 것에 기대지 않으려고 `pmset -g assertions`(지금 소리를 내는 프로세스, macOS만)를 3초마다, `ps`를 9초마다 읽는다. 부모를 따라 올라가 채널 실행기(`debate.mjs --room`)나 AI가 나오면 그 채팅의 것이고, 부모가 끊긴 것은 환경 변수의 Claude 세션 ID로 찾는다. 브라우저의 소리 프로세스(XPC)는 부모가 없어 같은 폴더의 브라우저를 부모로 본다. CPU는 채팅마다 더해 전체의 1/3을 넘은 채 세 번 이어지면 알린다. 끝난 것은 `<ROOT>/load.json`에 남는다. 끌 때(`POST /api/load`)는 AI와 실행기를 빼고 그 아래만 끄며, 번호는 화면에서 받지 않는다. 화면은 `ui/app/load.js`, 테스트는 `test/load.test.mjs`, `e2e/load.spec.mjs`
 - `lib/servers.mjs`, `lib/server-role.mjs`: 레포의 개발 서버 찾기·켜기·끄기·로그·별명. 떠 있는 것은 `lsof`로 포트를 연 프로세스의 작업 폴더를 보고 레포에 묶고(워크트리는 원래 레포로), 꺼진 것은 `package.json` 등으로 켜는 명령을 짐작한다. 끌 때는 서버를 띄운 부모 프로세스까지 올라가되 대화형 셸·AI·레포 밖·다른 서버도 띄운 프로세스에서 멈춘다. 누가 켰는지는 서버 프로세스 환경 변수(Claude 세션 ID, Orca·tmux 칸)로 알고 `sessionOfMark`(`lib/live.mjs`)가 열린 대화와 잇는다(토큰 등 민감 값은 추출·전송하지 않음). 포트를 열지 않는 프로그램은 사용자가 `[+]`로 고른 `package.json` 스크립트(`added.json`)만 명령·폴더로 찾고, 뺀 것은 `hidden.json`에 둔다. 별명은 웹 `renameServer`(`names.json`) > `package.json`의 `lycao.servers` > 하위 폴더·스크립트명 > 역할(`lib/server-role.mjs`) 순으로 표시한다. lycao가 켠 서버의 기록과 로그는 `<ROOT>/.servers/`. 테스트는 `test/servers.test.mjs`
 - `lib/guard.mjs`: 웹 요청이 lycao 화면에서 온 것인지 확인한다(Host·Origin). 모든 요청이 라우팅 전에 거친다. 테스트는 `test/guard.test.mjs`
 - `lib/changelog.mjs`: `CHANGELOG.md`(SSoT)와 `package.json` 버전을 파싱해 앱 내 업데이트 노트 창(`/api/changelog`)과 GitHub Release 노트 추출(`scripts/release-notes.mjs`, `.github/workflows/release.yml`)에 제공한다. 테스트는 `test/changelog.test.mjs`

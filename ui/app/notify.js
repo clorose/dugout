@@ -18,7 +18,7 @@ function noteNew(d) {
   }
 }
 function showNote(x) {
-  const t = (DASHDATA?.hq ?? []).flatMap(r => r.talks).find(t => t.id === x.id), title = [x.projectName, x.title].filter(Boolean).join(' / ') || 'lycao', body = String(t?.line || x.reply?.text || '').slice(0, 200);
+  const t = (DASHDATA?.hq ?? []).flatMap(r => r.talks).find(t => t.id === x.id), title = [x.projectName, x.title].filter(Boolean).join(' / ') || 'lycao', body = String(x.note || t?.line || x.reply?.text || '').slice(0, 200);
   if (APP_KEY) { webNotes.set(x.id, null); return askApp('notify', { id: x.id, title, body }); }
   if (!noteCan() || Notification.permission !== 'granted') return;
   try { const n = new Notification(title, { body, tag: x.id, icon: document.querySelector('link[rel=icon]').href }); n.onclick = () => { window.focus(); n.close(); openTalk(x.id); }; webNotes.set(x.id, n); } catch {} // 안드로이드 크롬은 이렇게 만들지 못한다
