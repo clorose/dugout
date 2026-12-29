@@ -721,7 +721,7 @@ async function ownFolder(slash = false) {
   state.worktree = wt; state.cwd = workDir(wt); const kept = !!me.sessionId && !!me.adapter.canFork; if (kept) me.fork = true; else me.sessionId = null; // 세션은 폴더에 묶여 있어서 새 폴더에서 갈라 이어 간다
   save(); add({ kind: 'system', event: 'adopted', text: [tt(moved ? 'home.moved' : 'adopt.tree', { path: tilde(state.cwd), branch: wt.branch }) + carriedNote(wt), moved && ran ? tt('home.killed') : '', kept ? '' : tt('adopt.read', { name: me.label })].filter(Boolean).join(' ') });
 }
-// '말을 걸면 자동으로 받기'를 켠 채팅만(lib/pull.mjs), 사용자가 직접 한 말일 때만 AI가 일을 시작하기 전에 기본 브랜치의 새 커밋을 받는다. lycao가 넣은 말(다른 채팅·코치가 시킨 것)에는 받지 않는다
+// 자동으로 받게 설정한 채팅만(lib/pull.mjs의 autoPull), 사용자가 직접 한 말일 때만 AI가 일을 시작하기 전에 기본 브랜치의 새 커밋을 받는다. lycao가 넣은 말(다른 채팅·코치가 시킨 것)에는 받지 않는다
 //   겹쳐서 못 받으면 건드리지 않고 기록에만 남긴다. AI에게 풀라고 하지 않는다(talk이 뺀다). 같은 커밋으로 두 번 알리지 않는다. 뒤에서 도는 명령이 있으면 쓰는 코드가 도중에 바뀌므로 다음 말에 받는다
 function freshen(msgs) {
   const wt = openTree(state); if (!wt || !autoPull(dir) || msgs.every(ours) || msgs[0].startsWith('/') || live?.s.tasks?.length) return;

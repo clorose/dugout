@@ -1,4 +1,4 @@
-// 뒤처진 채팅의 받기 버튼: 누를 때만 받고, 충돌하면 받지 않으며, '말을 걸면 자동으로 받기'는 꺼져 있다 (ui/app/pull.js)
+// 뒤처진 채팅의 받기 버튼: 누를 때만 받고, 충돌하면 받지 않으며, 자동으로 받는 것은 설정에서 켬·끔·개별 설정 중에 고른다 (ui/app/pull.js)
 import { test, expect } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,7 +21,11 @@ for (const [name, viewport] of [['데스크톱', { width: 1440, height: 900 }], 
     await refreshNow(page); await expect(down('r-one')).toHaveCount(0);
     await down('r-two').click(); await expect(dlg.locator('.pl-files li')).toHaveText(['banner.js']); await expect(page.locator('#pullGo')).toHaveText('AI에게 맡기기'); await page.screenshot({ path: test.info().outputPath('stuck.png') });
     expect([head(two), readFileSync(join(two, 'banner.js'), 'utf8')]).toEqual([was, 'AI\n']); await page.locator('#pullClose').click();
-    await page.evaluate(() => open('r-one')); await page.locator('#roomMore').click(); await page.getByText('새 커밋 받기').click(); await expect(dlg).toContainText('받을 새 커밋이 없습니다'); await expect(page.locator('#pullGo')).toBeHidden(); await page.screenshot({ path: test.info().outputPath('none.png') });
+    const pick = async v => { await page.evaluate(() => openSet()); await page.locator('#setTab-look').click(); await page.locator(`#pullSeg [data-pullset="${v}"]`).click(); await expect(page.locator('#pullSeg [aria-pressed="true"]')).toHaveAttribute('data-pullset', String(v)); };
+    for (const [v, shown] of [[1, false], [0, false], [2, true]]) { await pick(v); if (v === 1) { await page.locator('#pullSeg').scrollIntoViewIfNeeded(); await page.screenshot({ path: test.info().outputPath('set.png') }); expect(await overflowX(page)).toBe(0); }
+      await page.evaluate(() => openPull('r-two')); await expect(dlg).toBeVisible(); await expect(page.locator('#pullAuto')).toBeVisible({ visible: shown }); if (v === 1) await page.screenshot({ path: test.info().outputPath('no-check.png') }); await page.locator('#pullClose').click(); }
+    await page.evaluate(() => $('#setDlg').close());
+    await page.evaluate(() => open('r-one')); await page.locator('#roomMore').click(); await page.getByRole('button', { name: '새 커밋 받기' }).click(); await expect(dlg).toContainText('받을 새 커밋이 없습니다'); await expect(page.locator('#pullGo')).toBeHidden(); await page.screenshot({ path: test.info().outputPath('none.png') });
     await page.locator('#pullClose').click(); await page.evaluate(() => openPull('r-two')); await page.locator('#pullGo').click(); await expect(dlg).toBeHidden();
     await expect.poll(() => readFileSync(join(app.root, 'r-two', 'history.jsonl'), 'utf8')).toContain('main 브랜치를 이 브랜치에 머지하고'); expect(errors).toEqual([]);
   } finally { await app.stop(); }

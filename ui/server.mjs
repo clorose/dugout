@@ -862,7 +862,7 @@ async function roomRoute(req, res, url) {
         return json(res, 200, url.searchParams.has('title') ? { title: openTree(st) ? await writeTitle(st, openTree(st)) : '' } : mergeView(dir, st));
       } catch (e) { return json(res, 400, { error: e.message }); }
     }
-    // 기본 브랜치의 새 커밋: 볼 것(GET), 받기(POST), '말을 걸면 자동으로 받기' 켜고 끄기(POST { auto }) (lib/pull.mjs)
+    // 기본 브랜치의 새 커밋: 볼 것(GET), 받기(POST), 이 채팅만 자동으로 받기를 켜고 끄기(POST { auto }. 설정이 개별 설정일 때만 쓴다) (lib/pull.mjs)
     if (action === 'pull' && ['GET', 'POST'].includes(req.method)) {
       try {
         if (req.method === 'GET') return json(res, 200, pullView(dir));

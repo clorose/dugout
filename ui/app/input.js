@@ -63,6 +63,7 @@ drawSendDown();
 const TIME_PICKS = { read: ['minute', [0, 5, 15, 30, 60]], stale: ['hour', [0, 3, 6, 12, 24, 72]], auto: ['day', [0, 1, 2, 7, 14, 30]] };
 function drawTimes() {
   for (const b of document.querySelectorAll('#packSeg [data-pack]')) b.setAttribute('aria-pressed', String(Number(b.dataset.pack) === TIMES().compact));
+  for (const b of document.querySelectorAll('#pullSeg [data-pullset]')) b.setAttribute('aria-pressed', String(Number(b.dataset.pullset) === TIMES().pull));
   for (const b of document.querySelectorAll('#restSeg [data-rest]')) b.setAttribute('aria-pressed', String(Number(b.dataset.rest) === TIMES().rest));
   for (const b of document.querySelectorAll('#clockSeg [data-clock]')) b.setAttribute('aria-pressed', String(Number(b.dataset.clock) === clockOf()));
   for (const s of document.querySelectorAll('[data-time]')) {
@@ -77,6 +78,7 @@ async function saveTime(k, v) {
   drawTimes();
 }
 $('#packSeg').onclick = e => { const b = e.target.closest('[data-pack]'); if (b) saveTime('compact', Number(b.dataset.pack)); };
+$('#pullSeg').onclick = e => { const b = e.target.closest('[data-pullset]'); if (b) saveTime('pull', Number(b.dataset.pullset)); };
 $('#restSeg').onclick = e => { const b = e.target.closest('[data-rest]'); if (b) saveTime('rest', Number(b.dataset.rest)); };
 $('#setPane-look').addEventListener('change', e => { const s = e.target.closest('[data-time]'); if (s) saveTime(s.dataset.time, Number(s.value)); });
 $('#clockSeg').onclick = async e => {

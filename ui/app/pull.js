@@ -1,6 +1,6 @@
 // ---------- 기본 브랜치의 새 커밋 받기 ----------
 // 목록 줄의 ↓n이나 채팅 ⋯ 메뉴로 연다. 누를 때만 받고 AI를 부르지 않는다. 겹치면 받지 않고, AI에게 맡길지는 여기서 직접 누른다 (lib/pull.mjs)
-let PULL = null; // { id, into, branch, n, commits, files, stuck, blocked, remote, auto, busy }
+let PULL = null; // { id, into, branch, n, commits, files, stuck, blocked, remote, auto, each, busy }
 const pullDlg = $('#pullDlg'), pullErr = $('#pullErr'), pullAuto = $('#pullAuto');
 const pullNote = m => m.stuck ? tr('pull.stuck') : m.blocked ? tr('pull.blocked', { into: m.into }) : m.remote ? tr('pull.remote', { n: m.remote, into: m.into }) : tr('pull.none');
 function drawPull() {
@@ -11,7 +11,7 @@ function drawPull() {
 async function openPull(id) {
   const m = PULL = { id, commits: [], files: [], busy: false }, r = await mergeCall(id, 'pull'); if (PULL !== m) return;
   if (r.error) { PULL = null; return void popup(r.error); }
-  Object.assign(m, r); pullErr.textContent = ''; pullAuto.checked = r.auto; pullAuto.disabled = false;
+  Object.assign(m, r); pullErr.textContent = ''; $('#pullForm .pl-auto').hidden = !r.each; pullAuto.checked = r.auto; pullAuto.disabled = false;
   $('#pullH').textContent = [tr('pull.title', { into: r.into }), r.n ? tr('pull.count', { n: r.n }) : ''].filter(Boolean).join(' · '); $('#pullAutoSub').textContent = tr('pull.autoSub', { into: r.into });
   $('#pullRoute').innerHTML = `<span class="br">${esc(r.into)}</span><span aria-hidden="true">→</span><span class="br">${esc(r.branch)}</span>`;
   m.shown = true; drawPull(); if (!pullDlg.open) pullDlg.show(); (r.n ? $('#pullGo') : $('#pullClose')).focus();

@@ -1,4 +1,4 @@
-// 기본 브랜치의 새 커밋 받기: 누를 때만 받고(lib/pull.mjs), '말을 걸면 자동으로 받기'를 켠 채팅만 말을 걸 때 받는다 (debate.mjs의 freshen). 진짜 CLI 대신 작은 가짜 claude를 쓴다.   node --test
+// 기본 브랜치의 새 커밋 받기: 누를 때만 받고(lib/pull.mjs), 자동으로 받게 설정한 채팅만 메시지를 보낼 때 받는다 (debate.mjs의 freshen). 진짜 CLI 대신 작은 가짜 claude를 쓴다.   node --test
 // 기대값의 근거: 기능 요구사항 7~10. 요구사항에 없는 것은 [Assumption]
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,6 +41,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => {
 `, { mode: 0o755 });
 
 const { createRoom, loadState, saveState, loadHistory, postToInbox, isBusy, lockHolder } = await import('../lib/room.mjs');
+const { setTimes } = await import('../lib/tags.mjs');
 const { autoPull, pullRoom, pullView, setAutoPull } = await import('../lib/pull.mjs');
 const { makeWorktree, changes, commitsOf } = await import('../lib/worktree.mjs');
 
@@ -136,6 +137,14 @@ test('켠 채팅도 lycao가 넣은 말(다른 채팅이나 코치가 시킨 것
   const c = chat(t), at = git(c.wt.path, 'rev-parse', 'HEAD'); advance(c.shop, 'coupon.js');
   const r = await c.say('[lycao] 다른 채팅이 끝났습니다'); assert.deepEqual([r.pulled.length, r.ai.head], [0, at]);
   assert.equal((await c.say('하나')).pulled.length, 1);
+});
+// [DT] 설정: 켬 = 모든 채팅, 끔 = 채팅에 켠 것이 있어도 받지 않음, 개별 설정 = 켠 채팅만. 켜 둔 채팅도 다음 메시지부터 바로 따른다
+test('설정이 켬이면 켜지 않은 채팅도 받고, 끔이면 켠 채팅도 받지 않으며, 채팅에 켠 표시는 남는다', async t => {
+  t.after(() => setTimes({ pull: 2 })); const a = chat(t, { auto: false }); await a.say('하나'); const b = chat(t); await b.say('하나'); // 채팅 프로세스는 받은 말이 없으면 곧 끝나서 하나씩 연다
+  advance(a.shop, 'coupon.js'); advance(b.shop, 'coupon.js');
+  setTimes({ pull: 0 }); assert.deepEqual([autoPull(a.dir), autoPull(b.dir)], [false, false]); assert.equal((await b.say('둘')).pulled.length, 0); assert.deepEqual([pullView(b.dir).auto, pullView(b.dir).each], [true, false]);
+  setTimes({ pull: 1 }); assert.equal((await a.say('둘')).pulled.length, 1); assert.deepEqual([pullView(a.dir).auto, pullView(a.dir).each], [false, false]);
+  setTimes({ pull: 2 }); assert.deepEqual([autoPull(a.dir), autoPull(b.dir)], [false, true]); assert.equal((await b.say('셋')).pulled.length, 1);
 });
 // [L1·EP] [Seq] 받기 버튼
 test('받기: 보기만 해서는 바뀌지 않고, 누르면 AI를 부르지 않고 받으며, 다음 말에 AI가 안다', async t => {
