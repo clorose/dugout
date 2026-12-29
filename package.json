@@ -247,6 +247,7 @@
     "ui/app/pull.js",
     "ui/app/brief.js",
     "ui/app/ignore.js",
+    "ui/app/media.js",
     "ui/app/coach.js",
     "ui/app/room.js",
     "ui/app/steps.js",

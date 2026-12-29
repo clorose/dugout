@@ -421,3 +421,14 @@ test('멈추면 닫히고, 설정이 켜져 있어도 다시 열지 않는다', 
   assert.equal(await canConnect(port), false);
   assert.equal(w.logs.filter(m => /수신 대기 중/.test(m)).length, 1);
 });
+
+test('짝 기기의 답에 든 영상은 달라는 만큼만 받아 넘기고, 종류는 그쪽 말을 믿지 않는다', async () => {
+  const { relayRoom } = await import('../lib/peer-rooms.mjs'), asked = [], was = (() => { try { return readFileSync(LIST, 'utf8'); } catch { return '[]'; } })();
+  const far = http.createServer((q, r) => { asked.push([q.url, q.headers.range, q.headers.authorization]); if (q.url.includes('none')) { r.writeHead(404); return r.end(); } r.writeHead(206, { 'content-type': 'text/html', 'content-length': 3, 'content-range': 'bytes 2-4/9', 'set-cookie': 'a=1' }); r.end('cde'); }); await new Promise(r => far.listen(0, '127.0.0.1', r));
+  const near = http.createServer((q, r) => relayRoom(q, r, { full: 'p:filmbox:방', act: 'shown', rest: q.url.slice(1) })); await new Promise(r => near.listen(0, '127.0.0.1', r));
+  try {
+    writeFileSync(LIST, JSON.stringify([{ name: 'filmbox', url: `http://127.0.0.1:${far.address().port}`, secret: 's1' }])); const at = `http://127.0.0.1:${near.address().port}/`;
+    const r = await fetch(`${at}0123456789abcdef.mp4`, { headers: { range: 'bytes=2-4' } }); assert.equal(await r.text(), 'cde'); assert.deepEqual([r.status, r.headers.get('content-type'), r.headers.get('content-range'), r.headers.get('set-cookie')], [206, 'video/mp4', 'bytes 2-4/9', null]);
+    assert.deepEqual(asked[0].slice(1), ['bytes=2-4', 'Bearer s1']); assert.equal((await fetch(`${at}none.mp4`)).status, 404);
+  } finally { writeFileSync(LIST, was, { mode: 0o600 }); near.close(); far.close(); }
+});

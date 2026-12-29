@@ -68,7 +68,7 @@ import { compactIdle } from '../lib/idle-compact.mjs';
 import { setTag, setTagName, setTimes, setIgnored, timesOf, loadTags } from '../lib/tags.mjs';
 import { setTitle, linkTitle, loadTitles } from '../lib/titles.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
-import { shownPath, shownHeaders, framed, withLocalImages } from '../lib/visuals.mjs';
+import { shownPath, shownHeaders, framed, isMedia, sendMedia, withLocalImages } from '../lib/visuals.mjs';
 import { findFile, readFile as openedFile } from '../lib/files.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
 import { checkUpdate, updateInfo } from '../lib/update.mjs';
@@ -627,7 +627,8 @@ async function handle(req, res) {
 // 답에 띄운 그림·HTML 하나 (f = 찾은 파일, 없으면 404)
 function sendShown(req, res, f, name) {
   const html = f && name.endsWith('.html'), dest = req.headers['sec-fetch-dest'];
-  if (!f || (html && dest && dest !== 'iframe')) return json(res, 404, { error: tt('err.noImage') });
+  if (f && isMedia(name) && sendMedia(req, res, f)) return;
+  if (!f || isMedia(name) || (html && dest && dest !== 'iframe')) return json(res, 404, { error: tt('err.noImage') });
   res.writeHead(200, shownHeaders(name)); return res.end(html ? framed(readFileSync(f, 'utf8'), readFileSync(join(here, 'app.css'), 'utf8')) : readFileSync(f));
 }
 // 답 속 링크로 연 파일 (lib/files.mjs). raw=1이면 그림·HTML 자체를, 아니면 이름과 글을 준다. where = 그 대화의 폴더, 없으면(다른 기기의 대화) 열지 않는다
@@ -637,6 +638,7 @@ function sendFile(req, res, url, where) {
   const from = q.get('from'), base = from && findFile(from, where); // 연 문서 안의 링크는 그 문서가 있는 폴더에서 찾는다
   const f = openedFile(q.get('path'), { ...where, from: base && !base.no ? base.full : null });
   if (q.get('raw') !== '1') { const { buf, ...o } = f; return json(res, 200, f.kind === 'html' ? { ...o, text: undefined } : o); }
+  if (['audio', 'video'].includes(f.kind) && sendMedia(req, res, f.full)) return;
   if (f.kind === 'image') { res.writeHead(200, { ...shownHeaders(`x.${f.ext}`), 'cache-control': 'no-cache' }); return res.end(f.buf); }
   if (dest === 'iframe' && f.kind !== 'html') { res.writeHead(404, shownHeaders('x.html')); return res.end(framed(`<p>${tt('err.noImage')}</p>`, readFileSync(join(here, 'app.css'), 'utf8'))); }
   if (f.kind !== 'html' || (dest && dest !== 'iframe')) return json(res, 404, { error: tt('err.noImage') });

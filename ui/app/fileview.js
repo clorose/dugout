@@ -37,6 +37,7 @@ async function openFile(target, from = '') {
   if (r.error || r.no) return draw(r.path ?? name, r.full ?? name, `<div class="fvno" role="alert">${esc(r.error ?? tr(`file.no.${r.no}`))}</div>`);
   me.full = r.full; const raw = esc(apiUrl(fileUrl(r.full, '', true))), body = () => me.box.querySelector('.fvbody');
   if (r.kind === 'image') return draw(r.path, r.full, `<div class="fvimg"><img src="${raw}" alt="${esc(r.name)}"></div>`);
+  if (r.kind === 'audio' || r.kind === 'video') return draw(r.path, r.full, `<div class="fvimg"><${r.kind} src="${raw}" controls playsinline preload="metadata" aria-label="${esc(r.name)}"></${r.kind}></div>`);
   if (r.kind === 'html') return draw(r.path, r.full, `<iframe src="${raw}" title="${esc(r.name)}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>`);
   if (r.kind === 'md') {
     draw(r.path, r.full, `<div class="text fvdoc">${md(r.text.replace(/\r\n?/g, '\n'), { doc: true })}</div>`);
@@ -51,7 +52,7 @@ async function openFile(target, from = '') {
 // 닫았으면 true. look = 대화가 다시 보이니 새 답을 읽은 것으로 적는다 (다른 화면으로 옮기는 중이면 false)
 function closeFile(seen = true) {
   if (!FV) return false;
-  const { box, log, back } = FV; FV = null; box.remove(); log.inert = false;
+  const { box, log, back } = FV; FV = null; for (const m of box.querySelectorAll('video, audio')) { m.pause(); m.removeAttribute('src'); m.load(); } box.remove(); log.inert = false;
   if (seen) { if (back?.isConnected && log.contains(back)) back.focus({ preventScroll: true }); look(); }
   return true;
 }

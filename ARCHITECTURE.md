@@ -131,6 +131,8 @@
 - `lib/files.mjs`: 답 속 파일 링크를 눌렀을 때 보여 줄 파일 찾기(`findFile`, `readFile`). 그 대화의 폴더(`cwd`, 워크트리와 원래 저장소, 방의 `visuals/`) 안의 것만 열고, `realpath`로 심볼릭 링크로 빠져나가는 것을 막는다. 홈 폴더나 그 위에서 연 대화는 열지 않는다. 비밀값이 드는 파일은 `isSecret`이 막는다. 지워진 워크트리의 경로는 원래 저장소의 같은 자리에서 찾는다. 서버의 `GET /api/rooms/<id>/file`과 `/api/sessions/<id>/file`이 부르고(`raw=1`이면 그림·HTML 자체, 답에 띄운 HTML과 똑같이 가둔다), 연결된 기기에는 열어 주지 않는다. 화면은 `ui/app/fileview.js`가 대화 칸(`.logbox`)을 덮어 그린다. 링크를 만드는 곳은 `core.js`의 `md`다. 코드 색은 `ui/vendor/highlight.min.js`(highlight.js 11.13.0)가 넣고, 코드를 처음 열 때 불러온다. 40만 자가 넘거나 모르는 종류면 색 없이 보인다
   - HTML은 iframe `sandbox="allow-scripts"`와 응답의 CSP로 가둔다: lycao의 API·저장소·바깥 화면에 닿지 못하고 인터넷에 접속하지 못한다. HTML이 스스로 다른 주소로 옮겨 가는 것은 첫 화면의 `frame-src 'self'`가 막는다. 옆에 둔 그림은 복사할 때 글(data:)로 바꿔 넣는다. 느슨하게 고치면 `e2e/visuals.spec.mjs`의 탈출 시험이 실패한다
   - 높이와 테마는 `framed`가 넣는 스크립트와 `ui/app/input.js`가 postMessage로 주고받는다. 테스트는 `test/visuals.test.mjs`
+  - **음성·영상**: 종류는 이름이 아니라 내용으로 가린다(`mediaKind`). 10MB까지는 그림처럼 복사하고, 더 크면 `shown/`에 원본을 가리키는 링크만 둔다. `sendMedia`가 Range로 나눠 보내고(WebKit은 나눠 주지 않으면 재생하지 않는다), 링크가 가리키는 파일이 바뀌었을 수 있어 보낼 때 내용을 다시 본다. 짝 기기의 것은 `lib/peer-rooms.mjs`의 `relayMedia`가 흘려보낸다
+  - **내리기**(`ui/app/media.js`): 음성과 영상은 재생을 눌러야 불러온다. 마지막으로 본 지 `MEDIA.idle`(30분)이 지나거나 불러온 수가 상한(`MEDIA.video`, `MEDIA.html`)을 넘으면 화면 밖에서 오래 안 본 것부터 내린다. 보고 있는 것, 재생 중인 것, 그림은 내리지 않는다. HTML은 주소를 비우지 않고 틀째로 바꿔 끼운다(주소를 바꾸면 방문 기록이 생겨 뒤로 가기가 어긋난다). 테스트는 `e2e/media.spec.mjs`
 
 ### 4. 기기 간 연동 (피어·원격)
 

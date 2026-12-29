@@ -1,10 +1,11 @@
 // 답에 띄우는 그림과 HTML (lib/visuals.mjs): 무엇을 복사하고 무엇을 막는지.   node --test
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync, statSync, realpathSync } from 'node:fs';
+import http from 'node:http';
+import { cpSync, lstatSync, mkdtempSync, mkdirSync, truncateSync, writeFileSync, readFileSync, rmSync, symlinkSync, statSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
-import { visualLines, keepVisuals, plainVisuals, readyVisuals, shownPath, shownHeaders, framed, ownVisuals, moreVisuals } from '../lib/visuals.mjs';
+import { visualLines, keepVisuals, plainVisuals, readyVisuals, shownPath, shownHeaders, framed, ownVisuals, moreVisuals, mediaKind, sendMedia } from '../lib/visuals.mjs';
 import { stepLog } from '../lib/steps.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-vis-'))), room = join(base, 'room'), cwd = join(base, 'proj'); mkdirSync(room); mkdirSync(cwd);
@@ -62,4 +63,27 @@ test('답하는 도중에 띄운 그림은 그 말을 할 때의 것을 남긴�
   l.put({ id: 't', tool: 'Read', input: { file_path: 'x' }, done: true }); const c = put('c', '![다시](m1.png)'); assert.notEqual(c['m1.png'], a['m1.png']);
   const { steps } = l.take('답'); assert.deepEqual(steps.map(s => s.vis), [b, undefined, c]); assert.ok(!('vis' in steps[1])); assert.ok(shownPath(room, c['m1.png']));
   l.put({ id: 'd', text: '그림 없는 말' }); assert.deepEqual(l.take().steps, [{ text: '그림 없는 말' }]);
+});
+
+// ---------- 음성·영상 ----------
+const MP3 = Buffer.concat([Buffer.from('ID3\x04\0\0\0\0\0\0', 'latin1'), Buffer.alloc(200, 1)]), MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom\0\0\0\0isommp42', 'latin1'), Buffer.alloc(200, 2)]);
+const ask = async (file, range) => { const s = http.createServer((q, r) => { if (!sendMedia(q, r, file)) { r.writeHead(404); r.end(); } }); await new Promise(r => s.listen(0, '127.0.0.1', r)); try { const r = await fetch(`http://127.0.0.1:${s.address().port}`, { headers: range ? { range } : {} }), b = Buffer.from(await r.arrayBuffer()); return { code: r.status, b, h: r.headers }; } finally { s.close(); } };
+test('음성·영상은 이름이 아니라 내용으로 가린다. 사진(HEIC)과 다른 파일은 재생기로 띄우지 않는다', () => {
+  const kind = (n, b) => { writeFileSync(join(cwd, n), b); return mediaKind(join(cwd, n)); }, ftyp = b => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from(`ftyp${b}`, 'latin1')]);
+  assert.deepEqual([kind('a', MP3), kind('b', MP4), kind('c', ftyp('M4A ')), kind('d', ftyp('qt  ')), kind('e', ftyp('heic')), kind('f', Buffer.from([0xff, 0xfb, 0x90, 0])), kind('g', Buffer.from([0xff, 0xf1, 0x50, 0x80])), kind('h', PNG), kind('i', Buffer.from([0xff, 0xd8, 0xff, 0xe0])), kind('j', ''), mediaKind(join(cwd, '없음'))], ['mp3', 'mp4', 'm4a', 'mov', null, 'mp3', 'aac', null, null, null, null]);
+  writeFileSync(join(cwd, 'fake.mp4'), 'TOKEN=abc'); assert.deepEqual(keepVisuals(room, '![](fake.mp4)', { cwd })['fake.mp4'], { no: 'type' });
+});
+test('10MB까지는 복사해 원본을 지워도 재생되고, 더 크면 링크만 두어 원본이 없어지면 찾을 수 없다. 비운 대화로 옮겨도 링크로 남는다', async () => {
+  writeFileSync(join(cwd, 's.mp3'), MP3); const big = join(cwd, 'big.mp4'); writeFileSync(big, MP4); truncateSync(big, 11 << 20);
+  const v = keepVisuals(room, '![짧은](s.mp3)\n![긴](big.mp4)', { cwd }); assert.match(v['s.mp3'], /^[0-9a-f]{16}\.mp3$/); assert.match(v['big.mp4'], /^[0-9a-f]{16}\.mp4$/);
+  assert.ok(lstatSync(join(room, 'shown', v['big.mp4'])).isSymbolicLink()); assert.ok(!lstatSync(join(room, 'shown', v['s.mp3'])).isSymbolicLink()); assert.deepEqual(keepVisuals(room, '![긴](big.mp4)', { cwd }), { 'big.mp4': v['big.mp4'] });
+  const to = join(base, 'moved.mp4'); cpSync(join(room, 'shown', v['big.mp4']), to); assert.ok(lstatSync(to).isSymbolicLink());
+  rmSync(join(cwd, 's.mp3')); assert.ok(shownPath(room, v['s.mp3'])); assert.equal((await ask(shownPath(room, v['big.mp4']))).code, 200);
+  writeFileSync(big, 'TOKEN=abc'); assert.equal((await ask(shownPath(room, v['big.mp4']))).code, 404); // 링크가 가리키던 자리에 다른 파일이 들어섰다
+  rmSync(big); assert.equal(shownPath(room, v['big.mp4']), null);
+});
+test('달라는 만큼만 나눠 보낸다', async () => {
+  const f = join(cwd, 'r.mp4'); writeFileSync(f, MP4); const n = MP4.length;
+  for (const [range, a, z] of [['bytes=0-1', 0, 1], ['bytes=10-', 10, n - 1], ['bytes=-5', n - 5, n - 1], [`bytes=20-${n + 99}`, 20, n - 1]]) { const r = await ask(f, range); assert.equal(r.code, 206); assert.equal(r.h.get('content-range'), `bytes ${a}-${z}/${n}`); assert.ok(r.b.equals(MP4.subarray(a, z + 1))); }
+  const all = await ask(f); assert.equal(all.code, 200); assert.ok(all.b.equals(MP4)); assert.equal(all.h.get('accept-ranges'), 'bytes'); assert.equal((await ask(f, `bytes=${n}-`)).code, 416);
 });
