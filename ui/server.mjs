@@ -34,7 +34,7 @@ import { planRoles, styleList, STYLES, DUTIES, cleanRole, kindOf } from '../lib/
 import { plan, dispatch } from '../lib/dispatch.mjs';
 import { briefing, briefPlan } from '../lib/briefing.mjs';
 import { headquarters } from '../lib/hq.mjs';
-import { jobs, approve, dismiss } from '../lib/commander.mjs';
+import { jobs, working, approve, dismiss } from '../lib/commander.mjs';
 import { loadManager, saveManager, managerState, managerSettings, tickManager } from '../lib/manager.mjs';
 import { blocked, fromHere } from '../lib/guard.mjs';
 import { openFolder } from '../lib/open-ui.mjs';
@@ -74,7 +74,8 @@ import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
 import { shownPath, shownHeaders, framed, isMedia, sendMedia, withLocalImages } from '../lib/visuals.mjs';
 import { findFile, readFile as openedFile } from '../lib/files.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
-import { checkUpdate, updateInfo } from '../lib/update.mjs';
+import { checkUpdate, codeReady, fetchCode, updateInfo, watchSource } from '../lib/update.mjs';
+import { pushing } from '../lib/push.mjs';
 import { checkSetup } from '../lib/setup.mjs';
 import { usageNow } from '../lib/usage.mjs';
 import { SUPPORTED_LOCALES, clearI18nCache, resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
@@ -242,6 +243,7 @@ const folderOf = async (name, chats) => name ? await resolveProjectPath(name) ??
 // ---------- 라우팅 ----------
 // 요청 하나에서 난 예외로 서버 전체가 꺼지지 않게 한다 (잘못 인코딩된 주소 등)
 // 요청마다 그 화면의 언어로 답한다 (오류 글, 서버가 지어 주는 이름)
+let writing = 0; // 처리 중인 부탁(GET이 아닌 것)의 수
 const server = http.createServer((req, res) => withLocale(requestLocale(String(req.headers['accept-language'] ?? '')), () => handle(req, res).catch(e => {
   console.error(e);
   if (!res.headersSent) json(res, 400, { error: tt('err.badRequest') }); else res.end();
@@ -261,6 +263,7 @@ async function handle(req, res) {
   squeeze(req, res);
   const no = blocked(req);
   if (no) return json(res, 403, { error: no });
+  if (req.method !== 'GET') { writing++; res.once('close', () => writing--); }
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
 
@@ -294,7 +297,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/api/changelog') { const cl = loadChangelog(); return json(res, 200, { version: cl.version, releases: cl.releases }); }
   // 새 버전 확인 (lib/update.mjs). GET은 어떻게 깔았는지만, POST는 npm에 묻는다
   if (req.method === 'GET' && p === '/api/update') return json(res, 200, updateInfo());
-  if (req.method === 'POST' && p === '/api/update') { const b = await readBody(req); return json(res, 200, await checkUpdate({ force: b.force === true })); }
+  if (req.method === 'POST' && p === '/api/update') { const b = await readBody(req); return json(res, 200, b.install === true ? await fetchCode() : await checkUpdate({ force: b.force === true })); }
   // 다국어(i18n) 사전 및 언어 설정 (lib/i18n.mjs)
   if (req.method === 'GET' && p === '/api/i18n') {
     uiVersion(); // 바뀐 문구가 있으면 새로 읽게
@@ -336,7 +339,7 @@ async function handle(req, res) {
     for (const x of [...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions]) if (x.source !== 'peer' && x.source !== 'remote' && !x.host) { const g = gapOf(untilde(x.at ?? x.project ?? '')); for (const k of ['behind', 'ahead']) if (g?.[k]) x[k] = { n: g[k], base: g.base }; } // 채팅 줄의 'n커밋 뒤'와 'main에 없는 커밋 n개'
     // 숨긴 채팅의 워크트리는 워크트리 탭에 안 나오므로 거기 남은 것을 그 줄에 적는다. 원래 폴더의 것은 코치 줄의 '정리'에 나온다
     for (const x of away) if (!['peer', 'remote'].includes(x.source) && !x.host && x.project) { const at = untilde(x.project), t = topOf(at); if (t?.tree) { const files = dirtyCount(t.top), g = gapOf(at); if (files || g?.ahead) x.left = { files, commits: g?.ahead ?? 0, base: g?.base }; } }
-    return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, times: timesOf(), ignored: loadTags().ignored, jobs: jobs(), load: loadNow(), manager: { ...managerState(), error: mgrError }, ui: uiVersion(), appVersion: loadChangelog().version });
+    return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, times: timesOf(), ignored: loadTags().ignored, jobs: jobs(), load: loadNow(), manager: { ...managerState(), error: mgrError }, ui: uiVersion(), code: codeReady(), appVersion: loadChangelog().version });
   }
   // AI가 낸 소리·과부하: 끄거나({ stop }) 끝난 일을 확인한 것으로 적는다({ ok })
   if (req.method === 'POST' && p === '/api/load') {
@@ -889,6 +892,9 @@ async function roomRoute(req, res, url) {
 }
 
 try { markMoved(); } catch (e) { console.error(e); }
+// 새 코드로 바꾸려고 앱이 끝나라고 하면(lib/desktop.mjs) 하던 푸시·감독의 일·저장을 마치고 끝난다. 그동안은 화면이 그대로 돌아간다
+process.on('SIGUSR2', () => { let calm = 0; setInterval(() => { calm = writing || pushing() || working() ? 0 : calm + 1; if (calm >= 5) process.exit(0); }, 100); });
+watchSource();
 server.listen(PORT, '127.0.0.1', () => console.log(`lycao UI: http://localhost:${PORT}`));
 // lycao끼리 통신: lycao pair로 켠 기기에서만 Tailscale 주소로 듣는다 (lib/peer-server.mjs). 기본은 꺼짐
 watchPeer({ rooms: (req, res, url) => withLocale(requestLocale(String(req.headers['accept-language'] ?? '')), () => roomRoute(req, res, url)) });

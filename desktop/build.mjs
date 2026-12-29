@@ -3,15 +3,16 @@
 //   node desktop/build.mjs [--target aarch64-apple-darwin | x86_64-apple-darwin] [--app(.dmg 없이 앱만)] [--prepare(모으기만)]
 //   결과: src-tauri/target/<기기>/release/bundle/{macos/lycao.app, dmg/lycao_<버전>_<기기>.dmg}
 //   업데이트 서명 키(~/.tauri/lycao.key, 다른 곳이면 TAURI_SIGNING_PRIVATE_KEY)가 있으면 릴리스에 올릴 것을 src-tauri/target/release-files/<버전>/에 모은다: .dmg, 업데이트용 .app.tar.gz, latest.json
-//   세 개를 모두 올려야 깔린 앱이 새 버전을 찾는다. 키가 없으면 앱만 만든다. 키를 잃으면 이미 깔린 앱은 더 업데이트할 수 없다
+//   코드만 갈아 끼울 lycao_code_<기기>.tar.gz와 code.json도 함께 모은다 (code.mjs). 다섯 개를 모두 올려야 깔린 앱이 새 버전을 찾는다. 키가 없으면 앱만 만든다. 키를 잃으면 이미 깔린 앱은 더 업데이트할 수 없다
 import { cpSync, chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NODE, gather } from './gather.mjs';
+import { packCode } from './code.mjs';
 
-const NODE = 'v24.24.0'; // LTS. 올릴 때 여기만 바꾼다
 const TARGETS = { 'aarch64-apple-darwin': 'darwin-arm64', 'x86_64-apple-darwin': 'darwin-x64' };
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '..'), tauri = join(here, 'src-tauri');
 const i = process.argv.indexOf('--target');
@@ -37,16 +38,8 @@ async function node() {
 }
 
 function app(license) {
-  const out = join(tauri, 'app'), pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  rmSync(out, { recursive: true, force: true });
-  for (const f of ['package.json', 'desktop/host.mjs', ...pkg.files]) cpSync(join(root, f), join(out, f), { dereference: true });
+  const out = join(tauri, 'app'); gather(root, out, plat);
   cpSync(license, join(out, 'NODE_LICENSE'));
-  // 실행에 필요한 것만: node-pty는 원본·다른 기기용 파일까지 26MB라 골라 담는다
-  const mod = (m, keep) => { for (const f of keep) if (existsSync(join(root, 'node_modules', m, f))) cpSync(join(root, 'node_modules', m, f), join(out, 'node_modules', m, f), { recursive: true, dereference: true }); };
-  mod('node-pty', ['package.json', 'LICENSE', 'lib', `prebuilds/${plat}`]);
-  mod('@xterm/headless', ['package.json', 'LICENSE', 'lib-headless']);
-  if (!existsSync(join(out, 'node_modules/node-pty/prebuilds', plat, 'pty.node'))) throw new Error(`node-pty에 ${plat}용 파일이 없습니다. pnpm install을 먼저 하세요`);
-  chmodSync(join(out, 'node_modules/node-pty/prebuilds', plat, 'spawn-helper'), 0o755);
 }
 
 app(await node());
@@ -64,5 +57,6 @@ if (key && !appOnly) {
   cpSync(join(bundle, 'dmg', dmg), join(out, dmg)); cpSync(join(bundle, 'macos/lycao.app.tar.gz'), join(out, tar));
   const old = existsSync(json) ? JSON.parse(readFileSync(json, 'utf8')).platforms : {}; // 다른 기기용을 먼저 만들었으면 함께 적는다
   writeFileSync(json, JSON.stringify({ version, pub_date: new Date().toISOString(), platforms: { ...old, [`darwin-${arch}`]: { signature: readFileSync(join(bundle, 'macos/lycao.app.tar.gz.sig'), 'utf8').trim(), url: `https://github.com/clorose/lycao/releases/download/lycao-v${version}/${tar}` } } }, null, 2) + '\n');
+  packCode({ root, out, plat, url: `https://github.com/clorose/lycao/releases/download/lycao-v${version}`, ...(process.env.TAURI_SIGNING_PRIVATE_KEY ? {} : { key }) }); // 코드만 갈아 끼울 묶음과 code.json
   console.log(`릴리스에 올릴 것: ${out}`);
 } else if (!key) console.log('업데이트 서명 키가 없어서 앱만 만들었습니다. 이 앱은 자동 업데이트로 나눠 줄 수 없습니다');

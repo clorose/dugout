@@ -89,6 +89,22 @@ test('설정에서 끄면 버튼이 사라지고 새로고침해도 꺼진 채 �
   await say(page, { state: 'new', version: '0.1.4' }); await expect(page.locator('#updBtn')).toBeVisible();
 });
 
+// 코드만 갈아 끼우기: 서버가 받아 두면 앱의 지킴이가 새 코드로 다시 켠다. 여기서는 답만 흉내 낸다 (실제로 바뀌는 것은 test/code-pack.test.mjs)
+for (const width of [1440, 390]) test(`코드 묶음 ${width}px: 새 커밋이 오면 바로 버튼이 뜨고, 누르면 새 코드가 켜진 뒤 새로고침된다. 실패하면 까닭이 보이고 다시 누를 수 있다`, async ({ page }) => {
+  let at = 100, code = 0, failed = null, next = 'fail'; const puts = [];
+  await page.route('**/api/dashboard', async r => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...await res.json(), code } }); });
+  await page.route('**/api/update', async r => {
+    const me = { how: 'code', version: '0.1.3', id: `c${at}`, at, failed, command: null }; if (r.request().method() === 'GET') return r.fulfill({ json: me });
+    const b = r.request().postDataJSON(); if (!b.install) return r.fulfill({ json: { ...me, ...(code > at && { latest: '0.1.3', id: 'new', n: 3 }) } });
+    puts.push(b); await r.fulfill({ json: { ok: true, id: 'new' } }); setTimeout(() => { if (next === 'fail') failed = { at: 5, why: 'start' }; else at = code; }, 900);
+  });
+  await page.setViewportSize({ width, height: 844 }); await gotoApp(page, app); await page.waitForFunction(() => UPD.how === 'code' && UPD.state === 'none'); await expect(page.locator('#updBtnTx')).toBeHidden();
+  code = 200; await page.evaluate(() => refresh()); await expect(page.locator('#updBtnTx')).toHaveText('업데이트 (새 커밋 3개)');
+  await page.evaluate(() => document.querySelector('#updBtn').click()); await expect(page.locator('#updGo')).toHaveText('업데이트'); await expect(page.locator('#updNotes')).toBeHidden(); await fits(page, '#updDlg'); await page.screenshot({ path: test.info().outputPath('code.png') });
+  await page.locator('#updGo').click(); await expect(page.locator('#updGo')).toBeDisabled(); await expect(page.locator('#updErr')).toContainText('이전 코드로 되돌렸습니다'); await expect(page.locator('#updGo')).toBeEnabled();
+  next = 'ok'; await page.evaluate(() => { window.__old = 1; }); await page.locator('#updGo').click(); await page.waitForFunction(() => !window.__old && typeof UPD !== 'undefined' && UPD.state === 'none'); await expect(page.locator('#updBtnTx')).toBeHidden(); expect(puts).toHaveLength(2);
+});
+
 test('npm으로 깐 곳: 창에 명령이 보이고 설치 버튼은 없다. 끄면 POST를 보내지 않는다', async ({ page }) => {
   const calls = await npmRoute(page);
   await gotoApp(page, app);

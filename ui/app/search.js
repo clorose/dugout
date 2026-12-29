@@ -72,6 +72,7 @@ async function refresh() {
   const asked = performance.now(), at = Date.now(), d = await (await api('/api/dashboard')).json(); if (asked < dashAt) return; dashAt = asked;
   const first = !DASHDATA; DASHDATA = dropGone(d, at); trackBusy(DASHDATA, first); if (first) drawTimes(); // 목록이 오기 전에 설정을 열었으면 그때 채운다
   checkUi(DASHDATA.ui);
+  codeCame(DASHDATA.code ?? 0);
   syncAppVersion(DASHDATA.appVersion);
   renderDash();
   look(); noteNew(DASHDATA); drawLoad(DASHDATA.load);

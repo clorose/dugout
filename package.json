@@ -65,6 +65,7 @@
     "lib/animal-name.mjs",
     "lib/merge.mjs",
     "lib/code-stamp.mjs",
+    "lib/code-pack.mjs",
     "lib/conflict.mjs",
     "lib/marks.mjs",
     "lib/coach.mjs",

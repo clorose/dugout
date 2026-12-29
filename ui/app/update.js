@@ -1,9 +1,11 @@
 // ---------- 새 버전 ----------
-// 맥 앱은 앱에 부탁해 확인하고 설치한다 (desktop/src-tauri/src/update.rs, 답은 updateSay로 온다). npm으로 깐 곳은 서버가 확인하고(lib/update.mjs) 명령만 보여 준다. 그 밖에는 아무것도 보이지 않는다
+// 맥 앱은 lycao 코드만 갈아 끼운다. 서버가 확인하고 받으면(lib/update.mjs) 앱의 지킴이가 서버를 새 코드로 다시 켜고, 이 화면은 새로고침한다. 폰에서 눌러도 된다
+//   앱 껍데기까지 바뀐 버전이면 앱에 부탁해 전체를 받는다 (desktop/src-tauri/src/update.rs, 답은 updateSay로 온다). 이것은 앱 화면에서만 된다
+//    npm으로 깐 곳은 서버가 확인하고(lib/update.mjs) 명령만 보여 준다. 그 밖에는 아무것도 보이지 않는다
 // 기본은 켜짐이고 기기마다 끈다. 꺼져 있으면 `지금 확인`을 누를 때만 묻는다. 설치는 누를 때만 한다
 const APP_UPD = window.LYCAO_UPDATE ?? null, // 스스로 업데이트할 수 있는 앱의 버전 (앱이 넣는다)
   DAY = 86400_000;
-const UPD = { how: APP_UPD ? 'app' : null, now: APP_UPD ?? '', state: '', version: '', command: '', pct: 0, text: '', at: 0 }; // state: checking | new | none | noCheck | getting | putting | failed
+const UPD = { how: APP_UPD ? 'app' : null, now: APP_UPD ?? '', state: '', version: '', command: '', pct: 0, text: '', at: 0, id: '', n: 0, whole: false, ready: 0 }; // state: checking | new | none | noCheck | getting | putting | failed
 const updOn = () => { try { return localStorage.getItem('dugout:update') !== '0'; } catch { return true; } };
 const updBusy = () => ['getting', 'putting'].includes(UPD.state);
 let updWait = 0;
@@ -13,28 +15,30 @@ function updateSay(m) {
   if (m.state === 'new') UPD.version = String(m.version); else if (m.state === 'none') UPD.version = '';
   Object.assign(UPD, { state: m.state, pct: Number(m.pct) || 0, text: String(m.text ?? '') }); drawUpd();
 }
+const askWhole = () => { updWait = setTimeout(() => updateSay({ state: 'noCheck' }), 20_000); askApp('update-check'); };
 async function checkUpd(force = false) {
   if (!UPD.how || updBusy() || UPD.state === 'checking') return;
   UPD.at = Date.now(); UPD.state = 'checking'; drawUpd();
-  if (UPD.how === 'app') { updWait = setTimeout(() => updateSay({ state: 'noCheck' }), 20_000); return askApp('update-check'); }
+  if (UPD.how === 'app') return askWhole();
   const r = await api('/api/update', { json: { force } }).then(x => x.json()).catch(e => ({ error: e.message }));
-  updateSay(r.error ? { state: 'noCheck' } : r.latest ? { state: 'new', version: r.latest } : { state: 'none' });
+  UPD.whole = !!r.app; if (r.app) return APP_UPD ? askWhole() : updateSay({ state: 'none' });
+  Object.assign(UPD, { id: r.id ?? '', n: r.n ?? 0 }); updateSay(r.error ? { state: 'noCheck' } : r.latest ? { state: 'new', version: r.latest } : { state: 'none' });
 }
 function drawUpd() {
-  const app = UPD.how === 'app', v = UPD.version, st = UPD.state;
-  $('#updBtn').hidden = !v; $('#updBtnTx').textContent = updBusy() ? updStep() : v ? tr('upd.btn', { v }) : '';
+  const code = UPD.how === 'code' && !UPD.whole, app = UPD.how === 'app' || UPD.how === 'code', v = UPD.version, st = UPD.state, mine = code && UPD.n; // mine = 이 맥에서 만든 것이라 버전은 그대로다
+  $('#updBtn').hidden = !v; $('#updBtnTx').textContent = updBusy() ? updStep() : v ? mine ? tr('upd.btnMain', { n: UPD.n }) : tr('upd.btn', { v }) : '';
   $('#updRow').hidden = !UPD.how; $('#updDesc').textContent = UPD.how ? tr(app ? 'upd.descApp' : 'upd.descNpm') : '';
-  $('#updSay').textContent = st === 'checking' ? tr('upd.checking') : st === 'noCheck' ? tr('upd.noCheck') : v ? tr('upd.found', { v }) : st === 'none' ? tr('upd.latest', { v: UPD.now }) : '';
+  $('#updSay').textContent = st === 'checking' ? tr('upd.checking') : st === 'noCheck' ? tr('upd.noCheck') : v ? mine ? tr('upd.foundMain', { n: UPD.n }) : tr('upd.found', { v }) : st === 'none' ? tr('upd.latest', { v: UPD.now }) : '';
   $('#updCheck').disabled = st === 'checking' || updBusy();
   for (const b of document.querySelectorAll('#updSeg [data-upd]')) b.setAttribute('aria-pressed', String((b.dataset.upd === '1') === updOn()));
   if (!$('#updDlg').open) return;
   if (!v) return $('#updDlg').close();
-  $('#updH').textContent = tr('upd.title'); $('#updLead').textContent = tr('upd.ready', { v }); $('#updText').textContent = tr(app ? 'upd.textApp' : 'upd.textNpm');
+  $('#updH').textContent = tr('upd.title'); $('#updLead').textContent = mine ? tr('upd.foundMain', { n: UPD.n }) : tr('upd.ready', { v }); $('#updText').textContent = tr(code ? 'upd.textCode' : app ? 'upd.textApp' : 'upd.textNpm');
   $('#updCmd').innerHTML = UPD.command ? setCmd(UPD.command) : '';
-  $('#updNotes').href = `https://github.com/clorose/lycao/releases/tag/lycao-v${encodeURIComponent(v)}`;
+  $('#updNotes').hidden = !!mine; $('#updNotes').href = `https://github.com/clorose/lycao/releases/tag/lycao-v${encodeURIComponent(v)}`;
   $('#updBar').hidden = !updBusy(); if (st === 'putting') $('#updBar').removeAttribute('value'); else $('#updBar').value = UPD.pct;
   $('#updErr').textContent = st === 'failed' ? tr('upd.failed', { msg: UPD.text }) : '';
-  $('#updGo').hidden = !app; $('#updGo').disabled = updBusy(); $('#updGo').textContent = updBusy() ? updStep() : tr('upd.go');
+  $('#updGo').hidden = !app; $('#updGo').disabled = updBusy(); $('#updGo').textContent = updBusy() ? updStep() : tr(code ? 'upd.goCode' : 'upd.go');
 }
 const updStep = () => UPD.state === 'putting' ? tr('upd.putting') : tr('upd.getting', { n: UPD.pct });
 $('#updBtn').onclick = () => { $('#updDlg').showModal(); drawUpd(); };
@@ -44,7 +48,20 @@ $('#updDlg').addEventListener('click', async e => {
   const c = e.target.closest('[data-cp]'); if (!c) return;
   c.textContent = tr(await (navigator.clipboard?.writeText(c.dataset.cp).then(() => true, () => false) ?? false) ? 'act.copied' : 'common.copyFail'); setTimeout(() => { c.textContent = tr('act.copy'); }, 1500);
 });
-$('#updGo').onclick = () => { if (updBusy()) return; updateSay({ state: 'getting', pct: 0 }); askApp('update-install'); };
+$('#updGo').onclick = () => { if (updBusy()) return; updateSay({ state: 'getting', pct: 0 }); if (UPD.how === 'code' && !UPD.whole) putCode(); else askApp('update-install'); };
+// 코드 갈아 끼우기: 받아 두라고 한 뒤, 새 코드로 켜진 서버가 답하면 새로고침한다. 서버는 하던 푸시나 저장을 마치고 바뀌므로 기다리는 동안 시간이 걸릴 수 있다
+async function putCode() {
+  const ask = json => api('/api/update', json && { json }).then(x => x.json()).catch(() => null), t = await ask(), r = await ask({ install: true });
+  if (!r?.ok) return updateSay({ state: 'failed', text: r?.error ?? tr('common.netError') });
+  updateSay({ state: 'putting' });
+  for (;;) {
+    await new Promise(r => setTimeout(r, 700)); const x = await ask(); if (!x) continue;
+    if (x.at > t.at) { keepPlace(); return location.reload(); }
+    if (x.failed && x.failed.at > (t.failed?.at ?? 0)) return updateSay({ state: 'failed', text: tr('upd.back') });
+  }
+}
+// 목록과 함께 온 값(codeReady)이 바뀌었으면 이 맥에 새 묶음이 생긴 것이다
+function codeCame(at) { if (UPD.how !== 'code' || at === UPD.ready) return; UPD.ready = at; if (updOn()) checkUpd(); }
 $('#updCheck').onclick = () => checkUpd(true);
 $('#updSeg').onclick = e => {
   const b = e.target.closest('[data-upd]'); if (!b) return;
@@ -54,7 +71,7 @@ $('#updSeg').onclick = e => {
 };
 // 문구를 받은 뒤 한 번, 그 뒤로는 하루에 한 번 (잠들었다 깨도 되게 한 시간마다 날짜를 본다)
 async function startUpd() {
-  if (!UPD.how) { const r = await api('/api/update').then(x => x.json()).catch(() => null); if (!r?.how) return; Object.assign(UPD, { how: r.how, now: r.version, command: r.command }); }
+  const r = await api('/api/update').then(x => x.json()).catch(() => null); if (!UPD.how || r?.how === 'code') { if (!r?.how) return; Object.assign(UPD, { how: r.how, now: r.version, command: r.command }); }
   drawUpd(); if (updOn()) checkUpd();
   setInterval(() => { if (updOn() && Date.now() - UPD.at > DAY) checkUpd(); }, 3600_000);
 }
