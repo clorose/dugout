@@ -61,6 +61,7 @@ import { pastShown } from '../lib/past.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { hasPty, startPtySession } from '../lib/pty.mjs';
 import { hasRelays, runRelays, wakeText, noteLanded, landedFor } from '../lib/relay.mjs';
+import { dropMerge, mergeOrAsk, settleMerges } from '../lib/conflict.mjs';
 import { watchPeer } from '../lib/peer-server.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, serverLog, marks } from '../lib/servers.mjs';
 import { ackLoad, loadNow, stopLoad, tickLoad } from '../lib/load.mjs';
@@ -131,6 +132,8 @@ const talksNow = async () => [
   ...indexedRooms().filter(r => r.archived !== 'tag' && r.mode !== 'group').map(r => ({ id: r.id, title: r.title, project: r.projectName, cwd: loadState(dirOf(r.id))?.cwd, ai: r.members.map(m => m.label).join(', '), at: r.mtime, working: r.status === 'working', canTell: r.mode === 'solo' && !r.closed })),
   ...(await collectSessions({ peers: false })).filter(s => s.source !== 'remote').map(s => ({ id: s.id, title: s.title, project: s.projectName, cwd: s.project, ai: s.agent, at: s.reply?.ts ?? s.since, working: s.status === 'working', canTell: s.canReply !== false })),
 ];
+let settling = false;
+setInterval(async () => { if (settling) return; settling = true; try { await settleMerges(); } catch (e) { console.error(e.message); } finally { settling = false; } }, 3000);
 setInterval(async () => { if (watching) return; watching = true; try {
   if (hasRelays()) await runRelays({ talks: talksNow, back: tellTalk, say: tellTalk });
   if (hasWatches()) await checkWatches([...await collectSessions(), ...watchedRooms()], { detail: async id => roomAnswer(id) ?? sessionDetail(id), say: tellTalk, ask: wakeText, over: landedFor });
@@ -860,8 +863,8 @@ async function roomRoute(req, res, url) {
     }
     // 작업 브랜치 합치기·되돌리기 (Discord의 !머지 · !버리기와 같은 엔진 명령). 결과는 방 기록에도 남긴다
     if (req.method === 'POST' && (action === 'merge' || action === 'discard')) {
-      const b = action === 'merge' ? await readBody(req) : null;
-      const r = await roomCommand(dir, { name: b ? '머지' : '버리기', args: '', ...(typeof b?.title === 'string' && { title: b.title }), ...(Array.isArray(b?.skip) && { skip: b.skip.map(String) }) });
+      if (action === 'merge') { const b = await readBody(req), r = await mergeOrAsk(dir, { ...(typeof b?.title === 'string' && { title: b.title }), ...(Array.isArray(b?.skip) && { skip: b.skip.map(String) }) }); return json(res, r.ok ? 200 : 400, r.ok ? r : { error: r.error ?? tt('err.cannotDo') }); } // 충돌하면 이 채팅의 AI에게 맡긴다 (lib/conflict.mjs)
+      const r = await roomCommand(dir, { name: '버리기', args: '' });
       if (!r.closed && !r.done) return json(res, 400, { error: r.text ?? tt('err.cannotDo') });
       const text = r.text.split('\n')[0].replace(/^(✅|↩️)\s*/u, '');
       appendHistory(dir, loadHistory(dir), { kind: 'system', event: action, text, git: r.git });
@@ -873,7 +876,7 @@ async function roomRoute(req, res, url) {
     }
     if (req.method === 'POST' && action === 'unask') return json(res, 200, { ok: cancelAsk(dir, String((await readBody(req))?.id ?? '')) }); // 다른 채팅에 물은 것을 거둔다 (lib/ask.mjs)
     if (req.method === 'POST' && action === 'stop') {
-      return json(res, 200, { ok: !!stopRoom(dir) });
+      dropMerge(dir); return json(res, 200, { ok: !!stopRoom(dir) }); // 중단하면 해결 뒤 이어서 머지하기로 한 것도 거둔다
     }
   }
   json(res, 404, { error: 'not found' });

@@ -265,13 +265,12 @@ test('git 저장소가 아닌 폴더는 워크트리 없이 그 폴더에서 새
   assert.deepEqual(sent, ['메모 정리해']);
 });
 
-test('충돌이 나서 머지하지 못하면 실패로 알리고 작업을 닫지 않는다', async () => {
-  // [L2·EP·invalid] README "충돌이 나면 합치지 않고 이유를 알린다"
-  const dir = mergeRoom('conf1', CONF, '충돌 작업');
+test('충돌이 나서 머지하지 못하면 그 채팅의 AI에게 해결을 맡기고 작업을 닫지 않는다', async () => {
+  // [L2·EP·invalid] 사용자가 정한 것: 충돌하면 그 채팅에 해결하라고 바로 올린다 (lib/conflict.mjs)
+  const sent = [], dir = mergeRoom('conf1', CONF, '충돌 작업');
   writeFileSync(join(CONF, 'a.txt'), '원래 폴더에서 고침\n'); git(CONF, 'commit', '-qam', 'main change');
-  const { results } = await dispatch([{ path: CONF, text: '머지해', merge: true, target: { id: 'conf1' } }], { send: never, sendSession: never });
-  assert.equal(results[0].ok, false);
-  assert.ok(results[0].text && results[0].text !== '머지할 작업이 없습니다.', '못 합친 이유를 알린다');
+  const { results } = await dispatch([{ path: CONF, text: '머지해', merge: true, target: { id: 'conf1' } }], { send: (d, t) => sent.push([d, t]), sendSession: never });
+  assert.equal(results[0].ok, true); assert.match(results[0].text, /충돌/); assert.equal(sent.length, 1); assert.equal(sent[0][0], dir); assert.match(sent[0][1], /a\.txt/);
   assert.ok(!loadState(dir).worktree.done);
   assert.ok(!loadHistory(dir).some(e => e.event === 'merge'));
 });

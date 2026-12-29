@@ -23,6 +23,7 @@ import { sessionSeenAt } from '../lib/live.mjs';
 import { briefing, reply, parseReplies, parseTime, dayOf, isDue } from '../lib/briefing.mjs';
 import { orcaAgents, fullAnswer, sendToAgent } from '../lib/orca.mjs';
 import { parseCommand, projectCommand, roomCommand, prepareRoom, openRoom, sendToRoom, hasSeats, seatsOf, saveSeats, makeDraft, reviseDraft, draftText, draftRole, isStyle, cmd } from '../lib/engine.mjs';
+import { askResolve } from '../lib/conflict.mjs';
 import { SLASH, slashText } from './commands.mjs';
 import { SUPPORTED_LOCALES, t, tt } from '../lib/i18n.mjs';
 
@@ -212,6 +213,7 @@ function projectKey(ch, folder = folderFor(ch.name, ch.id)) {
   return key;
 }
 async function show(res, msg, room) {
+  if (res.conflict) res = { text: askResolve(room.dir, res.conflict, { send: (_, t) => deliver(room, t) }) }; // 머지가 충돌하면 이 채팅의 AI에게 맡긴다
   if (res.send) { deliver(room, res.send); await seen(msg); }
   if (res.ack) await seen(msg);
   if (res.closed) { room.link.closed = true; saveLink(room); links.delete(msg.channel_id); }

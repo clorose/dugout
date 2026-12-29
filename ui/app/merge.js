@@ -105,7 +105,7 @@ async function mergeRun(act, btn, word, body) {
   const r = await mergeCall(m.id, act, body); m.busy = false; if (MERGE !== m) return refresh();
   btn.textContent = was; syncMerge();
   if (r.error) { mergeErr.textContent = r.error; return; }
-  mergeDlg.close(); refresh();
+  mergeDlg.close(); refresh(); if (r.asked) goTalk(m.id); // 충돌해서 이 채팅의 AI에게 맡겼다. 해결하는 것을 바로 본다
 }
 $('#mergeForm').onsubmit = e => {
   e.preventDefault(); if (!MERGE || MERGE.busy) return;

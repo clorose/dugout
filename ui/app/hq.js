@@ -278,6 +278,7 @@ async function feedAct(a, act) {
     else { const m = await mergeCall(t.id, 'merge'); if (!m.error && m.files.length && !m.title) { FBUSY.delete(key); renderFeed(); return openMerge(t.id); } r = m.error ? m : await call(`${room}/merge`, { title: m.title ?? '', skip: m.files.filter(f => f.kept).map(f => f.file) }); }
   }
   FBUSY.delete(key); if (r.error) { FERR.set(key, r.error); return renderFeed(); }
+  if (r.asked) note = r.text;
   if (note) await settle(a, { note }); else await refresh();
 }
 $('#hqLogs').addEventListener('click', e => {

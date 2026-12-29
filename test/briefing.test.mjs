@@ -288,15 +288,14 @@ test('이미 머지한 작업 방에 또 "머지해"라고 답하면 그 AI에�
   assert.equal(loadHistory(dir).filter(e => e.event === 'merge').length, 1);
 });
 
-test('충돌이 나서 머지하지 못하면 이유를 알리고, 머지했다는 기록도 본 것 표시도 남기지 않는다', async () => {
-  // [L2·EP·invalid] README "같은 파일을 또 고쳤거나 충돌이 나면 합치지 않고 이유를 알린다"
-  const { dir, repo } = taskRoom('conflict'), { sent, opt } = outbox(), seen = seenAt(dir);
+test('충돌이 나서 머지하지 못하면 그 채팅의 AI에게 해결을 맡기고, 머지했다는 기록은 남기지 않는다', async () => {
+  // [L2·EP·invalid] 사용자가 정한 것: 충돌하면 그 채팅에 해결하라고 바로 올린다 (lib/conflict.mjs)
+  const { dir, repo } = taskRoom('conflict'), { sent, opt } = outbox();
   writeFileSync(join(repo, 'a.txt'), '원래 폴더에서 고침\n'); git(repo, 'commit', '-qam', 'main change');
-  await assert.rejects(reply({ kind: 'room', id: 'conflict' }, '머지해', opt));
-  assert.deepEqual(sent, [], 'AI에게 글로 넘기지도 않는다');
+  assert.match(await reply({ kind: 'room', id: 'conflict' }, '머지해', opt), /충돌/);
+  assert.equal(sent.length, 1); assert.match(JSON.stringify(sent), /a\.txt/);
   assert.ok(!loadState(dir).worktree.done);
   assert.ok(!loadHistory(dir).some(e => e.event === 'merge'));
-  assert.equal(seenAt(dir), seen);
   assert.equal(readFileSync(join(repo, 'a.txt'), 'utf8'), '원래 폴더에서 고침\n');
 });
 
