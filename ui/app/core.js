@@ -182,7 +182,7 @@ const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/
 const VIS_H = {}, VIS_MAX = 1200, visUrl = (id, n) => apiUrl(`/api/rooms/${encodeURIComponent(id)}/${n.startsWith('file?') ? '' : 'shown/'}${n}`), orcaVisUrl = (id, n) => apiUrl(`/api/sessions/${encodeURIComponent(id)}/visual/${n}`), archVisUrl = (id, n) => apiUrl(`/api/archive/shown?id=${encodeURIComponent(id)}&name=${n}`);
 const visFrame = (id, n, title, url = visUrl) => `<iframe src="${url(id, n)}" title="${title}" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy"${VIS_H[n] ? ` style="height:${VIS_H[n]}px"` : ''}></iframe>`;
 const visFig = (id, n, name, url) => later(n, name, `<figure class="vis"><figcaption><span>${name}</span><button type="button" data-visbig="${n}" aria-label="${esc(tr('common.expand'))}" title="${esc(tr('common.expand'))}">${ICON.grow}</button></figcaption>${visFrame(id, n, name, url)}</figure>`);
-//   loose = map에 없으면 대화의 폴더에 남은 파일을 바로 띄운다 (fileview.js와 같은 길, lib/files.mjs)
+//   loose = map에 없으면(그 형식을 모르던 버전이 적은 답) 대화의 폴더에 남은 파일을 바로 띄운다 (fileview.js와 같은 길, lib/files.mjs)
 const SOUND = /\.(?:mp3|m4a|aac|wav|og[ga]|opus|flac|mp4|m4v|mov|webm)$/i, LOOSE = /^(?!(?:https?|data|blob):).+\.(?:png|jpe?g|gif|webp|svg|html?|mp3|m4a|aac|wav|og[ga]|opus|flac|mp4|m4v|mov|webm)$/i;
 function visHtml(vis, title, path) {
   const v = Object.hasOwn(vis.map, path) ? vis.map[path] : `file?raw=1&path=${encodeURIComponent(path.replace(/&(amp|lt|gt|quot|#39);/g, (_, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[k]))}`, name = title || path.split('/').pop(), url = vis.url ?? visUrl;

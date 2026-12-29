@@ -248,7 +248,7 @@ function renderRoom(view, first = 0) {
       html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:calls(md(e.text)), cont, me:true }));
     } else if (e.kind === 'ai') {
       const member = state.members.find(m => m.id === e.id);
-      html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, role:e.role, model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, took:e.took, before:stepsFold(e), html:calls(bodyHtml(e.text, e.proposal, e.vis && { id: current, map: e.vis })), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
+      html.push(msg({ id:e.id, label:state.coach ? tr('coach.title') : e.label, coach:!!state.coach, role:e.role, model:e.usage?.model ? modelText(joinModel(e.usage.model, e.usage.effort)) : member?.model && modelText(member.model), ts:e.ts, took:e.took, before:stepsFold(e), html:calls(bodyHtml(e.text, e.proposal, { id: current, map: e.vis ?? {}, loose: !isFar(current) })), vote:e.vote, cont, title:e.took == null && !e.usage ? '' : `${tr('room.turnTitle', { turn: e.turn })}${e.usage ? ` · ${usageText(e.usage)}` : ''}` }));
       if (i === askAt) html.push(mergeAsk(e, view));
       else if (doneAsk.has(i)) html.push(mergeAskDone(e, doneAsk.get(i), view));
     } else if (e.kind === 'chair') {

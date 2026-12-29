@@ -64,6 +64,7 @@
     "lib/idle-compact.mjs",
     "lib/animal-name.mjs",
     "lib/merge.mjs",
+    "lib/code-stamp.mjs",
     "lib/conflict.mjs",
     "lib/marks.mjs",
     "lib/coach.mjs",

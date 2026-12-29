@@ -66,6 +66,7 @@ import { watchPeer } from '../lib/peer-server.mjs';
 import { allRunning, reposWithServers, serversOf, scriptsOf, addServer, removeServer, renameServer, startServer, stopServer, serverLog, marks } from '../lib/servers.mjs';
 import { ackLoad, loadNow, stopLoad, tickLoad } from '../lib/load.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
+import { codeSince, releaseOld } from '../lib/code-stamp.mjs';
 import { compactIdle } from '../lib/idle-compact.mjs';
 import { setTag, setTagName, setTimes, setIgnored, timesOf, loadTags } from '../lib/tags.mjs';
 import { setTitle, linkTitle, loadTitles } from '../lib/titles.mjs';
@@ -119,6 +120,10 @@ async function contextOf(file, url) {
 setInterval(() => deliver().catch(() => {}), 2000);
 // 쉬는 대화 압축: 캐시가 사라지기 전에 큰 대화를 줄여 둔다 (lib/idle-compact.mjs)
 setInterval(compactIdle, 30_000);
+// 업데이트 전에 켜진 채 쉬는 채팅을 끝내, 다음 메시지부터 새 코드로 답하게 한다 (lib/code-stamp.mjs)
+const newSince = codeSince(); let releasing = false;
+const refreshOld = async () => { if (releasing) return; releasing = true; try { await releaseOld(newSince); } finally { releasing = false; } };
+refreshOld(); setInterval(refreshOld, 30_000);
 // 지켜보기: 지켜보던 대화가 일을 마치면 지켜보는 대화에 알린다. 열린 세션과 채널 모두 (lib/watch.mjs)
 let watching = false;
 const tellTalk = async (id, t) => tellRoom(id, t) || say(id, t, { hold: true, keep: true });

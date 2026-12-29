@@ -45,3 +45,16 @@ for (const width of [1440, 390]) test(`${width}px: 누를 때 불러와 재생�
     expect(errors.filter(e => !/404/.test(e))).toEqual([]);
   } finally { await app.stop(); }
 });
+
+for (const width of [1440, 390]) test(`${width}px: 재생을 모르던 버전이 적은 답도 파일이 남아 있으면 재생하고 그림을 띄운다`, async ({ page }) => {
+  const errors = watchErrors(page), app = await launch({ projects: ['alpha-web'], seed: a => {
+    const cwd = a.proj('alpha-web'), room = join(a.root, 'room-old'); mkdirSync(room, { recursive: true }); const d = readyVisuals(room), ts = Date.now() - 6e4;
+    writeFileSync(join(d, 'gun.wav'), wav()); writeFileSync(join(d, 'p.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40"/></svg>');
+    a.seedRoom('room-old', { title: '예전 답', cwd, seen: Date.now(), history: [{ kind: 'user', ts, text: '들려줘' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ts + 1000, text: '소리입니다.\n\n![권총 (세 발)](gun.wav)\n\n![그림](p.svg)', vis: keepVisuals(room, '![그림](p.svg)', { cwd }) }] });
+  } });
+  try {
+    await page.setViewportSize({ width, height: 900 }); await gotoApp(page, app); await page.evaluate(() => open('room-old')); const log = page.locator('#log');
+    await page.getByRole('button', { name: '권총 (세 발) 재생' }).click(); await expect.poll(() => log.locator('audio').evaluate(x => x.currentTime)).toBeGreaterThan(0.1);
+    await expect(log).not.toContainText('gun.wav'); expect(await overflowX(page)).toBe(0); await page.screenshot({ path: test.info().outputPath('old.png') }); expect(errors).toEqual([]);
+  } finally { await app.stop(); }
+});

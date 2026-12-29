@@ -12,7 +12,7 @@ const stepBlocks = (steps, key = '') => steps.map((s, i) => s.tool ? stepLine(s)
 const runWord = (run, cut = 0) => { const n = run.filter(s => s.tool).length + cut, h = run.filter(s => s.think != null).length; return [n && tr('step.did', { n }), h && tr('agent.thinkCount', { n: h })].filter(Boolean).join(' · '); };
 // AI가 답 끝에 적은 줄(lib/marks.mjs)은 답이 끝나면 떼어 낸다. 쓰는 동안에도 보이지 않게 한다
 //   도중에 띄운 그림은 그 말의 vis에 있다. vis를 적기 전(0.1.1까지)의 답은 폴더에 남은 파일을 찾아 띄운다 (loose)
-const stepText = s => md(s.text.replace(/(?:(?:^|\n)[ \t]*\[\[(?:merge|title|wait|tell|push|commit|look|keep|drop)(?::|\]\])[^\n]*\s*)+$/i, ''), { id: current, map: s.vis ?? {}, loose: !s.vis && !isFar(current) });
+const stepText = s => md(s.text.replace(/(?:(?:^|\n)[ \t]*\[\[(?:merge|title|wait|tell|push|commit|look|keep|drop)(?::|\]\])[^\n]*\s*)+$/i, ''), { id: current, map: s.vis ?? {}, loose: !isFar(current) });
 // 일하는 동안: 끝난 뒤와 같은 모양으로 보인다. 한 일은 처음부터 한 줄로 접고, 그 줄의 글자(몇 개째, 지금 하는 일)만 바뀐다
 //   한 일을 한 줄씩 늘려 보이면 화면이 계속 밀려 올라가고, 접히거나 답이 끝날 때 도로 내려앉는다
 function liveBlocks(steps) {
