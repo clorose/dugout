@@ -1,6 +1,6 @@
 {
   "name": "lycao",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Monitor, reply to, and direct coding AI agents (Claude Code, Codex, etc.) across multiple projects from one screen. Web UI and Discord bot.",
   "keywords": [
     "claude-code",
