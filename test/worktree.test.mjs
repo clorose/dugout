@@ -178,13 +178,13 @@ test('만들기: git 저장소가 아니면 null이고 워크트리 폴더를 �
   assert.ok(!existsSync(join(ROOT, 'worktrees', basename(plain))));
 });
 
-// [L2·EP] [Inv] [Assumption] 방 ID는 하나뿐이라 같은 ID로 또 만들 수 없고, 실패해도 먼저 하던 작업은 남는다
-test('만들기: 같은 방 ID로 또 만들면 실패하고 먼저 만든 워크트리와 브랜치는 그대로다', () => {
-  const shop = repo(), id = roomId(), wt = makeWorktree(shop, id);
-  write(wt.path, 'ai.js', 'AI가 하던 일\n');
-  assert.throws(() => makeWorktree(shop, id), /git worktree 실패/);
-  assert.equal(read(wt.path, 'ai.js'), 'AI가 하던 일\n');
-  assert.equal(taskBranches(shop), wt.branch);
+// [L2·EP] [Inv] 폴더 이름은 브랜치 이름이다. 이름이 같은 다른 저장소의 폴더와 부딪히면 새 이름을 뽑고, 먼저 하던 작업은 남는다
+test('만들기: 이름이 같은 다른 저장소가 그 폴더를 이미 쓰면 새 이름으로 만들고 먼저 만든 작업은 그대로다', () => {
+  const shop = repo(), twin = join(tmp, 'twin', basename(shop)); mkdirSync(dirname(twin), { recursive: true }); execFileSync('git', ['clone', '-q', shop, twin]);
+  const wt = makeWorktree(shop, roomId(), { name: 'calm-fox' }); write(wt.path, 'ai.js', 'AI가 하던 일\n');
+  const other = makeWorktree(twin, roomId(), { name: 'calm-fox' });
+  assert.equal(dirname(other.path), dirname(wt.path)); assert.notEqual(other.path, wt.path); assert.equal(basename(other.path), other.branch);
+  assert.equal(read(wt.path, 'ai.js'), 'AI가 하던 일\n'); assert.equal(taskBranches(shop), wt.branch);
 });
 
 // [L2·EP] README: 커밋 안 된 변경(새 파일 포함)도 가져간다. 파일 이름이 한글이어도 마찬가지여야 한다
