@@ -168,10 +168,10 @@ test('채팅의 [[push]]: 사용자가 시켰을 때만, 먼저 합치고 lycao�
   assert.deepEqual(takeMarks('올리겠습니다.\n[[merge: feat: m]]\n[[push]]'), { text: '올리겠습니다.', merge: 'feat: m', relays: [{ op: 'push', to: '', text: '' }] }); assert.deepEqual(takeMarks('네.\n[[push: 푸시 드가자]]'), { text: '네.', relays: [{ op: 'push', to: '', text: '푸시 드가자' }] }); assert.equal(takeMarks('끝에 [[push]]를 씁니다').relays, undefined);
   const src = repo(), far = join(tmp, 'far.git'); git(tmp, 'init', '-q', '--bare', far); git(src, 'remote', 'add', 'origin', far); git(src, 'push', '-q', '-u', 'origin', 'main'); const top = () => git(far, 'log', '-1', '--format=%s', 'main');
   const a = chan(src, '모델'), all = [talk(a, '모델')], push = async (text = '') => { postRelay(a.id, { op: 'push', to: '', text }); const r = await run(all); await pushesDone(); assert.equal(hasRelays(), false); assert.deepEqual(r.said, []); return r.back[0]?.[1]; };
-  user(a, '푸시 버튼 만들어'); writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '끝', { merge: { title: 'feat: m' } }); assert.match(await push(), /푸시를 시킨 말을.*찾지 못했습니다/); assert.equal(existsSync(join(src, 'm.txt')), false); // 시키지 않았으면 합치지도 않는다
+  user(a, '푸시 버튼 만들어'); writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '끝', { merge: { title: 'feat: m' } }); assert.match(await push(), /푸시를 요청한 메시지를.*찾지 못했습니다/); assert.equal(existsSync(join(src, 'm.txt')), false); // 시키지 않았으면 합치지도 않는다
   user(a, '푸시 드가자'); ai(a, '올리겠습니다'); assert.match(await push(), /찾지 못했습니다/); assert.match(await push('배포 드가자'), /찾지 못했습니다/); const first = await push('푸시 드가자'); assert.match(first, /머지하지 않은 것이 있습니다/); assert.match(first, /\[\[push: 사용자가 한 말\]\]/); assert.equal(top(), '처음');
   user(a, first); ai(a, '합치고 올리겠습니다', { merge: { title: 'feat: m' } }); assert.equal(await push('푸시 드가자'), undefined); assert.equal(top(), 'feat: m'); assert.equal(R.loadHistory(a.dir).at(-1).event, 'pushed');
-  ai(a, '또'); assert.match(await push('푸시 드가자'), /푸시를 시킨 말을.*찾지 못했습니다/); // 한 번 시킨 것은 한 번만
+  ai(a, '또'); assert.match(await push('푸시 드가자'), /푸시를 요청한 메시지를.*찾지 못했습니다/); // 한 번 시킨 것은 한 번만
 });
 
 test('채팅의 [[push]]: 커밋이 하나도 없는 새 저장소면 첫 커밋을 하라고 돌려보내고, 커밋하면 처음 올린다', async () => {
