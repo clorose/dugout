@@ -76,7 +76,7 @@ test('권한: 1:1 방에서 고르면 켜 둔 AI에 신호로 바꾸고, 토론�
   const btn = page.locator('#roomPerm'), menu = page.getByRole('menu', { name: '권한' });
   await expect(btn).toHaveAccessibleName('권한: 편집 허용');
   await btn.click();
-  await expect(menu.getByRole('menuitemradio')).toHaveText([/읽기 전용/, /계획 먼저/, /승인 요청/, /편집 허용/, /자동 승인/, /전체 액세스/]);
+  await expect(menu.getByRole('menuitemradio')).toHaveText([/읽기 전용/, /계획 모드/, /승인 요청/, /편집 허용/, /자동 승인/, /전체 액세스/]);
   await expect(menu.getByRole('menuitemradio', { name: '편집 허용' })).toBeFocused();
   await refreshNow(page);
   await page.keyboard.press('ArrowUp'); await expect(menu.getByRole('menuitemradio', { name: '승인 요청' })).toBeFocused();
@@ -99,7 +99,7 @@ test('권한: 1:1 방에서 고르면 켜 둔 AI에 신호로 바꾸고, 토론�
   await page.locator('#dashList .dr[data-agent="tmux:%1"]').click();
   const open1 = page.locator('#agentPerm');
   await expect(open1).toHaveAccessibleName('권한: 전체 액세스');
-  await open1.click(); await expect(menu.getByRole('menuitemradio')).toHaveCount(1); await expect(menu).toContainText('연 곳');
+  await open1.click(); await expect(menu.getByRole('menuitemradio')).toHaveCount(1); await expect(menu).toContainText('실행한 곳');
   await page.keyboard.press('Escape');
 
   const d = await (await post(page, '/api/rooms', { mode: 'debate', title: '권한 없는 토론', cwd: app.proj('alpha-web'), seats: [{ cli: 'claude' }, { cli: 'codex' }] })).json();

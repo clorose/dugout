@@ -241,6 +241,7 @@ function renderDash() {
     $('#dashBody').scrollTop = top;
     if (keepSrvQ) { const q = $('#srvQ'); if (q) { q.focus({ preventScroll: true }); if (pos) q.setSelectionRange(pos[0], pos[1]); } }
   }
+  if (current && !$('#chat').hidden) syncRoomPull();
 }
 function pickFilter(f, p = null) {
   if (p !== PROJECT) { PTAB = 'chat'; SRV_Q = ''; SRV_ONLY_ON = false; }

@@ -448,7 +448,7 @@ test('계획 먼저: 계획을 읽고 승인하면 바꾸기 전 권한으로 �
   app.rules([{ tool: 'claude', match: '로그인 고쳐줘', ask: { tool: 'ExitPlanMode', input: { plan: '## 할 일\n1. 토큰 확인\n2. 테스트' } }, reply: '시작했습니다.' }]);
   await newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title: '계획 시험', seats: [{ cli: 'claude' }] });
   await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '계획 시험');
-  const perm = page.locator('#roomPerm'); await perm.click(); await page.locator('.mp [data-perm="plan"]').click(); await expect(perm).toHaveAttribute('aria-label', '권한: 계획 먼저');
+  const perm = page.locator('#roomPerm'); await perm.click(); await page.locator('.mp [data-perm="plan"]').click(); await expect(perm).toHaveAttribute('aria-label', '권한: 계획 모드');
   await page.locator('#input').fill('로그인 고쳐줘'); await page.locator('#send').click();
   const form = page.locator('#log .att.form.open'); await expect(form.locator('.plan li')).toHaveText(['토큰 확인', '테스트']);
   await form.locator('[data-allow]').click(); await expect(page.locator('#log .m:not(.me)').last()).toContainText('시작했습니다.'); await expect(perm).toHaveAttribute('aria-label', '권한: 편집 허용');

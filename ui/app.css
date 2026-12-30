@@ -865,8 +865,8 @@
   .dr .wh .late { flex:none; display:inline-flex; align-items:center; gap:4px; margin-left:-2px; font:600 calc(11.5px*var(--fz))/1.25 var(--mono); font-variant-numeric:tabular-nums; }
   .dr .wh .late :is(.ahead, .behind) { display:inline-flex; align-items:center; padding:1px 6px; border-radius:5px; }
   .dr .wh .late .ahead { color:var(--green); background:var(--green-bg); }
-  .dr .wh .late .behind { color:var(--amber); background:var(--amber-bg); }
-  .dr .wh .late button.behind { border:0; font:inherit; cursor:pointer; } .dr .wh .late button.behind:hover { box-shadow:inset 0 0 0 1px var(--amber); }
+  .dr .wh .late .behind { color:var(--tx-2); background:var(--soft); box-shadow:inset 0 0 0 1px var(--line-2); font-family:var(--sans); }
+  .dr .wh .late .behind.conflict { color:var(--red); background:var(--red-bg); box-shadow:inset 0 0 0 1px var(--red-line); }
   .dr .wh .br { flex:0 99999 auto; min-width:76px; } .dr .wh .main { color:var(--accent); font-weight:600; } .wm { flex:none; display:inline-grid; place-items:center; width:15px; height:15px; border-radius:4px; background:var(--accent); color:var(--on-accent); font:700 calc(10px*var(--fz))/1 var(--sans); }
   .wi { flex:none; width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .wi.app { width:17px; height:17px; margin:0 -1.5px; }
   .dr .tt { flex:1; min-width:0; font:500 calc(14px*var(--fz))/1.35 var(--sans); color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -1255,6 +1255,27 @@
   .cleared { display:flex; flex-direction:column; align-items:center; gap:6px; margin:28px 16px 20px; text-align:center; font:400 calc(13px*var(--fz))/1.5 var(--sans); color:var(--tx-2); } .cleared b { font-weight:600; font-size:calc(14px*var(--fz)); color:var(--text); } .cleared .btn { margin-top:6px; }
   /* / 명령 목록: 입력칸 바로 위 */
   .composer { position:relative; }
+  /* 입력칸 상단 일체형 main 받기 스트립 (C안, ui/app/pull.js) */
+  #roomPull { border-radius:9px 9px 0 0; overflow:hidden; border-bottom:1px solid var(--line); }
+  .rp-dock { display:flex; align-items:center; gap:7px; padding:6px 8px 6px 12px; background:var(--side); font-size:calc(12px*var(--fz)); min-width:0; }
+  .rp-dock.conflict { background:var(--red-bg); }
+  .rp-ico { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; color:var(--text); }
+  .rp-dock.conflict .rp-ico, .rp-dock.conflict b { color:var(--red); }
+  .rp-dock b { flex:none; font-weight:650; color:var(--text); white-space:nowrap; }
+  .rp-one { flex:1; min-width:0; color:var(--muted); font-size:calc(11.5px*var(--fz)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rp-btn { flex:none; height:24px; padding:0 9px; border-radius:6px; font-size:calc(11.5px*var(--fz)); font-weight:600; white-space:nowrap; }
+  .rp-btn.ghost { color:var(--tx-2); padding:0 7px; } .rp-btn.ghost:hover { background:var(--hover); color:var(--text); }
+  .rp-btn.pri { background:var(--accent); color:var(--on-accent); } .rp-btn.pri:hover { opacity:.88; }
+  .rp-btn.red { background:var(--red); color:#fff; } .rp-btn.red:hover { opacity:.9; }
+  .rp-pop { padding:9px 12px; background:var(--bg); border-bottom:1px solid var(--line); max-height:180px; overflow-y:auto; }
+  .rp-note { margin:0 0 6px; font-size:calc(12px*var(--fz)); color:var(--tx-2); }
+  .rp-commits, .rp-files { list-style:none; margin:0; padding:0; display:grid; gap:5px; }
+  .rp-commits li, .rp-files li { display:flex; align-items:baseline; gap:8px; font-size:calc(12px*var(--fz)); min-width:0; }
+  .rp-commits li span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); }
+  .rp-commits li code, .rp-files li code { font:calc(11px*var(--fz))/1.4 var(--mono); color:var(--muted); flex:none; }
+  .rp-auto { display:flex; align-items:center; gap:7px; margin-top:8px; padding-top:8px; border-top:1px solid var(--line); font-size:calc(12px*var(--fz)); color:var(--tx-2); cursor:pointer; }
+  .rp-err { padding:5px 12px; background:var(--red-bg); color:var(--red); font-size:calc(12px*var(--fz)); border-top:1px solid var(--red-line); }
+  @media (pointer:coarse) { .rp-btn { height:32px; padding:0 11px; } }
   .slash { position:absolute; left:-1px; right:-1px; bottom:calc(100% + 8px); z-index:20; max-height:min(340px, 45vh); overflow:auto; overscroll-behavior:contain; padding:6px; background:var(--raise); border-radius:12px; box-shadow:0 12px 32px var(--shadow), 0 0 0 1px var(--line-2); } .slash[hidden] { display:none; }
   .slash .sl-h { padding:6px 10px 4px; font:600 calc(12px*var(--fz))/1.4 var(--sans); color:var(--tx-2); }
   .slash .sl { padding:7px 10px; border-radius:8px; cursor:pointer; } .slash .sl[aria-selected="true"] { background:var(--soft); box-shadow:inset 0 0 0 1px var(--line-2); }
@@ -1489,7 +1510,8 @@
   #updDlg { border:0; border-radius:14px; padding:0; width:min(460px, calc(100vw - 32px)); color:var(--text); background:var(--raise); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); } #updDlg::backdrop { background:var(--backdrop); }
   .upd-b { padding:14px 16px 16px; } #updLead { margin:0 0 6px; font:600 calc(15px*var(--fz))/1.45 var(--sans); color:var(--text); word-break:keep-all; } #updText { margin:0; font:400 calc(13.5px*var(--fz))/1.55 var(--sans); color:var(--tx-2); word-break:keep-all; text-wrap:pretty; } #updErr { margin:10px 0 0; overflow-wrap:anywhere; } #updErr:empty { display:none; }
   #updBar { display:block; width:100%; height:6px; margin-top:14px; accent-color:var(--accent); } #updBar[hidden] { display:none; }
-  .upd-f { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:16px; } .upd-f a { font:500 calc(13px*var(--fz))/1.4 var(--sans); color:var(--muted); }
+  .upd-f { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:16px; } .upd-f a { font:500 calc(13px*var(--fz))/1.4 var(--sans); color:var(--muted); } #updGo { margin-left:auto; }
+  @media (max-width:720px) { .upd-f { flex-wrap:wrap; } #updNotes[hidden] + #updGo { width:100%; min-height:38px; } }
   .set-alert { margin-left:auto; font:500 calc(12px*var(--fz))/1 var(--sans); color:var(--amber); }
 
   /* 설정 창: 칸을 바꿔도 크기가 그대로다 */

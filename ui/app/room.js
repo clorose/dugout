@@ -445,4 +445,5 @@ function applyView(view) {
   syncRoomPerm(state);
   renderRoomActs();
   renderPeople(state);
+  syncRoomPull();
 }
