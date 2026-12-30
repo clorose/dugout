@@ -1458,6 +1458,8 @@
   "upd.back": "새 코드로 실행하지 못해 이전 코드로 되돌렸습니다.",
   "upd.getting": "다운로드 중… {n}%",
   "upd.putting": "설치 중…",
+  "upd.ending": "이전 버전 종료 중… {n}%",
+  "upd.starting": "새 버전으로 시작 중… {n}%",
   "upd.failed": "업데이트 실패: {msg}",
   "set.timeRead": "읽은 대화 활동 유지 시간",
   "set.timeStale": "오래 멈춘 대화 접기",

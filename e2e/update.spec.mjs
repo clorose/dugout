@@ -55,8 +55,8 @@ test('맥 앱: 켜면 한 번 확인하고, 창에서 눌러야 한 번만 설�
   await page.evaluate(() => { document.querySelector('#updGo').click(); document.querySelector('#updGo').click(); });
   await expect.poll(() => asked(page, 'update-install')).toBe(1);
   await say(page, { state: 'getting', pct: 37 });
-  await expect(page.locator('#updGo')).toContainText('37%'); await expect(page.locator('#updBar')).toHaveAttribute('value', '37'); await expect(page.locator('#updGo')).toBeDisabled();
-  await say(page, { state: 'putting' }); await expect(page.locator('#updGo')).toContainText('설치 중'); await expect(page.locator('#updGo')).toBeDisabled();
+  await expect(page.locator('#updLead')).toContainText('37%'); await expect(page.locator('#updBar')).toHaveAttribute('value', '37'); await expect(page.locator('#updGo')).toBeHidden();
+  await say(page, { state: 'putting' }); await expect(page.locator('#updLead')).toContainText('설치 중'); await expect(page.locator('#updGo')).toBeHidden();
   expect(await asked(page, 'update-install')).toBe(1);
   await say(page, { state: 'failed', text: '서명이 맞지 않습니다' });
   await expect(page.locator('#updErr')).toContainText('서명이 맞지 않습니다'); await expect(page.locator('#updGo')).toBeEnabled();
@@ -91,18 +91,25 @@ test('설정에서 끄면 버튼이 사라지고 새로고침해도 꺼진 채 �
 
 // 코드만 갈아 끼우기: 서버가 받아 두면 앱의 지킴이가 새 코드로 다시 켠다. 여기서는 답만 흉내 낸다 (실제로 바뀌는 것은 test/code-pack.test.mjs)
 for (const width of [1440, 390]) test(`코드 묶음 ${width}px: 새 커밋이 오면 바로 버튼이 뜨고, 누르면 새 코드가 켜진 뒤 새로고침된다. 실패하면 까닭이 보이고 다시 누를 수 있다`, async ({ page }) => {
-  let at = 100, code = 0, failed = null, next = 'fail'; const puts = [];
+  let at = 100, code = 0, failed = null, next = 'fail', got = 0, down = false; const puts = [];
   await page.route('**/api/dashboard', async r => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...await res.json(), code } }); });
   await page.route('**/api/update', async r => {
-    const me = { how: 'code', version: '0.1.3', id: `c${at}`, at, failed, command: null }; if (r.request().method() === 'GET') return r.fulfill({ json: me });
+    const me = { how: 'code', version: '0.1.3', id: `c${at}`, at, got, failed, command: null }; if (down) return r.fulfill({ status: 502, body: 'bad gateway' }); if (r.request().method() === 'GET') return r.fulfill({ json: me });
     const b = r.request().postDataJSON(); if (!b.install) return r.fulfill({ json: { ...me, ...(code > at && { latest: '0.1.3', id: 'new', n: 3 }) } });
-    puts.push(b); await r.fulfill({ json: { ok: true, id: 'new' } }); setTimeout(() => { if (next === 'fail') failed = { at: 5, why: 'start' }; else at = code; }, 900);
+    puts.push(b); got = 60; await new Promise(w => setTimeout(w, 1000)); await r.fulfill({ json: { ok: true, id: 'new' } });
+    setTimeout(() => { if (next === 'fail') failed = { at: 5, why: 'start' }; else { down = true; setTimeout(() => { down = false; at = code; }, 1200); } }, 900);
   });
   await page.setViewportSize({ width, height: 844 }); await gotoApp(page, app); await page.waitForFunction(() => UPD.how === 'code' && UPD.state === 'none'); await expect(page.locator('#updBtnTx')).toBeHidden();
   code = 200; await page.evaluate(() => refresh()); await expect(page.locator('#updBtnTx')).toHaveText('업데이트 (새 커밋 3개)');
   await page.evaluate(() => document.querySelector('#updBtn').click()); await expect(page.locator('#updGo')).toHaveText('업데이트'); await expect(page.locator('#updNotes')).toBeHidden(); await fits(page, '#updDlg'); await page.screenshot({ path: test.info().outputPath('code.png') });
-  await page.locator('#updGo').click(); await expect(page.locator('#updGo')).toBeDisabled(); await expect(page.locator('#updErr')).toContainText('이전 코드로 되돌렸습니다'); await expect(page.locator('#updGo')).toBeEnabled();
-  next = 'ok'; await page.evaluate(() => { window.__old = 1; }); await page.locator('#updGo').click(); await page.waitForFunction(() => !window.__old && typeof UPD !== 'undefined' && UPD.state === 'none'); await expect(page.locator('#updBtnTx')).toBeHidden(); expect(puts).toHaveLength(2);
+  await page.locator('#updGo').click(); await expect(page.locator('#updGo')).toBeHidden(); await expect(page.locator('#updErr')).toContainText('이전 코드로 되돌렸습니다'); await expect(page.locator('#updGo')).toBeEnabled();
+  next = 'ok'; await page.evaluate(() => { window.__old = 1; });
+  // 진행도: 받은 양, 지금 버전이 끝나는 단계, 새 버전이 켜지는 단계가 차례로 보이고 숫자는 줄지 않는다
+  const seen = []; await page.exposeFunction('__saw', t => { seen.push(t); });
+  await page.evaluate(() => { new MutationObserver(() => window.__saw(`${UPD.state} ${document.querySelector('#updBar').value} ${document.querySelector('#updLead').textContent}`)).observe(document.querySelector('#updLead'), { childList: true, characterData: true, subtree: true }); });
+  await page.locator('#updGo').click(); await expect(page.locator('#updLead')).toContainText('이전 버전 종료 중'); await fits(page, '#updDlg'); await page.screenshot({ path: test.info().outputPath('ending.png') }); await page.waitForFunction(() => !window.__old && typeof UPD !== 'undefined' && UPD.state === 'none'); await expect(page.locator('#updBtnTx')).toBeHidden(); expect(puts).toHaveLength(2);
+  const n = seen.map(t => Number(/(\d+)%/.exec(t)?.[1])).filter(x => x >= 0); expect(n).toEqual([...n].sort((a, b) => a - b)); expect(n).toContain(30); expect(n.at(-1)).toBe(100);
+  expect(seen.some(t => t.startsWith('starting') && !t.includes('100%'))).toBe(true); for (const t of seen) if (/%/.test(t)) expect(t.split(' ')[1]).toBe(/(\d+)%/.exec(t)[1]);
 });
 
 test('npm으로 깐 곳: 창에 명령이 보이고 설치 버튼은 없다. 끄면 POST를 보내지 않는다', async ({ page }) => {

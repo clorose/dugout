@@ -5,9 +5,9 @@
 // 기본은 켜짐이고 기기마다 끈다. 꺼져 있으면 `지금 확인`을 누를 때만 묻는다. 설치는 누를 때만 한다
 const APP_UPD = window.LYCAO_UPDATE ?? null, // 스스로 업데이트할 수 있는 앱의 버전 (앱이 넣는다)
   DAY = 86400_000;
-const UPD = { how: APP_UPD ? 'app' : null, now: APP_UPD ?? '', state: '', version: '', command: '', pct: 0, text: '', at: 0, id: '', n: 0, whole: false, ready: 0 }; // state: checking | new | none | noCheck | getting | putting | failed
+const UPD = { how: APP_UPD ? 'app' : null, now: APP_UPD ?? '', state: '', version: '', command: '', pct: 0, text: '', at: 0, id: '', n: 0, whole: false, ready: 0 }; // state: checking | new | none | noCheck | getting | putting(앱 전체 설치) | ending·starting(코드만: 지금 서버가 끝나기, 새 서버가 켜지기) | failed
 const updOn = () => { try { return localStorage.getItem('dugout:update') !== '0'; } catch { return true; } };
-const updBusy = () => ['getting', 'putting'].includes(UPD.state);
+const updBusy = () => ['getting', 'putting', 'ending', 'starting'].includes(UPD.state);
 let updWait = 0;
 // 앱도 이것을 부른다
 function updateSay(m) {
@@ -33,14 +33,14 @@ function drawUpd() {
   for (const b of document.querySelectorAll('#updSeg [data-upd]')) b.setAttribute('aria-pressed', String((b.dataset.upd === '1') === updOn()));
   if (!$('#updDlg').open) return;
   if (!v) return $('#updDlg').close();
-  $('#updH').textContent = tr('upd.title'); $('#updLead').textContent = mine ? tr('upd.foundMain', { n: UPD.n }) : tr('upd.ready', { v }); $('#updText').textContent = tr(code ? 'upd.textCode' : app ? 'upd.textApp' : 'upd.textNpm');
+  $('#updH').textContent = tr('upd.title'); $('#updLead').textContent = updBusy() ? updStep() : mine ? tr('upd.foundMain', { n: UPD.n }) : tr('upd.ready', { v }); $('#updText').textContent = tr(code ? 'upd.textCode' : app ? 'upd.textApp' : 'upd.textNpm');
   $('#updCmd').innerHTML = UPD.command ? setCmd(UPD.command) : '';
   $('#updNotes').hidden = !!mine; $('#updNotes').href = `https://github.com/clorose/lycao/releases/tag/lycao-v${encodeURIComponent(v)}`;
   $('#updBar').hidden = !updBusy(); if (st === 'putting') $('#updBar').removeAttribute('value'); else $('#updBar').value = UPD.pct;
   $('#updErr').textContent = st === 'failed' ? tr('upd.failed', { msg: UPD.text }) : '';
-  $('#updGo').hidden = !app; $('#updGo').disabled = updBusy(); $('#updGo').textContent = updBusy() ? updStep() : tr(code ? 'upd.goCode' : 'upd.go');
+  $('#updGo').hidden = !app || updBusy(); $('#updGo').textContent = tr(code ? 'upd.goCode' : 'upd.go');
 }
-const updStep = () => UPD.state === 'putting' ? tr('upd.putting') : tr('upd.getting', { n: UPD.pct });
+const updStep = () => tr({ putting: 'upd.putting', ending: 'upd.ending', starting: 'upd.starting' }[UPD.state] ?? 'upd.getting', { n: UPD.pct });
 $('#updBtn').onclick = () => { $('#updDlg').showModal(); drawUpd(); };
 $('#updClose').onclick = () => $('#updDlg').close();
 $('#updDlg').addEventListener('click', async e => {
@@ -50,14 +50,20 @@ $('#updDlg').addEventListener('click', async e => {
 });
 $('#updGo').onclick = () => { if (updBusy()) return; updateSay({ state: 'getting', pct: 0 }); if (UPD.how === 'code' && !UPD.whole) putCode(); else askApp('update-install'); };
 // 코드 갈아 끼우기: 받아 두라고 한 뒤, 새 코드로 켜진 서버가 답하면 새로고침한다. 서버는 하던 푸시나 저장을 마치고 바뀌므로 기다리는 동안 시간이 걸릴 수 있다
+//   진행도: 받기 0~50(받은 양 그대로) → 지금 서버가 끝나기 50~75 → 새 서버가 켜지기 75~95 → 100. 뒤의 둘은 남은 양을 알 수 없어, 그 단계에 있는 동안 단계 끝까지만 천천히 채운다
 async function putCode() {
-  const ask = json => api('/api/update', json && { json }).then(x => x.json()).catch(() => null), t = await ask(), r = await ask({ install: true });
-  if (!r?.ok) return updateSay({ state: 'failed', text: r?.error ?? tr('common.netError') });
-  updateSay({ state: 'putting' });
+  const ask = json => api('/api/update', json && { json }).then(x => x.json()).catch(() => null), nap = ms => new Promise(r => setTimeout(r, ms));
+  const step = (state, pct) => updateSay({ state, pct: Math.round(Math.max(pct, UPD.pct)) }), fill = (from, to, since) => from + (to - from) * (1 - Math.exp(-(Date.now() - since) / 2500));
+  const t = await ask(); let r; const job = ask({ install: true }).then(x => { r = x ?? {}; });
+  while (!r) { await Promise.race([job, nap(400)]); if (r) break; const x = await ask(); if (x && !r) step('getting', (x.got ?? 0) / 2); }
+  if (!r.ok) return updateSay({ state: 'failed', text: r.error ?? tr('common.netError') });
+  let at = Date.now(), gone = false; step('ending', 50);
   for (;;) {
-    await new Promise(r => setTimeout(r, 700)); const x = await ask(); if (!x) continue;
-    if (x.at > t.at) { keepPlace(); return location.reload(); }
-    if (x.failed && x.failed.at > (t.failed?.at ?? 0)) return updateSay({ state: 'failed', text: tr('upd.back') });
+    await nap(300); const x = await ask();
+    if (x && x.at > t.at) { step('starting', 100); await nap(250); keepPlace(); return location.reload(); }
+    if (x?.failed && x.failed.at > (t.failed?.at ?? 0)) return updateSay({ state: 'failed', text: tr('upd.back') });
+    if (!x && !gone) { gone = true; at = Date.now(); }
+    gone ? step('starting', fill(75, 95, at)) : step('ending', fill(50, 75, at));
   }
 }
 // 목록과 함께 온 값(codeReady)이 바뀌었으면 이 맥에 새 묶음이 생긴 것이다

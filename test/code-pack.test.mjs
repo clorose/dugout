@@ -56,7 +56,7 @@ test('릴리스: 새 버전이면 코드만, 껍데기가 다르거나 묶음이
   const x = { version: '0.1.1', id: 'n', at: 200, shell: 's', files: { [PLAT]: { url: `${REL}download/lycao-v0.1.1/c.tar.gz`, sig: 'SIG' } } }, none = { latest: undefined, app: undefined, error: undefined };
   assert.deepEqual(await look({ ...x, version: '0.1.0' }), none); assert.deepEqual(await look({ ...x, shell: 'other' }), { ...none, app: true }); assert.deepEqual(await look({ ...x, files: {} }), { ...none, app: true });
   assert.deepEqual(await look(null, async () => ({ ok: false, status: 404 })), { ...none, app: true }); assert.equal((await look(null, async () => { throw new Error('끊김'); })).error, '끊김');
-  const got = []; const get = async u => { got.push(u); return { ok: true, status: 200, headers: new Headers(), arrayBuffer: async () => Buffer.from('묶음') }; };
+  const got = []; const get = async u => { got.push(u); return { ok: true, status: 200, headers: new Headers(), body: [Buffer.from('묶음')] }; };
   await look({ ...x, files: { [PLAT]: { url: 'https://example.com/c.tar.gz', sig: 'SIG' } } }); assert.equal((await m.fetchCode({ get })).error, 'bad url'); assert.equal(got.length, 0); assert.ok(!existsSync(join(code, 'next.sig')));
   assert.equal((await look(x)).latest, '0.1.1'); assert.equal((await m.fetchCode({ get })).ok, true); assert.deepEqual(got, [x.files[PLAT].url]); assert.equal(readFileSync(join(code, 'next.sig'), 'utf8'), 'SIG'); assert.equal(readFileSync(join(code, 'next.tar.gz'), 'utf8'), '묶음');
   for (const f of ['next.sig', 'next.tar.gz']) rmSync(join(code, f));
