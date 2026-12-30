@@ -143,6 +143,7 @@
     "lib/tmux.mjs",
     "lib/transcript.mjs",
     "lib/trash.mjs",
+    "lib/tree-sweep.mjs",
     "lib/update.mjs",
     "lib/usage.mjs",
     "lib/uploads.mjs",

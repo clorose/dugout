@@ -26,7 +26,7 @@ import { openGroup, branchGroup } from '../lib/group.mjs';
 import { reviewTarget, openReview } from '../lib/review.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { mergeView, mergeFileDiff, writeTitle, openTree } from '../lib/merge.mjs';
-import { makeWorktree, workDir, discardWorktree, idleWorktrees, dirtyCount, treeState, intoOf } from '../lib/worktree.mjs';
+import { makeWorktree, workDir, discardWorktree, idleWorktrees, dirtyCount, treeState, intoOf, mainOf } from '../lib/worktree.mjs';
 import { counted, forget, gapOf, homeOf, topOf } from '../lib/branch.mjs';
 import { pullRoom, pullView, setAutoPull } from '../lib/pull.mjs';
 import { animalName } from '../lib/animal-name.mjs';
@@ -69,6 +69,7 @@ import { ackLoad, loadNow, stopLoad, tickLoad } from '../lib/load.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
 import { lite, markOf, sameUpTo } from '../lib/lite-history.mjs';
 import { moveTrees } from '../lib/move-trees.mjs';
+import { sweepTrees, sweptTrees, removeTree } from '../lib/tree-sweep.mjs';
 import { codeSince, releaseOld } from '../lib/code-stamp.mjs';
 import { compactIdle } from '../lib/idle-compact.mjs';
 import { formatView, setFormat } from '../lib/commit-format.mjs';
@@ -133,6 +134,11 @@ refreshOld(); setInterval(refreshOld, 30_000);
 let movingTrees = false;
 const tidyTrees = async () => { if (movingTrees) return; movingTrees = true; try { await moveTrees(); } catch (e) { console.error(e.message); } finally { movingTrees = false; } };
 setTimeout(tidyTrees, 5000); setInterval(tidyTrees, 60_000);
+// 쓰지 않는 워크트리를 한 시간마다 치운다 (lib/tree-sweep.mjs)
+const openFolders = async () => { const away = [], chats = [...indexedRooms(), ...await liveSessions(away), ...away]; return { chats, open: chats.map(x => x.at ?? x.project).filter(Boolean).map(untilde) }; };
+let sweeping = false;
+const sweep = async () => { if (sweeping) return; sweeping = true; try { const { chats, open } = await openFolders(), names = [...new Set(chats.map(x => x.projectName).filter(Boolean))], at = (await Promise.all(names.map(n => folderOf(n, chats).catch(() => null)))).filter(Boolean).map(untilde); await sweepTrees(at, { open }); } catch (e) { console.error(e.message); } finally { sweeping = false; } };
+setTimeout(sweep, 60_000); setInterval(sweep, 3600e3);
 // 지켜보기: 지켜보던 대화가 일을 마치면 지켜보는 대화에 알린다. 열린 세션과 채널 모두 (lib/watch.mjs)
 let watching = false;
 const tellTalk = async (id, t) => tellRoom(id, t) || say(id, t, { hold: true, keep: true });
@@ -422,7 +428,13 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/api/projects/worktrees') {
     const name = url.searchParams.get('name') ?? '', away = [], chats = [...indexedRooms(), ...await liveSessions(away), ...away]; // 숨긴 채팅도 열려 있다
     const at = await folderOf(name, chats);
-    return json(res, 200, { home: at ? await homeLeft(at) : null, worktrees: at ? (await idleWorktrees(untilde(at), chats.map(x => x.at ?? x.project).filter(Boolean).map(untilde))).map(w => ({ ...w, path: tilde(w.path) })) : [] });
+    return json(res, 200, { home: at ? await homeLeft(at) : null, worktrees: at ? (await idleWorktrees(untilde(at), chats.map(x => x.at ?? x.project).filter(Boolean).map(untilde))).map(w => ({ ...w, path: tilde(w.path) })) : [], swept: at ? sweptTrees(mainOf(untilde(at))).map(x => ({ branch: x.branch ?? x.head, at: x.at })) : [] });
+  }
+  if (req.method === 'POST' && p === '/api/projects/worktrees/remove') {
+    try {
+      const b = await readBody(req), { chats, open } = await openFolders(), at = await folderOf(String(b?.name ?? ''), chats); if (!at) throw new Error(tt('coach.noFolder', { project: String(b?.name ?? '') }));
+      return json(res, 200, await removeTree(untilde(at), untilde(String(b.path ?? '')), open));
+    } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 프로젝트 삭제·되살리기 (lycao에서만 뺀다. 폴더는 그대로). { name, on: true | false }
   if (req.method === 'POST' && p === '/api/projects/remove') {

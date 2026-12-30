@@ -19,7 +19,7 @@ test('프로젝트를 누르면 코치가 먼저 나온다. AI는 부르지 않�
     await page.setViewportSize({ width: 1440, height: 900 }); await go(page, app);
     await expect(page.locator('#title')).toContainText('코치'); await expect(page.locator('#title')).toContainText('moon-farm만 봅니다');
     await expect(page.locator('#log')).toContainText('작업을 지시합니다'); await expect(page.locator('[data-coach]')).toHaveClass(/sel/); await expect(page.locator('[data-coach]')).toContainText('응답 대기 중인 채팅 1개');
-    await expect(page.locator('.dsec.talks .dr')).toHaveCount(3); await expect(page.locator('.dsec.talks .no')).toHaveText(['1', '2', '3']); await expect(page.locator('[data-ptab="tree"]')).toHaveText('워크트리1');
+    await expect(page.locator('.dsec.talks .dr')).toHaveCount(3); await expect(page.locator('.dsec.talks .no')).toHaveText(['1', '2', '3']); await expect(page.locator('[data-ptab="tree"]')).toHaveText('남은 워크트리1');
     await expect(page.locator('#roomPerm')).toBeHidden(); await expect(page.locator('#roomMore')).toHaveCount(0); await shot(page, 'coach');
     await page.locator('[data-ptab="tree"]').click(); await expect(page.locator('.plist li')).toContainText('feat/fishing'); await shot(page, 'trees');
     await page.locator('[data-ptab="server"]').click(); await expect(page.locator('.plist')).toContainText('서버 추가'); await shot(page, 'servers');

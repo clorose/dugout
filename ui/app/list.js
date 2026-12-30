@@ -137,7 +137,7 @@ function sessionRow(x) {
 }
 // 숨긴 채팅: 열린 세션 맨 아래에 늘 접어 둔다. 펼친 것은 저장하지 않고, 다른 화면에 갔다 오면 다시 접힌다
 let hidOpen = false;
-const leftWords = w => [w.files && tr('wt.files', { n: w.files }), w.commits && tr('wt.commits', { n: w.commits, base: w.base })].filter(Boolean).join(' · '); // 폴더에 남은 것
+const leftWords = w => [w.gone ? tr('wt.gone') : w.files && tr('wt.files', { n: w.files }), w.commits && tr('wt.commits', { n: w.commits, base: w.base })].filter(Boolean).join(' · '); // 폴더에 남은 것
 const hiddenRow = x => `<div class="dr idle" title="${esc(x.title ?? '')}">${face(x.members?.map(m => m.cli) ?? [x.agent], false, rowSeed(x.id), true)}
     <div class="l0"><span class="tt">${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span><button type="button" class="btn ghost sm" data-unhide="${esc(x.id)}">${esc(tr('act.unhide'))}</button></div>${x.left ? `<div class="kept-left">${esc(leftWords(x.left))}</div>` : ''}</div>`;
 const hiddenHtml = (l = []) => l.length ? `<section class="dsec stale hid${hidOpen ? '' : ' folded'}"><h3><button type="button" class="sectog" data-hidden aria-expanded="${hidOpen}">${CHV}<span>${esc(tr('list.hidden'))} · ${l.length}</span></button></h3>${hidOpen ? l.map(hiddenRow).join('') : ''}</section>` : '';

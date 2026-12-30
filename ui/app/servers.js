@@ -66,11 +66,18 @@ async function loadServers() {
 const IDLE = new Map(), IDLE_EVERY = 30_000; // 프로젝트 → { list, at }
 async function loadIdle() {
   const p = PROJECT, had = IDLE.get(p); if (!p || (had && Date.now() - had.at < IDLE_EVERY)) return;
-  const mine = { list: had?.list ?? null, home: had?.home ?? null, at: Date.now() }; IDLE.set(p, mine);
+  const mine = { list: had?.list ?? null, home: had?.home ?? null, swept: had?.swept ?? [], at: Date.now() }; IDLE.set(p, mine);
   const r = await api(`/api/projects/worktrees?name=${encodeURIComponent(p)}`).then(r => r.json()).catch(() => null); if (!r?.worktrees) return;
-  mine.list = r.worktrees; mine.home = r.home; if (p === PROJECT) renderDash();
+  mine.list = r.worktrees; mine.home = r.home; mine.swept = r.swept; if (p === PROJECT) renderDash();
 }
 $('#dashList').addEventListener('click', e => { const b = e.target.closest('[data-wtopen]'); if (b) openNew(b.dataset.wtopen, 'solo', true); });
+// 남은 워크트리 지우기. 잃는 것이 있으면 무엇인지 적는다. 커밋은 브랜치에 남는다
+$('#dashList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-wtdel]'); if (!b || b.disabled) return; const p = PROJECT, w = IDLE.get(p)?.list?.find(x => x.path === b.dataset.wtdel); if (!w) return;
+  const lost = w.files && !w.gone ? tr('wt.delFiles', { n: w.files }) : '', text = [lost, tr('wt.delKeep')].filter(Boolean).join('\n'); b.disabled = true;
+  if (await popup(text, { title: tr('wt.delTitle', { name: w.branch ?? w.head }), ok: tr('act.delete'), danger: true })) { const r = await api('/api/projects/worktrees/remove', { json: { name: p, path: w.path } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') })); if (r.error) popup(r.error); else { const x = IDLE.get(p); if (x?.list) x.list = x.list.filter(y => y !== w); renderDash(); } IDLE.has(p) && (IDLE.get(p).at = 0); loadIdle(); }
+  if (b.isConnected) b.disabled = false;
+});
 // ---------- 서버 하나: 로그를 보고, 켜고 끄고, 그 로그로 AI에게 일을 시킨다 ----------
 let infoDrawn = null, srvNow = null, srvBusy = false, srvTimer = null;
 const srvDraft = () => `srv:${currentSrv?.project}/${currentSrv?.key ?? currentSrv?.id}`;
