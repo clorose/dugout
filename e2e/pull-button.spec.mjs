@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, gotoApp, ago, watchErrors, overflowX, refreshNow } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 for (const [name, viewport] of [['데스크톱', { width: 1440, height: 900 }], ['폰', { width: 390, height: 844 }]]) test(`${name}: 입력칸 상단 스트립으로 받고, 충돌하면 AI에게 맡긴다`, async ({ page }) => {
   await page.setViewportSize(viewport); const errors = watchErrors(page), app = await launch({ gitProjects: ['alpha-web'], projects: ['alpha-web'] });
@@ -22,7 +23,7 @@ for (const [name, viewport] of [['데스크톱', { width: 1440, height: 900 }], 
     await page.evaluate(() => open('r-one'));
     await expect(rp).toBeVisible();
     await expect(rp.locator('.rp-dock b')).toHaveText('main +2');
-    await expect(rp.locator('[data-rp-go]')).toHaveText('받기');
+    await expect(rp.locator('[data-rp-go]')).toHaveText(ko('pull.take'));
     expect(head(one)).toBe(was); expect(await overflowX(page)).toBe(0);
     await rp.locator('[data-rp-list]').click();
     await expect(rp.locator('.rp-commits li')).toHaveCount(2);
@@ -41,8 +42,8 @@ for (const [name, viewport] of [['데스크톱', { width: 1440, height: 900 }], 
     await pick(1); await refreshNow(page);
     await expect(rp).toBeHidden(); await expect(badge('r-one')).toHaveCount(0);
     await page.evaluate(() => open('r-two'));
-    await expect(rp.locator('.rp-dock.conflict b')).toHaveText('main과 충돌');
-    await expect(rp.locator('[data-rp-go]')).toHaveText('AI에게 맡기기');
+    await expect(rp.locator('.rp-dock.conflict b')).toHaveText(ko('pull.conflict', { into: 'main' }));
+    await expect(rp.locator('[data-rp-go]')).toHaveText(ko('pull.toAi'));
 
     for (const [v, shown] of [[0, false], [2, true]]) {
       await pick(v);
@@ -54,8 +55,8 @@ for (const [name, viewport] of [['데스크톱', { width: 1440, height: 900 }], 
     await rp.locator('[data-rp-go]').click();
     await expect(rp).toBeHidden(); await expect(dlg).toBeHidden(); expect(head(one)).toBe(tip);
     await refreshNow(page); await expect(badge('r-one')).toHaveCount(0);
-    await page.locator('#roomMore').click(); await page.getByRole('button', { name: '새 커밋 받기' }).click();
-    await expect(dlg).toContainText('받을 새 커밋이 없습니다'); await expect(page.locator('#pullGo')).toBeHidden();
+    await page.locator('#roomMore').click(); await page.getByRole('button', { name: ko('pull.menu') }).click();
+    await expect(dlg).toContainText(koRe('pull.none')); await expect(page.locator('#pullGo')).toBeHidden();
     await page.locator('#pullClose').click();
 
     // 4) 충돌 채팅(r-two): 목록에 겹친 파일 표시, '/' 슬래시 팝오버 가림 없음, AI에게 맡기기 전송
@@ -66,7 +67,7 @@ for (const [name, viewport] of [['데스크톱', { width: 1440, height: 900 }], 
     await page.locator('#input').fill('/'); await expect(page.locator('#slash')).toBeVisible();
     await page.locator('#input').fill(''); await expect(page.locator('#slash')).toBeHidden();
     await rp.locator('[data-rp-go]').click(); await expect(rp).toBeHidden();
-    await expect.poll(() => readFileSync(join(app.root, 'r-two', 'history.jsonl'), 'utf8')).toContain('main 브랜치를 이 브랜치에 머지하고');
+    await expect.poll(() => readFileSync(join(app.root, 'r-two', 'history.jsonl'), 'utf8')).toContain(ko('pull.askAi', { into: 'main' }));
     expect(errors).toEqual([]);
   } finally { await app.stop(); }
 });

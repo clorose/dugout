@@ -4,6 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { launch, gotoApp, openProject, openRoomRow, watchErrors, overflowX, ago, pickLang } from './_server.mjs';
 import { DUTIES } from '../lib/roles.mjs';
+import { ko } from '../test/_ko.mjs';
 
 let app;
 const LOCALES = ['en', 'ja', 'zh-CN'];
@@ -127,10 +128,10 @@ test('한국어로 되돌리면 기준 값이 원래 글자로 보인다', async
   await setLang(page, 'en');
   await openProject(page, 'beta-api');
   await page.locator('#dashList [data-ptab="debate"]').click(); await openRoomRow(page, 'Log retention');
-  await expect(page.locator('#chat')).not.toContainText('설계자');
+  await expect(page.locator('#chat')).not.toContainText(ko('duty.architect.name'));
   await setLang(page, 'ko');
-  await expect(page.locator('#chat')).toContainText('설계자');
-  await expect(page.locator('#chat')).toContainText('수정안 2');
+  await expect(page.locator('#chat')).toContainText(ko('duty.architect.name'));
+  await expect(page.locator('#chat')).toContainText(ko('prop.revision', { n: '2' }));
 });
 
 test('이미지 첨부 태그가 고른 언어로 들어가고 4개 언어 태그 모두 썸네일로 바뀐다', async ({ page }) => {

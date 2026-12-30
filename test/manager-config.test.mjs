@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, statSync, existsSync, readdirSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-mgrcfg-'));
 Object.assign(process.env, { LYCAO_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
@@ -54,7 +55,7 @@ test('글자가 아닌 모드 값(["approve"])은 읽을 때 꺼짐이고, 저�
   // [L3·Neg] 승인 모드인 줄 알았는데 승인 없이 보내는 상태가 되면 안 된다
   const c = loadManager(withFile({ mode: ['approve'] }));
   assert.deepEqual([c.mode, c.enabled], ['off', false]);
-  assert.throws(() => saveManager({ mode: ['approve'] }, fresh()), /모르는 감독 모드/);
+  assert.throws(() => saveManager({ mode: ['approve'] }, fresh()), koRe('err.unknownManagerMode'));
 });
 
 test('모드 이름이 생기기 전의 설정은 켜짐이면 반오토, 꺼짐이면 꺼짐으로 읽는다', () => {
@@ -98,7 +99,7 @@ test('모르는 모드로 저장하면 거절하고 파일을 그대로 둔다',
   // [L2·EP·invalid]
   const root = fresh(); saveManager({ mode: 'approve', policy: '테스트가 통과할 때까지 진행해' }, root);
   const before = readFileSync(file(root), 'utf8');
-  for (const mode of ['turbo', 'FULL', '', null, 1]) assert.throws(() => saveManager({ mode }, root), /모르는 감독 모드/, `mode: ${JSON.stringify(mode)}`);
+  for (const mode of ['turbo', 'FULL', '', null, 1]) assert.throws(() => saveManager({ mode }, root), koRe('err.unknownManagerMode'), `mode: ${JSON.stringify(mode)}`);
   assert.equal(readFileSync(file(root), 'utf8'), before);
 });
 
@@ -119,7 +120,7 @@ for (const mode of ['constructor', '__proto__', 'toString']) {
   test(`모드 "${mode}"는 4단계에 없으니 거절한다`, () => {
     // [L3·Neg] README "꺼짐 · 승인 · 반오토 · 풀오토 4단계"
     const root = fresh();
-    assert.throws(() => saveManager({ mode }, root), /모르는 감독 모드/);
+    assert.throws(() => saveManager({ mode }, root), koRe('err.unknownManagerMode'));
     assert.equal(loadManager(root).enabled, false, '감독이 켜지지 않는다');
   });
 }

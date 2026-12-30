@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, statSync, realpathSync }
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-hq-')));
 Object.assign(process.env, { HOME: tmp, // 레포는 홈 안에서만 찾는다
@@ -67,16 +68,16 @@ test('번호로 지시하면 AI 없이 그 채팅으로, 글자로 지시하면 
   const rows = [{ n: 1, name: 'app' }, { n: 2, name: 'api' }, { n: 3, name: 'my-blog' }]; rmSync(join(ROOT, 'numbers.json')); numberTalks(['a2', 'a1', 'ro']);
   const r = await plan('1/ 커밋해 B/ 테스트 돌려 9/ 뭐 C/ app은 보고해', { ai: never, sessions, rows });
   assert.deepEqual(r.items.map(i => [i.name, i.text, i.merge, i.target?.id ?? null, !!i.error]), [['app', '커밋해', false, 'a2', false], ['api', '테스트 돌려', false, null, false], [null, '뭐', false, null, true], ['app', '보고해', false, 'a1', false]]);
-  assert.match(r.items[2].error, /9번 채팅이 없습니다/);
+  assert.match(r.items[2].error, koRe('plan.noTalkNumber', { n: '9' }));
   assert.deepEqual(r.projects.find(p => p.name === 'app').options.map(o => o.id), ['a1', 'a2']);
   // 별칭으로 불러도 된다. 머지할 작업이 없으면 "머지해"는 열린 대화에 하는 말이다
   saveAlias('블로그', join(tmp, 'dev', 'my-blog'));
   const q = await plan('1/ 블로그 글 다듬어 1/ 머지해 B/ 머지해', { ai: never, sessions, rows });
-  assert.deepEqual(q.items.map(i => [i.name, i.text, i.merge, i.error]), [['my-blog', '글 다듬어', false, null], ['app', '머지해', false, null], ['api', '머지해', true, '머지할 작업이 없습니다.']]);
+  assert.deepEqual(q.items.map(i => [i.name, i.text, i.merge, i.error]), [['my-blog', '글 다듬어', false, null], ['app', '머지해', false, null], ['api', '머지해', true, ko('plan.noMerge')]]);
 
   const sent = [], d = await dispatch([r.items[0], { ...r.items[3], target: { kind: 'session', id: 'gone', title: '닫힘' } }], { send: never, sendSession: async (id, t) => { if (id === 'gone') throw new Error('닫혔을 수 있습니다.'); sent.push([id, t]); return { queued: true }; } });
   assert.deepEqual(sent, [['a2', '커밋해']]); assert.deepEqual(d.results.map(x => x.ok), [true, false], '닫힌 대화 대신 새 작업 방을 열지 않는다');
-  assert.match(d.results[0].text, /대기열/);
+  assert.match(d.results[0].text, koRe('plan.sentQueued'));
 });
 
 test('번호 없는 지시는 맨 위에 쓰고, AI가 화면의 대화를 읽고 받을 곳을 골라 둔다', async () => {
@@ -93,7 +94,7 @@ test('번호 없는 지시는 맨 위에 쓰고, AI가 화면의 대화를 읽�
   assert.deepEqual(r.items.map(i => [i.name, i.text, i.target?.id, !!i.guess, i.why ?? null]), [['app', '커밋 내용 확인하고 답해', 'a1', true, '마지막 말이 커밋할지 묻고 있음'], ['api', '테스트 돌려', 'b1', false, null]]);
   // AI도 근거가 없으면 지금처럼 골라 달라고 한다
   const q = await plan('뭔가 해', { ai: async () => '[{"said":null,"path":null,"candidates":[],"text":"뭔가 해","merge":false,"talk":null,"why":null}]', sessions, rows });
-  assert.equal(q.items[0].path, null); assert.match(q.items[0].error, /선택해 주세요/);
+  assert.equal(q.items[0].path, null); assert.match(q.items[0].error, koRe('plan.which'));
 });
 
 test('정리는 저장해 두고 답이 바뀐 대화만 다시 AI에게 맡긴다', async () => {

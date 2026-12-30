@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawn } from 'node:child_process';
+import { ko, koRe, promptRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-live-'))), bin = join(tmp, 'bin'), root = join(tmp, 'rooms');
 for (const d of [bin, root]) mkdirSync(d, { recursive: true });
@@ -167,7 +168,7 @@ test('방: 다음 말까지 켜 두고, 모델·노력 수준·권한은 새로 
   assert.deepEqual(mine().map(c => c.control).filter(c => c && c.subtype !== 'initialize').map(c => c.model ?? c.settings?.effortLevel ?? c.mode ?? c.subtype).slice(0, 3), ['opus', 'low', 'default']);
   postToInbox(dir, '둘'); await until(() => ais().length === 2 && idleNow(), '둘째 답');
   assert.equal(mine().filter(c => c.start).length, 1);
-  assert.deepEqual(await roomCommand(dir, { name: '중단', args: '' }), { text: '진행 중인 작업이 없습니다.' });
+  assert.deepEqual(await roomCommand(dir, { name: '중단', args: '' }), { text: ko('eng.noTaskRunning') });
   assert.equal(await releaseIdle(dir), true); assert.equal(lockHolder(dir), null); assert.equal(loadState(dir).status, 'idle');
   await until(() => p.exitCode != null || p.signalCode, '끝'); assert.ok(!loadHistory(dir).some(e => e.kind === 'end'), '쉬다가 끝난 것은 중단이 아니다');
 });
@@ -184,11 +185,11 @@ test('방: 허락 요청은 기록과 state에 남고, 답은 그 AI에게만 �
   const { dir, start, ais, idleNow } = room({ perm: 'ask' });
   postToInbox(dir, '도구:Bash'); start();
   const [a] = await until(() => loadState(dir)?.asking?.length && loadState(dir).asking, '요청');
-  assert.deepEqual([a.who, a.tool, a.what, isBusy(dir)], ['claude', '명령 실행', 'x', true]);
+  assert.deepEqual([a.who, a.tool, a.what, isBusy(dir)], ['claude', ko('ask.run'), 'x', true]);
   assert.equal(await releaseIdle(dir), false, '일하는 중이면 끝내지 않는다');
   assert.throws(() => answerAsk(dir, '다른 요청', true)); assert.deepEqual(await roomCommand(dir, { name: '거절', args: '' }), { ack: true });
   await until(() => ais().length === 1 && idleNow(), '답'); assert.deepEqual(ais(), ['답 deny']); assert.deepEqual(loadState(dir).asking, []);
-  assert.throws(() => answerAsk(dir, a.id, true)); assert.equal((await roomCommand(dir, { name: '허락', args: '' })).text, '대기 중인 승인 요청이 없습니다.');
+  assert.throws(() => answerAsk(dir, a.id, true)); assert.equal((await roomCommand(dir, { name: '허락', args: '' })).text, ko('eng.noAsk'));
   await releaseIdle(dir);
 });
 
@@ -203,8 +204,8 @@ test('방: 대신 승인인데 Claude가 물으면 사유 분류와 AI 원문이
   }
   assert.deepEqual(got[0].kinds, ['delete', 'push']);
   assert.equal(got[0].raw, '지어낸 까닭: 원격 브랜치를 덮어씁니다');
-  assert.match(got[0].why, /파일 삭제·덮어쓰기/);
-  assert.doesNotMatch(got[1].why, /지어낸 까닭|위험할 수 있다고 봐/); assert.match(got[1].why, /사유 미제공/);
+  assert.match(got[0].why, koRe('ask.risk.delete'));
+  assert.doesNotMatch(got[1].why, /지어낸 까닭|위험할 수 있다고 봐/); assert.match(got[1].why, koRe('ask.why.risk'));
   await releaseIdle(dir);
 });
 
@@ -213,8 +214,8 @@ test('방: 선택지로 물으면 어떤 권한이든 사용자에게 오고, �
     const { dir, start, ais, idleNow } = room({ perm }); postToInbox(dir, '도구:AskUserQuestion'); start();
     const [a] = await until(() => loadState(dir)?.asking?.length && loadState(dir).asking, '물음'); assert.deepEqual([a.kind, a.qs], ['choice', ['계절은?', '과일은?']]);
     const e = loadHistory(dir).find(x => x.event === 'ask'); assert.deepEqual([e.form, e.qs[0].opts, e.qs[1].multi], ['choice', [{ t: '봄', d: '따뜻함' }, { t: '여름', d: '' }], true]);
-    assert.match(render(e, 'me').map(x => x.content).join(''), /1\. 봄 - 따뜻함/); assert.match((await roomCommand(dir, { name: '허락', args: '' })).text, /선택한 답을/);
-    assert.throws(() => answerAsk(dir, a.id, true, { '계절은?': '봄' }), /질문마다/); assert.throws(() => answerAsk(dir, a.id, false, { '계절은?': '봄', '과일은?': '배' }));
+    assert.match(render(e, 'me').map(x => x.content).join(''), /1\. 봄 - 따뜻함/); assert.match((await roomCommand(dir, { name: '허락', args: '' })).text, koRe('eng.askPick'));
+    assert.throws(() => answerAsk(dir, a.id, true, { '계절은?': '봄' }), koRe('err.askPick')); assert.throws(() => answerAsk(dir, a.id, false, { '계절은?': '봄', '과일은?': '배' }));
     answerAsk(dir, a.id, true, { '계절은?': '봄', '과일은?': '사과, 배', '없는 질문': 'x' }); await until(() => ais().length === 1 && idleNow(), '답');
     assert.deepEqual(ais(), ['답 allow {"계절은?":"봄","과일은?":"사과, 배"}']); assert.deepEqual(loadHistory(dir).find(x => x.event === 'answer').picks, [['계절은?', '봄'], ['과일은?', '사과, 배']]);
     await releaseIdle(dir);
@@ -236,7 +237,7 @@ test('방: 계획 먼저로 바꾸면 계획을 보여 주고, 승인하면 바�
   await roomCommand(dir, { name: '허락', args: '' }); await until(() => ais().length === 1 && idleNow(), '답');
   assert.deepEqual(ais(), ['답 allow [{"type":"setMode","mode":"bypassPermissions","destination":"session"}]']); assert.deepEqual([loadState(dir).members[0].perm, loadState(dir).members[0].permWas], ['full', undefined]);
   postToInbox(dir, '도구:ExitPlanMode 또'); await until(() => loadState(dir)?.asking?.length, '둘째 계획'); await roomCommand(dir, { name: '거절', args: '' }); await until(() => ais().length === 2 && idleNow(), '둘째 답');
-  assert.match(ais()[1], /^답 deny .*승인하지 않았습니다/); assert.equal(loadState(dir).members[0].perm, 'full'); await releaseIdle(dir);
+  assert.match(ais()[1], /^답 deny /); assert.match(ais()[1], koRe('sys.planDeniedAi')); assert.equal(loadState(dir).members[0].perm, 'full'); await releaseIdle(dir);
   const r = room({ perm: 'read' }); postToInbox(r.dir, '도구:ExitPlanMode'); r.start(); await until(() => r.ais().length === 1 && r.idleNow(), '답'); assert.deepEqual(r.ais(), ['답 훅이 막음']); await releaseIdle(r.dir);
 });
 
@@ -265,7 +266,7 @@ test('방: 첫 답을 하다가 중단해도 다음 말은 그 대화에 이어�
   writeFileSync(join(dir, 'history.jsonl'), readFileSync(join(dir, 'history.jsonl'), 'utf8').replace('#일 #멈춤', '앞의 부탁'));
   postToInbox(dir, '몇까지 했어?'); start(); await until(() => ais().length === 1, '이어서 한 답');
   const args = mine().filter(c => c.start)[1].start; assert.equal(args[args.indexOf('--resume') + 1], 'S1'); assert.ok(!args.includes('--fork-session'));
-  const said = mine().filter(c => c.say)[1].say; assert.ok(said.includes('앞의 부탁') && said.includes('몇까지 했어?') && !said.includes('토론은 끝났습니다'), said);
+  const said = mine().filter(c => c.say)[1].say; assert.ok(said.includes('앞의 부탁') && said.includes('몇까지 했어?') && !koRe('dbt.toSolo').test(said), said);
   await releaseIdle(dir);
 });
 
@@ -309,9 +310,9 @@ test('1:1 작업: 일하는 중에 온 말은 AI가 읽은 때에 대화에 오�
 test('1:1 작업: 도구를 마치고 읽은 말의 위에는 그때까지 한 말과 일이 남고, Discord와 AI에게는 넘기지 않는다', async () => {
   const { dir, start, ais, idleNow, mine } = room(); postToInbox(dir, '#일 #두번'); start(); await until(() => mine().some(c => c.say), '첫 말');
   postToInbox(dir, '끼어든 말'); await until(() => ais().length === 1 && idleNow(), '답');
-  assert.deepEqual(talkOf(dir), ['#일 #두번', ['먼저 봅니다', 'cat 없음', 'ls'], '끼어든 말', '답 [사용자]\n끼어든 말']); assert.ok(!loadHistory(dir).at(-1).steps, '위에 남긴 일을 답에 또 붙이지 않는다');
+  assert.deepEqual(talkOf(dir), ['#일 #두번', ['먼저 봅니다', 'cat 없음', 'ls'], '끼어든 말', `답 ${ko('tag.user')}\n끼어든 말`]); assert.ok(!loadHistory(dir).at(-1).steps, '위에 남긴 일을 답에 또 붙이지 않는다');
   assert.deepEqual(render(loadHistory(dir).find(e => e.event === 'did'), 'me'), []);
-  postToInbox(dir, '다음'); await until(() => ais().length === 2 && idleNow(), '다음 답'); assert.equal(mine().filter(c => c.say).at(-1).say, '[사용자]\n다음');
+  postToInbox(dir, '다음'); await until(() => ais().length === 2 && idleNow(), '다음 답'); assert.equal(mine().filter(c => c.say).at(-1).say, `${ko('tag.user')}\n다음`);
 });
 test('1:1 작업: 읽기 전에 AI가 꺼지면 넣은 말을 잃지 않고 다시 보내고, 사용자가 멈췄으면 대화에만 남긴다', async () => {
   const { dir, start, ais, mine } = room(); postToInbox(dir, '#늦게 #꺼짐'); start(); await until(() => mine().some(c => c.say), '첫 말');
@@ -331,7 +332,7 @@ test('1:1 작업: /명령은 앞에 아무것도 붙이지 않고 하나씩 보�
   postToInbox(dir, '하나'); start(); await until(() => ais().length === 1 && idleNow(), '첫 답');
   postToInbox(dir, '/compact 짧게'); postToInbox(dir, '둘'); postToInbox(dir, '/Users/가/나 봐줘');
   await until(() => ais().length >= 3 && idleNow(), '나머지 답');
-  assert.equal(said()[1], '/compact 짧게'); assert.equal(said()[2], '[사용자]\n둘'); assert.equal(said()[3], '[사용자]\n/Users/가/나 봐줘');
+  assert.equal(said()[1], '/compact 짧게'); assert.equal(said()[2], `${ko('tag.user')}\n둘`); assert.equal(said()[3], `${ko('tag.user')}\n/Users/가/나 봐줘`);
 });
 
 // [ST] /clear: 켜 둔 채 비운다 / 꺼져 있을 때 비운다 / 세션이 안 바뀌면 실패로 알리고 이어 간다. 비운 뒤 첫 말에는 앞 대화가 없고 규칙이 다시 간다
@@ -345,24 +346,24 @@ test('1:1 작업: /clear 뒤의 말에는 앞 대화가 없다. 켜 둔 AI는 �
   const { listPast, pastTurns } = await import('../lib/past.mjs'), old = () => listPast().filter(x => x.id.startsWith(`past:${basename(dir)}-`)), [was] = old(); assert.deepEqual([old().length, was.room, was.title, was.n], [1, '시험', '비밀은 파랑', 2]); assert.deepEqual(pastTurns(was.id).items.map(x => x.text), ['비밀은 파랑', '답']);
   const { roomInfo } = await import('../lib/dashboard.mjs'), r = roomInfo(basename(dir)); assert.deepEqual([r.status, r.unseen, r.title, r.reply.text], ['waiting', false, '시험', cleared()[0].text]);
   postToInbox(dir, '새 말'); await until(() => ais().length === 1 && idleNow(), '새 답');
-  assert.match(said().at(-1), /새 말/); assert.doesNotMatch(said().at(-1), /파랑/); assert.match(said().at(-1), /지금까지의 대화/);
+  assert.match(said().at(-1), /새 말/); assert.doesNotMatch(said().at(-1), /파랑/); assert.match(said().at(-1), koRe('dbt.soFar'));
   assert.equal(new Set(mine().map(c => c.pid)).size, 1); assert.equal(loadState(dir).members[0].sessionId, 'S2');
 });
 test('1:1 작업: AI는 지금 제목을 알고, 바꾸자고 하면 바꾼다. 사용자가 바꾸면 다음 말에 한 번만 알린다', async () => {
   const { loadTitles, setTitle } = await import('../lib/titles.mjs'), { dir, start, ais, idleNow, mine } = room(), id = basename(dir), said = () => mine().filter(c => c.say).at(-1).say;
   const talk = async (t, n) => { postToInbox(dir, t); await until(() => ais().length === n && idleNow(), t); };
-  postToInbox(dir, '하나'); start(); await until(() => ais().length === 1 && idleNow(), '첫 답'); assert.match(said(), /지금 "시험"입니다/); assert.match(said(), /\[\[title: 새 제목\]\]/);
-  await talk('둘', 2); assert.doesNotMatch(said(), /대화 제목/); // 그대로면 다시 알리지 않는다
-  setTitle(id, '오은영 선생님 상담방'); await talk('셋', 3); assert.match(said(), /지금 "오은영 선생님 상담방"입니다/); assert.match(said(), /\[\[title: 새 제목/); // 바꾸는 법도 같이 알린다. 새 제목만 알리면 못 바꾼다고 답했다
+  postToInbox(dir, '하나'); start(); await until(() => ais().length === 1 && idleNow(), '첫 답'); assert.match(said(), promptRe('title', null, { title: '시험' })); assert.match(said(), /\[\[title: /);
+  await talk('둘', 2); assert.doesNotMatch(said(), promptRe('title')); // 그대로면 다시 알리지 않는다
+  setTitle(id, '오은영 선생님 상담방'); await talk('셋', 3); assert.match(said(), promptRe('title', null, { title: '오은영 선생님 상담방' })); assert.match(said(), /\[\[title: /); // 바꾸는 법도 같이 알린다. 새 제목만 알리면 못 바꾼다고 답했다
   await talk('#이름', 4); await until(() => loadTitles()[id]?.title === '하소연 방', '제목'); assert.equal(ais().at(-1), '바꿨습니다.'); assert.ok(loadHistory(dir).some(e => e.event === 'titled' && e.text.includes('하소연 방')));
-  assert.equal(loadState(dir).title, '시험'); await talk('다섯', 5); assert.doesNotMatch(said(), /\[대화 제목\]/); // 스스로 바꾼 것은 이미 안다
+  assert.equal(loadState(dir).title, '시험'); await talk('다섯', 5); assert.doesNotMatch(said(), promptRe('title')); // 스스로 바꾼 것은 이미 안다
 });
 test('임시 제목이면 AI가 한 번 짓는다: 지을 때까지 말마다 부탁하고, 지었거나 사용자가 바꿨으면 부탁하지 않는다', async () => {
-  const { loadTitles, setTitle } = await import('../lib/titles.mjs'), ASK = /임시로 붙인 이름/, auto = () => { const r = room(); writeFileSync(join(r.dir, 'state.json'), JSON.stringify({ ...loadState(r.dir), title: 'amber-otter', autoTitle: true })); return r; };
+  const { loadTitles, setTitle } = await import('../lib/titles.mjs'), ASK = promptRe('title', 'first'), auto = () => { const r = room(); writeFileSync(join(r.dir, 'state.json'), JSON.stringify({ ...loadState(r.dir), title: 'amber-otter', autoTitle: true })); return r; };
   const go = async (r, text, n) => { postToInbox(r.dir, text); if (n === 1) r.start(); await until(() => r.ais().length === n && r.idleNow(), text); return r.mine().filter(c => c.say).at(-1).say; };
   const a = auto(), id = basename(a.dir); assert.match(await go(a, '안녕', 1), ASK); assert.match(await go(a, '#이름 고쳐 줘', 2), ASK);
-  await until(() => loadTitles()[id]?.title === '하소연 방', '제목'); assert.doesNotMatch(await go(a, '셋', 3), /\[대화 제목\]/);
-  const b = auto(); setTitle(basename(b.dir), '내가 지은 이름'); const said = await go(b, '하나', 1); assert.doesNotMatch(said, ASK); assert.match(said, /바꾸자고 하지 않았으면/);
+  await until(() => loadTitles()[id]?.title === '하소연 방', '제목'); assert.doesNotMatch(await go(a, '셋', 3), promptRe('title'));
+  const b = auto(); setTitle(basename(b.dir), '내가 지은 이름'); const said = await go(b, '하나', 1); assert.doesNotMatch(said, ASK); assert.match(said, promptRe('title', 'asked'));
 });
 test('1:1 작업: 다른 대화를 기다리거나 시키는 줄은 떼어서 맡기고, 사용자 말 없이 열 번 주고받으면 멈춘다', async () => {
   const { dir, start, ais, idleNow, mine } = room(), box = join(root, 'relays'), left = () => existsSync(box) ? readdirSync(box).sort().map(f => JSON.parse(readFileSync(join(box, f), 'utf8'))) : [];
@@ -379,13 +380,13 @@ test('1:1 작업: 작업 폴더가 없어지면 다시 만들어 이어 가고, 
   const { dir, start, ais, idleNow, mine } = room(), wt = W.makeWorktree(src, basename(dir)); saveState(dir, { ...loadState(dir), cwd: wt.path, worktree: wt }); const evs = k => loadHistory(dir).filter(e => e.event === k), talk = async (t, n) => { postToInbox(dir, t); await until(() => ais().length === n && idleNow(), t); };
   start(); await talk('하나', 1); writeFileSync(join(wt.path, 'b.txt'), 'b'); git(wt.path, 'add', '-A'); git(wt.path, 'commit', '-qm', 'b'); rmSync(wt.path, { recursive: true });
   await talk('둘', 2); assert.equal(readFileSync(join(wt.path, 'b.txt'), 'utf8'), 'b'); assert.equal(loadState(dir).worktree.branch, wt.branch); // 커밋한 것은 남는다
-  assert.match(evs('reopened')[0].text, /커밋한 것은 그대로/); const starts = mine().filter(c => c.start); assert.equal(starts.length, 2); assert.ok(starts[1].start.includes('S1')); assert.deepEqual([evs('retry').length, evs('session-reset').length], [0, 0]);
+  assert.match(evs('reopened')[0].text, koRe('sys.reopenedKept')); const starts = mine().filter(c => c.start); assert.equal(starts.length, 2); assert.ok(starts[1].start.includes('S1')); assert.deepEqual([evs('retry').length, evs('session-reset').length], [0, 0]);
   // 브랜치도 없으면 원래 폴더의 지금 커밋에서 새 브랜치로. /clear로 와도 만든다
   rmSync(wt.path, { recursive: true }); git(src, 'worktree', 'prune'); git(src, 'branch', '-D', wt.branch); writeFileSync(join(src, 'c.txt'), 'c'); git(src, 'add', '-A'); git(src, 'commit', '-qm', 'c');
   postToInbox(dir, '/clear'); await until(() => evs('cleared').length === 1 && !lockHolder(dir), '비움'); assert.ok(existsSync(join(wt.path, 'c.txt'))); // 켜 둔 AI가 없으면 프로세스는 끝나고, 다음 말에 다시 뜬다
   const now = loadState(dir).worktree; assert.deepEqual([W.changes(now), W.commitsOf(now)], [[], 0]); assert.equal(git(wt.path, 'branch', '--show-current'), now.branch);
   start(); await talk('셋', 1); rmSync(wt.path, { recursive: true }); rmSync(src, { recursive: true });
-  postToInbox(dir, '넷'); await until(() => loadHistory(dir).at(-1).kind === 'end' && !lockHolder(dir), '실패'); assert.match(loadHistory(dir).at(-1).text, /작업 폴더가 없습니다/); assert.deepEqual([evs('retry').length, evs('session-reset').length, loadState(dir).members[0].sessionId], [0, 0, 'S1']);
+  postToInbox(dir, '넷'); await until(() => loadHistory(dir).at(-1).kind === 'end' && !lockHolder(dir), '실패'); assert.match(loadHistory(dir).at(-1).text, koRe('err.cwdMissing')); assert.deepEqual([evs('retry').length, evs('session-reset').length, loadState(dir).members[0].sessionId], [0, 0, 'S1']);
 });
 // 새 요구 R7·R8: 끝난 표시(done)가 있고 작업 폴더가 없는 채널. branch = 같은 이름의 옛 브랜치(옛 커밋 b.txt)를 남긴다. 원래 폴더는 그 뒤에 c.txt를 커밋했다
 async function doneRoom(name, done, { branch = false } = {}) {
@@ -428,7 +429,7 @@ for (const [name, done, gone] of [['다른 채널이 이어받은(moved)', 'move
     const r = await doneRoom(`done-no-${done}`, done);
     if (gone) rmSync(r.src, { recursive: true });
     postToInbox(r.dir, '이어서'); r.start(); await until(() => loadHistory(r.dir).some(e => e.kind === 'end') && !lockHolder(r.dir), '실패');
-    assert.match(loadHistory(r.dir).at(-1).text, /작업 폴더가 없습니다/);
+    assert.match(loadHistory(r.dir).at(-1).text, koRe('err.cwdMissing'));
     assert.deepEqual([existsSync(r.wt.path), r.ais(), r.evs('reopened').length, loadState(r.dir).worktree.done], [false, [], 0, done]);
   });
 // 0.7: 2026-12-23 전에 옮겨 온 채널은 하던 폴더에서 바로 일하고 있었다
@@ -438,7 +439,7 @@ test('1:1 작업: 예전에 옮겨 온 채널은 다음 말에 자기 작업 폴
   const go = async (from, cwd, texts) => { const r = room(), st = loadState(r.dir); st.members[0].sessionId = 'S-old'; saveState(r.dir, { ...st, cwd, from }); let n = 0; for (const t of texts) { postToInbox(r.dir, t); if (!n) r.start(); await until(() => r.ais().length === n + 1 && r.idleNow(), t); n++; } return { ...r, st: loadState(r.dir), moved: loadHistory(r.dir).filter(e => e.event === 'adopted') }; };
   const a = await go({ chat: 'claude:x', file: '/x/S-old.jsonl' }, src, ['하나', '둘']);
   assert.equal(a.moved.length, 1); assert.equal(a.st.worktree.from, src); assert.equal(a.st.cwd, a.st.worktree.path); assert.ok(existsSync(join(a.st.cwd, '하던것.txt'))); assert.ok(existsSync(join(src, '하던것.txt')), '하던 폴더는 그대로');
-  const start = a.mine().filter(c => c.start).at(-1).start; assert.ok(start.includes('S-old') && start.includes('--fork-session')); assert.equal(a.mine().filter(c => c.start).length, 1, '둘째 말에는 다시 옮기지 않는다'); assert.match(a.mine().find(c => c.say).say, /앞에서 일하던 폴더/);
+  const start = a.mine().filter(c => c.start).at(-1).start; assert.ok(start.includes('S-old') && start.includes('--fork-session')); assert.equal(a.mine().filter(c => c.start).length, 1, '둘째 말에는 다시 옮기지 않는다'); assert.match(a.mine().find(c => c.say).say, new RegExp(`${src}[^]*${src}`));
   const b = await go({ chat: 'other-room', fresh: true, file: '/x/history.jsonl', start: 0 }, src, ['하나']); assert.deepEqual([b.moved.length, b.st.cwd, b.st.worktree ?? null], [0, src, null]);
   const plain = join(tmp, 'moved-plain'); mkdirSync(plain); const c = await go({ chat: 'claude:y' }, plain, ['하나']); assert.deepEqual([c.moved.length, c.st.cwd, c.st.from.stay], [0, plain, true]);
 });
@@ -471,7 +472,7 @@ test('1:1 작업: Stop Hook이 답을 돌려보내도 앞의 답이 답으로 �
 test('1:1 작업: 뒤에서 도는 명령 하나를 끈다. AI는 켜 둔 채고, 이미 끝난 것은 끌 수 없다고 알린다', async () => {
   const { dir, start, idleNow, mine } = room(); postToInbox(dir, '#서버'); start(); await until(() => loadState(dir).tasks?.length === 1 && idleNow(), '뒤에서 도는 것');
   assert.throws(() => stopTask(dir, '없는 것')); stopTask(dir, 'b7'); await until(() => !loadState(dir).tasks.length, '꺼짐');
-  assert.deepEqual(mine().filter(c => c.control?.subtype === 'stop_task').map(c => c.control.task_id), ['b7']); assert.throws(() => stopTask(dir, 'b7'), /이미 끝난/); assert.ok(lockHolder(dir)); assert.equal(loadHistory(dir).some(e => e.event === 'task-failed'), false);
+  assert.deepEqual(mine().filter(c => c.control?.subtype === 'stop_task').map(c => c.control.task_id), ['b7']); assert.throws(() => stopTask(dir, 'b7'), koRe('err.taskGone')); assert.ok(lockHolder(dir)); assert.equal(loadHistory(dir).some(e => e.event === 'task-failed'), false);
 });
 
 test('1:1 작업: 뒤에서 도는 명령이 있으면 켜 두는 시간이 지나도 끄지 않고, 스스로 깨어 일하는 동안 일하는 중으로 보이며 말도 끼워 넣는다', async () => {
@@ -502,7 +503,7 @@ test('한 일: 말과 생각은 길어도 자르지 않고, 명령은 맨 앞의
 });
 test('1:1 작업: 멈추면 기다리던 말로 다시 시작하지 않는다. 새 말을 보내면 함께 간다', async () => {
   const { dir, start, ais, idleNow, mine } = room(); postToInbox(dir, '#늦게'); start(); await until(() => isBusy(dir) && existsSync(join(dir, 'progress.json')), '시작');
-  setWhen('end'); postToInbox(dir, '기다리던 말'); const r = await roomCommand(dir, { name: '중단', args: '' }); setWhen('gap'); assert.match(r.text, /1개/);
+  setWhen('end'); postToInbox(dir, '기다리던 말'); const r = await roomCommand(dir, { name: '중단', args: '' }); setWhen('gap'); assert.match(r.text, koRe('eng.heldLeft', { n: 1 }));
   await until(() => !lockHolder(dir), '중단'); assert.deepEqual([isBusy(dir), listInbox(dir).map(x => x.text), loadHistory(dir).at(-1).status], [false, ['기다리던 말'], 'aborted']);
   start(); await until(() => !lockHolder(dir) || idleNow(), '켜져도 쉰다'); await new Promise(r => setTimeout(r, 600)); assert.deepEqual([ais(), listInbox(dir).length], [[], 1]);
   postToInbox(dir, '새 말'); if (!lockHolder(dir)) start(); await until(() => ais().length === 1, '답'); assert.match(mine().filter(c => c.say).at(-1).say, /기다리던 말[\s\S]*새 말/); assert.deepEqual(listInbox(dir), []); await releaseIdle(dir);
@@ -511,12 +512,12 @@ test('1:1 작업: 멈추면 기다리던 말로 다시 시작하지 않는다. �
 test('압축: 직접 친 /compact는 명령을 실행했다는 답 대신 압축 완료 줄로 남고, 목록에서는 답이 끝난 대화다', async () => {
   const { dir, start, idleNow } = room(); postToInbox(dir, '하나'); start(); await until(() => idleNow() && loadHistory(dir).some(e => e.kind === 'ai'), '첫 답');
   postToInbox(dir, '/compact'); assert.ok(await until(() => loadState(dir).packing, '압축하는 중')); const got = await until(() => loadHistory(dir).find(e => e.event === 'compacted'), '압축'); assert.equal(loadState(dir).packing, null); await until(idleNow, '쉼');
-  assert.deepEqual([got.from, got.to, got.asked, got.auto, got.text], [333000, 20000, true, undefined, '압축 완료 333k → 20k']); assert.equal(loadHistory(dir).filter(e => e.kind === 'ai').length, 1);
+  assert.deepEqual([got.from, got.to, got.asked, got.auto, got.text], [333000, 20000, true, undefined, `${ko('sys.packDone')} 333k → 20k`]); assert.equal(loadHistory(dir).filter(e => e.kind === 'ai').length, 1);
   const { roomInfo } = await import('../lib/dashboard.mjs'); assert.equal(roomInfo(basename(dir)).status, 'waiting'); await releaseIdle(dir);
 });
 test('압축: 쉬는 동안 맡긴 것은 자동으로 적고, 끝나면 AI를 끄고, 같은 답에 두 번 하지 않는다', async () => {
   const { dir, start, idleNow, mine } = room(); postToInbox(dir, '하나'); start(); await until(() => idleNow() && loadHistory(dir).some(e => e.kind === 'ai'), '첫 답');
-  postTask(dir, { op: 'compact', at: 7 }); const got = await until(() => loadHistory(dir).find(e => e.event === 'compacted'), '압축'); assert.deepEqual([got.auto, got.idle, got.text], [true, true, '자동 압축 완료 333k → 20k']);
+  postTask(dir, { op: 'compact', at: 7 }); const got = await until(() => loadHistory(dir).find(e => e.event === 'compacted'), '압축'); assert.deepEqual([got.auto, got.idle, got.text], [true, true, `${ko('sys.packAuto')} 333k → 20k`]);
   await until(() => !lockHolder(dir), '꺼짐'); const st = loadState(dir); assert.deepEqual([st.idleTried, st.compacting, st.status, loadHistory(dir).some(e => e.kind === 'user' && e.text === '/compact')], [7, false, 'idle', false]);
   const n = mine().length; postTask(dir, { op: 'compact', at: 7 }); start(); await until(() => !hasTask(dir) && !lockHolder(dir), '넘김'); assert.equal(mine().length, n);
 });

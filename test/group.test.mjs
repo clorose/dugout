@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-group-'))), root = join(tmp, 'root'), bin = join(tmp, 'bin'), started = join(tmp, 'started');
 for (const d of [root, bin, join(tmp, 'home'), join(tmp, 't')]) mkdirSync(d, { recursive: true });
@@ -73,8 +74,8 @@ const run = g => { const p = spawn(process.execPath, [fileURLToPath(new URL('../
 test('만들기: AI가 2개 이상이고 있는 작업 폴더여야 한다. 못 만들면 방이 생기지 않는다. 같은 AI는 여러 번 넣을 수 있다', () => {
   // [A][BV 1/2][EP·invalid]
   const cwd = work(), two = [{ cli: 'claude' }, { cli: 'codex' }], before = rooms();
-  for (const [why, seats] of [['없음', undefined], ['빈 목록', []], ['하나', [{ cli: 'claude' }]]]) assert.throws(() => openGroup({ seats, cwd }), /2개 이상/, why);
-  assert.throws(() => openGroup({ seats: two }), /폴더/); assert.throws(() => openGroup({ seats: two, cwd: join(tmp, '없는-폴더') }), /폴더/);
+  for (const [why, seats] of [['없음', undefined], ['빈 목록', []], ['하나', [{ cli: 'claude' }]]]) assert.throws(() => openGroup({ seats, cwd }), koRe('err.groupTwo'), why);
+  assert.throws(() => openGroup({ seats: two }), koRe('err.cwdMissing')); assert.throws(() => openGroup({ seats: two, cwd: join(tmp, '없는-폴더') }), koRe('err.cwdMissing'));
   assert.throws(() => openGroup({ seats: [{ cli: 'claude' }, { cli: '없는-AI' }], cwd }), /없는-AI/);
   assert.deepEqual(rooms(), before);
   const st = R.loadState(room(openGroup({ seats: [{ cli: 'claude', model: 'haiku' }, { cli: 'claude' }, { cli: 'codex' }], cwd })).dir);
@@ -108,7 +109,7 @@ test('분기: 새 그룹 방이 열리고 어느 채팅에서 왔는지 남는�
 test('분기 대상은 1:1 채팅뿐이다: 토론·코치·그룹 채팅, 없는 채팅, 경로는 거절하고 방이 생기지 않는다', () => {
   // [B][L3·Neg][EP·invalid]
   const debate = chat('색 토론', 'claude', { mode: 'debate' }), coach = chat('코치', 'claude', { coach: 'game' }), g = pair(), branched = branch(chat('모델 방')), before = rooms();
-  for (const [why, id] of [['토론', debate.id], ['코치', coach.id], ['그룹', g.id], ['분기한 방', branched.id], ['없는 채팅', 'no-such-chat'], ['경로', '../root'], ['점', '..']]) assert.throws(() => branchGroup(id, { cli: 'codex' }), /초대할 수 없/, why);
+  for (const [why, id] of [['토론', debate.id], ['코치', coach.id], ['그룹', g.id], ['분기한 방', branched.id], ['없는 채팅', 'no-such-chat'], ['경로', '../root'], ['점', '..']]) assert.throws(() => branchGroup(id, { cli: 'codex' }), koRe('err.groupChat'), why);
   const a = chat('소리 방'), was = rooms(); assert.throws(() => branchGroup(a.id, { cli: '없는-AI' }), /없는-AI/); assert.deepEqual(rooms(), was);
   assert.deepEqual(was.filter(x => x !== a.id), before);
 });

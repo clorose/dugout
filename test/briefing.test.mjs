@@ -5,7 +5,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
+const MERGED = new RegExp(koRe('eng.merged').source.replace('✅ ', '')); // 답장에서는 앞 표시를 뺀다
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-brief-'));
 process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude');
@@ -56,7 +58,7 @@ test('입력 대기인 방과 세션만 모아(보관한 것은 빼고), 물어�
 test('AI의 답이 JSON이 아니면 정리하지 못했다고 알린다', async () => {
   // [L2·EP·invalid]
   const sessions = [{ id: 'cc:pf', unseen: true, canReply: true, title: 'pf', status: 'idle', since: 1, projectName: 'api', reply: { text: 'pf 답', ts: 1 } }];
-  await assert.rejects(briefing({ ai: async () => '모르겠어', sessions }), /정리하지 못했습니다/);
+  await assert.rejects(briefing({ ai: async () => '모르겠어', sessions }), koRe('err.briefParse'));
 });
 
 test('넘치는 답은 수로 알린다', async () => {
@@ -97,8 +99,8 @@ test('답장은 그 방·세션으로, "머지해"는 바로 머지', async () =
   await reply({ kind: 'room', id: 'r1' }, ' 응 ', opt); await reply({ kind: 'session', id: 'tmux:%1' }, '고', opt);
   assert.deepEqual(sent, [[join(ROOT, 'r1'), '응'], ['tmux:%1', '고']]);
   assert.equal(roomInfo('r1').unseen, false, '답하면 본 것이다');
-  for (const id of ['../r1', '없음', '..']) await assert.rejects(reply({ kind: 'room', id }, '응', opt), /방이 없습니다/);
-  await assert.rejects(reply({ kind: 'room', id: 'r1' }, ' ', opt), /보낼 글/);
+  for (const id of ['../r1', '없음', '..']) await assert.rejects(reply({ kind: 'room', id }, '응', opt), koRe('err.noRoom'));
+  await assert.rejects(reply({ kind: 'room', id: 'r1' }, ' ', opt), koRe('err.nothingToSay'));
 
   const repo = join(tmp, 'repo'); mkdirSync(repo);
   const git = (...a) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { stdio: 'pipe' });
@@ -107,12 +109,12 @@ test('답장은 그 방·세션으로, "머지해"는 바로 머지', async () =
   const dir = room('w1', repo, '끝'), st = loadState(dir);
   st.worktree = makeWorktree(repo, 'w1'); st.cwd = st.worktree.path; saveState(dir, st);
   writeFileSync(join(st.cwd, 'b.txt'), 'x');
-  assert.match(await reply({ kind: 'room', id: 'w1' }, '머지해줘', opt), /머지했습니다/);
+  assert.match(await reply({ kind: 'room', id: 'w1' }, '머지해줘', opt), MERGED);
   assert.ok(existsSync(join(repo, 'b.txt'))); assert.equal(sent.length, 2);
   // 부작용: 채팅과 작업 폴더는 남고(새 요구 R1), 방 기록에 머지가 남고, 본 것으로 친다
   assert.equal(loadState(dir).worktree.done, undefined); assert.ok(existsSync(st.cwd));
   const last = loadHistory(dir).at(-1);
-  assert.deepEqual([last.kind, last.event], ['system', 'merge']); assert.match(last.text, /머지했습니다/);
+  assert.deepEqual([last.kind, last.event], ['system', 'merge']); assert.match(last.text, MERGED);
   assert.equal(roomInfo('w1').unseen, false);
 });
 
@@ -253,7 +255,7 @@ test('머지하지 말라는 말, 묻는 말, 다른 일이 섞인 말은 머지
   for (const text of ['머지하지 마', '머지할까?', '머지해도 돼?', '머지하고 푸시해', '테스트 돌리고 머지해', '머지해\n그리고 브랜치도 지워']) {
     await t.test(JSON.stringify(text), async () => {
       const { sent, opt } = outbox();
-      assert.equal(await reply({ kind: 'room', id: 'neg1' }, text, opt), '보냈습니다.');
+      assert.equal(await reply({ kind: 'room', id: 'neg1' }, text, opt), ko('srv.sent'));
       assert.deepEqual(sent, [[dir, text]]);
       assert.ok(!loadState(dir).worktree.done, '작업이 닫히지 않는다');
       assert.equal(readFileSync(join(repo, 'a.txt'), 'utf8'), '처음\n', '원래 폴더는 그대로다');
@@ -265,14 +267,14 @@ test('머지하지 말라는 말, 묻는 말, 다른 일이 섞인 말은 머지
 test('열린 세션에 "머지해"라고 답하면 lycao가 머지하지 않고 그 세션에 글로 보낸다', async () => {
   // [DT] 세션 × 머지 말
   const { sent, opt } = outbox();
-  assert.equal(await reply({ kind: 'session', id: 'tmux:%9' }, '머지해', opt), '보냈습니다.');
+  assert.equal(await reply({ kind: 'session', id: 'tmux:%9' }, '머지해', opt), ko('srv.sent'));
   assert.deepEqual(sent, [['tmux:%9', '머지해']]);
 });
 
 test('워크트리가 없는 방에 "머지해"라고 답하면 그 AI에게 글로 보낸다', async () => {
   // [DT] 머지할 작업 없음 × 머지 말
   const dir = room('nowt', join(tmp, 'nowt-app'), '끝'), { sent, opt } = outbox();
-  assert.equal(await reply({ kind: 'room', id: 'nowt' }, '머지해', opt), '보냈습니다.');
+  assert.equal(await reply({ kind: 'room', id: 'nowt' }, '머지해', opt), ko('srv.sent'));
   assert.deepEqual(sent, [[dir, '머지해']]);
   assert.ok(!loadHistory(dir).some(e => e.event === 'merge'));
 });
@@ -280,10 +282,10 @@ test('워크트리가 없는 방에 "머지해"라고 답하면 그 AI에게 글
 test('이미 머지한 작업 방에 또 "머지해"라고 답하면 그 AI에게 글로 보낸다', async () => {
   // [DT][Seq] 머지 → 머지
   const { dir, repo } = taskRoom('twice'), { sent, opt } = outbox();
-  assert.match(await reply({ kind: 'room', id: 'twice' }, '머지해', opt), /머지했습니다/);
+  assert.match(await reply({ kind: 'room', id: 'twice' }, '머지해', opt), MERGED);
   assert.equal(readFileSync(join(repo, 'a.txt'), 'utf8'), '작업에서 고침\n');
   assert.deepEqual(sent, []);
-  assert.equal(await reply({ kind: 'room', id: 'twice' }, '머지해', opt), '보냈습니다.');
+  assert.equal(await reply({ kind: 'room', id: 'twice' }, '머지해', opt), ko('srv.sent'));
   assert.deepEqual(sent, [[dir, '머지해']]);
   assert.equal(loadHistory(dir).filter(e => e.event === 'merge').length, 1);
 });
@@ -292,7 +294,7 @@ test('충돌이 나서 머지하지 못하면 그 채팅의 AI에게 해결을 �
   // [L2·EP·invalid] 사용자가 정한 것: 충돌하면 그 채팅에 해결하라고 바로 올린다 (lib/conflict.mjs)
   const { dir, repo } = taskRoom('conflict'), { sent, opt } = outbox();
   writeFileSync(join(repo, 'a.txt'), '원래 폴더에서 고침\n'); git(repo, 'commit', '-qam', 'main change');
-  assert.match(await reply({ kind: 'room', id: 'conflict' }, '머지해', opt), /충돌/);
+  assert.match(await reply({ kind: 'room', id: 'conflict' }, '머지해', opt), koRe('conflict.asked'));
   assert.equal(sent.length, 1); assert.match(JSON.stringify(sent), /a\.txt/);
   assert.ok(!loadState(dir).worktree.done);
   assert.ok(!loadHistory(dir).some(e => e.event === 'merge'));
@@ -305,7 +307,7 @@ test('방도 세션도 아닌 곳에는 답장하지 않는다', async t => {
   for (const kind of ['debate', 'new', undefined, null, '']) {
     await t.test(`kind: ${JSON.stringify(kind)}`, async () => {
       const { sent, opt } = outbox();
-      await assert.rejects(reply({ kind, id: 'kind1' }, '응', opt), /방이 없습니다/);
+      await assert.rejects(reply({ kind, id: 'kind1' }, '응', opt), koRe('err.noRoom'));
       assert.deepEqual(sent, []);
     });
   }

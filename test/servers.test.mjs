@@ -6,6 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSy
 import { execFileSync, spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-srv-')));
 process.env.HOME = tmp; process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, '.dugout'); process.env.DUGOUT_PROJECTS = join(tmp, 'dev');
@@ -51,7 +52,7 @@ test('레포의 서버를 찾아 켜고, 로그를 보고, 끈다. 옆 서버는
   assert.equal(web.by, 'lycao');
   assert.equal(await (await fetch(`http://127.0.0.1:${web.ports[0]}`)).text(), 'ok');
   assert.match(await m.serverLog('shop', web.id), /listening/);
-  await assert.rejects(m.startServer('shop', web.key), /이미 켜져/);
+  await assert.rejects(m.startServer('shop', web.key), koRe('err.srvAlreadyOn'));
   await m.stopServer('shop', web.id);
   await find('web', false);
   const api = await find('api', true); await m.stopServer('shop', api.id); await find('api', false);
@@ -77,17 +78,17 @@ test('워크트리에서 도는 서버는 원래 레포에 묶인다', async () 
 test('켜자마자 죽으면 로그 끝부분과 함께 이유를 보여 준다', async () => {
   // [L2·EP·invalid]
   const [b] = await m.serversOf('broken');
-  await assert.rejects(m.startServer('broken', b.key, { wait: 8000 }), /켜자마자 꺼졌습니다[\s\S]*no db/);
+  await assert.rejects(m.startServer('broken', b.key, { wait: 8000 }), e => koRe('err.srvDiedAtStart').test(e.message) && /no db/.test(e.message));
 });
 test('목록에 없는 key로는 아무것도 켜지 않는다', async () => {
   // [L3·Neg] 브라우저가 명령을 보내는 길은 없다. 찾은 것 중에서 고르기만 한다
-  await assert.rejects(m.startServer('shop', 'rm -rf'), /찾지 못했습니다/);
+  await assert.rejects(m.startServer('shop', 'rm -rf'), koRe('err.srvStartMissing'));
   assert.deepEqual((await list()).map(s => [s.name, s.on, s.starting]).sort(), [['api', false, false], ['web', false, false]]);
 });
 test('경로를 빠져나가려는 레포 이름에는 서버가 없다', async () => {
   // [L3·Neg]
   assert.deepEqual(await m.serversOf('../../etc'), []);
-  await assert.rejects(m.startServer('../../etc', 'x'), /찾지 못했습니다/);
+  await assert.rejects(m.startServer('../../etc', 'x'), koRe('err.srvStartMissing'));
 });
 test('끈 서버의 로그는 꺼진 뒤에도 볼 수 있다', async () => {
   // [ST] 꺼짐 → 켜짐 → 꺼짐. 죽은 까닭을 보려면 꺼진 뒤의 로그가 필요하다
@@ -166,17 +167,17 @@ test('[+]로 추가한 스크립트는 포트를 안 열어도 켜짐으로 나�
   assert.deepEqual(await bots(), []);
   const picks = await m.scriptsOf('botty');
   assert.deepEqual(picks.map(c => c.script), ['bot', 'hook']);
-  await assert.rejects(m.addServer('botty', 'rm -rf /'), /찾지 못했습니다/);
+  await assert.rejects(m.addServer('botty', 'rm -rf /'), koRe('err.srvScriptMissing'));
   for (const c of picks) await m.addServer('botty', c.key);
   assert.deepEqual(await m.scriptsOf('botty'), []);
   // dugout에서 켜고 끈다
   const off = await bot(false); await m.startServer('botty', off.key, { wait: 100 });
   const on = await bot(true);
   assert.deepEqual([on.ports, on.by, on.role], [[], 'lycao', null]);
-  await assert.rejects(m.removeServer('botty', on.key), /종료한 뒤에/);
+  await assert.rejects(m.removeServer('botty', on.key), koRe('err.srvRunning'));
   assert.ok((await m.allRunning()).some(s => s.project === 'botty' && s.name === 'bot'));
   await until(async () => /bot up/.test(await m.serverLog('botty', on.id)));
-  await assert.rejects(m.startServer('botty', off.key), /이미 켜져/);
+  await assert.rejects(m.startServer('botty', off.key), koRe('err.srvAlreadyOn'));
   await m.stopServer('botty', on.id); await bot(false);
   // 밖에서 켠 것: 한 줄로만 나오고, 끄면 띄운 npm까지 꺼진다. 같은 폴더의 다른 스크립트는 꺼진 채로 나온다
   const k = spawn('npm', ['run', 'bot'], { cwd: botty, detached: true, stdio: 'ignore' }); kids.push(k);

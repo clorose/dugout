@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-models-')), ROOT = join(tmp, 'root');
 Object.assign(process.env, { LYCAO_ROOT: ROOT, DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_CODEX_DIR: join(tmp, 'codex'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
@@ -95,7 +96,7 @@ test('쓰던 모델을 빼면 그 기능은 기본 모델로, 기본 모델을 �
 test('모두 빼면 몰래 Claude를 부르지 않고, 모델을 등록하라고 알린다', async () => {
   const root = fresh(); add(root, 'codex:gpt-6-luna'); editModels({ op: 'remove', id: 'codex:gpt-6-luna' }, root);
   assert.deepEqual(uses(root), [null, null, null, null]);
-  await assert.rejects(async () => think(null, 'x', tmp), /쓸 모델이 없습니다/);
+  await assert.rejects(async () => think(null, 'x', tmp), koRe('err.modelNone'));
 });
 
 test('등록하지 않은 모델, 모르는 기능, 잘못된 이름은 거절하고 파일을 그대로 둔다', () => {
@@ -138,11 +139,11 @@ test('노력 수준을 바꾸면 그 모델을 쓰던 기능이 그대로 따라
   editModels({ op: 'effort', id: 'claude:opus', effort: 'high' }, root);
   const s = editModels({ op: 'effort', id: 'codex:gpt-6-sol', effort: 'low' }, root);
   assert.deepEqual([s.models.map(m => [m.id, m.model, m.name, m.effort]), s.base, s.fns], [[['claude:opus@high', 'opus@high', 'Opus', 'high'], ['codex:gpt-6-sol@low', 'gpt-6-sol@low', 'gpt-6-sol', 'low']], 'claude:opus@high', { briefing: 'codex:gpt-6-sol@low' }]);
-  assert.equal(nameOf('claude:opus@high', root), 'Opus · 높음');
-  assert.equal(nameOf('codex:@low', root), 'Codex · 낮음');
+  assert.equal(nameOf('claude:opus@high', root), `Opus · ${ko('effort.high')}`);
+  assert.equal(nameOf('codex:@low', root), `Codex · ${ko('effort.low')}`);
   add(root, 'claude:opus');
   const m = editModels({ op: 'effort', id: 'claude:opus@high', effort: null }, root);
   assert.deepEqual([m.models.map(x => x.id), m.base], [['codex:gpt-6-sol@low', 'claude:opus'], 'claude:opus']);
   assert.throws(() => editModels({ op: 'effort', id: 'claude:opus', effort: 'x --y' }, root));
-  assert.throws(() => editModels({ op: 'effort', id: 'claude:haiku', effort: 'low' }, root), '등록하지 않은 모델');
+  assert.throws(() => editModels({ op: 'effort', id: 'claude:haiku', effort: 'low' }, root), koRe('err.modelNotMine'));
 });

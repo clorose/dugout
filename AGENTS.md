@@ -15,7 +15,7 @@
 
 1. 브랜치를 만든다(`feat/…`, `fix/…`, `docs/…`, `chore/…`). 작업 성격이 바뀌면 새 브랜치를 판다. Discord 봇이 main 체크아웃(`~/20_Dev/dugout`)의 파일을 `node --watch`로 실행하므로, **main에 머지하는 순간 실제 봇이 새 코드로 다시 시작한다.** main에서 바로 고치지 않는다.
 2. 기능은 `ARCHITECTURE.md`의 `공통 엔진 + 2개 화면`대로 엔진에 먼저 넣는다. Discord 명령을 늘리면 `discord/commands.mjs`의 `/` 메뉴에도 함께 넣는다.
-3. 테스트를 붙인다. 단위 테스트는 `test/*.test.mjs`(`node --test`), 화면 흐름은 E2E `e2e/*.spec.mjs`(Playwright, 지어낸 데이터로 임시 서버를 띄운다)에 둔다. 진짜 `~/.claude`·`~/.codex`·`~/.lycao`를 읽지 않게 임시 폴더를 환경 변수(`LYCAO_ROOT`, `DUGOUT_CLAUDE_DIR`, `DUGOUT_CODEX_DIR` 등)로 넘긴다.
+3. 테스트를 붙인다. 단위 테스트는 `test/*.test.mjs`(`node --test`), 화면 흐름은 E2E `e2e/*.spec.mjs`(Playwright, 지어낸 데이터로 임시 서버를 띄운다)에 둔다. 진짜 `~/.claude`·`~/.codex`·`~/.lycao`를 읽지 않게 임시 폴더를 환경 변수(`LYCAO_ROOT`, `DUGOUT_CLAUDE_DIR`, `DUGOUT_CODEX_DIR` 등)로 넘긴다. 화면·엔진 문구는 적지 않고 `test/_ko.mjs`의 `ko`·`koRe`(AI에게 보내는 글은 `promptRe`)로 번역 파일에서 불러오거나 `data-*`와 상태로 확인한다. 문구를 고칠 때마다 테스트가 깨지기 때문이다(`test/ui-words.test.mjs`가 막는다).
 4. 테스트는 바꾼 것과 관련된 파일만 돌린다: `node --test test/<이름>.test.mjs`, `pnpm exec playwright test e2e/<이름>.spec.mjs`. 문서만 바꿨으면 돌리지 않는다.
    - 돌리기 전에 이번 변경으로 무엇이 깨질 수 있는지 먼저 생각하고, 깨질 수 있는데 아직 확인하지 않은 것만 돌린다. 로고·문구·스크린샷·버전 번호처럼 동작이 바뀌지 않는 변경이나 이미 통과한 테스트는 다시 돌리지 않는다.
    - 전체(`pnpm test` 100초쯤, `pnpm test:e2e` 30초쯤)는 여러 곳이 함께 쓰는 코드가 바뀌어 관련 테스트만으로 확인되지 않을 때만 돌린다. 버전을 올린다는 이유만으로 돌리지 않는다. lycao에 맡기라는 안내를 받은 채팅에서는 직접 돌리지 않고 lycao에 맡긴다(`lib/test-run.mjs`).

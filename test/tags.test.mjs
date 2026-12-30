@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-tags-'));
 process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root'); mkdirSync(join(tmp, 'root', '.index'), { recursive: true });
@@ -100,13 +101,13 @@ test('모르는 색은 받지 않고 태그 파일도 그대로다', () => {
   // [L2·EP·invalid] [L3·Neg]
   setTag('r1', 'blue', now);
   const before = readFileSync(FILE, 'utf8');
-  assert.throws(() => setTag('r1', 'pink'), /알 수 없는 태그/);
+  assert.throws(() => setTag('r1', 'pink'), koRe('err.unknownTag'));
   assert.equal(readFileSync(FILE, 'utf8'), before);
 });
 test('대화 id가 없으면 받지 않는다', () => {
   // [L2·EP·invalid]
-  assert.throws(() => setTag('', 'blue'), /알 수 없는 태그/);
-  assert.throws(() => setTag(null, 'blue'), /알 수 없는 태그/);
+  assert.throws(() => setTag('', 'blue'), koRe('err.unknownTag'));
+  assert.throws(() => setTag(null, 'blue'), koRe('err.unknownTag'));
   assert.deepEqual(loadTags().tags, {});
 });
 test('한 대화의 태그를 바꿔도 다른 대화의 태그와 태그 이름은 남는다', () => {
@@ -201,12 +202,12 @@ for (const color of ['red', 'orange', 'yellow', 'green', 'blue', 'purple']) test
 });
 test('회색(보관)은 이름을 바꿀 수 없다', () => {
   // [L3·Neg] README: 회색은 늘 보관이라 바꿀 수 없다
-  assert.throws(() => setTagName('gray', '버림'), /바꿀 수 없는/);
+  assert.throws(() => setTagName('gray', '버림'), koRe('err.tagNoRename'));
   assert.deepEqual(loadTags().names, {});
 });
 test('모르는 색의 이름은 바꿀 수 없다', () => {
   // [L2·EP·invalid]
-  assert.throws(() => setTagName('pink', 'a'), /바꿀 수 없는/);
+  assert.throws(() => setTagName('pink', 'a'), koRe('err.tagNoRename'));
   assert.deepEqual(loadTags().names, {});
 });
 test('태그를 달아도 태그 이름은 남고, 이름을 바꿔도 달아 둔 태그와 보관을 푼 시각은 그대로다', () => {

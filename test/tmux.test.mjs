@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-tmux-'));
 const BIN = join(tmp, 'bin'); mkdirSync(BIN);
@@ -198,8 +199,8 @@ T('보내기는 붙여 넣기 뒤 Enter다 (여러 줄도 한 번에, 버퍼 이
 // [L2·EP·invalid] 빈 글은 보내지 않는다. tmux를 부르지도 않는다
 T('빈 글은 보내지 않고 tmux도 부르지 않는다', async () => {
   reset();
-  await assert.rejects(sendText('%1', '  '), /보낼 내용이 없습니다/);
-  await assert.rejects(sendText('%1', null), /보낼 내용이 없습니다/);
+  await assert.rejects(sendText('%1', '  '), koRe('err.nothingToSay'));
+  await assert.rejects(sendText('%1', null), koRe('err.nothingToSay'));
   assert.deepEqual(calls(), []);
 });
 
@@ -221,7 +222,7 @@ T('선택 창에 답하는 키 다섯 개는 그대로 보낸다', async () => {
 // [L3·Neg] 정해 둔 키가 아니면 보내지 않는다 (C-c 같은 키로 세션을 죽이지 못하게)
 T('정해 두지 않은 키는 거절하고 tmux를 부르지 않는다', async () => {
   reset();
-  for (const key of ['C-c', 'q', 'enter', '', undefined]) await assert.rejects(sendKey('%1', key), /보낼 수 없는 키/, `sendKey(${JSON.stringify(key)})`);
+  for (const key of ['C-c', 'q', 'enter', '', undefined]) await assert.rejects(sendKey('%1', key), koRe('err.keyNotAllowed'), `sendKey(${JSON.stringify(key)})`);
   assert.deepEqual(calls(), []);
 });
 
@@ -267,7 +268,7 @@ T('첫 메시지를 넘기는 방법은 CLI마다 다르고, Antigravity와 빈 
 // [L2·EP·invalid] 띄울 수 없는 CLI(Cursor 등)는 거절하고 tmux를 부르지 않는다
 T('모르는 CLI는 띄우지 않는다', async () => {
   reset();
-  await assert.rejects(startSession({ cli: 'cursor', cwd: '/tmp' }), /실행할 수 없는 CLI/);
+  await assert.rejects(startSession({ cli: 'cursor', cwd: '/tmp' }), koRe('err.cliNotAllowed'));
   assert.deepEqual(calls(), []);
 });
 

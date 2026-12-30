@@ -8,6 +8,7 @@ import { mkdtempSync, rmSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-pty-'));
 // LYCAO_ROOT가 먼저 읽힌다 (lib/room.mjs). 둘 다 넣어야 이 셸에 LYCAO_ROOT가 켜져 있어도 진짜 데이터 폴더와 데몬을 건드리지 않는다
@@ -50,7 +51,7 @@ test('화면을 읽고, 보낸 한글 글이 프로그램에 들어간다', { sk
 test('정해진 키가 아니면 보내지 않는다', { skip }, async t => {
   // [L2·EP·invalid]
   const s = await sh(PROMPT); t.after(() => P.ptyKill(s.id).catch(() => {}));
-  await assert.rejects(P.ptyKey(s.id, 'F13'), /보낼 수 없는 키/);
+  await assert.rejects(P.ptyKey(s.id, 'F13'), koRe('err.keyNotAllowed'));
   assert.ok((await P.ptyList()).some(x => x.id === s.id), '거절한 뒤에도 세션은 그대로다');
 });
 
@@ -60,7 +61,7 @@ test('끝내면 목록에서 빠지고, 끝난 터미널에는 보내지 않는�
   assert.ok((await P.ptyList()).some(x => x.id === s.id));
   await P.ptyKill(s.id);
   assert.ok(await until(async () => !(await P.ptyList()).some(x => x.id === s.id)));
-  await assert.rejects(P.ptyWrite(s.id, '끝난 뒤'), /그 터미널이 없습니다/); // 끝난 터미널에는 보내지 않는다
+  await assert.rejects(P.ptyWrite(s.id, '끝난 뒤'), koRe('err.ptyGone')); // 끝난 터미널에는 보내지 않는다
 });
 
 test('데몬이 이미 떠 있으면 두 번째 데몬은 그대로 물러난다', { skip }, async () => {

@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-pulltalk-'))), bin = join(tmp, 'bin'), root = join(tmp, 'rooms');
 for (const d of [bin, root, join(tmp, 'home')]) mkdirSync(d, { recursive: true });
@@ -152,7 +153,7 @@ test('받기: 보기만 해서는 바뀌지 않고, 누르면 AI를 부르지 �
   const v = pullView(c.dir); assert.deepEqual([v.into, v.n, v.commits.map(x => x[1]), v.stuck, v.auto], ['main', 1, ['main coupon.js'], false, false]); assert.equal(git(c.wt.path, 'rev-parse', 'HEAD'), at);
   assert.equal((await pullRoom(c.dir)).n, 1); assert.equal(git(c.wt.path, 'rev-parse', 'HEAD'), tip); assert.equal(calls().length, sent);
   assert.deepEqual([changes(c.state().worktree), commitsOf(c.state().worktree), pullView(c.dir).n], [[], 0, 0]); assert.equal(loadHistory(c.dir).at(-1).event, 'pulled');
-  await assert.rejects(pullRoom(c.dir), /새 커밋이 없습니다/);
+  await assert.rejects(pullRoom(c.dir), koRe('pull.none'));
 });
 test('받기: 충돌하면 폴더와 기록을 건드리지 않고 겹친 파일을 알린다', async t => {
   const c = chat(t, { auto: false }); writeFileSync(join(c.wt.path, 'coupon.js'), 'AI\n'); const at = git(c.wt.path, 'rev-parse', 'HEAD'); advance(c.shop, 'coupon.js'); const had = loadHistory(c.dir).length, v = pullView(c.dir);
@@ -161,7 +162,7 @@ test('받기: 충돌하면 폴더와 기록을 건드리지 않고 겹친 파일
 });
 test('받기: 뒤에서 명령이 돌면 받지 않고 그 명령도 끄지 않는다', async t => {
   const c = chat(t, { auto: false }); await c.say('#서버'); await until(() => c.state().tasks?.length === 1, '뒤에서 도는 것'); const pid = lockHolder(c.dir); advance(c.shop, 'coupon.js');
-  await assert.rejects(pullRoom(c.dir), /백그라운드/); assert.equal(lockHolder(c.dir), pid);
+  await assert.rejects(pullRoom(c.dir), koRe('pull.tasks')); assert.equal(lockHolder(c.dir), pid);
 });
 test('받기: 켜고 끄는 것은 채팅마다 따로고, 원격에만 있는 커밋과 받을 수 없는 상태를 가려 말한다', async t => {
   const a = chat(t, { auto: false }), b = chat(t, { auto: false }); setAutoPull(a.dir, true); assert.deepEqual([autoPull(a.dir), autoPull(b.dir)], [true, false]); setAutoPull(a.dir, false); assert.equal(autoPull(a.dir), false);

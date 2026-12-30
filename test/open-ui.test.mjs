@@ -10,6 +10,7 @@ import net from 'node:net';
 import { mkdtempSync, mkdirSync, rmSync, existsSync, statSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const home = mkdtempSync(join(tmpdir(), 'lycao-openui-')), root = join(home, 'root');
 mkdirSync(join(home, 'bin'));
@@ -29,7 +30,7 @@ test('웹 서버가 이미 떠 있으면 새로 띄우지 않고 주소를 알�
   assert.ok(port !== 4747 && port !== 4790);
   const out = capture(t, 'log'), err = capture(t, 'error');
   assert.equal(await openUi({ port, browser: false }), 0);
-  assert.deepEqual(out, [`브라우저에서 여세요: http://localhost:${port}`]); assert.deepEqual(err, []);
+  assert.deepEqual(out, [ko('ui.openInBrowser', { url: `http://localhost:${port}` })]); assert.deepEqual(err, []);
   assert.ok(seen.length >= 1 && seen.every(s => s.startsWith('GET ')), seen.join(', ')); // 떠 있는지 읽기만 했다
   assert.equal(existsSync(join(root, 'ui.log')), false); // 서버를 띄우지 않았다
 });
@@ -44,7 +45,7 @@ test('포트를 다른 프로그램이 쥐고 있으면 켜지 못했다고 알�
   try {
     assert.equal(await openUi({ port, browser: false }), 1);
     const log = join(root, 'ui.log');
-    assert.equal(err.length, 1); assert.match(err[0], /웹 서버를 켜지 못했습니다/); assert.ok(err[0].includes(log));
+    assert.equal(err.length, 1); assert.match(err[0], koRe('ui.startFailed')); assert.ok(err[0].includes(log));
     assert.deepEqual(out, []); // 켰다고도, 열라고도 하지 않는다
     assert.equal(statSync(log).mode & 0o777, 0o600);
     assert.match(readFileSync(log, 'utf8'), /EADDRINUSE/); // 띄우려던 서버가 포트를 못 잡고 끝났다

@@ -6,6 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
+import { ko, koRe, promptRe } from './_ko.mjs';
 
 const DEBATE = fileURLToPath(new URL('../debate.mjs', import.meta.url));
 // 의장 요청이면 CHAIR 환경 변수의 답을 차례대로 낸다 (마지막 답은 반복). 토론자면 받은 프롬프트를 남기고 의견만 낸다
@@ -13,7 +14,7 @@ const FAKE = `#!/usr/bin/env node
 const fs = require('fs'), path = require('path');
 const p = fs.readFileSync(0, 'utf8'), name = path.basename(process.argv[1]), dir = process.env.LOG;
 let reply;
-if (p.includes('[진행 요청] 다음 진행') || p.includes('반드시 end를')) {
+if (p.includes('${ko('dbt.chairAsk').split('{')[0]}') || p.includes('${ko('dbt.chairLast')}')) {
   const answers = JSON.parse(process.env.CHAIR), f = path.join(dir, 'chair-n');
   const n = fs.existsSync(f) ? Number(fs.readFileSync(f, 'utf8')) : 0; fs.writeFileSync(f, String(n + 1));
   fs.writeFileSync(path.join(dir, 'chair-' + n + '.txt'), p);
@@ -22,14 +23,14 @@ if (p.includes('[진행 요청] 다음 진행') || p.includes('반드시 end를'
     const rooms = process.env.LYCAO_ROOT, id = fs.readdirSync(rooms).find(f => !f.startsWith('.'));
     fs.writeFileSync(path.join(rooms, id, 'inbox', 'late.txt'), process.env.LATE.split('|')[1]);
   }
-  const a = p.includes('반드시 end를') ? { end: true, conclusion: '시간이 다 돼서 낸 결론' } : answers[Math.min(n, answers.length - 1)];
+  const a = p.includes('${ko('dbt.chairLast')}') ? { end: true, conclusion: '시간이 다 돼서 낸 결론' } : answers[Math.min(n, answers.length - 1)];
   reply = '\\u0060\\u0060\\u0060json\\n' + JSON.stringify(a) + '\\n\\u0060\\u0060\\u0060';
 } else {
   fs.appendFileSync(path.join(dir, name + '.txt'), p + '\\n=====\\n');
   // EMPTY에 이름이 있으면 그 참가자는 처음 한 번 빈 답을 낸다. 다시 물으면(빈 답 안내) 답한다. EMPTY_ALWAYS면 계속 빈 답
   const e = path.join(dir, 'empty-' + name);
   if (process.env.EMPTY === name && (process.env.EMPTY_ALWAYS || !fs.existsSync(e))) { fs.writeFileSync(e, '1'); reply = ''; }
-  else reply = p.includes('답 글이 비어 있었습니다') ? name + '의 다시 쓴 의견' : name + '의 의견';
+  else reply = p.includes('${ko('dbt.emptyAgain')}') ? name + '의 다시 쓴 의견' : name + '의 의견';
 }
 if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's-' + name, usage: {} }));
 else {
@@ -63,19 +64,19 @@ test('의장이 경고하고 다음 발언자를 고르고, 모두 말한 뒤에
   const h = s.history();
   assert.deepEqual(h.map(e => e.kind), ['user', 'ai', 'chair', 'ai', 'chair', 'end']);
   assert.deepEqual([h[1].id, h[3].id], ['claude', 'codex']);
-  assert.equal(h[2].text, '⚠️ Claude 님, 질문은 랭킹 기준입니다. 거기로 돌아가세요. 다음: Codex.');
-  assert.equal(h[4].text, '쟁점이 정리돼 토론을 마칩니다.');
+  assert.equal(h[2].text, '⚠️ Claude 님, 질문은 랭킹 기준입니다. 거기로 돌아가세요. ' + ko('chair.nextIs', { name: 'Codex' }));
+  assert.equal(h[4].text, ko('chair.ending'));
   assert.equal(h[5].status, 'consensus');
   assert.equal(h[5].proposal.text, '랭킹은 최근 7일 기준으로 한다.');
   assert.equal(s.state().proposal.by, 'codex', '의장이 고른 작업 담당');
   // 토론자는 의장 규칙을 받고 투표 JSON은 요구받지 않는다. 다음 토론자는 의장 경고를 읽는다
   const codex = s.read('codex.txt');
-  assert.match(codex, /이 토론은 \[의장\]이 진행합니다/);
+  assert.match(codex, promptRe('debate', 'chair'));
   assert.doesNotMatch(codex, /"proposal": null, "vote": null/);
-  assert.match(codex, /\[의장\] ⚠️ Claude 님/);
+  assert.ok(codex.includes(`${ko('tag.chair')} ⚠️ Claude 님`));
   // 의장은 처음엔 브리핑과 전체 대화, 두 번째엔 그 뒤 기록만 받는다
-  assert.match(s.read('chair-0.txt'), /당신은 이 대화방의 "의장"입니다/);
-  assert.doesNotMatch(s.read('chair-1.txt'), /당신은 이 대화방의 "의장"입니다/);
+  assert.match(s.read('chair-0.txt'), promptRe('debate-chair'));
+  assert.doesNotMatch(s.read('chair-1.txt'), promptRe('debate-chair'));
   assert.match(s.read('chair-1.txt'), /\[Codex\]\ncodex의 의견/);
 });
 
@@ -105,9 +106,9 @@ test('답이 비면(Claude) 같은 세션에 한 번 더 묻고, 다시 쓴 답�
   const h = s.history(), c = h.find(e => e.kind === 'ai' && e.id === 'claude');
   assert.equal(c.text, 'claude의 다시 쓴 의견');
   assert.ok(!h.some(e => /비어 있어/.test(e.text ?? '')));
-  assert.match(s.read('claude.txt'), /답 글이 비어 있었습니다/);
+  assert.match(s.read('claude.txt'), koRe('dbt.emptyAgain'));
   // 다시 물은 것은 한 번이고, 토론은 결론까지 간다
-  assert.equal(s.read('claude.txt').split('답 글이 비어 있었습니다').length - 1, 1);
+  assert.equal(s.read('claude.txt').split(ko('dbt.emptyAgain')).length - 1, 1);
   assert.deepEqual([h.at(-1).kind, h.at(-1).status, h.at(-1).proposal.text], ['end', 'consensus', '끝']);
 });
 
@@ -117,9 +118,9 @@ test('다시 물어도 답이 비면 그 차례를 건너뛰고, 토론은 나�
   t.after(() => rmSync(z.tmp, { recursive: true, force: true }));
   await z.run('주제', '--with', 'claude,codex', '--chair', 'claude');
   const h = z.history();
-  const skips = h.filter(e => e.kind === 'system' && /Claude의 응답이 비어 있어/.test(e.text)).length;
+  const skips = h.filter(e => e.kind === 'system' && koRe('sys.emptySkip', { name: 'Claude' }).test(e.text)).length;
   assert.ok(skips > 0);
-  assert.equal(z.read('claude.txt').split('답 글이 비어 있었습니다').length - 1, skips, '차례마다 다시 묻는 건 한 번뿐');
+  assert.equal(z.read('claude.txt').split(ko('dbt.emptyAgain')).length - 1, skips, '차례마다 다시 묻는 건 한 번뿐');
   assert.ok(!h.some(e => e.kind === 'ai' && e.id === 'claude'), '빈 답은 발언으로 남기지 않는다');
   assert.ok(h.some(e => e.kind === 'ai' && e.id === 'codex' && e.text === 'codex의 의견'));
   // Claude가 한 번도 말하지 못했으니 의장의 "끝"은 받아들여지지 않고, 최대 라운드에서 결론을 쓰게 한다
@@ -137,10 +138,10 @@ test('의장이 끝내려는 사이에 사용자가 또 말하면 끝내지 않�
   await s.run('랭킹 기준을 정하자', '--with', 'claude,codex', '--chair', 'claude');
   const h = s.history();
   assert.deepEqual(h.map(e => e.kind), ['user', 'ai', 'chair', 'ai', 'chair', 'user', 'ai', 'chair', 'ai', 'chair', 'end']);
-  assert.notEqual(h[4].text, '쟁점이 정리돼 토론을 마칩니다.', '새 글이 쌓였는데 끝냈다');
+  assert.notEqual(h[4].text, ko('chair.ending'), '새 글이 쌓였는데 끝냈다');
   assert.equal(h[5].text, '그럼 캐시 만료는 몇 분으로 할까?');
   // 새 글 뒤에 한 명만 말했을 때의 "끝"도 받아들이지 않는다 (둘 다 답해야 한다)
-  assert.notEqual(h[7].text, '쟁점이 정리돼 토론을 마칩니다.');
+  assert.notEqual(h[7].text, ko('chair.ending'));
   assert.deepEqual([h[6].id, h[8].id].sort(), ['claude', 'codex']);
   assert.deepEqual([h[10].status, h[10].proposal.text], ['consensus', '캐시 만료까지 반영한 결론']);
   assert.ok(!h.some(e => e.proposal?.text === '캐시 얘기가 빠진 이른 결론'));

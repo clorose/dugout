@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-route-')));
 const BIN = join(tmp, 'bin'), HOME = join(tmp, 'home'), ROOT = join(tmp, 'root'), CLAUDE = join(tmp, 'claude'), CODEX = join(tmp, 'codex');
@@ -324,20 +325,20 @@ T('iTerm2 안의 Claude에는 그 tty의 탭에 붙여 넣기와 Enter를 보낸
 T('터미널 앱 밖의 Claude 세션에는 보내지 않고 보기만 된다고 알린다', async () => {
   reset({ ttys: [`${ME} ttys995`], apps: 'iterm:/dev/ttys999\n' });
   ccSession('s-view', dir('blog'));
-  await assert.rejects(sendToSession('cc:s-view', '커밋해'), /읽기 전용 세션입니다/);
-  await assert.rejects(keyToSession('cc:s-view', 'Enter'), /읽기 전용 세션입니다/);
-  await assert.rejects(sendToSession('cc:닫힌-세션', '커밋해'), /읽기 전용 세션입니다/);
+  await assert.rejects(sendToSession('cc:s-view', '커밋해'), koRe('err.readOnlyLocal'));
+  await assert.rejects(keyToSession('cc:s-view', 'Enter'), koRe('err.readOnlyLocal'));
+  await assert.rejects(sendToSession('cc:닫힌-세션', '커밋해'), koRe('err.readOnlyLocal'));
   assert.deepEqual(calls('osascript').filter(c => c.args.length > 1), [], '쓰는 스크립트는 한 번도 부르지 않는다');
   assert.deepEqual(calls('tmux').concat(calls('orca')), []);
 });
 T('다른 기기의 SSH 세션에는 보내지 않고 보기만 된다고 알린다', async () => {
   reset();
-  await assert.rejects(sendToSession('r:win:abc-123', '커밋해'), /읽기 전용 세션입니다/);
+  await assert.rejects(sendToSession('r:win:abc-123', '커밋해'), koRe('err.readOnlyRemote'));
   assert.deepEqual(calls(), []);
 });
 
 // [L2·EP·invalid] 세션 id가 정해진 꼴이 아니면 tmux·터미널 데몬에 넘기지 않는다 (id에 실린 글자가 명령 인자가 되지 않게). 꼴마다 따로 본다
-for (const [id, why] of [['tmux:abc', /tmux 세션이 아닙니다/], ['tmux:%1; kill-server', /tmux 세션이 아닙니다/], ['tmux:-t', /tmux 세션이 아닙니다/], ['pty:zz', /lycao 터미널이 아닙니다/], ['pty:../../x', /lycao 터미널이 아닙니다/], ['pty:A1B2C3D4E', /lycao 터미널이 아닙니다/]]) {
+for (const [id, why] of [['tmux:abc', koRe('err.notTmux')], ['tmux:%1; kill-server', koRe('err.notTmux')], ['tmux:-t', koRe('err.notTmux')], ['pty:zz', koRe('err.notPty')], ['pty:../../x', koRe('err.notPty')], ['pty:A1B2C3D4E', koRe('err.notPty')]]) {
   T(`꼴이 틀린 세션 id에는 보내지도, 키를 누르지도, 끝내지도 않는다: ${id}`, async () => {
     reset();
     await assert.rejects(sendToSession(id, '커밋해'), why);
@@ -352,7 +353,7 @@ for (const [id, why] of [['tmux:abc', /tmux 세션이 아닙니다/], ['tmux:%1;
 T('tmux 세션의 선택 창에는 정해 둔 키만 보낸다', async () => {
   reset();
   assert.deepEqual(await keyToSession('tmux:%2', 'Down'), { ok: true });
-  await assert.rejects(keyToSession('tmux:%2', 'C-c'), /보낼 수 없는 키/);
+  await assert.rejects(keyToSession('tmux:%2', 'C-c'), koRe('err.keyNotAllowed'));
   assert.deepEqual(calls('tmux').map(c => c.args), [['send-keys', '-t', '%2', 'Down']]);
 });
 
@@ -371,7 +372,7 @@ T('Orca 터미널은 일하는 중인 그 칸에만 Esc를 보낸다', async () 
   reset({ agents: [term('o-stop', 'l1', 'working'), term('o-rest', 'l2', 'done')], terminals: [{ handle: 'term_1', tabId: 'tabS', leafId: 'l1', writable: true }, { handle: 'term_2', tabId: 'tabS', leafId: 'l2', writable: true }] });
   assert.deepEqual([await stopSession('o-stop'), await stopSession('o-rest')], [{ stopped: true }, { stopped: false }]);
   assert.deepEqual(calls('orca').filter(c => c.args[1] === 'send').map(c => c.args), [['terminal', 'send', '--terminal', 'term_1', '--text', ESC, '--json']]);
-  await assert.rejects(stopSession('o-gone')); await assert.rejects(stopSession('r:win:abc-123'), /읽기 전용/);
+  await assert.rejects(stopSession('o-gone')); await assert.rejects(stopSession('r:win:abc-123'), koRe('err.readOnlyRemote'));
 });
 
 // ---------- closeSession ----------
@@ -385,8 +386,8 @@ T('AI가 도는 tmux 칸은 그 칸 하나를 끝낸다', async () => {
 // [L3·Neg] 구현 주석: 누르는 사이에 AI가 끝나고 셸이나 편집기만 남은 칸은 닫지 않는다
 T('AI가 없는 tmux 칸은 끝내지 않는다', async () => {
   reset({ ...codexPane(dir('api')) });
-  await assert.rejects(closeSession('tmux:%3'), /그 칸에 AI가 없습니다/);
-  await assert.rejects(closeSession('tmux:%404'), /그 칸에 AI가 없습니다/);
+  await assert.rejects(closeSession('tmux:%3'), koRe('err.paneNoAi'));
+  await assert.rejects(closeSession('tmux:%404'), koRe('err.paneNoAi'));
   assert.deepEqual(calls('tmux').filter(c => c.args[0] === 'kill-pane'), []);
 });
 
@@ -394,7 +395,7 @@ T('AI가 없는 tmux 칸은 끝내지 않는다', async () => {
 T('그냥 터미널의 Claude 세션은 끝내지 않고 그 터미널에서 끝내라고 알린다', async () => {
   reset({ ...inITerm });
   ccSession('s-close', dir('blog'));
-  await assert.rejects(closeSession('cc:s-close'), /터미널에서 직접 종료해 주세요/);
+  await assert.rejects(closeSession('cc:s-close'), koRe('err.readOnlyClose'));
   assert.deepEqual(calls(), []);
 });
 
@@ -402,7 +403,7 @@ T('그냥 터미널의 Claude 세션은 끝내지 않고 그 터미널에서 끝
 T('Orca 터미널은 그 칸을 닫고, Orca 채팅은 닫지 않는다', async () => {
   reset({ agents: [chat('o-close-term', dir('wizord'), { kind: 'terminal', paneKey: 'tabC:leafC' }), chat('o-close-chat', dir('wizord'))], terminals: [{ handle: 'term_C', tabId: 'tabC', leafId: 'leafC', writable: true }] });
   assert.deepEqual(await closeSession('o-close-term'), { ok: true });
-  await assert.rejects(closeSession('o-close-chat'), /Orca에서 우클릭/);
+  await assert.rejects(closeSession('o-close-chat'), koRe('err.orcaChatDelete'));
   assert.deepEqual(calls('orca').filter(c => c.args[1] === 'close').map(c => c.args), [['terminal', 'close', '--terminal', 'term_C', '--json']]);
 });
 

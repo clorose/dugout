@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import http from 'node:http';
 import net from 'node:net';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dg-psrv-')));
 const ROOT = join(tmp, 'root'), CLAUDE = join(tmp, 'claude'), bin = join(tmp, 'bin'), work = join(tmp, 'work'), HOME = join(tmp, 'home');
@@ -117,7 +118,7 @@ for (const [name, auth] of [
   // [L2·EP·invalid] 실패 원인마다 하나. ARCHITECTURE: Bearer 비밀 값을 비교한다
   const r = await ask('GET', '/peer/sessions', auth === undefined ? { token: null } : { auth });
   assert.equal(r.status, 401);
-  assert.deepEqual(r.json, { error: '페어링 코드가 일치하지 않습니다.' });
+  assert.deepEqual(r.json, { error: ko('err.pairMismatch') });
 });
 
 test('비밀 값이 틀리면 있는 길과 없는 길을 가리지 않고 모두 401이다', async () => {
@@ -219,7 +220,7 @@ test('세션의 지난 대화는 그 대화의 열쇠가 맞을 때만 준다', 
   // [L2·BV] 맨 앞(0)보다 앞에는 대화가 없다
   assert.deepEqual((await ask('GET', `${s.path}/history?key=${key}&before=0`)).json.items, []);
   const wrong = await ask('GET', `${s.path}/history?key=sess-other&before=${size}`);
-  assert.deepEqual([wrong.status, wrong.json], [404, { error: '그 대화 기록을 찾지 못했습니다.' }]);
+  assert.deepEqual([wrong.status, wrong.json], [404, { error: ko('err.noHistory') }]);
 });
 
 test('키는 세션에 들어간다', { skip }, async t => {
@@ -236,7 +237,7 @@ test('정해지지 않은 키는 400이고 세션에 들어가지 않는다', { 
   for (const key of ['F13', 'rm -rf /', undefined]) {
     const r = await ask('POST', `${s.path}/keys`, { body: { key } });
     assert.equal(r.status, 400, String(key));
-    assert.match(r.json.error, /보낼 수 없는 키/);
+    assert.match(r.json.error, koRe('err.keyNotAllowed'));
   }
   await ask('POST', `${s.path}/message`, { body: { text: '표식' } });
   assert.ok(await until(async () => /받음:\[표식\]/.test(await screen(s.id))));
@@ -255,11 +256,11 @@ test('없는 세션의 화면은 404, 없는 세션에 한 답장·키·끝내�
   // [L2·EP·invalid]
   const path = '/peer/sessions/pty%3A0000dead';
   const d = await ask('GET', path);
-  assert.deepEqual([d.status, d.json], [404, { error: '그 세션을 찾지 못했습니다. 닫혔을 수 있습니다.' }]);
+  assert.deepEqual([d.status, d.json], [404, { error: ko('err.noSession') }]);
   for (const [act, body] of [['message', { text: '안녕' }], ['keys', { key: 'Enter' }], ['close', {}]]) {
     const r = await ask('POST', `${path}/${act}`, { body });
     assert.equal(r.status, 400, act);
-    assert.match(r.json.error, /그 터미널이 없습니다/, act);
+    assert.match(r.json.error, koRe('err.ptyGone'), act);
   }
 });
 
@@ -267,7 +268,7 @@ for (const [name, o] of [['빈 글', { body: { text: '   ' } }], ['글이 없는
   // [L2·EP·invalid] [L3·Neg] 빈 Enter가 들어가면 안 된다
   const s = await session(t);
   const r = await ask('POST', `${s.path}/message`, o);
-  assert.deepEqual([r.status, r.json], [400, { error: '보낼 내용이 없습니다.' }]);
+  assert.deepEqual([r.status, r.json], [400, { error: ko('err.nothingToSay') }]);
   await ask('POST', `${s.path}/message`, { body: { text: '표식' } });
   assert.ok(await until(async () => /받음:\[표식\]/.test(await screen(s.id))));
   assert.doesNotMatch(await screen(s.id), /받음:\[\]|text=/);
@@ -309,7 +310,7 @@ test('이 기기가 붙은 기기(p:)나 SSH 기기(r:)의 세션은 없다고 �
     const path = `/peer/sessions/${encodeURIComponent(id)}`;
     for (const [method, tail, body] of [['GET', '', undefined], ['GET', '/history?key=k&before=0', undefined], ['POST', '/message', { text: '너머로 보낸 글' }], ['POST', '/keys', { key: 'Enter' }], ['POST', '/close', {}]]) {
       const r = await ask(method, path + tail, { body });
-      assert.deepEqual([r.status, r.json], [404, { error: '그 세션을 찾지 못했습니다.' }], `${method} ${id}${tail}`);
+      assert.deepEqual([r.status, r.json], [404, { error: ko('err.noSessionShort') }], `${method} ${id}${tail}`);
     }
   }
   assert.deepEqual(down.slice(seen), [], '붙은 기기로 나간 요청이 없다');
@@ -346,7 +347,7 @@ test('pair로 켠 설정이 있으면 그 주소와 포트에서 듣고, 비밀 
   // [L1·EP] README: lycao pair를 한 기기만 듣는다
   const port = await freePort(); conf(port);
   const w = watch(t);
-  assert.ok(await w.has(new RegExp(`127\\.0\\.0\\.1:${port}에서 수신 대기 중`)), w.logs.join('\n'));
+  assert.ok(await w.has(koRe('peer.listening', { bind: '127.0.0.1', port })), w.logs.join('\n'));
   assert.equal((await rq(port, 'GET', '/peer/ping')).status, 200);
   assert.equal((await rq(port, 'GET', '/peer/ping', { token: null })).status, 401);
   assert.equal((await rq(port, 'GET', '/peer/ping', { token: 'x'.repeat(64) })).status, 401);
@@ -357,7 +358,7 @@ test('듣는 중에 unpair하면 다음 5초 주기에 닫는다', async t => {
   const port = await freePort(); conf(port);
   t.mock.timers.enable({ apis: ['setInterval'] });
   const w = watch(t);
-  assert.ok(await w.has(/수신 대기 중/));
+  assert.ok(await w.has(koRe('peer.listening')));
   P.unpairSelf();
   // [Assumption] 설정은 5초마다 읽으므로 그 전까지는 듣고 있다
   assert.equal(await canConnect(port), true);
@@ -372,11 +373,11 @@ test('듣는 중에 비밀 값을 바꾸면(--rotate) 다음 주기부터 옛 �
   const port = await freePort(); conf(port);
   t.mock.timers.enable({ apis: ['setInterval'] });
   const w = watch(t);
-  assert.ok(await w.has(/수신 대기 중/));
+  assert.ok(await w.has(koRe('peer.listening')));
   const fresh = P.pair({ bind: '127.0.0.1', port, rotate: true }).conf.secret;
   assert.notEqual(fresh, SECRET);
   t.mock.timers.tick(5000);
-  assert.ok(await until(() => w.logs.filter(m => /수신 대기 중/.test(m)).length === 2), w.logs.join('\n'));
+  assert.ok(await until(() => w.logs.filter(m => koRe('peer.listening').test(m)).length === 2), w.logs.join('\n'));
   assert.equal((await rq(port, 'GET', '/peer/ping', { token: SECRET })).status, 401, '옛 비밀 값');
   assert.equal((await rq(port, 'GET', '/peer/ping', { token: fresh })).status, 200, '새 비밀 값');
 });
@@ -386,10 +387,10 @@ test('듣는 포트를 바꾸면 다음 주기에 옛 포트를 닫고 새 포�
   const a = await freePort(), b = await freePort(); conf(a);
   t.mock.timers.enable({ apis: ['setInterval'] });
   const w = watch(t);
-  assert.ok(await w.has(new RegExp(`:${a}에서 수신 대기 중`)));
+  assert.ok(await w.has(koRe('peer.listening', { port: a })));
   conf(b);
   t.mock.timers.tick(5000);
-  assert.ok(await w.has(new RegExp(`:${b}에서 수신 대기 중`)), w.logs.join('\n'));
+  assert.ok(await w.has(koRe('peer.listening', { port: b })), w.logs.join('\n'));
   assert.equal(await canConnect(a), false);
   assert.equal((await rq(b, 'GET', '/peer/ping')).status, 200);
 });
@@ -402,10 +403,10 @@ test('포트를 다른 프로그램이 쓰고 있으면 못 들었다고 알리�
   t.after(() => other.close());
   t.mock.timers.enable({ apis: ['setInterval'] });
   const w = watch(t);
-  assert.ok(await w.has(new RegExp(`127\\.0\\.0\\.1:${port} 수신 대기를 시작하지 못했습니다`)), w.logs.join('\n'));
+  assert.ok(await w.has(koRe('peer.listenFailed', { bind: '127.0.0.1', port })), w.logs.join('\n'));
   await new Promise(r => other.close(r));
   t.mock.timers.tick(5000);
-  assert.ok(await w.has(/수신 대기 중/), w.logs.join('\n'));
+  assert.ok(await w.has(koRe('peer.listening')), w.logs.join('\n'));
   assert.equal((await rq(port, 'GET', '/peer/ping')).status, 200);
 });
 
@@ -414,12 +415,12 @@ test('멈추면 닫히고, 설정이 켜져 있어도 다시 열지 않는다', 
   const port = await freePort(); conf(port);
   t.mock.timers.enable({ apis: ['setInterval'] });
   const w = watch(t);
-  assert.ok(await w.has(/수신 대기 중/));
+  assert.ok(await w.has(koRe('peer.listening')));
   w.stop();
   assert.ok(await until(async () => !(await canConnect(port))));
   t.mock.timers.tick(5000); await sleep(50);
   assert.equal(await canConnect(port), false);
-  assert.equal(w.logs.filter(m => /수신 대기 중/.test(m)).length, 1);
+  assert.equal(w.logs.filter(m => koRe('peer.listening').test(m)).length, 1);
 });
 
 test('짝 기기의 답에 든 영상은 달라는 만큼만 받아 넘기고, 종류는 그쪽 말을 믿지 않는다', async () => {

@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dg-ptyd-')));
 const HOME = join(tmp, 'home'); mkdirSync(HOME);
@@ -100,7 +101,7 @@ describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true
     // [L2·EP·invalid]
     const r = await rq({ op: 'spawn', cli: null, args: ['-c', 'read _'], cwd: tmp, env: ENV });
     assert.equal(r.ok, false);
-    assert.equal(r.error, '실행할 명령이 없습니다.');
+    assert.equal(r.error, ko('err.noCommand'));
     assert.equal(r.result, undefined);
   });
 
@@ -139,7 +140,7 @@ describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true
     for (const text of ['', '   ', '\n\t ', undefined, null]) {
       const r = await rq({ op: 'write', id: s.id, text });
       assert.equal(r.ok, false, JSON.stringify(text));
-      assert.equal(r.error, '보낼 내용이 없습니다.');
+      assert.equal(r.error, ko('err.nothingToSay'));
     }
     await ok({ op: 'write', id: s.id, text: 'real' });
     assert.ok(await seen(s.id, /got:\[real\]/), '앞에서 빈 줄이 들어갔다면 got:[]가 먼저 찍힌다');
@@ -165,7 +166,7 @@ describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true
     assert.ok(await gone(s.id), 'AI가 끝나면 목록에서 빠진다');
     const r = await rq({ op: 'write', id: s.id, text: `touch ${marker}` });
     assert.equal(r.ok, false);
-    assert.match(r.error, /그 터미널이 없습니다/);
+    assert.match(r.error, koRe('err.ptyGone'));
     assert.equal(existsSync(marker), false);
   });
 
@@ -195,7 +196,7 @@ describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true
     for (const key of ['F13', 'Left', 'enter', 'rm -rf /', '', undefined]) {
       const r = await rq({ op: 'key', id: s.id, key });
       assert.equal(r.ok, false, String(key));
-      assert.match(r.error, /보낼 수 없는 키/, String(key));
+      assert.match(r.error, koRe('err.keyNotAllowed'), String(key));
     }
     await ok({ op: 'write', id: s.id, text: 'end' });
     assert.ok(await seen(s.id, /got:\[end\]/), '거절한 키가 들어갔다면 end 앞에 글자가 붙거나 빈 줄이 먼저 제출된다');
@@ -247,7 +248,7 @@ describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true
     for (const m of [{ op: 'screen' }, { op: 'write', text: 'x' }, { op: 'key', key: 'Enter' }, { op: 'resize', cols: 80, rows: 24 }, { op: 'kill' }]) {
       const r = await rq({ ...m, id });
       assert.equal(r.ok, false, m.op);
-      assert.match(r.error, /그 터미널이 없습니다/, m.op);
+      assert.match(r.error, koRe('err.ptyGone'), m.op);
     }
   });
 
@@ -260,7 +261,7 @@ describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true
     assert.ok(await gone(s.id));
     const r = await kill(s.id);
     assert.equal(r.ok, false);
-    assert.match(r.error, /그 터미널이 없습니다/);
+    assert.match(r.error, koRe('err.ptyGone'));
   });
 
   test('터미널 닫힘(SIGHUP)을 무시하는 프로그램은 3초 뒤 SIGTERM으로 끝낸다', async () => {
@@ -292,7 +293,7 @@ describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true
     const c = open(D.sock);
     c.send('{깨진 요청\n');
     assert.ok(await until(() => c.closed));
-    assert.deepEqual(c.head(), { ok: false, error: '잘못된 요청' });
+    assert.deepEqual(c.head(), { ok: false, error: ko('err.badReq') });
     assert.equal((await ok({ op: 'ping' })).pid, D.child.pid, '데몬은 그대로 돈다');
   });
 
@@ -301,7 +302,7 @@ describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true
     const c = open(D.sock);
     c.send({ op: 'exec', cmd: 'touch /tmp/x' });
     assert.ok(await until(() => c.buf.includes('\n')));
-    assert.deepEqual(c.head(), { ok: false, error: '모르는 요청: exec' });
+    assert.deepEqual(c.head(), { ok: false, error: ko('err.unknownOp', { op: 'exec' }) });
     c.send({ op: 'ping' });
     assert.ok(await until(() => c.buf.split('\n').length >= 3));
     assert.equal(JSON.parse(c.buf.split('\n')[1]).ok, true);
@@ -334,7 +335,7 @@ describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true
     c.send({ op: 'attach', id: '0000dead' });
     assert.ok(await until(() => c.closed));
     assert.equal(c.head().ok, false);
-    assert.match(c.head().error, /그 터미널이 없습니다/);
+    assert.match(c.head().error, koRe('err.ptyGone'));
   });
 
   test('두 곳에서 붙으면 둘 다 출력을 받고, 한쪽이 떨어져도 세션은 계속 돈다', async t => {
@@ -362,7 +363,7 @@ describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true
     assert.ok(await until(() => c.buf.includes('ready')));
     c.send('\r');
     assert.ok(await until(() => c.closed));
-    assert.ok(c.buf.includes('[lycao] 세션이 끝났습니다 (종료 코드 7).'), c.buf);
+    assert.ok(c.buf.includes(ko('pty.ended', { code: 7 }).trim()), c.buf);
     assert.ok(await gone(s.id));
   });
 

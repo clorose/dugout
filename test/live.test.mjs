@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, statSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-live-'));
 const ROOT = join(tmp, 'root');
@@ -94,7 +95,7 @@ test('tmux 칸의 Claude는 Claude 세션의 이름과 상태를 따르고 답�
 test('Claude가 아닌 tmux 칸은 화면에서 미리보기를 읽고, lycao가 띄운 세션은 "Codex 세션"으로 보인다', () => {
   const { orca, panes, claude } = fixture('%merge-c');
   const by = Object.fromEntries(mergeSessions({ orca, panes, claude, table, now }).map(x => [x.id, x]));
-  assert.deepEqual([by['tmux:%merge-c'].title, by['tmux:%merge-c'].agent, by['tmux:%merge-c'].reply.text], ['Codex 세션', 'codex', '테스트 통과']);
+  assert.deepEqual([by['tmux:%merge-c'].title, by['tmux:%merge-c'].agent, by['tmux:%merge-c'].reply.text], [ko('live.sessionTitle', { name: 'Codex' }), 'codex', '테스트 통과']);
   assert.deepEqual([by['tmux:%merge-c'].status, by['tmux:%merge-c'].claudeId, by['tmux:%merge-c'].canReply, by['tmux:%merge-c'].reply.label], ['idle', null, true, 'Codex']);
 });
 
@@ -167,10 +168,10 @@ test('lycao 터미널의 Claude는 pid로 Claude 세션과 이어져 그 이름�
 test('lycao 터미널의 AI는 띄운 CLI 이름이나 명령으로 가린다', () => {
   const pty = o => ({ id: 'a1b2c3d4', args: [], pid: 7100, cwd: '/tmp/p/api', title: null, changedAt: now - 60_000, screen: '', ...o });
   const rows = [
-    ['codex로 띄움', pty({ cli: 'codex', cmd: 'codex' }), 'codex', 'Codex 세션'],
-    ['glm으로 띄움(프로세스는 opencode)', pty({ cli: 'glm', cmd: 'opencode', args: ['--standalone'] }), 'glm', 'GLM 세션'],
-    ['lycao run node …/codex', pty({ cmd: 'node', args: ['/opt/homebrew/bin/codex'] }), 'codex', 'Codex 세션'],
-    ['lycao run agy', pty({ cmd: 'agy' }), 'agy', 'Antigravity 세션'],
+    ['codex로 띄움', pty({ cli: 'codex', cmd: 'codex' }), 'codex', ko('live.sessionTitle', { name: 'Codex' })],
+    ['glm으로 띄움(프로세스는 opencode)', pty({ cli: 'glm', cmd: 'opencode', args: ['--standalone'] }), 'glm', ko('live.sessionTitle', { name: 'GLM' })],
+    ['lycao run node …/codex', pty({ cmd: 'node', args: ['/opt/homebrew/bin/codex'] }), 'codex', ko('live.sessionTitle', { name: 'Codex' })],
+    ['lycao run agy', pty({ cmd: 'agy' }), 'agy', ko('live.sessionTitle', { name: 'Antigravity' })],
     ['터미널이 준 제목이 있으면 그 제목', pty({ cli: 'opencode', cmd: 'opencode', title: 'api 서버 손보기' }), 'opencode', 'api 서버 손보기'],
   ];
   for (const [name, t, agent, title] of rows) {
@@ -315,7 +316,7 @@ test('같은 세션을 두 번 숨겨도 하나만 남고, 숨기지 않은 세�
 for (const [name, id] of [['빈 글자', ''], ['undefined', undefined], ['숫자', 42], ['배열', ['o1']]]) {
   test(`숨길 세션 ID가 ${name}이면 거절하고 파일을 건드리지 않는다`, () => {
     rmSync(hiddenFile, { force: true });
-    assert.throws(() => hideSession(id), /세션 ID가 없습니다/);
+    assert.throws(() => hideSession(id), koRe('err.noSessionId'));
     assert.equal(existsSync(hiddenFile), false);
   });
 }

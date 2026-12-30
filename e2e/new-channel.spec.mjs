@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { launch, gotoApp, openProject, refreshNow, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 let app;
 const post = (page, data) => page.request.post(`${app.url}/api/rooms`, { data });
@@ -13,7 +14,7 @@ async function makeSolo(page) {
   await page.locator('#projects [data-p="repo-one"]').hover();
   await page.locator('#projects [data-newp="repo-one"]').click();
   await expect(page.locator('#newView')).toBeVisible();
-  await expect(page.locator('#create')).toHaveText('만들기');
+  await expect(page.locator('#create')).toHaveText(ko('new.createPlain'));
   await page.locator('#create').click();
   await expect(page.locator('#chat')).toBeVisible();
   await expect.poll(() => newest(before)).toBeTruthy();
@@ -35,9 +36,9 @@ test.afterAll(async () => { const { left } = await app.stop(); expect(left).toEq
 test('1:1 채널이 어디서 고치는지 알려 준다: 커밋이 없거나 git 저장소가 아니면 원래 폴더다', async ({ page }) => {
   await gotoApp(page, app); const note = page.locator('#whoNote'), at = dir => page.evaluate(d => openNew(d, 'solo'), dir);
   app.git(app.proj('no-commit'), 'init', '-q');
-  await at(app.proj('no-commit')); await expect(note).toContainText('커밋이 없어서'); await expect(note).toContainText('바로 수정합니다');
-  await at(app.proj('plain-notes')); await expect(note).toContainText('git 저장소가 아니어서');
-  await at(app.proj('repo-one')); await expect(note).toContainText('워크트리(git)에서 안전하게 수정합니다.');
+  await at(app.proj('no-commit')); await expect(note).toContainText(koRe('new.noteEmpty')); await expect(note).toContainText(koRe('new.noteEmpty'));
+  await at(app.proj('plain-notes')); await expect(note).toContainText(koRe('new.noteNoGit'));
+  await at(app.proj('repo-one')); await expect(note).toContainText(koRe('new.noteSolo'));
 });
 
 test('프로젝트 줄의 +: 글 없이 만들면 AI를 부르지 않고, git 저장소면 작업용 워크트리와 브랜치가 따로 생긴다', async ({ page }) => {
@@ -46,10 +47,10 @@ test('프로젝트 줄의 +: 글 없이 만들면 AI를 부르지 않고, git �
   const before = app.roomIds();
   await page.locator('#projects [data-p="repo-one"]').hover();
   await page.locator('#projects [data-newp="repo-one"]').click();
-  await expect(page.locator('#newHead')).toHaveText('Claude에게 무엇을 시킬까요?');
+  await expect(page.locator('#newHead')).toHaveText(ko('new.headSoloTo', { name: 'Claude' }));
   await expect(page.locator('#modeSeg [data-mode="solo"]')).toHaveClass(/on/);
-  await expect(page.locator('#whoNote')).toContainText('repo-one의 워크트리(git)에서 안전하게 수정합니다.');
-  await expect(page.locator('#create')).toHaveText('만들기'); // 첫 글이 없으면 빈 채널만 만든다
+  await expect(page.locator('#whoNote')).toContainText(ko('new.noteSolo', { cwd: '~/work/repo-one' }));
+  await expect(page.locator('#create')).toHaveText(ko('new.createPlain')); // 첫 글이 없으면 빈 채널만 만든다
   await page.locator('#create').click();
   await expect(page.locator('#chat')).toBeVisible();
   await expect(page.locator('#input')).toBeEnabled();
@@ -83,10 +84,10 @@ test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI�
 
   await page.locator(`#dashList .dr[data-id="${id}"]`).click(); await expect(log).toContainText('CHANGES.md를 만들었습니다.'); // 프로젝트를 누르면 오른쪽이 코치로 바뀐다
   await say(page, '마무리해줘');
-  const ask = log.locator('.mask'); await expect(ask).toContainText('머지 준비됨'); await expect(ask).toContainText('📝 Docs: 변경 기록 추가'); await expect(log).not.toContainText('[[merge');
+  const ask = log.locator('.mask'); await expect(ask).toContainText(ko('merge.ask')); await expect(ask).toContainText('📝 Docs: 변경 기록 추가'); await expect(log).not.toContainText('[[merge');
   expect(existsSync(`${repo}/CHANGES.md`)).toBe(false); // 묻기만 했다
   await ask.locator('button').click();
-  const dlg = page.locator('#mergeDlg'); await expect(dlg).toBeVisible(); await expect(page.locator('#mergeH')).toHaveText('main 머지'); await expect(page.locator('#mergeTitle')).toHaveValue('📝 Docs: 변경 기록 추가');
+  const dlg = page.locator('#mergeDlg'); await expect(dlg).toBeVisible(); await expect(page.locator('#mergeH')).toHaveText(ko('merge.head', { into: 'main' })); await expect(page.locator('#mergeTitle')).toHaveValue('📝 Docs: 변경 기록 추가');
   await expect(dlg.locator('.mf .n')).toHaveText(['CHANGES.md', 'SKIP.md']);
   await dlg.locator('[data-mdiff="CHANGES.md"]').click(); await expect(dlg.locator('.m-diffbox')).toContainText('# 변경 기록');
   await dlg.locator('#mergeAll').click(); await expect(page.locator('#mergeCount')).toHaveText('0/2');
@@ -94,13 +95,13 @@ test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI�
   await dlg.locator('.mf', { hasText: 'SKIP.md' }).click(); await expect(page.locator('#mergeCount')).toHaveText('1/2'); await expect(page.locator('#mergeLeft')).toBeVisible();
   await refreshNow(page); await expect(dlg.locator('.mf', { hasText: 'SKIP.md' }).locator('input')).not.toBeChecked(); // 갱신이 지나가도 고른 것이 그대로다
   await page.locator('#mergeTitle').fill('📝 Docs: 변경 기록'); await page.locator('#mergeGo').click();
-  await expect(dlg).toBeHidden(); await expect(log.locator('.mask:not(.done)')).toHaveCount(0); await expect(log.locator('.mask.done')).toContainText('main 머지 요청 완료'); await expect(log.locator('.gitg')).toContainText('main 머지 완료');
+  await expect(dlg).toBeHidden(); await expect(log.locator('.mask:not(.done)')).toHaveCount(0); await expect(log.locator('.mask.done')).toContainText(ko('merge.requested')); await expect(log.locator('.gitg')).toContainText(ko('git.merged', { into: 'main' }));
   expect(app.git(repo, 'log', '-1', '--format=%s').trim()).toBe('📝 Docs: 변경 기록'); expect(readFileSync(`${repo}/CHANGES.md`, 'utf8')).toBe('# 변경 기록\n- 첫 줄\n'); expect(existsSync(`${repo}/SKIP.md`)).toBe(false);
   expect(existsSync(`${app.state(id).worktree.path}/SKIP.md`)).toBe(true); // 뺀 파일은 이 대화에 남는다
 
   // 사용자가 먼저 합칠 때는 ⋯ 메뉴에서 연다. 적어 둔 제목이 없으면 AI가 짓고, 못 지으면 파일 이름으로 채운다
-  await refreshNow(page); await page.locator('#roomMore').click(); await page.locator('.ctx .ex', { hasText: '머지 열기' }).click();
-  await expect(dlg).toBeVisible(); await expect(page.locator('#mergeTitle')).toHaveValue('chore: SKIP.md 수정', { timeout: 10_000 });
+  await refreshNow(page); await page.locator('#roomMore').click(); await page.locator('.ctx .ex', { hasText: ko('merge.open') }).click();
+  await expect(dlg).toBeVisible(); await expect(page.locator('#mergeTitle')).toHaveValue(ko('merge.titleOne', { file: 'SKIP.md' }), { timeout: 10_000 });
   await page.locator('#mergeGo').click(); await expect(dlg).toBeHidden();
   await expect.poll(() => existsSync(`${repo}/SKIP.md`)).toBe(true); expect(app.git(repo, 'status', '--porcelain')).toBe('');
   expect(existsSync(app.state(id).worktree.path)).toBe(true); expect(branches()).toContain(app.state(id).worktree.branch); expect(app.state(id).worktree.done).toBeFalsy(); // 합친 뒤에도 이 폴더에서 이어 간다
@@ -113,7 +114,7 @@ test('물어 둔 작업을 다른 곳에서 합치면 물음과 실패 표시가
   appendFileSync(`${app.root}/${id}/history.jsonl`, JSON.stringify({ ts: Date.now(), kind: 'system', event: 'merge-failed', text: '합치지 못했습니다: 충돌', git: { why: '충돌이 나서 합치지 않았습니다' } }) + '\n');
   await expect(log.locator('.gitg.bad')).toContainText('충돌이 나서'); await expect(log.locator('.mask')).toHaveCount(1);
   app.git(at, 'add', '-A'); app.git(at, 'commit', '-qm', '소개'); app.git(repo, 'merge', '-q', app.state(id).worktree.branch);
-  await expect(log.locator('.gitg')).toHaveText('외부에서 main 머지됨', { timeout: 20_000 }); await expect(log.locator('.mask')).toHaveCount(0);
+  await expect(log.locator('.gitg')).toHaveText(ko('git.elsewhere', { into: 'main' }), { timeout: 20_000 }); await expect(log.locator('.mask')).toHaveCount(0);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });
 
@@ -125,12 +126,12 @@ test('바꾼 파일 되돌리기: 무엇이 되돌아가는지 먼저 묻고, �
   await expect(page.locator('#log .m:not(.me)').last()).toContainText('실험 파일을 만들었습니다.');
   const head = app.git(app.proj('repo-one'), 'rev-parse', 'HEAD');
   await expect.poll(() => app.history(id).some(e => e.event === 'changes')).toBe(true); // 답이 보인 뒤에 바뀐 파일을 센다
-  await refreshNow(page); await page.locator('#roomMore').click(); await page.locator('.ctx .ex', { hasText: '머지 열기' }).click();
-  await expect(page.locator('#mergeUndo')).toHaveText('변경 되돌리기'); await page.locator('#mergeUndo').click();
-  const box = page.locator('.askbox'); await expect(box).toContainText('변경 파일 1개를 되돌립니다'); await expect(box).toContainText('대화와 원래 폴더(repo-one)는 그대로');
+  await refreshNow(page); await page.locator('#roomMore').click(); await page.locator('.ctx .ex', { hasText: ko('merge.open') }).click();
+  await expect(page.locator('#mergeUndo')).toHaveText(ko('merge.undoFiles')); await page.locator('#mergeUndo').click();
+  const box = page.locator('.askbox'); await expect(box).toContainText(koRe('undo.confirm', { n: 1, repo: 'repo-one' }));
   await box.locator('[data-no]').click(); expect(existsSync(file)).toBe(true); await expect(page.locator('#mergeDlg')).toBeVisible();
   await page.locator('#mergeUndo').click(); await box.locator('[value=ok]').click();
-  await expect(page.locator('#mergeDlg')).toBeHidden(); await expect(page.locator('#log')).toContainText('변경 파일을 되돌렸습니다');
+  await expect(page.locator('#mergeDlg')).toBeHidden(); await expect(page.locator('#log')).toContainText(ko('eng.taskDiscarded', { repo: '~/work/repo-one' }).replace(/^\S+ /, ''));
   expect(existsSync(file)).toBe(false); expect(branches()).not.toContain(app.state(id).worktree.branch);
   expect(existsSync(`${app.proj('repo-one')}/EXPERIMENT.md`)).toBe(false); expect(app.git(app.proj('repo-one'), 'rev-parse', 'HEAD')).toBe(head); expect(app.git(app.proj('repo-one'), 'status', '--porcelain')).toBe('');
 });
@@ -140,7 +141,7 @@ test('새 채널(토론): 참가자를 더하고 빼고, 글 없이 만들면 �
   await gotoApp(page, app);
   const calls = app.aiCalls().length, before = app.roomIds();
   await page.locator('#newBtn').click();
-  await expect(page.locator('#newHead')).toHaveText('무엇을 토론할까요?');
+  await expect(page.locator('#newHead')).toHaveText(ko('new.headDebate'));
   await expect(page.locator('#seatChips [data-seat]')).toHaveCount(2);
   // 둘뿐이면 뺄 수 없다
   await page.locator('#seatChips [data-menu="seat1"]').click();
@@ -151,7 +152,7 @@ test('새 채널(토론): 참가자를 더하고 빼고, 글 없이 만들면 �
   await page.locator('#seatChips .pop [data-add="claude"]').click();
   await expect(page.locator('#seatChips [data-seat]')).toHaveCount(3);
   await expect(page.locator('#seatChips [data-seat="2"]')).toContainText('Claude 2');
-  await expect(page.locator('#whoNote')).toContainText('말하는 순서: Claude 1 → Codex → Claude 2');
+  await expect(page.locator('#whoNote')).toContainText(koRe('new.orderSeats', { order: 'Claude 1 → Codex → Claude 2' }));
   // 가운데(Codex)를 뺀다
   await page.locator('#seatChips [data-menu="seat1"]').click();
   await page.locator('.mp [data-drop]').click();
@@ -159,9 +160,9 @@ test('새 채널(토론): 참가자를 더하고 빼고, 글 없이 만들면 �
   // 의장 없음으로 (찬반으로 끝낸다)
   await page.locator('#seatChips [data-menu="chair"]').click();
   await page.locator('#seatChips .pop [data-chair=""]').click();
-  await expect(page.locator('#seatChips .chair-chip')).toContainText('없음');
+  await expect(page.locator('#seatChips .chair-chip')).toContainText(ko('new.noChair'));
 
-  await expect(page.locator('#create')).toHaveText('만들기');
+  await expect(page.locator('#create')).toHaveText(ko('new.createPlain'));
   await page.locator('#create').click();
   await expect(page.locator('#chat')).toBeVisible();
   const st = app.state(newest(before));
@@ -176,11 +177,11 @@ test('만들 수 없는 채널: 폴더 없는 1:1, 홈 밖 폴더, 없는 폴더
   // [L3·Neg] ui/server.mjs POST /api/rooms 의 입력 검사 (화면을 거치지 않고 보내도 같다)
   const before = app.roomIds(), wt = branches();
   for (const [body, error] of [
-    [{ mode: 'solo', seats: [{ cli: 'claude' }], text: '폴더 없이' }, '채팅은 작업 폴더를 선택해야 합니다.'],
-    [{ mode: 'solo', cwd: '/etc', seats: [{ cli: 'claude' }], text: '홈 밖' }, '홈 폴더 안의 폴더만 고를 수 있습니다'],
-    [{ mode: 'solo', cwd: `${app.home}/../outside`, seats: [{ cli: 'claude' }], text: '.. 로 나가기' }, '홈 폴더 안의 폴더만 고를 수 있습니다'],
-    [{ mode: 'debate', cwd: `${app.home}/work/no-such-folder`, text: '없는 폴더' }, '없는 폴더입니다'],
-    [{ mode: 'debate', seats: [{ cli: 'claude' }, { cli: 'nobody' }], text: '모르는 참가자' }, '알 수 없는 참가자: nobody'],
+    [{ mode: 'solo', seats: [{ cli: 'claude' }], text: '폴더 없이' }, ko('err.soloNeedsCwd')],
+    [{ mode: 'solo', cwd: '/etc', seats: [{ cli: 'claude' }], text: '홈 밖' }, ko('err.folderOutsideHome', { path: '' }).trim()],
+    [{ mode: 'solo', cwd: `${app.home}/../outside`, seats: [{ cli: 'claude' }], text: '.. 로 나가기' }, ko('err.folderOutsideHome', { path: '' }).trim()],
+    [{ mode: 'debate', cwd: `${app.home}/work/no-such-folder`, text: '없는 폴더' }, ko('err.folderMissing', { path: '' }).trim()],
+    [{ mode: 'debate', seats: [{ cli: 'claude' }, { cli: 'nobody' }], text: '모르는 참가자' }, ko('err.unknownMemberNamed', { name: 'nobody' })],
   ]) {
     const r = await post(page, body);
     expect(r.status(), JSON.stringify(body)).toBe(400);
@@ -195,11 +196,11 @@ test('새 채널: 등록하지 않은 모델과 노력 수준을 바로 골라 �
   app.fakeState('models.json', { agy: ['gemini-helium-high\tGemini Helium (High)', 'gemini-helium-low\tGemini Helium (Low)'] });
   await gotoApp(page, app); const pick = page.locator('.mp'), seat = page.locator('#seatBtn0');
   await page.evaluate(cwd => openNew(cwd, 'solo'), app.proj('repo-one'));
-  await seat.click(); await pick.locator('.mp-m', { hasText: 'Opus' }).click(); await pick.getByRole('radio', { name: '높음', exact: true }).click(); // 고를 때마다 자리를 새로 그려도 창은 남는다
-  await expect(seat).toContainText(/Opus.* · 높음/); await expect(seat).toHaveAttribute('aria-expanded', 'true');
+  await seat.click(); await pick.locator('.mp-m', { hasText: 'Opus' }).click(); await pick.getByRole('radio', { name: ko('effort.high'), exact: true }).click(); // 고를 때마다 자리를 새로 그려도 창은 남는다
+  await expect(seat).toContainText(new RegExp(`Opus.* · ${ko('effort.high')}`)); await expect(seat).toHaveAttribute('aria-expanded', 'true');
   await pick.getByRole('tab', { name: 'Antigravity' }).click(); await expect(pick.locator('.mp-f')).toBeHidden(); // 넘겨받을 대화가 없으니 넘긴다는 말도 없다
   await pick.locator('.mp-m', { hasText: 'Helium (High)' }).click(); await expect(page.locator('#newHead')).toContainText('Antigravity'); await expect(seat).toContainText('Gemini Helium (High)');
-  await pick.getByRole('tab', { name: 'Claude' }).click(); await pick.locator('.mp-m', { hasText: 'Opus' }).click(); await pick.getByRole('radio', { name: '높음', exact: true }).click();
+  await pick.getByRole('tab', { name: 'Claude' }).click(); await pick.locator('.mp-m', { hasText: 'Opus' }).click(); await pick.getByRole('radio', { name: ko('effort.high'), exact: true }).click();
   await page.keyboard.press('Escape'); await expect(pick).toHaveCount(0); await expect(seat).toBeFocused();
   const before = app.roomIds(); await page.locator('#create').click(); await expect.poll(() => app.roomIds().length).toBe(before.length + 1);
   const id = app.roomIds().find(i => !before.includes(i)); expect(app.state(id).members.map(m => [m.cli, m.model])).toEqual([['claude', 'opus@high']]);

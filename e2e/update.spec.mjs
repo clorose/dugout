@@ -2,6 +2,7 @@
 // 근거: "새 버전 확인" 요구사항 4. 앱의 답은 updateSay를 직접 불러 흉내 내고, /api/update는 가짜 답을 준다 (npm에 닿지 않는다)
 import { test, expect } from '@playwright/test';
 import { launch, gotoApp, overflowX, watchErrors } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 let app;
 test.beforeAll(async () => { app = await launch(); });
@@ -49,14 +50,14 @@ test('맥 앱: 켜면 한 번 확인하고, 창에서 눌러야 한 번만 설�
   await expect.poll(() => asked(page, 'update-check')).toBe(1);
   await expect(page.locator('#updBtn')).toBeHidden();
   await say(page, { state: 'new', version: '0.1.4' });
-  await expect(page.locator('#updBtn')).toBeVisible(); await expect(page.locator('#updBtn')).toHaveText('v0.1.4 업데이트');
+  await expect(page.locator('#updBtn')).toBeVisible(); await expect(page.locator('#updBtn')).toHaveText(ko('upd.btn', { v: '0.1.4' }));
   await page.locator('#updBtn').click(); await expect(page.locator('#updDlg')).toBeVisible();
   expect(await asked(page, 'update-install')).toBe(0);
   await page.evaluate(() => { document.querySelector('#updGo').click(); document.querySelector('#updGo').click(); });
   await expect.poll(() => asked(page, 'update-install')).toBe(1);
   await say(page, { state: 'getting', pct: 37 });
   await expect(page.locator('#updLead')).toContainText('37%'); await expect(page.locator('#updBar')).toHaveAttribute('value', '37'); await expect(page.locator('#updGo')).toBeHidden();
-  await say(page, { state: 'putting' }); await expect(page.locator('#updLead')).toContainText('설치 중'); await expect(page.locator('#updGo')).toBeHidden();
+  await say(page, { state: 'putting' }); await expect(page.locator('#updLead')).toContainText(koRe('upd.putting')); await expect(page.locator('#updGo')).toBeHidden();
   expect(await asked(page, 'update-install')).toBe(1);
   await say(page, { state: 'failed', text: '서명이 맞지 않습니다' });
   await expect(page.locator('#updErr')).toContainText('서명이 맞지 않습니다'); await expect(page.locator('#updGo')).toBeEnabled();
@@ -100,14 +101,14 @@ for (const width of [1440, 390]) test(`코드 묶음 ${width}px: 새 커밋이 �
     setTimeout(() => { if (next === 'fail') failed = { at: 5, why: 'start' }; else { down = true; setTimeout(() => { down = false; at = code; }, 1200); } }, 900);
   });
   await page.setViewportSize({ width, height: 844 }); await gotoApp(page, app); await page.waitForFunction(() => UPD.how === 'code' && UPD.state === 'none'); await expect(page.locator('#updBtnTx')).toBeHidden();
-  code = 200; await page.evaluate(() => refresh()); await expect(page.locator('#updBtnTx')).toHaveText('업데이트 (새 커밋 3개)');
-  await page.evaluate(() => document.querySelector('#updBtn').click()); await expect(page.locator('#updGo')).toHaveText('업데이트'); await expect(page.locator('#updNotes')).toBeHidden(); await fits(page, '#updDlg'); await page.screenshot({ path: test.info().outputPath('code.png') });
-  await page.locator('#updGo').click(); await expect(page.locator('#updGo')).toBeHidden(); await expect(page.locator('#updErr')).toContainText('이전 코드로 되돌렸습니다'); await expect(page.locator('#updGo')).toBeEnabled();
+  code = 200; await page.evaluate(() => refresh()); await expect(page.locator('#updBtnTx')).toHaveText(ko('upd.btnMain', { n: '3' }));
+  await page.evaluate(() => document.querySelector('#updBtn').click()); await expect(page.locator('#updGo')).toHaveText(ko('upd.goCode')); await expect(page.locator('#updNotes')).toBeHidden(); await fits(page, '#updDlg'); await page.screenshot({ path: test.info().outputPath('code.png') });
+  await page.locator('#updGo').click(); await expect(page.locator('#updGo')).toBeHidden(); await expect(page.locator('#updErr')).toContainText(koRe('upd.back')); await expect(page.locator('#updGo')).toBeEnabled();
   next = 'ok'; await page.evaluate(() => { window.__old = 1; });
   // 진행도: 받은 양, 지금 버전이 끝나는 단계, 새 버전이 켜지는 단계가 차례로 보이고 숫자는 줄지 않는다
   const seen = []; await page.exposeFunction('__saw', t => { seen.push(t); });
   await page.evaluate(() => { new MutationObserver(() => window.__saw(`${UPD.state} ${document.querySelector('#updBar').value} ${document.querySelector('#updLead').textContent}`)).observe(document.querySelector('#updLead'), { childList: true, characterData: true, subtree: true }); });
-  await page.locator('#updGo').click(); await expect(page.locator('#updLead')).toContainText('이전 버전 종료 중'); await fits(page, '#updDlg'); await page.screenshot({ path: test.info().outputPath('ending.png') }); await page.waitForFunction(() => !window.__old && typeof UPD !== 'undefined' && UPD.state === 'none'); await expect(page.locator('#updBtnTx')).toBeHidden(); expect(puts).toHaveLength(2);
+  await page.locator('#updGo').click(); await expect(page.locator('#updLead')).toContainText(koRe('upd.applying')); await fits(page, '#updDlg'); await page.screenshot({ path: test.info().outputPath('ending.png') }); await page.waitForFunction(() => !window.__old && typeof UPD !== 'undefined' && UPD.state === 'none'); await expect(page.locator('#updBtnTx')).toBeHidden(); expect(puts).toHaveLength(2);
   const n = seen.map(t => Number(/(\d+)%/.exec(t)?.[1])).filter(x => x >= 0); expect(n).toEqual([...n].sort((a, b) => a - b)); expect(n).toContain(30); expect(n.at(-1)).toBe(100);
   expect(seen.some(t => t.startsWith('starting') && !t.includes('100%'))).toBe(true); for (const t of seen) if (/%/.test(t)) expect(t.split(' ')[1]).toBe(/(\d+)%/.exec(t)[1]);
 });
@@ -115,7 +116,7 @@ for (const width of [1440, 390]) test(`코드 묶음 ${width}px: 새 커밋이 �
 test('npm으로 깐 곳: 창에 명령이 보이고 설치 버튼은 없다. 끄면 POST를 보내지 않는다', async ({ page }) => {
   const calls = await npmRoute(page);
   await gotoApp(page, app);
-  await expect(page.locator('#updBtn')).toHaveText('v0.1.4 업데이트');
+  await expect(page.locator('#updBtn')).toHaveText(ko('upd.btn', { v: '0.1.4' }));
   expect(calls.filter(m => m === 'POST')).toHaveLength(1);
   await page.locator('#updBtn').click();
   await expect(page.locator('#updCmd code')).toHaveText('npm i -g lycao@latest'); await expect(page.locator('#updGo')).toBeHidden();
@@ -157,7 +158,7 @@ test.describe('폰 390px', () => {
 
   test('npm으로 깐 곳의 창이 가로로 넘치지 않는다', async ({ page }) => {
     await npmRoute(page); await gotoApp(page, app);
-    await expect(page.locator('#updBtnTx')).toHaveText('v0.1.4 업데이트');
+    await expect(page.locator('#updBtnTx')).toHaveText(ko('upd.btn', { v: '0.1.4' }));
     await page.evaluate(() => document.querySelector('#updBtn').click());
     await expect(page.locator('#updCmd code')).toBeVisible(); await fits(page, '#updDlg');
   });

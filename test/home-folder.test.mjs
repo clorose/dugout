@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-home-'))), ROOT = join(tmp, 'root'), BIN = join(tmp, 'bin'), ORCA = join(tmp, 'orca'), SC = join(tmp, 'sc.json'), LOG = join(tmp, 'calls.jsonl');
 for (const d of [ROOT, BIN, join(tmp, 'home')]) mkdirSync(d, { recursive: true });
@@ -63,7 +64,7 @@ test('[R1] 기본 브랜치는 origin/HEAD, 없으면 main, 그다음 master. �
   assert.deepEqual([both, master, remote].map(d => baseBranch(d).base), ['main', 'master', 'develop']);
   const wt = moveHome(remote); clean(remote, 'develop'); assert.equal(wt.branch, 'main'); // main이어도 기본 브랜치가 아니면 그 브랜치째 옮긴다
   const none = onBranch(repo(undefined, 'trunk')); put(none, 'app.js', '2\n');
-  assert.equal(baseBranch(none).base, null); refuses(none, /기본 브랜치/); assert.throws(() => pullHome(none), /기본 브랜치/);
+  assert.equal(baseBranch(none).base, null); refuses(none, koRe('home.noBase')); assert.throws(() => pullHome(none), koRe('home.noBase'));
 });
 
 // ---------- [R2] 그대로 옮기기 ----------
@@ -126,7 +127,7 @@ test('[R2] 브랜치 없이 커밋만 꺼냈거나 main에 안 한 변경이 있
 });
 
 test('[R2] 옮길 것이 없는 깨끗한 main은 아무것도 만들지 않는다. 안 한 변경이 없는 기능 브랜치는 브랜치만 옮긴다', () => {
-  const d = repo(); put(d, '.gitignore', '.env\n'); commit(d); put(d, '.env', 'K\n'); refuses(d, /옮길 변경이 없습니다/);
+  const d = repo(); put(d, '.gitignore', '.env\n'); commit(d); put(d, '.env', 'K\n'); refuses(d, koRe('home.nothing'));
   onBranch(d, 'feat/only'); forget(); const wt = moveHome(d); clean(d); assert.equal(git(wt.path, 'branch', '--show-current'), 'feat/only');
 });
 
@@ -155,24 +156,24 @@ test('[R3] 원래 폴더에서 post-checkout 훅이 실패해도 브랜치까지
 // ---------- [R4] 옮기지 않는 때 ----------
 const conflicting = () => { const d = repo(); git(d, 'switch', '-qc', 'other'); put(d, 'app.js', 'other\n'); commit(d); put(d, 'b.js', 'b\n'); commit(d); git(d, 'switch', '-q', 'main'); onBranch(d); put(d, 'app.js', 'mine\n'); commit(d); return d; };
 for (const [name, make, why] of [
-  ['끝나지 않은 머지', d => { assert.notEqual(tryGit(d, 'merge', 'other').status, 0); }, /끝나지 않았/],
-  ['충돌을 풀었지만 커밋하지 않은 머지', d => { tryGit(d, 'merge', 'other'); put(d, 'app.js', 'done\n'); git(d, 'add', 'app.js'); }, /끝나지 않았/],
-  ['끝나지 않은 rebase', d => { assert.notEqual(tryGit(d, 'rebase', 'other').status, 0); }, /끝나지 않았/],
-  ['끝나지 않은 cherry-pick', d => { assert.notEqual(tryGit(d, 'cherry-pick', 'other~1').status, 0); }, /끝나지 않았/],
-  ['첫 충돌은 커밋했고 나머지가 남은 cherry-pick', d => { tryGit(d, 'cherry-pick', 'other~1', 'other'); put(d, 'app.js', 'done\n'); git(d, 'add', 'app.js'); git(d, 'commit', '-qm', 'r'); assert.match(git(d, 'status'), /[Cc]herry-pick.*in progress/); }, /끝나지 않았/],
-  ['main에서 첫 충돌은 커밋했고 나머지가 남은 cherry-pick', d => { git(d, 'switch', '-q', 'main'); put(d, 'app.js', 'main\n'); commit(d); tryGit(d, 'cherry-pick', 'other~1', 'other'); put(d, 'app.js', 'done\n'); git(d, 'add', 'app.js'); git(d, 'commit', '-qm', 'r'); put(d, 'c.js', 'c\n'); assert.match(git(d, 'status'), /[Cc]herry-pick.*in progress/); }, /끝나지 않았/],
-  ['stash를 꺼내다 남은 충돌', d => { put(d, 'app.js', 'st\n'); git(d, 'stash', '-q'); put(d, 'app.js', 'newer\n'); commit(d); assert.notEqual(tryGit(d, 'stash', 'apply').status, 0); }, /끝나지 않았/],
-  ['main을 다른 폴더가 씀', d => { git(d, 'worktree', 'add', '-q', join(tmp, `main-at-${n}`), 'main'); }, /다른 폴더가 쓰고/],
+  ['끝나지 않은 머지', d => { assert.notEqual(tryGit(d, 'merge', 'other').status, 0); }, koRe('home.midway')],
+  ['충돌을 풀었지만 커밋하지 않은 머지', d => { tryGit(d, 'merge', 'other'); put(d, 'app.js', 'done\n'); git(d, 'add', 'app.js'); }, koRe('home.midway')],
+  ['끝나지 않은 rebase', d => { assert.notEqual(tryGit(d, 'rebase', 'other').status, 0); }, koRe('home.midway')],
+  ['끝나지 않은 cherry-pick', d => { assert.notEqual(tryGit(d, 'cherry-pick', 'other~1').status, 0); }, koRe('home.midway')],
+  ['첫 충돌은 커밋했고 나머지가 남은 cherry-pick', d => { tryGit(d, 'cherry-pick', 'other~1', 'other'); put(d, 'app.js', 'done\n'); git(d, 'add', 'app.js'); git(d, 'commit', '-qm', 'r'); assert.match(git(d, 'status'), /[Cc]herry-pick.*in progress/); }, koRe('home.midway')],
+  ['main에서 첫 충돌은 커밋했고 나머지가 남은 cherry-pick', d => { git(d, 'switch', '-q', 'main'); put(d, 'app.js', 'main\n'); commit(d); tryGit(d, 'cherry-pick', 'other~1', 'other'); put(d, 'app.js', 'done\n'); git(d, 'add', 'app.js'); git(d, 'commit', '-qm', 'r'); put(d, 'c.js', 'c\n'); assert.match(git(d, 'status'), /[Cc]herry-pick.*in progress/); }, koRe('home.midway')],
+  ['stash를 꺼내다 남은 충돌', d => { put(d, 'app.js', 'st\n'); git(d, 'stash', '-q'); put(d, 'app.js', 'newer\n'); commit(d); assert.notEqual(tryGit(d, 'stash', 'apply').status, 0); }, koRe('home.midway')],
+  ['main을 다른 폴더가 씀', d => { git(d, 'worktree', 'add', '-q', join(tmp, `main-at-${n}`), 'main'); }, koRe('home.elsewhere')],
   ['sparse checkout', d => { put(d, 'docs/a.md', 'a\n'); put(d, 'src/a.js', 'a\n'); commit(d); git(d, 'sparse-checkout', 'set', 'src'); }, /sparse checkout/],
   ['assume-unchanged로 숨긴 파일', d => { git(d, 'update-index', '--assume-unchanged', 'app.js'); put(d, 'app.js', '숨김\n'); }, /assume-unchanged/],
-  ...[['하위 모듈에서 고친 파일', s => put(s, 'app.js', 'edited\n')], ['하위 모듈의 새 파일', s => put(s, 'new.js', 'n\n')]].map(([t, edit]) => [t, d => { git(d, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', repo(), 'sub'); commit(d); edit(join(d, 'sub')); }, /하위 모듈/]),
+  ...[['하위 모듈에서 고친 파일', s => put(s, 'app.js', 'edited\n')], ['하위 모듈의 새 파일', s => put(s, 'new.js', 'n\n')]].map(([t, edit]) => [t, d => { git(d, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', repo(), 'sub'); commit(d); edit(join(d, 'sub')); }, koRe('home.submodule')]),
 ]) test(`[R4] ${name}: 옮기지 않고 까닭을 말한다`, () => { const d = conflicting(); make(d); refuses(d, why); });
 
 test('[R4] 저장소가 아닌 폴더, 커밋이 없는 저장소, 작업 폴더는 옮기지 않는다', () => {
   const plain = join(tmp, 'plain'), empty = join(tmp, 'empty'); mkdirSync(plain); mkdirSync(empty); git(empty, 'init', '-q', '-b', 'main'); put(empty, 'a', 'a');
-  for (const d of [plain, empty]) assert.throws(() => moveHome(d), /커밋이 있는 git 저장소/);
+  for (const d of [plain, empty]) assert.throws(() => moveHome(d), koRe('home.noGit'));
   assert.equal(read(empty, 'a'), 'a');
-  const d = repo(), side = join(tmp, 'side'); git(d, 'worktree', 'add', '-qb', 'feat/side', side); put(side, 'app.js', '2\n'); refuses(side, /원래 폴더가 아닙니다/);
+  const d = repo(), side = join(tmp, 'side'); git(d, 'worktree', 'add', '-qb', 'feat/side', side); put(side, 'app.js', '2\n'); refuses(side, koRe('home.noGit'));
 });
 
 // ---------- [R6] 받기 ----------
@@ -190,12 +191,12 @@ test('[R6] 받기: 알려진 origin/main까지 앞으로만 간다. 네트워크
   assert.deepEqual(pullHome(d), { n: 0 });
 });
 for (const [name, change, mine, why] of [
-  ['갈라졌을 때', undefined, d => { put(d, 'local.js', 'l\n'); commit(d); }, /바로 받을 수 없습니다/],
-  ['안 한 변경과 겹칠 때', undefined, d => put(d, 'app.js', 'editing\n'), /커밋 전 변경/],
+  ['갈라졌을 때', undefined, d => { put(d, 'local.js', 'l\n'); commit(d); }, koRe('home.apart')],
+  ['안 한 변경과 겹칠 때', undefined, d => put(d, 'app.js', 'editing\n'), koRe('err.mergeDirty')],
   ['스테이지한 변경과 겹칠 때', undefined, d => { put(d, 'app.js', 'staged\n'); git(d, 'add', 'app.js'); }, Error],
-  ['새 파일과 겹칠 때', d => put(d, 'add.js', 'remote\n'), d => put(d, 'add.js', 'mine\n'), /커밋 전 변경/],
+  ['새 파일과 겹칠 때', d => put(d, 'add.js', 'remote\n'), d => put(d, 'add.js', 'mine\n'), koRe('err.mergeDirty')],
   ['무시한 파일과 겹칠 때', d => put(d, '.env', 'remote\n'), d => { appendFileSync(join(d, '.git/info/exclude'), '.env\n'); put(d, '.env', 'mine\n'); }, Error],
-  ['원래 폴더가 main이 아닐 때', undefined, d => onBranch(d, 'feat/x'), /기본 브랜치/],
+  ['원래 폴더가 main이 아닐 때', undefined, d => onBranch(d, 'feat/x'), koRe('home.noBase')],
 ]) test(`[R6] 받기를 하지 않는다: ${name}`, () => { const { d } = behind(change); mine(d); forget(); const was = snap(d); assert.throws(() => pullHome(d), why); assert.deepEqual(snap(d), was); });
 
 // ---------- [R4·R5·R7] 채팅 ----------
@@ -224,8 +225,8 @@ for (const [name, busy] of [
   const d = onBranch(repo()); put(d, 'app.js', '2\n'); const undo = busy(d);
   try {
     const was = snap(d), said = [];
-    assert.match((await homeView(d)).stop ?? '', /일하거나 답을 기다리고/);
-    await assert.rejects(toMain(d, { say: async id => said.push(id) }), /일하거나 답을 기다리고/);
+    assert.match((await homeView(d)).stop ?? '', koRe('home.busy'));
+    await assert.rejects(toMain(d, { say: async id => said.push(id) }), koRe('home.busy'));
     assert.deepEqual([snap(d), said], [was, []]);
   } finally { undo(); }
 });

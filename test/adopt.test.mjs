@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dgl-adopt-'))), ROOT = join(tmp, 'root'), CL = join(tmp, 'claude'), CX = join(tmp, 'codex'), ORCA = join(tmp, 'orca'), SC = join(tmp, 'sc.json');
 process.env.HOME = tmp; process.env.LYCAO_LANG = 'ko';
@@ -31,7 +32,7 @@ const room = id => ({ st: loadState(join(ROOT, id)), log: loadHistory(join(ROOT,
 
 test('옮겨 적기: 도중에 한 말은 마지막 답에 접고, 이미지만 보낸 말도 남기고, 생각은 뺀다', () => {
   const h = toHistory([{ role: 'ai', text: '앞이 잘린 답', ts: 1 }, { role: 'user', text: '해 줘', ts: 2 }, { role: 'think', text: '음' }, { role: 'ai', text: '봅니다', ts: 3 }, { role: 'ai', text: '했습니다', ts: 4 }, { role: 'user', text: '', images: 2, ts: null }], { id: 'claude', cli: 'claude', label: 'Claude' });
-  assert.deepEqual(h.map(e => [e.kind, e.ts, e.text, e.turn, e.steps]), [['ai', 1, '앞이 잘린 답', 1, undefined], ['user', 2, '해 줘', undefined, undefined], ['ai', 4, '했습니다', 2, [{ text: '봅니다' }]], ['user', 4, '이미지 2장', undefined, undefined]]);
+  assert.deepEqual(h.map(e => [e.kind, e.ts, e.text, e.turn, e.steps]), [['ai', 1, '앞이 잘린 답', 1, undefined], ['user', 2, '해 줘', undefined, undefined], ['ai', 4, '했습니다', 2, [{ text: '봅니다' }]], ['user', 4, ko('adopt.images', { n: 2 }), undefined, undefined]]);
 });
 
 test('지난 Claude 대화: 하던 폴더·모델·노력 수준·권한으로, 원래 세션을 갈라서 잇는다. 원래 기록은 그대로다', async () => {
@@ -65,7 +66,7 @@ test('지난 Codex 대화: 첫 줄이 길어도 세션을 찾아 가른다', asy
 
 test('가를 수 없는 AI의 Orca 채팅은 옮겨 적은 대화만 갖고 새 세션으로 시작하고, 원래 채팅은 보관하지 않고 이전함으로 적는다. 색 태그는 새 채널로 간다', async () => {
   const cwd = dir('game'), agent = state => ({ orcaSessionId: 'o-1', kind: 'chat', agent: 'antigravity', state, worktreeId: `r::${cwd}`, repo: 'game', hostId: 'local', title: '규칙 정리', lastAssistantMessage: '네', updatedAt: 1 });
-  orca([agent('working')], []); await assert.rejects(adopt({ id: 'o-1' }), /응답 중/); assert.equal(loadTags().tags['o-1'], undefined);
+  orca([agent('working')], []); await assert.rejects(adopt({ id: 'o-1' }), koRe('err.adoptBusy')); assert.equal(loadTags().tags['o-1'], undefined);
   setTag('o-1', 'blue'); const since = Date.now();
   orca([agent('done')], [{ kind: 'message', role: 'user', text: '규칙 알려줘' }, { kind: 'message', role: 'assistant', text: '네' }]);
   const r = await adopt({ id: 'o-1' }), { st, log } = room(r.id);
@@ -102,8 +103,8 @@ test('새 대화로 넘기기: 채널은 최근 말만 옮겨 새 세션으로 �
 });
 test('넘길 수 없는 것: 토론, 없는 채널, 폴더 밖, 답을 기다리는 말이 있을 때, 머지하지 않은 작업', async () => {
   const cwd = dir('shop'), mk = (id, o) => { const d = join(ROOT, id), st = createRoom(d, { title: id, mode: 'solo', with: 'claude', cwd, ...o }); return [d, st]; };
-  mk('r-debate', { mode: 'debate', with: 'claude,codex' }); for (const id of ['r-debate', 'none', '../code', '..', '']) await assert.rejects(adopt({ room: id }), /기록 파일이 없/, id);
-  const [q] = mk('r-queue'); postToInbox(q, '기다리는 말'); await assert.rejects(adopt({ room: 'r-queue' }), /응답 중/);
+  mk('r-debate', { mode: 'debate', with: 'claude,codex' }); for (const id of ['r-debate', 'none', '../code', '..', '']) await assert.rejects(adopt({ room: id }), koRe('err.adoptGone'), id);
+  const [q] = mk('r-queue'); postToInbox(q, '기다리는 말'); await assert.rejects(adopt({ room: 'r-queue' }), koRe('err.adoptBusy'));
   
   assert.equal(loadTags().tags['r-queue'], undefined);
 });
@@ -127,7 +128,7 @@ test('git 저장소에서 하던 대화: lycao 워크트리로 옮기고, 머지
   claude(cwd, 'tree-1', [u('고쳐', 1), a('고쳤습니다', 2)]);
   const { id } = await adopt({ key: 'claude:tree-1' }), { st, log } = room(id), wt = st.worktree, { roomCommand } = await import('../lib/engine.mjs'), { roomInfo } = await import('../lib/dashboard.mjs');
   assert.deepEqual([st.cwd, wt.path, wt.from, wt.repo, st.members[0].sessionId, st.members[0].fork], [join(ROOT, 'worktrees', basename(cwd), wt.branch), st.cwd, cwd, cwd, 'tree-1', true]);
-  assert.equal(readFileSync(join(st.cwd, 'b.txt'), 'utf8'), '하던 것\n'); assert.match(log.at(-1).text, /\/worktrees\/.*변경 파일 1개도/);
+  assert.equal(readFileSync(join(st.cwd, 'b.txt'), 'utf8'), '하던 것\n'); assert.match(log.at(-1).text, /\/worktrees\//); assert.match(log.at(-1).text, koRe('eng.carried', { n: 1 }));
   assert.deepEqual([roomInfo(id).projectName, roomInfo(id).status], ['gitshop', 'waiting']);
   assert.equal((await roomCommand(join(ROOT, id), { name: '머지', args: '' })).done, true); assert.equal(git('show', '--name-only', '--format=', 'HEAD'), 'a.txt'); // 가져온 그대로인 파일은 사용자가 하던 것이라 빼지 말라고 해야 커밋한다
   const r = await roomCommand(join(ROOT, id), { name: '머지', args: '', skip: [] }); assert.deepEqual([r.done, r.closed], [true, undefined]); assert.equal(git('show', '--name-only', '--format=', 'HEAD'), 'b.txt');

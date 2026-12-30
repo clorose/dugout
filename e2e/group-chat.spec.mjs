@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, gotoApp, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 let app, cwd;
 const AI = { claude: 'Claude', codex: 'Codex' };
@@ -44,9 +45,9 @@ for (const [s, size] of SIZES) test(`새 그룹 채팅: 폴더를 정하고 AI�
   await openAdd();
   await pick.getByRole('tab', { name: 'Claude' }).click();
   await pick.locator('.mp-m', { hasText: 'Opus' }).click();
-  await pick.getByRole('radio', { name: '매우 높음' }).click();
+  await pick.getByRole('radio', { name: ko('effort.xhigh') }).click();
   await expect(chips).toHaveCount(3);
-  await expect(chips.nth(2)).toContainText('Opus'); await expect(chips.nth(2)).toContainText('매우 높음');
+  await expect(chips.nth(2)).toContainText('Opus'); await expect(chips.nth(2)).toContainText(ko('effort.xhigh'));
   await expect(pick).toBeVisible(); // 추가해도 닫기 전까지 열려 있다
   await pick.locator('[data-close]').click(); await expect(pick).toHaveCount(0);
   // x 버튼으로 개별 제거 가능, 2명 미만이면 시작 비활성
@@ -59,12 +60,12 @@ for (const [s, size] of SIZES) test(`새 그룹 채팅: 폴더를 정하고 AI�
   await pick.locator('.mp-m').first().click();
   await pick.locator('[data-close]').click();
   await expect(chips).toContainText(['Claude', 'Codex', 'Antigravity']);
-  await page.evaluate(() => setCwd('')); await expect(page.locator('#create')).toBeDisabled(); await expect(page.locator('#whoNote')).toContainText('작업 폴더를 선택');
-  await page.evaluate(p => setCwd(p), cwd); await expect(page.locator('#create')).toBeEnabled(); await expect(page.locator('#whoNote')).toHaveText('파일은 수정하지 않습니다.'); await shot(page, `new-${s}`);
+  await page.evaluate(() => setCwd('')); await expect(page.locator('#create')).toBeDisabled(); await expect(page.locator('#whoNote')).toContainText(koRe('err.groupNeedsCwd'));
+  await page.evaluate(p => setCwd(p), cwd); await expect(page.locator('#create')).toBeEnabled(); await expect(page.locator('#whoNote')).toHaveText(ko('new.noteGroup')); await shot(page, `new-${s}`);
   await page.locator('#newForm [name="text"]').fill('물 주기 알림을 하루에 두 번 보내면 귀찮을까?'); await page.locator('#create').click();
   const log = page.locator('#log');
-  await expect(log).toContainText('여름에는 두 번이 필요한', { timeout: 12_000 }); await expect(log.locator('.passln')).toHaveText('Claude 읽고 넘김', { timeout: 12_000 });
-  await expect(page.locator('#typing')).toHaveText('Antigravity 읽는 중', { timeout: 12_000 }); app.release(`hold-${s}`);
+  await expect(log).toContainText('여름에는 두 번이 필요한', { timeout: 12_000 }); await expect(log.locator('.passln')).toHaveText(ko('grp.passed', { names: 'Claude' }), { timeout: 12_000 });
+  await expect(page.locator('#typing')).toHaveText(ko('grp.reading', { name: 'Antigravity' }), { timeout: 12_000 }); app.release(`hold-${s}`);
   await expect(log).toContainText('아침 한 번이면', { timeout: 12_000 }); await idle(page);
   await expect(log.locator('.forked')).toHaveCount(0);
   // @: 이름을 고르고, 부른 AI만 답하고, AI가 부른 AI가 이어서 답한다
@@ -72,8 +73,8 @@ for (const [s, size] of SIZES) test(`새 그룹 채팅: 폴더를 정하고 AI�
   await page.locator('#input').press('Enter'); await expect(page.locator('#input')).toHaveValue('@Claude '); await page.locator('#input').pressSequentially('그럼 문구는 누가 정해?'); await page.locator('#send').click();
   await expect(log).toContainText('하루 두 번이 좋습니다', { timeout: 12_000 }); await idle(page); expect(app.aiCalls().slice(n).map(c => c.tool)).toEqual(['claude', 'agy']);
   await expect(log.locator('b.at')).toHaveText(['@Claude', '@Antigravity']); await shot(page, `talk-${s}`);
-  await expect(page.locator('#peopleBtn .cnt')).toHaveText('4명');
-  if (s === '1440') { await page.evaluate(() => { FILTER = 'active'; renderDash(); }); await expect(page.locator('#dashList .dr', { hasText: '물 주기 알림' }).first()).toContainText('그룹 채팅'); await shot(page, `list-${s}`); }
+  await expect(page.locator('#peopleBtn .cnt')).toHaveText(ko('grp.count', { n: 4 }));
+  if (s === '1440') { await page.evaluate(() => { FILTER = 'active'; renderDash(); }); await expect(page.locator('#dashList .dr', { hasText: '물 주기 알림' }).first()).toContainText(ko('new.modeGroup')); await shot(page, `list-${s}`); }
   expect((await (await fetch(`${app.url}/api/search?q=&mode=debate`)).json()).total).toBe(0);
 });
 
@@ -81,13 +82,13 @@ for (const [s, size] of SIZES) test(`1:1 채팅에서 초대하면 분기한 그
   await page.setViewportSize(size); const id = `alarm-${s}`, title = CHATS.find(c => c[0] === id)[2], before = [app.history(id), app.state(id)], rooms = app.roomIds().length;
   app.rules([{ reply: '[[pass]]', match: '다들 어때' }, { tool: 'codex', match: '이어서 봐', reply: '앞 대화를 읽었습니다.' }]);
   await gotoApp(page, app); await openChat(page, id);
-  await page.locator('#peopleBtn').click(); await expect(page.locator('#people')).toHaveClass(/open/); await expect(page.locator('#inviteNote')).toContainText('분기해 새 그룹 채팅');
+  await page.locator('#peopleBtn').click(); await expect(page.locator('#people')).toHaveClass(/open/); await expect(page.locator('#inviteNote')).toContainText(koRe('grp.inviteNote'));
   const pick = page.locator('.mp');
   await page.locator('#inviteBtn').click(); await expect(pick).toBeVisible();
   await pick.getByRole('tab', { name: 'Codex' }).click();
   await pick.locator('.mp-m').first().click();
-  await expect(page.locator('#title')).toContainText(`${title} · 그룹 채팅`); await expect(page.locator('#log')).toContainText(`'${title}' 채팅에서 분기했습니다`);
-  await expect(page.locator('#log [data-chatgo]')).toHaveText('원래 채팅 열기'); expect(app.roomIds().length).toBe(rooms + 1);
+  await expect(page.locator('#title')).toContainText(ko('grp.branchTitle', { title })); await expect(page.locator('#log')).toContainText(ko('grp.branched', { title }));
+  await expect(page.locator('#log [data-chatgo]')).toHaveText(ko('grp.openChat')); expect(app.roomIds().length).toBe(rooms + 1);
   if (s === '390') { await expect(page.locator('#people')).not.toHaveClass(/open/); await expect(page.locator('#log')).toBeInViewport(); }
   await shot(page, `branch-${s}`);
   const group = app.roomIds().find(x => app.state(x).split?.room === id), n = app.aiCalls().length;
@@ -125,19 +126,19 @@ test('위쪽 단추 둘은 다른 것을 연다: 토큰 = 사용량, 참가자 =
   await gotoApp(page, app); await openChat(page, 'use-claude');
   const panel = page.locator('#people'), tokBtn = page.locator('#tokOpen'), ppl = page.locator('#peopleBtn');
   const shows = async (view, head) => { await expect(panel).toHaveClass(/open/); await expect(page.locator('#sideH')).toHaveText(head); await expect(page.locator(view === 'use' ? '#usePane' : '#whoPane')).toBeVisible(); await expect(page.locator(view === 'use' ? '#whoPane' : '#usePane')).toBeHidden(); await expect(tokBtn).toHaveAttribute('aria-expanded', String(view === 'use')); await expect(ppl).toHaveAttribute('aria-expanded', String(view === 'who')); };
-  await tokBtn.click(); await shows('use', '사용량'); await expect(page.locator('#usage tr')).toHaveText([/현재.*1,200.*340/s]);
-  const sub = page.locator('#subUse'); await expect(sub.locator('.ring')).toHaveCount(2); await expect(sub).toContainText('구독 사용량'); await expect(sub).toContainText('35%'); await expect(sub).toContainText('88%'); await shot(page, 'use');
-  await ppl.click(); await shows('who', '대화상대'); await expect(page.locator('#inRoom .person')).toHaveCount(1);
+  await tokBtn.click(); await shows('use', ko('use.title')); await expect(page.locator('#usage tr')).toHaveText([/1,200.*340/s]);
+  const sub = page.locator('#subUse'); await expect(sub.locator('.ring')).toHaveCount(2); await expect(sub).toContainText(ko('use.sub')); await expect(sub).toContainText('35%'); await expect(sub).toContainText('88%'); await shot(page, 'use');
+  await ppl.click(); await shows('who', ko('chat.people')); await expect(page.locator('#inRoom .person')).toHaveCount(1);
   await ppl.click(); await expect(panel).not.toHaveClass(/open/); await expect(ppl).toHaveAttribute('aria-expanded', 'false');
-  await tokBtn.click(); await shows('use', '사용량'); await tokBtn.click(); await expect(panel).not.toHaveClass(/open/); await expect(tokBtn).toHaveAttribute('aria-expanded', 'false');
-  await ppl.click(); await tokBtn.click(); await shows('use', '사용량'); await page.locator('#closePeople').click(); await expect(panel).not.toHaveClass(/open/); await expect(tokBtn).toHaveAttribute('aria-expanded', 'false');
+  await tokBtn.click(); await shows('use', ko('use.title')); await tokBtn.click(); await expect(panel).not.toHaveClass(/open/); await expect(tokBtn).toHaveAttribute('aria-expanded', 'false');
+  await ppl.click(); await tokBtn.click(); await shows('use', ko('use.title')); await page.locator('#closePeople').click(); await expect(panel).not.toHaveClass(/open/); await expect(tokBtn).toHaveAttribute('aria-expanded', 'false');
 });
 
 for (const [why, id, down] of [['이 AI의 한도를 못 읽음', 'use-codex', false], ['요청이 끊김', 'use-claude', true]]) test(`구독 사용량을 못 읽어도 토큰 표는 보이고 화면이 깨지지 않는다: ${why}`, async ({ page }) => {
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.setViewportSize(SIZES[1][1]); if (down) await page.route('**/api/usage*', r => r.abort());
   await gotoApp(page, app); await openChat(page, id); await page.locator('#tokOpen').click();
-  await expect(page.locator('#subUse')).toContainText('사용량을 불러오지 못했습니다', { timeout: 12_000 }); await expect(page.locator('#usage tr').first()).toContainText('현재');
+  await expect(page.locator('#subUse')).toContainText(koRe('use.failed'), { timeout: 12_000 }); await expect(page.locator('#usage tr').first()).toContainText(ko('tok.nowTitle'));
   await page.locator('#closePeople').click(); await page.locator('#peopleBtn').click(); await expect(page.locator('#inRoom .person')).toHaveCount(1); expect(errors).toEqual([]);
 });
 
@@ -146,7 +147,7 @@ for (const [s, size] of SIZES) test(`분기한 방의 \`원래 채팅 열기\`�
   app.seedRoom(split, { title: `${title} · 그룹 채팅`, mode: 'group', cwd, members: [{ id: 'claude', cli: 'claude', label: 'Claude' }, { id: 'codex', cli: 'codex', label: 'Codex' }], history: [{ kind: 'system', event: 'branched', ts: ago(1000), text: '분기했습니다' }], state: { split: { room: 'use-claude', title, at: ago(1000) } } });
   await gotoApp(page, app); await page.evaluate(x => open(x), split);
   await page.locator('#log [data-chatgo]').click();
-  await expect(page.locator('#log')).toContainText('이미지를 줄였습니다.'); await expect(page.locator('#title')).not.toContainText('그룹 채팅');
+  await expect(page.locator('#log')).toContainText('이미지를 줄였습니다.'); await expect(page.locator('#title')).not.toContainText(ko('new.modeGroup'));
 });
 
 // 읽은 채팅은 오래되거나 최근 12개에서 밀리면 대시보드 목록에서 빠진다

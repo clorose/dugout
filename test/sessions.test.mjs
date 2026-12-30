@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-cc-'));
 process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
@@ -93,7 +94,7 @@ test('기록 파일이 아직 없는 세션은 마지막 말 없이 나온다', 
 
 // [DT] 켠 곳: Orca가 띄운 것은 Orca, 터미널에서 켠 것(cli)은 터미널, 그 밖은 Claude가 적은 그대로
 test('켠 곳은 Claude가 적은 entrypoint로 가린다', () => {
-  for (const [entrypoint, where] of [['orca', 'Orca'], ['cli', '터미널'], ['sdk-ts', 'sdk-ts'], [undefined, null]]) {
+  for (const [entrypoint, where] of [['orca', 'Orca'], ['cli', ko('src.terminal')], ['sdk-ts', 'sdk-ts'], [undefined, null]]) {
     fresh();
     session('s', { sessionId: 's', cwd: '/tmp/proj/w', entrypoint });
     const [s] = openSessions();

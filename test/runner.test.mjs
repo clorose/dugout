@@ -7,13 +7,14 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-runner-')), bin = join(tmp, 'bin'), root = join(tmp, 'root'), work = join(tmp, 'work');
 for (const d of [bin, root, work]) mkdirSync(d, { recursive: true });
 // 토론자는 의견만 내고, 의장은 매번 끝내자고 한다 (모두 말한 뒤에야 받아들여진다)
 const FAKE = `#!/usr/bin/env node
 const fs = require('fs'), p = fs.readFileSync(0, 'utf8'), name = process.argv[1].split('/').pop();
-const reply = p.includes('[진행 요청]') ? '\\u0060\\u0060\\u0060json\\n' + JSON.stringify({ end: true, conclusion: '가짜 결론' }) + '\\n\\u0060\\u0060\\u0060' : name + '의 의견';
+const reply = p.includes('${ko('dbt.chairAsk').split('{')[0]}') ? '\\u0060\\u0060\\u0060json\\n' + JSON.stringify({ end: true, conclusion: '가짜 결론' }) + '\\n\\u0060\\u0060\\u0060' : name + '의 의견';
 if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's-' + name, usage: {} }));
 else for (const o of [{ type: 'thread.started', thread_id: 't' }, { type: 'item.completed', item: { type: 'agent_message', text: reply } }, { type: 'turn.completed', usage: {} }]) console.log(JSON.stringify(o));
 `;

@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, gotoApp, refreshNow, ago, overflowX, watchErrors } from './_server.mjs';
+import { ko, koRe, promptPart } from '../test/_ko.mjs';
 
 let app, srvPid, permId, mergeId; const M = 60_000, H = 60 * M;
 const FULL = ['원인을 찾았습니다.', '1. 주문 번호가 바뀌었습니다', '2. 재시도가 두 번 갑니다', '번호를 고정할까요?'].join('\n\n');
@@ -57,28 +58,28 @@ test('번호는 프로젝트와 상관없이 하나로 이어지고, 순서가 �
   app.appendHistory('docs', { kind: 'ai', id: 'codex', label: 'codex', turn: 2, ts: Date.now(), text: '한 줄 더 고쳤습니다.' }); await refreshNow(page); await expect(row(page, 'docs')).toContainText('한 줄 더 고쳤습니다.');
   expect(await nos()).toEqual(was); await page.reload(); await expect(row(page, 'stale-a')).toBeVisible(); expect(await nos()).toEqual(was); // 펼친 것도 그대로다
   await page.locator('#hqQ').fill(String(was[0])); await expect(page.locator('#dashList .dr')).toHaveCount(1); await expect(row(page, 'pay')).toBeVisible();
-  await page.locator('#hqQ').fill('없는 채팅'); await expect(page.locator('#dashList')).toContainText('검색 결과가 없습니다'); await page.locator('#hqQ').fill('');
+  await page.locator('#hqQ').fill('없는 채팅'); await expect(page.locator('#dashList')).toContainText(ko('list.notFoundTitle')); await page.locator('#hqQ').fill('');
   await expect(page.locator('#dashList .hqh', { hasText: 'beta-api' }).locator('.sv')).toHaveAttribute('title', /5173/); await shot(page, 'briefing'); expect(errs).toEqual([]);
 });
 
 test('AI가 물은 것이 차례로 나오고, 직접 답하면 마지막 답 전문이 보이고, 번호로 써도 나뉘지 않고 그 채팅에 간다', async ({ page }) => {
   await open(page); const m = ask(page, '결제 오류'); await expect(m).toContainText('번호를 고정할까요?'); await expect(ask(page, '릴리스 노트')).toHaveCount(0); await expect(m).not.toContainText('주문 번호가 바뀌었습니다');
   await expect(page.locator('#hqLogs')).not.toContainText('오래된 문의'); // 한참 멈춘 것은 정하실 것이 아니다
-  await m.getByRole('button', { name: '직접 답하기' }).click(); for (const line of ['원인을 찾았습니다.', '주문 번호가 바뀌었습니다', '재시도가 두 번 갑니다', '번호를 고정할까요?']) await expect(m).toContainText(line);
-  expect(await m.getByText('번호를 고정할까요?').count()).toBe(1); await expect(page.locator('#cmdRcv')).toContainText('결제 오류에게'); await expect(page.locator('#cmdIn')).toBeFocused();
-  await page.keyboard.press('Escape'); await expect(page.locator('#cmdRcv')).toContainText('감독에게'); await expect(page.locator('#hqView')).toBeVisible();
-  await m.getByRole('button', { name: '직접 답하기' }).click(); await page.locator('#cmdIn').fill('1/ 네 고정해\n2/ 재시도는 한 번만'); await expect(page.locator('#cmdTo')).toBeHidden(); await shot(page, 'answer');
+  await m.getByRole('button', { name: ko('hq.answer') }).click(); for (const line of ['원인을 찾았습니다.', '주문 번호가 바뀌었습니다', '재시도가 두 번 갑니다', '번호를 고정할까요?']) await expect(m).toContainText(line);
+  expect(await m.getByText('번호를 고정할까요?').count()).toBe(1); await expect(page.locator('#cmdRcv')).toContainText(ko('hq.toTalk', { who: '결제 오류' })); await expect(page.locator('#cmdIn')).toBeFocused();
+  await page.keyboard.press('Escape'); await expect(page.locator('#cmdRcv')).toContainText(ko('hq.toTalk', { who: ko('mgr.title') })); await expect(page.locator('#hqView')).toBeVisible();
+  await m.getByRole('button', { name: ko('hq.answer') }).click(); await page.locator('#cmdIn').fill('1/ 네 고정해\n2/ 재시도는 한 번만'); await expect(page.locator('#cmdTo')).toBeHidden(); await shot(page, 'answer');
   await refreshNow(page); await expect(page.locator('#cmdIn')).toHaveValue('1/ 네 고정해\n2/ 재시도는 한 번만'); await page.keyboard.press('Enter');
   await expect.poll(() => sent('pay')).toEqual(['해 줘', '1/ 네 고정해\n2/ 재시도는 한 번만']); await expect(page.locator('#cmdPlan .plan')).toHaveCount(0); await expect(page.locator('#cmdIn')).toHaveValue('');
-  await expect(page.locator('#hqLogs .hfme')).toContainText('재시도는 한 번만'); await expect(page.locator('#hqLogs')).toContainText('번호를 고정할까요?'); await expect(page.locator('#cmdRcv')).toContainText('감독에게');
+  await expect(page.locator('#hqLogs .hfme')).toContainText('재시도는 한 번만'); await expect(page.locator('#hqLogs')).toContainText('번호를 고정할까요?'); await expect(page.locator('#cmdRcv')).toContainText(ko('hq.toTalk', { who: ko('mgr.title') }));
   await expect.poll(() => lastAi('pay')).toBe('했습니다.'); await page.reload(); await page.waitForFunction(() => DASHDATA); await expect(page.locator('#hqLogs .hfme')).toContainText('재시도는 한 번만');
 });
 
 test('감독의 제안은 물음 바로 밑에 있고, 누르면 입력칸에 들어가며, 보내야 간다', async ({ page }) => {
   await open(page); const m = ask(page, '배경 음악'); await expect(m).toContainText('네, 2분으로 줄여 주세요'); await expect(m).toContainText('게임 화면이 2분이면 넘어갑니다');
-  await m.getByRole('button', { name: '제안으로 답하기' }).click(); await expect(page.locator('#cmdIn')).toHaveValue('네, 2분으로 줄여 주세요'); await expect(page.locator('#cmdRcv')).toContainText('배경 음악에게'); expect(sent('music')).toEqual(['해 줘']); await shot(page, 'tip');
+  await m.getByRole('button', { name: ko('hq.useTip') }).click(); await expect(page.locator('#cmdIn')).toHaveValue('네, 2분으로 줄여 주세요'); await expect(page.locator('#cmdRcv')).toContainText(ko('hq.toTalk', { who: '배경 음악' })); expect(sent('music')).toEqual(['해 줘']); await shot(page, 'tip');
   const old = JSON.stringify(app.rootJson('commander.json'));
-  await page.locator('#cmdGo').click(); await expect.poll(() => sent('music')).toEqual(['해 줘', '네, 2분으로 줄여 주세요']); await expect(ask(page, '배경 음악').getByRole('button', { name: '제안으로 답하기' })).toHaveCount(0);
+  await page.locator('#cmdGo').click(); await expect.poll(() => sent('music')).toEqual(['해 줘', '네, 2분으로 줄여 주세요']); await expect(ask(page, '배경 음악').getByRole('button', { name: ko('hq.useTip') })).toHaveCount(0);
   await expect.poll(() => (app.rootJson('commander.json') ?? []).length).toBe(0);
   await expect.poll(() => lastAi('music')).toBe('했습니다.'); app.appendHistory('music', { kind: 'ai', id: 'claude', label: 'claude', turn: 3, ts: Date.now(), text: '여름 곡도 만들었습니다.\n\n가을 곡도 만들까요?' }); writeFileSync(join(app.root, 'commander.json'), old);
   await refreshNow(page); await page.reload(); await expect(ask(page, '가을 곡도')).toBeVisible(); await expect(page.locator('#hqLogs .hftip')).toHaveCount(0); // 앞의 물음에 한 제안은 새 물음에 붙지 않는다
@@ -86,9 +87,9 @@ test('감독의 제안은 물음 바로 밑에 있고, 누르면 입력칸에 �
 
 test('허락과 합치기는 그 자리에서 바로 된다', async ({ page }) => {
   await open(page); const p = ask(page, '빌드 확인'); await expect(p).toContainText('pnpm build'); await shot(page, 'asks'); expect(lastAi(permId)).toBeUndefined();
-  await p.getByRole('button', { name: '승인', exact: true }).click(); await expect.poll(() => lastAi(permId), { timeout: 15_000 }).toBe('빌드했습니다.'); await expect(page.locator('#hqLogs .hfn').first()).toBeVisible();
+  await p.getByRole('button', { name: ko('act.allow'), exact: true }).click(); await expect.poll(() => lastAi(permId), { timeout: 15_000 }).toBe('빌드했습니다.'); await expect(page.locator('#hqLogs .hfn').first()).toBeVisible();
   const g = ask(page, '변경 기록'); await expect(g).toContainText('📝 Docs: 변경 기록 추가'); expect(existsSync(join(app.proj('delta-app'), 'NOTE.md'))).toBe(false);
-  await g.getByRole('button', { name: '머지' }).click(); await expect.poll(() => existsSync(join(app.proj('delta-app'), 'NOTE.md')), { timeout: 15_000 }).toBe(true); await expect(page.locator('#hqLogs').getByRole('button', { name: '머지' })).toHaveCount(0); await shot(page, 'done');
+  await g.getByRole('button', { name: ko('hq.mergeIn') }).click(); await expect.poll(() => existsSync(join(app.proj('delta-app'), 'NOTE.md')), { timeout: 15_000 }).toBe(true); await expect(page.locator('#hqLogs').getByRole('button', { name: ko('hq.mergeIn') })).toHaveCount(0); await shot(page, 'done');
 });
 
 test('번호 지시: AI 없이 나뉘고, 받는 곳이 먼저 보이고, 취소하면 아무 데도 안 가고, 확인하면 그 채팅에 간다', async ({ page }) => {
@@ -98,12 +99,12 @@ test('번호 지시: AI 없이 나뉘고, 받는 곳이 먼저 보이고, 취소
   expect(app.aiCalls().length).toBe(calls); expect(sent('notes')).toEqual(before);
   await page.locator('#cmdPlan [data-cancel]').click(); await expect(page.locator('#cmdPlan .plan')).toHaveCount(0); await expect(page.locator('#cmdIn')).toHaveValue(`${n}번 커밋해, ${d}/ 다시 봐 줘`); expect(sent('notes')).toEqual(before);
   await page.locator('#cmdIn').fill(`${n}번 커밋해`); await page.keyboard.press('Enter'); await page.locator('#cmdPlan [data-send]').click(); await expect.poll(() => sent('notes')).toEqual([...before, '커밋해']); expect(sent('docs')).toEqual(['해 줘']);
-  await expect(page.locator('#hqLogs')).toContainText('보냈습니다'); await expect(page.locator('#hqLogs .hfme').last()).toHaveText(`${n}번 커밋해`); await expect(page.locator('#cmdIn')).toHaveValue(''); await expect.poll(() => lastAi('notes'), { timeout: 15_000 }).toBe('했습니다.');
+  await expect(page.locator('#hqLogs')).toContainText(koRe('hq.sentAll')); await expect(page.locator('#hqLogs .hfme').last()).toHaveText(`${n}번 커밋해`); await expect(page.locator('#cmdIn')).toHaveValue(''); await expect.poll(() => lastAi('notes'), { timeout: 15_000 }).toBe('했습니다.');
 });
 
 test('없는 번호로는 보낼 수 없다', async ({ page }) => {
   await open(page); const calls = app.aiCalls().length; await page.locator('#cmdIn').fill('99/ 전부 지워 줘'); await expect(chips(page)).toHaveClass(/no/); await page.locator('#cmdGo').click();
-  await expect(page.locator('#cmdPlan')).toContainText('99번 채팅이 없습니다'); await expect(page.locator('#cmdPlan [data-send]')).toBeDisabled(); expect(app.aiCalls().length).toBe(calls);
+  await expect(page.locator('#cmdPlan')).toContainText(ko('plan.noTalkNumber', { n: 99 })); await expect(page.locator('#cmdPlan [data-send]')).toBeDisabled(); expect(app.aiCalls().length).toBe(calls);
   await page.locator('#cmdPlan [data-cancel]').click(); await page.locator('#cmdIn').fill('');
 });
 
@@ -133,14 +134,14 @@ test('채팅을 열면 오른쪽에 열리고, 닫으면 쓰던 지시가 남은
 });
 
 test('요약: 누르면 AI를 부르지 않고 무엇이 들어가는지 보여 주고, 빼거나 더한 것만 받는다', async ({ page }) => {
-  app.rules([{ tool: 'claude', match: '돌아온 사용자가 빨리', reply: '{"items":[{"n":1,"line":"정리한 한 줄","ask":true,"draft":"응 그렇게 해"}]}' }]);
-  const asked = () => app.aiCalls().filter(c => c.prompt.includes('돌아온 사용자가 빨리')), dlg = page.locator('#briefDlg'), box = dlg.locator('input[type=checkbox]');
+  app.rules([{ tool: 'claude', match: promptPart('briefing'), reply: '{"items":[{"n":1,"line":"정리한 한 줄","ask":true,"draft":"응 그렇게 해"}]}' }]);
+  const asked = () => app.aiCalls().filter(c => c.prompt.includes(promptPart('briefing'))), dlg = page.locator('#briefDlg'), box = dlg.locator('input[type=checkbox]');
   expect((await page.request.post(app.url + '/api/briefing', { data: {}, headers: { origin: app.url } })).ok()).toBe(false);
-  await open(page); await page.locator('#hqBrief').click(); await expect(box.first()).toBeVisible(); expect(await box.count()).toBeGreaterThan(1); await expect(page.locator('#briefSum')).toContainText('자'); await shot(page, 'pick');
+  await open(page); await page.locator('#hqBrief').click(); await expect(box.first()).toBeVisible(); expect(await box.count()).toBeGreaterThan(1); await expect(page.locator('#briefSum')).toContainText(/\d/); await shot(page, 'pick');
   for (const x of await dlg.locator('input:checked').all().then(l => l.reverse())) await x.uncheck();
   await expect(page.locator('#briefGo')).toBeDisabled(); await box.last().check(); const id = await box.last().inputValue(); expect(asked()).toHaveLength(0);
   await page.locator('#briefGo').click(); await expect(dlg.locator('.bd')).toHaveCount(1, { timeout: 15_000 }); await expect(dlg.locator('.bd')).toContainText('정리한 한 줄'); await expect(dlg.locator('.bd')).toContainText('응 그렇게 해'); expect(asked()).toHaveLength(1);
-  await page.setViewportSize({ width: 390, height: 844 }); await page.locator('#briefGo').click(); await expect(box.first()).toBeVisible(); await expect(dlg.locator(`label:has(input[value="${id}"])`)).toContainText('요약해 둠');
+  await page.setViewportSize({ width: 390, height: 844 }); await page.locator('#briefGo').click(); await expect(box.first()).toBeVisible(); await expect(dlg.locator(`label:has(input[value="${id}"])`)).toContainText(ko('brief.saved'));
   expect(await overflowX(page)).toBe(0); await page.keyboard.press('Escape'); await expect(dlg).toBeHidden(); expect(asked()).toHaveLength(1);
 });
 
@@ -153,5 +154,5 @@ test('폰: 목록 → 감독 → 채팅 → 뒤로가 되고 넘치지 않는다
 
 test('켜진 서버: 포트를 연 프로세스가 그 프로젝트의 서버로 보인다 (목록 표시까지)', async ({ page }) => {
   await open(page); await expect(page.locator('#projects [data-p="beta-api"] .up')).toHaveCount(1); await expect(page.locator('#projects [data-p="alpha-web"] .up')).toHaveCount(0);
-  await page.locator('#filters [data-f="servers"]').click(); await expect(page.locator('#listTitle')).toHaveText('실행 중인 서버'); const r = page.locator('#dashList .dr.srv'); await expect(r).toHaveCount(1); await expect(r).toHaveClass(/\bon\b/); await expect(r).toContainText('5173'); await expect(r).toContainText('beta-api'); expect(app.calls('lsof').length).toBeGreaterThan(0);
+  await page.locator('#filters [data-f="servers"]').click(); await expect(page.locator('#listTitle')).toHaveText(ko('nav.servers')); const r = page.locator('#dashList .dr.srv'); await expect(r).toHaveCount(1); await expect(r).toHaveClass(/\bon\b/); await expect(r).toContainText('5173'); await expect(r).toContainText('beta-api'); expect(app.calls('lsof').length).toBeGreaterThan(0);
 });

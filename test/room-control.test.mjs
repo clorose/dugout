@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-control-')), root = join(tmp, 'root'), work = join(tmp, 'work');
 for (const d of [root, work]) mkdirSync(d, { recursive: true });
@@ -35,7 +36,7 @@ test('참여: 새 참가자가 맨 뒤에 들어오고 알림이 기록에 남�
   put(dir, 'join-glm.json', { op: 'join', who: 'glm' });
   const { st, added, events, saved } = apply(dir);
   assert.deepEqual(st.members.map(m => [m.id, m.cli, m.label, m.model, m.base, m.sessionId]), [['claude', 'claude', 'Claude', null, true, null], ['codex', 'codex', 'Codex', null, true, null], ['glm', 'glm', 'GLM', null, false, null]]);
-  assert.deepEqual(notes(added), [{ kind: 'system', event: 'join', who: 'glm', text: 'GLM이(가) 들어왔습니다.' }]);
+  assert.deepEqual(notes(added), [{ kind: 'system', event: 'join', who: 'glm', text: ko('sys.joined', { name: 'GLM' }) }]);
   assert.deepEqual(saved, added, '알림은 파일에도 남는다');
   assert.deepEqual(events.map(e => [e.op, e.member.id, e.index]), [['join', 'glm', 2]]);
   assert.deepEqual(pending(dir), [], '반영한 요청은 지운다');
@@ -47,7 +48,7 @@ test('참여: 같은 CLI가 또 들어오면 -2가 붙고, 둘 다 번호로 부
   put(dir, 'join-claude.json', { op: 'join', who: 'claude', model: 'opus' });
   const { st, added } = apply(dir);
   assert.deepEqual(st.members.map(m => [m.id, m.label, m.model]), [['claude', 'Claude 1', null], ['codex', 'Codex', null], ['claude-2', 'Claude 2', 'opus']]);
-  assert.equal(added[0].text, 'Claude 2이(가) 들어왔습니다.');
+  assert.equal(added[0].text, ko('sys.joined', { name: 'Claude 2' }));
   assert.equal(added[0].who, 'claude-2');
 });
 
@@ -69,7 +70,7 @@ test('참여: 등록되지 않은 CLI는 들이지 않고 실패했다고 기록
   const { st, added, events } = apply(dir);
   assert.deepEqual(ids(st), ['claude', 'codex']);
   assert.equal(added.length, 1);
-  assert.match(added[0].text, /^참여 실패: 알 수 없는 참가자 "bard"/);
+  assert.match(added[0].text, koRe('sys.joinFailed'));
   assert.deepEqual(events, []);
   assert.deepEqual(pending(dir), []);
 });
@@ -90,7 +91,7 @@ test('퇴장: 셋 중 하나가 나가면 둘이 남고 알림이 기록에 남�
   put(dir, 'leave-codex.json', { op: 'leave', who: 'codex' });
   const { st, added, events } = apply(dir);
   assert.deepEqual(ids(st), ['claude', 'glm']);
-  assert.deepEqual(notes(added), [{ kind: 'system', event: 'leave', who: 'codex', text: 'Codex이(가) 나갔습니다.' }]);
+  assert.deepEqual(notes(added), [{ kind: 'system', event: 'leave', who: 'codex', text: ko('sys.left', { name: 'Codex' }) }]);
   assert.deepEqual(events.map(e => [e.op, e.member.id, e.index]), [['leave', 'codex', 1]]);
 });
 
@@ -100,7 +101,7 @@ test('퇴장: 같은 CLI 둘 중 하나가 나가면 남은 쪽은 번호를 뗀
   put(dir, 'leave.json', { op: 'leave', who: 'claude' });
   const { st, added } = apply(dir);
   assert.deepEqual(st.members.map(m => [m.id, m.label]), [['claude-2', 'Claude'], ['codex', 'Codex']]);
-  assert.equal(added[0].text, 'Claude 1이(가) 나갔습니다.');
+  assert.equal(added[0].text, ko('sys.left', { name: 'Claude 1' }));
 });
 
 test('퇴장: 둘만 남았으면 나갈 수 없고 그 이유를 기록에 남긴다', () => {
@@ -109,7 +110,7 @@ test('퇴장: 둘만 남았으면 나갈 수 없고 그 이유를 기록에 남�
   put(dir, 'leave-codex.json', { op: 'leave', who: 'codex' });
   const { st, added, events } = apply(dir);
   assert.deepEqual(ids(st), ['claude', 'codex']);
-  assert.deepEqual(notes(added), [{ kind: 'system', text: '토론은 둘 이상이 있어야 하므로 Codex은(는) 나갈 수 없습니다.' }]);
+  assert.deepEqual(notes(added), [{ kind: 'system', text: ko('sys.cannotLeave', { name: 'Codex' }) }]);
   assert.deepEqual(events, []);
 });
 
@@ -130,14 +131,14 @@ test('참여와 퇴장이 같이 오면 파일 이름 순서대로 반영한다'
     put(dir, '1-join.json', { op: 'join', who: 'glm' }); put(dir, '2-leave.json', { op: 'leave', who: 'codex' });
     const { st, added } = apply(dir);
     assert.deepEqual(ids(st), ['claude', 'glm']);
-    assert.deepEqual(added.map(e => e.text), ['GLM이(가) 들어왔습니다.', 'Codex이(가) 나갔습니다.']);
+    assert.deepEqual(added.map(e => e.text), [ko('sys.joined', { name: 'GLM' }), ko('sys.left', { name: 'Codex' })]);
   });
   await t.test('퇴장 → 참여', () => {
     const dir = room();
     put(dir, '1-leave.json', { op: 'leave', who: 'codex' }); put(dir, '2-join.json', { op: 'join', who: 'glm' });
     const { st, added } = apply(dir);
     assert.deepEqual(ids(st), ['claude', 'codex', 'glm']);
-    assert.deepEqual(added.map(e => e.text), ['토론은 둘 이상이 있어야 하므로 Codex은(는) 나갈 수 없습니다.', 'GLM이(가) 들어왔습니다.']);
+    assert.deepEqual(added.map(e => e.text), [ko('sys.cannotLeave', { name: 'Codex' }), ko('sys.joined', { name: 'GLM' })]);
   });
 });
 
@@ -148,7 +149,7 @@ test('모델 바꾸기: 다음 차례부터 새 모델이고, 세션은 그대�
   put(dir, 'model.json', { op: 'model', who: 'claude', model: 'opus' });
   const { st, added, events } = apply(dir, s => { s.members[0].sessionId = 's-claude-1'; });
   assert.deepEqual([st.members[0].model, st.members[0].sessionId], ['opus', 's-claude-1']);
-  assert.deepEqual(notes(added), [{ kind: 'system', event: 'model', who: 'claude', text: 'Claude 모델 변경: 기본 모델 → opus' }]);
+  assert.deepEqual(notes(added), [{ kind: 'system', event: 'model', who: 'claude', text: ko('sys.modelChanged', { name: 'Claude', from: ko('common.defaultModel'), to: 'opus' }) }]);
   assert.deepEqual(events, [], '참가자 구성이 바뀐 일이 아니다');
 });
 
@@ -158,7 +159,7 @@ test('모델 바꾸기: 모델을 비워 보내면 기본 모델로 돌아간다
   put(dir, 'model.json', { op: 'model', who: 'claude' });
   const { st, added } = apply(dir);
   assert.equal(st.members[0].model, null);
-  assert.equal(added[0].text, 'Claude 모델 변경: opus → 기본 모델');
+  assert.equal(added[0].text, ko('sys.modelChanged', { name: 'Claude', from: 'opus', to: ko('common.defaultModel') }));
 });
 
 test('모델 바꾸기: 이미 그 모델이거나 없는 참가자면 기록을 남기지 않는다', async t => {
@@ -182,7 +183,7 @@ test('노력 수준은 모델 뒤에 붙어 다니고, 알림에는 사람이 �
   put(dir, 'model.json', { op: 'model', who: 'claude', model: 'opus@max' });
   const { st, added } = apply(dir);
   assert.deepEqual(st.members.map(m => m.model), ['opus@max', '@low']);
-  assert.equal(added[0].text, 'Claude 모델 변경: opus · 높음 → opus · 최대');
+  assert.equal(added[0].text, ko('sys.modelChanged', { name: 'Claude', from: `opus · ${ko('effort.high')}`, to: `opus · ${ko('effort.max')}` }));
 });
 
 test('답하는 중에 모델을 바꾸면, 그 답에 안 먹는 AI는 다음 답부터라고 알린다', () => {
@@ -192,10 +193,10 @@ test('답하는 중에 모델을 바꾸면, 그 답에 안 먹는 AI는 다음 �
     put(dir, 'model.json', { op: 'model', who: cli, model: 'b' });
     return apply(dir, s => { s.speaking = speaking; }).added[0].text;
   };
-  assert.equal(said('agy', 'agy'), 'Antigravity 모델 변경: a → b · 다음 응답부터');
-  assert.equal(said('codex', 'codex'), 'Codex 모델 변경: a → b · 다음 응답부터');
-  assert.equal(said('claude', 'claude'), 'Claude 모델 변경: a → b');
-  assert.equal(said('agy', null), 'Antigravity 모델 변경: a → b', '쉬는 중이면 바로 다음 말부터라 덧붙이지 않는다');
+  assert.equal(said('agy', 'agy'), ko('sys.modelChangedNext', { name: 'Antigravity', from: 'a', to: 'b' }));
+  assert.equal(said('codex', 'codex'), ko('sys.modelChangedNext', { name: 'Codex', from: 'a', to: 'b' }));
+  assert.equal(said('claude', 'claude'), ko('sys.modelChanged', { name: 'Claude', from: 'a', to: 'b' }));
+  assert.equal(said('agy', null), ko('sys.modelChanged', { name: 'Antigravity', from: 'a', to: 'b' }), '쉬는 중이면 바로 다음 말부터라 덧붙이지 않는다');
 });
 
 // ---------- 1:1 작업을 다른 AI로 ----------
@@ -204,7 +205,7 @@ test('1:1 작업을 다른 AI가 이어받으면 새 세션으로 시작해 앞 
   put(dir, 'a.json', { op: 'swap', who: 'claude', cli: 'codex', model: 'gpt-6-sol@high' });
   const { st, added, events } = apply(dir, s => { Object.assign(s.members[0], { sessionId: 's1', isolated: true }); });
   assert.deepEqual(st.members.map(m => [m.id, m.cli, m.label, m.model, m.sessionId, m.isolated]), [['codex', 'codex', 'Codex', 'gpt-6-sol@high', null, true]]);
-  assert.deepEqual(notes(added), [{ kind: 'system', event: 'swap', who: 'codex', text: '담당 AI 변경: Claude → Codex (gpt-6-sol · 높음). 이전 대화는 요약해 전달합니다.' }]);
+  assert.deepEqual(notes(added), [{ kind: 'system', event: 'swap', who: 'codex', text: ko('sys.swapped', { from: 'Claude', to: `Codex (gpt-6-sol · ${ko('effort.high')})` }) }]);
   assert.deepEqual(events.map(e => [e.op, e.member.id]), [['swap', 'codex']]);
 });
 
@@ -224,13 +225,13 @@ test('격리: 격리하거나 풀면 그 참가자만 새 세션으로 시작한
   const on = apply(dir, s => { s.members[0].sessionId = 's-claude'; s.members[1].sessionId = 's-codex'; });
   assert.deepEqual(on.st.members.map(m => [m.id, !!m.isolated, m.sessionId]), [['claude', false, 's-claude'], ['codex', true, null]]);
   assert.deepEqual(on.added.map(e => [e.event, e.who]), [['isolate', 'codex']]);
-  assert.match(on.added[0].text, /^Codex 격리됨/);
+  assert.match(on.added[0].text, koRe('sys.isolated', { name: 'Codex' }));
   R.saveState(dir, on.st);
 
   put(dir, 'isolate.json', { op: 'isolate', who: 'codex', on: false });
   const off = apply(dir, s => { s.members[1].sessionId = 's-codex-2'; });
   assert.deepEqual([!!off.st.members[1].isolated, off.st.members[1].sessionId], [false, null]);
-  assert.match(off.added[0].text, /^Codex 격리 해제/);
+  assert.match(off.added[0].text, koRe('sys.unisolated', { name: 'Codex' }));
 });
 
 test('격리: 이미 그 상태면 세션을 버리지 않고 기록도 남기지 않는다', async t => {
@@ -256,7 +257,7 @@ test('맡은 일: 방어를 다른 참가자에게 주면 둘의 역할이 바�
   put(dir, 'role.json', { op: 'role', who: 'codex', role: { name: '방어', duty: '이제 내가 지킨다' } });
   const { st, added } = apply(dir);
   assert.deepEqual(st.members.map(m => [m.id, m.role.name, m.role.duty]), [['claude', '공격', '환불을 본다'], ['codex', '방어', '이제 내가 지킨다'], ['glm', '공격', '장애를 본다']]);
-  assert.deepEqual(added.map(e => [e.event, e.who, e.text]), [['role', 'codex', 'Codex 역할: 방어: 이제 내가 지킨다'], ['role', 'claude', 'Claude 역할: 공격: 환불을 본다']]);
+  assert.deepEqual(added.map(e => [e.event, e.who, e.text]), [['role', 'codex', ko('sys.roleSet', { name: 'Codex', role: '방어: 이제 내가 지킨다' })], ['role', 'claude', ko('sys.roleSet', { name: 'Claude', role: '공격: 환불을 본다' })]]);
 });
 
 test('맡은 일: 빼면 역할이 없어지고 뺐다는 알림이 남는다', () => {
@@ -265,7 +266,7 @@ test('맡은 일: 빼면 역할이 없어지고 뺐다는 알림이 남는다', 
   put(dir, 'role.json', { op: 'role', who: 'codex', role: null });
   const { st, added } = apply(dir);
   assert.equal('role' in st.members[1], false);
-  assert.deepEqual(notes(added), [{ kind: 'system', event: 'role', who: 'codex', text: 'Codex 역할을 해제했습니다.' }]);
+  assert.deepEqual(notes(added), [{ kind: 'system', event: 'role', who: 'codex', text: ko('sys.roleCleared', { name: 'Codex' }) }]);
 });
 
 test('맡은 일: 지금과 같은 역할이거나 1:1 작업 방이면 아무것도 바꾸지 않는다', async t => {
@@ -295,7 +296,7 @@ test('먼저 말할 참가자: 바꾸면 다음 토론부터라고 알리고, �
   put(dir, 'first.json', { op: 'first', who: 'codex' });
   const changed = apply(dir);
   assert.equal(changed.st.first, 'codex');
-  assert.deepEqual(notes(changed.added), [{ kind: 'system', event: 'first', who: 'codex', text: '다음 토론은 Codex부터 발언합니다.' }]);
+  assert.deepEqual(notes(changed.added), [{ kind: 'system', event: 'first', who: 'codex', text: ko('sys.firstSet', { name: 'Codex' }) }]);
   R.saveState(dir, changed.st);
   put(dir, 'first.json', { op: 'first', who: 'codex' });
   assert.deepEqual(apply(dir).added, []);
@@ -343,7 +344,7 @@ test('쉬는 방: 요청을 바로 반영해 저장하고 잠금을 남기지 �
   R.postControl(dir, 'join', 'glm');
   R.applyControlIfIdle(dir);
   assert.deepEqual(ids(R.loadState(dir)), ['claude', 'codex', 'glm']);
-  assert.deepEqual(R.loadHistory(dir).map(e => e.text), ['GLM이(가) 들어왔습니다.']);
+  assert.deepEqual(R.loadHistory(dir).map(e => e.text), [ko('sys.joined', { name: 'GLM' })]);
   assert.deepEqual(pending(dir), []);
   assert.ok(!existsSync(join(dir, 'room.lock')));
 });
@@ -380,7 +381,7 @@ test('권한: 1:1 작업에서 그 AI가 받는 값만 바뀌고, 다른 AI로 �
   put(dir, 'a.json', { op: 'perm', who: 'claude', perm: 'full' });
   const { st, added } = apply(dir);
   assert.equal(st.members[0].perm, 'full');
-  assert.deepEqual(notes(added), [{ kind: 'system', event: 'perm', who: 'claude', text: 'Claude 권한 변경: 편집 허용 → 전체 액세스' }]);
+  assert.deepEqual(notes(added), [{ kind: 'system', event: 'perm', who: 'claude', text: ko('sys.permChanged', { name: 'Claude', from: ko('perm.edit'), to: ko('perm.full') }) }]);
   R.saveState(dir, st);
   put(dir, 'b.json', { op: 'swap', who: 'claude', cli: 'codex' });
   assert.equal(apply(dir).st.members[0].perm, undefined);

@@ -7,6 +7,7 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { fakeDiscord, until, TOKEN } from './_discord.mjs';
+import { ko, koRe } from './_ko.mjs';
 
 // ---------- REST ----------
 // 가짜 서버: plan(요청 번호) → { status, body, text }
@@ -191,7 +192,7 @@ test('게이트웨이', { concurrency: true, timeout: 14000 }, async t => {
       g.d.ack = true;
       await until(() => g.d.resumed.length >= 1, '이어받기', 5000);
     }),
-    ...[[4004, /토큰/], [4014, /Message Content Intent/]].map(([code, want]) => t.test(`고칠 수 없는 오류로 끊기면(${code}) 까닭을 알리고 다시 접속하지 않는다`, async t => {
+    ...[[4004, koRe('gw.badToken')], [4014, /Message Content Intent/]].map(([code, want]) => t.test(`고칠 수 없는 오류로 끊기면(${code}) 까닭을 알리고 다시 접속하지 않는다`, async t => {
       // [L2·EP·invalid] [L3·Neg] 근거: README 처음 한 번 "Message Content Intent를 켜고", "토큰을 복사한다". 틀린 토큰으로 계속 접속하면 Discord가 토큰을 무효로 한다
       const g = await gateway(t);
       g.d.closeWith(code);

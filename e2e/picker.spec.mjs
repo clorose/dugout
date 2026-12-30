@@ -1,6 +1,7 @@
 // 모델·노력 수준 고르기 창(ui/app/picker.js): 1:1 방, 열린 Claude 세션, 토론 참가자 카드, 설정의 내 모델.
 import { test, expect } from '@playwright/test';
 import { launch, gotoApp, openProject, openRoomRow, refreshNow, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 let app, sess;
 const post = (page, path, data) => page.request.post(app.url + path, { data });
@@ -19,16 +20,16 @@ test('1:1 방: 노력 수준과 모델을 고르면 다음 차례에 그 인자�
   const r = await post(page, '/api/rooms', { mode: 'solo', cwd: app.proj('alpha-web'), title: '고르기 시험', seats: [{ cli: 'claude' }] }), { id } = await r.json();
   await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '고르기 시험');
   const btn = page.locator('#roomModel'), pick = page.locator('.mp');
-  await expect(btn).toContainText('기본 모델');
+  await expect(btn).toContainText(ko('common.defaultModel'));
   await btn.click();
   await pick.locator('.mp-m', { hasText: 'Opus' }).click();
-  await pick.getByRole('radio', { name: '매우 높음' }).click();
-  await expect(btn).toContainText('매우 높음');
+  await pick.getByRole('radio', { name: ko('effort.xhigh') }).click();
+  await expect(btn).toContainText(ko('effort.xhigh'));
   await expect.poll(() => app.state(id).members[0].model).toBe('opus@xhigh');
   await refreshNow(page);
-  await expect(pick.getByRole('radio', { name: '매우 높음' })).toBeFocused(); // 5초 갱신이 창을 건드리지 않는다
+  await expect(pick.getByRole('radio', { name: ko('effort.xhigh') })).toBeFocused(); // 5초 갱신이 창을 건드리지 않는다
   await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); // 옮기기만 해서는 바뀌지 않는다
-  await expect(pick.getByRole('radio', { name: '중간' })).toBeFocused();
+  await expect(pick.getByRole('radio', { name: ko('effort.medium') })).toBeFocused();
   expect(app.state(id).members[0].model).toBe('opus@xhigh');
   await page.keyboard.press('Escape');
   await expect(pick).toHaveCount(0);
@@ -42,8 +43,8 @@ test('1:1 방: 노력 수준과 모델을 고르면 다음 차례에 그 인자�
 
   await btn.click();
   await pick.getByRole('tab', { name: 'Codex' }).click();
-  await expect(pick.locator('.mp-f')).toContainText('Codex에게 넘깁니다');
-  await pick.locator('.mp-m', { hasText: '기본 모델' }).click();
+  await expect(pick.locator('.mp-f')).toContainText(ko('pick.swapNote', { name: 'Codex' }));
+  await pick.locator('.mp-m', { hasText: ko('common.defaultModel') }).click();
   await expect.poll(() => app.state(id).members.map(m => m.cli)).toEqual(['codex']);
   await page.keyboard.press('Escape');
   await send('이어서 해줘', '이어받았습니다.');
@@ -60,9 +61,9 @@ test('열린 Claude 세션: 고른 것만 명령으로 보내고, 기록에 남�
   await expect(btn).toContainText('Sonnet 4.5'); // 목록의 별칭이 아니라 실제로 쓰는 버전
   await btn.click();
   await expect(pick.getByRole('tab')).toHaveCount(0); // 열린 세션은 다른 AI로 바꿀 수 없다
-  await expect(pick.locator('.mp-m', { hasText: '기본 모델' })).toHaveCount(0);
-  await pick.getByRole('radio', { name: '높음', exact: true }).click();
-  await expect(btn).toContainText('높음');
+  await expect(pick.locator('.mp-m', { hasText: ko('common.defaultModel') })).toHaveCount(0);
+  await pick.getByRole('radio', { name: ko('effort.high'), exact: true }).click();
+  await expect(btn).toContainText(ko('effort.high'));
   await expect.poll(pasted).toEqual(['/effort high']);
   await pick.locator('.mp-m', { hasText: 'Opus' }).click();
   await expect.poll(pasted).toEqual(['/effort high', '/model opus']);
@@ -73,33 +74,33 @@ test('권한: 1:1 방에서 고르면 켜 둔 AI에 신호로 바꾸고, 토론�
   app.rules([{ tool: 'claude', reply: '했습니다.' }]);
   const r = await post(page, '/api/rooms', { mode: 'solo', cwd: app.proj('alpha-web'), title: '권한 시험', seats: [{ cli: 'claude' }] }), { id } = await r.json();
   await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '권한 시험');
-  const btn = page.locator('#roomPerm'), menu = page.getByRole('menu', { name: '권한' });
-  await expect(btn).toHaveAccessibleName('권한: 편집 허용');
+  const btn = page.locator('#roomPerm'), menu = page.getByRole('menu', { name: ko('perm.title') });
+  await expect(btn).toHaveAccessibleName(`${ko('perm.title')}: ${ko('perm.edit')}`);
   await btn.click();
-  await expect(menu.getByRole('menuitemradio')).toHaveText([/읽기 전용/, /계획 모드/, /승인 요청/, /편집 허용/, /자동 승인/, /전체 액세스/]);
-  await expect(menu.getByRole('menuitemradio', { name: '편집 허용' })).toBeFocused();
+  await expect(menu.getByRole('menuitemradio')).toHaveText([koRe('perm.read'), koRe('perm.plan'), koRe('perm.ask'), koRe('perm.edit'), koRe('perm.auto'), koRe('perm.full')]);
+  await expect(menu.getByRole('menuitemradio', { name: ko('perm.edit') })).toBeFocused();
   await refreshNow(page);
-  await page.keyboard.press('ArrowUp'); await expect(menu.getByRole('menuitemradio', { name: '승인 요청' })).toBeFocused();
+  await page.keyboard.press('ArrowUp'); await expect(menu.getByRole('menuitemradio', { name: ko('perm.ask') })).toBeFocused();
   await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0); await expect(btn).toBeFocused();
   expect(app.state(id).members[0].perm).toBeUndefined(); // 옮기기만 해서는 바뀌지 않는다
-  await btn.click(); await menu.getByRole('menuitemradio', { name: '전체 액세스' }).click();
-  await expect(menu).toHaveCount(0); await expect(btn).toHaveAccessibleName('권한: 전체 액세스');
+  await btn.click(); await menu.getByRole('menuitemradio', { name: ko('perm.full') }).click();
+  await expect(menu).toHaveCount(0); await expect(btn).toHaveAccessibleName(`${ko('perm.title')}: ${ko('perm.full')}`);
   await expect.poll(() => app.state(id).members[0].perm).toBe('full');
   await page.locator('#input').fill('고쳐줘'); await page.locator('#send').click();
   await expect(page.locator('#log .m:not(.me)').last()).toContainText('했습니다.');
   const first = app.aiCalls().at(-1); expect(first.args.join(' ')).toContain('--permission-mode bypassPermissions');
-  await btn.click(); await menu.getByRole('menuitemradio', { name: '읽기 전용' }).click();
+  await btn.click(); await menu.getByRole('menuitemradio', { name: ko('perm.read') }).click();
   await expect.poll(() => app.state(id).members[0].perm).toBe('read');
   await page.locator('#input').fill('봐줘'); await page.locator('#send').click();
   await expect.poll(() => app.aiCalls().at(-1).prompt).toContain('봐줘');
   // 새로 띄우지 않고 같은 프로세스에 신호로 바꿨다. 바뀐 것은 다음 말에 알림으로도 적힌다
-  expect(app.aiCalls().at(-1).pid).toBe(first.pid); expect(app.aiCalls().at(-1).prompt).toContain('전체 액세스 → 읽기 전용');
+  expect(app.aiCalls().at(-1).pid).toBe(first.pid); expect(app.aiCalls().at(-1).prompt).toContain(`${ko('perm.full')} → ${ko('perm.read')}`);
   expect(app.calls('claude').filter(c => c.request?.subtype === 'set_permission_mode').map(c => c.request.mode)).toEqual(['default']);
 
   await page.locator('#dashList .dr[data-agent="tmux:%1"]').click();
   const open1 = page.locator('#agentPerm');
-  await expect(open1).toHaveAccessibleName('권한: 전체 액세스');
-  await open1.click(); await expect(menu.getByRole('menuitemradio')).toHaveCount(1); await expect(menu).toContainText('실행한 곳');
+  await expect(open1).toHaveAccessibleName(`${ko('perm.title')}: ${ko('perm.full')}`);
+  await open1.click(); await expect(menu.getByRole('menuitemradio')).toHaveCount(1); await expect(menu).toContainText(ko('perm.elsewhere'));
   await page.keyboard.press('Escape');
 
   const d = await (await post(page, '/api/rooms', { mode: 'debate', title: '권한 없는 토론', cwd: app.proj('alpha-web'), seats: [{ cli: 'claude' }, { cli: 'codex' }] })).json();
@@ -115,14 +116,14 @@ test('승인 요청: AI가 물으면 목록과 방에 보이고, 허락·거절�
   await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '허락 시험');
   const log = page.locator('#log'), card = log.locator('.att.ask.open');
   await page.locator('#input').fill('지워줘'); await page.locator('#send').click();
-  await expect(card).toContainText('명령 실행'); await expect(card).toContainText('rm old.txt'); await expect(page.locator('#typing')).toContainText('승인 대기 중');
-  await refreshNow(page); await expect(page.locator('#dashList .dr', { hasText: '허락 시험' })).toContainText('권한 대기');
-  await card.getByRole('button', { name: '승인' }).click();
-  await expect(log.locator('.att.ask.yes')).toContainText('승인됨'); await expect(log.locator('.att.ask.yes')).toContainText('rm old.txt'); await expect(log.locator('.sys', { hasText: '승인됨' })).toHaveCount(0); await expect(log.locator('.m:not(.me)').last()).toContainText('지웠습니다.'); await expect(card).toHaveCount(0);
+  await expect(card).toContainText(ko('ask.run')); await expect(card).toContainText('rm old.txt'); await expect(page.locator('#typing')).toContainText(ko('room.askingYou', { name: 'Claude' }));
+  await refreshNow(page); await expect(page.locator('#dashList .dr', { hasText: '허락 시험' })).toContainText(ko('status.blocked'));
+  await card.getByRole('button', { name: ko('act.allow') }).click();
+  await expect(log.locator('.att.ask.yes')).toContainText(ko('ask.allowed')); await expect(log.locator('.att.ask.yes')).toContainText('rm old.txt'); await expect(log.locator('.sys', { hasText: ko('ask.allowed') })).toHaveCount(0); await expect(log.locator('.m:not(.me)').last()).toContainText('지웠습니다.'); await expect(card).toHaveCount(0);
   await page.locator('#input').fill('고쳐줘'); await page.locator('#send').click();
   await expect(card.locator('.del')).toHaveText('-let a'); await expect(card.locator('.add')).toHaveText('+const a');
-  await card.getByRole('button', { name: '거부' }).click();
-  await expect(log.locator('.m:not(.me)').last()).toContainText('안 고쳤습니다.'); await expect(log.locator('.att.ask.no')).toContainText('거부됨');
+  await card.getByRole('button', { name: ko('act.deny') }).click();
+  await expect(log.locator('.m:not(.me)').last()).toContainText('안 고쳤습니다.'); await expect(log.locator('.att.ask.no')).toContainText(ko('ask.denied'));
   const [a, b] = app.aiCalls().slice(-2); expect([a.prompt, b.prompt].map(p => /지워줘|고쳐줘/.exec(p)[0])).toEqual(['지워줘', '고쳐줘']); expect(a.pid).toBe(b.pid);
 });
 
@@ -132,9 +133,9 @@ test('토론 참가자 카드와 설정의 내 모델에서도 노력 수준을 
   await page.evaluate(() => showProfile('claude', document.querySelector('#roomTitle') ?? document.body));
   await page.locator('.profile .mp-btn').click();
   await expect(page.locator('.mp').getByRole('tab')).toHaveCount(0); // 토론에서는 초대하고 내보낸다
-  await page.locator('.mp').getByRole('radio', { name: '최대' }).click();
+  await page.locator('.mp').getByRole('radio', { name: ko('effort.max') }).click();
   await expect.poll(() => app.state(id).members[0].model).toBe('@max');
-  await expect(page.locator('.profile .mp-btn')).toContainText('최대');
+  await expect(page.locator('.profile .mp-btn')).toContainText(ko('effort.max'));
   await page.keyboard.press('Escape');
 
   await page.locator('#setBtn').click();
@@ -142,7 +143,7 @@ test('토론 참가자 카드와 설정의 내 모델에서도 노력 수준을 
   await row.locator('select').selectOption('high');
   await expect.poll(() => app.rootJson('models.json').models.map(m => m.id)).toContain('claude:sonnet@high');
   await page.locator('#setTab-fns').click();
-  await expect(page.locator('#fbase')).toContainText('Sonnet'); await expect(page.locator('#fbase .ef')).toHaveText('높음');
+  await expect(page.locator('#fbase')).toContainText('Sonnet'); await expect(page.locator('#fbase .ef')).toHaveText(ko('effort.high'));
 });
 
 // Safari는 누른 단추에 초점을 주지 않아서, 고른 뒤에는 초점이 문서 전체에 있다
@@ -156,6 +157,6 @@ test('모델을 고른 뒤 초점이 창 밖에 있어도 Esc는 모델 창만 �
 test('새 채널: 기본 모델 옆에 실제로 켜지는 모델 이름이 나온다', async ({ page }) => {
   await page.route('**/api/adapters', async r => { const l = await (await r.fetch()).json(), of = id => l.find(a => a.id === id); of('claude').usual = { model: 'opus', effort: null }; of('codex').usual = { model: 'gpt-7-test', effort: 'low' }; await r.fulfill({ json: l }); });
   await gotoApp(page, app); await page.evaluate(() => openNew('', 'solo')); const btn = page.locator('#seatBtn0'), first = page.locator('.mp .mp-m').first();
-  await expect(btn).toContainText('Opus 5.6'); await btn.click(); await expect(first).toContainText('기본 모델 (Opus 5.6)');
-  await page.locator('.mp [data-tab="codex"]').click(); await expect(first).toContainText('기본 모델 (gpt-7-test · 낮음)'); await page.locator('.mp [data-tab="agy"]').click(); await expect(first).toHaveText('기본 모델');
+  await expect(btn).toContainText('Opus 5.6'); await btn.click(); await expect(first).toContainText(ko('set.follow', { name: 'Opus 5.6' }));
+  await page.locator('.mp [data-tab="codex"]').click(); await expect(first).toContainText(ko('set.follow', { name: `gpt-7-test · ${ko('effort.low')}` })); await page.locator('.mp [data-tab="agy"]').click(); await expect(first).toHaveText(ko('common.defaultModel'));
 });

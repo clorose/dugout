@@ -8,6 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ko, koRe } from './_ko.mjs';
 
 const TMP = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-adapters-')));
 const BIN = join(TMP, 'bin'), HOME = join(TMP, 'home'), ROOT = join(TMP, 'root'), TEMP = join(TMP, 'tmp'), WORK = join(TMP, 'work');
@@ -95,7 +96,7 @@ test('run: 시간 초과면 timeout 표시가 붙은 오류로 끝나고 자식 
   const started = Date.now();
   const e = await run('claude', [], { timeoutMs: 300 }).then(() => null, e => e);
   assert.equal(e?.timeout, true);
-  assert.match(e.message, /시간 초과/);
+  assert.match(e.message, koRe('err.aiTimeout'));
   assert.ok(Date.now() - started < 5000, '가짜가 끝나기 전에 돌아온다');
   assert.equal(alive(last().pid), false, '자식 프로세스가 끝났다');
 });
@@ -139,12 +140,12 @@ test('등록부: 이름으로 어댑터를 찾는다', () => {
 test('등록부: 모르는 이름이면 쓸 수 있는 이름을 알려 주며 실패한다', () => {
   // [L2·EP·invalid]
   assert.throws(() => getAdapter('gemini'), e => e.message.includes('gemini') && ['claude', 'codex', 'glm', 'agy', 'opencode'].every(n => e.message.includes(n)));
-  assert.throws(() => getAdapter(''), /알 수 없는 참가자/);
+  assert.throws(() => getAdapter(''), koRe('err.adapterUnknown'));
 });
 
 for (const n of ['toString', 'constructor']) test(`등록부: 객체에 원래 있는 이름 "${n}"도 모르는 참가자다`, () => {
   // [L2·EP·invalid] 등록하지 않은 이름은 모두 실패해야 한다
-  assert.throws(() => getAdapter(n), /알 수 없는 참가자/);
+  assert.throws(() => getAdapter(n), koRe('err.adapterUnknown'));
 });
 
 test('등록부: 어댑터마다 이름·표시 이름·실행 파일·turn이 있고, 이름은 등록한 키와 같다', () => {
@@ -588,8 +589,8 @@ const OC_ERRORS = [
 for (const [name, fake, want] of OC_ERRORS) test(`opencode 오류: ${name}`, async () => {
   // [L2·EP·invalid]
   plan({ opencode: fake });
-  await assert.rejects(opencode.turn({ prompt: 'p' }), e => e.message.includes(want) && e.message.startsWith('OpenCode 오류'));
-  await assert.rejects(glm.turn({ prompt: 'p', model: 'zai-coding-plan/glm-4.6' }), e => e.message.includes(want) && e.message.startsWith('GLM 오류'), '오류에 참가자 이름이 붙는다');
+  await assert.rejects(opencode.turn({ prompt: 'p' }), e => e.message.includes(want) && koRe('err.aiError', { name: 'OpenCode' }).test(e.message));
+  await assert.rejects(glm.turn({ prompt: 'p', model: 'zai-coding-plan/glm-4.6' }), e => e.message.includes(want) && koRe('err.aiError', { name: 'GLM' }).test(e.message), '오류에 참가자 이름이 붙는다');
 });
 
 test('opencode: 아무 출력 없이 죽으면 종료 코드와 원인을 담아 실패한다', async () => {

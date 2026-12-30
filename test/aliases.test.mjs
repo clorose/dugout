@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-alias-')));
 const ROOT = join(tmp, 'root'), FILE = join(ROOT, 'aliases.json');
@@ -56,7 +57,7 @@ test('대소문자나 공백만 다른 말로 다시 등록하면 별칭이 둘�
 
 test('빈 별칭은 저장하지 않는다', () => {
   // [L2·EP·invalid]
-  for (const alias of ['', '   ', null, undefined]) assert.throws(() => saveAlias(alias, BLOG), /별칭이 비었습니다/);
+  for (const alias of ['', '   ', null, undefined]) assert.throws(() => saveAlias(alias, BLOG), koRe('err.aliasEmpty'));
   assert.deepEqual(loadAliases(), {});
 });
 
@@ -64,7 +65,7 @@ test('별칭은 40자까지다', () => {
   // [L2·BV][Assumption] 길이 상한은 문서에 없다
   saveAlias('가'.repeat(40), BLOG);
   assert.equal(resolveAlias('가'.repeat(40)), BLOG);
-  assert.throws(() => saveAlias('가'.repeat(41), BLOG), /40자까지/);
+  assert.throws(() => saveAlias('가'.repeat(41), BLOG), koRe('err.aliasTooLong'));
   assert.equal(Object.keys(loadAliases()).length, 1);
 });
 

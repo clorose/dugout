@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { existsSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, gotoApp, openProject, refreshNow, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 let app;
 const row = (page, id) => page.locator(`#dashList .dr[data-id="${id}"]`);
@@ -154,20 +155,20 @@ test('우클릭 태그: 색 태그를 붙이면 왼쪽 태그 목록에 모이�
   await gotoApp(page, app);
   await openProject(page, 'beta-api');
   const nav = page.locator('#tagnav [data-f="tag-red"]');
-  await expect(nav.locator('.tx')).toHaveText('빨강');
+  await expect(nav.locator('.tx')).toHaveText(ko('tag.red'));
   await expect(nav.locator('.c')).toHaveText('0');
   await row(page, 'room-tag').click({ button: 'right' });
   await page.locator('.ctx [data-tag="red"]').click();
   await expect(nav.locator('.c')).toHaveText('1');
   expect(app.rootJson('tags.json').tags).toEqual({ 'room-tag': 'red' });
   await nav.click();
-  await expect(page.locator('#listTitle')).toHaveText('빨강 태그');
+  await expect(page.locator('#listTitle')).toHaveText(ko('nav.tagSuffix', { name: ko('tag.red') }));
   await expect(page.locator('#dashList .dr')).toHaveCount(1);
   await expect(row(page, 'room-tag')).toBeVisible();
 
   // 이름 바꾸기 (우클릭 → 입력칸). 20자를 넘는 이름은 잘라서 저장한다
   await nav.click({ button: 'right' });
-  await page.locator('.ctx button', { hasText: '이름' }).click();
+  await page.locator('.ctx button', { hasText: ko('act.rename') }).click();
   const rn = page.locator('#tagnav input.rn');
   await expect(rn).toBeFocused();
   await rn.evaluate(el => el.removeAttribute('maxlength')); // 화면 제한을 풀고 넣어도 서버가 자른다
@@ -176,7 +177,7 @@ test('우클릭 태그: 색 태그를 붙이면 왼쪽 태그 목록에 모이�
   await expect(page.locator('#tagnav [data-f="tag-red"]')).toContainText('급한일');
   expect(app.rootJson('tags.json').names.red).toBe('급한일'.repeat(9).slice(0, 20));
   await refreshNow(page);
-  await expect(page.locator('#listTitle')).toHaveText(`${'급한일'.repeat(9).slice(0, 20)} 태그`);
+  await expect(page.locator('#listTitle')).toHaveText(ko('nav.tagSuffix', { name: '급한일'.repeat(9).slice(0, 20) }));
 
   // 같은 색을 다시 누르면 떨어진다
   await row(page, 'room-tag').click({ button: 'right' });
@@ -194,10 +195,10 @@ test('보관: 회색 태그를 붙인 대화는 진행 중과 브리핑에서 �
   await row(page, 'room-gamma').click({ button: 'right' });
   await page.locator('.ctx [data-tag="gray"]').click();
   await page.locator('#filters [data-f="kept"]').click();
-  await expect(page.locator('#listTitle')).toHaveText('보관됨');
+  await expect(page.locator('#listTitle')).toHaveText(ko('nav.kept'));
   await expect(row(page, 'room-gamma')).toBeVisible();
   await page.locator('#filters [data-f="active"]').click();
-  await expect(page.locator('#listTitle')).toHaveText('진행 중');
+  await expect(page.locator('#listTitle')).toHaveText(ko('nav.active'));
   await expect(row(page, 'room-gamma')).toHaveCount(0);
   await page.locator('#filters [data-f="hq"]').click();
   await expect(page.locator('#dashList')).not.toContainText('감마 대화');
@@ -219,7 +220,7 @@ test('채널 삭제: 확인을 취소하면 그대로, 확인하면 휴지통으
   await row(page, 'room-del').click({ button: 'right' });
   await page.locator('.ctx [data-act="delete"]').click();
   await expect(pop).toContainText('지울 대화');
-  await expect(pop).toContainText('휴지통');
+  await expect(pop).toContainText(ko('ctx.confirmDelete', { title: '지울 대화' }).split('\n')[1]);
   await pop.locator('[data-no]').click();
   await expect(pop).toHaveCount(0);
   await refreshNow(page);
@@ -242,11 +243,11 @@ test('휴지통: 영구 삭제와 비우기는 한 번 더 눌러야 하고, 확
   await gotoApp(page, app);
   await page.locator('#filters [data-f="trash"]').click();
   const one = page.locator('#dashList .dr[data-trash="room-old-1"]'), del = one.locator('[data-tr-del]');
-  await expect(del).toContainText('영구 제거');
+  await expect(del).toContainText(ko('trash.deleteForever'));
   await del.click();
-  await expect(del).toHaveText('정말 삭제');
+  await expect(del).toHaveText(ko('common.confirm'));
   await refreshNow(page);
-  await expect(del).toHaveText('정말 삭제'); // 갱신이 지나가도 확인 대기 그대로
+  await expect(del).toHaveText(ko('common.confirm')); // 갱신이 지나가도 확인 대기 그대로
   expect(existsSync(`${app.root}/.trash/room-old-1`)).toBe(true); // 아직 지우지 않았다
   await del.click();
   await expect(one).toHaveCount(0);
@@ -255,10 +256,10 @@ test('휴지통: 영구 삭제와 비우기는 한 번 더 눌러야 하고, 확
 
   const empty = page.locator('[data-tr-empty]');
   await empty.click();
-  await expect(empty).toHaveText('정말 모두 삭제');
+  await expect(empty).toHaveText(ko('trash.confirmEmpty'));
   expect(existsSync(`${app.root}/.trash/room-old-2`)).toBe(true);
   await empty.click();
-  await expect(page.locator('#dashList')).toContainText('휴지통이 비어 있습니다');
+  await expect(page.locator('#dashList')).toContainText(ko('trash.emptyTitle'));
   expect(existsSync(`${app.root}/.trash/room-old-2`)).toBe(false);
   expect(existsSync(app.roomDir('room-keep'))).toBe(true); // 휴지통 밖의 대화는 건드리지 않는다
 });
@@ -269,9 +270,9 @@ test('폴더 열기: 이름 옆 아이콘과 우클릭 메뉴에서 그 프로�
   await gotoApp(page, app); const btn = page.locator('#projOpen');
   await expect(btn).toBeHidden();
   await page.locator('#projects [data-p="gamma-cli"]').click({ button: 'right' });
-  await expect(page.locator('.ctx button svg')).toHaveCount(2); await page.locator('.ctx button', { hasText: '폴더 열기' }).click();
+  await expect(page.locator('.ctx button svg')).toHaveCount(3); await page.locator('.ctx button', { hasText: ko('act.openFolder') }).click();
   await expect.poll(() => asked).toEqual([{ name: 'gamma-cli' }]);
-  await openProject(page, 'gamma-cli'); await expect(btn).toHaveAccessibleName('폴더 열기'); await btn.click();
+  await openProject(page, 'gamma-cli'); await expect(btn).toHaveAccessibleName(ko('act.openFolder')); await btn.click();
   await expect.poll(() => asked.length).toBe(2); expect(asked[1]).toEqual({ name: 'gamma-cli' });
   await page.locator('#dashQ').fill('감마'); await expect(page.locator('#listTitle')).not.toHaveText('gamma-cli'); await expect(btn).toBeHidden();
 });
@@ -282,14 +283,14 @@ test('프로젝트 삭제: lycao에서만 빠지고 폴더와 대화는 남는�
   await gotoApp(page, app);
   const nav = page.locator('#projects [data-p="gamma-cli"]');
   await nav.click({ button: 'right' });
-  await page.locator('.ctx button', { hasText: '프로젝트 삭제' }).click();
+  await page.locator('.ctx button', { hasText: ko('act.removeProj') }).click();
   await page.keyboard.press('Escape'); // Esc도 취소다
   await expect(pop).toHaveCount(0);
   await refreshNow(page);
   await expect(nav).toHaveCount(1); // 취소했다
 
   await nav.click({ button: 'right' });
-  await page.locator('.ctx button', { hasText: '프로젝트 삭제' }).click();
+  await page.locator('.ctx button', { hasText: ko('act.removeProj') }).click();
   await pop.locator('[value=ok]').click();
   await expect(nav).toHaveCount(0);
   await expect(page.locator('#dashList')).not.toContainText('gamma-cli');

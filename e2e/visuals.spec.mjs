@@ -5,9 +5,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, gotoApp } from './_server.mjs';
 import { keepVisuals, readyVisuals } from '../lib/visuals.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-const TEXT = '지연 시간입니다.\n\n![지역별 지연](lat.html)\n\n그림도 있습니다.\n\n![화면](shot.png)\n\n![없는 것](none.png)\n\n끝입니다.';
+const TEXT = '지연 시간입니다.\n\n![지역별 지연](lat.html)\n\n그림도 있습니다.\n\n![접수 화면](shot.png)\n\n![없는 것](none.png)\n\n끝입니다.';
 const seedVis = (a, html, id = 'room-vis') => {
   const cwd = a.proj('alpha-web'), room = join(a.root, id); mkdirSync(room, { recursive: true }); const d = readyVisuals(room);
   writeFileSync(join(d, 'lat.html'), html); writeFileSync(join(d, 'shot.png'), PNG); const ts = Date.now() - 6e4;
@@ -23,7 +24,7 @@ for (const width of [1440, 390]) test(`${width}px: 답 안에 HTML이 내용 높
     }
     const f = page.locator('#log .vis iframe'), inside = page.frameLocator('#log .vis iframe'); await expect(inside.locator('#box')).toHaveText('차트');
     await expect.poll(() => f.evaluate(x => x.offsetHeight)).toBe(320); await expect(page.locator('#log .vis figcaption span')).toHaveText('지역별 지연');
-    await expect(page.locator('#log .upimg.made img')).toHaveAttribute('alt', '화면'); await expect(page.locator('#log .visno')).toHaveText('없는 것 · 파일을 찾을 수 없습니다'); await expect(page.locator('#log')).toContainText('끝입니다.');
+    await expect(page.locator('#log .upimg.made img')).toHaveAttribute('alt', '접수 화면'); await expect(page.locator('#log .visno')).toHaveText(`없는 것 · ${ko('vis.gone')}`); await expect(page.locator('#log')).toContainText('끝입니다.');
     const born = await inside.locator('body').evaluate(() => window.born); await page.evaluate(() => { applyView(lastView); return refresh(); }); await page.evaluate(() => applyView({ ...lastView, history: [...lastView.history, { kind: 'system', ts: Date.now(), text: '새 줄' }] }));
     expect(await inside.locator('body').evaluate(() => window.born)).toBe(born);
     for (const [t, c] of [['dark', 'rgb(236, 236, 239)'], ['light', 'rgb(23, 24, 28)']]) { await page.evaluate(x => setTheme(x), t); await expect.poll(() => inside.locator('#box').evaluate(x => getComputedStyle(x).color)).toBe(c); }
@@ -55,7 +56,7 @@ for (const width of [1440, 390]) test(`${width}px: 답하는 도중에 띄운 �
     await page.setViewportSize({ width, height: 900 }); await gotoApp(page, app); await page.evaluate(() => open('room-mid')); await expect(page.locator('#log')).toContainText('새 답 끝');
     if (width < 721) { const l = page.locator('#log .later'); await expect(l).toHaveCount(4); for (let n = 4; n; n--) { await l.first().click(); await expect(l).toHaveCount(n - 1); } }
     const pics = page.locator('#log .upimg.made img'); await expect(pics).toHaveCount(2); for (const i of [0, 1]) await expect.poll(() => pics.nth(i).evaluate(x => x.naturalWidth)).toBe(1);
-    await expect(pics.nth(0)).toHaveAttribute('alt', '민트 (라임)'); await expect(pics.nth(1)).toHaveAttribute('src', /\/shown\//); await expect(page.locator('#log .visno')).toHaveText('없는 것 · 파일을 찾을 수 없습니다');
+    await expect(pics.nth(0)).toHaveAttribute('alt', '민트 (라임)'); await expect(pics.nth(1)).toHaveAttribute('src', /\/shown\//); await expect(page.locator('#log .visno')).toHaveText(`없는 것 · ${ko('vis.gone')}`);
     const f = page.locator('#log .vis iframe'); await expect(page.frameLocator('#log .vis iframe').locator('#box')).toHaveText('표'); await expect.poll(() => f.evaluate(x => x.offsetHeight)).toBe(180);
     await page.locator('[data-visbig]').click(); await expect(page.frameLocator('#visDlg iframe').locator('#box')).toHaveText('표'); await page.keyboard.press('Escape'); await expect(page.locator('#log')).not.toContainText('![');
     // 일하는 중에도 바로 뜬다

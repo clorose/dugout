@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 // lib/room.mjs가 불러올 때 실제 홈의 데이터 폴더를 보지 않게, 불러오기 전에 임시 폴더를 넣는다 (함수에는 root를 따로 넘긴다)
 const base = mkdtempSync(join(tmpdir(), 'lycao-trash-env-'));
@@ -93,7 +94,7 @@ test('trashRoom: 잘못된 방 ID는 거절하고 아무것도 옮기지 않는�
   for (const id of ['../room-a', 'room-a/..', 'a/b', '..', 'room..a', '', ' ', null, undefined, 42]) {
     await t.test(`ID: ${JSON.stringify(id) ?? 'undefined'}`, () => withRoot(async root => {
       makeRoom(root, 'room-a');
-      await assert.rejects(trashRoom(id, root), /잘못된 방 ID/);
+      await assert.rejects(trashRoom(id, root), koRe('err.badRoomId'));
       assert.equal(existsSync(join(root, 'room-a', 'state.json')), true);
       assert.deepEqual(trashed(root), []);
     }));
@@ -102,7 +103,7 @@ test('trashRoom: 잘못된 방 ID는 거절하고 아무것도 옮기지 않는�
 
 // [L2·EP·invalid] 없는 방
 test('trashRoom: 없는 방은 거절한다', () => withRoot(async root => {
-  await assert.rejects(trashRoom('no-such-room', root), /방을 찾을 수 없습니다/);
+  await assert.rejects(trashRoom('no-such-room', root), koRe('err.roomNotFound'));
   assert.deepEqual(trashed(root), []);
 }));
 
@@ -125,7 +126,7 @@ test('trashRoom: 프로세스가 멈추지 않으면 거절하고 방을 그대�
   const dir = makeRoom(root, 'room-stuck'), child = await dummy("process.on('SIGINT',()=>{})"), gone = new Promise(r => child.once('exit', r));
   try {
     writeFileSync(join(dir, 'room.lock'), String(child.pid));
-    await assert.rejects(trashRoom('room-stuck', root), /멈추지 않습니다/);
+    await assert.rejects(trashRoom('room-stuck', root), koRe('err.runnerWontStop'));
     assert.equal(existsSync(join(dir, 'state.json')), true);
     assert.equal(existsSync(join(root, '.index', 'room-stuck')), true);
     assert.deepEqual(trashed(root), []);
@@ -195,7 +196,7 @@ test('restoreTrash: -2도 있으면 -3으로 복구하고 있던 방은 그대�
 // [L2·EP·invalid]
 test('restoreTrash: 휴지통에 없는 항목은 거절한다', () => withRoot(root => {
   inTrash(root, 'room-a', T0);
-  assert.throws(() => restoreTrash('room-b', root), /휴지통에 없는 항목/);
+  assert.throws(() => restoreTrash('room-b', root), koRe('err.notInTrash'));
   assert.deepEqual(trashed(root), ['room-a']); assert.equal(existsSync(join(root, 'room-b')), false);
 }));
 
@@ -210,7 +211,7 @@ test('deleteTrash: 고른 방만 지우고 나머지는 남긴다', () => withRo
 // [L2·EP·invalid]
 test('deleteTrash: 휴지통에 없는 항목은 거절한다', () => withRoot(root => {
   inTrash(root, 'room-a', T0);
-  assert.throws(() => deleteTrash('room-b', root), /휴지통에 없는 항목/);
+  assert.throws(() => deleteTrash('room-b', root), koRe('err.notInTrash'));
   assert.deepEqual(trashed(root), ['room-a']);
 }));
 // [L3·Neg] (기존 테스트에서 나눔) 경로를 벗어나는 이름. 휴지통 밖의 파일이 그대로인지도 본다
@@ -218,8 +219,8 @@ test('restoreTrash·deleteTrash: 잘못된 ID는 거절하고 휴지통 밖을 �
   for (const id of ['../etc', '../room-live', '..', 'a/b', 'room..a', '', null, undefined]) {
     await t.test(`ID: ${JSON.stringify(id) ?? 'undefined'}`, () => withRoot(root => {
       makeRoom(root, 'room-live'); inTrash(root, 'room-a', T0);
-      assert.throws(() => restoreTrash(id, root), /잘못된 휴지통 항목/);
-      assert.throws(() => deleteTrash(id, root), /잘못된 휴지통 항목/);
+      assert.throws(() => restoreTrash(id, root), koRe('err.badTrashId'));
+      assert.throws(() => deleteTrash(id, root), koRe('err.badTrashId'));
       assert.equal(existsSync(join(root, 'room-live', 'state.json')), true);
       assert.deepEqual(trashed(root), ['room-a']);
     }));
@@ -286,17 +287,17 @@ test('purgeTrash: 삭제 시각이 빈 파일이어도 방금 지운 방은 남�
 const DOT = '불일치: safeId가 "."을 통과시킨다 (lib/trash.mjs:8)';
 test('deleteTrash: "."은 거절하고 휴지통을 그대로 둔다', () => withRoot(root => {
   inTrash(root, 'room-a', T0); inTrash(root, 'room-b', T0);
-  assert.throws(() => deleteTrash('.', root), /잘못된 휴지통 항목/);
+  assert.throws(() => deleteTrash('.', root), koRe('err.badTrashId'));
   assert.deepEqual(trashed(root), ['room-a', 'room-b']);
 }));
 test('restoreTrash: "."은 거절하고 휴지통을 그대로 둔다', () => withRoot(root => {
   inTrash(root, 'room-a', T0);
-  assert.throws(() => restoreTrash('.', root), /잘못된 휴지통 항목/);
+  assert.throws(() => restoreTrash('.', root), koRe('err.badTrashId'));
   assert.deepEqual(trashed(root), ['room-a']);
   assert.deepEqual(readdirSync(root), ['.trash']);
 }));
 test('trashRoom: "."은 잘못된 방 ID로 거절한다', () => withRoot(async root => {
   makeRoom(root, 'room-a');
-  await assert.rejects(trashRoom('.', root), /잘못된 방 ID/);
+  await assert.rejects(trashRoom('.', root), koRe('err.badRoomId'));
   assert.deepEqual(trashed(root), []);
 }));

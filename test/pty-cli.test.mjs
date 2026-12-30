@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dg-ptyc-')));
 const HOME = join(tmp, 'home'), proj = join(HOME, 'proj'); mkdirSync(proj, { recursive: true });
@@ -49,7 +50,7 @@ describe('lycao run / attach / ls', { concurrency: true, skip }, () => {
     // [L3·Neg] 목록을 보려고 데몬을 켜지 않는다
     const root = newRoot();
     const r = await lycao(root, ['ls']);
-    assert.deepEqual([r.code, r.out, r.err], [0, '실행 중인 세션이 없습니다.\n', '']);
+    assert.deepEqual([r.code, r.out, r.err], [0, `${ko('pty.noSessions')}\n`, '']);
     assert.equal(daemonUp(root), false);
   });
 
@@ -58,7 +59,7 @@ describe('lycao run / attach / ls', { concurrency: true, skip }, () => {
     const root = newRoot();
     const r = await lycao(root, args);
     assert.equal(r.code, 2);
-    assert.match(r.err, /사용법:[\s\S]*lycao run \[--\] <명령>/);
+    assert.match(r.err, koRe('pty.help'));
     assert.equal(r.out, '');
     assert.equal(daemonUp(root), false, '띄우지 않았으니 데몬도 안 뜬다');
   });
@@ -97,7 +98,7 @@ describe('lycao run / attach / ls', { concurrency: true, skip }, () => {
     // [L2·BV] 세션 0개
     const root = newRoot();
     const r = await lycao(root, ['attach']);
-    assert.deepEqual([r.code, r.err, r.out], [1, '실행 중인 세션이 없습니다.\n', '']);
+    assert.deepEqual([r.code, r.err, r.out], [1, `${ko('pty.noSessions')}\n`, '']);
   });
 
   test('세션이 둘일 때 ID 없이 lycao attach를 하면 고르라고 하고 1로 끝난다', async () => {
@@ -107,7 +108,7 @@ describe('lycao run / attach / ls', { concurrency: true, skip }, () => {
     assert.notEqual(a, b);
     const r = await lycao(root, ['attach']);
     assert.equal(r.code, 1);
-    assert.match(r.err, /세션이 2개입니다\. ID를 선택해 주세요/);
+    assert.match(r.err, koRe('pty.pickOne', { n: '2' }));
     assert.match((await lycao(root, ['ls'])).out, new RegExp(`${a}[\\s\\S]*${b}|${b}[\\s\\S]*${a}`), '두 세션은 그대로 있다');
   });
 
@@ -117,7 +118,7 @@ describe('lycao run / attach / ls', { concurrency: true, skip }, () => {
     await run(root, 'read _');
     const r = await lycao(root, ['attach', '0000dead']);
     assert.equal(r.code, 1);
-    assert.match(r.err, /그 터미널이 없습니다/);
+    assert.match(r.err, koRe('err.ptyGone'));
   });
 
   test('하나뿐인 세션에 ID 없이 붙어 글을 치고, Ctrl+]로 떼어 내도 세션은 계속 돌아서 다시 붙을 수 있다', async () => {
@@ -130,7 +131,7 @@ describe('lycao run / attach / ls', { concurrency: true, skip }, () => {
     assert.ok(await until(() => a.out().includes('got:hello')), '친 글이 세션에 들어가고 출력이 돌아온다');
     a.write('\x1d');
     assert.equal(await a.done, 0);
-    assert.match(a.out(), /\[lycao\] 떼어 냈습니다\. 세션은 계속 돕니다\./);
+    assert.match(a.out(), koRe('pty.detached'));
     assert.ok(a.out().includes(`lycao attach ${id}`), '다시 붙는 명령을 알려 준다');
     assert.match((await lycao(root, ['ls'])).out, new RegExp(`^${id}  `), '떼어 낸 뒤에도 세션이 떠 있다');
     const b = start(root, ['attach', id]);
@@ -148,15 +149,15 @@ describe('lycao run / attach / ls', { concurrency: true, skip }, () => {
     a.write('\r');
     // [Assumption] 세션이 스스로 끝났을 때 attach의 종료 코드는 0이다
     assert.equal(await a.done, 0);
-    assert.ok(a.out().includes('[lycao] 세션이 끝났습니다 (종료 코드 4).'), a.out());
-    assert.ok(await until(async () => (await lycao(root, ['ls'])).out === '실행 중인 세션이 없습니다.\n'), '끝난 세션은 목록에서 빠진다');
+    assert.ok(a.out().includes(ko('pty.ended', { code: 4 }).trim()), a.out());
+    assert.ok(await until(async () => (await lycao(root, ['ls'])).out === `${ko('pty.noSessions')}\n`), '끝난 세션은 목록에서 빠진다');
   });
 
   test('run·attach·ls가 아닌 명령은 사용법을 보이고 2로 끝난다', async t => {
     // [L2·EP·invalid] [Assumption] debate.mjs는 이 셋만 넘기므로 lib/pty-cli.mjs를 직접 부른다
     const err = t.mock.method(console, 'error', () => {});
     assert.equal(await ptyCli(['frobnicate', 'x']), 2);
-    assert.match(err.mock.calls[0].arguments[0], /사용법:/);
+    assert.match(err.mock.calls[0].arguments[0], koRe('pty.help'));
     assert.equal(daemonUp(self), false);
   });
 });

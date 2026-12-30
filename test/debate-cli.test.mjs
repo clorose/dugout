@@ -8,6 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
+import { ko, koRe, promptRe } from './_ko.mjs';
 
 const DEBATE = fileURLToPath(new URL('../debate.mjs', import.meta.url));
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-cli-')));
@@ -23,9 +24,9 @@ const name = path.basename(process.argv[1]);
 function answer(p) {
 fs.appendFileSync(process.env.LOG, JSON.stringify({ name, pid: process.pid, args: process.argv.slice(2), cwd: process.cwd(), p }) + '\\n');
 const block = o => '\\u0060\\u0060\\u0060json\\n' + JSON.stringify(o) + '\\n\\u0060\\u0060\\u0060';
-const reply = p.includes('[진행 요청]') ? block({ end: true, conclusion: '의장이 낸 결론' })
+const reply = (p.includes('${ko('dbt.chairAsk').split('{')[0]}') || p.includes('${ko('dbt.chairLast')}')) ? block({ end: true, conclusion: '의장이 낸 결론' })
   : process.env.SILENT ? name + '의 의견'
-  : name + '의 의견\\n' + block(p.includes('아직 제안이 없습니다') ? { proposal: '세금은 10%로 둔다', vote: null } : { proposal: null, vote: '찬성' });
+  : name + '의 의견\\n' + block(p.includes('${ko('dbt.noProposal').split('\n').at(-1)}') ? { proposal: '세금은 10%로 둔다', vote: null } : { proposal: null, vote: '찬성' });
 return reply;
 }
 function done(reply) {
@@ -73,10 +74,9 @@ for (const opt of ['--help', '-h'])
   test(`${opt}: 사용법(옵션, 참가 가능한 CLI, 방 폴더)을 보여 주고 0으로 끝난다. 방도 AI 호출도 없다`, async () => {
     const s = setup(), r = await s.cli(opt);
     assert.equal(r.code, 0, r.all);
-    for (const word of ['사용법', '--with', '--solo', '--chair', '--role', '--style', '--files', '--first', '--max-rounds', '--cwd', '--timeout', '--title', '--lang', '--room', '--take', '--discard'])
+    for (const word of ['--with', '--solo', '--chair', '--role', '--style', '--files', '--first', '--max-rounds', '--cwd', '--timeout', '--title', '--lang', '--room', '--take', '--discard'])
       assert.ok(r.all.includes(word), `사용법에 ${word}`);
-    assert.match(r.all, /참가 가능: .*claude.*codex/);
-    assert.ok(r.all.includes(`방 폴더: ${s.root}`));
+    assert.match(r.all, koRe('cli.usage', { root: s.root })); assert.match(r.all, /claude.*codex/);
     assert.deepEqual(s.rooms(), []);
     assert.equal(s.calls().length, 0);
   });
@@ -86,42 +86,42 @@ for (const opt of ['--help', '-h'])
 // [L2·EP] 원인마다 한 줄. 모두 2로 끝나고 이유를 알리며, 방을 만들지도 AI를 부르지도 않는다
 // (README: lycao 명령은 묻지 않고 바로 AI 호출을 시작한다. 되돌릴 수 없으니 틀린 명령은 시작 전에 걸러야 한다)
 const ERRORS = [
-  ['모르는 옵션', ['세금 정하자', '--bogus'], /알 수 없는 옵션: --bogus/],
-  ['메시지도 방도 없이 옵션만', ['--solo'], /사용법/],
-  ['값이 필요한 옵션이 맨 끝에 옴', ['세금 정하자', '--with'], /--with 뒤에 값이 필요합니다/],
+  ['모르는 옵션', ['세금 정하자', '--bogus'], koRe('cli.unknownOpt', { opt: '--bogus' })],
+  ['메시지도 방도 없이 옵션만', ['--solo'], koRe('cli.usage')],
+  ['값이 필요한 옵션이 맨 끝에 옴', ['세금 정하자', '--with'], koRe('cli.needValue', { opt: '--with' })],
   // [Assumption] 값 자리에 다른 옵션이 오면 값을 빠뜨린 것으로 본다
-  ['값 자리에 다른 옵션이 옴', ['세금 정하자', '--title', '--solo'], /--title 뒤에 값이 필요합니다/],
+  ['값 자리에 다른 옵션이 옴', ['세금 정하자', '--title', '--solo'], koRe('cli.needValue', { opt: '--title' })],
   // [L2·BV] --max-rounds는 1 이상의 정수 (README: 메시지 하나당 최대 라운드). 0은 경계 바로 아래
-  ['--max-rounds 0', ['세금 정하자', '--max-rounds', '0'], /--max-rounds는 1 이상의 정수/],
-  ['--max-rounds 음수', ['세금 정하자', '--max-rounds', '-1'], /--max-rounds는 1 이상의 정수/],
-  ['--max-rounds 소수', ['세금 정하자', '--max-rounds', '1.5'], /--max-rounds는 1 이상의 정수/],
-  ['--max-rounds 글자', ['세금 정하자', '--max-rounds', '많이'], /--max-rounds는 1 이상의 정수/],
-  ['--timeout 0', ['세금 정하자', '--timeout', '0'], /--timeout는 1 이상의 정수/],
-  ['--timeout 글자', ['세금 정하자', '--timeout', '오래'], /--timeout는 1 이상의 정수/],
-  ['--with에 없는 CLI', ['세금 정하자', '--with', 'nope,claude'], /알 수 없는 참가자 "nope"/],
+  ['--max-rounds 0', ['세금 정하자', '--max-rounds', '0'], koRe('cli.needInt', { opt: '--max-rounds' })],
+  ['--max-rounds 음수', ['세금 정하자', '--max-rounds', '-1'], koRe('cli.needInt', { opt: '--max-rounds' })],
+  ['--max-rounds 소수', ['세금 정하자', '--max-rounds', '1.5'], koRe('cli.needInt', { opt: '--max-rounds' })],
+  ['--max-rounds 글자', ['세금 정하자', '--max-rounds', '많이'], koRe('cli.needInt', { opt: '--max-rounds' })],
+  ['--timeout 0', ['세금 정하자', '--timeout', '0'], koRe('cli.needInt', { opt: '--timeout' })],
+  ['--timeout 글자', ['세금 정하자', '--timeout', '오래'], koRe('cli.needInt', { opt: '--timeout' })],
+  ['--with에 없는 CLI', ['세금 정하자', '--with', 'nope,claude'], koRe('err.adapterUnknown', { name: 'nope' })],
   // README: 토론은 둘 이상이 남아 있어야 한다
-  ['토론인데 참가자가 하나', ['세금 정하자', '--with', 'claude'], /토론은 참가자가 둘 이상/],
+  ['토론인데 참가자가 하나', ['세금 정하자', '--with', 'claude'], koRe('err.debateNeedsTwo')],
   // 사용법: --solo는 --with에 하나만
-  ['--solo인데 참가자가 둘', ['세금 정하자', '--solo', '--with', 'claude,codex'], /채팅은 참가자가 하나/],
-  ['--cwd가 없는 폴더', s => ['세금 정하자', '--cwd', join(s.work, '없는-폴더')], /작업 폴더가 없습니다/],
-  ['--first가 참가자가 아님', ['세금 정하자', '--first', 'glm'], /먼저 말할 쪽\(glm\)이 참가자 목록에 없습니다/],
+  ['--solo인데 참가자가 둘', ['세금 정하자', '--solo', '--with', 'claude,codex'], koRe('err.soloNeedsOne')],
+  ['--cwd가 없는 폴더', s => ['세금 정하자', '--cwd', join(s.work, '없는-폴더')], koRe('err.cwdMissing')],
+  ['--first가 참가자가 아님', ['세금 정하자', '--first', 'glm'], koRe('err.firstNotMember', { first: 'glm' })],
   // 사용법: --lang en | compact
-  ['--lang이 en·compact가 아님', ['세금 정하자', '--lang', 'fr'], /지원하지 않는 토론 언어: fr/],
-  ['--chair가 없는 CLI', ['세금 정하자', '--chair', 'nope'], /알 수 없는 참가자 "nope"/],
-  ['--role 형식이 "ID=할 일"이 아님', ['세금 정하자', '--role', '반대한다'], /--role은 "참가자 ID=할 일" 형식/],
-  ['--role의 참가자가 없음', ['세금 정하자', '--role', 'glm=공격'], /역할을 줄 참가자가 없습니다: glm/],
-  ['--style과 --role의 참가자가 없음', ['세금 정하자', '--style', '레드팀', '--role', 'glm=공격'], /참가자가 없습니다/],
-  ['--style이 모르는 종류', ['세금 정하자', '--style', '아무거나'], /모르는 토론 종류/],
-  ['--files에 없는 파일', ['세금 정하자', '--files', 'none.js'], /없는 파일/],
+  ['--lang이 en·compact가 아님', ['세금 정하자', '--lang', 'fr'], koRe('err.debateLang', { lang: 'fr' })],
+  ['--chair가 없는 CLI', ['세금 정하자', '--chair', 'nope'], koRe('err.adapterUnknown', { name: 'nope' })],
+  ['--role 형식이 "ID=할 일"이 아님', ['세금 정하자', '--role', '반대한다'], koRe('cli.badRole')],
+  ['--role의 참가자가 없음', ['세금 정하자', '--role', 'glm=공격'], koRe('err.roleNoMember', { id: 'glm' })],
+  ['--style과 --role의 참가자가 없음', ['세금 정하자', '--style', '레드팀', '--role', 'glm=공격'], koRe('err.roleNoMember')],
+  ['--style이 모르는 종류', ['세금 정하자', '--style', '아무거나'], koRe('cli.badStyle')],
+  ['--files에 없는 파일', ['세금 정하자', '--files', 'none.js'], koRe('ws.whyMissing')],
   // 사용법: --style과 --files는 새 토론을 시작할 때만
-  ['--solo에 --style', ['세금 정하자', '--solo', '--style', '레드팀'], /--style과 --files는 새 토론을 시작할 때만/],
-  ['--solo에 --files', ['세금 정하자', '--solo', '--files', 'pay.js'], /--style과 --files는 새 토론을 시작할 때만/],
-  ['--room에 --files', ['--room', '없는-방', '더 얘기하자', '--files', 'pay.js'], /--style과 --files는 새 토론을 시작할 때만/],
+  ['--solo에 --style', ['세금 정하자', '--solo', '--style', '레드팀'], koRe('cli.styleNewOnly')],
+  ['--solo에 --files', ['세금 정하자', '--solo', '--files', 'pay.js'], koRe('cli.styleNewOnly')],
+  ['--room에 --files', ['--room', '없는-방', '더 얘기하자', '--files', 'pay.js'], koRe('cli.styleNewOnly')],
   // 사용법: --room ID --take. 방 없이, 또는 메시지와 함께는 쓸 수 없다
   ['--take에 방이 없음', ['--take'], /--room/],
   ['새 방 메시지에 --discard', ['세금 정하자', '--discard'], /--room/],
-  ['--take에 메시지를 같이 줌', ['--room', '없는-방', '더 얘기하자', '--take'], /--take와 --discard는 끝난 토론에 씁니다/],
-  ['--room이 없는 방', ['--room', '없는-방', '더 얘기하자'], /방을 찾을 수 없습니다: 없는-방/],
+  ['--take에 메시지를 같이 줌', ['--room', '없는-방', '더 얘기하자', '--take'], koRe('cli.endNeedsRoom')],
+  ['--room이 없는 방', ['--room', '없는-방', '더 얘기하자'], koRe('cli.noRoom', { room: '없는-방' })],
 ];
 test('틀린 인자는 2로 끝나고 이유를 알리며, 방을 만들지도 AI를 부르지도 않는다', { concurrency: 6, timeout: 20000 }, async t => {
   await Promise.all(ERRORS.map(([name, args, why]) => t.test(name, async () => {
@@ -151,7 +151,7 @@ test('옵션 없이 메시지만 주면 claude와 codex가 기본값으로, 실�
   // [L1·EP] README: 방 폴더 = state.json, history.jsonl, transcript.md, inbox/, control/
   await t.test('방 폴더에 state.json·history.jsonl·transcript.md·inbox·control이 생기고 어디인지 알려 준다', () => {
     for (const f of ['state.json', 'history.jsonl', 'transcript.md', 'inbox', 'control']) assert.ok(existsSync(join(s.root, id, f)), f);
-    assert.ok(r.out.includes(`방: ${join(s.root, id)}`));
+    assert.ok(r.out.includes(ko('cli.room', { dir: join(s.root, id) })));
     assert.ok(r.out.includes(`lycao --room ${id}`), '이어서 말하는 방법을 알려 준다');
     assert.match(readFileSync(join(s.root, id, 'transcript.md'), 'utf8'), /세금을 몇 %로 둘까/);
   });
@@ -168,8 +168,8 @@ test('옵션 없이 메시지만 주면 claude와 codex가 기본값으로, 실�
   });
   // [L1·EP] 사용법: 기본은 사용자 언어로 토론
   await t.test('언어를 안 정하면 사용자 언어로 토론하라고 안내한다', () => {
-    assert.match(calls[0].p, /사용자 메시지가 쓰인 언어로 답하세요/);
-    assert.ok(!calls[0].p.includes('압축 모드') && !calls[0].p.includes('영어로 쓰세요'));
+    assert.match(calls[0].p, promptRe('debate', 'follow'));
+    for (const part of ['compact', 'enChair', 'enVote']) assert.doesNotMatch(calls[0].p, promptRe('debate', part));
   });
   // [Inv] README: 한 방에서 토론을 돌리는 프로세스는 하나(room.lock). 끝나면 방은 대기 상태로 남는다
   await t.test('끝나면 잠금이 풀리고 방은 대기 상태다', () => {
@@ -225,12 +225,12 @@ test('--title이 없으면 첫 메시지 첫 줄의 앞 30자가 방 이름이�
 });
 
 // [L1·EP] 사용법: --lang en = 토론은 영어로, 제안 문안만 사용자 언어로 / compact = 압축 메모(영어), 제안 문안만 온전한 문장으로
-for (const [lang, rules] of [['en', [/영어로/, /proposal 문안은 사용자 메시지가 쓰인 언어로/]], ['compact', [/압축 모드/, /영어로/, /proposal 문안은[\s\S]*온전한 문장으로/]]])
+for (const [lang, rules] of [['en', ['enVote']], ['compact', ['compact', 'compactVote']]])
   test(`--lang ${lang}: 방에 저장되고 참가자에게 그 언어 규칙이 간다`, { timeout: 20000 }, async () => {
     const s = setup({ SILENT: '1' }), r = await s.cli('세금을 몇 %로 둘까', '--lang', lang, '--max-rounds', '1');
     assert.equal(r.code, 0, r.all);
     assert.equal(s.state(s.only()).lang, lang);
-    for (const c of s.calls()) for (const rule of rules) assert.match(c.p, rule);
+    for (const c of s.calls()) for (const rule of rules) assert.match(c.p, promptRe('debate', rule));
   });
 
 // [L1·EP] README 1:1 작업(--solo): AI 하나와 일반 대화. 찬반·JSON 블록 없이 사용자 메시지마다 답하고 작업 폴더의 파일을 고친다
@@ -269,7 +269,7 @@ for (const [name, args, want] of [
   test(`의장: ${name}`, { timeout: 20000 }, async () => {
     const s = setup(want.cli ? {} : { SILENT: '1' }), r = await s.cli('세금을 몇 %로 둘까', ...args, '--max-rounds', '1');
     assert.equal(r.code, 0, r.all);
-    const id = s.only(), st = s.state(id), chairCalls = s.calls().filter(c => c.p.includes('[진행 요청]'));
+    const id = s.only(), st = s.state(id), chairCalls = s.calls().filter(c => c.p.includes(ko('dbt.chairAsk').split('{')[0]));
     assert.equal(!!st.workspace, want.files);
     if (!want.cli) {
       assert.equal(st.chair, null);
@@ -331,7 +331,7 @@ test('--room: 기존 방에 이어 말하기, 쌓인 메시지 처리, 토론 �
     t2.after(() => rmSync(lock, { force: true }));
     const calls = s.calls().length, lines = s.history(id).length, r = await s.cli('--room', id, '끼어들기');
     assert.equal(r.code, 0, r.all);
-    assert.match(r.out, /이미 토론 중/);
+    assert.match(r.out, koRe('cli.alreadyRunning'));
     assert.equal(s.calls().length, calls, 'AI를 부르지 않는다');
     assert.equal(s.history(id).length, lines, '기록은 토론 중인 프로세스가 쓴다');
     assert.deepEqual(readdirSync(join(dir, 'inbox')).map(f => readFileSync(join(dir, 'inbox', f), 'utf8')), ['끼어들기']);
@@ -342,7 +342,7 @@ test('--room: 기존 방에 이어 말하기, 쌓인 메시지 처리, 토론 �
   await t.test('파일을 복사하지 않은 토론에 --take를 쓰면 가져올 것이 없다고 하고 1로 끝난다', async () => {
     const r = await s.cli('--room', id, '--take');
     assert.equal(r.code, 1, r.all);
-    assert.match(r.out, /가져올 파일이 없습니다/);
+    assert.match(r.out, koRe('eng.nothingToTake'));
     assert.equal(readFileSync(join(s.work, 'pay.js'), 'utf8'), 'const tax = 0.1;\n');
   });
 });

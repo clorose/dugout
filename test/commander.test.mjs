@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-cmd-'));
 Object.assign(process.env, { LYCAO_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
@@ -37,7 +38,7 @@ const run = async (id, out, { reads = [talk()], ask = '알아서 답장해줘', 
 test('읽고, 대신 답하고, 보고한다', async () => {
   // [L1·EP]
   const { sent, asked, job } = await run('a', { hold: false, reply: '파란색으로 해', report: '색을 물어서 파란색으로 하라고 했어.' });
-  assert.deepEqual(sent, ['[사용자가 맡긴 감독(Opus)의 답]\n파란색으로 해']);
+  assert.deepEqual(sent, [`${ko('cmd.signWrite', { by: 'Opus' })}\n파란색으로 해`]);
   assert.equal(asked[0][0], 'claude:opus'); assert.match(asked[0][1], /<사용자의 말>\n알아서 답장해줘/); assert.equal(asked[0][2], tmp);
   assert.deepEqual([job.status, job.report, job.mark], ['sent', '색을 물어서 파란색으로 하라고 했어.', undefined]); assert.equal(typeof job.took, 'number');
 });
@@ -66,7 +67,7 @@ test('사용자의 말은 그대로 보내거나 정리해서 보낸다', async 
   const a = await run('s1', { how: 'asis', reply: '커밋하고 푸시해', report: 'r' }, { ask: '커밋해', reads: [talk({ busy: '일하는 중' })] });
   assert.deepEqual(a.sent, ['커밋해']); assert.deepEqual([a.job.status, a.job.how], ['sent', 'asis']);
   const p = await run('s2', { how: 'polish', hold: false, reply: '나는 초록색 쪽이야.', report: 'r' }, { ask: '음 초록이 나은듯 근데 잘 모르겠', by: 'sonnet' });
-  assert.deepEqual(p.sent, ['[사용자의 말을 감독(Sonnet)이 정리함]\n나는 초록색 쪽이야.']);
+  assert.deepEqual(p.sent, [`${ko('cmd.signPolish', { by: 'Sonnet' })}\n나는 초록색 쪽이야.`]);
   const x = await run('s3', { how: 'polish', hold: false, reply: '초록색으로 하고 배포해', report: 'r' }, { ask: '초록이 나은듯' });
   assert.deepEqual([x.sent, x.job.status, x.job.risk], [[], 'held', ['배포']], '사용자가 말하지 않은 일을 보태면 보내지 않는다');
   assert.equal((await run('s4', { how: '?', hold: true, reply: '응', report: 'r' })).job.status, 'held', '모르는 how는 지은 답으로 본다');
@@ -100,7 +101,7 @@ test('보내지 않는 때: 감독이 지은 답장에 시키지 않은 삭제�
 });
 test('보내지 않는 때: 읽는 사이에 대화가 바뀌었으면', async () => {
   // [L3·Neg]
-  assert.match((await st('h3', ok, { reads: [talk(), talk({ mark: 'x' })] })).report, /대화가 바뀌어 /);
+  assert.match((await st('h3', ok, { reads: [talk(), talk({ mark: 'x' })] })).report, koRe('cmd.notSentChanged'));
 });
 test('보내지 않는 때: 읽는 사이에 그 AI가 일하기 시작했으면', async () => {
   // [L3·Neg]
@@ -108,7 +109,7 @@ test('보내지 않는 때: 읽는 사이에 그 AI가 일하기 시작했으면
 });
 test('보내지 않는 때: 그 AI가 허락을 기다리는 중이면', async () => {
   // [L3·Neg]
-  assert.match((await st('h5', ok, { reads: [talk({ busy: '허락을 기다리는 중' })] })).report, /응답 대기 중이라 보내지 않았습니다/);
+  assert.match((await st('h5', ok, { reads: [talk({ busy: '허락을 기다리는 중' })] })).report, koRe('cmd.notSentBusy', { state: ko('cmd.busyWaiting') }));
 });
 test('보내지 않는 때: 감독의 답이 JSON이 아니면 실패로 남는다', async () => {
   // [L2·EP·invalid]
@@ -116,26 +117,26 @@ test('보내지 않는 때: 감독의 답이 JSON이 아니면 실패로 남는�
 });
 test('맡길 수 없는 때: 읽을 대화가 없으면 거절한다', () => {
   // [L2·EP·invalid]
-  assert.throws(() => assign({ project: 'a', target: { kind: 'new' }, ask: 'x', by: 'opus' }), /읽을 대화가 없어서/);
-  assert.throws(() => assign({ project: 'a', target: null, ask: 'x', by: 'opus' }), /읽을 대화가 없어서/);
-  assert.throws(() => assign({ project: 'a', target: { kind: 'debate', id: 'd1' }, ask: 'x', by: 'opus' }), /읽을 대화가 없어서/);
+  assert.throws(() => assign({ project: 'a', target: { kind: 'new' }, ask: 'x', by: 'opus' }), koRe('err.noTalkToAssign'));
+  assert.throws(() => assign({ project: 'a', target: null, ask: 'x', by: 'opus' }), koRe('err.noTalkToAssign'));
+  assert.throws(() => assign({ project: 'a', target: { kind: 'debate', id: 'd1' }, ask: 'x', by: 'opus' }), koRe('err.noTalkToAssign'));
 });
 test('맡길 수 없는 때: 모르는 감독이면 거절한다', () => {
   // [L2·EP·invalid]
-  assert.throws(() => assign({ project: 'a', target: { kind: 'session', id: 'z' }, ask: 'x', by: '--x' }), /모르는 감독/);
+  assert.throws(() => assign({ project: 'a', target: { kind: 'session', id: 'z' }, ask: 'x', by: '--x' }), koRe('err.unknownManager'));
   assert.ok(!jobs().some(j => j.target.id === 'z'), '맡은 일로 남지 않는다');
 });
 
 test('보내지 않는 때: 감독이 정리한 글(polish)이 비어 있으면 실패로 남는다', async () => {
   // [L2·EP·invalid]
   const j = await st('pe', { how: 'polish', hold: false, reply: '  ', report: 'r' }, { ask: '음 초록이 나은듯' });
-  assert.deepEqual([j.status, j.report], ['failed', '감독이 정리한 내용이 비어 있습니다.']);
+  assert.deepEqual([j.status, j.report], ['failed', ko('cmd.emptyPolish')]);
 });
 test('보내지 않는 때: 대화를 읽지 못하면 감독 AI를 부르지 않고 실패로 남는다', async () => {
   // [L2·EP·invalid]
-  const r = await run('re', ok, { reads: [new Error('그 대화를 찾지 못했습니다. 닫혔을 수 있습니다.')] });
+  const r = await run('re', ok, { reads: [new Error(ko('err.talkGone'))] });
   assert.deepEqual([r.sent, r.asked.length], [[], 0]);
-  assert.deepEqual([r.job.status, r.job.report], ['failed', '그 대화를 찾지 못했습니다. 닫혔을 수 있습니다.']);
+  assert.deepEqual([r.job.status, r.job.report], ['failed', ko('err.talkGone')]);
 });
 test('보내지 않는 때: 감독 AI 호출이 실패하면 실패로 남는다', async () => {
   // [L2·EP·invalid]
@@ -151,7 +152,7 @@ test('보내다 실패하면 보냈다고 적지 않는다', async () => {
 test('사용자가 직접 시킨 되돌리기 어려운 일은 감독이 지은 답장이어도 보낸다', async () => {
   // [L1·EP] README "(직접 시킨 일은 보낸다)"
   const r = await run('direct', { how: 'write', hold: false, reply: '응 머지해', report: '머지해도 된다고 했어.' }, { ask: '괜찮으면 머지하라고 답장해줘', reads: [talk({ answer: '테스트 통과했어. 머지할까?' })] });
-  assert.deepEqual(r.sent, ['[사용자가 맡긴 감독(Opus)의 답]\n응 머지해']);
+  assert.deepEqual(r.sent, [`${ko('cmd.signWrite', { by: 'Opus' })}\n응 머지해`]);
   assert.equal(r.job.status, 'sent');
 });
 test('머지만 시켰는데 감독이 푸시까지 보태면 보내지 않는다', async () => {
@@ -172,8 +173,8 @@ test('감독이 보고 있는 대화는 또 맡길 수 없고 보고를 버릴 �
   const deps = { ai: async () => { await gate; return JSON.stringify({ hold: true, reply: '응', report: 'r' }); }, read: async () => talk(), send: async (t, x) => { sent.push(x); } };
   const j = assign({ project: 'app', target, ask: '알아서 답장해줘', by: 'opus' }, deps), done = settled(j.id);
   assert.equal(jobs().find(x => x.id === j.id).status, 'working');
-  assert.throws(() => assign({ project: 'app', target, ask: '다시', by: 'haiku' }, deps), /감독이 이미 그 대화를 보고 있습니다/);
-  assert.throws(() => dismiss(j.id), /감독이 아직 보고 있습니다/);
+  assert.throws(() => assign({ project: 'app', target, ask: '다시', by: 'haiku' }, deps), koRe('err.managerBusy'));
+  assert.throws(() => dismiss(j.id), koRe('err.managerStillReading'));
   assert.equal(jobs().filter(x => x.target.id === 'dup').length, 1);
   release(); await done;
   assert.equal(jobs().find(x => x.id === j.id).status, 'held');
@@ -188,14 +189,14 @@ const sender = () => { const sent = []; return { sent, o: { read: async () => ta
 test('보류한 답장은 그사이에 대화가 바뀌었으면 보내지 않는다', async () => {
   // [L3·Neg]
   const job = await held('p-changed'), { sent, o } = sender();
-  await assert.rejects(approve(job.id, { ...o, read: async () => talk({ mark: 'y' }) }), /바뀌었습니다/);
+  await assert.rejects(approve(job.id, { ...o, read: async () => talk({ mark: 'y' }) }), koRe('err.talkChanged'));
   assert.deepEqual(sent, []);
   assert.equal(jobs().find(j => j.id === job.id).status, 'held');
 });
 test('보류한 답장은 그 AI가 다시 일하는 중이면 보내지 않는다', async () => {
   // [L3·Neg] 실패 원인이 "바뀜"과 달라 따로 본다
   const job = await held('p-busy'), { sent, o } = sender();
-  await assert.rejects(approve(job.id, { ...o, read: async () => talk({ busy: '일하는 중' }) }), /바뀌었습니다/);
+  await assert.rejects(approve(job.id, { ...o, read: async () => talk({ busy: '일하는 중' }) }), koRe('err.talkChanged'));
   assert.deepEqual(sent, []);
   assert.equal(jobs().find(j => j.id === job.id).status, 'held');
 });
@@ -205,13 +206,13 @@ test('보류한 답장은 사용자가 보내고, 한 번만 나간다', async (
   const both = await Promise.allSettled([approve(job.id, o), approve(job.id, o)]);
   assert.equal(sent.length, 1); assert.deepEqual(sent, ['머지해']); assert.equal(both.filter(x => x.status === 'fulfilled').length, 1);
   assert.equal(jobs().find(j => j.id === job.id).status, 'sent');
-  await assert.rejects(approve(job.id, o), /보낼 답장이 없습니다/);
+  await assert.rejects(approve(job.id, o), koRe('err.noHeldReply'));
   assert.equal(sent.length, 1);
 });
 test('없는 보고는 승인할 수 없다', async () => {
   // [L2·EP·invalid]
   const { sent, o } = sender();
-  await assert.rejects(approve('no-such-job', o), /보낼 답장이 없습니다/);
+  await assert.rejects(approve('no-such-job', o), koRe('err.noHeldReply'));
   assert.deepEqual(sent, []);
 });
 test('승인한 답장을 보내다 실패하면 보류로 돌아오고, 다시 승인하면 한 번 나간다', async () => {
@@ -235,7 +236,7 @@ test('서버가 다시 켜져서 끊긴 일은 일하는 중으로 남지 않는
   writeFileSync(FILE, JSON.stringify([...list, { id: 'dead', target: { id: 'q' }, status: 'working', at: Date.now() }]));
   const dead = jobs().find(j => j.id === 'dead');
   assert.equal(dead.status, 'failed');
-  assert.match(dead.report, /보낸 항목은 없습니다/);
+  assert.match(dead.report, koRe('cmd.stoppedByRestart'));
   dismiss('dead');
 });
 

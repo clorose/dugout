@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync, statSync } fr
 import { createServer } from 'node:net';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync('/tmp/dgl-oc-'); // 소켓 경로는 짧아야 한다
 const dir = join(tmp, 'orca'); mkdirSync(dir, { mode: 0o700 });
@@ -127,7 +128,7 @@ test('허락하기 전에는, 설정을 못 읽을 때도, Orca에 아무것도 
   assert.equal(statSync(link).mode & 0o777, 0o600);
   const off = async () => {
     assert.equal(orcaLinkOn(), false); assert.equal(await chatOptions('c1', 'claude'), null);
-    await assert.rejects(setChatOptions('c1', 'claude', { effort: 'low' }), /설정 → Orca/); await assert.rejects(stopChat('busy'), /설정 → Orca/);
+    await assert.rejects(setChatOptions('c1', 'claude', { effort: 'low' }), koRe('err.orcaLinkOff')); await assert.rejects(stopChat('busy'), koRe('err.orcaLinkOff'));
     assert.deepEqual(got, []);
   };
   rmSync(link); await off();

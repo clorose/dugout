@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-dparse-'));
 Object.assign(process.env, { LYCAO_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_PROJECTS: join(tmp, 'dev'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
@@ -125,11 +126,11 @@ test('받을 곳 표: 머지하라는 말인지 × 머지할 작업이 있는지
   await t.test('머지 × 없음 × 작업 방 → 머지할 작업이 없다고 알린다', () => {
     // [Assumption] 세션이 아니면 글로 넘기지 않고 오류로 돌려준다
     const r = resolveItem(item('머지해', true), dest(taskRoom, null));
-    assert.deepEqual([r.merge, r.target, r.error], [true, null, '머지할 작업이 없습니다.']);
+    assert.deepEqual([r.merge, r.target, r.error], [true, null, ko('plan.noMerge')]);
   });
   await t.test('머지 × 없음 × 대화 없음 → 머지할 작업이 없다고 알린다', () => {
     const r = resolveItem(item('머지해', true), dest(null, null));
-    assert.deepEqual([r.merge, r.target, r.error], [true, null, '머지할 작업이 없습니다.']);
+    assert.deepEqual([r.merge, r.target, r.error], [true, null, ko('plan.noMerge')]);
   });
 });
 

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-ask-'))), root = join(tmp, 'root'), bin = join(tmp, 'bin'), claudeDir = join(tmp, 'claude');
 for (const d of [root, bin, claudeDir, join(tmp, 'home'), join(tmp, 't')]) mkdirSync(d, { recursive: true });
@@ -160,7 +161,7 @@ test('물을 수 없는 곳: 없는 대화, 토론, 코치 방, lycao 밖의 세
   // [A5][EP·invalid] 원인마다 따로
   const from = chat('모델 방'), debate = chat('색 토론', { mode: 'debate' }), coach = chat('게임 코치', { coach: 'game' });
   const outside = { id: 'orca_session_id:abc', title: '터미널 세션', project: 'game', ai: 'claude', canTell: true };
-  for (const [q, talks, why] of [['없는 채팅 이름', [from], /없는 채팅 이름/], ['색 토론', [from, debate], /lycao 채팅이 아니/], ['게임 코치', [from, coach], /lycao 채팅이 아니/], ['터미널 세션', [from, outside], /lycao 채팅이 아니/]]) {
+  for (const [q, talks, why] of [['없는 채팅 이름', [from], /없는 채팅 이름/], ['색 토론', [from, debate], koRe('ask.onlyChat')], ['게임 코치', [from, coach], koRe('ask.onlyChat')], ['터미널 세션', [from, outside], koRe('ask.onlyChat')]]) {
     const id = ask(from, q), back = await serve(talks); await settled(); const a = asksOf(from.dir).find(x => x.id === id);
     assert.equal(a.state, 'fail', q); assert.ok(a.error, q); assert.equal(back.length, 1, q); assert.equal(back[0][0], from.id, q); assert.match(back[0][1], why, q);
   }
@@ -171,10 +172,10 @@ test('빈 답과 시간 초과는 실패로 끝내 물은 채팅에 알린다. �
   // [A5][L2·EP]
   cache('s-empty', 1, 1000); cache('s-slow', 1, 1000);
   const from = chat('모델 방'), empty = chat('빈 방', { sessionId: 's-empty' }), slow = chat('느린 방', { sessionId: 's-slow' });
-  for (const [to, how, why] of [[empty, () => '  \n[[merge: feat: x]]', /비어/], [slow, () => { throw Object.assign(new Error('timeout'), { timeout: true }); }, /응답이 없/]]) {
+  for (const [to, how, why] of [[empty, () => '  \n[[merge: feat: x]]', koRe('ask.empty')], [slow, () => { throw Object.assign(new Error('timeout'), { timeout: true }); }, koRe('ask.slow')]]) {
     calls = []; answer = how; const { a, back } = await askAndWait(from, to);
     assert.equal(a.state, 'fail', to.title); assert.match(a.error, why, to.title); assert.equal(a.answer, undefined);
-    assert.equal(back.length, 1); assert.match(back[0][1], /^\[lycao\][^]*받지 못했습니다/); assert.match(back[0][1], why);
+    assert.equal(back.length, 1); assert.match(back[0][1], koRe('ask.failMsg')); assert.match(back[0][1], why);
     assert.equal(calls.length, 1, to.title); assert.deepEqual(asksOf(to.dir), []);
   }
 });

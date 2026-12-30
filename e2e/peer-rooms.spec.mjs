@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import net from 'node:net';
 import { launch, gotoApp, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 const port = () => new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const SECRET = 'ab12cd34'.repeat(8), FAR = 'p:win:far-solo';
@@ -26,14 +27,14 @@ const said = () => far.history('far-solo').filter(e => e.kind === 'user').map(e 
 
 test('목록에 함께 나오고, 열어서 말하면 그쪽 AI가 답하고, 중단한 답에도 얼굴과 이름이 있다', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 }); await gotoApp(page, near); await page.evaluate(() => pickFilter('active'));
-  const row = page.locator(`#dashList [data-id="${FAR}"]`); await expect(row).toContainText('블록 놓기'); await expect(row).toContainText('win-'); await expect(row).not.toContainText('읽기 전용');
+  const row = page.locator(`#dashList [data-id="${FAR}"]`); await expect(row).toContainText('블록 놓기'); await expect(row).toContainText('win-'); await expect(row).not.toContainText(ko('common.readOnly'));
   await expect(page.locator('#dashList')).toContainText('이쪽 대화'); await expect(page.locator('#dashList')).not.toContainText('저쪽 토론');
   await row.click(); await expect(page.locator('#log')).toContainText('저쪽 기기의 답입니다.'); await expect(page.locator('#title')).toContainText('블록 놓기');
   await expect(page.locator('#roomPerm')).toBeHidden();
   await page.locator('#input').fill('맥에서 보낸 말'); await page.locator('#send').click(); await expect(page.locator('#log .m:not(.me)').last()).toContainText('저쪽에서 받았습니다.'); expect(said().at(-1)).toBe('맥에서 보낸 말');
   await page.screenshot({ path: test.info().outputPath('far.png') });
-  far.hold('far-hold'); await page.locator('#input').fill('오래 걸리는 일'); await page.locator('#send').click(); await expect(page.locator('#stop')).toBeVisible(); await page.waitForTimeout(600); await page.locator('#stop').click(); await expect(page.locator('#log .sys.end')).toContainText('중단'); await expect(page.locator('#stop')).toBeHidden(); far.release('far-hold');
-  await page.locator('#roomMore').click(); await expect(page.locator('.ctx')).toContainText('에서 삭제할 수 있습니다'); await expect(page.locator('.ctx [data-act="delete"]')).toHaveCount(0); await page.keyboard.press('Escape');
+  far.hold('far-hold'); await page.locator('#input').fill('오래 걸리는 일'); await page.locator('#send').click(); await expect(page.locator('#stop')).toBeVisible(); await page.waitForTimeout(600); await page.locator('#stop').click(); await expect(page.locator('#log .sys.end')).toContainText(ko('end.aborted')); await expect(page.locator('#stop')).toBeHidden(); far.release('far-hold');
+  await page.locator('#roomMore').click(); await expect(page.locator('.ctx')).toContainText(koRe('ctx.farDelete')); await expect(page.locator('.ctx [data-act="delete"]')).toHaveCount(0); await page.keyboard.press('Escape');
 });
 
 test('붙인 그림은 그쪽 기기로 가서, 그쪽에서 열 수 있는 경로로 AI에게 간다', async ({ page }) => {
@@ -67,6 +68,6 @@ test('그쪽 AI가 허락을 물으면 이쪽 폰에서 허락하거나 거절�
 test('그쪽 기기가 꺼져 있으면 연결할 수 없다고 알리고, 이쪽 목록은 그대로 뜬다', async ({ page }) => {
   await gotoApp(page, near); await page.evaluate(id => open(id), FAR); await expect(page.locator('#log')).toContainText('저쪽 기기의 답입니다.');
   writeFileSync(join(near.root, 'peers.json'), JSON.stringify([{ name: 'win', url: `http://127.0.0.1:${await port()}`, secret: SECRET }]));
-  await page.evaluate(id => { logOf = null; open(id); }, FAR); await expect(page.locator('#log')).toContainText('연결할 수 없습니다'); await page.locator('#input').fill('갔나'); await page.locator('#send').click(); await expect(page.locator('#log')).toContainText('win에 연결할 수 없습니다'); await expect(page.locator('#input')).toHaveValue('갔나');
+  await page.evaluate(id => { logOf = null; open(id); }, FAR); await expect(page.locator('#typing')).toContainText(koRe('chat.farDown', { host: 'win-mac' })); await page.locator('#input').fill('갔나'); await page.locator('#send').click(); await expect(page.locator('#log')).toContainText(koRe('err.peerDown', { name: 'win' })); await expect(page.locator('#input')).toHaveValue('갔나');
   const t = Date.now(); expect((await page.request.get(`${near.url}/api/dashboard`)).ok()).toBe(true); expect(Date.now() - t).toBeLessThan(3000);
 });

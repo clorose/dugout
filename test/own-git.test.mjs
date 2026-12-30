@@ -12,6 +12,7 @@ import { createRoom, postToInbox } from '../lib/room.mjs';
 import { openAgy } from '../lib/agy-live.mjs';
 import { openCodex } from '../lib/codex-live.mjs';
 import { openClaude } from '../lib/claude-live.mjs';
+import { ko, koRe } from './_ko.mjs';
 
 const H = '/Users/u', R = `${H}/dev/app`, W = `${H}/.lycao/worktrees/app/yak`, guard = { repo: R, tree: W, into: () => 'main' }, alone = { repo: R, tree: null, into: () => 'main' };
 const is = (l, want, g = guard, at = W) => { for (const c of l) assert.equal(ownGit(c, at, g, H), want, c); };
@@ -71,7 +72,7 @@ if (args.includes('--input-format')) { let id = 0; const push = () => { bad(); s
   const st = createRoom(room, { title: '시험', cwd: tmp, with: cli, mode: 'solo', timeout: 20 }); st.members[0].perm = 'full'; writeFileSync(join(room, 'state.json'), JSON.stringify(st));
   const run = text => { postToInbox(room, text); return spawnSync(process.execPath, [fileURLToPath(new URL('../debate.mjs', import.meta.url)), '--room', room], { env: { ...process.env, LYCAO_ROOT: root, DUGOUT_ROOT: root, LYCAO_LANG: 'ko', LYCAO_LIVE_IDLE: '0', PATH: `${bins}:${process.env.PATH}` }, encoding: 'utf8', timeout: 20_000 }); };
   const hist = () => readFileSync(join(room, 'history.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)); const r = run('올려');
-  const end = hist().filter(e => e.event === 'defied'); assert.equal(end.length, 1, r.stderr + JSON.stringify(hist())); assert.match(end[0].text, /강제 종료/); assert.equal(end[0].cmds.length, 3);
+  const end = hist().filter(e => e.event === 'defied'); assert.equal(end.length, 1, r.stderr + JSON.stringify(hist())); assert.match(end[0].text, koRe('end.defied')); assert.equal(end[0].cmds.length, 3);
   assert.equal(hist().filter(e => e.event === 'retry').length, 0); assert.ok(readFileSync(log, 'utf8').trim().split('\n').length <= 4);
   writeFileSync(join(root, 'calm'), ''); run('이제 말해'); assert.equal(hist().findLast(e => e.kind === 'ai')?.text, '이어서 답');
 });

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, statSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { ko, koRe } from './_ko.mjs';
 
 const ROOT = mkdtempSync(join(tmpdir(), 'dugw-'));
 process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = ROOT;
@@ -48,8 +49,8 @@ test('지켜보기를 걸면 건 세션의 목록에만 나온다', () => {
 
 // [L2·EP·invalid] 걸 수 없는 까닭마다 따로. 거절하면 파일을 만들지 않는다
 for (const [name, watcher, subject, why] of [
-  ['지켜볼 세션이 비었다', B.id, '', /지켜볼 세션을 선택해야/], ['지켜보는 세션이 비었다', '', 'orca:a', /지켜볼 세션을 선택해야/],
-  ['세션 ID가 글자가 아니다', B.id, { id: 'orca:a' }, /지켜볼 세션을 선택해야/], ['자기 자신이다', B.id, B.id, /자기 자신/],
+  ['지켜볼 세션이 비었다', B.id, '', koRe('err.watchPick')], ['지켜보는 세션이 비었다', '', 'orca:a', koRe('err.watchPick')],
+  ['세션 ID가 글자가 아니다', B.id, { id: 'orca:a' }, koRe('err.watchPick')], ['자기 자신이다', B.id, B.id, koRe('err.watchSelf')],
 ]) {
   test(`지켜보기를 걸 수 없다: ${name}`, () => {
     fresh();
@@ -103,7 +104,7 @@ test('감시 파일이 깨졌으면 감시가 없는 것으로 보고, 새로 �
 test('일하던 세션이 다 쉬면 한 번 알리고 그만 본다', async () => {
   const { sent, asked, deps } = fresh();
   addWatch(B.id, 'orca:a', { title: 'earshot 설치' });
-  assert.throws(() => addWatch(B.id, B.id), /자기 자신/);
+  assert.throws(() => addWatch(B.id, B.id), koRe('err.watchSelf'));
   await checkWatches([B, A({ status: 'idle', state: 'done' })], deps); // 처음부터 쉬고 있으면 기다린다
   assert.equal(sent.length, 0);
   await checkWatches([B, A({ status: 'idle', state: 'done', shell: true })], deps); // 셸이 돈다
@@ -128,7 +129,7 @@ test('끝날 때마다 보기, 닫히면 알리고 그만, 그만 보기', async
   assert.equal(sent.length, 2);
   await checkWatches([B], deps); // 지켜보던 세션이 닫혔다
   assert.equal(sent.length, 3);
-  assert.match(sent.at(-1)[1], /닫혔습니다/);
+  assert.match(sent.at(-1)[1], koRe('watch.closedMsg'));
   assert.equal(watchesOf(B.id).length, 0);
   addWatch(B.id, 'orca:a'); removeWatch(B.id, watchesOf(B.id)[0].id);
   assert.equal(watchesOf(B.id).length, 0);
@@ -177,7 +178,7 @@ test('지켜보던 세션이 일하기 전에 닫혀도 닫혔다고 알리고 �
   const { sent, asked, deps } = fresh();
   addWatch(B.id, 'orca:a', { title: 'earshot 설치' });
   await checkWatches([B], deps);
-  assert.deepEqual(sent, [[B.id, '[lycao] 기다리던 대화가 닫혔습니다: earshot 설치']]);
+  assert.deepEqual(sent, [[B.id, ko('watch.closedMsg', { title: 'earshot 설치' })]]);
   assert.deepEqual([asked, watchesOf(B.id)], [[], []], '닫힌 세션의 답은 읽지 않는다');
 });
 
@@ -198,7 +199,7 @@ test('마지막 답을 못 읽으면 답 없이 끝났다고만 알린다', asyn
   addWatch(B.id, 'orca:a', { title: 'earshot 설치' });
   await checkWatches([B, A({ status: 'working' })], deps);
   await checkWatches([B, A({ status: 'idle' })], { ...deps, detail: async () => { throw new Error('기록을 못 읽음'); } });
-  assert.deepEqual(sent, [[B.id, '[lycao] 기다리던 대화가 일을 마쳤습니다: earshot 설치']]);
+  assert.deepEqual(sent, [[B.id, ko('watch.doneMsg', { title: 'earshot 설치' })]]);
 });
 test('마지막 답이 비어 있으면 답 없이 끝났다고만 알린다', async () => {
   for (const d of [{ text: '  \n ' }, { text: null }, null]) {
@@ -206,13 +207,13 @@ test('마지막 답이 비어 있으면 답 없이 끝났다고만 알린다', a
     addWatch(B.id, 'orca:a', { title: 'earshot 설치' });
     await checkWatches([B, A({ status: 'working' })], deps);
     await checkWatches([B, A({ status: 'idle' })], { ...deps, detail: async () => d });
-    assert.deepEqual(sent, [[B.id, '[lycao] 기다리던 대화가 일을 마쳤습니다: earshot 설치']], JSON.stringify(d));
+    assert.deepEqual(sent, [[B.id, ko('watch.doneMsg', { title: 'earshot 설치' })]], JSON.stringify(d));
   }
 });
 
 // [L2·BV] 마지막 답은 2000자까지만 넣는다 (받는 세션의 입력에 통째로 들어가므로)
 test('마지막 답은 2000자까지 그대로 넣고 2001자부터 줄인다', async () => {
-  const body = async text => { const { sent, deps } = fresh(text); addWatch(B.id, 'orca:a'); await checkWatches([B, A({ status: 'working' })], deps); await checkWatches([B, A({ status: 'idle' })], deps); return sent[0][1].split('마지막 응답:\n')[1]; };
+  const body = async text => { const { sent, deps } = fresh(text); addWatch(B.id, 'orca:a'); await checkWatches([B, A({ status: 'working' })], deps); await checkWatches([B, A({ status: 'idle' })], deps); return sent[0][1].split(`${ko('watch.lastAnswer')}\n`)[1]; };
   assert.equal(await body('가'.repeat(2000)), '가'.repeat(2000));
   assert.equal(await body('가'.repeat(2001)), '가'.repeat(2000) + '…');
 });
@@ -235,7 +236,7 @@ test('한 세션을 두 세션이 지켜보면 둘 다에게 알리고, 붙은 �
   await checkWatches([B, C, { ...far, status: 'working' }], deps);
   await checkWatches([B, C, { ...far, status: 'idle' }], deps);
   assert.deepEqual(sent.map(x => x[0]), [B.id, C.id]);
-  assert.ok(sent.every(x => x[1] === '[lycao] 기다리던 대화가 일을 마쳤습니다: WSL 빌드\n마지막 응답:\n배포 끝'));
+  assert.ok(sent.every(x => x[1] === `${ko('watch.doneMsg', { title: 'WSL 빌드' })}\n${ko('watch.lastAnswer')}\n배포 끝`));
   assert.deepEqual(asked, [far.id, far.id]);
   assert.equal(hasWatches(), false);
 });

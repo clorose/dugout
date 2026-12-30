@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-commit-'))), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, LYCAO_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
@@ -40,39 +41,39 @@ test('남은 작업이 있는 채팅에만 시키고, 됐는지는 git으로 확
   const f = farm(), a = f.chat('모델'); f.chat('끝난 방'); f.user('커밋 안 한 애들 커밋하고 머지시켜'); put(a);
   assert.deepEqual((await C.coachLook(f.dir, [{ what: 'left', id: '' }])).includes('모델'), true);
   const { back, said } = await f.ask('all'); assert.deepEqual(back, []); assert.deepEqual(said.map(x => x[0]), ['모델']);
-  for (const x of ['커밋하고 main에 머지해', '파일 1개', '[[merge:', '다시 묻지 말고']) assert.ok(said[0][1].includes(x), x); assert.doesNotMatch(said[0][1], /푸시해 주세요/);
+  for (const x of [ko('commit.doMerge', { into: 'main' }), ko('wt.files', { n: 1 }), '[[merge:']) assert.ok(said[0][1].includes(x), x); assert.match(said[0][1], koRe('relay.from')); assert.doesNotMatch(said[0][1], /\[\[push:/);
   assert.deepEqual(watchesOf(f.id).map(w => [w.title, w.check.push]), [['모델', false]]); await f.check(); assert.equal(f.notes().length, 1); // 시키기 전의 답으로는 확인하지 않는다
-  f.did(a, '덜 끝났습니다'); await f.check(); assert.match(f.notes().at(-1), /모델: 아직 남았습니다.*파일 1개/); await f.check(); assert.equal(f.notes().length, 2); assert.equal(watchesOf(f.id).length, 1);
-  f.did(a, '끝냈습니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), /모델: main에 머지됐습니다/); assert.deepEqual(watchesOf(f.id), []); assert.equal(git(f.d, 'log', '-1', '--format=%s'), 'feat: 모델');
-  const again = await f.ask('all'); assert.deepEqual(again.said, []); assert.match(f.notes().at(-1), /남은 작업이 없습니다/); assert.equal(hasRelays(), false);
+  f.did(a, '덜 끝났습니다'); await f.check(); assert.match(f.notes().at(-1), koRe('commit.still', { title: '모델' })); assert.match(f.notes().at(-1), koRe('wt.files', { n: 1 })); await f.check(); assert.equal(f.notes().length, 2); assert.equal(watchesOf(f.id).length, 1);
+  f.did(a, '끝냈습니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), koRe('commit.merged', { title: '모델', into: 'main' })); assert.deepEqual(watchesOf(f.id), []); assert.equal(git(f.d, 'log', '-1', '--format=%s'), 'feat: 모델');
+  const again = await f.ask('all'); assert.deepEqual(again.said, []); assert.match(f.notes().at(-1), koRe('commit.nothing')); assert.equal(hasRelays(), false);
 });
 
 test('푸시: 사용자가 시켰을 때만 한다. 채팅에는 커밋과 머지만 시키고, 모두 합쳐지면 lycao가 직접 올린다', async () => {
   const f = farm(true), a = f.chat('모델'), b = f.chat('소리'), far = () => git(join(tmp, `${basename(f.d)}.git`), 'log', '-1', '--format=%s', 'main'); put(a); put(b, 'b.txt'); f.user('커밋하고 머지해');
-  const no = await f.ask('all', 'push'); assert.deepEqual(no.said, []); assert.match(no.back[0], /푸시를 요청한 메시지를.*찾지 못했습니다/); assert.deepEqual(watchesOf(f.id), []);
-  f.user('푸시까지 드가자'); assert.match((await f.ask('all', 'push: 배포해')).back[0], /찾지 못했습니다/); const { said } = await f.ask('all', 'push: 푸시까지 드가자'); // 옮겨 적은 말은 다 합친 뒤 올릴 때까지 따라간다
-  assert.deepEqual(said.map(x => x[0]).sort(), ['모델', '소리']); for (const x of said) { assert.match(x[1], /커밋하고 main에 머지해/); assert.doesNotMatch(x[1], /푸시해|푸시까지/); }
-  f.did(a, '합쳐도 됩니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), /푸시는 나머지 채팅까지/); assert.equal(hasRelays(), false); assert.equal(far(), 'x');
-  f.did(b, '합쳐도 됩니다', { merge: { title: 'feat: 소리' } }); await f.check(); assert.match(f.notes().at(-1), /소리: main에 머지됐습니다/);
-  const p = await f.run(); await pushesDone(); assert.deepEqual([p.said, p.back], [[], []]); assert.equal(git(join(tmp, `${basename(f.d)}.git`), 'rev-parse', 'main'), git(f.d, 'rev-parse', 'main')); assert.equal(hasRelays(), false); assert.match(R.loadHistory(f.dir).at(-1).text, /main 브랜치를 푸시했습니다/);
+  const no = await f.ask('all', 'push'); assert.deepEqual(no.said, []); assert.match(no.back[0], koRe('commit.notAsked')); assert.deepEqual(watchesOf(f.id), []);
+  f.user('푸시까지 드가자'); assert.match((await f.ask('all', 'push: 배포해')).back[0], koRe('commit.notAsked')); const { said } = await f.ask('all', 'push: 푸시까지 드가자'); // 옮겨 적은 말은 다 합친 뒤 올릴 때까지 따라간다
+  assert.deepEqual(said.map(x => x[0]).sort(), ['모델', '소리']); for (const x of said) { assert.match(x[1], koRe('commit.doMerge', { into: 'main' })); assert.doesNotMatch(x[1], koRe('commit.notAsked')); }
+  f.did(a, '합쳐도 됩니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), koRe('commit.mergedNoPush')); assert.equal(hasRelays(), false); assert.equal(far(), 'x');
+  f.did(b, '합쳐도 됩니다', { merge: { title: 'feat: 소리' } }); await f.check(); assert.match(f.notes().at(-1), koRe('commit.merged', { title: '소리', into: 'main' }));
+  const p = await f.run(); await pushesDone(); assert.deepEqual([p.said, p.back], [[], []]); assert.equal(git(join(tmp, `${basename(f.d)}.git`), 'rev-parse', 'main'), git(f.d, 'rev-parse', 'main')); assert.equal(hasRelays(), false); assert.match(R.loadHistory(f.dir).at(-1).text, koRe('push.done', { into: 'main' }));
   // 한 번 시킨 것으로 두 번 올리지 않는다. 다시 시켰는데 올릴 것이 없으면 없다고 적는다
-  assert.match((await f.ask('all', 'push')).back[0], /푸시를 요청한 메시지를.*찾지 못했습니다/); f.user('푸시해'); assert.deepEqual((await f.ask('all', 'push')).said, []); assert.match(f.notes().at(-1), /푸시까지 되어 있습니다/);
+  assert.match((await f.ask('all', 'push')).back[0], koRe('commit.notAsked')); f.user('푸시해'); assert.deepEqual((await f.ask('all', 'push')).said, []); assert.match(f.notes().at(-1), koRe('commit.nothingPush'));
 });
 
 test('푸시: 채팅이 하나도 없거나 이미 합친 것만 올리라고 해도 코치가 올린다. 못 올리면 까닭을 적는다', async () => {
   const f = farm(true), bare = join(tmp, `${basename(f.d)}.git`), last = () => R.loadHistory(f.dir).at(-1), ok = async p => { await p; await pushesDone(); return last(); };
   git(f.d, 'commit', '-q', '--allow-empty', '-m', '둘'); f.user('푸시해'); assert.equal((await ok(f.ask('all', 'push'))).event, 'pushed'); assert.equal(git(bare, 'log', '-1', '--format=%s', 'main'), '둘');
   const a = f.chat('모델'); put(a); git(f.d, 'commit', '-q', '--allow-empty', '-m', '셋'); f.user('합친 것만 푸시해'); postRelay(f.id, { op: 'push', to: '', text: '' }); assert.equal((await ok(f.run())).event, 'pushed'); assert.equal(git(bare, 'log', '-1', '--format=%s', 'main'), '셋');
-  const g = farm(); g.user('푸시해'); assert.match((await (async () => { await g.ask('all', 'push'); await pushesDone(); return R.loadHistory(g.dir).at(-1); })()).text, /연결된 원격 저장소가 없습니다/);
+  const g = farm(); g.user('푸시해'); assert.match((await (async () => { await g.ask('all', 'push'); await pushesDone(); return R.loadHistory(g.dir).at(-1); })()).text, koRe('push.noRemote'));
 });
 
 test('같은 폴더를 여러 채팅이 쓰면 최근 채팅 하나에만 시킨다. 읽기만 권한인 채팅은 고르지 않는다', async () => {
   const f = farm(), a = f.chat('가'), b = f.chat('나'), c = f.chat('다'); for (const t of [a, b, c]) { const st = R.loadState(t.dir); st.worktree = null; st.cwd = t.cwd = f.d; if (t === c) st.members[0].perm = 'read'; R.saveState(t.dir, st); }
-  writeFileSync(join(f.d, 'z.txt'), 'z'); f.user('커밋시켜'); const { said } = await f.ask('all'); assert.deepEqual(said.map(x => x[0]), ['나']); assert.match(said[0][1], /main에 커밋해/); assert.doesNotMatch(said[0][1], /\[\[merge/);
-  git(f.d, 'add', '-A'); git(f.d, 'commit', '-qm', 'z'); f.did(b, '커밋했습니다'); await f.check(); assert.match(f.notes().at(-1), /나: main에 머지됐습니다/);
+  writeFileSync(join(f.d, 'z.txt'), 'z'); f.user('커밋시켜'); const { said } = await f.ask('all'); assert.deepEqual(said.map(x => x[0]), ['나']); assert.match(said[0][1], koRe('commit.doMain', { into: 'main' })); assert.doesNotMatch(said[0][1], /\[\[merge/);
+  git(f.d, 'add', '-A'); git(f.d, 'commit', '-qm', 'z'); f.did(b, '커밋했습니다'); await f.check(); assert.match(f.notes().at(-1), koRe('commit.merged', { title: '나', into: 'main' }));
 });
 
 test('채팅 하나만 시키기, 없는 채팅, 다른 일로 기다리던 것은 그대로 남는다', async () => {
   const f = farm(), a = f.chat('모델'), b = f.chat('소리'); put(a); put(b); f.user('소리만 커밋시켜'); addWatch(f.id, b.id, { task: '알리기' });
-  assert.deepEqual((await f.ask('소리')).said.map(x => x[0]), ['소리']); assert.equal(watchesOf(f.id).length, 2); assert.match((await f.ask('없는 방')).back[0], /하나로 특정하지/);
+  assert.deepEqual((await f.ask('소리')).said.map(x => x[0]), ['소리']); assert.equal(watchesOf(f.id).length, 2); assert.match((await f.ask('없는 방')).back[0], koRe('relay.which'));
 });

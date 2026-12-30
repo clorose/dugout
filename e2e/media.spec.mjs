@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, gotoApp, watchErrors, overflowX } from './_server.mjs';
 import { keepVisuals, readyVisuals } from '../lib/visuals.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 // 소리는 무음(wav)이다. 시험이 스피커로 소리를 내면 안 된다. 영상은 브라우저가 canvas를 녹화해 만든다
 const wav = (sec = 3) => { const n = 8000 * sec, b = Buffer.alloc(44 + n, 128); b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40); return b; };
@@ -21,10 +22,10 @@ for (const width of [1440, 390]) test(`${width}px: 누를 때 불러와 재생�
     const got = []; page.on('request', r => { if (/\/shown\/.*\.(wav|webm)/.test(r.url())) got.push(r.url()); });
     await page.setViewportSize({ width, height: 900 }); await gotoApp(page, app); await page.evaluate(() => open('room-med')); const top = () => page.evaluate(() => { $('#log').scrollTop = 0; $('#log').dispatchEvent(new Event('scroll')); });
     const meds = page.locator('#log .med'), film1 = page.locator('#log .med', { hasText: '첫 영상' }), v1 = film1.locator('video'), paused = l => l.evaluate(x => x.paused);
-    await expect(meds).toHaveCount(4); await top(); await page.waitForTimeout(300); expect(got).toEqual([]); await expect(page.locator('#log .visno')).toHaveText('없는 것 · 파일을 찾을 수 없습니다'); await page.screenshot({ path: test.info().outputPath('before.png') });
+    await expect(meds).toHaveCount(4); await top(); await page.waitForTimeout(300); expect(got).toEqual([]); await expect(page.locator('#log .visno')).toHaveText(`없는 것 · ${ko('vis.gone')}`); await page.screenshot({ path: test.info().outputPath('before.png') });
     // 소리와 영상 재생
-    await page.getByRole('button', { name: '안내 음성 재생' }).click(); const say = page.locator('#log audio'); await expect.poll(() => say.evaluate(x => x.currentTime)).toBeGreaterThan(0.1);
-    await film1.getByRole('button', { name: '첫 영상 재생' }).click(); await expect.poll(() => v1.evaluate(x => x.currentTime)).toBeGreaterThan(0.2); expect(await overflowX(page)).toBe(0); await page.screenshot({ path: test.info().outputPath('play.png') });
+    await page.getByRole('button', { name: ko('vis.play', { name: '안내 음성' }) }).click(); const say = page.locator('#log audio'); await expect.poll(() => say.evaluate(x => x.currentTime)).toBeGreaterThan(0.1);
+    await film1.getByRole('button', { name: ko('vis.play', { name: '첫 영상' }) }).click(); await expect.poll(() => v1.evaluate(x => x.currentTime)).toBeGreaterThan(0.2); expect(await overflowX(page)).toBe(0); await page.screenshot({ path: test.info().outputPath('play.png') });
     // 다시 그려도 같은 재생기가 이어진다: 그대로 둘 때와, 그 덩어리가 새로 그려질 때
     await v1.evaluate(x => { x.loop = true; x.mine = 1; }); await page.evaluate(() => applyView(lastView)); expect(await v1.evaluate(x => x.mine)).toBe(1);
     await page.evaluate(() => { $('#log').parts = []; drawLog(lastView); }); await expect.poll(() => v1.evaluate(x => [x.mine, x.paused])).toEqual([1, false]);
@@ -54,7 +55,7 @@ for (const width of [1440, 390]) test(`${width}px: 재생을 모르던 버전이
   } });
   try {
     await page.setViewportSize({ width, height: 900 }); await gotoApp(page, app); await page.evaluate(() => open('room-old')); const log = page.locator('#log');
-    await page.getByRole('button', { name: '권총 (세 발) 재생' }).click(); await expect.poll(() => log.locator('audio').evaluate(x => x.currentTime)).toBeGreaterThan(0.1);
+    await page.getByRole('button', { name: ko('vis.play', { name: '권총 (세 발)' }) }).click(); await expect.poll(() => log.locator('audio').evaluate(x => x.currentTime)).toBeGreaterThan(0.1);
     await expect(log).not.toContainText('gun.wav'); expect(await overflowX(page)).toBe(0); await page.screenshot({ path: test.info().outputPath('old.png') }); expect(errors).toEqual([]);
   } finally { await app.stop(); }
 });

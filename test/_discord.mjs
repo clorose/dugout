@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, writeFileSync, renameSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ko, koRe, koPart, promptPart } from './_ko.mjs';
 
 export const BOT = fileURLToPath(new URL('../discord/bot.mjs', import.meta.url));
 export const TOKEN = 'TOK' + 'EN'; // 지어낸 봇 토큰
@@ -114,15 +115,15 @@ export const FAKE_CLI = `#!${process.execPath}
 const { readFileSync, writeFileSync, appendFileSync } = require('fs');
 const name = process.argv[1].split('/').pop();
 function answer(p) {
-const first = p.includes('아직 제안이 없습니다');
+const first = p.includes(${JSON.stringify(koPart('dbt.noProposal'))});
 let secret; try { readFileSync(process.env.SECRET, 'utf8'); secret = '읽음'; } catch { secret = '막힘'; }
-const note = '\\n비밀 파일 ' + secret + (p.includes('격리돼 있어') ? ' · 격리 안내 받음' : '') + (p.includes('diff\\n') && p.includes('claude-made.txt') ? ' · diff 받음' : '');
+const note = '\\n비밀 파일 ' + secret + (p.includes(${JSON.stringify(promptPart('debate', 'isolated'))}) ? ' · 격리 안내 받음' : '') + (p.includes('diff\\n') && p.includes('claude-made.txt') ? ' · diff 받음' : '');
 // 작업 모드면 파일을 하나 만든다. 리뷰할 때 diff를 받았으면 알린다
-const work = p.includes('1:1로 대화하며');
+const work = p.includes(${JSON.stringify(promptPart('solo'))});
 if (work) writeFileSync(name + '-made.txt', 'x');
 // 의장 요청: 모두 말했으면 끝내고 결론을 쓴다 (못 끝내는 때는 토론 쪽에서 무시한다)
-const chair = p.includes('[진행 요청] 다음 진행') || p.includes('반드시 end를');
-const brief = p.includes('돌아온 사용자가 빨리'), plan = p.includes('[역할 정하기]');
+const chair = p.includes('${ko('dbt.chairAsk').split('{')[0]}') || p.includes('${ko('dbt.chairLast')}');
+const brief = p.includes(${JSON.stringify(promptPart('briefing'))}), plan = p.includes(${JSON.stringify(promptPart('debate-roles'))});
 if (process.env.CALLS) try { appendFileSync(process.env.CALLS, JSON.stringify({ name, brief, plan, chair, work }) + '\\n'); } catch {}
 const reply = plan ? JSON.stringify({ roles: [{ name: '방어', duty: '계획을 지킨다' }, { name: '공격', duty: p.includes('비용도') ? '환불과 비용을 본다' : '환불을 본다' }] }) : brief ? JSON.stringify({ items: [{ n: 1, line: '정리된 한 줄', ask: true, draft: '초안이야' }], todos: [{ n: 1, line: '할 일 한 줄' }] }) : chair ? '\\\`\\\`\\\`json\\n' + JSON.stringify({ end: true, conclusion: '결론 문안', worker: null }) + '\\n\\\`\\\`\\\`' : work ? name + ' 작업함' + note : (first ? name + ' 의견 @everyone' : name + ' 동의') + note + '\\n\\\`\\\`\\\`json\\n' + JSON.stringify(first ? { proposal: '결론 문안', vote: null } : { proposal: null, vote: '찬성' }) + '\\n\\\`\\\`\\\`';
 return reply;

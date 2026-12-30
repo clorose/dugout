@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-pack-')));
 process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); process.env.LYCAO_ROOT = join(tmp, 'root'); process.env.LYCAO_LANG = 'ko';
@@ -68,5 +69,5 @@ test('기록: Claude가 스스로 했거나 Orca가 54분 쉬고 보낸 것은 �
 
 test('옮겨 온 대화에도 압축한 자리가 남는다', () => {
   const h = toHistory([{ role: 'user', text: '일', ts: 1 }, { role: 'ai', text: '답', ts: 2 }, { role: 'compact', text: '', ts: 3, from: 333000, to: 20000, auto: true }], { id: 'claude', cli: 'claude', label: 'Claude' });
-  assert.deepEqual(h.map(e => e.event ?? e.kind), ['user', 'ai', 'compacted']); assert.equal(h[2].text, '자동 압축 완료 333k → 20k');
+  assert.deepEqual(h.map(e => e.event ?? e.kind), ['user', 'ai', 'compacted']); assert.equal(h[2].text, `${ko('sys.packAuto')} 333k → 20k`);
 });

@@ -1,6 +1,7 @@
 // 1:1 채널의 / 명령 목록, /clear로 비운 화면, 위쪽의 현재·누적 토큰
 import { test, expect } from '@playwright/test';
 import { launch, gotoApp } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 let app; test.beforeAll(async () => { app = await launch({ projects: ['alpha-web'] }); }); test.afterAll(async () => { await app.stop(); });
 const room = async (page, text = '비밀은 파랑') => {
@@ -23,13 +24,13 @@ test('/를 치면 목록이 뜨고, 이어 치면 좁혀지고, 방향키·Tab·
 
 test('/clear: 채팅이 텅 비고 새 채팅처럼 시작한다. 누적 토큰은 줄지 않고, 앞 대화는 지난 대화에 따로 남는다', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('dugout:toksum', '1')); const id = await room(page), log = page.locator('#log');
-  await expect(page.locator('#tokSum')).toHaveText('누적 1,280'); await expect(page.locator('#tokNow')).toHaveText('현재 1,280'); // 비운 적이 없으면 같다
+  await expect(page.locator('#tokSum')).toHaveText(ko('tok.sum', { n: '1,280' })); await expect(page.locator('#tokNow')).toHaveText(ko('tok.now', { n: '1,280' })); // 비운 적이 없으면 같다
   await page.locator('#input').pressSequentially('/cl'); await expect(page.locator('#slash')).toBeVisible(); await page.keyboard.press('Enter');
-  await expect(log).toHaveText('메시지를 보내면 Claude가 작업을 시작합니다', { timeout: 15000 }); // 새 채널과 같은 빈 화면
+  await expect(log).toHaveText(ko('room.startSolo', { name: 'Claude' }), { timeout: 15000 }); // 새 채널과 같은 빈 화면
   await expect(page.locator('#input')).toHaveValue('');
-  await expect(page.locator('#tokNow')).toHaveText('현재 0'); await expect(page.locator('#tokSum')).toHaveText('누적 1,280'); await page.screenshot({ path: test.info().outputPath('cleared.png') });
+  await expect(page.locator('#tokNow')).toHaveText(ko('tok.now', { n: '0' })); await expect(page.locator('#tokSum')).toHaveText(ko('tok.sum', { n: '1,280' })); await page.screenshot({ path: test.info().outputPath('cleared.png') });
   await page.locator('#input').fill('새 일'); await page.keyboard.press('Enter'); await expect(log).toContainText('번째 답입니다');
-  await expect(page.locator('#tokNow')).toHaveText('현재 1,280'); await expect(page.locator('#tokSum')).toHaveText('누적 2,560');
+  await expect(page.locator('#tokNow')).toHaveText(ko('tok.now', { n: '1,280' })); await expect(page.locator('#tokSum')).toHaveText(ko('tok.sum', { n: '2,560' }));
   const last = app.calls('claude').filter(c => c.op === 'turn').at(-1).prompt; expect(last).toContain('새 일'); expect(last).not.toContain('비밀은 파랑');
   await gotoApp(page, app); await page.evaluate(i => open(i), id); await expect(log).toContainText('새 일'); await expect(log).not.toContainText('비밀은 파랑'); await page.screenshot({ path: test.info().outputPath('after.png') });
   await expect(page.locator('#filters [data-f="archive"]')).toContainText('1'); await page.locator('#filters [data-f="archive"]').click(); const row = page.locator('#dashList [data-arch]'); await expect(row).toHaveCount(1); await expect(row).toContainText('비밀은 파랑'); await page.screenshot({ path: test.info().outputPath('list.png') });
@@ -42,14 +43,14 @@ test('위쪽에는 현재만 보이고, 누적은 설정에서 켠다. 바로 �
   const t = Date.now() - 600_000, use = (input, output) => ({ model: 'm', input, cached: 0, output }), ai = (k, u) => ({ kind: 'ai', id: 'claude', label: 'Claude', turn: k, ts: t + k * 1000, text: `답 ${k}`, usage: u });
   app.seedRoom('room-tok', { title: '토큰 세기', cwd: app.proj('alpha-web'), seen: Date.now(), history: [{ kind: 'system', event: 'cleared', ts: t, text: '비움', used: use(5000, 500) }, { kind: 'user', ts: t + 500, text: '하나' }, ai(1, use(1000, 100)), { kind: 'system', event: 'compacted', ts: t + 1500, from: 333000, to: 20000, text: '압축' }, ai(2, use(2000, 200))] });
   await gotoApp(page, app); await page.evaluate(() => open('room-tok')); const now = page.locator('#tokNow'), sum = page.locator('#tokSum'), rows = page.locator('#usage tr'), seg = n => page.locator(`#sumSeg [data-toksum="${n}"]`);
-  await expect(now).toHaveText('현재 3,300'); await expect(sum).toBeHidden(); await expect(page.locator('#roomTok button')).toHaveCount(1); // 눈 단추가 없다
-  await page.evaluate(() => { lastView.ring = { input: 130_000, model: 'm', window: 1_000_000 }; roomRing(lastView); }); await expect(page.locator('#roomCtx')).toHaveAttribute('aria-label', /13%/); await expect(now).toHaveText('현재 3,300'); // 찬 정도는 동그라미에만
-  await page.locator('#tokOpen').click(); await expect(rows).toHaveText([/현재.*3,000.*300/s]); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/tok3-pc.png` });
+  await expect(now).toHaveText(ko('tok.now', { n: '3,300' })); await expect(sum).toBeHidden(); await expect(page.locator('#roomTok button')).toHaveCount(1); // 눈 단추가 없다
+  await page.evaluate(() => { lastView.ring = { input: 130_000, model: 'm', window: 1_000_000 }; roomRing(lastView); }); await expect(page.locator('#roomCtx')).toHaveAttribute('aria-label', /13%/); await expect(now).toHaveText(ko('tok.now', { n: '3,300' })); // 찬 정도는 동그라미에만
+  await page.locator('#tokOpen').click(); await expect(rows).toHaveText([/3,000.*300/s]); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/tok3-pc.png` });
   await page.evaluate(() => openSet('look')); await expect(seg(0)).toHaveAttribute('aria-pressed', 'true'); await seg(1).click(); await expect(seg(1)).toHaveAttribute('aria-pressed', 'true'); await seg(1).scrollIntoViewIfNeeded(); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/tok3-setting.png` });
-  await page.keyboard.press('Escape'); await expect(sum).toHaveText('누적 8,800'); await expect(rows).toHaveText([/현재.*3,000.*300/s, /누적.*8,000.*800/s]); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/tok3-on.png` });
-  await gotoApp(page, app); await page.evaluate(() => open('room-tok')); await expect(sum).toHaveText('누적 8,800'); await expect(now).toHaveText('현재 3,300');
+  await page.keyboard.press('Escape'); await expect(sum).toHaveText(ko('tok.sum', { n: '8,800' })); await expect(rows).toHaveText([/3,000.*300/s, /8,000.*800/s]); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/tok3-on.png` });
+  await gotoApp(page, app); await page.evaluate(() => open('room-tok')); await expect(sum).toHaveText(ko('tok.sum', { n: '8,800' })); await expect(now).toHaveText(ko('tok.now', { n: '3,300' }));
   await page.evaluate(() => openSet('look')); await seg(0).click(); await page.keyboard.press('Escape'); await expect(sum).toBeHidden(); await expect(now).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 }); await gotoApp(page, app); await page.evaluate(() => open('room-tok')); await expect(now).toHaveText('현재 3,300'); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/tok3-phone.png` });
+  await page.setViewportSize({ width: 390, height: 844 }); await gotoApp(page, app); await page.evaluate(() => open('room-tok')); await expect(now).toHaveText(ko('tok.now', { n: '3,300' })); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/tok3-phone.png` });
 });
 
 test('폰: 목록과 토큰이 화면을 넘치지 않는다', async ({ page }) => {
@@ -62,7 +63,7 @@ test('압축한 자리는 가운데 한 줄로 나온다: 직접 한 것과 저�
   const t = Date.now() - 600_000, ai = (k, text) => ({ kind: 'ai', id: 'claude', label: 'Claude', turn: k, ts: t + k * 1000, text });
   app.seedRoom('room-pack', { title: '압축한 대화', cwd: app.proj('alpha-web'), seen: Date.now(), history: [{ kind: 'user', ts: t, text: '하나' }, ai(1, '첫 답'), { kind: 'system', event: 'compacted', ts: t + 2000, from: 333000, to: 20000, asked: true, text: '압축 완료 333k → 20k' }, ai(3, '둘째 답'), { kind: 'system', event: 'compacted', ts: t + 4000, from: 307000, to: 53000, auto: true, idle: true, text: '자동 압축 완료 307k → 53k' }] });
   await gotoApp(page, app); await page.evaluate(() => open('room-pack')); const l = page.locator('#log .sys.pack');
-  await expect(l).toHaveText(['압축 완료 33.3만 → 2만', '자동 압축 완료 30.7만 → 5.3만']); await expect(l.nth(1)).toHaveAttribute('title', /54분/);
+  await expect(l).toHaveText([`${ko('chat.packDone')} 33.3만 → 2만`, `${ko('chat.packAuto')} 30.7만 → 5.3만`]); await expect(l.nth(1)).toHaveAttribute('title', koRe('chat.packedIdle'));
   await page.screenshot({ path: test.info().outputPath('pack.png') });
   await page.setViewportSize({ width: 390, height: 844 }); await expect(l.first()).toBeVisible(); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390); await page.screenshot({ path: test.info().outputPath('pack-phone.png') });
 });

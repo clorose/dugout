@@ -9,6 +9,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import net from 'node:net';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-files-'))), ROOT = join(tmp, 'root'), BIN = join(tmp, 'bin');
 for (const d of [ROOT, BIN, join(tmp, 'home')]) mkdirSync(d, { recursive: true });
@@ -264,7 +265,7 @@ test('[R5] 글은 diff, 그림은 그림, 바이너리와 큰 파일은 안내, 
   assert.equal(typeof showFile(d, 'mv2.js').diff, 'string');
   assert.equal(showFile(d, 'p.png').image, `data:image/png;base64,${png.toString('base64')}`);
   for (const f of ['b.bin', 'big.txt']) assert.deepEqual(Object.keys(showFile(d, f)), ['note'], f);
-  for (const f of ['same.js', 'ig.txt', '../outside.txt', join(tmp, 'outside.txt'), '.git/config', 'none', '', './app.js']) assert.throws(() => showFile(d, f), /없는 이름/, f);
+  for (const f of ['same.js', 'ig.txt', '../outside.txt', join(tmp, 'outside.txt'), '.git/config', 'none', '', './app.js']) assert.throws(() => showFile(d, f), koRe('tidy.gone'), f);
 });
 
 // ---------- [R6] 코치 ----------
@@ -292,21 +293,21 @@ test('[R6] 순서대로 커밋하고 버리고, 뺀 비밀 파일과 없는 이�
   const d = repo(); put(d, 'src/a.js', 'a\n'); put(d, '.env', 'K\n'); put(d, 'tmp/x.log', 'x\n');
   const { run } = coachOf(d), got = await run('할게요\n[[keep: 기능 추가 | src | .env | 없는것.js]]\n[[drop: tmp]]');
   assert.deepEqual(got.map(e => [e.kind, e.event]), [['system', 'tidied'], ['system', 'tidied']]);
-  for (const re of [/기능 추가/, /비밀값.*\.env/, /없는것\.js/, /main/]) assert.match(got[0].text, re);
-  assert.match(got[1].text, /버렸습니다.*tmp\/x\.log/);
+  for (const re of [/기능 추가/, koRe('tidy.secret', { files: '.env' }), /없는것\.js/, /main/]) assert.match(got[0].text, re);
+  assert.match(got[1].text, koRe('tidy.dropped', { n: 1, files: 'tmp/x.log' }));
   assert.deepEqual(changed(d), { 'src/a.js': 'A' }); assert.equal(existsSync(join(d, 'tmp')), false); assert.equal(read(d, '.env'), 'K\n');
 });
 test('[R6] drop을 먼저 적으면 버린 파일은 뒤의 keep에 없다', async () => {
   const d = repo(); put(d, 'x.js', 'x\n'); const head = git(d, 'rev-parse', 'HEAD'), got = await coachOf(d).run('[[drop: x.js]]\n[[keep: 넣기 | x.js]]');
-  assert.match(got[0].text, /버렸습니다/); assert.match(got[1].text, /없는 이름.*x\.js/); assert.deepEqual([got[1].ok, git(d, 'rev-parse', 'HEAD')], [false, head]);
+  assert.match(got[0].text, koRe('tidy.dropped')); assert.match(got[1].text, koRe('tidy.gone', { files: 'x.js' })); assert.deepEqual([got[1].ok, git(d, 'rev-parse', 'HEAD')], [false, head]);
 });
 test('[R6] 커밋 실패는 까닭을 적고 아무것도 바꾸지 않는다', async () => {
   const d = repo(); git(d, 'switch', '-q', '--detach'); put(d, 'x.js', 'x\n'); const was = snap(d), [e] = await coachOf(d).run('[[keep: 넣기 | x.js]]');
-  assert.deepEqual([e.ok, snap(d)], [false, was]); assert.match(e.text, /커밋하지 못했습니다: .+/);
+  assert.deepEqual([e.ok, snap(d)], [false, was]); assert.match(e.text, koRe('tidy.keepFailed'));
 });
 test('[R6] lycao 알림에 답한 것이면 하지 않고 까닭을 적는다', async () => {
   const d = repo(); put(d, 'x.js', 'x\n'); const was = snap(d);
-  for (const head of ['[lycao]', '[duggle]']) { const c = coachOf(d); c.say(`${head} 맡긴 일이 끝났습니다`); const [e] = await c.run('[[drop: x.js]]'); assert.deepEqual([e.ok, snap(d)], [false, was]); assert.match(e.text, /사용자가 시켰을 때만/); }
+  for (const head of ['[lycao]', '[duggle]']) { const c = coachOf(d); c.say(`${head} 맡긴 일이 끝났습니다`); const [e] = await c.run('[[drop: x.js]]'); assert.deepEqual([e.ok, snap(d)], [false, was]); assert.match(e.text, koRe('tidy.notAsked')); }
 });
 test('[R6] 원래 폴더에서 일하거나 답을 기다리는 채팅이 있으면 하지 않는다. 다른 폴더의 채팅은 상관없다', async () => {
   const d = repo(); put(d, 'x.js', 'x\n'); const was = snap(d), { run } = coachOf(d), room = join(ROOT, 'busy-room');
@@ -327,7 +328,7 @@ test('[R6] 코치가 아닌 채팅이 맡긴 keep·drop은 아무 일도 하지 
 });
 test('[R6] 코치가 꺼내 보는 files: 파일마다 적고, 많으면 폴더로 묶었다가 폴더를 대면 그 안을 보인다', async () => {
   const d = repo(), { dir } = coachOf(d), look = id => C.coachLook(dir, [{ what: 'files', id }]);
-  assert.match(await look(''), /변경 파일이 없습니다/);
+  assert.match(await look(''), koRe('tidy.none'));
   put(d, 'app.js', '2\n'); put(d, 'n.js', 'n\n'); const a = await look(''); assert.match(a, /~ app\.js \|/); assert.match(a, /\+ n\.js \|/);
   for (let i = 0; i < 201; i++) put(d, `gen/f${i}.txt`, 'g');
   const all_ = await look(''); assert.match(all_, /^gen\/ \| /m); assert.doesNotMatch(all_, /f7\.txt/); assert.match(await look('gen'), /gen\/f7\.txt/);

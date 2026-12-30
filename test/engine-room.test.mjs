@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-engine-room-')), root = join(tmp, 'root'), work = join(tmp, 'work');
 for (const d of [root, work, join(tmp, 'home')]) mkdirSync(d, { recursive: true });
@@ -52,7 +53,7 @@ async function standIn(t, dir) {
 test('토론 방의 !참가자: 지금 참가자와 먼저 말할 참가자(⭐)를 보여 준다', async () => {
   // [L1·EP] README "참가자 보기: `!참가자`", "먼저 말할 참가자 (⭐)"
   const { dir } = open();
-  assert.match((await run(dir, '!참가자')).text, /^지금 참가자: \*\*Claude ⭐, Codex\*\*/);
+  assert.match((await run(dir, '!참가자')).text, koRe('eng.membersNow', { list: 'Claude ⭐, Codex' }));
 });
 
 test('먼저 말하던 참가자가 나가도 남은 참가자 중 먼저 말할 사람에게 ⭐가 붙는다', async () => {
@@ -62,13 +63,13 @@ test('먼저 말하던 참가자가 나가도 남은 참가자 중 먼저 말할
   assert.deepEqual(ids(dir), ['codex', 'glm']);
   const st = R.loadState(dir);
   assert.ok(st.members.some(m => m.id === st.first), `먼저 말할 참가자가 방에 없다: ${st.first}`);
-  assert.match((await run(dir, '!참가자')).text, /^지금 참가자: \*\*Codex ⭐, GLM\*\*/);
+  assert.match((await run(dir, '!참가자')).text, koRe('eng.membersNow', { list: 'Codex ⭐, GLM' }));
 });
 
 test('토론 방의 !폴더: 작업 폴더를 보여 주고, 폴더 없이 하는 토론은 없다고 한다', async () => {
   // [DT] README "작업 폴더 보기·정하기: `!폴더`", "`#토론`은 작업 폴더 없이 토론한다"
-  assert.match((await run(open().dir, '!폴더')).text, new RegExp(`^이 토론의 작업 폴더: \\*\\*${work}\\*\\*`));
-  assert.match((await run(open({ cwd: null }).dir, '!폴더')).text, /^이 토론의 작업 폴더: \*\*없음\*\*/);
+  assert.match((await run(open().dir, '!폴더')).text, koRe('eng.debateFolder', { path: work }));
+  assert.match((await run(open({ cwd: null }).dir, '!폴더')).text, koRe('eng.debateFolder', { path: ko('fmt.off') }));
 });
 
 // ---------- 토론 방: 순서 ----------
@@ -77,7 +78,7 @@ test('토론 방의 !순서: 다음 토론부터 그 참가자가 먼저 말하�
   const { dir } = open();
   assert.deepEqual(await run(dir, '!순서 코덱스'), { ack: true });
   assert.equal(R.loadState(dir).first, 'codex');
-  assert.deepEqual(texts(dir), ['다음 토론은 Codex부터 발언합니다.']);
+  assert.deepEqual(texts(dir), [ko('sys.firstSet', { name: 'Codex' })]);
   assert.match((await run(dir, '!참가자')).text, /\*\*Claude, Codex ⭐\*\*/);
   assert.deepEqual(pending(dir), []);
 });
@@ -85,7 +86,7 @@ test('토론 방의 !순서: 다음 토론부터 그 참가자가 먼저 말하�
 test('토론 방의 !순서: 방에 없는 참가자면 알리고 아무것도 바꾸지 않는다', async () => {
   // [L2·EP·invalid] · [L3·Neg] 요청 파일도 남기지 않는다
   const { dir } = open(), before = stateFile(dir);
-  assert.equal((await run(dir, '!순서 GLM')).text, '이 토론에 없는 참가자입니다: GLM');
+  assert.equal((await run(dir, '!순서 GLM')).text, ko('err.memberNotHere', { name: 'GLM' }));
   assert.equal(stateFile(dir), before);
   assert.deepEqual([texts(dir), pending(dir)], [[], []]);
 });
@@ -97,7 +98,7 @@ test('토론 방의 !초대: 쉬는 방에는 바로 들어오고 알림이 기�
   const k = key(), { dir } = open({ key: k });
   assert.deepEqual(await run(dir, '!초대 GLM 클로드:opus'), { ack: true });
   assert.deepEqual(R.loadState(dir).members.map(m => [m.id, m.label, m.model, m.base]), [['claude', 'Claude 1', null, true], ['codex', 'Codex', null, true], ['glm', 'GLM', null, false], ['claude-2', 'Claude 2', 'opus', false]]);
-  assert.deepEqual(texts(dir), ['GLM이(가) 들어왔습니다.', 'Claude 2이(가) 들어왔습니다.']);
+  assert.deepEqual(texts(dir), [ko('sys.joined', { name: 'GLM' }), ko('sys.joined', { name: 'Claude 2' })]);
   assert.equal(E.hasSeats(k), false, '채널의 기본 참가자는 그대로다');
 });
 
@@ -105,7 +106,7 @@ test('토론 방의 !초대: 모르는 이름이 섞여 있으면 아무도 들�
   // [L2·EP·invalid] · [L3·Neg] 앞의 이름만 들어오면 안 된다
   fakeModels(t);
   const { dir } = open(), before = stateFile(dir);
-  assert.match((await run(dir, '!초대 GLM 바드')).text, /^모르는 참가자입니다: 바드/);
+  assert.match((await run(dir, '!초대 GLM 바드')).text, koRe('err.memberUnknown', { name: '바드' }));
   assert.equal(stateFile(dir), before);
   assert.deepEqual([texts(dir), pending(dir)], [[], []]);
 });
@@ -115,9 +116,9 @@ test('토론 방의 !내보내기: 셋에서 하나는 나가고, 둘만 남으�
   const { dir } = open({ seats: SEATS.trio });
   assert.deepEqual(await run(dir, '!내보내기 코덱스'), { ack: true });
   assert.deepEqual(ids(dir), ['claude', 'glm']);
-  assert.deepEqual(texts(dir), ['Codex이(가) 나갔습니다.']);
+  assert.deepEqual(texts(dir), [ko('sys.left', { name: 'Codex' })]);
   const before = stateFile(dir);
-  assert.equal((await run(dir, '!내보내기 GLM')).text, '토론은 둘 이상이 있어야 합니다. 먼저 다른 참가자를 초대해 주세요.');
+  assert.equal((await run(dir, '!내보내기 GLM')).text, ko('eng.needTwo'));
   assert.equal(stateFile(dir), before);
   assert.deepEqual([texts(dir).length, pending(dir)], [1, []]);
 });
@@ -125,7 +126,7 @@ test('토론 방의 !내보내기: 셋에서 하나는 나가고, 둘만 남으�
 test('토론 방의 !내보내기: 한꺼번에 여럿을 적어 둘 미만이 되면 한 명도 내보내지 않는다', async () => {
   // [L3·Neg] 앞의 한 명만 나가고 멈추면 사용자가 뜻한 것과 다른 방이 된다
   const { dir } = open({ seats: SEATS.trio }), before = stateFile(dir);
-  assert.match((await run(dir, '!내보내기 코덱스 GLM')).text, /^토론은 둘 이상이 있어야 합니다/);
+  assert.match((await run(dir, '!내보내기 코덱스 GLM')).text, koRe('eng.needTwo'));
   assert.equal(stateFile(dir), before);
   assert.deepEqual([texts(dir), pending(dir)], [[], []]);
 });
@@ -166,13 +167,13 @@ test('!중단: 방을 돌리는 프로세스에 멈추라는 신호(SIGINT)를 �
 
 test('!중단: 도는 것이 없으면 없다고 알린다', async t => {
   // [L2·EP] 토론 방과 작업 방 · [L3·Neg] 죽은 프로세스가 남긴 잠금을 보고 신호를 보내지 않는다
-  await t.test('토론 방', async () => assert.deepEqual(await run(open().dir, '!중단'), { text: '진행 중인 토론이 없습니다.' }));
-  await t.test('작업 방', async () => assert.deepEqual(await run(open({ task: true, seats: [SEATS.duo[0]], cwd: mkdtempSync(join(tmp, 'plain-')) }).dir, '!중단'), { text: '진행 중인 작업이 없습니다.' }));
+  await t.test('토론 방', async () => assert.deepEqual(await run(open().dir, '!중단'), { text: ko('eng.noDebateRunning') }));
+  await t.test('작업 방', async () => assert.deepEqual(await run(open({ task: true, seats: [SEATS.duo[0]], cwd: mkdtempSync(join(tmp, 'plain-')) }).dir, '!중단'), { text: ko('eng.noTaskRunning') }));
   await t.test('끝난 프로세스의 잠금이 남은 방', async () => {
     const { dir } = open(), c = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' });
     await once(c, 'exit');
     writeFileSync(join(dir, 'room.lock'), String(c.pid));
-    assert.deepEqual(await run(dir, '!중단'), { text: '진행 중인 토론이 없습니다.' });
+    assert.deepEqual(await run(dir, '!중단'), { text: ko('eng.noDebateRunning') });
   });
 });
 
@@ -184,7 +185,7 @@ test('토론이 도는 중에는 복사한 파일을 가져오거나 버리지 �
   const { dir } = open({ cwd: src, files: ['pay.ts'] });
   writeFileSync(join(dir, 'files', 'pay.ts'), 'export const fee = 200;\n'); // 토론 중에 참가자가 고친 것
   await standIn(t, dir);
-  for (const text of ['!가져오기', '!버리기']) assert.match((await run(dir, text)).text, /^아직 토론하는 중입니다/, text);
+  for (const text of ['!가져오기', '!버리기']) assert.match((await run(dir, text)).text, koRe('eng.stillDebating'), text);
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 100;\n');
   assert.equal(readFileSync(join(dir, 'files', 'pay.ts'), 'utf8'), 'export const fee = 200;\n');
   assert.ok(!R.loadState(dir).workspace.done);
@@ -195,7 +196,7 @@ test('복사한 파일을 정리하기 전에는 작업으로 바꾸지 않는�
   const src = mkdtempSync(join(tmp, 'src-'));
   writeFileSync(join(src, 'pay.ts'), 'export const fee = 100;\n');
   const { dir } = open({ cwd: src, files: ['pay.ts'] }), before = stateFile(dir);
-  assert.match((await run(dir, '!작업 고쳐 줘')).text, /`!가져오기`로 옮기거나 `!버리기`로 정리한 뒤/);
+  assert.match((await run(dir, '!작업 고쳐 줘')).text, koRe('eng.takeFirst'));
   assert.equal(stateFile(dir), before);
 });
 
@@ -224,7 +225,7 @@ test('토론 방의 !작업: 이름을 빼면 결론을 제안한 AI가 새 브�
   assert.equal(git(src, 'branch', '--show-current'), 'main', '원래 폴더는 그대로다');
   const last = R.loadHistory(dir).at(-1);
   assert.equal(last.event, 'mode');
-  assert.ok(last.text.includes('Codex가 맡습니다') && last.text.includes(st.worktree.branch), last.text);
+  assert.ok(koRe('eng.toTask', { name: 'Codex' }).test(last.text) && last.text.includes(st.worktree.branch), last.text);
 });
 
 test('토론 방의 !작업: 첫 단어가 참가자 이름이면 그 AI가 맡고 나머지가 할 일이다', async t => {
@@ -251,7 +252,7 @@ test('토론 방의 !작업: 첫 단어가 참가자 이름이면 그 AI가 맡�
 test('토론 방의 !작업: 작업 폴더 없이 한 토론은 작업으로 바꿀 수 없다', async () => {
   // [L2·EP·invalid] README "1:1 작업은 작업 폴더가 있어야 한다" · [L3·Neg] 방은 토론 그대로다
   const { dir } = open({ cwd: null }), before = stateFile(dir);
-  assert.match((await run(dir, '!작업 고쳐 줘')).text, /^작업 폴더 없이 토론한 스레드라서 작업으로 바꿀 수 없습니다/);
+  assert.match((await run(dir, '!작업 고쳐 줘')).text, koRe('eng.noFolderNoTask'));
   assert.equal(stateFile(dir), before);
   assert.deepEqual(texts(dir), []);
 });
@@ -260,7 +261,7 @@ test('토론이 도는 중에는 작업으로 바꾸지 않는다', async t => {
   // [L3·Neg] 토론 프로세스가 쓰는 상태를 밖에서 바꾸면 안 된다. 워크트리도 만들지 않는다
   const { dir, src } = debated(), before = stateFile(dir);
   await standIn(t, dir);
-  assert.match((await run(dir, '!작업')).text, /^토론하는 중입니다\. 끝나길 기다리거나 `!중단`한 뒤 다시 해 주세요\./);
+  assert.match((await run(dir, '!작업')).text, koRe('eng.busyDebate'));
   assert.equal(stateFile(dir), before);
   assert.deepEqual(made(src), []);
 });
@@ -270,7 +271,7 @@ test('작업 방의 !토론: 채널의 참가자들이 새 세션으로 작업�
   // [L1·EP] README "작업 스레드에서 `!토론`을 쓰면 다시 토론으로 바뀌어 다른 AI들이 작업을 리뷰한다"
   const k = key(), { dir } = open({ key: k, task: true, seats: [SEATS.duo[0]], cwd: mkdtempSync(join(tmp, 'plain-')) });
   const was = R.loadState(dir); was.members[0].sessionId = 's-worker'; was.votes = { claude: 'agree' }; R.saveState(dir, was);
-  assert.deepEqual(await run(dir, '!토론'), { send: '작업한 내용을 리뷰해 줘.' });
+  assert.deepEqual(await run(dir, '!토론'), { send: ko('dbt.review') });
   const st = R.loadState(dir);
   assert.equal(st.mode, 'debate');
   assert.deepEqual(st.members.map(m => m.cli), ['claude', 'codex']);
@@ -279,7 +280,7 @@ test('작업 방의 !토론: 채널의 참가자들이 새 세션으로 작업�
   assert.equal(new Set(st.members.map(m => m.id)).size, 2);
   const last = R.loadHistory(dir).at(-1);
   assert.equal(last.event, 'mode');
-  assert.match(last.text, /^토론 모드로 바꿨습니다\./);
+  assert.match(last.text, koRe('eng.toDebate'));
 });
 
 test('작업 방의 !토론: 워크트리에서 바뀐 내용(diff)을 리뷰할 AI들에게 넘긴다', async () => {
@@ -289,7 +290,7 @@ test('작업 방의 !토론: 워크트리에서 바뀐 내용(diff)을 리뷰할
   assert.deepEqual(await run(dir, '!토론 수수료 바꾼 것 봐 줘'), { send: '수수료 바꾼 것 봐 줘' });
   const last = R.loadHistory(dir).at(-1);
   assert.match(last.diff, /-export const fee = 100;\n\+export const fee = 200;/);
-  assert.match(last.text, /변경 파일 1개$/);
+  assert.match(last.text, koRe('eng.changedFiles', { n: 1 }));
   assert.match(R.fmtEntry(last), /```diff\n[\s\S]*\+export const fee = 200;/);
   assert.equal(R.loadState(dir).worktree.branch, state.worktree.branch, '워크트리는 그대로 둔다');
 });
@@ -299,7 +300,7 @@ test('작업 방의 !토론: 채널 참가자가 하나뿐이면 토론으로 �
   const k = key();
   E.saveSeats(k, [{ cli: 'claude', model: null }]);
   const { dir } = open({ key: k, task: true, seats: [SEATS.duo[0]], cwd: mkdtempSync(join(tmp, 'plain-')) }), before = stateFile(dir);
-  assert.match((await run(dir, '!토론')).text, /^토론은 둘 이상이 있어야 합니다/);
+  assert.match((await run(dir, '!토론')).text, koRe('eng.needTwoInvite'));
   assert.equal(stateFile(dir), before);
 });
 
@@ -349,10 +350,10 @@ test('작업 방의 !머지: 바뀐 파일을 커밋해 원래 폴더의 지금 
   const r = await run(dir, '!머지');
   assert.deepEqual([r.done, r.closed], [true, undefined]);
   assert.deepEqual([r.git.into, r.git.n], ['main', 1]);
-  assert.match(r.text, /`main` 브랜치에 머지했습니다 \(커밋 1개\)/);
+  assert.match(r.text, koRe('eng.merged', { into: 'main', n: '1' }));
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 200;\n');
   assert.equal(readFileSync(join(src, 'refund.ts'), 'utf8'), 'export const refund = true;\n');
-  assert.equal(git(src, 'log', '-1', '--format=%s'), 'chore: pay.ts 외 1개 수정'); // 대화 제목이 아니다. AI가 없으면 파일 이름을 쓴다
+  assert.equal(git(src, 'log', '-1', '--format=%s'), ko('merge.titleMany', { file: 'pay.ts', n: '1' })); // 대화 제목이 아니다. AI가 없으면 파일 이름을 쓴다
   assert.equal(git(src, 'status', '--porcelain'), '');
   assert.deepEqual(made(src), [state.worktree.branch]);
   assert.equal(git(state.cwd, 'rev-parse', 'HEAD'), git(src, 'rev-parse', 'HEAD'));
@@ -368,7 +369,7 @@ test('작업 방의 !버리기: 워크트리와 브랜치를 지우고 원래 �
   const head = git(src, 'rev-parse', 'HEAD');
   const r = await run(dir, '!버리기');
   assert.equal(r.closed, true);
-  assert.match(r.text, /^↩️ 변경 파일을 되돌렸습니다/);
+  assert.match(r.text, koRe('eng.taskDiscarded'));
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 100;\n');
   assert.deepEqual([git(src, 'rev-parse', 'HEAD'), git(src, 'status', '--porcelain'), made(src).join()], [head, '', '']);
   assert.ok(!existsSync(state.worktree.path));
@@ -396,7 +397,7 @@ test('머지한 작업 방은 이어서 고쳐 또 합치고 토론으로도 바
     assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), `export const fee = ${fee};\n`);
     assert.equal(git(src, 'rev-list', '--count', 'HEAD'), String(n + 1));
   }
-  assert.doesNotMatch((await run(dir, '!토론')).text ?? '', /이미 끝난 작업/);
+  assert.doesNotMatch((await run(dir, '!토론')).text ?? '', koRe('eng.taskDone'));
   assert.equal(R.loadState(dir).mode, 'debate');
 });
 
@@ -408,8 +409,8 @@ test('끝난 작업에는 머지·버리기·토론을 다시 할 수 없다', a
     await run(dir, '!버리기');
     const st = R.loadState(dir); R.saveState(dir, { ...st, worktree: { ...st.worktree, done } });
     const head = git(src, 'rev-parse', 'HEAD'), before = stateFile(dir);
-    for (const text of ['!머지', '!버리기']) assert.deepEqual(await run(dir, text), { text: '이미 끝난 작업입니다.' }, `${done} ${text}`);
-    assert.match((await run(dir, '!토론')).text, /^이미 끝난 작업입니다/);
+    for (const text of ['!머지', '!버리기']) assert.deepEqual(await run(dir, text), { text: ko('eng.taskDone') }, `${done} ${text}`);
+    assert.match((await run(dir, '!토론')).text, koRe('eng.taskDoneNew'));
     assert.equal(git(src, 'rev-parse', 'HEAD'), head);
     assert.equal(stateFile(dir), before);
   }
@@ -420,7 +421,7 @@ test('AI가 일하는 중에는 머지도 버리기도 하지 않는다', async 
   const { dir, src, state } = task();
   writeFileSync(join(state.cwd, 'pay.ts'), 'export const fee = 200;\n');
   await standIn(t, dir); R.saveState(dir, { ...R.loadState(dir), status: 'running' });
-  for (const text of ['!머지', '!버리기']) assert.match((await run(dir, text)).text, /^AI가 아직 일하는 중입니다/, text);
+  for (const text of ['!머지', '!버리기']) assert.match((await run(dir, text)).text, koRe('eng.aiStillWorking'), text);
   assert.ok(existsSync(join(state.cwd, 'pay.ts')));
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), 'export const fee = 100;\n');
   assert.equal(made(src).join(), state.worktree.branch);
@@ -434,7 +435,7 @@ test('git 저장소가 아닌 작업 방에는 합치거나 버릴 것이 없다
   const { dir } = open({ task: true, seats: [SEATS.duo[0]], cwd: plain });
   for (const text of ['!머지', '!버리기']) {
     const r = await run(dir, text);
-    assert.match(r.text, /머지하거나 버릴 브랜치가 없습니다/, text);
+    assert.match(r.text, koRe('eng.noBranch'), text);
     assert.equal(r.closed, undefined);
   }
   assert.equal(readFileSync(join(plain, 'note.md'), 'utf8'), '고친 글\n', '바로 고친 파일을 지우지 않는다');

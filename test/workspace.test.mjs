@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { spawn } from 'node:child_process';
+import { ko, koRe, promptRe, promptPart } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-ws-'))), bin = join(tmp, 'bin'), LOG = join(tmp, 'log'), ROOT = join(tmp, 'rooms');
 // 실제 홈·데이터 폴더와 사용자의 git 설정(diff 도구 등)을 쓰지 않는다. LYCAO_ROOT가 DUGOUT_ROOT보다 먼저라서 둘 다 넣는다
@@ -22,10 +23,10 @@ test.after(() => rmSync(tmp, { recursive: true, force: true }));
 // 토론자는 실행된 폴더에서 pay.js를 고치고 파일 둘을 새로 만든다. 의장은 pay.js와 새 파일 하나, 없는 파일 하나를 고른다
 const FAKE = `#!/usr/bin/env node
 const fs = require('fs'), p = fs.readFileSync(0, 'utf8'), name = process.argv[1].split('/').pop(), args = process.argv.slice(2).join(' ');
-const chair = p.includes('[진행 요청]');
+const chair = (p.includes('${ko('dbt.chairAsk').split('{')[0]}') || p.includes('${ko('dbt.chairLast')}'));
 fs.appendFileSync(process.env.LOG, JSON.stringify({ name, chair, p, args, cwd: process.cwd() }) + '\\n');
-if (!chair && !p.includes('[역할 정하기]') && name === 'claude') { fs.writeFileSync('pay.js', 'new\\n'); fs.mkdirSync('src', { recursive: true }); fs.writeFileSync('src/added.js', 'a\\n'); fs.writeFileSync('scratch.txt', 'x\\n'); }
-const reply = p.includes('[역할 정하기]') ? JSON.stringify({ roles: [{ name: '방어', duty: '지킨다' }, { name: '공격', duty: '찾는다' }], files: ['pay.js', '.env'] }) : chair ? '\\u0060\\u0060\\u0060json\\n' + JSON.stringify({ end: true, conclusion: '결론', take: ['pay.js', './src/added.js', 'nope.js'] }) + '\\n\\u0060\\u0060\\u0060' : '발언';
+if (!chair && !p.includes(${JSON.stringify(promptPart('debate-roles'))}) && name === 'claude') { fs.writeFileSync('pay.js', 'new\\n'); fs.mkdirSync('src', { recursive: true }); fs.writeFileSync('src/added.js', 'a\\n'); fs.writeFileSync('scratch.txt', 'x\\n'); }
+const reply = p.includes(${JSON.stringify(promptPart('debate-roles'))}) ? JSON.stringify({ roles: [{ name: '방어', duty: '지킨다' }, { name: '공격', duty: '찾는다' }], files: ['pay.js', '.env'] }) : chair ? '\\u0060\\u0060\\u0060json\\n' + JSON.stringify({ end: true, conclusion: '결론', take: ['pay.js', './src/added.js', 'nope.js'] }) + '\\n\\u0060\\u0060\\u0060' : '발언';
 if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's' + process.pid, usage: {} }));
 else for (const o of [{ type: 'thread.started', thread_id: 't' }, { type: 'item.completed', item: { type: 'agent_message', text: reply } }, { type: 'turn.completed', usage: {} }]) console.log(JSON.stringify(o));
 `;
@@ -63,12 +64,12 @@ test('고른 파일 확인: 폴더는 안의 파일로 풀고, 같은 파일은 
 
 // [L2·EP] 빼는 이유마다 한 줄. 이유 문구는 [Assumption] (README에는 "비밀 파일은 복사하지 않는다"만 있다)
 for (const [name, pick, file, why] of [
-  ['작업 폴더 위로 올라가는 경로', '../x', '../x', '작업 폴더 밖'],
-  ['작업 폴더 밖의 절대 경로', '/etc/hosts', '/etc/hosts', '작업 폴더 밖'],
-  ['폴더 안을 거쳐 밖으로 나가는 경로', 'lib/../../x', 'lib/../../x', '작업 폴더 밖'],
-  ['없는 파일', 'none.js', 'none.js', '없는 파일'],
-  ['비밀값 파일 .env', '.env', '.env', '민감 정보(비밀값) 포함 가능'],
-  ['작업 폴더 밖을 가리키는 링크', 'link', 'link', '작업 폴더 밖을 가리키는 링크'],
+  ['작업 폴더 위로 올라가는 경로', '../x', '../x', ko('ws.whyOutside')],
+  ['작업 폴더 밖의 절대 경로', '/etc/hosts', '/etc/hosts', ko('ws.whyOutside')],
+  ['폴더 안을 거쳐 밖으로 나가는 경로', 'lib/../../x', 'lib/../../x', ko('ws.whyOutside')],
+  [ko('ws.whyMissing'), 'none.js', 'none.js', ko('ws.whyMissing')],
+  ['비밀값 파일 .env', '.env', '.env', ko('ws.whySecret')],
+  [ko('ws.whyLinkOutside'), 'link', 'link', ko('ws.whyLinkOutside')],
 ])
   test(`고른 파일 확인: ${name}는 담지 않고 이유를 알린다`, () => {
     const cwd = project(); symlinkSync('/etc/hosts', join(cwd, 'link'));
@@ -86,7 +87,7 @@ test('고른 파일 확인: 폴더는 풀고, 밖·없는 것·비밀값·밖을
 // [L2·EP] 쓸 수 없는 파일을 고르면 토론을 시작하지 않는다 (방을 만들지 않는다)
 test('없는 파일을 고르면 방을 만들지 않고 이유를 알린다', () => {
   const cwd = project(), before = roomCount();
-  assert.throws(() => openRoom({ key: 'k', cwd, seats, title: 't', files: ['none.js'] }), /없는 파일/);
+  assert.throws(() => openRoom({ key: 'k', cwd, seats, title: 't', files: ['none.js'] }), koRe('ws.whyMissing'));
   assert.equal(roomCount(), before);
 });
 
@@ -94,7 +95,7 @@ test('없는 파일을 고르면 방을 만들지 않고 이유를 알린다', (
 for (const f of ['.env', 'config/.env.production', 'deploy/id_rsa', 'certs/server.pem', 'aws-credentials.json', '.npmrc'])
   test(`비밀값이 있을 파일 ${f}는 고르더라도 담지 않는다`, () => {
     const cwd = project(); put(cwd, f, 'SECRET=1\n');
-    assert.deepEqual(checkFiles(cwd, [f]), { files: [], skipped: [{ file: f, why: '민감 정보(비밀값) 포함 가능' }] });
+    assert.deepEqual(checkFiles(cwd, [f]), { files: [], skipped: [{ file: f, why: ko('ws.whySecret') }] });
   });
 // [L3·Neg] [Assumption] 이름만 비슷하고 비밀값이 없는 파일(예시 설정, 공개 키)까지 빼지는 않는다
 for (const f of ['.env.example', 'deploy/id_rsa.pub', 'environment.js'])
@@ -108,7 +109,7 @@ test('작업 폴더를 통째로 골라도 비밀값 파일은 복사 폴더에 
   const cwd = project(), dir = join(ROOT, `unit-${n}`); mkdirSync(dir, { recursive: true });
   const { files, skipped } = checkFiles(cwd, ['.']);
   assert.deepEqual([...files].sort(), ['lib/a.js', 'other.js', 'pay.js']);
-  assert.deepEqual(skipped, [{ file: '.env', why: '민감 정보(비밀값) 포함 가능' }]);
+  assert.deepEqual(skipped, [{ file: '.env', why: ko('ws.whySecret') }]);
   const ws = openWorkspace(dir, { cwd, members: [] }, cwd, files);
   assert.ok(!existsSync(join(ws.path, '.env')) && !existsSync(join(ws.base, '.env')));
   assert.equal(read(ws.path, 'pay.js'), 'old\n');
@@ -134,7 +135,7 @@ for (const [count, kept, dropped] of [[200, 200, 0], [201, 200, 1]])
     const r = checkFiles(cwd, ['many']);
     assert.equal(r.files.length, kept);
     assert.equal(r.skipped.length, dropped);
-    for (const x of r.skipped) assert.match(x.why, /200개/);
+    for (const x of r.skipped) assert.match(x.why, koRe('ws.whyLimit', { n: 200 }));
   });
 
 // [L2·BV] [Assumption] 한 번에 20MB까지 (lib/workspace.mjs). 꼭 20MB는 담고, 1바이트 넘으면 뺀다. 합쳐서 넘으면 넘긴 파일만 뺀다
@@ -149,16 +150,16 @@ for (const [name, size, pick, files, skipped] of [
     const r = checkFiles(cwd, pick);
     assert.deepEqual(r.files, files);
     assert.deepEqual(r.skipped.map(x => x.file), skipped);
-    for (const x of r.skipped) assert.match(x.why, /20MB/);
+    for (const x of r.skipped) assert.match(x.why, koRe('ws.whyLimit'));
   });
 
 // [L2·BV] 뺀 파일 안내: 없으면 빈 글, 5개까지는 다 적고 6개부터는 "외 N개". 문구는 [Assumption]
 test('뺀 파일 안내: 없으면 빈 글, 5개까지는 모두 적고, 6개면 다섯 개와 "외 1개"', () => {
   const list = k => Array.from({ length: k }, (_, i) => ({ file: `f${i + 1}.js`, why: '없는 파일' }));
   assert.equal(skippedText([]), ''); assert.equal(skippedText(null), '');
-  assert.equal(skippedText(list(1)), '제외된 파일: f1.js (없는 파일)');
-  assert.equal(skippedText(list(5)), `제외된 파일: ${[1, 2, 3, 4, 5].map(i => `f${i}.js (없는 파일)`).join(', ')}`);
-  assert.equal(skippedText(list(6)), `제외된 파일: ${[1, 2, 3, 4, 5].map(i => `f${i}.js (없는 파일)`).join(', ')} 외 1개`);
+  assert.equal(skippedText(list(1)), ko('ws.skipped', { list: 'f1.js (없는 파일)' }));
+  assert.equal(skippedText(list(5)), ko('ws.skipped', { list: `${[1, 2, 3, 4, 5].map(i => `f${i}.js (없는 파일)`).join(', ')}` }));
+  assert.equal(skippedText(list(6)), ko('ws.skipped', { list: `${[1, 2, 3, 4, 5].map(i => `f${i}.js (없는 파일)`).join(', ')} ${ko('common.andMore', { n: 1 })}` }));
 });
 
 // ---------- 복사 폴더 열기 (openWorkspace · openOf) ----------
@@ -243,8 +244,8 @@ test('바뀐 내용: 한도와 길이가 같으면 그대로, 한 자 넘으면 
   const list = wsChanges(ws), full = wsDiff(ws, list, Infinity);
   assert.ok(full.length > 40_000, '한도보다 긴 내용으로 시험한다');
   assert.equal(wsDiff(ws, list, full.length), full);
-  assert.equal(wsDiff(ws, list, full.length - 1), `${full.slice(0, -1)}\n… (길어서 1자를 잘랐습니다)`);
-  assert.equal(wsDiff(ws, list), `${full.slice(0, 40_000)}\n… (길어서 ${full.length - 40_000}자를 잘랐습니다)`);
+  assert.equal(wsDiff(ws, list, full.length - 1), ko('ws.diffCut', { head: full.slice(0, -1), n: 1 }));
+  assert.equal(wsDiff(ws, list), ko('ws.diffCut', { head: full.slice(0, 40_000), n: full.length - 40_000 }));
 });
 
 // ---------- 가져오기 (takeFiles) ----------
@@ -288,7 +289,7 @@ test('가져오기: 토론하는 동안 원래 폴더에서 그 파일이 지워
   put(ws.path, 'pay.js', 'new\n'); put(ws.path, 'lib/a.js', 'AI가 고친 a\n');
   rmSync(join(cwd, 'pay.js'));
   const before = tree(cwd);
-  assert.throws(() => takeFiles(dir, state), /원래 폴더에서 이 파일들이 바뀌어서 가져오지 않았습니다: pay\.js/);
+  assert.throws(() => takeFiles(dir, state), koRe('err.srcEdited', { files: 'pay.js' }));
   assert.deepEqual(tree(cwd), before);
   assert.ok(openOf(loadState(dir)) && existsSync(ws.path), '복사 폴더는 남아 있어서 다시 할 수 있다');
 });
@@ -307,7 +308,7 @@ test('가져오기: 원래 폴더가 없어졌으면 가져오지 않고, 폴더
   const { cwd, dir, state, ws } = copied();
   put(ws.path, 'pay.js', 'new\n');
   rmSync(cwd, { recursive: true });
-  assert.throws(() => takeFiles(dir, state), /원래 폴더가 없습니다/);
+  assert.throws(() => takeFiles(dir, state), koRe('err.srcMissing'));
   assert.ok(!existsSync(cwd));
   assert.equal(read(ws.path, 'pay.js'), 'new\n', 'AI가 고친 것은 복사 폴더에 남아 있다');
 });
@@ -317,7 +318,7 @@ test('순서: 원래 파일이 바뀌어 거절된 뒤, 그 변경을 되돌리�
   const { cwd, dir, state, ws } = copied();
   put(ws.path, 'pay.js', 'new\n');
   put(cwd, 'pay.js', 'mine\n');
-  assert.throws(() => takeFiles(dir, state), /되돌린 뒤 다시/);
+  assert.throws(() => takeFiles(dir, state), koRe('err.srcEdited'));
   put(cwd, 'pay.js', 'old\n');
   assert.deepEqual(takeFiles(dir, state), [{ file: 'pay.js', status: 'M' }]);
   assert.equal(read(cwd, 'pay.js'), 'new\n');
@@ -344,10 +345,10 @@ test('역할을 정하는 AI가 쓸 파일도 고르고, 말로 고칠 수 있�
   const cwd = project(), roles = [{ name: '가', duty: 'a' }, { name: '나', duty: 'b' }];
   const d = await makeDraft({ key: 'k', cwd, text: '주제', title: '주제', seats, style: '토론' }, { ai: async () => JSON.stringify({ roles, files: ['pay.js', '.env'] }) });
   assert.deepEqual(d.files, ['pay.js']);
-  assert.match(draftText(d), /쓸 파일 1개.*`pay\.js`/); assert.match(draftText(d), /제외된 파일: \.env/);
+  assert.match(draftText(d), koRe('eng.draftFiles', { n: '1', list: '`pay.js`' })); assert.match(draftText(d), koRe('ws.skipped', { list: '.env' }));
   let asked;
   const d2 = await reviseDraft(d, 'a도 넣어', { ai: async p => { asked = p; return JSON.stringify({ roles, files: ['pay.js', 'lib/a.js'] }); } });
-  assert.match(asked, /쓸 파일: pay\.js/); assert.deepEqual(d2.files, ['pay.js', 'lib/a.js']);
+  assert.match(asked, koRe('dbt.filesNow', { files: 'pay.js' })); assert.deepEqual(d2.files, ['pay.js', 'lib/a.js']);
   assert.deepEqual((await reviseDraft(d2, 'x', { ai: async () => '' })).files, d2.files, '실패하면 앞의 안을 둔다');
 });
 
@@ -358,10 +359,10 @@ test('복사한 폴더에서 고치며 토론하고, 의장이 고른 것만 가
 
   // [L1·EP] README: 참가자 모두가 복사한 폴더에서 읽고 고치며 토론한다. 원래 폴더는 그대로다
   await t.test('토론 중: 모두 복사한 폴더에서 실행되고 토론자만 고칠 수 있다. 원래 폴더는 그대로다', () => {
-    assert.match(header, /파일 2개를 복사한 새 폴더/);
+    assert.match(header, koRe('eng.whereCopy', { n: '2' }));
     assert.ok(calls().every(c => c.cwd.endsWith('/files')));
     assert.ok(talk[0].args.includes('acceptEdits') && talk[1].args.includes('workspace-write') && !chair[0].args.includes('acceptEdits'), '토론자만 고칠 수 있다');
-    assert.ok(talk[0].p.includes('이 폴더 안의 파일만') && !talk[0].p.includes('파일을 수정하지 마세요') && chair[0].p.includes('~ pay.js'));
+    assert.ok(promptRe('debate', 'picked').test(talk[0].p) && !promptRe('debate', 'noedit').test(talk[0].p) && chair[0].p.includes('~ pay.js'));
     assert.ok(!existsSync(join(ws.path, 'other.js')));
     assert.equal(read(cwd, 'pay.js'), 'old\n', '가져오기 전에는 그대로');
   });
@@ -369,10 +370,10 @@ test('복사한 폴더에서 고치며 토론하고, 의장이 고른 것만 가
   await t.test('토론 끝: 의장이 고른 파일만 가져갈 파일로 올라오고, 방은 가져오기를 기다린다', async () => {
     const pick = loadHistory(dir).at(-1);
     assert.equal(pick.event, 'pick'); assert.deepEqual(pick.files.map(f => f.file), ['pay.js', 'src/added.js']);
-    assert.match(pick.text, /두고 가는 파일: scratch\.txt/); assert.match(pick.patch, /-old\n\+new/);
+    assert.match(pick.text, koRe('pick.left', { list: 'scratch.txt' })); assert.match(pick.patch, /-old\n\+new/);
     const info = roomInfo(dir.split('/').pop());
     assert.ok(info.status === 'merge' && info.copy && info.files === 2 && info.projectName === `project${n}`);
-    assert.match((await roomCommand(dir, { name: '작업', args: '' })).text, /먼저/);
+    assert.match((await roomCommand(dir, { name: '작업', args: '' })).text, koRe('eng.takeFirst'));
   });
   // [L1·EP] README: [가져오기]를 눌러야 원래 폴더로 옮기고 폴더를 치운다
   await t.test('가져오기: 고른 파일만 원래 폴더로 가고, 복사 폴더를 치우고, 방은 원래 폴더로 돌아간다', async () => {
@@ -417,7 +418,7 @@ test('원래 폴더의 링크를 따라 밖에 쓰지 않는다', { timeout: 300
   const cwd = project(), out = join(tmp, 'outside'); mkdirSync(out);
   const { dir } = await run(cwd);
   symlinkSync(out, join(cwd, 'src'));
-  assert.match((await roomCommand(dir, { name: '가져오기', args: '' })).text, /밖을 가리키는/);
+  assert.match((await roomCommand(dir, { name: '가져오기', args: '' })).text, koRe('err.pathOutside'));
   assert.ok(!existsSync(join(out, 'added.js')) && read(cwd, 'pay.js') === 'old\n');
   assert.deepEqual(readdirSync(out), [], '밖의 폴더에는 아무것도 생기지 않는다');
   assert.ok(openOf(loadState(dir)) && existsSync(join(dir, 'files', 'pay.js')), '하나도 안 옮기고 복사 폴더는 남는다');
@@ -432,17 +433,17 @@ test('Discord에는 고른 파일과 바뀐 내용을 나눠 보여 주고, 코�
   const { render } = await import('../discord/format.mjs');
   const out = render({ kind: 'system', event: 'pick', files: [{ file: 'a.md', status: 'M' }], text: '의장이 가져갈 파일 1개를 골랐습니다\n~ a.md', patch: '*** a.md\n' + '+```js\n+줄\n'.repeat(900) }, '1').map(p => p.content);
   assert.ok(out.every(c => c.length <= 2000 && (c.match(/^```/gm) ?? []).length % 2 === 0));
-  assert.match(out.at(-1), /!가져오기/);
+  assert.match(out.at(-1), koRe('fmt.pickTake'));
 });
 
 test('터미널: 종류만 적으면 역할과 파일을 정해 바로 시작하고, --take로 가져온다', { timeout: 30000 }, async () => {
   const cwd = project(); rmSync(LOG, { force: true });
   const r = await cli('고쳐 보자', '--style', 'redteam', '--cwd', cwd);
   assert.equal(r.code, 0, r.out);
-  const id = r.out.match(/방: (.+)/)[1].split('/').pop(), st = loadState(join(process.env.DUGOUT_ROOT, id));
+  const id = r.out.match(new RegExp(ko('cli.room', { dir: '(.+)' })))[1].split('/').pop(), st = loadState(join(process.env.DUGOUT_ROOT, id));
   assert.deepEqual(st.members.map(m => m.role.name), ['방어', '공격']); assert.deepEqual(st.workspace.files, ['pay.js']); assert.equal(st.chair.cli, 'claude');
-  assert.match(r.out, /제외된 파일: \.env/); assert.match(r.out, /가져갈 파일: ~ pay\.js, \+ src\/added\.js/); assert.match(r.out, new RegExp(`--room ${id} --take`));
-  assert.ok(calls().filter(c => c.p.includes('[역할 정하기]')).every(c => !c.args.includes('acceptEdits')), '역할을 정하는 AI는 읽기만 한다');
+  assert.match(r.out, koRe('ws.skipped', { list: '.env' })); assert.match(r.out, /~ pay\.js, \+ src\/added\.js/); assert.match(r.out, new RegExp(`--room ${id} --take`));
+  assert.ok(calls().filter(c => c.p.includes(promptPart('debate-roles'))).every(c => !c.args.includes('acceptEdits')), '역할을 정하는 AI는 읽기만 한다');
   assert.equal(read(cwd, 'pay.js'), 'old\n');
   const t = await cli('--room', id, '--take');
   assert.equal(t.code, 0, t.out); assert.equal(read(cwd, 'pay.js'), 'new\n');
@@ -454,7 +455,7 @@ test('터미널: 종류만 적으면 역할과 파일을 정해 바로 시작하
 test('터미널: 역할과 파일을 다 적으면 역할 정하는 AI를 부르지 않는다', { timeout: 30000 }, async () => {
   const cwd = project(); rmSync(LOG, { force: true });
   const r = await cli('고쳐 보자', '--style', '레드팀', '--files', 'pay.js,lib', '--role', 'claude=방어', '--role', 'codex=공격', '--cwd', cwd);
-  assert.equal(r.code, 0, r.out); assert.ok(calls().every(c => !c.p.includes('[역할 정하기]'))); assert.match(r.out, /쓸 파일: pay\.js, lib\/a\.js/);
-  const id = r.out.match(/방: (.+)/)[1].split('/').pop();
+  assert.equal(r.code, 0, r.out); assert.ok(calls().every(c => !c.p.includes(promptPart('debate-roles')))); assert.match(r.out, koRe('cli.files', { list: 'pay.js, lib/a.js' }));
+  const id = r.out.match(new RegExp(ko('cli.room', { dir: '(.+)' })))[1].split('/').pop();
   assert.equal((await cli('--room', id, '--discard')).code, 0); assert.equal(read(cwd, 'pay.js'), 'old\n');
 });

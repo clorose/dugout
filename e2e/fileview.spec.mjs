@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, gotoApp, watchErrors } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const seed = a => {
@@ -24,16 +25,16 @@ for (const width of [1440, 390]) test(`${width}px: 누르면 그 줄이 열리�
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/fv-code-${width}.png` });
     // 보는 동안 다시 그려도 그대로고, 입력칸에 쓸 수 있고, 새 답이 오면 알린다
     const y = await page.locator('.fvbody').evaluate(b => b.scrollTop); await page.locator('#input').fill('이어서 해 줘'); await expect(page.locator('.fvback em')).toBeHidden();
-    app.appendHistory('room-f', { kind: 'ai', id: 'claude', label: 'Claude', turn: 99, ts: Date.now(), text: '새로 온 답' }); await expect(page.locator('.fvback em')).toHaveText('새 응답'); await page.evaluate(() => refresh());
+    app.appendHistory('room-f', { kind: 'ai', id: 'claude', label: 'Claude', turn: 99, ts: Date.now(), text: '새로 온 답' }); await expect(page.locator('.fvback em')).toHaveText(ko('wait.new')); await page.evaluate(() => refresh());
     expect(await page.locator('.fvbody').evaluate(b => b.scrollTop)).toBe(y); await expect(page.locator('#input')).toHaveValue('이어서 해 줘');
     await page.locator('.fvback').click(); await expect(view).toHaveCount(0); expect(Math.abs(await page.locator('#log').evaluate(x => x.scrollTop) - top)).toBeLessThan(2); await page.locator('#input').fill('');
     // 문서: 글로 그리고, 안에 든 링크와 그림은 그 문서의 폴더에서 찾는다. 스크립트는 돌지 않는다
     await page.locator('#log .flk', { hasText: '규칙' }).click(); await expect(view.locator('h1')).toHaveText('게임 규칙'); await expect(view.locator('td').first()).toHaveText('뽑기'); await expect.poll(() => view.locator('img').evaluate(i => i.naturalWidth)).toBe(1); expect(await page.evaluate(() => window.bad)).toBeUndefined();
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/fv-doc-${width}.png` });
-    await view.locator('.flk').click(); await expect(view.locator('h1')).toHaveText('다음'); await view.locator('.flk').click(); await expect(view.locator('.fvno')).toContainText('폴더 밖'); await page.keyboard.press('Escape'); await expect(view).toHaveCount(0); await expect(page.locator('#chat')).toBeVisible();
+    await view.locator('.flk').click(); await expect(view.locator('h1')).toHaveText('다음'); await view.locator('.flk').click(); await expect(view.locator('.fvno')).toContainText(koRe('file.no.outside')); await page.keyboard.press('Escape'); await expect(view).toHaveCount(0); await expect(page.locator('#chat')).toBeVisible();
     // HTML은 가둬서 띄우고, 비밀값 파일과 폴더 밖은 열지 않는다
     await page.locator('#log .flk', { hasText: '시안' }).click(); await expect(page.frameLocator('.fview iframe').locator('#p')).toHaveText('막힘'); await page.keyboard.press('Escape');
-    for (const [t, no] of [['설정', '비밀값'], ['밖', '폴더 밖']]) { await page.locator('#log .flk', { hasText: t }).click(); await expect(view.locator('.fvno')).toContainText(no); await page.locator('.fvback').click(); }
+    for (const [t, no] of [['설정', ko('file.no.secret')], ['밖', ko('file.no.outside')]]) { await page.locator('#log .flk', { hasText: t }).click(); await expect(view.locator('.fvno')).toContainText(no); await page.locator('.fvback').click(); }
     // 브리핑 카드에 펼친 답에서 누르면 그 대화가 열리고 파일이 보인다
     await page.evaluate(() => { showDash(); PICKED = 'room-f'; document.body.insertAdjacentHTML('beforeend', `<div class="hffull" style="position:fixed;top:0;left:0;z-index:99;background:#fff">${md('[카드 링크](docs/next.md)')}</div>`); });
     await page.locator('.hffull .flk').click(); await expect(page.locator('#chat .fview h1')).toHaveText('다음'); await page.evaluate(() => { document.querySelector('.hffull').remove(); PICKED = null; }); await page.locator('.fvback').click();
@@ -63,7 +64,7 @@ test('터미널에서 켠 세션의 답에서도 그 세션의 폴더 안 파일
   try {
     await gotoApp(page, app); await page.evaluate(() => openAgent('cc:11111111-2222-4333-8444-555555555555'));
     await page.locator('#agentBody .flk', { hasText: 'note.md' }).click(); await expect(page.locator('#agentView .fview h1')).toHaveText('메모'); await page.keyboard.press('Escape');
-    await expect(page.locator('.fview')).toHaveCount(0); await page.locator('#agentBody .flk', { hasText: '밖' }).click(); await expect(page.locator('.fvno')).toContainText('폴더 밖');
+    await expect(page.locator('.fview')).toHaveCount(0); await page.locator('#agentBody .flk', { hasText: '밖' }).click(); await expect(page.locator('.fvno')).toContainText(koRe('file.no.outside'));
   } finally { await app.stop(); }
 });
 test('코드는 종류에 맞게 색이 들어가고, 코드 속 태그는 글자로만 보인다. 모르는 종류는 색 없이 보인다', async ({ page }) => {

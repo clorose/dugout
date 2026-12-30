@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 for (const width of [1440, 390]) test(`${width}px: 등록 전에는 안내만 보이고, 등록하면 안쪽 저장소까지 찾고, 해제하면 빠진다`, async ({ page }, info) => {
   const app = await launch({ projects: ['alpha'], register: false, seed: a => { mkdirSync(join(a.work, 'team', 'deep-repo', '.git'), { recursive: true }); mkdirSync(join(a.home, 'Documents', 'x'), { recursive: true }); } });
@@ -12,9 +13,9 @@ for (const width of [1440, 390]) test(`${width}px: 등록 전에는 안내만 �
     if (width < 721) await page.locator('#listBack').click();
     await page.locator('#projAddBtn').click();
     const dlg = page.locator('#cwdDlg'), root = page.locator('#fRoots');
-    if (width < 721) await root.getByText('폴더 등록').click();
-    else { await expect(dlg).toContainText('등록하지 않은 곳은 보지 않습니다'); await page.screenshot({ path: info.outputPath('empty.png') }); await page.locator('#fList [data-reg]').click(); }
-    await expect(dlg).toContainText('등록할 폴더');
+    if (width < 721) await root.getByText(ko('cwd.reg')).click();
+    else { await expect(dlg).toContainText(koRe('cwd.regEmpty')); await page.screenshot({ path: info.outputPath('empty.png') }); await page.locator('#fList [data-reg]').click(); }
+    await expect(dlg).toContainText(ko('cwd.regTitle'));
     await expect(page.locator('[data-regthis]')).toBeDisabled();
     await page.locator('#fList [data-sel="~/work"]').click();
     await page.screenshot({ path: info.outputPath('pick.png') });

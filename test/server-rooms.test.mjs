@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ko, koRe } from './_ko.mjs';
 
 const UI = fileURLToPath(new URL('../ui/server.mjs', import.meta.url));
 const freePort = async () => { for (;;) { const p = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); }); if (p !== 4747 && p !== 4790) return p; } };
@@ -96,17 +97,17 @@ test('방 이름에 ../ 나 /가 들어 있어도 방 폴더는 데이터 폴더
 // [L2·EP·invalid][L3·Neg] 거절하는 까닭마다 따로 본다. 거절하면 방이 생기지 않는다
 test('잘못된 참가자·방식·작업 폴더로는 방을 만들지 않는다', { timeout: 15000 }, async t => {
   const rows = [
-    ['모르는 참가자', { seats: [{ cli: 'claude' }, { cli: 'gpt-clone' }] }, /알 수 없는 참가자: gpt-clone/],
+    ['모르는 참가자', { seats: [{ cli: 'claude' }, { cli: 'gpt-clone' }] }, koRe('err.unknownMemberNamed', { name: 'gpt-clone' })],
     ['참가자 칸이 비어 있음', { seats: [{ cli: 'claude' }, null] }, /./], // 거절하는 글은 정해진 것이 없다
-    ['참가자가 글자로 옴', { seats: ['claude', 'codex'] }, /알 수 없는 참가자/],
-    ['토론인데 혼자', { seats: [{ cli: 'claude' }] }, /둘 이상/], // README: 토론은 둘 이상
-    ['1:1 작업인데 작업 폴더 없음', { mode: 'solo', seats: [{ cli: 'claude' }] }, /작업 폴더를 선택해야/], // README: 1:1 작업은 작업 폴더가 있어야 한다
-    ['1:1 작업인데 둘', { mode: 'solo', seats: [{ cli: 'claude' }, { cli: 'codex' }], cwd: '~/shop-api' }, /하나여야/],
-    ['모르는 방식', { mode: 'broadcast', seats: [{ cli: 'claude' }, { cli: 'codex' }] }, /알 수 없는 방식/],
-    ['홈 밖의 작업 폴더', { cwd: '/etc' }, /홈 폴더 안/], // README: 서버는 홈 안의 실제로 있는 폴더만 받는다
-    ['홈을 벗어나는 작업 폴더', { cwd: '~/shop-api/../../..' }, /홈 폴더 안/],
-    ['없는 작업 폴더', { cwd: '~/no-such-folder' }, /없는 폴더/],
-    ['1:1 작업에 홈 밖 폴더', { mode: 'solo', seats: [{ cli: 'claude' }], cwd: '/etc' }, /홈 폴더 안/],
+    ['참가자가 글자로 옴', { seats: ['claude', 'codex'] }, koRe('err.unknownMemberNamed')],
+    ['토론인데 혼자', { seats: [{ cli: 'claude' }] }, koRe('err.debateNeedsTwo')], // README: 토론은 둘 이상
+    ['1:1 작업인데 작업 폴더 없음', { mode: 'solo', seats: [{ cli: 'claude' }] }, koRe('err.soloNeedsCwd')], // README: 1:1 작업은 작업 폴더가 있어야 한다
+    ['1:1 작업인데 둘', { mode: 'solo', seats: [{ cli: 'claude' }, { cli: 'codex' }], cwd: '~/shop-api' }, koRe('err.soloNeedsOne')],
+    ['모르는 방식', { mode: 'broadcast', seats: [{ cli: 'claude' }, { cli: 'codex' }] }, koRe('err.unknownMode')],
+    ['홈 밖의 작업 폴더', { cwd: '/etc' }, koRe('err.folderOutsideHome')], // README: 서버는 홈 안의 실제로 있는 폴더만 받는다
+    ['홈을 벗어나는 작업 폴더', { cwd: '~/shop-api/../../..' }, koRe('err.folderOutsideHome')],
+    ['없는 작업 폴더', { cwd: '~/no-such-folder' }, koRe('err.folderMissing')],
+    ['1:1 작업에 홈 밖 폴더', { mode: 'solo', seats: [{ cli: 'claude' }], cwd: '/etc' }, koRe('err.folderOutsideHome')],
   ];
   for (const [name, body, why] of rows) await t.test(name, async () => {
     const before = rooms();
@@ -148,7 +149,7 @@ test('빈 메시지는 400으로 거절하고 AI에게 갈 말로 쌓이지 않�
   const id = await debate();
   for (const body of [{}, { text: '' }, { text: '   \n\t ' }, { text: null }, { message: '다른 이름으로 보낸 말' }]) await t.test(JSON.stringify(body), async () => {
     const res = await act(id, 'message', body);
-    assert.equal(res.status, 400); assert.match(res.json.error, /빈 메시지/);
+    assert.equal(res.status, 400); assert.match(res.json.error, koRe('err.emptyMessage'));
     assert.deepEqual(pending(id), []);
   });
 });
@@ -157,7 +158,7 @@ test('대기 중이 아닌 말을 꺼내거나 옮기려 하면 400이고, 대�
   const id = await debate();
   for (const body of [{ op: 'take', item: 'no-such.txt' }, { op: 'move', item: 'no-such.txt' }, { op: 'take', item: '../state.json' }]) {
     const res = await act(id, 'queue', body);
-    assert.equal(res.status, 400, JSON.stringify(body)); assert.match(res.json.error, /이미 AI에게 보냈습니다/);
+    assert.equal(res.status, 400, JSON.stringify(body)); assert.match(res.json.error, koRe('err.alreadySent'));
   }
   assert.deepEqual((await act(id, 'queue', {})).json, { queue: [], held: false, when: 'gap' });
   assert.equal(existsSync(join(root, id, 'state.json')), true);
@@ -178,7 +179,7 @@ test('CLI 이름이 아닌 것은 초대할 수 없다', { timeout: 15000 }, asy
   await t.test('모르는 AI', async () => {
     const id = await debate(), before = state(id).members;
     const res = await act(id, 'join', { who: 'gpt-clone' });
-    assert.equal(res.status, 400); assert.match(res.json.error, /알 수 없는 참가자: gpt-clone/);
+    assert.equal(res.status, 400); assert.match(res.json.error, koRe('err.unknownMemberNamed', { name: 'gpt-clone' }));
     assert.deepEqual(state(id).members, before); assert.deepEqual(controls(id), []);
   });
   await t.test('참가자 ID(claude-2)는 CLI 이름이 아니다', async () => { const id = await debate(); assert.equal((await act(id, 'join', { who: 'claude-2' })).status, 400); });
@@ -198,7 +199,7 @@ test('셋일 때는 내보낼 수 있고, 둘일 때는 내보낼 수 없다', {
   assert.equal((await act(id, 'leave', { who: 'glm' })).status, 200);
   assert.deepEqual(state(id).members.map(m => m.id), ['claude', 'codex']);
   const res = await act(id, 'leave', { who: 'codex' });
-  assert.equal(res.status, 400); assert.match(res.json.error, /둘 이상/);
+  assert.equal(res.status, 400); assert.match(res.json.error, koRe('err.needTwo'));
   assert.deepEqual(state(id).members.map(m => m.id), ['claude', 'codex']);
 });
 // [L2·EP·invalid] 참가자가 아닌 이름으로는 내보내기·모델 바꾸기·역할 주기를 할 수 없다 (leave의 who는 참가자 ID)
@@ -207,7 +208,7 @@ test('참가자가 아닌 이름으로는 내보내기·모델 바꾸기·역할
     await t.test(`${action} ${JSON.stringify(body)}`, async () => {
       const id = await room({ seats: [{ cli: 'claude' }, { cli: 'codex' }, { cli: 'claude' }] }), before = state(id);
       const res = await act(id, action, body);
-      assert.equal(res.status, 400); assert.match(res.json.error, /참가자가 아닙니다/);
+      assert.equal(res.status, 400); assert.match(res.json.error, koRe('err.notMember'));
       assert.deepEqual(state(id), before); assert.deepEqual(controls(id), []);
     });
 });
@@ -221,9 +222,9 @@ test('참가자의 모델을 바꾸면 그 참가자만 바뀐다', { timeout: 1
 test('1:1 작업 방에는 역할을 주거나 결론 정리를 시킬 수 없다', { timeout: 15000 }, async () => {
   const id = await solo(), before = state(id);
   const role = await act(id, 'role', { who: 'claude', role: '비용을 따진다' });
-  assert.equal(role.status, 400); assert.match(role.json.error, /토론에서만/);
+  assert.equal(role.status, 400); assert.match(role.json.error, koRe('err.dutyDebateOnly'));
   const sum = await act(id, 'summary', {});
-  assert.equal(sum.status, 400); assert.match(sum.json.error, /정리할 결론이 없습니다/);
+  assert.equal(sum.status, 400); assert.match(sum.json.error, koRe('err.soloNoConclusion'));
   assert.deepEqual(state(id), before); assert.equal(existsSync(join(root, id, 'task.json')), false);
 });
 
@@ -232,7 +233,7 @@ test('1:1 작업 방에는 역할을 주거나 결론 정리를 시킬 수 없�
 test('결론이 없는 토론은 정리 요청을 거절하고 AI에게 일을 맡기지 않는다', { timeout: 15000 }, async () => {
   const id = await debate();
   const res = await act(id, 'summary', { writer: 'claude' });
-  assert.equal(res.status, 400); assert.match(res.json.error, /정리할 결론이 없습니다/);
+  assert.equal(res.status, 400); assert.match(res.json.error, koRe('err.noConclusion'));
   assert.equal(existsSync(join(root, id, 'task.json')), false); assert.deepEqual(pending(id), []);
 });
 // 방 기록에 "정리한 문서" 한 줄을 넣는다 (토론 프로세스가 문서를 쓰고 남기는 기록)
@@ -259,14 +260,14 @@ test('정리한 문서는 방 기록에 남은 것만 보여 주고, 주소로 �
   await t.test('문서를 지웠으면 404', async () => {
     rmSync(file);
     const res = await doc(id, '?ts=1797700000000');
-    assert.equal(res.status, 404); assert.match(res.json.error, /파일이 없습니다/);
+    assert.equal(res.status, 404); assert.match(res.json.error, koRe('err.fileGone'));
   });
 });
 // [L2·EP·invalid][L3·Neg] 이 문서로 작업: 문서가 없으면 작업 방을 만들지 않는다
 test('없는 문서나 지워진 문서로는 작업 방을 만들지 않는다', { timeout: 15000 }, async t => {
   const id = await debate(), file = join(home, 'shop-api', 'docs', '지워질-문서.md');
   addDoc(id, 1797700000001, file, '# 곧 지워질 문서\n'); rmSync(file);
-  for (const [name, body, status, why] of [['기록에 없는 문서', { ts: 42 }, 404, /문서가 없습니다/], ['ts 없음', {}, 404, /문서가 없습니다/], ['지워진 문서', { ts: 1797700000001 }, 400, /파일이 없습니다/]]) await t.test(name, async () => {
+  for (const [name, body, status, why] of [['기록에 없는 문서', { ts: 42 }, 404, koRe('err.noDoc')], ['ts 없음', {}, 404, koRe('err.noDoc')], ['지워진 문서', { ts: 1797700000001 }, 400, koRe('err.fileGone')]]) await t.test(name, async () => {
     const before = rooms();
     const res = await act(id, 'work', body);
     assert.equal(res.status, status); assert.match(res.json.error, why);
@@ -280,7 +281,7 @@ test('전환할 방식이 없거나 모르는 값이면 400이고 방은 그대�
   for (const body of [{}, { to: 'broadcast' }, { to: '' }, { to: 'SOLO' }]) await t.test(JSON.stringify(body), async () => {
     const id = await debate(), before = state(id);
     const res = await act(id, 'switch', body);
-    assert.equal(res.status, 400); assert.match(res.json.error, /전환할 방식/);
+    assert.equal(res.status, 400); assert.match(res.json.error, koRe('err.needSwitchMode'));
     assert.deepEqual(state(id), before); assert.deepEqual(pending(id), []);
   });
 });

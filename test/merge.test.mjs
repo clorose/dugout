@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-merge-')), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
@@ -46,8 +47,8 @@ test('제목 짓기: 바뀐 내용과 커밋 형식을 그 대화의 AI에게 �
   assert.ok(!seen[0][1].includes(st.title));
   const { setFormat } = await import('../lib/commit-format.mjs'); setFormat({ mode: 'text', text: '[사용자형식] <제목>' }); await writeTitle(st, wt, { ai: async (id, p) => { seen.push([id, p]); return { text: '' }; } }); setFormat({ mode: 'off' });
   assert.ok(seen[1][1].includes('[사용자형식]') && !seen[1][1].includes('<이모지>')); // 설정에서 정한 형식이 프로젝트의 템플릿보다 먼저다
-  for (const ai of [async () => { throw new Error('꺼짐'); }, async () => ({ text: '모르겠습니다' }), async () => ({ text: '{"title": ""}' })]) assert.equal(await writeTitle(st, wt, { ai }), 'chore: a.txt 수정');
-  put(wt.path, { 'c.txt': 'c\n', 'd.txt': 'd\n' }); assert.equal(await writeTitle(st, wt, { ai: async () => { throw 0; } }), 'chore: a.txt 외 2개 수정');
+  for (const ai of [async () => { throw new Error('꺼짐'); }, async () => ({ text: '모르겠습니다' }), async () => ({ text: '{"title": ""}' })]) assert.equal(await writeTitle(st, wt, { ai }), ko('merge.titleOne', { file: 'a.txt' }));
+  put(wt.path, { 'c.txt': 'c\n', 'd.txt': 'd\n' }); assert.equal(await writeTitle(st, wt, { ai: async () => { throw 0; } }), ko('merge.titleMany', { file: 'a.txt', n: 2 }));
 });
 
 test('목록: 1:1에서 파일이나 커밋이 있어도 상태는 그대로이고, 합칠 수 있다는 것만 안다', async () => {

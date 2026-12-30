@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ko, koRe } from './_ko.mjs';
 
 const UI = fileURLToPath(new URL('../ui/server.mjs', import.meta.url));
 const freePort = async () => { for (;;) { const p = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); }); if (p !== 4747 && p !== 4790) return p; } };
@@ -112,7 +113,7 @@ test('모든 라우트가 다른 웹페이지(Origin)에서 온 요청을 막고
   for (const [method, path] of ROUTES) {
     const res = await ask(method, encodeURI(path), { headers: { origin: 'https://evil.example', 'content-type': 'text/plain' }, body: method === 'GET' ? undefined : { id: R, text: '남의 페이지가 보낸 지시', on: true, alias: '나쁨', cwd: '~', who: 'claude', color: 'red', name: 'x', key: 'dev', mode: 'full' } });
     assert.equal(res.status, 403, `${method} ${path}`);
-    assert.match(res.json?.error ?? '', /다른 웹페이지에서 온 요청/, `${method} ${path}`);
+    assert.match(res.json?.error ?? '', koRe('err.crossSite'), `${method} ${path}`);
   }
   assert.deepEqual(snapshot(), before);
 });
@@ -122,7 +123,7 @@ test('모든 라우트가 허용하지 않은 주소(Host)로 온 요청을 막�
   for (const [method, path] of ROUTES) {
     const res = await ask(method, encodeURI(path), { headers: { host: `evil.example:${port}`, origin: `http://evil.example:${port}` }, body: method === 'GET' ? undefined : { id: R, text: '남의 페이지가 보낸 지시', on: true } });
     assert.equal(res.status, 403, `${method} ${path}`);
-    assert.match(res.json?.error ?? '', /허용하지 않은 주소/, `${method} ${path}`);
+    assert.match(res.json?.error ?? '', koRe('err.hostNotAllowed'), `${method} ${path}`);
   }
   assert.deepEqual(snapshot(), before);
 });

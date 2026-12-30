@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, gotoApp, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 let app;
 const lines = id => readFileSync(join(app.root, id, 'history.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
@@ -30,30 +31,30 @@ for (const [name, size] of [['1440', { width: 1440, height: 900 }], ['390', { wi
   await expect(page.locator('#roomActs [data-switch]')).toHaveCount(0);
   const before = rooms().length, was = state('chat-a'), said = lines('chat-a');
   await menu(page); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/menu-${name}.png` });
-  await page.locator('.ctx button', { hasText: '토론으로 리뷰' }).click();
+  await page.locator('.ctx button', { hasText: ko('act.reviewDebate') }).click();
   await expect(page.locator('#newView')).toBeVisible();
-  await expect(page.locator('#reviewNote')).toHaveText("'알림 만들기' 채팅의 변경 파일과 최근 대화를 전달합니다.");
+  await expect(page.locator('#reviewNote')).toHaveText(ko('new.reviewNote', { title: '알림 만들기' }));
   await expect(page.locator('#seatChips .schip[data-seat]')).toHaveCount(2);
-  await expect(page.locator('#rolePlan [data-rn="0"]')).toHaveValue('변호'); await expect(page.locator('#rolePlan [data-rn="1"]')).toHaveValue('검사');
+  await expect(page.locator('#rolePlan [data-rn="0"]')).toHaveValue(ko('duty.advocate.name')); await expect(page.locator('#rolePlan [data-rn="1"]')).toHaveValue(ko('duty.prosecutor.name'));
   expect(rooms().length).toBe(before); // 아직 시작하지 않았다
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/new-${name}.png` });
-  await expect(page.locator('#create')).toHaveText(/토론 시작/); await page.locator('#create').click();
-  await expect(page.locator('#log')).toContainText("'알림 만들기' 채팅의 작업을 리뷰합니다. 변경 파일 1개");
+  await expect(page.locator('#create')).toHaveText(koRe('new.createDebate')); await page.locator('#create').click();
+  await expect(page.locator('#log')).toContainText(ko('sys.review', { title: '알림 만들기', n: '1' }));
   const id = await page.evaluate(() => current), h = lines(id);
   expect(rooms().length).toBe(before + 1); expect(h[0]).toMatchObject({ event: 'review' }); expect(h[0].diff).toContain('alarm.js'); expect(h[0].recent).toContain('하루 한 번 울립니다');
-  expect(state(id)).toMatchObject({ mode: 'debate', title: '알림 만들기 리뷰', review: { room: 'chat-a' } });
+  expect(state(id)).toMatchObject({ mode: 'debate', title: ko('new.reviewTitle', { title: '알림 만들기' }), review: { room: 'chat-a' } });
   expect(state('chat-a')).toEqual(was); expect(lines('chat-a')).toEqual(said); // 채팅은 그대로
   await expect.poll(() => lines(id).some(e => e.kind === 'end'), { timeout: 20_000 }).toBe(true);
-  await menu(page); await expect(page.locator('.ctx button', { hasText: '작업으로 전환' })).toHaveCount(0);
-  await page.locator('.ctx button', { hasText: '결론을 채팅으로 보내기' }).click();
+  await menu(page); await expect(page.locator('.ctx button', { hasText: ko('act.switchTask') })).toHaveCount(0);
+  await page.locator('.ctx button', { hasText: ko('act.reviewSend') }).click();
   await expect(page.locator('#watchDlg')).toBeVisible(); await expect(page.locator('#wdList [aria-pressed="true"]')).toContainText('알림 만들기'); await expect(page.locator('#wdGo')).toBeEnabled();
 });
 
 test('작업으로 전환: 묻고, 취소하면 그대로다', async ({ page }) => {
-  await go(page, 'talk-b'); await menu(page); await page.locator('.ctx button', { hasText: '작업으로 전환' }).click();
-  await expect(page.locator('dialog[open]')).toContainText('담당 AI(Codex)가'); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/switch.png` });
+  await go(page, 'talk-b'); await menu(page); await page.locator('.ctx button', { hasText: ko('act.switchTask') }).click();
+  await expect(page.locator('dialog[open]')).toContainText(ko('act.switchAskNote', { name: 'Codex' })); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/switch.png` });
   await page.keyboard.press('Escape'); await page.waitForTimeout(300); expect(state('talk-b').mode).toBe('debate');
-  await menu(page); await page.locator('.ctx button', { hasText: '작업으로 전환' }).click(); await page.locator('dialog[open] button', { hasText: '전환 후 시작' }).click();
+  await menu(page); await page.locator('.ctx button', { hasText: ko('act.switchTask') }).click(); await page.locator('dialog[open] button', { hasText: ko('act.switchGo') }).click();
   await expect.poll(() => state('talk-b').mode).toBe('solo'); expect(state('talk-b').members[0].cli).toBe('codex');
 });
 test('채팅을 토론으로 바꾸는 요청은 받지 않는다', async () => {

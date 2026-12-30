@@ -11,6 +11,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync, rmSync, existsSync, symlinkSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ko, koRe } from './_ko.mjs';
 
 const UI = fileURLToPath(new URL('../ui/server.mjs', import.meta.url));
 const freePort = async () => { for (;;) { const p = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); }); if (p !== 4747 && p !== 4790) return p; } };
@@ -111,10 +112,10 @@ test('휴지통의 없는 항목이나 경로를 벗어나는 이름은 거절�
   const live = mkRoom('쓰는 방'), kept = mkRoom('휴지통에 둘 방');
   await post(`/api/rooms/${kept}/delete`);
   const rows = [
-    ['POST', '/api/trash/no-such-room/restore', 400, /휴지통에 없는 항목/], ['DELETE', '/api/trash/no-such-room', 400, /휴지통에 없는 항목/],
-    ['POST', `/api/trash/..%2F${live}/restore`, 400, /잘못된 휴지통 항목/], ['DELETE', `/api/trash/..%2F${live}`, 400, /잘못된 휴지통 항목/],
-    ['DELETE', `/api/trash/${kept}%2F..`, 400, /잘못된 휴지통 항목/], ['DELETE', '/api/trash/%2E%2E', 404, null], ['POST', '/api/trash/%2E/restore', 404, null],
-    ['DELETE', `/api/trash/${live}`, 400, /휴지통에 없는 항목/], // 휴지통에 없는, 쓰는 방의 이름
+    ['POST', '/api/trash/no-such-room/restore', 400, koRe('err.notInTrash')], ['DELETE', '/api/trash/no-such-room', 400, koRe('err.notInTrash')],
+    ['POST', `/api/trash/..%2F${live}/restore`, 400, koRe('err.badTrashId')], ['DELETE', `/api/trash/..%2F${live}`, 400, koRe('err.badTrashId')],
+    ['DELETE', `/api/trash/${kept}%2F..`, 400, koRe('err.badTrashId')], ['DELETE', '/api/trash/%2E%2E', 404, null], ['POST', '/api/trash/%2E/restore', 404, null],
+    ['DELETE', `/api/trash/${live}`, 400, koRe('err.notInTrash')], // 휴지통에 없는, 쓰는 방의 이름
   ];
   for (const [method, path, status, why] of rows) await t.test(`${method} ${path}`, async () => {
     const res = await ask(method, path);
@@ -149,7 +150,7 @@ test('jpg·gif·webp도 받고, 다시 줄 때 그 종류로 알려 준다', { t
 });
 // [L3·Neg] 그림만. 거절한 뒤 uploads에 파일이 늘지 않는다
 test('그림이 아닌 종류와 빈 본문은 400으로 거절하고 파일을 남기지 않는다', { timeout: 15000 }, async t => {
-  const rows = [['image/svg+xml', '<svg onload="alert(1)"/>', /이미지 파일/], ['text/html', '<script>alert(1)</script>', /이미지 파일/], ['application/octet-stream', 'MZ', /이미지 파일/], ['application/json', '{"a":1}', /이미지 파일/], [null, 'no type', /이미지 파일/], ['image/png', '', /빈 파일/]];
+  const rows = [['image/svg+xml', '<svg onload="alert(1)"/>', koRe('err.uploadType')], ['text/html', '<script>alert(1)</script>', koRe('err.uploadType')], ['application/octet-stream', 'MZ', koRe('err.uploadType')], ['application/json', '{"a":1}', koRe('err.uploadType')], [null, 'no type', koRe('err.uploadType')], ['image/png', '', koRe('err.emptyFile')]];
   for (const [type, body, why] of rows) await t.test(`${type ?? '(종류 없음)'}${body ? '' : ' 빈 본문'}`, async () => {
     const before = uploads();
     const res = await ask('POST', '/api/upload', { headers: type ? { 'content-type': type } : {}, body: Buffer.from(body) });
@@ -240,14 +241,15 @@ test('저장한 대화를 보고 지울 수 있고, 없는 것을 가리키면 �
     const res = await post('/api/archive/delete', { kind: 'session', id: 's8' });
     assert.equal(res.status, 200); assert.deepEqual(res.json, { sessions: 1, turns: 1 });
     assert.equal((await get('/api/archive/turns?id=s8')).status, 404);
-    const db = readdirSync(root).filter(f => f.startsWith('archive.db')).map(f => readFileSync(join(root, f), 'utf8')).join('');
+    const read = () => readdirSync(root).filter(f => f.startsWith('archive.db')).map(f => readFileSync(join(root, f), 'utf8')).join(''), left = db => /(?<!\d)8번째 대화의 첫마디/.test(db);
+    let db = read(); for (let i = 0; i < 100 && left(db); i++) { await new Promise(r => setTimeout(r, 100)); db = read(); } // 파일에서 지우는 일은 몇 초 뒤에 모아서 한다
     assert.ok(db.includes('18번째 대화의 첫마디')); // 다른 대화는 남아 있고
-    assert.ok(!/(?<!\d)8번째 대화의 첫마디/.test(db)); // 지운 대화의 글자는 DB 파일에 없다
+    assert.ok(!left(db)); // 지운 대화의 글자는 DB 파일에 없다
   });
-  for (const [name, body] of [['모르는 종류', { kind: 'everything', id: 's9' }], ['종류 없음', { id: 's9' }], ['ID 없음', { kind: 'session' }], ['없는 대화', { kind: 'session', id: 'no-such-session' }], ['없는 말', { kind: 'turn', id: 'no-such-uuid' }], ['없는 프로젝트', { kind: 'project', id: 'no-such-project' }]])
+  for (const [name, body, why = 'err.archNoChatGone'] of [['모르는 종류', { kind: 'everything', id: 's9' }, 'err.archNoChat'], ['종류 없음', { id: 's9' }, 'err.archNoChat'], ['ID 없음', { kind: 'session' }, 'err.archNoChat'], ['없는 대화', { kind: 'session', id: 'no-such-session' }], ['없는 말', { kind: 'turn', id: 'no-such-uuid' }, 'err.archNoTurn'], ['없는 프로젝트', { kind: 'project', id: 'no-such-project' }]])
     await t.test(`지우기 거절: ${name}`, async () => {
       const res = await post('/api/archive/delete', body);
-      assert.equal(res.status, 400); assert.match(res.json.error, /찾지 못했습니다/);
+      assert.equal(res.status, 400); assert.match(res.json.error, koRe(why));
       assert.equal((await get('/api/archive/turns?id=s9')).status, 200); // 다른 대화는 그대로
     });
 });
@@ -283,7 +285,7 @@ test('태그 이름은 20자까지 남고, 비우면 지워지고, 회색과 모
 
 // ---------- 프로젝트 · 별칭 · 작업 폴더 ----------
 // [L3·Neg] README: 서버는 홈 안의 실제로 있는 폴더만 받는다
-const BAD_DIRS = [['홈 밖', '/etc', /홈 폴더 안/], ['홈을 벗어나는 ..', '~/../..', /홈 폴더 안/], ['홈 밖을 가리키는 ..', '~/proj-a/../../..', /홈 폴더 안/], ['없는 폴더', '~/no-such-folder', /없는 폴더/], ['빈 값', '', /홈 폴더 안/]];
+const BAD_DIRS = [['홈 밖', '/etc', koRe('err.folderOutsideHome')], ['홈을 벗어나는 ..', '~/../..', koRe('err.folderOutsideHome')], ['홈 밖을 가리키는 ..', '~/proj-a/../../..', koRe('err.folderOutsideHome')], ['없는 폴더', '~/no-such-folder', koRe('err.folderMissing')], ['빈 값', '', koRe('err.folderOutsideHome')]];
 test('홈 밖이거나 없는 폴더는 작업 폴더로 받지 않고 아무것도 저장하지 않는다', { timeout: 20000 }, async t => {
   for (const [name, dir, why] of BAD_DIRS) await t.test(name, async () => {
     const files = ['project-order.json', 'aliases.json'].map(f => fileOr(f)), rooms = readdirSync(root).sort();
@@ -362,13 +364,13 @@ test('별칭은 홈 안의 폴더에만 붙고, 경로 없이 보내면 지워�
 test('빈 지시, 보낼 것 없는 전송, 주제 없는 토론은 AI를 부르기 전에 400으로 거절한다', { timeout: 15000 }, async t => {
   const two = [{ label: 'Claude' }, { label: 'Codex' }];
   const rows = [
-    ['/api/plan', {}, /지시를 적어 주세요/], ['/api/plan', { text: '   \n ' }, /지시를 적어 주세요/],
-    ['/api/dispatch', {}, /보낼 지시가 없습니다/], ['/api/dispatch', { items: [] }, /보낼 지시가 없습니다/], ['/api/dispatch', { items: 'not-a-list' }, /보낼 지시가 없습니다/],
-    ['/api/debate/plan', { seats: two }, /주제를 적어 주세요/], ['/api/debate/plan', { text: '  ', seats: two }, /주제를 적어 주세요/],
-    ['/api/debate/plan', { text: '캐시를 어디에 둘까', seats: [{ label: 'Claude' }] }, /둘 이상/], // README: 토론은 둘 이상
-    ['/api/debate/plan', { text: '캐시를 어디에 둘까' }, /둘 이상/], ['/api/debate/plan', { text: '캐시를 어디에 둘까', seats: 'claude,codex' }, /둘 이상/],
-    ['/api/commander', { op: 'send', id: 'no-such-job' }, /보낼 답장이 없습니다/],
-    ['/api/sessions/no-such-session/message', { text: '  ' }, /보낼 내용이 없습니다/],
+    ['/api/plan', {}, koRe('err.needInstruction')], ['/api/plan', { text: '   \n ' }, koRe('err.needInstruction')],
+    ['/api/dispatch', {}, koRe('err.nothingToSend')], ['/api/dispatch', { items: [] }, koRe('err.nothingToSend')], ['/api/dispatch', { items: 'not-a-list' }, koRe('err.nothingToSend')],
+    ['/api/debate/plan', { seats: two }, koRe('err.needTopic')], ['/api/debate/plan', { text: '  ', seats: two }, koRe('err.needTopic')],
+    ['/api/debate/plan', { text: '캐시를 어디에 둘까', seats: [{ label: 'Claude' }] }, koRe('err.needTwo')], // README: 토론은 둘 이상
+    ['/api/debate/plan', { text: '캐시를 어디에 둘까' }, koRe('err.needTwo')], ['/api/debate/plan', { text: '캐시를 어디에 둘까', seats: 'claude,codex' }, koRe('err.needTwo')],
+    ['/api/commander', { op: 'send', id: 'no-such-job' }, koRe('err.noHeldReply')],
+    ['/api/sessions/no-such-session/message', { text: '  ' }, koRe('err.nothingToSay')],
   ];
   for (const [path, body, why] of rows) await t.test(`${path} ← ${JSON.stringify(body)}`, async () => {
     const res = await post(path, body);

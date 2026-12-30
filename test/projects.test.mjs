@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, chmodSync, existsSync, readdirSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-projects-')));
 const HOME = join(tmp, 'home'), ROOT = join(tmp, 'root'), LSOF = join(tmp, 'lsof');
@@ -100,12 +101,12 @@ test('옮겨 둔 프로젝트라도 폴더를 찾을 수 없으면 대화가 없
 test('모르는 프로젝트는 옮기지 않는다', async () => {
   // [L2·EP·invalid]
   await cFirst();
-  assert.throws(() => moveProject('없음', 'a'), /모르는/);
+  assert.throws(() => moveProject('없음', 'a'), koRe('err.unknownProject'));
   assert.deepEqual(saved().order, ['c', 'a', 'b']);
 });
 for (const [name, value] of [['빈 이름', ''], ['null', null], ['숫자', 42]]) test(`옮길 프로젝트가 ${name}이면 받지 않는다`, () => {
   // [L2·EP·invalid]
-  assert.throws(() => moveProject(value, 'a', ['a']), /옮길 프로젝트/);
+  assert.throws(() => moveProject(value, 'a', ['a']), koRe('err.noProjectToMove'));
   assert.ok(!existsSync(FILE), '순서 파일을 만들지 않는다');
 });
 // [L2·BV] 놓을 자리가 없거나 모르는 이름이면 맨 끝
@@ -181,7 +182,7 @@ test('뺄 이름을 직접 주면 그 이름의 줄만 뺀다', () => {
 });
 for (const [name, value] of [['빈 이름', ''], ['null', null], ['숫자', 7]]) test(`삭제할 프로젝트가 ${name}이면 받지 않는다`, () => {
   // [L2·EP·invalid]
-  assert.throws(() => removeProject(value), /이름/);
+  assert.throws(() => removeProject(value), koRe('err.noProjectName'));
   assert.deepEqual(removedProjects(), []);
 });
 test('같은 프로젝트를 두 번 삭제해도 삭제 목록에는 한 번만 있다', () => {
@@ -242,7 +243,7 @@ test('같은 폴더를 두 번 추가해도 한 줄만 생긴다', () => {
 // [L2·EP·invalid] 실패 원인마다 따로
 for (const [name, value] of [['없는 폴더', join(tmp, 'nope')], ['폴더가 아닌 파일', join(HOME, 'dev', 'shop', 'README.md')], ['빈 값', ''], ['공백뿐인 값', '   '], ['null', null]])
   test(`추가할 곳이 ${name}이면 받지 않는다`, () => {
-    assert.throws(() => addProject(value), /존재하는 폴더/);
+    assert.throws(() => addProject(value), koRe('err.pickExistingFolder'));
     assert.ok(!existsSync(FILE), '순서 파일을 만들지 않는다');
   });
 test('추가한 프로젝트의 폴더가 없어지면 대화가 없을 때 왼쪽에서 빠진다', async () => {

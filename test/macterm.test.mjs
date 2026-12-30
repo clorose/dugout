@@ -8,6 +8,7 @@ import { execFile } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-macterm-'));
 const BIN = join(tmp, 'bin'); mkdirSync(BIN);
@@ -59,7 +60,7 @@ const T = (name, opts, fn) => { if (!fn) { fn = opts; opts = {}; } return test(n
 // [L2·EP·invalid] 정해 둔 키만 보낸다
 T('모르는 키는 거절하고 osascript를 부르지 않는다', () => {
   reset();
-  for (const key of ['C-c', 'enter', '', undefined, 'Left']) assert.throws(() => termKey(ITERM, key), /모르는 키입니다/, `termKey(…, ${JSON.stringify(key)})`);
+  for (const key of ['C-c', 'enter', '', undefined, 'Left']) assert.throws(() => termKey(ITERM, key), koRe('err.unknownKey'), `termKey(…, ${JSON.stringify(key)})`);
   assert.deepEqual(calls(), []);
 });
 
@@ -70,8 +71,8 @@ for (const [name, term] of [
 ]) {
   T(`보낼 터미널이 이상하면 osascript를 부르지 않는다: ${name}`, async () => {
     reset();
-    await assert.rejects(termSend(term, '커밋해'), /터미널을 찾지 못했습니다/);
-    await assert.rejects(Promise.resolve().then(() => termKey(term, 'Enter')), /터미널을 찾지 못했습니다/);
+    await assert.rejects(termSend(term, '커밋해'), koRe('err.termNotFound'));
+    await assert.rejects(Promise.resolve().then(() => termKey(term, 'Enter')), koRe('err.termNotFound'));
     assert.deepEqual(calls(), []);
   });
 }
@@ -79,7 +80,7 @@ for (const [name, term] of [
 // [L3·Neg] README 표·ARCHITECTURE: Terminal.app은 Enter만 되고 ↑ ↓ Esc는 안 된다 (탭에 글을 넣으면 Enter가 늘 따라온다)
 T('Terminal.app에는 Enter 말고 다른 키를 보내지 않는다', async () => {
   reset();
-  for (const key of ['Up', 'Down', 'Escape', 'Tab']) await assert.rejects(termKey(TERMINAL, key), /Terminal\.app에서는 글 보내기와 Enter만 됩니다/, key);
+  for (const key of ['Up', 'Down', 'Escape', 'Tab']) await assert.rejects(termKey(TERMINAL, key), koRe('err.terminalAppKeys'), key);
   assert.deepEqual(calls(), []);
 });
 
@@ -127,22 +128,22 @@ T('Terminal.app에는 붙여 넣기로 감싼 글 하나를 넘기고, Enter만 
 // [L2·EP·invalid] 까닭마다 따로: 그 tty의 창이 없음, 자동화 권한 없음, 그 밖의 실패
 T('그 tty의 창이 없으면 닫혔을 수 있다고 알린다', async () => {
   reset({ write: 'none' });
-  await assert.rejects(termSend(ITERM, '커밋해'), /그 iTerm2 창을 찾지 못했습니다/);
-  await assert.rejects(termSend(TERMINAL, '커밋해'), /그 Terminal 창을 찾지 못했습니다/);
+  await assert.rejects(termSend(ITERM, '커밋해'), koRe('err.termWindowGone', { app: 'iTerm2' }));
+  await assert.rejects(termSend(TERMINAL, '커밋해'), koRe('err.termWindowGone', { app: 'Terminal' }));
 });
 T('자동화 권한이 없어서 실패하면 어디서 허용하는지 알린다', async () => {
   reset({ osaFail: 'execution error: Not authorized to send Apple events to iTerm2. (-1743)\n' });
-  await assert.rejects(termSend(ITERM, '커밋해'), e => /iTerm2을 제어할 권한이 없습니다/.test(e.message) && /개인정보 보호 및 보안 > 자동화/.test(e.message));
+  await assert.rejects(termSend(ITERM, '커밋해'), e => koRe('err.termNoPermission', { app: 'iTerm2' }).test(e.message) && koRe('err.termNoPermission').test(e.message));
 });
 T('다른 까닭으로 실패하면 보내지 못했다고 알린다', async () => {
   reset({ osaFail: 'execution error: iTerm2 got an error: Connection is invalid. (-609)\n' });
-  await assert.rejects(termSend(ITERM, '커밋해'), /^Error: iTerm2에 보내지 못했습니다\.$/);
-  await assert.rejects(termKey(TERMINAL, 'Enter'), /^Error: Terminal에 보내지 못했습니다\.$/);
+  await assert.rejects(termSend(ITERM, '커밋해'), { message: ko('err.termSendFailed', { app: 'iTerm2' }) });
+  await assert.rejects(termKey(TERMINAL, 'Enter'), { message: ko('err.termSendFailed', { app: 'Terminal' }) });
 });
 // [L3·Neg] [Assumption] 문서에는 없는 기대값이다. 실패한 까닭은 osascript가 알려 준 것으로 가려야 한다. 보내려던 글에 "허용" 같은 낱말이 들어 있다고 권한 문제로 알리면 안 된다
 T('보내려던 글에 "허용"이 들어 있어도 다른 까닭의 실패를 권한 문제로 알리지 않는다', async () => {
   reset({ osaFail: 'execution error: iTerm2 got an error: Connection is invalid. (-609)\n' });
-  await assert.rejects(termSend(ITERM, '외부 접속을 허용해줘'), /iTerm2에 보내지 못했습니다/);
+  await assert.rejects(termSend(ITERM, '외부 접속을 허용해줘'), koRe('err.termSendFailed', { app: 'iTerm2' }));
 });
 
 // ---------- ttysOf · termTtys · termOf ----------

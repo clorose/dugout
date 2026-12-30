@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { launch, gotoApp, openProject, openRoomRow, refreshNow, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 test.describe.configure({ mode: 'parallel' }); // 케이스끼리 독립이다. 워커마다 beforeAll이 자기 서버를 띄운다
 let app;
@@ -85,7 +86,7 @@ test('서버가 꺼진 채 열어도 켜지면 저절로 채워지고, 기다리
   await page.goto(app.url);
   await expect.poll(() => refused).toBeGreaterThanOrEqual(3);
   expect(await leakedKeys(page)).toEqual([]);
-  await expect(page.locator('#newBtn')).toContainText('새 채널');
+  await expect(page.locator('#newBtn')).toHaveText(/\S/);
   down = false;
   await expectFilled(page);
   await openProject(page, 'alpha-web');

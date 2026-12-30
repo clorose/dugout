@@ -8,15 +8,17 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe, promptRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-mgrdt-'));
 const ROOT = join(tmp, 'root');
 Object.assign(process.env, { LYCAO_ROOT: ROOT, DUGOUT_ROOT: ROOT, DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent' });
+const { words } = await import('../lib/prompts.mjs');
 const { jobs, settled, approve } = await import('../lib/commander.mjs');
 const { runAutoJob, tickManager, saveManager, loadManager, selectTargets } = await import('../lib/manager.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
-const SIGN = by => `[감독(${by})의 자율 지시]\n`;
+const SIGN = by => `${ko('mgr.signAuto', { by })}\n`;
 const count = (r, what) => r.calls.filter(c => c === what).length;
 // 보내지도 머지하지도 않았다
 const nothingDone = r => { assert.equal(count(r, 'send'), 0, '보내기 0회'); assert.equal(count(r, 'merge'), 0, '머지 0회'); assert.deepEqual(r.sent, []); assert.deepEqual(r.merged, []); };
@@ -196,7 +198,7 @@ test('판단하는 사이에 대화가 바뀌면 지은 답장을 보내지 않�
       const r = await judge({ mode, allow: ['commit', 'merge'], out: a.out, reads: [talkOf(a.answer), talkOf('아, 방금 테스트는 제가 돌렸습니다. 2개 실패했습니다.', { mark: 'm2' })] });
       nothingDone(r);
       assert.equal(r.job.status, 'held');
-      assert.match(r.job.report, /대화가 바뀌어 보내지 않았습니다/);
+      assert.match(r.job.report, koRe('cmd.notSentChanged'));
       assert.equal(r.job.reply, a.out.reply);
     });
   }
@@ -205,10 +207,10 @@ test('판단하는 사이에 대화가 바뀌면 지은 답장을 보내지 않�
 test('판단하는 사이에 그 AI가 다시 일하기 시작했으면 답장을 보내지 않는다', async () => {
   // [L3·Neg] 실패 원인이 "바뀜"과 달라 따로 본다
   const a = ACTIONS['무해한 답장'];
-  const r = await judge({ mode: 'full', out: a.out, reads: [talkOf(a.answer), talkOf(a.answer, { busy: '일하는 중' })] });
+  const r = await judge({ mode: 'full', out: a.out, reads: [talkOf(a.answer), talkOf(a.answer, { busy: ko('cmd.busyWorking') })] });
   nothingDone(r);
   assert.equal(r.job.status, 'held');
-  assert.match(r.job.report, /일하는 중이라 보내지 않았습니다/);
+  assert.match(r.job.report, koRe('cmd.notSentBusy', { state: ko('cmd.busyWorking') }));
 });
 
 test('판단하는 사이에 대화가 바뀌면 머지하지 않는다', async t => {
@@ -219,7 +221,7 @@ test('판단하는 사이에 대화가 바뀌면 머지하지 않는다', async 
       const r = await judge({ mode, allow, status: 'merge', out: a.out, reads: [talkOf(a.answer), talkOf('잠깐, 테스트 하나가 깨졌습니다.', { mark: 'm2' })] });
       nothingDone(r);
       assert.equal(r.job.status, 'held');
-      assert.match(r.job.report, /대화가 바뀌어 머지하지 않았습니다/);
+      assert.match(r.job.report, koRe('mgr.notMergedChanged'));
     });
   }
 });
@@ -234,12 +236,12 @@ test('판단하는 사이에 그 AI가 다시 일하기 시작했으면 머지�
 
 test('읽어 보니 이미 일하는 중이거나 허락을 기다리는 중이면 감독 AI를 부르지 않고 건드리지 않는다', async t => {
   // [L3·Neg] 허락을 묻는 창에 답장이 들어가면 Enter가 승인이 된다
-  for (const [busy, kind, word = busy] of [['일하는 중', 'room'], ['허락을 기다리는 중', 'session', '응답 대기 중']]) {
+  for (const [busy, kind, word = busy] of [[ko('cmd.busyWorking'), 'room'], ['허락을 기다리는 중', 'session', ko('cmd.busyWaiting')]]) {
     await t.test(busy, async () => {
       const r = await judge({ mode: 'full', allow: ['commit', 'merge'], kind, reads: [talkOf('rm -rf build 를 실행해도 될까요?', { busy })], out: { action: 'reply', reply: '응', report: 'r' } });
       nothingDone(r);
       assert.equal(count(r, 'ai'), 0);
-      assert.match(r.job.report, new RegExp(`이미 ${word}이라 건드리지 않았습니다`));
+      assert.match(r.job.report, koRe('mgr.leftAlone', { state: word }));
       assert.notEqual(r.job.status, 'working');
     });
   }
@@ -250,7 +252,7 @@ test('감독의 답이 JSON이 아니면 실패로 남기고 아무것도 하지
   // [L2·EP·invalid]
   const r = await judge({ mode: 'full', out: '잘 모르겠어. 그냥 진행해도 될 것 같아.' });
   nothingDone(r);
-  assert.deepEqual([r.job.status, r.job.report], ['failed', '감독의 판단을 읽지 못했습니다.']);
+  assert.deepEqual([r.job.status, r.job.report], ['failed', ko('mgr.unreadable')]);
 });
 
 test('네 가지가 아닌 행위는 답장이 무해해 보여도 보내지 않고 보류한다', async t => {
@@ -273,10 +275,10 @@ test('답장하겠다면서 글이 비어 있으면 빈 글을 보내지 않는�
 
 test('대화를 읽지 못하면 감독 AI를 부르지 않고 실패로 남긴다', async () => {
   // [L2·EP·invalid]
-  const r = await judge({ mode: 'full', reads: [new Error('그 대화를 찾지 못했습니다. 닫혔을 수 있습니다.')], out: ACTIONS['무해한 답장'].out });
+  const r = await judge({ mode: 'full', reads: [new Error(ko('err.talkGone'))], out: ACTIONS['무해한 답장'].out });
   nothingDone(r);
   assert.equal(count(r, 'ai'), 0);
-  assert.deepEqual([r.job.status, r.job.report], ['failed', '그 대화를 찾지 못했습니다. 닫혔을 수 있습니다.']);
+  assert.deepEqual([r.job.status, r.job.report], ['failed', ko('err.talkGone')]);
 });
 
 test('감독 AI 호출이 실패하면 실패로 남기고 아무것도 하지 않는다', async () => {
@@ -326,22 +328,22 @@ test('고른 감독 모델이 대화의 작업 폴더에서 지침·허용 권�
   const r = await judge({ mode: 'semi', by: 'opus', allow: ['commit'], policy: '테스트가 통과할 때까지 진행해', ...ACTIONS['무해한 답장'] });
   const [by, prompt, cwd] = r.asked[0];
   assert.deepEqual([by, cwd], ['opus', tmp]);
-  assert.match(prompt, /"shop" 프로젝트/);
+  assert.match(prompt, promptRe('manager', null, { project: 'shop' }));
   assert.match(prompt, /테스트가 통과할 때까지 진행해/);
-  assert.match(prompt, /\[사용자\]\n로그인 버그 고쳐줘/);
+  assert.ok(prompt.includes(`[${words().user}]\n로그인 버그 고쳐줘`));
   assert.match(prompt, /\[AI\]\n수정했습니다\. 테스트를 돌릴까요\?/);
   assert.deepEqual(r.sent, [SIGN('Opus') + '응 테스트 바로 돌려줘']);
   // [Assumption] 프롬프트 문구
-  assert.match(prompt, /허용된 자동 실행 권한: 커밋\n/);
-  assert.match(prompt, /반자동 모드/);
+  assert.match(prompt, new RegExp(promptRe('manager', 'allow', { allow: words().commit }).source + '\\n'));
+  assert.match(prompt, promptRe('manager', 'semi'));
 });
 
 test('모드마다 감독 AI에게 알려 주는 허용 권한이 다르다', async () => {
   // [Assumption] 프롬프트 문구. 반오토는 설정한 권한만, 풀오토는 커밋·머지를 늘 포함한다
   const a = ACTIONS['끝남(done)'];
-  assert.match((await judge({ mode: 'semi', ...a })).asked[0][1], /허용된 자동 실행 권한: 없음/);
-  assert.match((await judge({ mode: 'full', ...a })).asked[0][1], /허용된 자동 실행 권한: 커밋, 머지\n/);
-  assert.match((await judge({ mode: 'approve', allow: ['merge'], ...a })).asked[0][1], /승인 모드/);
+  assert.match((await judge({ mode: 'semi', ...a })).asked[0][1], promptRe('manager', 'noAllow'));
+  assert.match((await judge({ mode: 'full', ...a })).asked[0][1], new RegExp(promptRe('manager', 'allow', { allow: `${words().commit}, ${words().merge}` }).source + '\\n'));
+  assert.match((await judge({ mode: 'approve', allow: ['merge'], ...a })).asked[0][1], promptRe('manager', 'approve'));
 });
 
 // ---------- 승인 ----------
@@ -354,7 +356,7 @@ test('승인 모드에서 보류한 답장은 구단주가 승인해야 나가�
   // [Assumption] 구단주가 보고 고른 글이라 감독 표시를 붙이지 않는다
   assert.deepEqual(sent, [[r.id, a.out.reply]]);
   assert.equal(jobs().find(j => j.id === r.job.id).status, 'sent');
-  await assert.rejects(approve(r.job.id, o), /보낼 답장이 없습니다/);
+  await assert.rejects(approve(r.job.id, o), koRe('err.noHeldReply'));
   assert.equal(sent.length, 1);
 });
 
@@ -362,7 +364,7 @@ test('보류한 머지는 승인하는 때에 대화가 바뀌어 있으면 실�
   // [L3·Neg]
   const a = ACTIONS['머지'], r = await judge({ mode: 'approve', allow: ['merge'], ...a }), merged = [], sent = [];
   const o = { read: async () => talkOf('잠깐, 테스트 하나가 깨졌습니다.', { mark: 'm2' }), merge: async dir => { merged.push(dir); return { done: true }; }, send: async (t, x) => { sent.push(x); } };
-  await assert.rejects(approve(r.job.id, o), /그사이에 대화가 바뀌었습니다/);
+  await assert.rejects(approve(r.job.id, o), koRe('err.talkChanged'));
   assert.deepEqual([merged, sent], [[], []]);
   assert.equal(jobs().find(j => j.id === r.job.id).status, 'held', '다시 승인할 수 있게 남는다');
 });
@@ -402,7 +404,7 @@ test('연속 자율 한도가 2회면 두 번째까지 보내고, 세 번째는 
   const b = await l.tick(2, AUTO); assert.deepEqual([b.job.status, b.turns, l.sent.length], ['sent', 2, 2]);
   const c = await l.tick(3, AUTO);
   assert.deepEqual([c.job.status, l.sent.length, l.aiCalls()], ['held', 2, 2]);
-  assert.match(c.job.report, /연속으로 실행할 수 있는 한도\(2회\)/);
+  assert.match(c.job.report, koRe('mgr.maxTurns', { n: 2 }));
   assert.equal(c.job.reply, '', '지어 둔 답장도 없다');
   // [L3·Neg] 한도에 걸린 답을 다음 점검에서 다시 판단하지 않는다
   assert.equal((await l.tick(3, AUTO)).started, 0);

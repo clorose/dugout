@@ -1,6 +1,7 @@
 // 붙인 그림: 보내기 전에 작은 그림으로 보이고, AI에게는 경로가 그대로 가고, 누르면 이 화면 위에 크게 뜬다
 import { test, expect } from '@playwright/test';
 import { launch, gotoApp, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 let app; const sent = id => app.history(id).filter(e => e.kind === 'user').map(e => e.text);
 test.beforeAll(async () => {
@@ -34,14 +35,14 @@ test('붙이면 입력칸 위에 작은 그림이 뜨고, 다른 채널에 갔�
 test('빼기와 지우기: ×를 누르거나 바로 뒤에서 지우면 그림 하나가 통째로 빠지고, 남은 번호는 그대로다', async ({ page }) => {
   await gotoApp(page, app); await page.evaluate(() => open('pic-b')); const ta = page.locator('#input'); await ta.focus();
   for (const c of ['red', 'green', 'blue']) { const n = await thumbs(page).count(); await paste(page, '#input', 40, 40, c); await expect(thumbs(page)).toHaveCount(n + 1); }
-  await page.getByRole('button', { name: '이미지 #1 빼기' }).click(); await shows(ta, '[#2] [#3] ');
+  await page.getByRole('button', { name: ko('chat.picRemove', { n: 1 }) }).click(); await shows(ta, '[#2] [#3] ');
   await page.keyboard.press('End'); await page.keyboard.press('Backspace'); await expect(thumbs(page)).toHaveCount(2); await page.keyboard.press('Backspace'); await shows(ta, '[#2] '); await expect(thumbs(page).locator('b')).toHaveText(['#2']);
   await ta.fill('[이미지 #7] 은 내가 쓴 글'); await expect(thumbs(page)).toHaveCount(0); expect(await page.evaluate(() => $('#input').value)).toBe('[이미지 #7] 은 내가 쓴 글'); await ta.fill('');
 });
 
 test('뱃지: 붙인 그림의 글자에만 딱 맞게 덮이고, 줄이 바뀌거나 스크롤해도 따라간다. 커서는 속에 서지 않고, 일부만 지워도 통째로 빠진다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await gotoApp(page, app); await page.evaluate(() => open('pic-b')); const ta = page.locator('#input'), b = page.locator('#chat .picb i'), at = () => ta.evaluate(e => e.selectionStart);
-  await ta.fill('손으로 친 [이미지 #1] 은 글자다 '); await expect(b).toHaveCount(0); await page.keyboard.press('End'); await paste(page, '#input', 90, 60, 'teal'); await expect(b).toHaveText(['이미지 1']);
+  await ta.fill('손으로 친 [이미지 #1] 은 글자다 '); await expect(b).toHaveCount(0); await page.keyboard.press('End'); await paste(page, '#input', 90, 60, 'teal'); await expect(b).toHaveText([`${ko('chat.imageTag')} 1`]);
   await page.keyboard.type('그리고 이 줄은 길어서 다음 줄로 넘어가야 하고 '); await paste(page, '#input', 90, 60, 'plum'); await page.keyboard.type('끝'); await expect(b).toHaveText(['이미지 1', '이미지 2']);
   // 덮은 글과 입력칸의 글이 같은 높이로 접혀야 자리가 맞는다. 뱃지는 한 줄이다
   const same = () => page.evaluate(() => { const o = $('#chat .picov'), t = $('#input'), h = t.style.height; t.style.height = '0'; const a = t.scrollHeight; t.style.height = h; const c = o.cloneNode(true); c.style.height = '0'; o.after(c); c.textContent = t.shown; const d = c.scrollHeight; c.remove(); return [Math.abs(a - d) <= 1, ...[...o.querySelectorAll('.picb')].map(x => x.getClientRects().length === 1)]; });
@@ -111,7 +112,7 @@ test('폰: +를 눌러 고른 사진들이 들어가고, 큰 사진은 줄여 �
   const pick = async files => { const [c] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#chat [data-addpic]').tap()]); expect(c.isMultiple()).toBe(true); await c.setFiles(files); };
   await page.evaluate(() => { const fit = fitUpload, gate = new Promise(r => { window.goUp = r; }); fitUpload = async f => { await gate; return fit(f); }; }); // 요청을 page.route로 붙잡으면 WebKit에서 새로 만든 Blob의 본문이 빈 채로 간다. 시험 도구 탓이라 화면 안에서 늦춘다
   await pick([{ name: 'a.png', mimeType: 'image/png', buffer: small }, { name: 'b.png', mimeType: 'image/png', buffer: big }]);
-  await expect(ta).toHaveValue(/올리는 중/); await expect(page.locator('#send')).toBeDisabled(); await page.screenshot({ path: test.info().outputPath('plus-uploading.png') });
+  await expect(ta).toHaveValue(koRe('chat.uploadingMark')); await expect(page.locator('#send')).toBeDisabled(); await page.screenshot({ path: test.info().outputPath('plus-uploading.png') });
   await page.evaluate(() => open('pic-b')); await expect(ta).toHaveValue(''); await page.evaluate(() => goUp()); await expect.poll(() => page.evaluate(() => DRAFTS['pic-a'])).toMatch(/^\[이미지: \S+\.png\] \[이미지: \S+\.jpg\] $/); await expect(ta).toHaveValue('');
   await page.evaluate(() => open('pic-a')); await expect(thumbs(page)).toHaveCount(2); await expect(page.locator('#send')).toBeEnabled(); await expect.poll(() => thumbs(page).locator('img').last().evaluate(i => i.naturalWidth)).toBe(2400);
   await page.screenshot({ path: test.info().outputPath('plus.png') }); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390); await page.context().close();

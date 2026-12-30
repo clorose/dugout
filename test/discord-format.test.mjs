@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { split, render, renderBriefing, LIMIT } from '../discord/format.mjs';
+import { ko, koRe } from './_ko.mjs';
 
 const OWNER = '1';
 const fences = p => (p.match(/^```/gm) ?? []).length;
@@ -88,7 +89,7 @@ test('AI 발언: 참가자 이름과 아이콘으로 올린다 (같은 AI의 2�
 
 test('AI 발언: 맡은 일이 있으면 이름 옆에 붙인다', () => {
   // [L1·EP] 근거: ARCHITECTURE "member.role = { name, duty, blind }"
-  assert.equal(render(ai({ id: 'claude-2', label: 'Claude 2', role: { name: '공격', duty: '허점을 찾는다' } }), OWNER)[0].as.label, 'Claude 2 · 공격');
+  assert.equal(render(ai({ id: 'claude-2', label: 'Claude 2', role: { name: '공격', duty: '허점을 찾는다' } }), OWNER)[0].as.label, `Claude 2 · ${ko('duty.attack.name')}`);
   assert.equal(render(ai({ role: { duty: '이름 없는 역할' } }), OWNER)[0].as.label, 'Claude');
 });
 
@@ -96,10 +97,10 @@ test('AI 발언: 제안은 발언 뒤에 이름과 인용 블록으로 올린다
   // [L1·EP] 근거: README "제안 문안은 인용 블록으로"
   const as = { cli: 'claude', label: 'Claude' };
   assert.deepEqual(render(ai({ proposal: { name: '수정안 1', text: '세션은 redis에 둔다' } }), OWNER),
-    [{ content: '의견입니다', as }, { content: '**📌 수정안 1**', as }, { content: '>>> 세션은 redis에 둔다', as }]);
+    [{ content: '의견입니다', as }, { content: `**📌 ${ko('prop.revision', { n: 1 })}**`, as }, { content: '>>> 세션은 redis에 둔다', as }]);
 });
 
-for (const [vote, want] of [['찬성', '👍 **찬성**'], ['반대', '👎 **반대**'], ['보류', '-# 보류']]) test(`AI 발언: 표 "${vote}"`, () => {
+for (const [vote, want] of [['찬성', ko('fmt.voteYes')], ['반대', ko('fmt.voteNo')], ['보류', '-# 보류']]) test(`AI 발언: 표 "${vote}"`, () => {
   // [DT] 근거: README "찬반은 메시지 아래 칩으로". 찬성·반대가 아닌 값은 작게 [Assumption]
   assert.deepEqual(render(ai({ vote }), OWNER).map(p => p.content), ['의견입니다', want]);
 });
@@ -107,7 +108,7 @@ for (const [vote, want] of [['찬성', '👍 **찬성**'], ['반대', '👎 **�
 test('AI 발언: 제안과 표가 같이 있으면 제안만 올린다', () => {
   // [Prio] [Assumption] 새 제안이 나오면 찬반이 초기화된다(README)
   const out = render(ai({ proposal: { name: '제안', text: '문안' }, vote: '찬성' }), OWNER).map(p => p.content);
-  assert.deepEqual(out, ['의견입니다', '**📌 제안**', '>>> 문안']);
+  assert.deepEqual(out, ['의견입니다', `**📌 ${ko('prop.first')}**`, '>>> 문안']);
 });
 
 test('AI 발언: 주인을 부르지 않는다', () => {
@@ -118,26 +119,26 @@ test('AI 발언: 주인을 부르지 않는다', () => {
 // ---------- 의장 ----------
 // test/discord.test.mjs에서 옮겼다. 단언은 그대로다
 test('의장 메시지: 경고는 눈에 띄게, 지목은 작게, 그냥 계속이면 안 올린다', () => {
-  const as = { cli: 'chair', label: '의장' };
-  assert.deepEqual(render({ kind: 'chair', warn: '주제로 돌아가세요.', next: 'codex', text: '⚠️ 주제로 돌아가세요. 다음은 Codex 님.' }), [{ content: '⚠️ **논점 경고** 주제로 돌아가세요.\n-# 다음: Codex', as }]);
+  const as = { cli: 'chair', label: ko('common.chair') };
+  assert.deepEqual(render({ kind: 'chair', warn: '주제로 돌아가세요.', next: 'codex', text: '⚠️ 주제로 돌아가세요. 다음은 Codex 님.' }), [{ content: ko('fmt.warn', { warn: '주제로 돌아가세요.' }) + ko('fmt.nextIs', { name: 'Codex' }), as }]);
   assert.deepEqual(render({ kind: 'chair', warn: null, next: 'codex', text: '다음은 Codex 님.' }), [{ content: '-# 다음은 Codex 님.', as }]);
   assert.deepEqual(render({ kind: 'chair', warn: null, next: null, text: '계속합니다.' }), []);
 });
 
 test('의장 메시지: 다음 발언자 없이 경고만 하면 지목 줄이 없다', () => {
   // [L2·EP] 근거: README "논점 경고는 ⚠️ 논점 경고로"
-  assert.deepEqual(render({ kind: 'chair', warn: '근거를 대세요.', next: null, text: '⚠️ 근거를 대세요.' }, OWNER).map(p => p.content), ['⚠️ **논점 경고** 근거를 대세요.']);
+  assert.deepEqual(render({ kind: 'chair', warn: '근거를 대세요.', next: null, text: '⚠️ 근거를 대세요.' }, OWNER).map(p => p.content), [ko('fmt.warn', { warn: '근거를 대세요.' })]);
 });
 
 test('의장 메시지: 토론을 마친다는 말은 의장 이름으로 올린다', () => {
   // [L1·EP] [Assumption]
-  assert.deepEqual(render({ kind: 'chair', warn: null, next: null, text: '쟁점이 정리돼 토론을 마칩니다.' }, OWNER), [{ content: '🔨 쟁점이 정리돼 토론을 마칩니다.', as: { cli: 'chair', label: '의장' } }]);
+  assert.deepEqual(render({ kind: 'chair', warn: null, next: null, text: '쟁점이 정리돼 토론을 마칩니다.' }, OWNER), [{ content: '🔨 쟁점이 정리돼 토론을 마칩니다.', as: { cli: 'chair', label: ko('common.chair') } }]);
 });
 
 // ---------- 사용자 · 끝 ----------
 test('다른 곳에서 보낸 내 메시지는 봇 이름으로 그렇다고 밝혀 올린다', () => {
   // [L1·EP] [Assumption]
-  assert.deepEqual(render({ kind: 'user', text: '터미널에서 보냄' }, OWNER), [{ content: '**다른 곳에서 보낸 내 메시지**\n터미널에서 보냄' }]);
+  assert.deepEqual(render({ kind: 'user', text: '터미널에서 보냄' }, OWNER), [{ content: `${ko('fmt.fromElsewhere')}\n터미널에서 보냄` }]);
 });
 
 const ENDS = [['consensus', '✅', true], ['max-rounds', '⏸️', true], ['error', '⚠️', true], ['aborted', '⏹️', false]];
@@ -177,7 +178,7 @@ test('작업 차례 끝: 주인을 부르고 바뀐 파일 목록과 다음에 �
   assert.deepEqual(rest, []);
   assert.equal(p.ping, true);
   assert.ok(p.content.startsWith('<@1> 📝 **바뀐 파일 2개**\n```diff\n+ src/new.ts\n~ src/rank.ts\n```\n'));
-  assert.match(p.content, /!머지/); assert.match(p.content, /!버리기/);
+  assert.match(p.content, koRe('fmt.changesHint')); assert.match(p.content, koRe('fmt.changesHint'));
 });
 
 test('작업 차례 끝: 합칠 파일이 없으면 끝났다고만 알린다', () => {
@@ -191,19 +192,19 @@ test('토론에서 고른 파일: 주인을 다시 부르지 않고, 가져갈 �
   const some = render({ kind: 'system', event: 'pick', files: [{ file: 'a.md', status: 'M' }], text: '의장이 가져갈 파일 1개를 골랐습니다\n~ a.md' }, OWNER);
   assert.ok(some.every(p => !p.ping && !p.content.includes('<@')));
   assert.ok(some[0].content.startsWith('📦 **의장이 가져갈 파일 1개를 골랐습니다**'));
-  assert.match(some.at(-1).content, /!가져오기/); assert.match(some.at(-1).content, /!버리기/);
+  assert.match(some.at(-1).content, koRe('fmt.pickTake')); assert.match(some.at(-1).content, koRe('fmt.pickHint'));
   const none = render({ kind: 'system', event: 'pick', files: [], text: '가져갈 파일이 없습니다' }, OWNER).map(p => p.content).join('\n');
-  assert.ok(!none.includes('!가져오기'));
-  assert.match(none, /!버리기/);
+  assert.ok(!koRe('fmt.pickTake').test(none));
+  assert.match(none, koRe('fmt.pickHint'));
 });
 
 test('토론에서 고른 파일: 바뀐 내용은 6000자까지만 올리고 나머지는 웹에서 보라고 알린다', () => {
   // [L2·BV] [Assumption]
   const short = '+짧은 변경\n'.repeat(10), long = '+줄\n'.repeat(1998) + 'A'.repeat(6) + 'B'.repeat(50); // 3자 × 1998 = 5994, A 6자까지가 6000자, 그 뒤는 B
   const text = e => render({ kind: 'system', event: 'pick', files: [{ file: 'a.md' }], text: '파일 1개', ...e }, OWNER).map(p => p.content).join('\n');
-  assert.ok(!text({ patch: short }).includes('나머지는 웹에서'));
+  assert.ok(!koRe('fmt.restOnWeb').test(text({ patch: short })));
   assert.ok(text({ patch: long }).includes('AAAAAA') && !text({ patch: long }).includes('B'));
-  assert.match(text({ patch: long }), /나머지는 웹에서 볼 수 있습니다/);
+  assert.match(text({ patch: long }), koRe('fmt.restOnWeb'));
 });
 
 test('토론에서 고른 파일: 바뀐 내용 안의 백틱 세 개가 코드 블록을 깨지 않는다', () => {
@@ -251,19 +252,19 @@ test('브리핑: 안 본 답은 번호를 붙여 한 줄씩, 남은 일도 한 �
   // [L1·EP] 근거: README "!브리핑은 입력 대기인 대화와 안 읽은 토론 결론을 번호를 붙여 한 줄씩, TODO.md에서 바로 할 일도 한 줄씩 … 1/ 응 그렇게 해 2/ 머지해처럼 답장"
   const out = renderBriefing({ items: [item({ ask: true, draft: '점수순으로 해' }), item({ id: 'r2', projectName: 'blog', title: '글 목록', line: '배포 끝남' })], todos: [{ projectName: 'my-app', line: '랭킹 화면' }], more: 0 });
   const l = out.split('\n');
-  assert.equal(l[0], '📋 **브리핑** · 읽지 않은 응답 2개');
+  assert.equal(l[0], ko('fmt.briefHead', { n: '2' }));
   assert.equal(l[1], '**1. my-app** ❓ 정렬 기준을 물어봄');
   assert.equal(l[2], '-# 랭킹 정렬 고치기');
   assert.equal(l[3], '> 점수순으로 해');
   assert.equal(l[4], '**2. blog** 배포 끝남');
-  assert.ok(out.includes('**남은 일**\n- **my-app** 랭킹 화면'));
-  assert.match(l.at(-1), /답장하면/); assert.match(l.at(-1), /1\//);
+  assert.ok(out.includes(`${ko('fmt.todos')}\n- **my-app** 랭킹 화면`));
+  assert.match(l.at(-1), koRe('fmt.briefHint')); assert.match(l.at(-1), /1\//);
 });
 
 test('브리핑: 남은 일만 있으면 안 본 답이 없다고 밝히고 답장 안내는 뺀다', () => {
   // [L2·EP] [L3·Neg]
   const out = renderBriefing({ items: [], todos: [{ projectName: 'blog', line: '댓글 기능' }], more: 0 });
-  assert.equal(out, '📋 **브리핑** · 읽지 않은 응답 없음\n**남은 일**\n- **blog** 댓글 기능');
+  assert.equal(out, `${ko('fmt.briefNone')}\n${ko('fmt.todos')}\n- **blog** 댓글 기능`);
 });
 
 test('브리핑: 안 본 답만 있으면 남은 일 칸이 없다', () => {
@@ -274,9 +275,9 @@ test('브리핑: 안 본 답만 있으면 남은 일 칸이 없다', () => {
 test('브리핑: 다 싣지 못한 것은 개수에 넣어 세고 뺐다고 알린다', () => {
   // [L2·BV] 근거: README "한 번에 최근 20개까지 정리한다". 2개 싣고 3개 뺌 → 5개
   const out = renderBriefing({ items: [item(), item({ id: 'r2' })], todos: [], more: 3 });
-  assert.ok(out.startsWith('📋 **브리핑** · 읽지 않은 응답 5개\n'));
-  assert.match(out, /오래된 3개는 뺐습니다/);
-  assert.ok(!renderBriefing({ items: [item()], todos: [], more: 0 }).includes('뺐습니다'));
+  assert.ok(out.startsWith(`${ko('fmt.briefHead', { n: 5 })}\n`));
+  assert.match(out, koRe('fmt.briefMore', { n: '3' }));
+  assert.ok(!koRe('fmt.briefMore').test(renderBriefing({ items: [item()], todos: [], more: 0 })));
 });
 
 test('브리핑: 프로젝트 이름이 없으면 제목으로 부르고 둘째 줄을 두지 않는다', () => {
@@ -287,7 +288,7 @@ test('브리핑: 프로젝트 이름이 없으면 제목으로 부르고 둘째 
 });
 
 // [DT] 머지 대기 × 답장 가능
-const MARKS = [[{}, '-# 랭킹 정렬 고치기'], [{ status: 'merge' }, '-# 랭킹 정렬 고치기 · 머지 대기'], [{ canReply: false }, '-# 랭킹 정렬 고치기 · 읽기 전용'], [{ status: 'merge', canReply: false }, '-# 랭킹 정렬 고치기 · 머지 대기 · 읽기 전용']];
+const MARKS = [[{}, '-# 랭킹 정렬 고치기'], [{ status: 'merge' }, `-# 랭킹 정렬 고치기${ko('fmt.briefMerge')}`], [{ canReply: false }, `-# 랭킹 정렬 고치기${ko('fmt.briefReadOnly')}`], [{ status: 'merge', canReply: false }, `-# 랭킹 정렬 고치기${ko('fmt.briefMerge')}${ko('fmt.briefReadOnly')}`]];
 for (const [more, want] of MARKS) test(`브리핑 표시: ${want.slice(3)}`, () => {
   // [DT] 근거: README 열린 세션 표 "보기만", "머지 대기"
   assert.equal(renderBriefing({ items: [item(more)], todos: [], more: 0 }).split('\n')[2], want);
@@ -295,8 +296,8 @@ for (const [more, want] of MARKS) test(`브리핑 표시: ${want.slice(3)}`, () 
 
 test('브리핑: 답장할 수 있는 대화가 하나도 없으면 답장 안내를 붙이지 않는다', () => {
   // [L3·Neg]
-  assert.ok(!renderBriefing({ items: [item({ canReply: false })], todos: [], more: 0 }).includes('답장하면'));
-  assert.ok(renderBriefing({ items: [item({ canReply: false }), item({ id: 'r2' })], todos: [], more: 0 }).includes('답장하면'));
+  assert.ok(!koRe('fmt.briefHint').test(renderBriefing({ items: [item({ canReply: false })], todos: [], more: 0 })));
+  assert.ok(koRe('fmt.briefHint').test(renderBriefing({ items: [item({ canReply: false }), item({ id: 'r2' })], todos: [], more: 0 })));
 });
 
 test('브리핑: 여러 줄 초안은 줄마다 인용으로 붙인다', () => {

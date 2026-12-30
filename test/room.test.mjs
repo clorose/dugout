@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-room-')), root = join(tmp, 'root'), work = join(tmp, 'work');
 for (const d of [root, work]) mkdirSync(d, { recursive: true });
@@ -257,7 +258,7 @@ test('참가자 만들기: 같은 CLI가 이미 있으면 -2, -3 번호를 붙�
 test('참가자 만들기: 등록되지 않은 CLI는 오류다', () => {
   // [L2·EP·invalid]
   const taken = new Set();
-  assert.throws(() => R.makeMember('bard:pro', true, taken), /알 수 없는 참가자 "bard"/);
+  assert.throws(() => R.makeMember('bard:pro', true, taken), koRe('err.adapterUnknown', { name: 'bard' }));
   assert.equal(taken.size, 0, '실패한 참가자의 ID를 쓴 것으로 치면 안 된다');
 });
 
@@ -265,7 +266,7 @@ test('의장 만들기: 토론자와 다른 자리(chair)로 만들고, 모르�
   // [L1·EP] README "의장은 토론하지 않고 진행만 하는 자리다 … 세션이 따로" · [L2·EP·invalid]
   assert.deepEqual(R.makeChair('claude:opus'), { id: 'chair', cli: 'claude', label: '의장', model: 'opus', sessionId: null });
   assert.deepEqual(R.makeChair('codex'), { id: 'chair', cli: 'codex', label: '의장', model: null, sessionId: null });
-  assert.throws(() => R.makeChair('bard'), /알 수 없는 참가자/);
+  assert.throws(() => R.makeChair('bard'), koRe('err.adapterUnknown', { name: 'bard' }));
 });
 
 test('이름 다시 붙이기: 같은 CLI가 여럿이면 ID의 번호로 부르고, 혼자면 번호를 뗀다', async t => {
@@ -288,7 +289,7 @@ test('방 만들기: 기본은 Claude와 Codex의 토론, 최대 6라운드, 맨
   // 부작용: README의 방 폴더 구성
   assert.deepEqual(readdirSync(dir).sort(), ['control', 'history.jsonl', 'inbox', 'state.json', 'transcript.md']);
   assert.equal(readFileSync(join(dir, 'history.jsonl'), 'utf8'), '');
-  assert.match(readFileSync(join(dir, 'transcript.md'), 'utf8'), /랭킹 기준[\s\S]*참가자: Claude, Codex/);
+  assert.match(readFileSync(join(dir, 'transcript.md'), 'utf8'), koRe('md.head', { title: ': 랭킹 기준', members: 'Claude, Codex' }));
   assert.deepEqual(R.loadState(dir), JSON.parse(JSON.stringify(st)));
   assert.deepEqual(R.loadHistory(dir), []);
 });
@@ -351,19 +352,19 @@ test('방 만들기: 토론 언어는 en과 compact만 받는다', async t => {
 test('방 만들기: 잘못된 값은 원인마다 다른 오류를 내고 방을 만들지 않는다', async t => {
   // [L2·EP·invalid] 원인이 다르면 따로 본다 · [L3·Neg] 실패한 폴더가 방으로 보이면(history.jsonl) 목록에 빈 방이 뜬다
   const rows = [
-    ['모르는 방식', { mode: 'chat' }, /알 수 없는 방식: chat/],
-    ['토론에 참가자 하나', { with: 'claude' }, /토론은 참가자가 둘 이상/],
-    ['1:1 작업에 참가자 둘', { mode: 'solo', with: 'claude,codex' }, /채팅은 참가자가 하나/],
-    ['등록되지 않은 CLI', { with: 'claude,bard' }, /알 수 없는 참가자 "bard"/],
-    ['없는 작업 폴더', { cwd: join(tmp, '없는-폴더') }, /작업 폴더가 없습니다/],
-    ['최대 라운드 0', { maxRounds: 0 }, /최대 라운드는 1 이상의 정수/],
-    ['최대 라운드 -1', { maxRounds: -1 }, /최대 라운드는 1 이상의 정수/],
-    ['최대 라운드 1.5', { maxRounds: 1.5 }, /최대 라운드는 1 이상의 정수/],
-    ['최대 라운드가 글자', { maxRounds: '여섯' }, /최대 라운드는 1 이상의 정수/],
-    ['제한 시간 0', { timeout: 0 }, /제한 시간은 1초 이상의 정수/],
-    ['지원하지 않는 언어', { lang: 'ja' }, /지원하지 않는 토론 언어: ja/],
-    ['참가자가 아닌 사람이 먼저', { first: 'glm' }, /먼저 말할 쪽\(glm\)이 참가자 목록에 없습니다/],
-    ['없는 참가자에게 역할', { roles: [{ id: 'glm', role: { name: '', duty: '비용' } }] }, /역할을 줄 참가자가 없습니다: glm/],
+    ['모르는 방식', { mode: 'chat' }, koRe('err.unknownMode', { mode: 'chat' })],
+    ['토론에 참가자 하나', { with: 'claude' }, koRe('err.debateNeedsTwo')],
+    ['1:1 작업에 참가자 둘', { mode: 'solo', with: 'claude,codex' }, koRe('err.soloNeedsOne')],
+    ['등록되지 않은 CLI', { with: 'claude,bard' }, koRe('err.adapterUnknown', { name: 'bard' })],
+    ['없는 작업 폴더', { cwd: join(tmp, '없는-폴더') }, koRe('err.cwdMissing')],
+    ['최대 라운드 0', { maxRounds: 0 }, koRe('err.maxRoundsInt')],
+    ['최대 라운드 -1', { maxRounds: -1 }, koRe('err.maxRoundsInt')],
+    ['최대 라운드 1.5', { maxRounds: 1.5 }, koRe('err.maxRoundsInt')],
+    ['최대 라운드가 글자', { maxRounds: '여섯' }, koRe('err.maxRoundsInt')],
+    ['제한 시간 0', { timeout: 0 }, koRe('err.timeoutInt')],
+    ['지원하지 않는 언어', { lang: 'ja' }, koRe('err.debateLang', { lang: 'ja' })],
+    ['참가자가 아닌 사람이 먼저', { first: 'glm' }, koRe('err.firstNotMember', { first: 'glm' })],
+    ['없는 참가자에게 역할', { roles: [{ id: 'glm', role: { name: '', duty: '비용' } }] }, koRe('err.roleNoMember', { id: 'glm' })],
   ];
   for (const [name, opts, why] of rows) await t.test(name, () => {
     const dir = join(root, `bad-${++seq}`);
@@ -382,7 +383,7 @@ test('기록 쓰기: 시각을 붙여 넘긴 배열과 history.jsonl, transcript
   assert.deepEqual(e, { ts: 1_765_000_000_000, kind: 'user', text: '랭킹은 무슨 기준으로 매길까?' });
   assert.deepEqual(history, [e]);
   assert.deepEqual(R.loadHistory(dir), [e]);
-  assert.match(readFileSync(join(dir, 'transcript.md'), 'utf8'), /## 사용자\n\n랭킹은 무슨 기준으로 매길까\?\n$/);
+  assert.match(readFileSync(join(dir, 'transcript.md'), 'utf8'), new RegExp(`## ${ko('md.user')}\n\n랭킹은 무슨 기준으로 매길까\\?\n$`));
 });
 
 test('기록 쓰기: 여러 종류를 섞어 써도 파일에서 읽은 것이 쓴 순서 그대로다', () => {
@@ -399,7 +400,7 @@ test('기록 쓰기: 여러 종류를 섞어 써도 파일에서 읽은 것이 �
   assert.deepEqual(R.loadHistory(dir), history);
   assert.deepEqual(history.map(({ ts, ...e }) => e), entries);
   const md = readFileSync(join(dir, 'transcript.md'), 'utf8');
-  for (const s of ['최근 7일로 하자', '턴 1 · Claude', '다음은 Codex 님.', 'GLM 님이 들어왔습니다.', '최근 14일 기준']) assert.ok(md.includes(s), s);
+  for (const s of ['최근 7일로 하자', ko('md.turn', { turn: 1, label: 'Claude' }), '다음은 Codex 님.', 'GLM 님이 들어왔습니다.', '최근 14일 기준']) assert.ok(md.includes(s), s);
 });
 
 test('기록 쓰기: 따로 시키지 않으면 화면(stdout)에 찍지 않는다', t => {
@@ -430,16 +431,16 @@ test('프롬프트에 넣는 기록: 종류마다 누가 한 말인지 머리표
   // [DT] README "기존 참가자에게는 참여/퇴장이 [알림]으로 전달된다", "다음 토론자도 그 경고를 읽는다"(의장), "이전 결론은 기록에 남아 맥락으로 쓰인다"
   // ARCHITECTURE "리뷰하는 AI에게 diff를 프롬프트에 바로 넣는다" · [Assumption] 줄 모양 자체는 문서에 없다
   const rows = [
-    ['사용자', { kind: 'user', text: '랭킹 기준을 정하자' }, '[사용자]\n랭킹 기준을 정하자'],
+    ['사용자', { kind: 'user', text: '랭킹 기준을 정하자' }, `${ko('tag.user')}\n랭킹 기준을 정하자`],
     ['AI 발언', { kind: 'ai', label: 'Claude 2', text: '7일은 짧습니다.' }, '[Claude 2]\n7일은 짧습니다.'],
-    ['제안을 낸 발언', { kind: 'ai', label: 'Codex', text: '14일로 하죠.', proposal: { name: '수정안 1', text: '최근 14일 기준' }, vote: '수정안 1 등록' }, '[Codex]\n14일로 하죠.\n(수정안 1: 최근 14일 기준)'],
-    ['표만 낸 발언', { kind: 'ai', label: 'Claude', text: '동의합니다.', proposal: null, vote: '찬성' }, '[Claude]\n동의합니다.\n(찬성)'],
-    ['의장', { kind: 'chair', text: '⚠️ Claude 님, 랭킹 기준으로 돌아가세요.' }, '[의장] ⚠️ Claude 님, 랭킹 기준으로 돌아가세요.'],
-    ['합의로 끝난 토론', { kind: 'end', status: 'consensus', text: '합의', proposal: { text: '최근 14일 기준' } }, '[알림] 이전 논의 종료: 합의\n결론: 최근 14일 기준'],
-    ['합의 없이 끝난 토론', { kind: 'end', status: 'max-rounds', text: '최대 라운드', proposal: { text: '최근 7일 기준' } }, '[알림] 이전 논의 종료: 최대 라운드\n마지막 제안: 최근 7일 기준'],
-    ['제안 없이 끝난 토론', { kind: 'end', status: 'aborted', text: '중단', proposal: null }, '[알림] 이전 논의 종료: 중단'],
-    ['참여 알림', { kind: 'system', event: 'join', text: 'GLM 님이 들어왔습니다.' }, '[알림] GLM 님이 들어왔습니다.'],
-    ['리뷰할 diff가 붙은 알림', { kind: 'system', event: 'mode', text: '토론 모드로 바꿨습니다.', diff: '-old\n+new' }, '[알림] 토론 모드로 바꿨습니다.\n```diff\n-old\n+new\n```'],
+    ['제안을 낸 발언', { kind: 'ai', label: 'Codex', text: '14일로 하죠.', proposal: { name: '수정안 1', text: '최근 14일 기준' }, vote: '수정안 1 등록' }, `[Codex]\n14일로 하죠.\n(${ko('prop.revision', { n: 1 })}: 최근 14일 기준)`],
+    ['표만 낸 발언', { kind: 'ai', label: 'Claude', text: '동의합니다.', proposal: null, vote: '찬성' }, `[Claude]\n동의합니다.\n(${ko('vote.yes')})`],
+    ['의장', { kind: 'chair', text: '⚠️ Claude 님, 랭킹 기준으로 돌아가세요.' }, `${ko('tag.chair')} ⚠️ Claude 님, 랭킹 기준으로 돌아가세요.`],
+    ['합의로 끝난 토론', { kind: 'end', status: 'consensus', text: '합의', proposal: { text: '최근 14일 기준' } }, `${ko('tag.notice')} ${ko('dbt.ended', { text: '합의' })}\n${ko('md.conclusion')}: 최근 14일 기준`],
+    ['합의 없이 끝난 토론', { kind: 'end', status: 'max-rounds', text: '최대 라운드', proposal: { text: '최근 7일 기준' } }, `${ko('tag.notice')} ${ko('dbt.ended', { text: '최대 라운드' })}\n${ko('md.lastProposal')}: 최근 7일 기준`],
+    ['제안 없이 끝난 토론', { kind: 'end', status: 'aborted', text: '중단', proposal: null }, `${ko('tag.notice')} ${ko('dbt.ended', { text: '중단' })}`],
+    ['참여 알림', { kind: 'system', event: 'join', text: 'GLM 님이 들어왔습니다.' }, `${ko('tag.notice')} GLM 님이 들어왔습니다.`],
+    ['리뷰할 diff가 붙은 알림', { kind: 'system', event: 'mode', text: '토론 모드로 바꿨습니다.', diff: '-old\n+new' }, `${ko('tag.notice')} 토론 모드로 바꿨습니다.\n\`\`\`diff\n-old\n+new\n\`\`\``],
   ];
   for (const [name, entry, want] of rows) await t.test(name, () => assert.equal(R.fmtEntry(entry), want));
 });
@@ -516,7 +517,7 @@ test('대기 중인 말 옮기기: 이미 AI가 읽은 말은 옮길 수 없고 
   assert.deepEqual(R.drainInbox(dir), ['읽힐 말']);
   for (const text of ['남은 말 1', '남은 말 2']) { t.mock.timers.tick(1); R.postToInbox(dir, text); }
   const left = R.listInbox(dir);
-  assert.throws(() => R.moveInbox(dir, gone.id, left[0].id), /이미 AI에게 보냈습니다/);
+  assert.throws(() => R.moveInbox(dir, gone.id, left[0].id), koRe('err.alreadySent'));
   assert.deepEqual(R.listInbox(dir), left);
 });
 

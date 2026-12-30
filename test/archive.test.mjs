@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync, rmSync, existsSync, statSync, readdirSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-ar-')), root = join(tmp, 'root'), DB = join(root, 'archive.db');
 process.env.LYCAO_ROOT = root; process.env.DUGOUT_ROOT = root; process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // LYCAO_ROOT가 먼저라 둘 다 넣는다
@@ -140,19 +141,19 @@ test('지우면 파일에서도 사라지고, 원본이 남아 있어도 다시 
   assert.equal(await archivedTurns('s2'), null); await cleanArchive(); assert.ok(!raw().includes('지운 세션에 이어 한 말'));
   assert.deepEqual(await removeArchived('project', 'app'), { sessions: 2, turns: 7 });
   await cleanArchive(); for (const w of ['삼겹살', '구워 드세요', '갈라진 뒤 말', '남길 말']) assert.ok(!raw().includes(w), w);
-  await assert.rejects(removeArchived('project', 'app'), /찾지 못했습니다/);
+  await assert.rejects(removeArchived('project', 'app'), koRe('err.archNoChatGone'));
 });
 
 // [L2·EP·invalid] 실패 원인마다 따로 본다. 거절한 뒤 저장해 둔 대화는 그대로여야 한다
 test('지울 것을 잘못 가리키면 거절하고 저장해 둔 대화는 건드리지 않는다', { skip }, async t => {
   const cases = [
-    ['모르는 종류(all)', 'all', 'x', /지울 대화를 찾지 못했습니다/],
-    ['종류 없음', undefined, 'keep', /지울 대화를 찾지 못했습니다/],
-    ['빈 ID', 'session', '', /지울 대화를 찾지 못했습니다/],
-    ['없는 말', 'turn', 'no-such-uuid', /그 말을 찾지 못했습니다/],
-    ['없는 대화', 'session', 'no-such-session', /지울 대화를 찾지 못했습니다/],
-    ['없는 프로젝트', 'project', 'no-such-project', /지울 대화를 찾지 못했습니다/],
-    ['대화 ID를 말 번호 자리에', 'turn', 'keep', /그 말을 찾지 못했습니다/],
+    ['모르는 종류(all)', 'all', 'x', koRe('err.archNoChat')],
+    ['종류 없음', undefined, 'keep', koRe('err.archNoChat')],
+    ['빈 ID', 'session', '', koRe('err.archNoChat')],
+    ['없는 말', 'turn', 'no-such-uuid', koRe('err.archNoTurn')],
+    ['없는 대화', 'session', 'no-such-session', koRe('err.archNoChatGone')],
+    ['없는 프로젝트', 'project', 'no-such-project', koRe('err.archNoChatGone')],
+    ['대화 ID를 말 번호 자리에', 'turn', 'keep', koRe('err.archNoTurn')],
   ];
   for (const [name, kind, id, why] of cases) await t.test(name, async () => {
     await fresh({ on: true });
@@ -162,7 +163,7 @@ test('지울 것을 잘못 가리키면 거절하고 저장해 둔 대화는 건
   });
   await t.test('저장한 적이 없을 때 (DB 없음)', async () => {
     await fresh();
-    await assert.rejects(removeArchived('session', 's1'), /지울 대화를 찾지 못했습니다/);
+    await assert.rejects(removeArchived('session', 's1'), koRe('err.archNoChat'));
     assert.equal(existsSync(DB), false); // 지우려다 DB를 만들지 않는다
   });
 });
@@ -173,7 +174,7 @@ test('이미 지운 말을 또 지우면 거절하고 남은 말은 그대로다
   writeFileSync(file('twice'), line('user', '지울 말') + line('assistant', '남을 답') + line('user', '남을 말')); await syncArchive();
   const { uuid } = (await archivedTurns('twice')).items[0];
   assert.deepEqual(await removeArchived('turn', uuid), { sessions: 0, turns: 1 });
-  await assert.rejects(removeArchived('turn', uuid), /이미 지웠을 수 있습니다/);
+  await assert.rejects(removeArchived('turn', uuid), koRe('err.archNoTurn'));
   assert.deepEqual(await texts('twice'), ['남을 답', '남을 말']);
 });
 

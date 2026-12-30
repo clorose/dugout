@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-readtalk-')));
 Object.assign(process.env, { HOME: tmp, LYCAO_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root'), DUGOUT_CLAUDE_DIR: join(tmp, 'claude'), DUGOUT_CODEX_DIR: join(tmp, 'codex'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_LSOF: '/nonexistent' });
@@ -56,17 +57,17 @@ test('AI가 아직 답하지 않은 방은 마지막 답이 빈 글이다', asyn
 test('방 id가 데이터 폴더 밖을 가리키면 읽지 않는다', async t => {
   // [L3·Neg] 웹에서 받은 id로 다른 폴더의 기록을 읽으면 안 된다
   room('safe', BASIC);
-  for (const id of ['../root/safe', '..', 'safe/../safe', '/etc', 'safe/', '']) await t.test(JSON.stringify(id), async () => assert.rejects(readTalk({ kind: 'room', id }), /그 작업 방이 없습니다/));
+  for (const id of ['../root/safe', '..', 'safe/../safe', '/etc', 'safe/', '']) await t.test(JSON.stringify(id), async () => assert.rejects(readTalk({ kind: 'room', id }), koRe('err.noWorkRoom')));
 });
 
 test('없는 방은 읽지 못했다고 알린다', async () => {
   // [L2·EP·invalid] 실패 원인이 "이상한 id"와 달라 따로 본다
-  await assert.rejects(readTalk({ kind: 'room', id: 'no-such-room' }), /그 작업 방이 없습니다/);
+  await assert.rejects(readTalk({ kind: 'room', id: 'no-such-room' }), koRe('err.noWorkRoom'));
 });
 
 test('없는 세션은 찾지 못했다고 알린다', async () => {
   // [L2·EP·invalid]
-  await assert.rejects(readTalk({ kind: 'session', id: 'cc:no-such-session' }), /그 대화를 찾지 못했습니다/);
+  await assert.rejects(readTalk({ kind: 'session', id: 'cc:no-such-session' }), koRe('err.talkGone'));
 });
 
 test('작업 폴더가 없어졌으면 감독은 데이터 폴더에서 돈다', async () => {

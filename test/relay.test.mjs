@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-relay-')), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, LYCAO_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
@@ -45,7 +46,7 @@ test('기다리기: 끝나면 합쳐도 된다고 적은 것을 묻지 않고 �
   assert.deepEqual(await check(), []); // 아직 아무 답도 없다
   user(a, '깎아'); writeFileSync(join(a.cwd, 'model.txt'), 'm\n'); ai(a, '다 깎았습니다', { merge: { title: 'feat: 모델' } });
   const [[to, text], ...rest] = await check(); assert.equal(to, b.id); assert.equal(rest.length, 0);
-  assert.match(text, /^\[lycao\]/); for (const x of ['모두 main에 들어 있습니다', '모델을 게임에 넣기', '다 깎았습니다', a.id]) assert.ok(text.includes(x), x);
+  assert.match(text, /^\[lycao\]/); for (const x of [ko('relay.merged', { into: 'main' }), '모델을 게임에 넣기', '다 깎았습니다', a.id]) assert.ok(text.includes(x), x);
   assert.equal(readFileSync(join(src, 'model.txt'), 'utf8'), 'm\n'); assert.equal(git(src, 'log', '-1', '--format=%s'), 'feat: 모델'); assert.deepEqual(await check(), []); assert.ok(text.includes(`[[done: ${a.id}]]`)); assert.deepEqual(watchesOf(b.id).map(w => [w.goal, w.busy, !!w.stay]), [[true, false, false]]); assert.deepEqual(await reached(b, a.id), []);
   // 받는 쪽이 main을 받아 오면, 받아 온 것은 자기가 바꾼 것으로 치지 않는다
   git(b.cwd, 'merge', '-q', 'main'); const wt = R.loadState(b.dir).worktree; assert.deepEqual([W.changes(wt), W.commitsOf(wt)], [[], 0]);
@@ -55,17 +56,17 @@ test('기다리기: 끝나면 합쳐도 된다고 적은 것을 묻지 않고 �
 test('기다리기: 묻고 멈춘 것이나 안 합친 것도 그대로 알리고, 다시 기다리면 새 답이 올 때만 깨운다', async () => {
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'), wait = () => addWatch(b.id, a.id, { task: '넣기' });
   writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '색은 어떻게 할까요?'); wait();
-  const [[, first]] = await check(); assert.match(first, /색은 어떻게/); assert.match(first, /커밋하지 않은 파일 1개/); assert.equal(existsSync(join(src, 'm.txt')), false);
-  assert.match(first, /계속 기다립니다/); assert.deepEqual(watchesOf(b.id).map(w => [w.stay, w.busy]), [[true, false]]); // 화면이 '머지 대기 중'으로 보인다
+  const [[, first]] = await check(); assert.match(first, /색은 어떻게/); assert.match(first, koRe('relay.left', { files: '1' })); assert.equal(existsSync(join(src, 'm.txt')), false);
+  assert.match(first, koRe('relay.stay')); assert.deepEqual(watchesOf(b.id).map(w => [w.stay, w.busy]), [[true, false]]); // 화면이 '머지 대기 중'으로 보인다
   assert.deepEqual(await check(), []); // 다 들어갈 때까지 계속 기다리되, 같은 답으로 또 깨우지 않는다
   wait(); assert.deepEqual(await check(), []);
-  ai(a, '빨강으로 했습니다', { merge: { title: 'feat: 빨강' } }); assert.match((await check())[0][1], /모두 main에/); assert.deepEqual(await check(), []); assert.deepEqual(await reached(b, a.id), []);
+  ai(a, '빨강으로 했습니다', { merge: { title: 'feat: 빨강' } }); assert.match((await check())[0][1], koRe('relay.merged', { into: 'main' })); assert.deepEqual(await check(), []); assert.deepEqual(await reached(b, a.id), []);
 });
 
 // 근거: 사용자 요구. 저쪽이 한 번 멈췄다고 끝난 것으로 치지 않고, 맡긴 목적을 이루면 꺼진다
 test('목적을 이룰 때까지: 저쪽이 묻고 멈추면 알리되 계속 기다리고, 다시 멈출 때마다 한 번씩 깨우고, 이뤘다고 하면 끝난다', async () => {
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'); addWatch(b.id, a.id, { task: '색 알려 주기' });
-  ai(a, '무슨 색으로 할까요?'); const [[, first]] = await check(); assert.match(first, /무슨 색으로[^]*/); assert.match(first, /시작하지 말고 사용자에게/);
+  ai(a, '무슨 색으로 할까요?'); const [[, first]] = await check(); assert.match(first, /무슨 색으로[^]*/); assert.match(first, koRe('relay.goal'));
   for (let i = 0; i < 3; i++) assert.deepEqual(await check(), []); assert.equal(watchesOf(b.id).length, 1); // 같은 답으로 또 깨우지 않는다
   user(a, '빨강'); ai(a, '빨강으로 끝냈습니다'); assert.match((await check())[0][1], /빨강으로 끝냈습니다/); assert.equal(watchesOf(b.id).length, 1);
   assert.equal((await reached(b, '없는 채팅')).length, 1); assert.deepEqual(await reached(b, a.id), []); user(a, '또'); ai(a, '다른 일'); assert.deepEqual(await check(), []);
@@ -81,14 +82,14 @@ test('목적을 이룰 때까지: 이뤘다고 한 뒤에 새로 건 것은 지�
 test('기다리기: 합치지 못하면 까닭을 알린다', async () => {
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임');
   writeFileSync(join(a.cwd, 'a.txt'), '저쪽\n'); writeFileSync(join(src, 'a.txt'), '이쪽\n'); git(src, 'commit', '-qam', '이쪽'); ai(a, '끝', { merge: { title: 'x' } });
-  addWatch(b.id, a.id, { task: '넣기' }); assert.match((await check())[0][1], /머지하지 못했습니다/); assert.equal(readFileSync(join(src, 'a.txt'), 'utf8'), '이쪽\n'); assert.ok(R.loadHistory(a.dir).some(e => e.event === 'merge-failed'));
+  addWatch(b.id, a.id, { task: '넣기' }); assert.match((await check())[0][1], koRe('relay.mergeFailed')); assert.equal(readFileSync(join(src, 'a.txt'), 'utf8'), '이쪽\n'); assert.ok(R.loadHistory(a.dir).some(e => e.event === 'merge-failed'));
 });
 
 // 근거: 사용자가 고치라고 한 것: 다른 채팅이 충돌을 풀어 합쳤는데 "합칠까요?"와 실패 표시, 기다리는 중이 그대로 남아 있었다
 const events = c => R.loadHistory(c.dir).filter(e => e.event?.startsWith('merge')).map(e => [e.event, !!e.git?.elsewhere]);
 const clash = async () => { // a가 끝냈지만 main과 부딪쳐 못 합쳤고, b가 그것을 기다린다
   const src = repo(), a = chan(src, '아이콘'), b = chan(src, '받는 쪽'); writeFileSync(join(a.cwd, 'a.txt'), '저쪽\n'); git(a.cwd, 'commit', '-qam', 'feat: 아이콘'); writeFileSync(join(src, 'a.txt'), '이쪽\n'); git(src, 'commit', '-qam', '이쪽');
-  ai(a, '끝', { merge: { title: 'feat: 아이콘' } }); addWatch(b.id, a.id, { task: '받기' }); assert.match((await check())[0][1], /머지하지 못했습니다/); assert.equal(watchesOf(b.id).length, 1); return { src, a, b };
+  ai(a, '끝', { merge: { title: 'feat: 아이콘' } }); addWatch(b.id, a.id, { task: '받기' }); assert.match((await check())[0][1], koRe('relay.mergeFailed')); assert.equal(watchesOf(b.id).length, 1); return { src, a, b };
 };
 const take = (cwd, a) => { spawnSync('git', ['-C', cwd, 'merge', '-q', R.loadState(a.dir).worktree.branch]); writeFileSync(join(cwd, 'a.txt'), '둘 다\n'); git(cwd, 'commit', '-qam', '충돌 풀기'); };
 test('다른 채팅이 받아서 합치면: 물음과 실패를 거두는 기록이 한 번 남고, 합친 채팅의 기다리기는 깨우지 않고 끝난다', async () => {
@@ -101,7 +102,7 @@ test('다른 채팅이 받아서 합치면: 물음과 실패를 거두는 기록
 });
 test('안 합쳐져서 기다리던 것을 사용자가 합치면 한 번 깨워 이어서 한다', async () => {
   const { src, a, b } = await clash(); take(src, a);
-  assert.deepEqual(await check(), []); const said = await check(); assert.equal(said.length, 1); assert.equal(said[0][0], b.id); assert.match(said[0][1], /모두 main에[^]*받기/); assert.deepEqual([await check(), await reached(b, a.id)], [[], []]);
+  assert.deepEqual(await check(), []); const said = await check(); assert.equal(said.length, 1); assert.equal(said[0][0], b.id); assert.match(said[0][1], new RegExp(`${koRe('relay.merged', { into: 'main' }).source}[^]*받기`)); assert.deepEqual([await check(), await reached(b, a.id)], [[], []]);
 });
 test('합칠지 물은 뒤에 커밋을 되돌렸거나 남의 커밋만 받아 온 것은 합친 것으로 적지 않는다', () => {
   const src = repo(), a = chan(src, '되돌림'), first = git(a.cwd, 'rev-parse', 'HEAD'); writeFileSync(join(a.cwd, 'x.txt'), 'x\n'); git(a.cwd, 'add', '-A'); git(a.cwd, 'commit', '-qm', 'x'); ai(a, '끝', { merge: { title: 'x' } });
@@ -115,7 +116,7 @@ test('버튼으로 넘기기: 이 대화가 끝나면 합친 뒤 저 대화에 �
   removeWatch(b.id + 'x', watchView(a.id)[0].id); assert.equal(watchView(a.id).length, 1); removeWatch(a.id, watchView(a.id)[0].id); assert.deepEqual([watchView(a.id), watchView(b.id)], [[], []]);
   give(); assert.deepEqual(await check(), []); // 아직 아무 답도 없다
   writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '다 깎았습니다', { merge: { title: 'feat: 모델' } });
-  const said = await check(); assert.equal(said.length, 1); assert.equal(said[0][0], b.id); for (const x of ['[lycao]', '게임에 넣기', '다 깎았습니다', '이 대화로 전달합니다', 'git merge main']) assert.ok(said[0][1].includes(x), x);
+  const said = await check(); assert.equal(said.length, 1); assert.equal(said[0][0], b.id); for (const x of ['[lycao]', '게임에 넣기', '다 깎았습니다', 'git merge main']) assert.ok(said[0][1].includes(x), x); assert.match(said[0][1], koRe('watch.giveMsg'));
   assert.ok(existsSync(join(src, 'm.txt'))); assert.deepEqual(await check(), []); assert.equal(watchView(a.id).length, 1); await reached(b, a.id); assert.deepEqual(watchView(a.id), []);
   addWatch(b.id, a.id, { task: '먼저 맡긴 일' }); give(); assert.equal(watchView(b.id).length, 1); assert.equal(watchView(b.id)[0].task, '먼저 맡긴 일\n게임에 넣기'); // 기다리던 일을 지우지 않는다
   assert.throws(() => giveWork(a.id, a.id, { task: 'x' }));
@@ -144,11 +145,11 @@ test('넘기기: 합치지 않은 변경이 있으면 보내지 않고 먼저 �
 test('넘기기: 못 고르거나 일을 못 받는 대화, 읽기만 권한, 시키지 않은 푸시는 보내지 않고 돌려준다', async () => {
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'), all = [talk(a, '모델'), talk(b, '게임')]; user(a, '게임 방에 넘겨'); ai(a, '네');
   const tell = async (to, text, talks = all) => { postRelay(a.id, { op: 'tell', to, text }); const r = await run(talks); assert.equal(hasRelays(), false); return r; };
-  for (const [to, text, why, talks] of [['소리', '해', /하나로 특정하지/], ['모델', '해', /하나로 특정하지/], ['게임', '해', /맞는 대화가 없습니다/, [talk(a, '모델'), talk(b, '게임', { canTell: false })]], ['게임', '합치고 푸시해', /시키지 않은 일.*푸시/]]) { const r = await tell(to, text, talks); assert.deepEqual(r.said, [], text); assert.match(r.back[0][1], why); }
-  assert.equal((await tell('게임', '커밋하고 머지해 줘')).said.length, 1); user(a, '푸시까지 해'); { const r = await tell('게임', '합치고 푸시해'); assert.equal(r.said.length, 1); assert.match(JSON.stringify(r.said[0]), /푸시를 부탁받았으면 사용자가 시킨 것/); } // 허락도 같이 간다
-  { user(a, '저쪽도 푸시 드가자고 해'); const r = await tell('게임', '합치고 푸시해 | push: 저쪽도 푸시 드가자고'); assert.match(r.said[0][1], /푸시를 부탁받았으면 사용자가 시킨 것/); assert.doesNotMatch(r.said[0][1], /드가자고/); } // 옮겨 적은 말은 떼고 보낸다
-  assert.match(JSON.stringify((await tell('게임', '커밋하고 머지해 줘')).said[0]), /푸시, 배포, 삭제는 사용자가 이 대화에서 직접/); // 푸시를 맡기지 않는 말에는 허락을 붙이지 않는다
-  const st = R.loadState(a.dir); st.members[0].perm = 'read'; R.saveState(a.dir, st); assert.match((await tell('게임', '해')).back[0][1], /읽기 전용/);
+  for (const [to, text, why, talks] of [['소리', '해', koRe('relay.which')], ['모델', '해', koRe('relay.which')], ['게임', '해', koRe('relay.noTalk'), [talk(a, '모델'), talk(b, '게임', { canTell: false })]], ['게임', '합치고 푸시해', koRe('relay.held', { risk: '푸시' })]]) { const r = await tell(to, text, talks); assert.deepEqual(r.said, [], text); assert.match(r.back[0][1], why); }
+  assert.equal((await tell('게임', '커밋하고 머지해 줘')).said.length, 1); user(a, '푸시까지 해'); { const r = await tell('게임', '합치고 푸시해'); assert.equal(r.said.length, 1); assert.match(r.said[0][1], koRe('relay.fromPush')); } // 허락도 같이 간다
+  { user(a, '저쪽도 푸시 드가자고 해'); const r = await tell('게임', '합치고 푸시해 | push: 저쪽도 푸시 드가자고'); assert.match(r.said[0][1], koRe('relay.fromPush')); assert.doesNotMatch(r.said[0][1], /드가자고/); } // 옮겨 적은 말은 떼고 보낸다
+  assert.match((await tell('게임', '커밋하고 머지해 줘')).said[0][1], koRe('relay.from')); // 푸시를 맡기지 않는 말에는 허락을 붙이지 않는다
+  const st = R.loadState(a.dir); st.members[0].perm = 'read'; R.saveState(a.dir, st); assert.match((await tell('게임', '해')).back[0][1], koRe('relay.readOnly'));
 });
 
 test('시키지 않은 일: 하지 말라고 한 것도, 다른 대화가 시킨 것도 사용자가 시킨 것으로 치지 않는다', () => {
@@ -159,25 +160,25 @@ test('시키지 않은 일: 하지 말라고 한 것도, 다른 대화가 시킨
 });
 
 test('다른 앱의 폴더도 기본 브랜치에 들어갔는지 본다', () => {
-  const src = repo(), far = join(tmp, 'orca-tree'); git(src, 'worktree', 'add', '-q', '-b', 'otter', far); assert.match(mergeState(far), /모두 main에/);
-  writeFileSync(join(far, 'm.txt'), 'm\n'); assert.match(mergeState(far), /파일 1개, 머지하지 않은 커밋 0개 \(브랜치 otter\)/); git(far, 'add', '-A'); git(far, 'commit', '-qm', 'm'); assert.match(mergeState(far), /파일 0개, 머지하지 않은 커밋 1개/);
-  git(src, 'merge', '-q', 'otter'); assert.match(mergeState(far), /모두 main에/); writeFileSync(join(src, 'z'), ''); assert.match(mergeState(src), /main에서 바로/); assert.match(mergeState(tmp), /git 저장소가 아니/); assert.match(mergeState('/없는/폴더'), /git 저장소가 아니/);
+  const src = repo(), far = join(tmp, 'orca-tree'); git(src, 'worktree', 'add', '-q', '-b', 'otter', far); assert.match(mergeState(far), koRe('relay.merged', { into: 'main' }));
+  writeFileSync(join(far, 'm.txt'), 'm\n'); assert.match(mergeState(far), koRe('relay.left', { files: 1, commits: 0, branch: 'otter' })); git(far, 'add', '-A'); git(far, 'commit', '-qm', 'm'); assert.match(mergeState(far), koRe('relay.left', { files: 0, commits: 1 }));
+  git(src, 'merge', '-q', 'otter'); assert.match(mergeState(far), koRe('relay.merged', { into: 'main' })); writeFileSync(join(src, 'z'), ''); assert.match(mergeState(src), koRe('relay.dirtyMain', { into: 'main' })); assert.match(mergeState(tmp), koRe('relay.noGit')); assert.match(mergeState('/없는/폴더'), koRe('relay.noGit'));
 });
 
 test('채팅의 [[push]]: 사용자가 시켰을 때만, 먼저 합치고 lycao가 올린다. 안 합친 것이 남으면 한 번 돌려보낸다', async () => {
   assert.deepEqual(takeMarks('올리겠습니다.\n[[merge: feat: m]]\n[[push]]'), { text: '올리겠습니다.', merge: 'feat: m', relays: [{ op: 'push', to: '', text: '' }] }); assert.deepEqual(takeMarks('네.\n[[push: 푸시 드가자]]'), { text: '네.', relays: [{ op: 'push', to: '', text: '푸시 드가자' }] }); assert.equal(takeMarks('끝에 [[push]]를 씁니다').relays, undefined);
   const src = repo(), far = join(tmp, 'far.git'); git(tmp, 'init', '-q', '--bare', far); git(src, 'remote', 'add', 'origin', far); git(src, 'push', '-q', '-u', 'origin', 'main'); const top = () => git(far, 'log', '-1', '--format=%s', 'main');
   const a = chan(src, '모델'), all = [talk(a, '모델')], push = async (text = '') => { postRelay(a.id, { op: 'push', to: '', text }); const r = await run(all); await pushesDone(); assert.equal(hasRelays(), false); assert.deepEqual(r.said, []); return r.back[0]?.[1]; };
-  user(a, '푸시 버튼 만들어'); writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '끝', { merge: { title: 'feat: m' } }); assert.match(await push(), /푸시를 요청한 메시지를.*찾지 못했습니다/); assert.equal(existsSync(join(src, 'm.txt')), false); // 시키지 않았으면 합치지도 않는다
-  user(a, '푸시 드가자'); ai(a, '올리겠습니다'); assert.match(await push(), /찾지 못했습니다/); assert.match(await push('배포 드가자'), /찾지 못했습니다/); const first = await push('푸시 드가자'); assert.match(first, /머지하지 않은 것이 있습니다/); assert.match(first, /\[\[push: 사용자가 한 말\]\]/); assert.equal(top(), '처음');
+  user(a, '푸시 버튼 만들어'); writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '끝', { merge: { title: 'feat: m' } }); assert.match(await push(), koRe('push.notAsked')); assert.equal(existsSync(join(src, 'm.txt')), false); // 시키지 않았으면 합치지도 않는다
+  user(a, '푸시 드가자'); ai(a, '올리겠습니다'); assert.match(await push(), koRe('push.notAsked')); assert.match(await push('배포 드가자'), koRe('push.notAsked')); const first = await push('푸시 드가자'); assert.match(first, koRe('push.unmerged', { into: 'main', files: 1, commits: 0 })); assert.equal(top(), '처음');
   user(a, first); ai(a, '합치고 올리겠습니다', { merge: { title: 'feat: m' } }); assert.equal(await push('푸시 드가자'), undefined); assert.equal(top(), 'feat: m'); assert.equal(R.loadHistory(a.dir).at(-1).event, 'pushed');
-  ai(a, '또'); assert.match(await push('푸시 드가자'), /푸시를 요청한 메시지를.*찾지 못했습니다/); // 한 번 시킨 것은 한 번만
+  ai(a, '또'); assert.match(await push('푸시 드가자'), koRe('push.notAsked')); // 한 번 시킨 것은 한 번만
 });
 
 test('채팅의 [[push]]: 커밋이 하나도 없는 새 저장소면 첫 커밋을 하라고 돌려보내고, 커밋하면 처음 올린다', async () => {
   const d = realpathSync(mkdtempSync(join(tmp, 'fresh-'))), far = join(tmp, 'fresh.git'); git(tmp, 'init', '-q', '--bare', '-b', 'main', far); git(d, 'init', '-q', '-b', 'main'); git(d, 'remote', 'add', 'origin', far); writeFileSync(join(d, 'a.txt'), 'a\n');
   const a = chan(d, '새 저장소'), push = async () => { postRelay(a.id, { op: 'push', to: '', text: '푸시 드가자' }); const r = await run([talk(a, '새 저장소')]); await pushesDone(); return r.back[0]?.[1]; };
-  user(a, '푸시 드가자'); ai(a, '네'); assert.match(await push(), /커밋이 하나도 없습니다/); git(d, 'add', '-A'); git(d, 'commit', '-qm', '첫 커밋'); assert.equal(await push(), undefined); assert.equal(R.loadHistory(a.dir).at(-1).event, 'pushed'); assert.equal(git(far, 'log', '-1', '--format=%s', 'main'), '첫 커밋');
+  user(a, '푸시 드가자'); ai(a, '네'); assert.match(await push(), koRe('push.noCommits')); git(d, 'add', '-A'); git(d, 'commit', '-qm', '첫 커밋'); assert.equal(await push(), undefined); assert.equal(R.loadHistory(a.dir).at(-1).event, 'pushed'); assert.equal(git(far, 'log', '-1', '--format=%s', 'main'), '첫 커밋');
 });
 
 test('넘기기: 먼저 합쳐 둔 것도, 받는 폴더가 옛것이면 받아 오라고 적는다. 이미 최신이거나 다른 저장소면 적지 않는다', async () => {

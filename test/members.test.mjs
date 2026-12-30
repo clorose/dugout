@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-members-'));
 Object.assign(process.env, { LYCAO_ROOT: join(tmp, 'root'), DUGOUT_ROOT: join(tmp, 'root') });
@@ -70,7 +71,7 @@ test('모델 이름이 여럿에 걸리면 고르지 않고 후보를 알려 준
   // [L2·EP·invalid] 틀린 모델로 시작하면 토론 도중에야 오류가 난다. 원인: 여럿에 걸림
   fakeModels(t);
   await assert.rejects(parseSeats('클로드:claude'), e => {
-    assert.match(e.message, /^Claude 모델 "claude"에 맞는 것이 여럿입니다: /);
+    assert.match(e.message, koRe('err.modelAmbiguous', { name: 'Claude', word: 'claude' }));
     for (const id of ['claude-opus-5', 'claude-sonnet-5', 'claude-haiku-5']) assert.ok(e.message.includes(`\`${id}\``), id);
     return true;
   });
@@ -79,14 +80,14 @@ test('모델 이름이 여럿에 걸리면 고르지 않고 후보를 알려 준
 test('없는 모델이면 고를 수 있는 모델을 알려 준다', async t => {
   // [L2·EP·invalid] 원인: 목록에 없음
   fakeModels(t);
-  await assert.rejects(parseSeats('클로드:gemini-pro'), says(/^Claude에 "gemini-pro" 모델이 없습니다\. 선택 가능한 모델: `claude-opus-5`, `claude-sonnet-5`, `claude-haiku-5`$/));
+  await assert.rejects(parseSeats('클로드:gemini-pro'), { message: ko('err.modelMissing', { name: 'Claude', word: 'gemini-pro' }) + ko('err.modelChoices', { list: '`claude-opus-5`, `claude-sonnet-5`, `claude-haiku-5`' }) });
 });
 
 test('모르는 이름이 하나라도 있으면 아무도 부르지 않고 부를 수 있는 이름을 알려 준다', async t => {
   // [L2·EP·invalid] 원인: 모르는 참가자 · [L3·Neg] 앞의 이름만 받아 일부만 초대하면 안 된다
   fakeModels(t);
-  await assert.rejects(parseSeats('클로드 바드 코덱스'), says(/^모르는 참가자입니다: 바드\n부를 수 있는 참가자: 클로드, 코덱스, GLM, 제미나이$/));
-  await assert.rejects(parseSeats(':opus'), says(/^모르는 참가자입니다: /));
+  await assert.rejects(parseSeats('클로드 바드 코덱스'), says(koRe('err.memberUnknown', { name: '바드', choices: '클로드, 코덱스, GLM, 제미나이' })));
+  await assert.rejects(parseSeats(':opus'), says(koRe('err.memberUnknown')));
 });
 
 test('이름을 하나도 안 적으면 자리가 없다', async () => {
@@ -107,13 +108,13 @@ test('방 참가자를 한글 이름, 별명, 번호 붙인 이름, ID로 찾는
 
 test('같은 AI가 여럿인데 번호를 안 붙이면 고르지 않고 번호를 붙이라고 한다', () => {
   // [L2·EP·invalid] 원인: 여럿. README "같은 AI가 여럿이면 … 번호를 붙인다"
-  assert.throws(() => findMembers('클로드', trio()), says(/^클로드가 여럿입니다\. 번호를 붙여 주세요: Claude1, Claude2$/));
+  assert.throws(() => findMembers('클로드', trio()), says(koRe('err.memberAmbiguous', { name: '클로드', list: 'Claude1, Claude2' })));
 });
 
 test('방에 없는 참가자는 찾지 못한다', async t => {
   // [L2·EP·invalid] 원인마다 따로: 없는 AI / 없는 번호 / 모르는 이름 · [L3·Neg] 하나라도 없으면 나머지도 돌려주지 않는다
   for (const [name, text, shown] of [['방에 없는 AI', 'GLM', 'GLM'], ['없는 번호', '클로드3', '클로드3'], ['모르는 이름', '바드', '바드'], ['여럿 중 하나가 없음', '코덱스 제미나이', '제미나이']]) {
-    await t.test(name, () => assert.throws(() => findMembers(text, trio()), says(new RegExp(`^이 토론에 없는 참가자입니다: ${shown}$`))));
+    await t.test(name, () => assert.throws(() => findMembers(text, trio()), says(koRe('err.memberNotHere', { name: shown }))));
   }
 });
 
@@ -122,7 +123,7 @@ test('같은 AI 둘 중 하나가 나간 뒤에는 번호 없이도 남은 참�
   const left = [{ id: 'claude-2', cli: 'claude', label: 'Claude' }, { id: 'codex', cli: 'codex', label: 'Codex' }];
   await t.test('클로드', () => assert.deepEqual(findMembers('클로드', left).map(m => m.id), ['claude-2']));
   await t.test('클로드2', () => assert.deepEqual(findMembers('클로드2', left).map(m => m.id), ['claude-2']));
-  await t.test('클로드1은 나갔다', () => assert.throws(() => findMembers('클로드1', left), /이 토론에 없는 참가자입니다: 클로드1/));
+  await t.test('클로드1은 나갔다', () => assert.throws(() => findMembers('클로드1', left), koRe('err.memberNotHere', { name: '클로드1' })));
 });
 
 test('cli가 없는 예전 방의 참가자도 찾는다', () => {
@@ -148,5 +149,5 @@ test('모델 뒤에 @노력 수준을 붙여 부르고, 그 AI에 없는 수준�
   assert.deepEqual(await parseSeats('클로드:opus@high 클로드:@low'), [{ cli: 'claude', model: 'anthropic/claude-opus-5@high' }, { cli: 'claude', model: '@low' }]);
   await assert.rejects(parseSeats('클로드:opus@max'), /low, high/);
   await assert.rejects(parseSeats('GLM:glm-5@high'));
-  assert.equal(showSeat({ cli: 'claude', model: 'opus@high' }), 'Claude (opus · 높음)');
+  assert.equal(showSeat({ cli: 'claude', model: 'opus@high' }), `Claude (opus · ${ko('effort.high')})`);
 });

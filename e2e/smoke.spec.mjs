@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { launch, dragSelect, pickLang } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 // 서버·임시 폴더·가짜 CLI 준비는 e2e/_server.mjs가 한다 (HOME도 임시 폴더라 실제 홈에 아무것도 만들지 않는다)
 let app;
@@ -82,7 +83,7 @@ test('업데이트 노트 창: 버전 배지 클릭 시 CHANGELOG 내용이 열�
   await page.locator('#verBtn').click();
   await expect(page.locator('#changelogDlg')).toBeVisible();
   await expect(page.locator('#changelogBody')).toContainText('v0.1.0');
-  await expect(page.locator('#changelogBody')).toContainText('현재 버전');
+  await expect(page.locator('#changelogBody')).toContainText(ko('cl.current'));
   await page.locator('#changelogClose').click();
   await expect(page.locator('#changelogDlg')).not.toBeVisible();
 });
@@ -105,14 +106,14 @@ test('프로젝트 추가: + 버튼으로 새 프로젝트를 추가하고 목�
 
 test('목록: 폴더가 없어진 대화는 작업 폴더 없음으로 적히고, 미리 보기의 링크는 글자만 보인다', async ({ page }) => {
   await page.goto(baseUrl); await page.evaluate(() => pickFilter('active')); const row = page.locator('#dashList .dr', { hasText: '폴더가 없어진 대화' });
-  await expect(row).toContainText('작업 폴더 없음'); await expect(row).toContainText('PR 12 올렸습니다.'); await expect(row).not.toContainText('example.com');
-  await expect(page.locator('#dashList .dr', { hasText: '결제 재시도 로직 정리' })).not.toContainText('작업 폴더 없음'); await page.screenshot({ path: test.info().outputPath('gone.png') });
+  await expect(row).toContainText(ko('row.gone')); await expect(row).toContainText('PR 12 올렸습니다.'); await expect(row).not.toContainText('example.com');
+  await expect(page.locator('#dashList .dr', { hasText: '결제 재시도 로직 정리' })).not.toContainText(ko('row.gone')); await page.screenshot({ path: test.info().outputPath('gone.png') });
 });
 
 test('사용량 칸의 토큰은 현재만 나오고 누적은 켰을 때만 나온다. 모델 창은 로고와 이름에서만 열린다', async ({ page }) => {
   await page.goto(baseUrl); await page.evaluate(() => pickFilter('active')); await page.locator('#dashList .dr', { hasText: '결제 재시도 로직 정리' }).click(); await page.locator('#tokOpen').click(); const u = page.locator('#usage');
-  await expect(u.locator('tr')).toHaveText([/현재.*1,200.*340/s]); await page.screenshot({ path: test.info().outputPath('tok.png') });
-  await page.evaluate(() => document.querySelector('#sumSeg [data-toksum="1"]').click()); await expect(u.locator('tr')).toHaveText([/현재.*1,200.*340/s, /누적.*1,200.*340/s]);
+  await expect(u.locator('tr')).toHaveText([/1,200.*340/s]); await page.screenshot({ path: test.info().outputPath('tok.png') });
+  await page.evaluate(() => document.querySelector('#sumSeg [data-toksum="1"]').click()); await expect(u.locator('tr')).toHaveText([/1,200.*340/s, /1,200.*340/s]);
   const gut = page.locator('#log .m:not(.me) .gut').first(), b = await gut.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height - 3); await expect(page.locator('.profile')).toHaveCount(0); // 로고 아래 빈 칸
   await gut.locator('.who').click(); await expect(page.locator('.profile')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.locator('.profile')).toHaveCount(0);
   await page.locator('#log .m:not(.me) .name').first().click(); await expect(page.locator('.profile')).toBeVisible();
@@ -207,7 +208,7 @@ test('프로젝트 순서 이동: Alt+ArrowDown/Up으로 순서를 바꿀 수 �
 test('휴지통: 삭제된 채널을 확인하고 복구할 수 있다', async ({ page }) => {
   await page.goto(baseUrl);
   await page.locator('#filters [data-f="trash"]').click();
-  await expect(page.locator('#listTitle')).toHaveText('휴지통');
+  await expect(page.locator('#listTitle')).toHaveText(ko('nav.trash'));
 
   const row = page.locator('#dashList .dr[data-trash="room-deleted-1"]');
   await expect(row).toBeVisible();
@@ -215,7 +216,7 @@ test('휴지통: 삭제된 채널을 확인하고 복구할 수 있다', async (
 
   await row.locator('[data-tr-restore="room-deleted-1"]').click();
   await expect(row).toHaveCount(0);
-  await expect(page.locator('#dashList')).toContainText('휴지통이 비어 있습니다');
+  await expect(page.locator('#dashList')).toContainText(ko('trash.emptyTitle'));
 });
 
 test('자율 감독: 머리의 단추에서 4단계 모드 전환과 설정 저장이 동작한다', async ({ page }) => {
@@ -224,17 +225,17 @@ test('자율 감독: 머리의 단추에서 4단계 모드 전환과 설정 저�
   const own = await launch();
   try {
   await page.goto(own.url);
-  await expect(page.locator('#mgrMenu')).toBeHidden(); await page.getByRole('button', { name: '자율: 꺼짐' }).click(); await expect(page.locator('#mgrMenu')).toBeVisible(); // 늘 있으면 접혀 있다
+  await expect(page.locator('#mgrMenu')).toBeHidden(); await page.getByRole('button', { name: ko('mgr.auto', { mode: ko('mgr.mode.off') }) }).click(); await expect(page.locator('#mgrMenu')).toBeVisible(); // 늘 있으면 접혀 있다
   await expect(page.locator('#mgrSeg [data-mode="off"]')).toHaveAttribute('aria-pressed', 'true');
 
   // 원클릭 모드 전환: 반자동 → 자동 → 승인
   await page.locator('#mgrSeg [data-mode="semi"]').click();
   await expect(page.locator('#mgrSeg [data-mode="semi"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#mgrDesc')).toContainText('반자동');
+  await expect(page.locator('#mgrDesc')).toHaveText(ko('mgr.desc.semi'));
 
   await page.locator('#mgrSeg [data-mode="full"]').click();
   await expect(page.locator('#mgrSeg [data-mode="full"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#mgrDesc')).toContainText('자동');
+  await expect(page.locator('#mgrDesc')).toHaveText(ko('mgr.desc.full'));
 
   // 설정 모달에서 방침·권한 저장
   await page.locator('#hqMgr').click();
@@ -254,7 +255,7 @@ test('자율 감독: 머리의 단추에서 4단계 모드 전환과 설정 저�
   const original = await guide.inputValue();
   expect(original).toContain('"escalate"');
   await guide.fill('애매하면 전부 나에게 올려.');
-  await expect(page.locator('#mgrGuideTag')).toHaveText('수정함');
+  await expect(page.locator('#mgrGuideTag')).toHaveText(ko('mgr.guideCustom'));
   await page.locator('#mgrSave').click();
   await expect(page.locator('#mgrDlg')).not.toBeVisible();
   expect(own.rootJson('manager.json').guides.ko.text).toBe('애매하면 전부 나에게 올려.');

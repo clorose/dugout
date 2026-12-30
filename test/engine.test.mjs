@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, exist
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-engine-')), root = join(tmp, 'root'), work = join(tmp, 'work');
 for (const d of [root, work, join(tmp, 'home')]) mkdirSync(d, { recursive: true });
@@ -93,7 +94,7 @@ test('참가자를 안 정한 채널은 Claude와 Codex이고 의장은 Claude�
   assert.equal(E.chairOf(k), 'claude');
   const { text } = await cmd(k, '!참가자');
   assert.match(text, /\*\*Claude ⭐, Codex\*\*/);
-  assert.match(text, /의장: \*\*Claude\*\*/);
+  assert.match(text, koRe('eng.chairIs', { name: 'Claude' }));
   assert.equal(E.hasSeats(k), false, '보기만 해서는 저장하지 않는다');
 });
 
@@ -104,7 +105,7 @@ test('!초대: 적은 순서대로 뒤에 붙고 다른 채널에는 영향이 �
   const { text } = await cmd(k, '!초대 z.ai AGY');
   assert.deepEqual(E.seatsOf(k).map(s => s.cli), ['claude', 'codex', 'glm', 'agy']);
   assert.match(text, /\*\*Claude ⭐, Codex, GLM, Antigravity\*\*/);
-  assert.match(text, /다음 토론부터 적용/);
+  assert.match(text, koRe('eng.fromNext'));
   assert.equal(E.hasSeats(k), true);
   assert.deepEqual(E.seatsOf(other), [{ cli: 'claude', model: null }, { cli: 'codex', model: null }]);
   assert.equal(E.hasSeats(other), false);
@@ -122,7 +123,7 @@ test('!초대: 같은 AI를 모델을 달리해 또 넣으면 번호와 모델�
 test('!초대: 모르는 이름이나 없는 모델이면 이유를 알리고 참가자를 바꾸지 않는다', async t => {
   // [L2·EP·invalid] 원인마다 따로 · [L3·Neg] 실패하면 저장하지 않는다
   fakeModels(t);
-  for (const [name, text, why] of [['모르는 이름', '!초대 GLM 바드', /모르는 참가자입니다: 바드/], ['없는 모델', '!초대 클로드:없는거', /Claude에 "없는거" 모델이 없습니다/]]) await t.test(name, async () => {
+  for (const [name, text, why] of [['모르는 이름', '!초대 GLM 바드', koRe('err.memberUnknown', { name: '바드' })], ['없는 모델', '!초대 클로드:없는거', koRe('err.modelMissing', { name: 'Claude', word: '없는거' })]]) await t.test(name, async () => {
     const k = key();
     assert.match((await cmd(k, text)).text, why);
     assert.equal(E.hasSeats(k), false);
@@ -137,7 +138,7 @@ test('!내보내기: 셋에서 하나를 빼면 둘이 남고, 둘에서는 뺄 
   await cmd(k, '!초대 GLM');
   assert.match((await cmd(k, '!내보내기 코덱스')).text, /\*\*Claude ⭐, GLM\*\*/);
   assert.deepEqual(E.seatsOf(k).map(s => s.cli), ['claude', 'glm']);
-  assert.equal((await cmd(k, '!내보내기 GLM')).text, '토론은 둘 이상이 있어야 합니다. 먼저 다른 참가자를 초대해 주세요.');
+  assert.equal((await cmd(k, '!내보내기 GLM')).text, ko('eng.needTwo'));
   assert.deepEqual(E.seatsOf(k).map(s => s.cli), ['claude', 'glm']);
 });
 
@@ -146,7 +147,7 @@ test('!내보내기: 같은 AI가 여럿이면 번호로 고른 자리만 뺀다
   fakeModels(t);
   const k = key();
   await cmd(k, '!초대 클로드:opus');
-  assert.match((await cmd(k, '!내보내기 클로드')).text, /클로드가 여럿입니다\. 번호를 붙여 주세요: Claude1, Claude2/);
+  assert.match((await cmd(k, '!내보내기 클로드')).text, koRe('err.memberAmbiguous', { name: '클로드', list: 'Claude1, Claude2' }));
   assert.equal(E.seatsOf(k).length, 3);
   await cmd(k, '!내보내기 클로드1');
   assert.deepEqual(E.seatsOf(k), [{ cli: 'codex', model: null }, { cli: 'claude', model: 'opus' }]);
@@ -155,7 +156,7 @@ test('!내보내기: 같은 AI가 여럿이면 번호로 고른 자리만 뺀다
 test('!내보내기: 채널에 없는 참가자면 없다고 알린다', async () => {
   // [L2·EP·invalid] 원인: 채널에 없음
   const k = key();
-  assert.equal((await cmd(k, '!내보내기 GLM')).text, '이 채널에 없는 참가자입니다: GLM');
+  assert.equal((await cmd(k, '!내보내기 GLM')).text, ko('err.memberNotInChannel', { name: 'GLM' }));
   assert.equal(E.hasSeats(k), false);
 });
 
@@ -171,7 +172,7 @@ test('!순서: 적은 참가자를 맨 앞(⭐)에 세우고 나머지는 원래
     assert.deepEqual(E.seatsOf(k).map(s => s.cli), ['glm', 'claude', 'codex']);
   });
   await t.test('없는 참가자면 순서를 바꾸지 않는다', async () => {
-    assert.equal((await cmd(k, '!순서 제미나이')).text, '이 채널에 없는 참가자입니다: 제미나이');
+    assert.equal((await cmd(k, '!순서 제미나이')).text, ko('err.memberNotInChannel', { name: '제미나이' }));
     assert.deepEqual(E.seatsOf(k).map(s => s.cli), ['glm', 'claude', 'codex']);
   });
 });
@@ -192,7 +193,7 @@ test('이름 없이 쓴 명령이나 모르는 명령에는 쓸 수 있는 명�
   // [L2·EP] README Discord 표의 명령 목록 · [L3·Neg] 안내만 하고 저장하지 않는다
   for (const text of ['!초대', '!내보내기', '!순서', '!격리', '!help', '!없는명령 클로드']) await t.test(text, async () => {
     const k = key(), r = await cmd(k, text);
-    for (const s of ['`!초대 이름`', '`!내보내기 이름`', '`!순서 이름`', '`!의장 이름|없음`', '`!작업 [이름] 할 일`']) assert.ok(r.text.includes(s), s);
+    assert.match(r.text, koRe('eng.channelHelp')); for (const s of ko('eng.commands').match(/`![^`]+`/g)) assert.ok(r.text.includes(s), s);
     assert.equal(E.hasSeats(k), false);
   });
 });
@@ -200,23 +201,23 @@ test('이름 없이 쓴 명령이나 모르는 명령에는 쓸 수 있는 명�
 test('채널의 !역할은 이름만 써도 되는 역할을 알려 준다', async () => {
   // [L1·EP] README "크리틱 같은 아는 이름만 쓰면 기본 할 일이 붙는다", "역할 보기·바꾸기 (토론 스레드)"
   const { text } = await cmd(key(), '!역할');
-  for (const name of ['크리틱', '회의론자', '공격', '방어', '검사', '변호']) assert.ok(text.includes(`**${name}**`), name);
+  for (const name of ['critic', 'skeptic', 'attack', 'defense', 'prosecutor', 'advocate'].map(d => ko(`duty.${d}.name`))) assert.ok(text.includes(`**${name}**`), name);
 });
 
 // ---------- 채널의 의장 ----------
 test('!의장: 이름을 주면 그 AI가, 모델을 붙이면 그 모델이 다음 토론의 의장이다', async t => {
   // [L1·EP] README "의장 바꾸기·끄기 (채널): `!의장 이름`", "`--chair claude:opus`"
   fakeModels(t);
-  await t.test('이름만', async () => { const k = key(); assert.match((await cmd(k, '!의장 코덱스')).text, /의장: \*\*Codex\*\*[\s\S]*다음 토론부터 적용/); assert.equal(E.chairOf(k), 'codex'); });
-  await t.test('이름:모델', async () => { const k = key(); assert.match((await cmd(k, '!의장 클로드:opus')).text, /의장: \*\*Claude\(opus\)\*\*/); assert.equal(E.chairOf(k), 'claude:opus'); });
-  await t.test('인자 없이 쓰면 보기만 한다', async () => { const k = key(); await cmd(k, '!의장 코덱스'); assert.match((await cmd(k, '!의장')).text, /의장: \*\*Codex\*\*/); assert.equal(E.chairOf(k), 'codex'); });
+  await t.test('이름만', async () => { const k = key(); const { text } = await cmd(k, '!의장 코덱스'); assert.match(text, koRe('eng.chairIs', { name: 'Codex' })); assert.match(text, koRe('eng.fromNext')); assert.equal(E.chairOf(k), 'codex'); });
+  await t.test('이름:모델', async () => { const k = key(); assert.match((await cmd(k, '!의장 클로드:opus')).text, koRe('eng.chairIs', { name: 'Claude(opus)' })); assert.equal(E.chairOf(k), 'claude:opus'); });
+  await t.test('인자 없이 쓰면 보기만 한다', async () => { const k = key(); await cmd(k, '!의장 코덱스'); assert.match((await cmd(k, '!의장')).text, koRe('eng.chairIs', { name: 'Codex' })); assert.equal(E.chairOf(k), 'codex'); });
 });
 
 test('!의장 없음: 의장을 끄면 찬반으로 끝낸다고 알리고, 다시 켤 수 있다', async t => {
   // [ST] 기본(Claude) → 없음 → Codex. README "`!의장 없음`이면 찬반 투표로 끝낸다" · [L3·Neg] 다른 채널의 의장은 그대로
   fakeModels(t);
   const k = key(), other = key();
-  assert.match((await cmd(k, '!의장 없음')).text, /의장: 없음 \(참가자 찬반으로 끝냅니다\)/);
+  assert.match((await cmd(k, '!의장 없음')).text, koRe('eng.chairNone'));
   assert.equal(E.chairOf(k), null);
   assert.equal(E.chairOf(other), 'claude');
   await cmd(k, '!의장 코덱스');
@@ -233,7 +234,7 @@ test('!의장: 모르는 이름이면 이유를 알리고 의장을 바꾸지 �
   fakeModels(t);
   const k = key();
   await cmd(k, '!의장 없음');
-  assert.match((await cmd(k, '!의장 바드')).text, /모르는 참가자입니다: 바드/);
+  assert.match((await cmd(k, '!의장 바드')).text, koRe('err.memberUnknown', { name: '바드' }));
   assert.equal(E.chairOf(k), null);
 });
 
@@ -252,7 +253,7 @@ test('토론 준비: 제목은 첫 줄의 30자까지다', async t => {
 
 test('토론 준비: 글이 없으면 시작하지 않는다', async () => {
   // [L2·EP·invalid]
-  assert.deepEqual(await E.prepareRoom({ key: key(), text: '' }), { error: '글이 있어야 토론을 시작할 수 있습니다.' });
+  assert.deepEqual(await E.prepareRoom({ key: key(), text: '' }), { error: ko('eng.needText') });
 });
 
 test('작업 준비: 이름을 안 쓰면 채널 맨 앞(⭐)이 맡고 글은 그대로 간다', async t => {
@@ -292,16 +293,16 @@ test('작업 준비: 채널에 없는 AI도 이름으로 부르면 기본 모델
 test('작업 준비: 할 일이 없으면 시작하지 않고 쓰는 법을 알려 준다', async t => {
   // [L2·EP·invalid] 원인마다 따로: 빈 글 / 이름만 / 없는 모델
   fakeModels(t);
-  await t.test('빈 글', async () => assert.match((await E.prepareRoom({ key: key(), text: '', task: true })).error, /^할 일을 적어 주세요/));
-  await t.test('이름만', async () => assert.match((await E.prepareRoom({ key: key(), text: '코덱스', task: true })).error, /^할 일을 적어 주세요/));
-  await t.test('없는 모델', async () => assert.match((await E.prepareRoom({ key: key(), text: '클로드:없는거 고쳐', task: true })).error, /Claude에 "없는거" 모델이 없습니다/));
+  await t.test('빈 글', async () => assert.match((await E.prepareRoom({ key: key(), text: '', task: true })).error, koRe('eng.needTask')));
+  await t.test('이름만', async () => assert.match((await E.prepareRoom({ key: key(), text: '코덱스', task: true })).error, koRe('eng.needTask')));
+  await t.test('없는 모델', async () => assert.match((await E.prepareRoom({ key: key(), text: '클로드:없는거 고쳐', task: true })).error, koRe('err.modelMissing', { name: 'Claude', word: '없는거' })));
 });
 
 test('가져간 변경 안내: 가져간 파일이 있을 때만 개수를 붙인다', async t => {
   // [L2·BV] 0개 / 2개. README "원래 폴더의 커밋 안 된 변경(새 파일 포함)도 가져가서 시작한다" · [Assumption] 문구
   await t.test('워크트리 없음', () => assert.equal(E.carriedNote(null), ''));
   await t.test('0개', () => assert.equal(E.carriedNote({ carried: {} }), ''));
-  await t.test('2개', () => assert.equal(E.carriedNote({ carried: { 'pay.ts': 'abc', 'old.ts': null } }), ' · 원래 폴더의 커밋 전 변경 파일 2개도 함께 가져옴'));
+  await t.test('2개', () => assert.equal(E.carriedNote({ carried: { 'pay.ts': 'abc', 'old.ts': null } }), ko('eng.carried', { n: '2' })));
 });
 
 // ---------- 방 만들기 ----------
@@ -316,7 +317,7 @@ test('토론 방 만들기: 채널의 참가자와 의장으로 방을 만들고
   assert.deepEqual(saved.members.map(m => m.id), ['claude', 'codex']);
   assert.deepEqual([saved.chair.id, saved.chair.cli, saved.chair.model], ['chair', 'claude', null]);
   assert.deepEqual(state, saved);
-  assert.equal(header, `Claude, Codex · 의장 Claude · 작업 폴더 ${work} · 멈추려면 !중단`);
+  assert.equal(header, ko('eng.header', { summary: `Claude, Codex${ko('eng.headChair', { name: 'Claude' })} · ${ko('eng.whereFolder', { path: work })}` }));
 });
 
 test('토론 방 만들기: 의장을 꺼 둔 채널은 의장 없이, 모델을 정한 채널은 그 모델의 의장으로 만든다', async t => {
@@ -326,13 +327,13 @@ test('토론 방 만들기: 의장을 꺼 둔 채널은 의장 없이, 모델을
     const k = key(); await cmd(k, '!의장 없음');
     const { state, header } = E.openRoom({ key: k, cwd: work, seats: E.seatsOf(k), title: '의장 없는 토론' });
     assert.equal(state.chair, null);
-    assert.doesNotMatch(header, /의장/);
+    assert.doesNotMatch(header, koRe('common.chair'));
   });
   await t.test('의장 클로드:opus', async () => {
     const k = key(); await cmd(k, '!의장 클로드:opus');
     const { state, header } = E.openRoom({ key: k, cwd: work, seats: E.seatsOf(k), title: '오퍼스 의장 토론' });
     assert.deepEqual([state.chair.cli, state.chair.model], ['claude', 'opus']);
-    assert.match(header, / · 의장 Claude\(opus\) · /);
+    assert.match(header, koRe('eng.headChair', { name: 'Claude(opus)' }));
   });
 });
 
@@ -341,7 +342,7 @@ test('토론 방 만들기: 작업 폴더 없이도 만든다', () => {
   const k = key();
   const { dir, state, header } = E.openRoom({ key: k, cwd: null, seats: E.seatsOf(k), title: '폴더 없는 토론' });
   assert.equal(state.cwd, dir);
-  assert.match(header, / · 작업 폴더 없음 · /);
+  assert.match(header, koRe('eng.whereNone'));
 });
 
 test('토론 방 만들기: 자리마다 정한 모델과 격리가 참가자에게 그대로 간다', { skip: !canIsolate() && '이 기기는 격리(sandbox-exec·bwrap)를 못 쓴다' }, () => {
@@ -356,9 +357,9 @@ test('토론 방 만들기: 쓸 수 없는 파일을 골랐으면 방을 만들�
   const src = mkdtempSync(join(tmp, 'src-'));
   writeFileSync(join(src, 'pay.ts'), 'export const fee = 100;\n');
   assert.deepEqual(E.pickedFiles(src, ['pay.ts']), ['pay.ts']);
-  assert.throws(() => E.pickedFiles(src, ['pay.ts', 'refund.ts']), says(/^토론에 쓸 수 없는 파일이 있습니다\. .*refund\.ts/));
+  assert.throws(() => E.pickedFiles(src, ['pay.ts', 'refund.ts']), says(new RegExp(koRe('eng.badFiles').source + '.*refund\\.ts')));
   const before = readdirSync(root).sort();
-  assert.throws(() => E.openRoom({ key: key(), cwd: src, seats: E.seatsOf('x'), title: '없는 파일 토론', files: ['pay.ts', 'refund.ts'] }), says(/토론에 쓸 수 없는 파일/));
+  assert.throws(() => E.openRoom({ key: key(), cwd: src, seats: E.seatsOf('x'), title: '없는 파일 토론', files: ['pay.ts', 'refund.ts'] }), says(koRe('eng.badFiles')));
   assert.deepEqual(readdirSync(root).sort(), before, '데이터 폴더에 아무것도 생기지 않는다');
 });
 
@@ -368,7 +369,7 @@ test('작업 방 만들기: git 저장소가 아니면 작업 폴더를 바로 �
   const { state, header } = E.openRoom({ key: k, cwd: plain, task: true, seats: [{ cli: 'codex', model: null }], title: '로그인 버그 고쳐' });
   assert.deepEqual([state.mode, state.chair, state.cwd, state.project, 'worktree' in state], ['solo', null, plain, k, false]);
   assert.deepEqual(state.members.map(m => m.id), ['codex']);
-  assert.equal(header, `**Codex**가 맡았습니다 · git 저장소가 아니라서 ${plain}를 바로 수정합니다 · 멈추려면 !중단`);
+  assert.equal(header, ko('eng.header', { summary: `${ko('eng.headTask', { name: 'Codex', lock: '' })} · ${ko('eng.whereDirect', { path: plain })}` }));
 });
 
 test('작업 방 만들기: git 저장소면 작업마다 새 브랜치의 워크트리에서 시작하고 원래 폴더는 그대로다', () => {
@@ -388,20 +389,20 @@ test('작업 방 만들기: git 저장소면 작업마다 새 브랜치의 워�
   assert.equal(git(src, 'branch', '--show-current'), 'main');
   assert.equal(git(src, 'status', '--porcelain'), 'M pay.ts\n?? refund.ts');
   assert.deepEqual(R.loadState(dir).worktree, wt, '워크트리 정보가 방에 저장된다');
-  assert.ok(header.includes(`의 새 브랜치 \`${wt.branch}\`에서 수정합니다`) && header.includes('커밋 전 변경 파일 2개도 함께 가져옴'), header);
+  assert.ok(koRe('eng.whereBranch', { branch: wt.branch }).test(header) && koRe('eng.carried', { n: '2' }).test(header), header);
 });
 
 test('작업 방 만들기: 방을 못 만들면 만들던 워크트리와 브랜치를 치운다', () => {
   // [L3·Neg] 실패한 작업의 브랜치가 사용자의 저장소에 남으면 안 된다 (1:1 작업에 참가자 둘 → 방 만들기 실패)
   const src = repo();
-  assert.throws(() => E.openRoom({ key: key(), cwd: src, task: true, seats: [{ cli: 'claude', model: null }, { cli: 'codex', model: null }], title: '둘이서 작업' }), says(/채팅은 참가자가 하나여야 합니다/));
+  assert.throws(() => E.openRoom({ key: key(), cwd: src, task: true, seats: [{ cli: 'claude', model: null }, { cli: 'codex', model: null }], title: '둘이서 작업' }), says(koRe('err.soloNeedsOne')));
   assert.equal(git(src, 'branch', '--format=%(refname:short)'), 'main');
   assert.equal(git(src, 'worktree', 'list').split('\n').length, 1);
 });
 
 test('작업 방 만들기: 작업 폴더가 없으면 작업 폴더가 있어야 한다고 알린다', () => {
   // [L2·EP·invalid] README "1:1 작업은 작업 폴더가 있어야 한다"
-  assert.throws(() => E.openRoom({ key: key(), cwd: null, task: true, seats: [{ cli: 'claude', model: null }], title: '폴더 없는 작업' }), says(/작업 폴더/));
+  assert.throws(() => E.openRoom({ key: key(), cwd: null, task: true, seats: [{ cli: 'claude', model: null }], title: '폴더 없는 작업' }), says(koRe('eng.taskNeedsFolder')));
 });
 
 // ---------- 시작 전 초안 ----------
@@ -411,24 +412,24 @@ const draft = (k, more = {}) => ({ key: k, cwd: null, text: '결제를 새로 �
 test('초안 보여 주기: 의장을 꺼 둔 채널이면 찬반으로 끝낸다고 적는다', async () => {
   // [DT] README "시작 전에 의장과 함께 먼저 보여 주고", "`!의장 없음`이면 찬반 투표로 끝낸다"
   const k = key();
-  assert.match(E.draftText(draft(k)), /- \*\*의장 Claude\*\* · 의견은 안 내고 진행과 결론만 맡습니다/);
+  assert.match(E.draftText(draft(k)), koRe('eng.draftChair', { name: 'Claude' }));
   await cmd(k, '!의장 없음');
-  assert.match(E.draftText(draft(k)), /- \*\*의장\*\* · 없음\. 찬반으로 끝냅니다/);
+  assert.match(E.draftText(draft(k)), koRe('eng.draftNoChair'));
 });
 
 test('초안 보여 주기: 쓸 파일은 15개까지 적고 나머지는 개수만 적는다', async t => {
   // [L2·BV] 15개 / 16개 · [Assumption] 15는 문서에 없다. README "토론에 쓸 파일도 같이 고른다 … 먼저 보여 주고"
   const files = n => Array.from({ length: n }, (_, i) => `src/file-${i + 1}.ts`);
-  await t.test('15개', () => { const text = E.draftText(draft(key(), { files: files(15) })); assert.match(text, /쓸 파일 15개/); assert.ok(text.includes('`src/file-15.ts`')); assert.doesNotMatch(text, / 외 \d+개/); });
-  await t.test('16개', () => { const text = E.draftText(draft(key(), { files: files(16) })); assert.match(text, /쓸 파일 16개/); assert.ok(!text.includes('`src/file-16.ts`')); assert.match(text, / 외 1개/); });
-  await t.test('파일을 안 골랐으면 파일 줄이 없다', () => assert.doesNotMatch(E.draftText(draft(key())), /쓸 파일/));
+  await t.test('15개', () => { const text = E.draftText(draft(key(), { files: files(15) })); assert.match(text, koRe('eng.draftFiles', { n: '15' })); assert.ok(text.includes('`src/file-15.ts`')); assert.doesNotMatch(text, koRe('eng.andMore', { n: '1' })); });
+  await t.test('16개', () => { const text = E.draftText(draft(key(), { files: files(16) })); assert.match(text, koRe('eng.draftFiles', { n: '16' })); assert.ok(!text.includes('`src/file-16.ts`')); assert.match(text, koRe('eng.andMore', { n: '1' })); });
+  await t.test('파일을 안 골랐으면 파일 줄이 없다', () => assert.doesNotMatch(E.draftText(draft(key())), koRe('eng.draftFiles')));
 });
 
 test('초안의 !역할: 인자 없이 쓰면 지금 역할을 보여 주기만 한다', () => {
   // [L1·EP] README "시작 전 스레드에서: 고칠 점을 그냥 쓰기, `!역할`"
   const r = E.draftRole(draft(key()), '');
   assert.equal(r.draft, undefined);
-  assert.match(r.text, /- \*\*Claude 1\*\* · 방어: 계획을 지킨다\n- \*\*Claude 2\*\* · 공격: 환불을 본다\n- \*\*Codex\*\* · 공격: 장애를 본다/);
+  assert.ok(r.text.includes(`- **Claude 1** · ${ko('duty.defense.name')}: 계획을 지킨다\n- **Claude 2** · ${ko('duty.attack.name')}: 환불을 본다\n- **Codex** · ${ko('duty.attack.name')}: 장애를 본다`), r.text);
 });
 
 test('초안의 !역할: "없음"이면 그 참가자의 역할만 빼고, 앞서 붙은 실패 안내는 지운다', () => {
@@ -446,5 +447,5 @@ test('초안의 !역할: 없는 참가자면 초안을 바꾸지 않고 알린�
   // [L2·EP·invalid]
   const r = E.draftRole(draft(key()), '제미나이 비용을 따진다');
   assert.equal(r.draft, undefined);
-  assert.match(r.text, /^이 토론에 없는 참가자입니다: 제미나이/);
+  assert.match(r.text, koRe('err.memberNotHere', { name: '제미나이' }));
 });

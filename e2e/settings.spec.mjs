@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, gotoApp, watchErrors, overflowX, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 const saved = app => app.rootJson('models.json');
 const seedRoom = app => app.seedRoom('room-a', { title: '결제 고치기', cwd: app.proj('alpha-web'), seen: Date.now(), history: [{ kind: 'user', ts: ago(400_000), text: '고쳐줘' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(300_000), text: '고쳤습니다. 커밋할까요?' }] });
@@ -14,20 +15,20 @@ for (const width of [1440, 390]) test(`첫 실행 ${width}px: 연결 안내 → 
     await page.setViewportSize({ width, height: 900 });
     const errors = watchErrors(page), view = page.locator('#firstView');
     await gotoApp(page, app);
-    await expect(view.locator('h1')).toHaveText('AI를 먼저 연결하세요');
+    await expect(view.locator('h1')).toHaveText(ko('first.connect'));
     await expect(view.locator('[data-ai="codex"] code')).toHaveText('codex login');
-    await expect(view.getByRole('button', { name: '시작하기' })).toBeDisabled();
+    await expect(view.getByRole('button', { name: ko('first.start') })).toBeDisabled();
 
     // 터미널에서 로그인하고 돌아오면(창이 다시 앞으로 오면) 스스로 다시 확인하고 모델 목록을 편다
     app.fakeState('login.json', { codex: false, agy: false, opencode: false });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(view.locator('h1')).toHaveText('사용할 모델을 선택하세요');
+    await expect(view.locator('h1')).toHaveText(ko('first.choose'));
     await view.locator('[data-ai="claude"] label', { hasText: 'Opus' }).click();
-    await expect(view.locator('.first-foot')).toContainText('선택한 모델 1개');
+    await expect(view.locator('.first-foot')).toContainText(ko('first.picked', { n: '1' }));
     expect(await overflowX(page)).toBe(0);
     expect(saved(app)).toMatchObject({ models: [{ id: 'claude:opus' }], base: 'claude:opus', fns: {} });
 
-    await view.getByRole('button', { name: '시작하기' }).click();
+    await view.getByRole('button', { name: ko('first.start') }).click();
     await expect(page.locator('#hqView')).toBeVisible();
     await gotoApp(page, app);
     await expect(page.locator(width < 721 ? '#mgrRow' : '#hqView')).toBeVisible();
@@ -41,14 +42,14 @@ test('첫 실행: 건너뛰면 빈 목록으로 남고, 방을 만든 뒤에도 
   const app = await launch({ first: true, projects: ['alpha-web'] });
   try {
     await gotoApp(page, app);
-    await page.locator('#firstView').getByRole('button', { name: '건너뛰기' }).click();
+    await page.locator('#firstView').getByRole('button', { name: ko('first.skip') }).click();
     await expect(page.locator('#hqView')).toBeVisible();
     await expect.poll(() => saved(app)).toEqual({ models: [], base: null, fns: {} });
     seedRoom(app);
     await gotoApp(page, app);
     await expect(page.locator('#firstView')).toBeHidden();
     await openSettings(page, 'fns');
-    await expect(page.locator('#setPane-fns')).toContainText('모델 선택');
+    await expect(page.locator('#setPane-fns')).toContainText(ko('common.pickModel'));
   } finally { await app.stop(); }
 });
 
@@ -68,7 +69,7 @@ test('내 모델: 구독 한도를 얼마나 썼는지 원으로 보인다. 못 
   const app = await launch({ projects: ['alpha-web'], seed(a) { seedRoom(a); a.fakeState('login.json', { codex: false }); } });
   try {
     const errors = watchErrors(page), ai = id => page.locator(`#setPane-models [data-ai="${id}"]`); await gotoApp(page, app); await openSettings(page);
-    await expect(ai('claude').locator('.use1')).toHaveText([/^5시간 35%.+초기화$/, '주간 88%']); await expect(ai('claude').locator('.ring.hot')).toHaveCount(1); // 88%는 빨강
+    await expect(ai('claude').locator('.use1')).toHaveText([new RegExp(`^${ko('use.5h')} 35%${koRe('use.reset').source}$`), `${ko('use.week')} 88%`]); await expect(ai('claude').locator('.ring.hot')).toHaveCount(1); // 88%는 빨강
     await expect(ai('claude').locator('.ring svg')).toHaveCount(2); await expect(ai('codex').locator('.ai-use')).toHaveCount(0);
     expect(errors).toEqual([]); expect(app.aiCalls()).toEqual([]);
   } finally { await app.stop(); }
@@ -91,7 +92,7 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
     // 1,200개에서 찾기. 고른 뒤에도 찾던 글과 결과가 그대로다
     await pane.locator('[data-pick="opencode"]').click();
     await pane.locator('[data-sq="opencode"]').fill('0777');
-    await expect(pane.locator('[data-ai="opencode"] [data-n]')).toHaveText('1 / 1,200개');
+    await expect(pane.locator('[data-ai="opencode"] [data-n]')).toHaveText(`1 / ${ko('set.count', { n: '1,200' })}`);
     await pane.locator('[data-m="opencode:provider/model-0777"]').check();
     await expect(pane.locator('[data-ai="opencode"] .mdls')).toContainText('model-0777');
     await expect(pane.locator('[data-sq="opencode"]')).toHaveValue('0777');
@@ -115,7 +116,7 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
     await page.locator('#setTab-models').click();
     const drop = pane.locator('[data-drop="codex:gpt-6-luna"]');
     await drop.click();
-    await expect(pane.locator('li.arm')).toContainText('빼면 기본 모델을 씁니다: 요약');
+    await expect(pane.locator('li.arm')).toContainText(ko('set.dropFn', { list: ko('set.fn.briefing') }));
     await pane.locator('.set-lead').click();
     await expect(pane.locator('li.arm')).toHaveCount(0);
     expect(saved(app).models.map(m => m.id)).toContain('codex:gpt-6-luna');
@@ -126,9 +127,9 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
     await page.locator('#cmdHow').click();
     await expect(page.locator('#cmdHowMenu [data-how]:not([data-how=""])')).toHaveText(names);
     await page.locator('#cmdHowMenu [data-how="codex:gpt-6-luna"]').click();
-    await expect(page.locator('#cmdHint')).toContainText('대화를 보내는 곳: OpenAI');
+    await expect(page.locator('#cmdHint')).toContainText(ko('hq.cmdHintTo', { to: 'OpenAI' }));
     await page.locator('#mgrShow').click(); await page.locator('#hqMgr').click();
-    await expect(page.locator('#mgrBy')).toContainText('기본 모델 (Claude · Sonnet)'); await page.locator('#mgrBy').click();
+    await expect(page.locator('#mgrBy')).toContainText(ko('set.follow', { name: 'Claude · Sonnet' })); await page.locator('#mgrBy').click();
     await page.locator('.mp [role="tab"][data-tab="codex"]').click(); await page.locator('.mp [data-m="gpt-6-luna"]').click(); await page.keyboard.press('Escape');
     await expect(page.locator('#mgrBy')).toContainText('gpt-6-luna'); expect(saved(app).fns.manager).toBeUndefined(); // 저장해야 바뀐다
     await page.locator('#mgrSave').click();
@@ -143,7 +144,7 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
     await drop.click(); await drop.click();
     await expect.poll(() => saved(app).models.map(m => m.id)).toEqual(['claude:sonnet', 'claude:haiku', 'opencode:provider/model-0777']);
     expect(saved(app).fns).toEqual({});
-    await expect(page.locator('#cmdHow')).toContainText('원문 그대로');
+    await expect(page.locator('#cmdHow')).toContainText(ko('hq.cmdAsIs'));
     expect(errors).toEqual([]);
     expect(app.aiCalls()).toEqual([]);
   } finally { await app.stop(); }
@@ -186,7 +187,7 @@ for (const width of [1440, 390]) test(`글꼴과 글자 크기 ${width}px: 고�
     await size('l').click(); expect((await look()).size).toBeGreaterThan(base.size); expect(await overflowX(page)).toBe(0);
     await page.locator('#codeSel').selectOption('*'); await page.locator('#codeOwn').fill('monospace'); await page.locator('#codeOwn').press('Tab');
     await page.locator('#fontSel').selectOption('*'); await page.locator('#fontOwn').fill('세상에 없는 "글꼴";'); await page.locator('#fontOwn').press('Tab');
-    await expect(page.locator('#fontErr')).toHaveText('이 기기에 설치되지 않은 글꼴입니다.'); expect((await look()).font).toMatch(/^"세상에 없는 글꼴", system-ui/);
+    await expect(page.locator('#fontErr')).toHaveText(ko('set.fontMissing')); expect((await look()).font).toMatch(/^"세상에 없는 글꼴", system-ui/);
 
     const kept = await look(); await gotoApp(page, app); expect(await look()).toEqual(kept);
     await show(); await expect(page.locator('#fontOwn')).toHaveValue('세상에 없는 글꼴'); await expect(size('l')).toHaveAttribute('aria-pressed', 'true');
@@ -219,7 +220,7 @@ test('로그인이 풀린 AI: 메뉴에 알리고, 그 모델을 쓰는 기능�
     await expect(page.locator('#setPane-models [data-ai="claude"] code')).toHaveText('claude auth login');
     app.fakeState('login.json', {});
     await page.locator('#setPane-models [data-recheck]').click();
-    await expect(page.locator('#setPane-models [data-ai="claude"] .ai-st')).toHaveText('연결됨');
+    await expect(page.locator('#setPane-models [data-ai="claude"] .ai-st')).toHaveText(ko('set.on'));
     await expect(page.locator('#setAlert')).toBeHidden();
   } finally { await app.stop(); }
 });
@@ -236,10 +237,10 @@ test('대화 저장: 지난 대화의 저장 설정이 설정 창의 그 칸을 
     await expect(on).not.toBeChecked();
     await on.check();
     await page.locator('#archGo').click();
-    await expect(page.locator('#archOk')).toHaveText('저장했습니다.');
+    await expect(page.locator('#archOk')).toHaveText(ko('set.saved'));
     expect(app.rootJson('archive.json')).toEqual({ on: true, db: null }); await page.screenshot({ path: test.info().outputPath('arch.png') }); await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: test.info().outputPath('arch-phone.png') });
     await page.locator('#setClose').click();
-    await expect(page.locator('[data-archset]')).toHaveText('저장 설정');
+    await expect(page.locator('[data-archset]')).toHaveText(ko('arch.settings'));
   } finally { await app.stop(); }
 });
 

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-notmux-'));
 process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
@@ -19,7 +20,7 @@ test('tmux가 없으면 칸 목록은 비어 있다', async () => {
 
 // [L2·EP·invalid] ARCHITECTURE: 외부 도구가 필요한 기능은 무엇을 어떻게 설치하는지 알린다
 test('tmux가 없으면 띄우기는 설치 방법을 알려 준다', async () => {
-  await assert.rejects(startSession({ cli: 'claude', cwd: tmp, text: '안녕' }), e => /tmux가 없습니다/.test(e.message) && /brew install tmux/.test(e.message));
+  await assert.rejects(startSession({ cli: 'claude', cwd: tmp, text: '안녕' }), e => koRe('err.noTmux').test(e.message) && /brew install tmux/.test(e.message));
 });
 
 // [L2·EP·invalid] 없는 tmux로 보내면 성공한 척하지 않는다

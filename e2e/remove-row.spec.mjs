@@ -1,6 +1,7 @@
 // 목록에서 빼기: 숨기기·삭제를 누르면 서버 답이나 5초 갱신을 기다리지 않고 줄이 바로 사라진다. 실패하면 되돌아온다
 import { test, expect } from '@playwright/test';
 import { launch, gotoApp, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 let app; const ids = ['sess-a', 'sess-b', 'sess-c'];
 test.beforeAll(async () => {
@@ -22,7 +23,7 @@ test('열어 둔 채팅을 숨겨도 줄이 바로 사라진다', async ({ page 
 test('숨긴 채팅은 열린 세션 맨 아래에 접혀 있고, 다시 보이기를 누르면 돌아온다', async ({ page }) => {
   await openProject(page); await hide(page, ids[2]); await expect(row(page, ids[2])).toHaveCount(0);
   const agents = () => page.locator('#side [data-f="agents"]').first().click(), tog = page.locator('#dashList [data-hidden]'), back = page.locator(`#dashList [data-unhide="cc:${ids[2]}"]`);
-  await agents(); await expect(tog).toContainText('숨긴 채팅'); await expect(tog).toHaveAttribute('aria-expanded', 'false'); await expect(back).toHaveCount(0);
+  await agents(); await expect(tog).toContainText(ko('list.hidden')); await expect(tog).toHaveAttribute('aria-expanded', 'false'); await expect(back).toHaveCount(0);
   await tog.click(); await expect(back).toBeVisible(); await page.screenshot({ path: test.info().outputPath('hidden.png') });
   await page.locator('#side [data-f="active"]').first().click(); await agents(); await expect(back).toHaveCount(0); // 갔다 오면 다시 접힌다
   await tog.click(); await back.click(); await expect(row(page, ids[2])).toBeVisible(); await expect(back).toHaveCount(0);
@@ -39,6 +40,6 @@ test('서버가 늦어도 줄은 바로 빠지고, 그사이 온 옛 목록에 �
 
 test('다른 앱에서 연 채팅의 메뉴에는 삭제가 왜 안 되는지 나오고, 눌러도 아무 일도 없다', async ({ page }) => {
   await openProject(page); await row(page, ids[2]).click({ button: 'right' }); const no = page.locator('.ctx [data-act="none"]');
-  await expect(no).toContainText('삭제'); await expect(no).toContainText('에서 연 채팅은 여기서 삭제 불가'); await page.screenshot({ path: test.info().outputPath('ctx.png') });
+  await expect(no).toContainText(ko('act.delete')); await expect(no).toContainText(koRe('ctx.noDelete')); await page.screenshot({ path: test.info().outputPath('ctx.png') });
   await no.click({ force: true }); await expect(no).toBeVisible(); await page.keyboard.press('Escape'); await expect(row(page, ids[2])).toBeVisible();
 });

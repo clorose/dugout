@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-handoff-')), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, LYCAO_LANG: 'ko', HOME: join(tmp, 'home'), DUGOUT_ORCA: '/nonexistent', DUGOUT_TMUX: '/nonexistent', DUGOUT_CLAUDE_DIR: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
@@ -58,7 +59,7 @@ test('마지막 답: hook 뒤에 오류로 끝나도 그 오류 글만 준다', 
 });
 
 // ---------- 2. 시키기 + 기다리기 ----------
-const NO_WAIT = /\[\[wait[^\n]*걸지 않았습니다/;
+const NO_WAIT = koRe('relay.noWait');
 const ORDERS = [['tell', 'wait'], ['wait', 'tell']];
 const post = (from, order, { to = '게임', waitTo = to, text = 'm.txt를 넣어 줘' } = {}) => { for (const op of order) postRelay(from, op === 'tell' ? { op, to, text } : { op, to: waitTo, text: '확인하기' }); };
 // 서버처럼 여러 번 처리하고 그동안 간 말을 모은다
@@ -78,12 +79,12 @@ test('시키고 기다리기: 보냈으면 적은 순서와 상관없이 기다�
 
 // [DT][Reg] 못 보낸 까닭마다 따로 본다
 const FAILS = [
-  ['시키지 않은 위험한 일', /시키지 않은 일/, () => ({ ...scene(), opt: { text: '합치고 푸시해' } })],
-  ['받는 대화를 하나로 못 고름', /하나로 특정하지/, () => { const s = scene(); s.talks.push(talk(chan(s.src, '게임'), '게임')); return s; }],
-  ['say 실패', /보내지 못했습니다[^]*연결 끊김/, () => ({ ...scene(), say: async () => { throw new Error('연결 끊김'); } })],
-  ['읽기 전용', /읽기 전용/, () => { const s = scene(), st = R.loadState(s.me.dir); st.members[0].perm = 'read'; R.saveState(s.me.dir, st); return s; }],
+  ['시키지 않은 위험한 일', koRe('relay.held'), () => ({ ...scene(), opt: { text: '합치고 푸시해' } })],
+  ['받는 대화를 하나로 못 고름', koRe('relay.which'), () => { const s = scene(); s.talks.push(talk(chan(s.src, '게임'), '게임')); return s; }],
+  ['say 실패', koRe('relay.notSent', { msg: '연결 끊김' }), () => ({ ...scene(), say: async () => { throw new Error('연결 끊김'); } })],
+  ['읽기 전용', koRe('relay.readOnly'), () => { const s = scene(), st = R.loadState(s.me.dir); st.members[0].perm = 'read'; R.saveState(s.me.dir, st); return s; }],
   ['자기 변경이 안 합쳐짐', /\[\[merge: /, () => { const s = scene(); writeFileSync(join(s.me.cwd, 'm.txt'), 'm\n'); return s; }],
-  ['합치다 충돌', /보내지 못했습니다/, () => { const s = scene(); writeFileSync(join(s.me.cwd, 'a.txt'), '저쪽\n'); writeFileSync(join(s.src, 'a.txt'), '이쪽\n'); git(s.src, 'commit', '-qam', '이쪽'); ai(s.me, '끝', { merge: { title: 'x' } }); return s; }],
+  ['합치다 충돌', koRe('relay.notSent'), () => { const s = scene(); writeFileSync(join(s.me.cwd, 'a.txt'), '저쪽\n'); writeFileSync(join(s.src, 'a.txt'), '이쪽\n'); git(s.src, 'commit', '-qam', '이쪽'); ai(s.me, '끝', { merge: { title: 'x' } }); return s; }],
 ];
 for (const [name, why, make] of FAILS) {
   test(`못 보내면 기다리지도 않는다 (${name}): 까닭과 안내가 한 번에 간다`, async () => {

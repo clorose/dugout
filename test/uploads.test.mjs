@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, statSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-up-'));
 process.env.LYCAO_ROOT = tmp; process.env.DUGOUT_ROOT = tmp; // LYCAO_ROOT가 먼저라 둘 다 넣는다 (실제 폴더에 쓰지 않게)
@@ -44,7 +45,7 @@ test('그림이 아닌 종류(html, svg, 종류 없음 등)는 거절하고 파�
   for (const type of ['text/html', 'image/svg+xml', 'application/octet-stream', 'application/pdf', '', undefined]) {
     await t.test(`종류: ${type === undefined ? '(없음)' : type || '(빈 글자)'}`, () => {
       const before = saved();
-      assert.throws(() => saveUpload(Buffer.from('<svg onload=alert(1)>'), type), /이미지 파일/);
+      assert.throws(() => saveUpload(Buffer.from('<svg onload=alert(1)>'), type), koRe('err.uploadType'));
       assert.deepEqual(saved(), before);
     });
   }
@@ -53,7 +54,7 @@ test('그림이 아닌 종류(html, svg, 종류 없음 등)는 거절하고 파�
 // [L2·EP·invalid] 빈 파일
 test('빈 파일은 거절하고 파일을 남기지 않는다', () => {
   const before = saved();
-  assert.throws(() => saveUpload(Buffer.alloc(0), 'image/png'), /빈 파일/);
+  assert.throws(() => saveUpload(Buffer.alloc(0), 'image/png'), koRe('err.emptyFile'));
   assert.deepEqual(saved(), before);
 });
 

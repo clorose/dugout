@@ -12,11 +12,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blocked } from '../lib/guard.mjs';
+import { ko, koRe } from './_ko.mjs';
 
 // ---------- 판정 규칙 (서버 없이) ----------
 const PORT = 4321; // 서버를 띄우지 않는다. 헤더에 적을 숫자일 뿐이다
 const req = (headers, method = 'POST', url = '/api/aliases') => ({ method, url, headers });
-const HOST = /허용하지 않은 주소/, OTHER = /다른 웹페이지에서 온 요청/;
+const HOST = koRe('err.hostNotAllowed'), OTHER = koRe('err.crossSite');
 // DUGOUT_HOSTS를 정해 놓고 돌린 뒤 원래대로 돌려놓는다
 function withHosts(value, fn) {
   const old = process.env.DUGOUT_HOSTS;
@@ -33,7 +34,7 @@ test('localhost·127.0.0.1·*.ts.net으로 온 요청은 막지 않는다', asyn
 // [L3·Neg] 허용한 이름처럼 보이게 꾸민 주소(DNS rebinding)는 Host에서 막는다
 test('허용하지 않은 주소로 온 요청은 막는다', async t => {
   for (const host of [undefined, '', `evil.example:${PORT}`, 'ts.net', 'evilts.net', 'mac.ts.net.evil.example', 'localhost.evil.example', `localhost@evil.example:${PORT}`, `127.0.0.1.evil.example:${PORT}`, 'my-mac'])
-    await t.test(`Host: ${host === undefined ? '(없음)' : host || '(빈 글자)'}`, () => withHosts(undefined, () => assert.match(blocked(req({ host })) ?? '', HOST)));
+    await t.test(`Host: ${host === undefined ? '없음' : host || '(빈 글자)'}`, () => withHosts(undefined, () => assert.match(blocked(req({ host })) ?? '', HOST)));
 });
 
 // [DT] DUGOUT_HOSTS: 넣은 이름만 더 받는다

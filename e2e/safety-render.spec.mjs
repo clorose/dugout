@@ -2,6 +2,7 @@
 // 화면이 새로 바뀌면 보던 곳을 되살리고 쓰던 글은 지우지 않는다, 데스크톱(1440px)에서 가로로 넘치지 않는다.
 import { test, expect } from '@playwright/test';
 import { launch, gotoApp, openProject, openRoomRow, refreshNow, overflowX, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 let app;
 const XSS_TITLE = '<img src=x onerror="window.__xss=1">제목';
@@ -150,7 +151,7 @@ test('5초 갱신: 읽던 줄 위치가 움직이지 않는다 (대화 중간, �
 // [Inv] AGENTS.md: "5초마다 다시 그려도 … 누르는 중인 버튼 … 이 바뀌지 않아야 한다".
 //   버튼을 누른 채(mousedown) 갱신이 한 번 지나가고 손을 떼도(mouseup) 그 버튼이 눌려야 한다
 for (const [name, press, done] of [
-  ['왼쪽 메뉴의 휴지통', page => page.locator('#filters [data-f="trash"]'), page => expect(page.locator('#listTitle')).toHaveText('휴지통')],
+  ['왼쪽 메뉴의 휴지통', page => page.locator('#filters [data-f="trash"]'), page => expect(page.locator('#listTitle')).toHaveText(ko('nav.trash'))],
   ['목록의 채널 줄', page => page.locator('#dashList .dr[data-id="room-list-03"]'), page => expect(page.locator('#chat')).toBeVisible()],
 ]) {
   test(`5초 갱신: 누르는 중인 버튼이 그대로 눌린다 (${name})`, async ({ page }) => {
@@ -199,7 +200,7 @@ test('화면이 새로 바뀌면: 쓰던 글이 없으면 새로고침해 보던
   await page.evaluate(() => { window.__alive = true; });
   ver = 'e2e-새-화면-1';
   await refreshNow(page);
-  await expect(page.locator('#uiNew')).toContainText('새 버전이 있습니다.');
+  await expect(page.locator('#uiNew')).toContainText(ko('common.uiUpdated'));
   expect(await page.evaluate(() => window.__alive)).toBe(true);
   await expect(page.locator('#input')).toHaveValue('아직 보내지 않은 글');
   await refreshNow(page);

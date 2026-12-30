@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
+import { ko, koRe, promptRe } from './_ko.mjs';
 
 const DEBATE = fileURLToPath(new URL('../debate.mjs', import.meta.url));
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-vote-')));
@@ -87,7 +88,7 @@ test('고쳐 낸 제안은 수정안 1이 되고, 앞 제안에 한 찬성은 �
   assert.equal(ends(h).length, 1);
   assert.deepEqual([h.at(-1).status, h.at(-1).proposal.name, h.at(-1).proposal.text], ['consensus', '수정안 1', TAX2]);
   // 다음 참가자는 지금 제안이 무엇인지 현황으로 받는다
-  assert.match(s.calls()[3].p, /현재 제안: 수정안 1 \(Claude\)\n세금은 10%, 배송비는 3000원으로 둔다/);
+  assert.match(s.calls()[3].p, koRe('dbt.proposal', { name: ko('prop.revision', { n: 1 }), by: 'Claude', text: '세금은 10%, 배송비는 3000원으로 둔다' }));
 });
 
 // [L2·EP] README: 블록이 없거나 깨졌으면 표를 안 낸 것으로 본다. 잘못 끝나는 일은 없고 토론이 이어진다.
@@ -114,7 +115,7 @@ test('최대 라운드(2)까지 합의가 안 되면 각자 두 번씩만 말하
   const h = s.history(), end = h.at(-1);
   assert.deepEqual(ai(h).map(e => e.id), ['claude', 'codex', 'claude', 'codex']);
   assert.deepEqual([end.kind, end.status, end.proposal.text], ['end', 'max-rounds', TAX]);
-  assert.match(end.tally, /찬성: Claude/); assert.match(end.tally, /반대: Codex/);
+  assert.match(end.tally, koRe('vote.tally', { agree: 'Claude' })); assert.match(end.tally, koRe('vote.tally', { object: 'Codex' }));
   assert.equal(s.calls().length, 4);
 });
 
@@ -136,7 +137,7 @@ test('한 번 더 받은 차례에도 제안자가 찬성하지 않으면 다시
   assert.deepEqual(ai(h).map(e => e.id), ['claude', 'codex', 'claude']);
   assert.equal(h.filter(e => e.event === 'extra').length, 1);
   assert.deepEqual([end.status, end.proposal.text], ['max-rounds', TAX]);
-  assert.match(end.tally, /찬성: Codex/); assert.match(end.tally, /미표시: Claude/);
+  assert.match(end.tally, koRe('vote.tally', { agree: 'Codex' })); assert.match(end.tally, koRe('vote.tally', { pending: 'Claude' }));
 });
 
 // [L3·Neg] README: 최대 라운드에서 한 번 더 주는 것은 "제안자 표만 남았을 때"다. 반대가 있으면 주지 않는다 → 위 "최대 라운드(2)" 테스트
@@ -151,7 +152,7 @@ test('전원이 찬성한 순간 사용자 메시지가 와 있으면 끝내지 
   assert.equal(ends(h).length, 1, '사용자 메시지를 두고 먼저 끝내지 않는다');
   assert.equal(h.at(-1).status, 'consensus');
   assert.deepEqual(ai(h).slice(3).map(e => [e.id, e.vote]), [['codex', '찬성'], ['claude', '찬성']], '초기화된 뒤 둘 다 다시 찬성해야 한다');
-  assert.match(s.calls()[3].p, /\[사용자\]\n배송비도 같이 정해줘/, '다음 참가자가 그 메시지를 받는다');
+  assert.match(s.calls()[3].p, new RegExp(`${koRe('tag.user').source}\n배송비도 같이 정해줘`), '다음 참가자가 그 메시지를 받는다');
 });
 
 // [L1·EP] README: 새 메시지로 시작하는 토론은 제안 없이 시작한다. 이전 결론은 기록에 남아 맥락으로 쓰인다
@@ -163,7 +164,7 @@ test('결론이 난 방에 새 메시지를 보내면 제안 없이 새로 시�
   // 둘째 토론: 아무도 새 제안을 내지 않고 찬성만 한다
   assert.equal((await s.lycao('--room', s.id(), '그럼 배송비는?')).code, 0);
   const h = s.history(), now = s.calls().slice(before);
-  assert.match(now[0].p, /\[제안 현황\]\n아직 제안이 없습니다/);
+  assert.match(now[0].p, koRe('dbt.noProposal'));
   assert.ok(now[0].p.includes(TAX), '이전 결론을 읽고 시작한다');
   assert.deepEqual(ends(h).map(e => [e.status, e.proposal?.text ?? null]), [['consensus', TAX], ['max-rounds', null]], '앞 토론의 제안에 한 찬성으로 끝나지 않는다');
   assert.ok(ai(h).slice(3).every(e => e.vote == null), '제안이 없을 때의 찬성은 세지 않는다');
@@ -178,14 +179,14 @@ test('토론 중에 참가자가 들어오면 찬반을 다시 받고, 들어온
   const h = s.history(), st = s.state();
   assert.deepEqual(st.members.map(m => [m.id, m.label]), [['claude', 'Claude'], ['codex', 'Codex 1'], ['codex-2', 'Codex 2']]);
   const join = h.findIndex(e => e.event === 'join');
-  assert.equal(h[join].text, 'Codex 2이(가) 들어왔습니다.');
+  assert.equal(h[join].text, ko('sys.joined', { name: 'Codex 2' }));
   assert.equal(h[join + 1].event, 'reset', 'Codex가 이미 한 찬성은 초기화된다');
   assert.deepEqual(ai(h).map(e => e.id), ['claude', 'codex', 'codex-2', 'claude', 'codex']);
   assert.equal(h.at(-1).status, 'consensus');
   const newcomer = s.calls().find(c => c.who === 'Codex 2');
-  assert.match(newcomer.p, /대화 도중에 들어왔습니다/);
-  assert.ok(newcomer.p.includes('[사용자]\n세금을 몇 %로 둘까') && newcomer.p.includes(TAX), '지금까지의 대화와 현재 제안을 받는다');
-  assert.match(s.calls().filter(c => c.who === 'Claude')[1].p, /\[알림\] Codex 2이\(가\) 들어왔습니다\./);
+  assert.match(newcomer.p, promptRe('debate', 'late'));
+  assert.ok(newcomer.p.includes(`${ko('tag.user')}\n세금을 몇 %로 둘까`) && newcomer.p.includes(TAX), '지금까지의 대화와 현재 제안을 받는다');
+  assert.match(s.calls().filter(c => c.who === 'Claude')[1].p, koRe('tag.notice')); assert.match(s.calls().filter(c => c.who === 'Claude')[1].p, koRe('sys.joined', { name: 'Codex 2' }));
 });
 
 // [L1·EP] README: 토론 중에도 나갈 수 있다(control/에 {"op":"leave","who":참가자 ID}). 합의는 "현재 참가자" 전원의 찬성이다
@@ -194,7 +195,7 @@ test('토론 중에 참가자가 나가면 더 부르지 않고, 남은 참가�
   const s = setup({ Claude: [{ proposal: TAX, control: { op: 'leave', who: 'codex-2' } }, { vote: '찬성' }], Codex: [{ vote: '찬성' }], 'Codex 2': [{ vote: '반대' }] });
   assert.equal((await s.lycao('세금을 몇 %로 둘까', '--with', 'claude,codex,codex')).code, 0);
   const h = s.history();
-  assert.equal(h.find(e => e.event === 'leave').text, 'Codex 2이(가) 나갔습니다.');
+  assert.equal(h.find(e => e.event === 'leave').text, ko('sys.left', { name: 'Codex 2' }));
   assert.deepEqual(s.state().members.map(m => m.id), ['claude', 'codex']);
   assert.deepEqual(ai(h).map(e => e.id), ['claude', 'codex', 'claude']);
   assert.ok(!s.calls().some(c => c.who === 'Codex 2'), '나간 참가자는 부르지 않는다');
@@ -210,7 +211,7 @@ test('방을 만들 때 고른 참가자가 제한 시간을 넘기면 다시 �
   const h = s.history(), st = s.state(), end = h.at(-1);
   assert.deepEqual(h.map(e => e.kind), ['user', 'end'], r.out);
   assert.equal(end.status, 'error');
-  assert.match(end.text, /Claude 응답 실패.*시간 초과/);
+  assert.match(end.text, koRe('end.replyFailed', { name: 'Claude', msg: ko('err.aiTimeout', { cmd: 'claude', sec: 1 }) }));
   assert.ok(!h.some(e => e.event === 'retry'));
   assert.deepEqual(s.calls().map(c => c.who), ['Claude'], '다시 부르지도, 다음 참가자를 부르지도 않는다');
   assert.ok(!existsSync(join(s.root, s.id(), 'room.lock')));
@@ -226,7 +227,7 @@ test('나중에 초대된 참가자가 제한 시간을 넘기면 그 참가자�
   assert.equal((await s.lycao('세금을 몇 %로 둘까', '--timeout', '1')).code, 0);
   const h = s.history(), left = h.find(e => e.event === 'leave');
   assert.equal(left.who, 'codex-2');
-  assert.match(left.text, /Codex 2 오류로 퇴장했습니다/);
+  assert.match(left.text, koRe('sys.leftByError', { name: 'Codex 2' }));
   assert.deepEqual(s.state().members.map(m => m.id), ['claude', 'codex']);
   assert.deepEqual(ai(h).map(e => e.id), ['claude', 'codex', 'claude']);
   assert.equal(h.at(-1).status, 'consensus', '남은 둘이 찬성해 끝난다');

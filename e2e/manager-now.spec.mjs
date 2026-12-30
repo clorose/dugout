@@ -1,6 +1,7 @@
 // 감독 상태 한 줄(#mgrNow, #mgrRow .mgrnow): 읽는 중 · 점검함 · 실패 · 꺼짐이 늘 보인다. 켜면 곧 첫 점검을 한다
 import { test, expect } from '@playwright/test';
 import { launch, gotoApp, refreshNow, overflowX, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 let app, fake; // fake = 화면이 받는 /api/dashboard의 manager·jobs
 const ids = ['now-a', 'now-b', 'now-c'];
@@ -35,6 +36,7 @@ async function open(page, state = {}) {
   expect(Object.values(nos).sort()).toEqual([1, 2, 3]);
   return n => Object.keys(nos).find(id => nos[id] === n);
 }
+const reading = (no, sec) => new RegExp(`^${ko('mgr.now.reading', { no, t: ko('time.sec', { n: `(${sec})` }) })}$`);
 const show = async (page, state) => { Object.assign(fake, state); await refreshNow(page); };
 const expectRed = async loc => {
   const red = await loc.evaluate(() => { const e = document.body.appendChild(document.createElement('i')); e.style.color = 'var(--red)'; const c = getComputedStyle(e).color; e.remove(); return c; });
@@ -44,20 +46,20 @@ const expectRed = async loc => {
 test('1. 읽는 중: 번호와 초가 보이고 초가 올라간다. 둘이면 1·3번', async ({ page }) => {
   const no = await open(page);
   await show(page, { jobs: [job(no(1), { status: 'working', report: '', at: Date.now() - 6000 })] });
-  await both(page, /^1번 읽는 중 · [6-8]초$/);
-  const sec = async loc => Number((await loc.textContent()).match(/(\d+)초/)[1]);
+  await both(page, reading('1', '[6-9]|1\\d'));
+  const sec = async loc => Number((await loc.textContent()).match(/(\d+)\D*$/)[1]);
   for (const loc of [head(page), side(page)]) {
     const first = await sec(loc);
     await expect.poll(() => sec(loc), { timeout: 2500, intervals: [200] }).toBeGreaterThan(first);
   }
   await show(page, { jobs: [3, 1].map(n => job(no(n), { status: 'working', report: '', at: Date.now() - 6000 })) });
-  await both(page, /^1·3번 읽는 중 · \d+초$/);
+  await both(page, reading('1·3', '\\d+'));
 });
 
 test('2. 시킬 일 없음: 누르면 이유가 펼쳐지고 접히며, 채팅 이름을 누르면 그 채팅이 열린다', async ({ page }) => {
   const no = await open(page);
   await show(page, { jobs: [job(no(3)), job(no(1))] });
-  await both(page, '방금 점검 · 시킬 일 없음(1·3번)');
+  await both(page, ko('mgr.now.none', { ago: ko('time.now'), no: '1·3' }));
   const why = page.locator('#mgrWhy');
   await expect(why).toBeHidden();
   await head(page).click();
@@ -73,49 +75,49 @@ test('2. 시킬 일 없음: 누르면 이유가 펼쳐지고 접히며, 채팅 �
 test('2. [점검]을 눌러 읽었고 시킬 일이 없었던 것도 시킬 일 없음이다', async ({ page }) => {
   const no = await open(page);
   await show(page, { jobs: [job(no(1), { asked: true })] });
-  await both(page, '방금 점검 · 시킬 일 없음(1번)');
+  await both(page, ko('mgr.now.none', { ago: ko('time.now'), no: '1' }));
 });
 
 test('3. 읽은 것이 없으면 새 답 없음. 3분이 지났으면 3분 전', async ({ page }) => {
   await open(page);
-  await both(page, '방금 점검 · 새 응답 없음');
+  await both(page, ko('mgr.now.noNew', { ago: ko('time.now') }));
   await show(page, { lastTick: Date.now() - 3 * 60_000 - 2000 });
-  await both(page, '3분 전 점검 · 새 응답 없음');
+  await both(page, ko('mgr.now.noNew', { ago: ko('time.minAgo', { n: 3 }) }));
 });
 
 test('3·6. 확인 필요한 것이 있어도 읽은 것이 없으면 새 답 없음', async ({ page }) => {
   const no = await open(page);
   await show(page, { jobs: [job(no(2), { auto: false, status: 'held', action: 'escalate', risk: [] })] });
-  await expect(page.locator('#hqSum')).toHaveText('확인 필요 1개');
-  await both(page, '방금 점검 · 새 응답 없음');
+  await expect(page.locator('#hqSum')).toHaveText(ko('hq.sumNeed', { n: '1' }));
+  await both(page, ko('mgr.now.noNew', { ago: ko('time.now') }));
 });
 
 test('4. 점검 실패: 서버 오류와 목록 채팅의 판단 실패가 빨갛게 보인다', async ({ page }) => {
   const no = await open(page);
   await show(page, { error: '목록을 읽지 못함' });
-  await both(page, '점검 실패 · 목록을 읽지 못함');
+  await both(page, ko('mgr.now.fail', { why: '목록을 읽지 못함' }));
   await expectRed(head(page)); await expectRed(side(page));
   await show(page, { error: null, jobs: [job(no(2), { status: 'failed', report: '답을 읽지 못함' })] });
-  await both(page, '점검 실패 · 답을 읽지 못함');
+  await both(page, ko('mgr.now.fail', { why: '답을 읽지 못함' }));
   await expectRed(head(page)); await expectRed(side(page));
   await show(page, { jobs: [job('not-listed', { status: 'failed', report: '목록에 없는 채팅' })] });
-  await both(page, '방금 점검 · 새 응답 없음');
+  await both(page, ko('mgr.now.noNew', { ago: ko('time.now') }));
 });
 
 test('5. 꺼져 있으면 꺼짐', async ({ page }) => {
   const no = await open(page, { enabled: false });
-  await both(page, '꺼짐');
+  await both(page, ko('mgr.mode.off'));
   await show(page, { error: '옛 오류', jobs: [job(no(1))] });
-  await both(page, '꺼짐');
+  await both(page, ko('mgr.mode.off'));
 });
 
 test('6. 확인 필요 N개와 상태가 같이 나온다', async ({ page }) => {
   const no = await open(page);
   await show(page, { jobs: [job(no(2), { status: 'held', action: 'escalate', risk: [] }), job(no(1))] });
-  await expect(page.locator('#hqSum')).toHaveText('확인 필요 1개');
+  await expect(page.locator('#hqSum')).toHaveText(ko('hq.sumNeed', { n: '1' }));
   await expect(page.locator('#hqSum')).toBeVisible();
-  await expect(page.locator('#mgrRow')).toContainText('확인 필요 1개');
-  await both(page, '방금 점검 · 시킬 일 없음(1번)');
+  await expect(page.locator('#mgrRow')).toContainText(ko('hq.sumNeed', { n: '1' }));
+  await both(page, ko('mgr.now.none', { ago: ko('time.now'), no: '1' }));
 });
 
 test('늘 보인다: 켰고 아직 첫 점검 전이어도 상태 한 줄이 있다', async ({ page }) => {
@@ -134,7 +136,7 @@ test('7. 다시 그려도 펼친 이유, 입력칸의 글과 초점이 그대로
   await input.focus();
   await refreshNow(page);
   await show(page, { lastTick: Date.now() - 62_000 }); // 상태 글이 바뀌며 다시 그려진다
-  await both(page, '1분 전 점검 · 시킬 일 없음(1번)');
+  await both(page, ko('mgr.now.none', { ago: ko('time.minAgo', { n: 1 }), no: '1' }));
   await page.waitForResponse(r => r.url().includes('/api/dashboard'), { timeout: 8000 }); // 화면 스스로의 갱신
   await expect(page.locator('#mgrWhy')).toBeVisible();
   await expect(page.locator('#mgrWhy')).toContainText(`${no(1)}은 끝난 일입니다`);
@@ -148,7 +150,7 @@ test('8. 폰(390px)에서 가로로 넘치지 않는다', async ({ page }) => {
   const no = await open(page);
   const long = '아주긴이유'.repeat(40) + 'x'.repeat(200);
   await show(page, { jobs: [1, 2, 3].map(n => job(no(n), { report: long })) });
-  await expect(side(page)).toContainText('시킬 일 없음(1·2·3번)');
+  await expect(side(page)).toContainText(ko('mgr.now.none', { ago: ko('time.now'), no: '1·2·3' }));
   expect(await overflowX(page)).toBe(0);
   await page.locator('#mgrRow [data-mgr]').click();
   await expect(head(page)).toBeVisible();
@@ -162,7 +164,7 @@ test('8. 폰(390px)에서 가로로 넘치지 않는다', async ({ page }) => {
   await fits();
   expect(await page.locator('#mgrWhy').evaluate(e => e.scrollWidth - e.clientWidth)).toBe(0);
   await show(page, { error: long });
-  await expect(head(page)).toContainText('점검 실패');
+  await expect(head(page)).toContainText(koRe('mgr.now.fail'));
   await fits();
 });
 

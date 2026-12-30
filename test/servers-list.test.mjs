@@ -7,6 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync,
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-srvlist-')));
 const HOME = join(tmp, 'home'), DEV = join(HOME, 'dev'), ROOT = join(tmp, 'root'), LSOF = join(tmp, 'lsof'), STATE = join(tmp, 'lsof.json'), BIN = join(tmp, 'bin'), NODE = process.execPath;
@@ -175,19 +176,19 @@ test('서버 목록에 없는 pid는 끄라고 해도 죽이지 않는다', asyn
   const outsider = orphan(t, notes), other = orphan(t, blog);
   lsof({ listen: { [other]: [4321] }, cwd: { [other]: blog } });
   await list('shop');
-  await assert.rejects(m.stopServer('shop', `pid:${outsider}`), /찾지 못했습니다/, '서버가 아닌 프로세스');
-  await assert.rejects(m.stopServer('shop', `pid:${other}`), /찾지 못했습니다/, '다른 레포의 서버');
-  await assert.rejects(m.stopServer('shop', `pid:${process.pid}`), /찾지 못했습니다/, '테스트 자신');
+  await assert.rejects(m.stopServer('shop', `pid:${outsider}`), koRe('err.srvGone'), '서버가 아닌 프로세스');
+  await assert.rejects(m.stopServer('shop', `pid:${other}`), koRe('err.srvGone'), '다른 레포의 서버');
+  await assert.rejects(m.stopServer('shop', `pid:${process.pid}`), koRe('err.srvGone'), '테스트 자신');
   assert.deepEqual([alive(outsider), alive(other)], [true, true]);
 });
 // [L2·EP·invalid] 끌 것을 못 찾는 경우마다 따로
 for (const [name, repo, id] of [['모르는 id', 'shop', 'nonsense'], ['이미 죽은 pid', 'shop', 'pid:999999'], ['모르는 레포', 'no-such-repo', 'pid:1']])
-  test(`끄기: ${name}면 못 찾았다고 알린다`, async () => { await list('shop'); await assert.rejects(m.stopServer(repo, id), /찾지 못했습니다/); });
+  test(`끄기: ${name}면 못 찾았다고 알린다`, async () => { await list('shop'); await assert.rejects(m.stopServer(repo, id), koRe('err.srvGone')); });
 test('끄기: 꺼져 있는 서버를 끄라고 하면 못 찾았다고 알린다', async () => {
   // [L2·EP·invalid] [ST] 꺼짐 → 끄기
   const off = (await list('shop')).find(x => x.name === 'web');
   assert.equal(off.on, false);
-  await assert.rejects(m.stopServer('shop', off.id), /찾지 못했습니다/);
+  await assert.rejects(m.stopServer('shop', off.id), koRe('err.srvGone'));
 });
 test('서버를 띄운 셸(sh -c)이 같은 레포 안에 있으면 그것까지 함께 끈다', async t => {
   // [L1·EP] ARCHITECTURE: 끌 때는 서버를 띄운 부모 프로세스까지 올라간다

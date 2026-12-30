@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ko, koRe } from './_ko.mjs';
 
 // 엔진을 불러오면 데이터 폴더가 정해지므로 먼저 임시 폴더로 돌린다
 const TMP = mkdtempSync(join(tmpdir(), 'lycao-commands-'));
@@ -87,28 +88,28 @@ test('DM에서도 쓸 수 있는 것은 브리핑과 알림뿐이고, 모두 서
 test('알림 메뉴에서 고를 수 있는 값은 켜기와 끄기다', () => {
   // [L1·EP] 근거: README "!알림 켜기, !알림 끄기"
   const o = SLASH.find(c => c.name === '알림').options[0];
-  assert.deepEqual(o.choices.map(c => c.value), ['켜기', '끄기']);
+  assert.deepEqual(o.choices.map(c => c.value), [ko('slash.on'), ko('slash.off')]);
   assert.ok(!o.required, '비우면 지금 상태를 본다');
 });
 
 test('이름이 꼭 필요한 명령은 메뉴에서도 이름을 꼭 받는다', () => {
   // [L1·EP] 근거: README "!초대 이름, !내보내기 이름", "!격리 이름, !격리해제 이름", "!순서 이름"
-  for (const n of ['초대', '내보내기', '격리', '격리해제', '순서']) assert.deepEqual(SLASH.find(c => c.name === n).options.map(o => [o.name, o.required]), [['이름', true]], n);
+  for (const n of ['초대', '내보내기', '격리', '격리해제', '순서']) assert.deepEqual(SLASH.find(c => c.name === n).options.map(o => [o.name, o.required]), [[ko('slash.opt.name'), true]], n);
 });
 
 // ---------- 고른 것 → "!명령" 글 ----------
 const opt = o => Object.entries(o).map(([name, value]) => ({ name, type: 3, value }));
 const TEXTS = [
   ['옵션이 없는 명령', { name: '참가자' }, '!참가자'],
-  ['옵션을 비우고 보낸 명령', { name: '토론', options: [] }, '!토론'],
-  ['주제를 적은 토론', { name: '레드팀', options: opt({ 주제: '결제를 새로 짜자' }) }, '!레드팀 결제를 새로 짜자'],
+  ['옵션을 비우고 보낸 명령', { name: ko('nav.debates'), options: [] }, '!토론'],
+  ['주제를 적은 토론', { name: ko('style.redteam.title'), options: opt({ 주제: '결제를 새로 짜자' }) }, '!레드팀 결제를 새로 짜자'],
   ['작업: 메뉴에는 할일이 먼저지만 글은 이름이 먼저', { name: '작업', options: opt({ 할일: '파일 만들어', 이름: '코덱스' }) }, '!작업 코덱스 파일 만들어'],
   ['작업: 이름을 빼면 할 일만', { name: '작업', options: opt({ 할일: '파일 만들어' }) }, '!작업 파일 만들어'],
-  ['역할: 옵션이 거꾸로 와도 이름이 먼저', { name: '역할', options: opt({ 할일: '크리틱', 이름: '클로드2' }) }, '!역할 클로드2 크리틱'],
-  ['알림 켜기', { name: '알림', options: opt({ 상태: '켜기' }) }, '!알림 켜기'],
-  ['브리핑 시각', { name: '브리핑', options: opt({ 시각: '9시' }) }, '!브리핑 9시'],
-  ['폴더 경로', { name: '폴더', options: opt({ 경로: '~/code/my-app' }) }, '!폴더 ~/code/my-app'],
-  ['공백뿐인 값은 뺀다', { name: '폴더', options: opt({ 경로: '   ' }) }, '!폴더'],
+  ['역할: 옵션이 거꾸로 와도 이름이 먼저', { name: ko('chat.duty'), options: opt({ 할일: '크리틱', 이름: '클로드2' }) }, '!역할 클로드2 크리틱'],
+  ['알림 켜기', { name: '알림', options: opt({ 상태: ko('slash.on') }) }, '!알림 켜기'],
+  ['브리핑 시각', { name: ko('nav.hq'), options: opt({ 시각: '9시' }) }, '!브리핑 9시'],
+  ['폴더 경로', { name: ko('srv.infoDir'), options: opt({ 경로: '~/code/my-app' }) }, '!폴더 ~/code/my-app'],
+  ['공백뿐인 값은 뺀다', { name: ko('srv.infoDir'), options: opt({ 경로: '   ' }) }, '!폴더'],
 ];
 for (const [name, data, want] of TEXTS) test(`메뉴에서 고른 것을 글로: ${name}`, () => {
   // [DT] 근거: README Discord 표의 "!" 명령 모양 (예: "!작업 코덱스 할 일", "!역할 클로드2 크리틱")

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, chmodSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-orca-'));
 process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
@@ -248,30 +249,30 @@ test('여러 줄 글은 줄바꿈을 지킨 채 한 번에 보낸다', async () 
 // [L2·EP·invalid] 없는 채팅이나 빈 글은 보내지 않는다
 test('없는 채팅이나 빈 글은 보내지 않는다', async () => {
   reset();
-  await assert.rejects(sendToAgent('nope', '안녕'), /찾지 못했습니다/);
-  await assert.rejects(sendToAgent('c1', '  '), /보낼 내용이 없습니다/);
+  await assert.rejects(sendToAgent('nope', '안녕'), koRe('err.orcaChatGone'));
+  await assert.rejects(sendToAgent('c1', '  '), koRe('err.nothingToSay'));
   assert.equal(calls().filter(a => a[1] === 'send').length, 0);
 });
 
 // [L2·EP·invalid] 보내지 못하는 까닭마다 따로: 다른 기기의 채팅, Orca 없음, 쓸 수 없는 터미널, 사라진 터미널, Orca의 거절
 test('다른 기기의 Orca 채팅에는 보내지 않는다', async () => {
   reset();
-  await assert.rejects(sendToAgent('r1', '안녕'), /찾지 못했습니다/);
+  await assert.rejects(sendToAgent('r1', '안녕'), koRe('err.orcaChatGone'));
   assert.equal(calls().filter(a => a[1] === 'send').length, 0);
 });
 test('Orca가 없으면 보내기는 채팅을 못 찾았다고 알린다', async () => {
   reset();
-  await assert.rejects(withoutOrca(() => sendToAgent('c1', '안녕')), /그 Orca 채팅을 찾지 못했습니다/);
+  await assert.rejects(withoutOrca(() => sendToAgent('c1', '안녕')), koRe('err.orcaChatGone'));
   assert.deepEqual(calls(), []);
 });
 test('쓸 수 없는 터미널에는 보내지 않는다', async () => {
   reset({ terminals: [{ handle: 'term_A', tabId: 'tab1', leafId: 'leaf1', writable: false }] });
-  await assert.rejects(sendToAgent('t1', '테스트 돌려'), /그 터미널에 쓸 수 없습니다/);
+  await assert.rejects(sendToAgent('t1', '테스트 돌려'), koRe('err.orcaTermWrite'));
   assert.equal(calls().filter(a => a[1] === 'send').length, 0);
 });
 test('칸이 사라진 터미널에는 보내지 않는다 (다른 터미널에 잘못 넣지 않는다)', async () => {
   reset({ terminals: [{ handle: 'term_B', tabId: 'tab2', leafId: 'leaf2', writable: true }, { handle: 'term_C', tabId: 'tab1', leafId: 'leaf9', writable: true }] });
-  await assert.rejects(sendToAgent('t1', '테스트 돌려'), /그 터미널에 쓸 수 없습니다/);
+  await assert.rejects(sendToAgent('t1', '테스트 돌려'), koRe('err.orcaTermWrite'));
   assert.equal(calls().filter(a => a[1] === 'send').length, 0);
 });
 test('Orca가 보내기를 거절하면 Orca의 이유를 그대로 알린다', async () => {
@@ -284,27 +285,27 @@ test('Orca가 보내기를 거절하면 Orca의 이유를 그대로 알린다', 
 test('터미널 세션만 그 칸 하나를 닫는다. 채팅은 거절한다', async () => {
   reset();
   assert.deepEqual(await closeAgent('t1'), { ok: true });
-  await assert.rejects(closeAgent('c1'), /Orca에서 우클릭/);
-  await assert.rejects(closeAgent('nope'), /찾지 못했습니다/);
+  await assert.rejects(closeAgent('c1'), koRe('err.orcaChatDelete'));
+  await assert.rejects(closeAgent('nope'), koRe('err.orcaSessionGone'));
   assert.deepEqual(calls().filter(a => a[1] === 'close'), [['terminal', 'close', '--terminal', 'term_A', '--json']]);
 });
 
 // [L2·EP·invalid] 닫지 못하는 까닭마다 따로: Orca가 대답하지 않음, 터미널이 이미 사라짐
 test('Orca가 대답하지 않으면 닫지 않고 잠시 뒤 다시 하라고 알린다', async () => {
   reset({ fail: { 'agent list': 'timeout' } });
-  await assert.rejects(closeAgent('t1'), /Orca가 응답하지 않습니다/);
+  await assert.rejects(closeAgent('t1'), koRe('err.orcaSilent'));
   assert.equal(calls().filter(a => a[1] === 'close').length, 0);
 });
 test('터미널이 이미 사라졌으면 다른 터미널을 닫지 않는다', async () => {
   reset({ terminals: [{ handle: 'term_B', tabId: 'tab2', leafId: 'leaf2', writable: true }] });
-  await assert.rejects(closeAgent('t1'), /그 터미널을 찾지 못했습니다/);
+  await assert.rejects(closeAgent('t1'), koRe('err.orcaTermGone'));
   assert.equal(calls().filter(a => a[1] === 'close').length, 0);
 });
 
 test('목록 한 줄: 붙인 그림의 경로 대신 "그림"과 뒤에 쓴 말을, Orca가 띄운 HTML은 제목을 보인다', () => {
   const img = '[이미지: /Users/a b/.dugout/uploads/20261224-020947-e39164a4.webp]';
-  assert.equal(firstLine(`${img} \n\n이건 뭐야?`), '이미지 · 이건 뭐야?');
-  assert.equal(firstLine(`${img} ${img}`), '이미지 2장');
+  assert.equal(firstLine(`${img} \n\n이건 뭐야?`), `${ko('list.image')} · 이건 뭐야?`);
+  assert.equal(firstLine(`${img} ${img}`), ko('list.images', { n: 2 }));
   assert.equal(firstLine('::orca-visual{file="a.html" title="지역별 지연"}\n설명'), '지역별 지연');
   assert.equal(firstLine('[이미지: 설명만] 그대로'), '[이미지: 설명만] 그대로');
   assert.equal(firstLine('[PR 12](https://x.y/a_(b)) 올렸습니다'), 'PR 12 올렸습니다'); assert.equal(firstLine('보세요: [문서](https://x.y/아주-긴-주'), '보세요: 문서', '받을 때 이미 잘린 주소'); assert.equal(firstLine('배열 [1] (둘째)'), '배열 [1] (둘째)');

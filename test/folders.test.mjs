@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, statSync, symlinkSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-folders-')));
 const HOME = join(base, 'home'), OUT = join(base, 'outside');
@@ -78,7 +79,7 @@ test('줄였다 편 경로는 처음과 같다', () => {
 // ---------- isDir ----------
 // [L1·EP] [L2·EP·invalid] 실제로 있는 폴더만 참
 for (const [name, p, want] of [
-  ['폴더', join(HOME, '10_Work'), true],
+  [ko('srv.infoDir'), join(HOME, '10_Work'), true],
   ['폴더를 가리키는 링크', join(HOME, 'links', 'to-dir'), true],
   ['파일', join(HOME, '10_Work', 'note.txt'), false],
   ['없는 경로', join(HOME, 'nope'), false],
@@ -114,7 +115,7 @@ test('홈 전체, 홈 밖, 없는 폴더, 쉼표가 든 폴더는 등록할 수 
 test('환경 변수가 있으면 .env보다 먼저고, 화면에서 바꿀 수 없다', t => {
   registered(t, '~/code'); env(t, { LYCAO_PROJECTS: '~/stuff', DUGOUT_PROJECTS: '~/misc' });
   assert.deepEqual(f.groupRoots(), [join(HOME, 'stuff')]); assert.equal(f.rootsLocked(), true);
-  assert.throws(() => f.addRoot('~/misc'), /환경 변수/); assert.throws(() => f.removeRoot('~/code'), /환경 변수/);
+  assert.throws(() => f.addRoot('~/misc'), koRe('err.rootsLocked')); assert.throws(() => f.removeRoot('~/code'), koRe('err.rootsLocked'));
 });
 test('처음 켤 때: 전부터 쓰던 사람은 번호 폴더를 옮겨 적고, 처음 쓰는 사람은 빈 줄로 시작한다. 다시 켜도 그대로다', t => {
   // 번호 폴더: 한 자리(1_x)·세 자리(100_x)·글자가 앞에 붙은 것(a10_x)은 아니다
@@ -184,12 +185,12 @@ for (const [name, raw, want] of [
 
 // [L2·EP·invalid] 실패 원인마다 따로
 for (const [name, raw, why] of [
-  ['홈 밖의 폴더', join(OUT, 'etc'), /홈 폴더 안/],
-  ['..로 홈을 빠져나가는 경로', '~/10_Work/../../outside/etc', /홈 폴더 안/],
-  ['홈과 앞 글자만 같은 형제 폴더', join(base, 'home-evil'), /홈 폴더 안/],
-  ['홈의 부모 폴더', dirname(HOME), /홈 폴더 안/],
-  ['홈 안의 없는 폴더', '~/10_Work/nope', /없는 폴더/],
-  ['홈 안의 파일', '~/10_Work/note.txt', /없는 폴더/],
+  ['홈 밖의 폴더', join(OUT, 'etc'), koRe('err.folderOutsideHome')],
+  ['..로 홈을 빠져나가는 경로', '~/10_Work/../../outside/etc', koRe('err.folderOutsideHome')],
+  ['홈과 앞 글자만 같은 형제 폴더', join(base, 'home-evil'), koRe('err.folderOutsideHome')],
+  ['홈의 부모 폴더', dirname(HOME), koRe('err.folderOutsideHome')],
+  ['홈 안의 없는 폴더', '~/10_Work/nope', koRe('err.folderMissing')],
+  ['홈 안의 파일', '~/10_Work/note.txt', koRe('err.folderMissing')],
 ]) test(`checkCwd: ${name}는 거절한다`, () => assert.throws(() => f.checkCwd(raw), why));
 
 // 서버를 켠 폴더가 홈 안일 때를 만든다 (실제로 lycao는 홈 안의 저장소에서 켠다)
@@ -206,7 +207,7 @@ test('checkCwd: 상대 경로는 거절한다', t => {
 });
 test('checkCwd: 홈 안에 있어도 홈 밖을 가리키는 링크는 거절한다', () => {
   // [L3·Neg] ARCHITECTURE: 경로는 realpath로 비교한다
-  assert.throws(() => f.checkCwd(join(HOME, 'links', 'escape')), /홈 폴더 안/);
+  assert.throws(() => f.checkCwd(join(HOME, 'links', 'escape')), koRe('err.folderOutsideHome'));
 });
 
 // ---------- projectFolders ----------

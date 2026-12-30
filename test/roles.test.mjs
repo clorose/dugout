@@ -6,6 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-roles-')), bin = join(tmp, 'bin'), root = join(tmp, 'rooms');
 for (const d of [bin, root]) mkdirSync(d, { recursive: true });
@@ -230,34 +231,35 @@ test('역할 보여 주기: 이름과 할 일을 이어 쓰고, 없으면 "없�
 });
 
 // ---------- 차례마다 넣는 글 ----------
+const ROLE = { 공격: ko('duty.attack.name'), 방어: ko('duty.defense.name') }; // 기록에는 원래 이름, 화면과 프롬프트에는 번역한 이름
 const me = { label: 'Claude 2', role: { name: '공격', duty: '환불을 본다', blind: true } };
 const mates = [{ label: 'Claude 1', role: { name: '방어', duty: '계획을 지킨다' } }, { label: 'Codex', role: { name: '공격', duty: '장애를 본다', blind: true } }, { label: 'GLM' }];
 
 test('차례마다 넣는 글: 평소에는 자기가 맡은 일 한 줄뿐이다', () => {
   // [L1·EP] README "말할 차례마다 자기 것만 짧게 다시 들어가서 끝까지 유지된다" · [L3·Neg] "(다른 참가자의 역할과 안내는 처음 한 번만)"
-  assert.equal(roleBlock(me, mates, false), '[당신이 맡은 일] 공격: 환불을 본다');
+  assert.equal(roleBlock(me, mates, false), ko('dbt.myRole', { role: `${ko('duty.attack.name')}: 환불을 본다` }));
   assert.equal(roleBlock({ label: 'GLM' }, mates, false), '');
 });
 
 test('차례마다 넣는 글: 세션의 첫 차례에는 안내와 다른 참가자의 역할도 같이 준다', () => {
   // [L1·EP] README "결론에 동의하는지는 맡은 일과 상관없이 정하라고 함께 알린다. 다른 참가자와 의장도 누가 무엇을 맡았는지 안다"
   const text = roleBlock(me, mates, true);
-  assert.ok(text.startsWith('[당신이 맡은 일] 공격: 환불을 본다\n'));
-  assert.match(text, /결론에 동의하는지는 맡은 일과 상관없이/);
-  assert.match(text, /다른 참가자가 맡은 일:\nClaude 1 = 방어: 계획을 지킨다\nCodex = 공격: 장애를 본다$/);
+  assert.ok(text.startsWith(`${ko('dbt.myRole', { role: `${ko('duty.attack.name')}: 환불을 본다` })}\n`));
+  assert.match(text, koRe('dbt.myRoleNotes'));
+  assert.ok(text.endsWith(ko('dbt.otherRoles', { list: `Claude 1 = ${ko('duty.defense.name')}: 계획을 지킨다\nCodex = ${ko('duty.attack.name')}: 장애를 본다` })), text);
   assert.ok(!text.includes('GLM'), '역할이 없는 참가자는 적지 않는다');
 });
 
 test('차례마다 넣는 글: 나는 역할이 없어도 첫 차례에는 남의 역할을 알고, 아무도 역할이 없으면 비어 있다', () => {
   // [DT] 내 역할 유무 × 남의 역할 유무
-  assert.equal(roleBlock({ label: 'GLM' }, mates, true), '다른 참가자가 맡은 일:\nClaude 1 = 방어: 계획을 지킨다\nCodex = 공격: 장애를 본다');
+  assert.equal(roleBlock({ label: 'GLM' }, mates, true), ko('dbt.otherRoles', { list: `Claude 1 = ${ko('duty.defense.name')}: 계획을 지킨다\nCodex = ${ko('duty.attack.name')}: 장애를 본다` }));
   assert.equal(roleBlock({ label: 'GLM' }, [{ label: 'Claude' }, { label: 'Codex' }], true), '');
 });
 
 test('의장에게 주는 역할 목록: 역할이 있는 참가자만 적고, 아무도 없으면 비어 있다', () => {
   // [L1·EP] README "다른 참가자와 의장도 누가 무엇을 맡았는지 안다"
   const text = chairRoles([{ label: 'Claude 2', role: me.role }, ...mates]);
-  for (const line of ['Claude 2 = 공격: 환불을 본다', 'Claude 1 = 방어: 계획을 지킨다', 'Codex = 공격: 장애를 본다']) assert.ok(text.includes(line), line);
+  for (const line of [`Claude 2 = ${ko('duty.attack.name')}: 환불을 본다`, `Claude 1 = ${ko('duty.defense.name')}: 계획을 지킨다`, `Codex = ${ko('duty.attack.name')}: 장애를 본다`]) assert.ok(text.includes(line), line);
   assert.ok(!text.includes('GLM'));
   assert.equal(chairRoles([{ label: 'Claude' }, { label: 'Codex' }]), '');
 });
@@ -275,15 +277,15 @@ const named = [{ label: 'Claude 1' }, { label: 'Claude 2' }, { label: 'Codex' }]
 
 test('역할 정하기: 주제에 맞춰 쓴 것을 쓰고 의장과 함께 보여 준다', async () => {
   const { d, asked } = await redDraft();
-  assert.match(asked[0], /1\. Claude 1 · 방어\n2\. Claude 2 · 공격\n3\. Codex · 공격/);
+  assert.ok(asked[0].includes(`1. Claude 1 · ${ROLE.방어}\n2. Claude 2 · ${ROLE.공격}\n3. Codex · ${ROLE.공격}`));
   assert.deepEqual(d.roles.map(r => [r.name, !!r.blind]), [['방어', false], ['공격', true], ['공격', true]]);
-  assert.match(draftText(d), /\*\*Codex\*\* · 공격: 장애를 본다\n- \*\*의장 Claude\*\*/);
+  assert.match(draftText(d), new RegExp(`\\*\\*Codex\\*\\* · ${ROLE.공격}: 장애를 본다\n${koRe('eng.draftChair', { name: 'Claude' }).source}`));
 });
 
 test('역할 정하기: 말로 고치면 지금 안과 고칠 말을 같이 넘기고 주제는 그대로 둔다', async () => {
   const { d, ai, asked } = await redDraft();
   const r = await reviseDraft(d, '2번은 비용도 보게 해', { ai });
-  assert.match(asked.at(-1), /2\. Claude 2 · 공격: 환불을 본다[\s\S]*2번은 비용도 보게 해/);
+  assert.match(asked.at(-1), new RegExp(`2\\. Claude 2 · ${ROLE.공격}: 환불을 본다[\\s\\S]*2번은 비용도 보게 해`));
   assert.equal(r.text, '결제를 새로 짜자');
 });
 
@@ -291,7 +293,7 @@ test('역할 정하기: 직접 고친다. 방어를 옮기면 하던 참가자�
   const { d } = await redDraft();
   assert.deepEqual(draftRole(d, '클로드2 비용이 얼마나 드는지 따진다').draft.roles.map(x => x.duty), ['계획을 지킨다', '비용이 얼마나 드는지 따진다', '장애를 본다']);
   assert.deepEqual(draftRole(d, '코덱스 방어').draft.roles.map(x => [x.name, x.duty]), [['공격', '장애를 본다'], ['공격', '환불을 본다'], ['방어', '계획을 지킨다']]);
-  assert.match(draftRole(d, '클로드 비용').text, /번호를 붙여/);
+  assert.match(draftRole(d, '클로드 비용').text, koRe('err.memberAmbiguous'));
 });
 
 test('역할 정하기: 토론은 역할 예시를 Claude에게 주지 않는다', async () => {
@@ -305,11 +307,11 @@ test('역할 정하기 실패: 처음이면 기본 역할로 두고, 고칠 때�
   const { d } = await redDraft();
   const rows = [
     ['AI를 부르지 못함', async () => { throw new Error('연결 안 됨'); }, /연결 안 됨/],
-    ['답에 JSON이 없음', async () => '모르겠습니다', /답에 역할이 없습니다/],
-    ['역할 수가 참가자 수와 다름', answer({ roles: [{ duty: 'x' }] }), /참가자 수와 역할 수가 다릅니다/],
-    ['방어가 셋', answer({ roles: [1, 2, 3].map(() => ({ name: '방어', duty: 'x' })) }), /방어가 한 명이 아닙니다/],
-    ['방어가 없음', answer({ roles: [1, 2, 3].map(() => ({ name: '공격', duty: 'x' })) }), /방어가 한 명이 아닙니다/],
-    ['할 일이 빈 역할', answer({ roles: [{ name: '방어', duty: '지킨다' }, { name: '공격', duty: '  ' }, { name: '공격', duty: '장애' }] }), /참가자 수와 역할 수가 다릅니다/],
+    ['답에 JSON이 없음', async () => '모르겠습니다', koRe('roles.noRoles')],
+    ['역할 수가 참가자 수와 다름', answer({ roles: [{ duty: 'x' }] }), koRe('roles.countMismatch')],
+    ['방어가 셋', answer({ roles: [1, 2, 3].map(() => ({ name: '방어', duty: 'x' })) }), koRe('roles.oneDefender', { name: ko('duty.defense.name') })],
+    ['방어가 없음', answer({ roles: [1, 2, 3].map(() => ({ name: '공격', duty: 'x' })) }), koRe('roles.oneDefender', { name: ko('duty.defense.name') })],
+    ['할 일이 빈 역할', answer({ roles: [{ name: '방어', duty: '지킨다' }, { name: '공격', duty: '  ' }, { name: '공격', duty: '장애' }] }), koRe('roles.countMismatch')],
     ['깨진 JSON', async () => '{"roles": [{"name": "방어", }', /./],
   ];
   for (const [name, bad, why] of rows) await t.test(name, async () => {
@@ -317,14 +319,14 @@ test('역할 정하기 실패: 처음이면 기본 역할로 두고, 고칠 때�
     assert.deepEqual(f.roles.map(x => x.name), ['방어', '공격', '공격']); assert.ok(f.fallback);
     assert.match(f.fallback, why);
     const k = await reviseDraft(d, '고쳐', { ai: bad });
-    assert.deepEqual(k.roles, d.roles); assert.match(draftText(k), /그대로 뒀습니다/);
+    assert.deepEqual(k.roles, d.roles); assert.match(draftText(k), koRe('eng.draftKept'));
     assert.match(k.fallback, why);
   });
 });
 
 test('역할 정하기 실패: 토론은 역할을 비워 두고 정하지 못했다고 알린다', async () => {
   const d = await makeDraft({ ...base, style: '토론' }, { ai: async () => '' });
-  assert.match(draftText(d), /역할을 정하지 못했습니다/);
+  assert.match(draftText(d), koRe('bot.planFailed'));
   assert.deepEqual(d.roles, [null, null, null]);
 });
 
@@ -354,7 +356,7 @@ test('역할 정하기: 말로 고칠 때는 토론 종류를 바꾸지 않는�
 // ---------- 토론을 돌려서 확인 (가짜 CLI) ----------
 const FAKE = `#!/usr/bin/env node
 const fs = require('fs'), p = fs.readFileSync(0, 'utf8'), name = process.argv[1].split('/').pop();
-const chair = p.includes('[진행 요청]');
+const chair = (p.includes('${ko('dbt.chairAsk').split('{')[0]}') || p.includes('${ko('dbt.chairLast')}'));
 fs.appendFileSync(process.env.LOG, JSON.stringify({ name, chair, p }) + '\\n');
 const reply = chair ? '\\u0060\\u0060\\u0060json\\n' + JSON.stringify({ end: true, next: 'Claude 1', conclusion: '결론' }) + '\\n\\u0060\\u0060\\u0060' : '발언' + process.pid;
 if (name === 'claude') console.log(JSON.stringify({ result: reply, session_id: 's' + process.pid, usage: {} }));
@@ -375,22 +377,22 @@ const redRoles = () => [{ name: '방어', duty: '계획을 지킨다' }, { name:
 test('레드팀: 맨 앞이 방어여도 공격 뒤에 말하고, 재확인 전에는 안 끝나며, 맡은 일은 차례마다 들어간다', { timeout: 60000 }, async () => {
   const { debate, calls } = fakeRun();
   const { dir, header } = openRoom({ key: 'k', cwd: tmp, seats, title: '결제', roles: redRoles() });
-  assert.match(header, /Claude 1\(방어\), Claude 2\(공격\), Codex\(공격\)/);
+  assert.match(header, new RegExp(`Claude 1\\(${ko('duty.defense.name')}\\), Claude 2\\(${ko('duty.attack.name')}\\), Codex\\(${ko('duty.attack.name')}\\)`));
   await debate('--room', dir, '결제를 새로 짜자');
   // 가짜 의장은 매번 끝내자고 한다. 그래도 공격 2 → 방어 → 공격 2까지 간 다음에 끝난다
   const ai = loadHistory(dir).filter(e => e.kind === 'ai'), said = ai.map(e => e.text), talk = calls().filter(c => !c.chair).map(c => c.p);
   assert.equal(ai.length, 5);
   assert.deepEqual(ai.slice(0, 3).map(e => e.id), ['claude-2', 'codex', 'claude']); assert.deepEqual([ai[3].id, ai[4].id].sort(), ['claude-2', 'codex']);
   assert.equal(loadHistory(dir).at(-1).kind, 'end');
-  for (const [i, e] of ai.entries()) assert.ok(talk[i].includes(`[당신이 맡은 일] ${e.role.name}: ${e.role.duty}`));
-  assert.ok(!talk[1].includes(said[0]) && talk[1].includes('당신이 발언한 뒤에 공개됩니다'));
+  for (const [i, e] of ai.entries()) assert.ok(talk[i].includes(ko('dbt.myRole', { role: `${ROLE[e.role.name]}: ${e.role.duty}` })));
+  assert.ok(!talk[1].includes(said[0]) && koRe('dbt.hidden').test(talk[1]));
   assert.ok(talk[2].includes(said[0]) && talk[2].includes(said[1]), '방어는 공격을 다 본다');
   assert.ok(talk[ai.findLastIndex(e => e.id === 'codex')].includes(said[0]), '두 번째 차례에는 가렸던 말을 본다');
   // 안내와 남의 역할은 처음 한 번만
-  assert.ok(talk[0].includes('다른 참가자가 맡은 일') && !talk[3].includes('다른 참가자가 맡은 일'));
+  assert.ok(koRe('dbt.otherRoles').test(talk[0]) && !koRe('dbt.otherRoles').test(talk[3]));
   const chair = calls().filter(c => c.chair).map(c => c.p);
-  assert.ok(chair[0].includes('Codex = 공격: 장애를 본다') && !chair[1].includes('Codex = 공격'));
-  assert.match(chair[0], /아직 끝낼 수 없습니다. 다음에 말할 수 있는 참가자: Codex/);
+  assert.ok(chair[0].includes(`Codex = ${ko('duty.attack.name')}: 장애를 본다`) && !chair[1].includes(`Codex = ${ko('duty.attack.name')}`));
+  assert.match(chair[0], koRe('dbt.chairWait', { names: 'Codex' }));
 });
 
 test('토론 방의 !역할: 도중에 바꾸면 저장되고 기록에 남는다. 방어를 옮기면 둘 다 바뀐다', async () => {
@@ -400,15 +402,15 @@ test('토론 방의 !역할: 도중에 바꾸면 저장되고 기록에 남는�
   assert.deepEqual(loadState(dir).members.map(m => m.role.name), ['공격', '공격', '방어']);
   await roomCommand(dir, parseCommand('!역할 클로드2 비용'));
   assert.deepEqual(loadState(dir).members[1].role, { name: '', duty: '비용' });
-  assert.equal(loadHistory(dir).at(-1).text, 'Claude 2 역할: 비용');
-  assert.match((await roomCommand(dir, parseCommand('!역할'))).text, /\*\*Claude 2\*\* · 비용[\s\S]*\*\*크리틱\*\*/);
+  assert.equal(loadHistory(dir).at(-1).text, ko('sys.roleSet', { name: 'Claude 2', role: '비용' }));
+  assert.match((await roomCommand(dir, parseCommand('!역할'))).text, new RegExp(`\\*\\*Claude 2\\*\\* · 비용[^]*\\*\\*${ko('duty.critic.name')}\\*\\*`));
   await roomCommand(dir, parseCommand('!역할 클로드2 없음')); assert.equal(loadState(dir).members[1].role, undefined);
-  assert.match((await roomCommand(dir, parseCommand('!레드팀 다른 거'))).text, /새 토론은 채널에서/);
+  assert.match((await roomCommand(dir, parseCommand('!레드팀 다른 거'))).text, koRe('eng.alreadyDebating'));
 });
 
 test('채널의 !토론과 !레드팀: 주제 없이 쓰면 종류를 보여 주거나 주제를 적으라고 한다', async () => {
-  assert.match((await projectCommand('k', parseCommand('!토론'))).text, /`!레드팀 주제`: "이 계획 괜찮아\?"/);
-  assert.match((await projectCommand('k', parseCommand('!레드팀'))).text, /주제를 같이/);
+  assert.match((await projectCommand('k', parseCommand('!토론'))).text, koRe('eng.styleMenu'));
+  assert.match((await projectCommand('k', parseCommand('!레드팀'))).text, koRe('eng.needTopic'));
 });
 
 test('터미널에서도 역할을 준다 (--role)', { timeout: 30000 }, async () => {
@@ -417,7 +419,7 @@ test('터미널에서도 역할을 준다 (--role)', { timeout: 30000 }, async (
   await debate('주제', '--with', 'claude,claude', '--cwd', tmp, '--max-rounds', '1', '--role', 'claude-2=반대한다. 꼭 해야 하는지 따진다');
   const dir = join(root, readdirSync(root).find(f => !before.has(f) && !f.startsWith('.')));
   assert.deepEqual(loadState(dir).members.map(m => m.role?.duty), [undefined, '반대한다. 꼭 해야 하는지 따진다']);
-  assert.ok(calls()[1].p.includes('[당신이 맡은 일] 반대한다. 꼭 해야 하는지 따진다'));
+  assert.ok(calls()[1].p.includes(ko('dbt.myRole', { role: '반대한다. 꼭 해야 하는지 따진다' })));
 });
 
 test('터미널: 방에 없는 참가자에게 역할을 주면 시작하지 않고 방도 만들지 않는다', { timeout: 30000 }, async () => {

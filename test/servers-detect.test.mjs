@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-detect-')));
 const HOME = join(tmp, 'home'), DEV = join(HOME, 'dev'), ROOT = join(tmp, 'root'), LSOF = join(tmp, 'lsof');
@@ -172,7 +173,7 @@ for (const [len, want] of [[40, 40], [41, 40]]) test(`별명 ${len}자는 ${want
 });
 // [L2·EP·invalid] 실패 원인마다 따로
 for (const [name, repo, key] of [['모르는 레포', 'no-such-repo', 'abc'], ['빈 key', 'node-app', ''], ['문자열이 아닌 key', 'node-app', 42]]) test(`별명: ${name}면 받지 않는다`, async () => {
-  await assert.rejects(m.renameServer(repo, key, '이름'), /찾지 못했습니다/);
+  await assert.rejects(m.renameServer(repo, key, ko('slash.opt.name')), koRe('err.srvRenameMissing'));
   assert.ok(!existsSync(NAMES), '별명 파일을 만들지 않는다');
 });
 
@@ -193,17 +194,17 @@ test('이미 넣은 스크립트는 또 넣을 수 없다', async () => {
   // [L2·EP·invalid] 같은 서버가 두 줄로 생기지 않는다
   const worker = (await m.scriptsOf('scripts-only')).find(c => c.script === 'worker');
   await m.addServer('scripts-only', worker.key);
-  await assert.rejects(m.addServer('scripts-only', worker.key), /찾지 못했습니다/);
+  await assert.rejects(m.addServer('scripts-only', worker.key), koRe('err.srvScriptMissing'));
   assert.deepEqual(jsonOf('added.json'), { [scriptsOnly]: [worker.key] });
 });
 // [L3·Neg] README: 명령을 직접 입력하는 칸은 없다. [+]에 나온 key가 아니면 받지 않는다
 for (const [name, repo, key] of [['명령을 key 자리에 넣은 것', 'scripts-only', 'rm -rf /'], ['끝나는 스크립트 이름', 'scripts-only', 'build'], ['모르는 레포', 'no-such-repo', 'abc']]) test(`넣기: ${name}은 받지 않는다`, async () => {
-  await assert.rejects(m.addServer(repo, key), /찾지 못했습니다/);
+  await assert.rejects(m.addServer(repo, key), koRe('err.srvScriptMissing'));
   assert.ok(!existsSync(join(ROOT, '.servers', 'added.json')), 'added.json을 만들지 않는다');
 });
 for (const [name, repo, key] of [['목록에 없는 key', 'node-app', 'nope'], ['모르는 레포', 'no-such-repo', 'abc']]) test(`빼기: ${name}는 뺄 수 없다`, async () => {
   // [L2·EP·invalid]
-  await assert.rejects(m.removeServer(repo, key), /목록에 없는/);
+  await assert.rejects(m.removeServer(repo, key), koRe('err.srvNotListed'));
   assert.ok(!existsSync(join(ROOT, '.servers', 'hidden.json')));
 });
 test('자동으로 찾은 서버를 빼면 hidden.json에 남고, [+]에서 다시 넣으면 지워진다', async () => {

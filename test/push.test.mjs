@@ -6,6 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-push-'))), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
 Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, LYCAO_LANG: 'ko', HOME: join(tmp, 'home'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' });
@@ -42,12 +43,12 @@ test('AI가 옮겨 적은 말: 사용자가 정말 한 말이면 말투를 따�
 
 test('올리기: 그 브랜치만 올린다. 원격이 앞서 있으면 덮어쓰지 않고, 실패하면 까닭을 적되 주소의 토큰은 가린다', async () => {
   const far = join(tmp, 'far.git'), a = join(tmp, 'a'), b = join(tmp, 'b'), head = r => git(far, 'log', '-1', '--format=%s', r), one = (d, m) => git(d, 'commit', '-q', '--allow-empty', '-m', m);
-  git(tmp, 'init', '-q', '--bare', '-b', 'main', far); mkdirSync(a); git(a, 'init', '-q', '-b', 'main'); one(a, '하나'); assert.match((await pushBranch(a, 'main')).error, /연결된 원격 저장소가 없습니다/);
+  git(tmp, 'init', '-q', '--bare', '-b', 'main', far); mkdirSync(a); git(a, 'init', '-q', '-b', 'main'); one(a, '하나'); assert.match((await pushBranch(a, 'main')).error, koRe('push.noRemote'));
   git(a, 'remote', 'add', 'origin', far); git(a, 'push', '-q', '-u', 'origin', 'main'); git(tmp, 'clone', '-q', far, b); assert.deepEqual(await pushBranch(a, 'main'), { ok: true, n: 0 });
   git(a, 'branch', 'secret'); one(a, '둘'); assert.deepEqual(await pushBranch(a, 'main'), { ok: true, n: 1 }); assert.equal(head('main'), '둘'); assert.equal(git(far, 'branch', '--list', 'secret'), '');
-  one(b, '갈라짐'); assert.match((await pushBranch(b, 'main')).error, /이 컴퓨터에 없는 커밋/); assert.equal(head('main'), '둘');
+  one(b, '갈라짐'); assert.match((await pushBranch(b, 'main')).error, koRe('push.behind')); assert.equal(head('main'), '둘');
   one(a, '셋'); writeFileSync(join(a, '.git/hooks/pre-push'), '#!/bin/sh\necho "error: https://me:tok123@x.com/a" >&2\nexit 1\n'); chmodSync(join(a, '.git/hooks/pre-push'), 0o755); const r = await pushBranch(a, 'main'); assert.equal(r.ok, false); assert.match(r.error, /https:\/\/x\.com/); assert.doesNotMatch(r.error, /tok123/); assert.equal(head('main'), '둘');
-  writeFileSync(join(a, '.git/hooks/pre-push'), '#!/bin/sh\nexec sleep 5\n'); assert.match((await pushBranch(a, 'main', { timeout: 300 })).error, /멈췄습니다/);
+  writeFileSync(join(a, '.git/hooks/pre-push'), '#!/bin/sh\nexec sleep 5\n'); assert.match((await pushBranch(a, 'main', { timeout: 300 })).error, koRe('push.slow'));
 });
 
 test('처음 올리기: 원격만 있고 한 번도 안 올렸으면 같은 이름 브랜치로 올리고 이어 둔다. 어디로 올릴지 모르거나 원격에 다른 것이 있으면 올리지 않는다', async () => {
@@ -64,9 +65,9 @@ test('올리는 중에 또 부탁하면: 같은 방에는 한 번만 적고, 그
   const far = join(tmp, 'twice.git'), d = join(tmp, 'twice'), one = m => git(d, 'commit', '-q', '--allow-empty', '-m', m), room = n => { const x = join(root, n); mkdirSync(x); R.saveState(x, { mode: 'solo', members: [] }); return x; }, notes = x => R.loadHistory(x).map(e => [e.event, e.text]);
   git(tmp, 'init', '-q', '--bare', '-b', 'main', far); mkdirSync(d); git(d, 'init', '-q', '-b', 'main'); one('하나'); git(d, 'remote', 'add', 'origin', far); git(d, 'push', '-q', '-u', 'origin', 'main'); writeFileSync(join(d, '.git/hooks/pre-push'), '#!/bin/sh\nsleep 0.4\n'); chmodSync(join(d, '.git/hooks/pre-push'), 0o755);
   const a = room('a'), b = room('b'); one('둘'); await Promise.all([pushAndTell(a, d, 'main'), pushAndTell(a, d, 'main'), pushAndTell(b, d, 'main')]);
-  for (const x of [a, b]) assert.deepEqual(notes(x), [['pushed', 'main 브랜치를 푸시했습니다. 커밋 1개가 올라갔습니다.']]);
+  for (const x of [a, b]) assert.deepEqual(notes(x), [['pushed', ko('push.done', { into: 'main', n: 1 })]]);
   one('셋'); const first = pushAndTell(a, d, 'main'); await new Promise(r => setTimeout(r, 150)); one('넷'); await Promise.all([first, pushAndTell(a, d, 'main')]);
-  assert.deepEqual(notes(a).slice(1).map(x => x[1]), Array(2).fill('main 브랜치를 푸시했습니다. 커밋 1개가 올라갔습니다.')); assert.equal(git(far, 'log', '-1', '--format=%s', 'main'), '넷');
+  assert.deepEqual(notes(a).slice(1).map(x => x[1]), Array(2).fill(ko('push.done', { into: 'main', n: 1 }))); assert.equal(git(far, 'log', '-1', '--format=%s', 'main'), '넷');
 });
 
 // 근거: 화면은 기록의 말이 아니라 값으로 그 사람의 언어로 보여 준다. 저장소가 공개라 주소의 계정·토큰이 기록에 남으면 안 된다

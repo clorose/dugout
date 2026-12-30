@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 // 반드시 commander/manager import 전에 임시 LYCAO_ROOT 설정
 const ROOT = mkdtempSync(join(tmpdir(), 'lycao-mgr-'));
@@ -84,7 +85,7 @@ test('자율 감독 켜짐: waiting 대화를 판단해 답장하고, 같은 at�
   assert.equal(r1.started.length, 1);
   await settled(r1.started[0].id);
 
-  assert.deepEqual(sent, ['[감독(Sonnet)의 자율 지시]\n응 테스트 바로 돌려줘']);
+  assert.deepEqual(sent, [`${ko('mgr.signAuto', { by: 'Sonnet' })}\n응 테스트 바로 돌려줘`]);
   const j = jobs().find(x => x.id === r1.started[0].id);
   assert.equal(j.status, 'sent');
   assert.equal(j.auto, true);
@@ -112,7 +113,7 @@ test('연속 자율 실행 한도(maxTurns)를 넘으면 AI 호출 없이 구단
   // 두 번째 턴: 마지막 사용자 말이 감독의 자율 지시
   const secondTalk = {
     turns: [
-      { role: 'user', text: '[감독(Sonnet)의 자율 지시]\n테스트 돌려줘' },
+      { role: 'user', text: `${ko('mgr.signAuto', { by: 'Sonnet' })}\n테스트 돌려줘` },
       { role: 'ai', text: '실패했습니다. 다시 고칠까요?' },
     ],
     answer: '실패했습니다. 다시 고칠까요?',
@@ -137,7 +138,7 @@ test('연속 자율 실행 한도(maxTurns)를 넘으면 AI 호출 없이 구단
   assert.equal(sent.length, 1, '더 보내지도 않는다');
   const j = jobs().find(x => x.id === r2.started[0].id);
   assert.equal(j.status, 'held');
-  assert.match(j.report, /한도\(1회\)/);
+  assert.match(j.report, koRe('mgr.maxTurns', { n: 1 }));
   assert.equal(loadManager(ROOT).handled['room-limit'].turns, 1, '멈춘 턴은 횟수에 넣지 않는다');
 });
 

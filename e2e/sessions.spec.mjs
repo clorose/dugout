@@ -2,6 +2,7 @@
 // 세션은 지어낸 것이다: 가짜 tmux(e2e/_server.mjs)의 칸 + 임시 폴더의 Claude Code 기록 + 테스트가 띄운 더미 프로세스. 사용자의 tmux·~/.claude에는 닿지 않는다.
 import { test, expect } from '@playwright/test';
 import { launch, gotoApp, openProject, refreshNow, ago } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 let app;
 const S = {}; // 세션들 { pid, id, cwd, name, pane }
@@ -88,7 +89,7 @@ test('AI의 생각은 접혀 있고, 펼친 것은 갱신해도 펼쳐진 채다
   await openSession(page, S.reply);
   const think = page.locator('#agentBody details.think');
   await expect(think).toHaveCount(1); // 이어진 생각 둘은 한 묶음
-  await expect(think.locator('summary')).toContainText('생각 2개');
+  await expect(think.locator('summary')).toContainText(ko('agent.thinkCount', { n: '2' }));
   await expect(think).not.toHaveAttribute('open', '');
   await expect(think.locator('p').first()).toBeHidden();
   await think.locator('summary').click();
@@ -102,8 +103,8 @@ test('AI의 생각은 접혀 있고, 펼친 것은 갱신해도 펼쳐진 채다
 
 test('한 일과 걸린 시간: 채널처럼 접혀 있고, 이름 옆에 그 차례에 걸린 시간이 적힌다', async ({ page }) => {
   await openSession(page, S.view); const f = page.locator('#agentBody details.think');
-  await expect(f).toHaveCount(1); await expect(f.locator('> summary')).toContainText('한 일 2개 · 생각 1개'); await expect(f.locator('> summary')).toContainText('실행 pnpm outdated');
-  await expect(page.locator('#turns .took')).toHaveText(['1분 5초']);
+  await expect(f).toHaveCount(1); await expect(f.locator('> summary')).toContainText(`${ko('step.did', { n: '2' })} · ${ko('agent.thinkCount', { n: '1' })}`); await expect(f.locator('> summary')).toContainText(`${ko('step.run')} pnpm outdated`);
+  await expect(page.locator('#turns .took')).toHaveText([`${ko('time.min', { n: '1' })} ${ko('time.sec', { n: '5' })}`]);
   await f.locator('> summary').click(); await expect(f.locator('.st')).toHaveText([/package\.json/, /pnpm outdated/]);
   await page.screenshot({ path: test.info().outputPath('did.png') });
 });
@@ -117,10 +118,10 @@ test('답장: 쉬는 세션에는 그 tmux 칸에 붙여 넣고 Enter를 보낸�
   expect(tmuxOps('%1')).toEqual([]);
   await page.locator('#agentIn').press('Enter');
 
-  await expect(page.locator('#agentHint')).toHaveText('전송 완료.');
+  await expect(page.locator('#agentHint')).toHaveText(ko('agent.sent'));
   await expect(page.locator('#agentIn')).toHaveValue('');
   // 화면 글자: README는 "○○가 답하는 중…"
-  await expect(page.locator('#agentBody .replying')).toHaveText('Claude 응답 중…');
+  await expect(page.locator('#agentBody .replying')).toHaveText(ko('agent.replyingBy', { who: 'Claude' }));
   await expect.poll(() => tmuxOps('%1')).toEqual(['paste:응, 커밋해줘\n메시지는 한 줄로', 'key:Enter']);
   expect(tmuxOps('%2')).toEqual([]);
   expect(tmuxOps('%3')).toEqual([]);
@@ -142,7 +143,7 @@ test('일하는 중은 활동 중 칸에서 새 답 아래에 놓이고, 일이 
   const until = (s, st, on) => { app.claudeStatus(s, st); return expect(async () => { await refreshNow(page); await expect(at(s)).toHaveClass(on ? /working/ : /waiting/, { timeout: 300 }); }).toPass(); };
   const n = await page.locator('#listCount').textContent();
   await until(S.reply, 'busy', true);
-  await expect(at(S.reply)).toContainText('일하는 중');
+  await expect(at(S.reply)).toContainText(ko('status.working'));
   const groups = await page.locator('#dashList [data-act-group]').evaluateAll(l => l.map(e => e.dataset.actGroup)); expect(groups).toEqual(['live', 'waiting'].filter(k => groups.includes(k))); expect(groups).toContain('live');
   await at(S.close).click(); await refreshNow(page);
   await expect(at(S.reply)).toBeVisible(); // 다른 대화를 열어도 그대로 있다
@@ -182,7 +183,7 @@ test('말에 시각이 없는 대화(Orca의 Antigravity)도 답이 오면 "답�
 test('답장 칸의 안내 문구는 글이 있는 동안 비어 있다: 새로고침해서 쓰던 글이 돌아와도, 한글을 조합하는 중에도', async ({ page }) => {
   // [Inv] WebKit에서 친 글과 안내 문구가 겹쳐 보였다
   await openSession(page, S.reply);
-  const ta = page.locator('#agentIn'), hint = '답장 · Enter로 보내기';
+  const ta = page.locator('#agentIn'), hint = ko('common.replyPlaceholder');
   await expect(ta).toHaveAttribute('placeholder', hint);
   await ta.fill('그리고 옆에'); await expect(ta).toHaveAttribute('placeholder', '');
   await page.reload(); await openSession(page, S.reply);
@@ -200,7 +201,7 @@ test('열린 세션의 백그라운드 명령: 하나여도 접혀 있고, 누�
   await page.route(/api\/sessions\/[^/]+$/, async r => { const res = await r.fetch(); return r.fulfill({ response: res, json: { ...await res.json(), tasks } }); });
   await page.route('**/stop-task', r => { asked = [new URL(r.request().url()).pathname, r.request().postDataJSON()]; tasks = []; return r.fulfill({ json: { stopped: true } }); });
   await openSession(page, S.reply);
-  await expect(bg).toHaveText('백그라운드 명령 1개'); await bg.locator('[data-bg="cmd"]').click();
+  await expect(bg).toHaveText(ko('bg.count', { n: '1' })); await bg.locator('[data-bg="cmd"]').click();
   await expect(bg).toContainText('<b>빌드</b>가 끝날 때까지 기다리기'); await expect(bg).toContainText('1:0'); await expect(page.locator('#agentBody .replying')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('bg.png') }); await page.setViewportSize({ width: 390, height: 844 }); await expect(bg.locator('[data-bgstop]')).toBeInViewport(); await page.screenshot({ path: test.info().outputPath('bg-390.png') });
   await bg.locator('[data-bgstop]').click(); await expect.poll(() => asked).toEqual([`/api/sessions/${encodeURIComponent(`tmux:${S.reply.pane}`)}/stop-task`, { task: 'b1' }]); await expect(bg).toBeHidden();
@@ -209,16 +210,16 @@ test('열린 세션의 백그라운드 명령: 하나여도 접혀 있고, 누�
 test('압축하는 동안에는 답하는 중이 아니라 압축하는 중과 걸린 시간이 나오고, 끝나면 답하는 중으로 돌아온다', async ({ page }) => {
   let at = Date.now() - 65_000, done = false; await page.route(u => decodeURIComponent(u.pathname) === `/api/sessions/tmux:${S.busy.pane}`, async r => { const res = await r.fetch(), d = await res.json(); return r.fulfill({ response: res, json: { ...d, working: !done, ...(at && { packing: at }) } }); });
   await gotoApp(page, app); await openSession(page, S.busy); const w = page.locator('#agentBody .replying');
-  const sub = page.locator('#agentSub'); await expect(sub).toContainText('압축하는 중'); await expect(sub).not.toContainText('일하는 중'); // 제목 밑도 목록과 같은 말이다
-  await expect(w).toHaveText(/^대화를 압축하는 중 · 1:0\d$/); const was = await w.textContent(); await expect.poll(() => w.textContent()).not.toBe(was); // 1초마다 는다
-  at = null; await page.evaluate(() => loadAgent(currentAgent, true)); await expect(w).toHaveText('Claude 응답 중…'); await expect(w).toHaveCount(1); await expect(sub).toContainText('일하는 중'); await expect(sub).not.toContainText('압축하는 중');
-  done = true; await page.evaluate(() => loadAgent(currentAgent, true)); await expect(sub).not.toContainText('일하는 중'); // 열어 둔 채로 끝나도 바뀐다
+  const sub = page.locator('#agentSub'); await expect(sub).toContainText(ko('status.packing')); await expect(sub).not.toContainText(ko('status.working')); // 제목 밑도 목록과 같은 말이다
+  await expect(w).toHaveText(new RegExp(`^${ko('room.packing')} · 1:0\\d$`)); const was = await w.textContent(); await expect.poll(() => w.textContent()).not.toBe(was); // 1초마다 는다
+  at = null; await page.evaluate(() => loadAgent(currentAgent, true)); await expect(w).toHaveText(ko('agent.replyingBy', { who: 'Claude' })); await expect(w).toHaveCount(1); await expect(sub).toContainText(ko('status.working')); await expect(sub).not.toContainText(ko('status.packing'));
+  done = true; await page.evaluate(() => loadAgent(currentAgent, true)); await expect(sub).not.toContainText(ko('status.working')); // 열어 둔 채로 끝나도 바뀐다
 });
 
 test('목록: 답은 끝났는데 뒤에서 도는 대화는 오른쪽에 백그라운드 뱃지와 시간이 함께 보이고, 일하는 중도 프로젝트 화면에서 같은 뱃지다', async ({ page }) => {
   await page.route(/\/api\/dashboard/, async r => { const res = await r.fetch(), d = await res.json(); for (const x of d.sessions ?? []) if ([S.reply.name, S.close.name].includes(x.title)) x.shell = true; return r.fulfill({ response: res, json: d }); });
   await gotoApp(page, app); const row = s => page.locator('#dashList .dr', { hasText: s.name }), look = async () => {
-    await expect(row(S.reply).locator('.pill-st.bg')).toHaveText('백그라운드'); await expect(row(S.close).locator('.pill-st')).toHaveText(['백그라운드']); await expect(row(S.reply).locator('.tm')).not.toHaveText(''); await expect(row(S.busy).locator('.pill-st.working')).toHaveText('일하는 중'); await expect(row(S.busy)).toContainText(/^(?!.*일하는 중.*일하는 중)/); await expect(row(S.busy).locator('.pill-st')).toHaveCount(1);
+    await expect(row(S.reply).locator('.pill-st.bg')).toHaveText(ko('bg.badge')); await expect(row(S.close).locator('.pill-st')).toHaveText([ko('bg.badge')]); await expect(row(S.reply).locator('.tm')).not.toHaveText(''); await expect(row(S.busy).locator('.pill-st.working')).toHaveText(ko('status.working')); await expect(row(S.busy)).toContainText(/^(?!.*일하는 중.*일하는 중)/); await expect(row(S.busy).locator('.pill-st')).toHaveCount(1);
     const right = l => l.evaluate(e => e.getBoundingClientRect().right); expect(Math.abs(await right(row(S.busy).locator('.pill-st')) - await right(row(S.close).locator('.tm')))).toBeLessThan(1); // 시간이 없는 줄도 오른쪽 끝이 맞는다
     const [a, b] = await Promise.all([row(S.close).locator('.pill-st'), row(S.busy).locator('.pill-st')].map(l => l.evaluate(e => { const c = getComputedStyle(e); return [c.backgroundColor, c.height]; }))); expect(a[0]).not.toBe('rgba(0, 0, 0, 0)'); expect(b[0]).not.toBe('rgba(0, 0, 0, 0)'); expect(a[0]).not.toBe(b[0]); expect(a[1]).toBe(b[1]); };
   await page.locator('#filters [data-f="active"]').click(); await look(); await page.screenshot({ path: test.info().outputPath('list-active.png') });
@@ -231,8 +232,8 @@ test('서브에이전트: 모델·하는 일·시간·토큰이 처음부터 보
   const tasks = [{ id: 'a1', what: '<b>시안</b> B 만들기', at: Date.now() - 245_000, agent: agent() }, { what: '별 이름 데이터를 모아서 빠진 것을 찾고 표로 정리하기', at: Date.now() - 65_000, agent: agent({ model: 'claude-haiku-5-5', step: { tool: 'search', what: '아주 긴 검색어를 넣어도 한 줄을 넘기지 않고 끝이 잘려야 한다' } }) }, { id: 'b1', what: '빌드 기다리기', at: Date.now() - 5000 }];
   await page.route(/api\/sessions\/[^/]+$/, async r => { const res = await r.fetch(); return r.fulfill({ response: res, json: { ...await res.json(), tasks } }); });
   await openSession(page, S.reply); const bg = page.locator('#agentBg'), rows = bg.locator('.bgt');
-  await expect(rows).toHaveCount(2); await expect(rows.nth(0)).toContainText('<b>시안</b> B 만들기'); await expect(rows.nth(0)).toContainText('Opus 5.6 · 수정 <i>index</i>.html'); await expect(rows.nth(0)).toContainText(/4:\d\d · 82\.3k/); await expect(rows.nth(1)).toContainText('Haiku 5.5 · 검색');
-  await expect(bg.locator('.bgps')).toHaveText('백그라운드 명령 1개서브에이전트 2개'); await expect(rows.nth(1).locator('[data-bgstop]')).toHaveCount(0); // 부모가 기다리는 것은 하나만 끌 수 없다
+  await expect(rows).toHaveCount(2); await expect(rows.nth(0)).toContainText('<b>시안</b> B 만들기'); await expect(rows.nth(0)).toContainText(`Opus 5.6 · ${ko('step.edit')} <i>index</i>.html`); await expect(rows.nth(0)).toContainText(/4:\d\d · 82\.3k/); await expect(rows.nth(1)).toContainText(`Haiku 5.5 · ${ko('step.search')}`);
+  await expect(bg.locator('.bgps')).toHaveText(ko('bg.count', { n: 1 }) + ko('bg.agents', { n: 2 })); await expect(rows.nth(1).locator('[data-bgstop]')).toHaveCount(0); // 부모가 기다리는 것은 하나만 끌 수 없다
   await page.screenshot({ path: test.info().outputPath('sub.png') });
   await page.setViewportSize({ width: 390, height: 844 }); await expect(rows.nth(0).locator('[data-bgstop]')).toBeInViewport(); expect(await bg.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true); await page.screenshot({ path: test.info().outputPath('sub-390.png') });
   await bg.locator('[data-bg="agent"]').click(); await expect(rows).toHaveCount(0); await bg.locator('[data-bg="cmd"]').click(); await expect(rows).toHaveCount(1); await expect(rows).toContainText('빌드 기다리기'); await page.waitForTimeout(1200); await expect(bg.locator('[data-bg="agent"]')).toHaveAttribute('aria-expanded', 'false');
@@ -257,7 +258,7 @@ test('일하는 중인 세션에 보낸 말은 기다렸다가, 일이 끝나면
     await page.locator('#agentIn').press('Enter');
     await expect(page.locator('#agentQ .qi', { hasText: text })).toBeVisible();
   }
-  await expect(page.locator('#agentQ .qh')).toContainText('대기 중 2');
+  await expect(page.locator('#agentQ .qh')).toContainText(ko('queue.count', { n: '2' }));
   expect(tmuxOps('%2')).toEqual([]); // 아직 그 칸에 아무것도 넣지 않았다
   expect(app.rootJson('queue.json')['tmux:%2'].items.map(x => x.text)).toEqual(['끝나면 테스트도 돌려줘', '이 말은 뺄 거야']);
 
@@ -280,8 +281,8 @@ test('보기만 되는 세션: 답장 칸이 잠기고 이유를 알려 주며, 
   await openSession(page, S.view);
   await expect(page.locator('#agentBody .turn:not(.mine) .text').last()).toHaveText('의존성은 모두 최신입니다.'); // 마지막 답은 보인다
   await expect(page.locator('#agentIn')).toBeDisabled();
-  await expect(page.locator('#agentIn')).toHaveAttribute('placeholder', '읽기 전용');
-  await expect(page.locator('#agentHint')).toContainText('읽기 전용 세션입니다.');
+  await expect(page.locator('#agentIn')).toHaveAttribute('placeholder', ko('agent.readOnlyHint'));
+  await expect(page.locator('#agentHint')).toContainText(koRe('agent.readOnlyLong'));
   await page.locator('#agentMore').click();
   await expect(page.locator('#agentActs .amenu')).toBeVisible();
   await expect(page.locator('#agentActs [data-close], #agentActs [data-watch]')).toHaveCount(0); // 못 하는 일은 메뉴에 없다
@@ -292,7 +293,7 @@ test('보기만 되는 세션: 답장 칸이 잠기고 이유를 알려 주며, 
   // 화면을 거치지 않고 보내도 거절한다
   const r = await page.request.post(`${app.url}/api/sessions/${encodeURIComponent(`cc:${S.view.id}`)}/message`, { data: { text: '몰래 보내기' } });
   expect(r.ok()).toBe(false);
-  expect((await r.json()).error).toContain('읽기 전용 세션입니다');
+  expect((await r.json()).error).toMatch(koRe('err.readOnlyLocal'));
   expect(app.calls('tmux').filter(c => c.op === 'paste' && c.text === '몰래 보내기')).toEqual([]);
   expect(app.calls('osascript')).toEqual([]); // 터미널 앱을 건드리지 않았다
 });
@@ -300,7 +301,7 @@ test('보기만 되는 세션: 답장 칸이 잠기고 이유를 알려 주며, 
 test('열린 세션의 ⋯ 메뉴: 보기만 되는 세션도 답을 다른 세션에 넘길 수 있고, 이미 끝나 있으면 바로 들어간다', async ({ page }) => {
   await openSession(page, S.view);
   const dlg = page.locator('#watchDlg'), give = async () => { await page.locator('#agentMore').click(); await page.locator('#agentActs [data-give]').click(); await expect(dlg).toBeVisible(); };
-  await give(); await expect(dlg.locator('#wdTask')).toHaveAttribute('placeholder', '비워 두면 응답만 전달합니다'); await expect(dlg.locator('#wdNote')).not.toContainText('채팅에');
+  await give(); await expect(dlg.locator('#wdTask')).toHaveAttribute('placeholder', ko('watch.taskHint')); await expect(dlg.locator('#wdNote')).not.toContainText(ko('watch.say'));
   await dlg.locator('#wdQ').fill('로그인 폼 검증 수정'); await dlg.locator('[data-pick="tmux:%1"]').click(); await dlg.locator('#wdTask').fill('버전 목록을 문서에 적기'); await dlg.locator('#wdGo').click(); await expect(dlg).toBeHidden();
   const got = () => tmuxOps('%1').filter(x => x.includes('버전 목록을 문서에 적기'));
   await expect.poll(() => got().length, { timeout: 20_000 }).toBe(1); expect(got()[0]).toContain('의존성은 모두 최신입니다.');
@@ -316,12 +317,12 @@ test('키 보내기와 세션 끝내기: 끝내기는 한 번 더 눌러야 실�
 
   await page.locator('#agentMore').click();
   const close = page.locator('#agentActs [data-close]');
-  await expect(close).toHaveText('세션 끝내기');
+  await expect(close).toHaveText(ko('act.closeSession'));
   await close.click();
-  await expect(close).toHaveText('정말 끝내기');
+  await expect(close).toHaveText(ko('agent.confirmClose'));
   await expect(close).toHaveClass(/armed/);
   await refreshNow(page); // 확인을 기다리는 동안 갱신이 지나가도 그대로다
-  await expect(close).toHaveText('정말 끝내기');
+  await expect(close).toHaveText(ko('agent.confirmClose'));
   expect(tmuxOps('%3')).toEqual(['key:Escape']); // 아직 끝내지 않았다
 
   await close.click();
@@ -367,7 +368,7 @@ const olderAsks = (page, s) => {
 const toTop = page => page.locator('#agentBody').evaluate(e => { e.scrollTop = 0; });
 // 맨 처음 말이 보일 때까지 사용자가 계속 위로 올린다
 const readToStart = async page => {
-  await expect.poll(async () => { await toTop(page); return page.locator('#turns > .tnote').first().textContent(); }, { intervals: [100], timeout: 10_000 }).toBe('대화의 처음입니다');
+  await expect.poll(async () => { await toTop(page); return page.locator('#turns > .tnote').first().textContent(); }, { intervals: [100], timeout: 10_000 }).toBe(ko('agent.startOfChat'));
   await toTop(page);
   await expect(page.locator('#turns .turn').first().locator('.text')).toHaveText('긴 대화 1번째 말');
   await expect(page.locator('#turns .turn').first()).toBeInViewport();

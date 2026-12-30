@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync, existsSync, 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dugout-dash-')));
 process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
@@ -229,7 +230,7 @@ test('끝난 토론의 미리보기는 끝난 까닭과 결론을 함께 보여 
 for (const [name, opts, events, want] of [
   ['붙인 제목이 있으면 그 제목', { title: '결제 오류 고치기' }, [ask], '결제 오류 고치기'],
   ['제목이 없으면 내 첫 말의 앞 30자', {}, [{ kind: 'user', text: '가나다라마바사아자차'.repeat(4) }], '가나다라마바사아자차'.repeat(3)],
-  ['제목도 대화도 없으면 새 대화방', {}, [], '새 대화방'],
+  ['제목도 대화도 없으면 새 대화방', {}, [], ko('common.newRoom')],
 ]) test(`방 제목: ${name}`, () => {
   room('titled', opts, events);
   assert.equal(roomInfo('titled').title, want);

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, mkdirSync, statSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-q-')); process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -36,7 +37,7 @@ test('일하는 중에 보낸 말은 기다렸다가, 끝나면 한꺼번에 들
 test('고치려고 꺼내고, 빼고, 지금 보낸다. 이미 보낸 것은 꺼내지 못한다', async () => {
   const f = fake('b'); for (const t of ['가', '나', '다']) await say('b', t, f.d);
   const [x, y, z] = queueOf('b');
-  assert.equal(take('b', x.id), '가'); assert.throws(() => take('b', x.id), /이미 AI에게/);
+  assert.equal(take('b', x.id), '가'); assert.throws(() => take('b', x.id), koRe('err.alreadySent'));
   await sayNow('b', y.id, f.d); assert.deepEqual(f.sent, ['!나']); assert.deepEqual(queueOf('b').map(q => q.text), ['다']);
   await assert.rejects(sayNow('b', z.id, { send: async () => { throw new Error('끊김'); } }), /끊김/);
   f.set('working'); await deliver(f.d); f.set('done'); await deliver(f.d);
@@ -68,9 +69,9 @@ test('상태를 확실히 모르는 세션(Claude가 아닌 tmux)에는 일하�
 test('방에서 아직 안 읽은 말도 꺼낸다', () => {
   const dir = join(tmp, 'root', 'room'); mkdirSync(dir, { recursive: true }); postToInbox(dir, '고칠 말');
   const [x] = listInbox(dir); assert.equal(x.text, '고칠 말');
-  assert.throws(() => takeInbox(dir, '../state.json'), /이미/);
+  assert.throws(() => takeInbox(dir, '../state.json'), koRe('err.alreadySent'));
   assert.equal(takeInbox(dir, x.id), '고칠 말'); assert.deepEqual(drainInbox(dir), []);
-  postToInbox(dir, '읽힌 말'); const [y] = listInbox(dir); drainInbox(dir); assert.throws(() => takeInbox(dir, y.id), /이미 AI에게/);
+  postToInbox(dir, '읽힌 말'); const [y] = listInbox(dir); drainInbox(dir); assert.throws(() => takeInbox(dir, y.id), koRe('err.alreadySent'));
 });
 test('방 대기열의 말을 다른 말 앞으로 옮기면 그 순서로 읽힌다', async () => {
   const dir = join(tmp, 'root', 'room2'); mkdirSync(dir, { recursive: true }); for (const t of ['가', '나', '다']) { postToInbox(dir, t); await new Promise(r => setTimeout(r, 3)); }
@@ -107,17 +108,17 @@ test('말마다 번호가 있고, 번호를 바꾸거나 끌어 옮기면 번호
 // [L2·EP·invalid] 이미 나간 말은 옮기거나 번호를 바꿀 수 없다. 대기열은 그대로다
 test('대기열에 없는 말은 옮기거나 번호를 바꾸지 못한다', async () => {
   const f = fake('e-missing'); await say('e-missing', '남은 말', f.d);
-  assert.throws(() => move('e-missing', 'zz'), /이미/);
-  assert.throws(() => setGroup('e-missing', 'zz', 2), /이미 AI에게/);
-  assert.throws(() => move('없는-세션', 'zz'), /이미/);
+  assert.throws(() => move('e-missing', 'zz'), koRe('err.alreadySent'));
+  assert.throws(() => setGroup('e-missing', 'zz', 2), koRe('err.alreadySent'));
+  assert.throws(() => move('없는-세션', 'zz'), koRe('err.alreadySent'));
   assert.deepEqual(view('e-missing'), ['1남은 말']);
 });
 
 // [L2·BV] 번호는 1 이상. [Assumption] 위쪽 끝 999는 구현의 값이다
 test('번호는 1부터 999까지만 받고, 소수는 내려서 받는다', async () => {
   const f = fake('e-bv'); for (const t of ['가', '나', '다']) await say('e-bv', t, f.d);
-  for (const g of [0, -1, 1000, 'abc', NaN, undefined, null]) assert.throws(() => setGroup('e-bv', idOf('e-bv', '가'), g), /번호는 1 이상/, `setGroup(…, ${String(g)})`);
-  assert.throws(() => setGroup('e-bv', idOf('e-bv', '가'), 0), /1 이상/);
+  for (const g of [0, -1, 1000, 'abc', NaN, undefined, null]) assert.throws(() => setGroup('e-bv', idOf('e-bv', '가'), g), koRe('err.groupMin'), `setGroup(…, ${String(g)})`);
+  assert.throws(() => setGroup('e-bv', idOf('e-bv', '가'), 0), koRe('err.groupMin'));
   assert.deepEqual(view('e-bv'), ['1가', '1나', '1다'], '거절한 번호는 대기열을 건드리지 않는다');
   setGroup('e-bv', idOf('e-bv', '가'), 999); assert.deepEqual(view('e-bv'), ['1나', '1다', '2가']);
   setGroup('e-bv', idOf('e-bv', '가'), 1); assert.deepEqual(view('e-bv').slice().sort(), ['1가', '1나', '1다']);
@@ -171,7 +172,7 @@ test('어떤 순서로 넣고 꺼내고 번호를 바꾸고 옮겨도 번호는 
 // [L2·EP·invalid] 빈 글은 보내지도 쌓지도 않는다
 test('빈 글은 보내지 않고 대기열에도 넣지 않는다', async () => {
   const f = fake('say-empty');
-  for (const text of ['', '   \n ', null, undefined]) await assert.rejects(say('say-empty', text, f.d), /보낼 내용이 없습니다/, JSON.stringify(text));
+  for (const text of ['', '   \n ', null, undefined]) await assert.rejects(say('say-empty', text, f.d), koRe('err.nothingToSay'), JSON.stringify(text));
   assert.deepEqual([f.sent, queueOf('say-empty')], [[], []]);
 });
 
@@ -252,7 +253,7 @@ test('가운데 번호의 말을 꺼내면 뒤 번호가 당겨진다', async ()
 // [L2·EP·invalid] 이미 나간 말을 지금 보내려 하면 아무것도 보내지 않는다
 test('대기열에 없는 말은 지금 보내지 못하고, 아무것도 나가지 않는다', async () => {
   const f = fake('now-missing'); await say('now-missing', '남은 말', f.d);
-  await assert.rejects(sayNow('now-missing', 'zz', f.d), /이미 AI에게/);
+  await assert.rejects(sayNow('now-missing', 'zz', f.d), koRe('err.alreadySent'));
   assert.deepEqual([f.sent, view('now-missing')], [[], ['1남은 말']]);
 });
 
@@ -277,8 +278,8 @@ test('같은 번호는 한꺼번에, 다음 번호는 앞 묶음을 다 끝낸 �
 
 // [L2·EP·invalid] 1번 묶음을 넣을 때는 [틈나면]·[다 끝나면] 둘뿐이다
 test('모르는 때는 거절한다', () => {
-  assert.throws(() => setWhen('one'), /모르는/);
-  assert.throws(() => setWhen(undefined), /모르는/);
+  assert.throws(() => setWhen('one'), koRe('err.unknownWhen'));
+  assert.throws(() => setWhen(undefined), koRe('err.unknownWhen'));
 });
 
 // [ST] README: [틈나면]은 AI가 하던 일 하나를 마치는 틈에 넣는다. 권한을 묻는 중이거나 명령이면 기다린다
@@ -312,7 +313,7 @@ test('채널 대기열: 번호가 같은 말만 한꺼번에 꺼내고, 다음 �
   assert.deepEqual(listInbox(dir).map(x => [x.text, x.g]), [['가', 1], ['다', 1], ['/compact', 1], ['라', 1], ['나', 2]]);
   assert.deepEqual(nextInbox(dir), ['가', '다']); assert.deepEqual(nextInbox(dir), ['/compact']); assert.deepEqual(nextInbox(dir), ['라']);
   nowInbox(dir, ids()['나']); postToInbox(dir, '마'); assert.deepEqual(nextInbox(dir), ['나'], '지금 보내기를 누른 것이 먼저다');
-  assert.deepEqual(listInbox(dir).map(x => [x.text, x.g]), [['마', 1]]); assert.throws(() => groupInbox(dir, '없는 것', 2), /이미/);
+  assert.deepEqual(listInbox(dir).map(x => [x.text, x.g]), [['마', 1]]); assert.throws(() => groupInbox(dir, '없는 것', 2), koRe('err.alreadySent'));
 });
 
 // [EP/BV] 사용자 요구 2026-12-23: 꺼내서 고친 말은 원래 번호와 자리로 돌아간다

@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, gotoApp, ago, watchErrors, overflowX } from './_server.mjs';
+import { ko, koRe } from '../test/_ko.mjs';
 
 for (const [name, viewport] of [['데스크톱', { width: 1440, height: 900 }], ['폰', { width: 390, height: 844 }]]) test(`${name}: 머지가 충돌하면 그 채팅에 해결 메시지가 올라간다`, async ({ page }) => {
   await page.setViewportSize(viewport); const errors = watchErrors(page), app = await launch({ gitProjects: ['alpha-web'], projects: ['alpha-web'] });
@@ -13,7 +14,7 @@ for (const [name, viewport] of [['데스크톱', { width: 1440, height: 900 }], 
     writeFileSync(join(path, 'banner.js'), 'AI\n'); writeFileSync(join(repo, 'banner.js'), 'main\n'); app.git(repo, 'add', '-A'); app.git(repo, 'commit', '-q', '-m', 'main');
     await gotoApp(page, app); await page.evaluate(() => openMerge('r-one')); await expect(page.locator('#mergeDlg')).toBeVisible(); await page.locator('#mergeGo').click();
     await expect(page.locator('#mergeDlg')).toBeHidden(); await expect(page.locator('#chat')).toBeVisible();
-    await expect.poll(() => readFileSync(join(app.root, 'r-one', 'history.jsonl'), 'utf8')).toContain('충돌한 파일: banner.js'); await expect(page.locator('#log')).toContainText('충돌한 파일: banner.js');
+    await expect.poll(() => readFileSync(join(app.root, 'r-one', 'history.jsonl'), 'utf8')).toContain(ko('conflict.files', { files: 'banner.js' })); await expect(page.locator('#log')).toContainText(ko('conflict.files', { files: 'banner.js' }));
     expect(readFileSync(join(repo, 'banner.js'), 'utf8')).toBe('main\n'); expect(await overflowX(page)).toBe(0); await page.screenshot({ path: test.info().outputPath('asked.png') }); expect(errors).toEqual([]);
   } finally { await app.stop(); }
 });

@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-dispatch-'));
 process.env.HOME = tmp; // 프로젝트 후보를 실제 홈에서 찾지 않게 (홈 아래 3단계까지의 git 저장소를 훑는다)
@@ -52,7 +53,7 @@ test('나누고, 이어 받을 방을 찾고, 보낸다', async () => {
   ])}` };
   const { items } = await plan('1/ wizord 커밋 2/ 마작 테스트 3/ 블로그 글 다듬어 4/ ?', { ai });
   assert.match(asked, /augment_mahjong: /);
-  assert.equal(items[0].error, '어느 프로젝트인가요? 선택해 주세요.');
+  assert.equal(items[0].error, ko('plan.which'));
   assert.ok(items[0].candidates.some(c => c.endsWith('augment_mahjong')), '못 찾으면 최근에 일한 프로젝트를 먼저 보여 준다');
   assert.deepEqual([items[1].name, items[1].merge, items[1].target?.id, items[1].error], ['wizord', true, 'w1', null]);
   assert.deepEqual([items[2].name, items[2].target?.id], ['augment_mahjong', 'm1']);
@@ -75,7 +76,7 @@ test('나누고, 이어 받을 방을 찾고, 보낸다', async () => {
 
   // 같은 머지를 또 보내면 실패로 알려 준다
   const again = await dispatch([items[1]], { send: () => {} });
-  assert.deepEqual([again.results[0].ok, again.results[0].text], [false, '머지할 작업이 없습니다.']);
+  assert.deepEqual([again.results[0].ok, again.results[0].text], [false, ko('plan.noMerge')]);
 });
 
 test('블로그가 여럿이면 고르지 않고 묻는다. 별칭을 등록하면 AI보다 먼저 그 프로젝트로 간다', async () => {
@@ -86,10 +87,10 @@ test('블로그가 여럿이면 고르지 않고 묻는다. 별칭을 등록하�
   let r = await plan('블로그 글 다듬어', { ai: ai([{ said: '블로그', path: null, candidates: [a, b], text: '글 다듬어', merge: false }]) });
   assert.deepEqual(r.items[0].candidates.map(c => c.split('/').pop()).sort(), ['beauty-blog', 'my-blog']);
   assert.equal(r.items[0].path, null);
-  assert.match(r.items[0].error, /"블로그"가 여러 개입니다/);
+  assert.match(r.items[0].error, koRe('plan.manyNamed', { said: '블로그' }));
   assert.equal(r.items[0].ambiguous, true);
   r = await plan('x', { ai: ai([{ said: '블로그', path: null, candidates: [], text: 'x', merge: false }]) });
-  assert.equal(r.items[0].error, '"블로그"가 어느 프로젝트인가요? 선택해 주세요.');
+  assert.equal(r.items[0].error, ko('plan.whichNamed', { said: '블로그' }));
   assert.ok(!r.items[0].ambiguous);
   assert.ok(r.projects.some(p => p.name === 'beauty-blog'), '고를 수 있는 프로젝트 목록도 준다');
   // 별칭 저장 → 다음 나누기에서는 AI가 틀리게 골라도 별칭이 이긴다. 안내문에도 별칭이 들어간다
@@ -122,7 +123,7 @@ function mergeRoom(id, repoPath, title) {
 
 test('AI의 답에 목록이 없으면 나누지 못했다고 알린다', async () => {
   // [L2·EP·invalid]
-  await assert.rejects(plan('app 커밋하고 blog 테스트', { ai: async () => '잘 모르겠어요.', sessions: [] }), /프로젝트별로 나누지 못했습니다/);
+  await assert.rejects(plan('app 커밋하고 blog 테스트', { ai: async () => '잘 모르겠어요.', sessions: [] }), koRe('err.dispatchParse'));
 });
 
 test('AI가 지시 글이 빈 항목을 돌려주면 그 항목은 버린다', async () => {
@@ -136,7 +137,7 @@ test('AI가 후보에 없는 폴더를 골라도 그 폴더로는 보내지 않�
   const outside = join(tmp, 'outside-secret'); mkdirSync(outside, { recursive: true });
   const r = await plan('비밀 폴더 정리해', { ai: answer([{ said: '비밀 폴더', path: outside, candidates: [outside, '/etc'], text: '정리해', merge: false }]), sessions: [] });
   assert.deepEqual([r.items[0].path, r.items[0].name, r.items[0].target], [null, null, null]);
-  assert.match(r.items[0].error, /"비밀 폴더"가 어느 프로젝트인가요\? 선택해 주세요/);
+  assert.match(r.items[0].error, koRe('plan.whichNamed', { said: '비밀 폴더' }));
   assert.ok(!r.items[0].candidates.includes(outside) && !r.items[0].candidates.includes('/etc'), '고르라고 보여 주는 후보에도 없다');
 });
 
@@ -151,7 +152,7 @@ test('화면에 보이던 프로젝트의 폴더를 못 찾으면 보내지 않�
   // [L2·EP·invalid]
   const r = await plan('A/ 테스트 돌려', { ai: never, sessions: [], rows: [{ n: 1, name: 'ghost-proj' }] });
   assert.deepEqual([r.items[0].path, r.items[0].target], [null, null]);
-  assert.match(r.items[0].error, /ghost-proj 폴더를 찾지 못했습니다/);
+  assert.match(r.items[0].error, koRe('plan.folderMissing', { name: 'ghost-proj' }));
 });
 
 test('채팅 번호면 "커밋해"도 "머지해"도 그 채팅에 시키고, 프로젝트 글자면 그 프로젝트의 머지 대기 작업을 lycao가 직접 머지한다', async () => {
@@ -180,7 +181,7 @@ test('AI가 받을 대화를 고를 때: 별칭이 가장 먼저, 그다음 고�
   });
   await t.test('대화도 폴더도 못 고르면 보내지 않고 묻는다', async () => {
     const it = await one({ talk: 'no-such-talk', path: '~/no-such-folder' });
-    assert.deepEqual([it.path, it.target], [null, null]); assert.match(it.error, /선택해 주세요/);
+    assert.deepEqual([it.path, it.target], [null, null]); assert.match(it.error, koRe('plan.which'));
   });
   await t.test('사용자가 부른 말이 별칭이면 AI가 다른 대화를 골라도 별칭의 프로젝트로 간다', async () => {
     saveAlias('쇼핑몰', SRV);
@@ -208,7 +209,7 @@ test('받을 곳이나 지시가 빈 항목은 보내지 않고, 그 뒤의 항�
     { path: APP, text: '   ', target: { kind: 'session', id: 'x2', title: 'x2' } },
     { path: APP, text: ' 테스트 돌려 ', target: { kind: 'session', id: 'x3', title: '로그인' } },
   ], { send: never, sendSession: async (id, text) => { sent.push([id, text]); return { queued: false }; }, commander: never });
-  assert.deepEqual(results.map(r => [r.ok, r.text]), [[false, '프로젝트나 지시가 비었습니다.'], [false, '프로젝트나 지시가 비었습니다.'], [true, '“로그인”에 보냈습니다.']]);
+  assert.deepEqual(results.map(r => [r.ok, r.text]), [[false, ko('err.dispatchEmpty')], [false, ko('err.dispatchEmpty')], [true, ko('plan.sentTo', { title: '로그인' })]]);
   assert.deepEqual(sent, [['x3', '테스트 돌려']]);
   assert.deepEqual([results[2].id, results[2].kind], ['x3', 'session']);
 });
@@ -221,7 +222,7 @@ test('감독에게 맡겼는데 읽을 대화가 없거나 모르는 감독이�
     { path: APP, text: '알아서 답해줘', by: 'gpt-9', target: { kind: 'session', id: 'x9', title: 'x9' } },
   ], { send: never, sendSession: never });
   assert.deepEqual(results.map(r => r.ok), [false, false, false]);
-  assert.match(results[0].text, /읽을 대화가 없어서 맡길 수 없습니다/); assert.match(results[1].text, /읽을 대화가 없어서/); assert.match(results[2].text, /모르는 감독/);
+  assert.match(results[0].text, koRe('err.noTalkToAssign')); assert.match(results[1].text, koRe('err.noTalkToAssign')); assert.match(results[2].text, koRe('err.unknownManager'));
 });
 
 test('받을 대화를 정하지 않으면 그 프로젝트의 안 끝난 작업 방이 받고, 새 대화를 고르면 열린 작업 방이 있어도 새로 연다', async () => {
@@ -258,7 +259,7 @@ test('git 저장소가 아닌 폴더는 워크트리 없이 그 폴더에서 새
   // [L1·EP] README "git 저장소가 아니면 작업 폴더를 바로 고친다"
   const sent = [];
   const { results } = await dispatch([{ path: NOTES, text: '메모 정리해' }], { send: (dir, text) => sent.push(text), sendSession: never });
-  assert.deepEqual([results[0].ok, results[0].text], [true, '새 작업 채널을 열어 보냈습니다.']);
+  assert.deepEqual([results[0].ok, results[0].text], [true, ko('plan.sentNewRoom')]);
   const st = loadState(join(ROOT, results[0].id));
   assert.deepEqual([st.mode, !!st.worktree], ['solo', false]);
   assert.ok(st.cwd.endsWith('/dev/plain-notes'));
@@ -270,7 +271,7 @@ test('충돌이 나서 머지하지 못하면 그 채팅의 AI에게 해결을 �
   const sent = [], dir = mergeRoom('conf1', CONF, '충돌 작업');
   writeFileSync(join(CONF, 'a.txt'), '원래 폴더에서 고침\n'); git(CONF, 'commit', '-qam', 'main change');
   const { results } = await dispatch([{ path: CONF, text: '머지해', merge: true, target: { id: 'conf1' } }], { send: (d, t) => sent.push([d, t]), sendSession: never });
-  assert.equal(results[0].ok, true); assert.match(results[0].text, /충돌/); assert.equal(sent.length, 1); assert.equal(sent[0][0], dir); assert.match(sent[0][1], /a\.txt/);
+  assert.equal(results[0].ok, true); assert.match(results[0].text, koRe('conflict.asked')); assert.equal(sent.length, 1); assert.equal(sent[0][0], dir); assert.match(sent[0][1], /a\.txt/);
   assert.ok(!loadState(dir).worktree.done);
   assert.ok(!loadHistory(dir).some(e => e.event === 'merge'));
 });
@@ -282,8 +283,8 @@ test('숫자는 그 번호의 채팅이, 글자는 그 프로젝트의 새 채�
   number('위', '최근', '보기만', '혼자');
   const sessions = [sess('위', 'app', { since: 1, reply: { text: '', ts: 1 } }), sess('최근', 'app'), sess('보기만', 'app', { canReply: false }), sess('혼자', null)], rows = [seat(1, 'app', '위', '최근')];
   const r = (await plan('1/ 가\n2/ 나\nA/ 다\n4/ 라\n3/ 마\n9/ 바\nC/ 사', { ai: never, sessions, rows })).items;
-  assert.deepEqual(r.map(i => [i.no, i.target?.id ?? i.target?.kind ?? null, i.path != null, i.error]), [['1', '위', true, null], ['2', '최근', true, null], ['A', 'new', true, null], ['4', '혼자', false, null], ['3', null, false, '3번 채팅에는 메시지를 보낼 수 없습니다.'], ['9', null, false, '9번 채팅이 없습니다.'], ['C', null, false, 'C 프로젝트가 없습니다.']]);
-  const gone = await plan('2/ 나', { ai: never, sessions: sessions.slice(0, 1), rows }); assert.deepEqual([gone.items[0].target, gone.items[0].error], [null, '2번 채팅이 없습니다.']); // 그사이 닫힌 대화
+  assert.deepEqual(r.map(i => [i.no, i.target?.id ?? i.target?.kind ?? null, i.path != null, i.error]), [['1', '위', true, null], ['2', '최근', true, null], ['A', 'new', true, null], ['4', '혼자', false, null], ['3', null, false, ko('plan.cantTell', { n: '3' })], ['9', null, false, ko('plan.noTalkNumber', { n: '9' })], ['C', null, false, ko('plan.noProject', { n: 'C' })]]);
+  const gone = await plan('2/ 나', { ai: never, sessions: sessions.slice(0, 1), rows }); assert.deepEqual([gone.items[0].target, gone.items[0].error], [null, ko('plan.noTalkNumber', { n: '2' })]); // 그사이 닫힌 대화
   const sent = []; const { results } = await dispatch([r[3]], { send: never, sendSession: async (id, t) => { sent.push([id, t]); } }); assert.deepEqual([sent, results[0].ok], [[['혼자', '라']], true]); // 프로젝트가 없는 채팅에도 간다
 });
 test('"1/ 커밋해"와 "1번 커밋해"는 그 채팅의 AI에게 간다. 그 채팅에 합칠 것이 있으면 lycao가 합친다', async () => {
@@ -307,7 +308,7 @@ test('"1번 끝나면 2번에 …"는 지금 보내지 않고 지켜보기로 �
   const [i] = (await plan('1번 끝나면 2번에 머지해', { ai: never, sessions, rows })).items; assert.deepEqual([i.after, i.target.id, i.merge], [{ id: '위', title: '위', no: 1 }, '아래', false]);
   const { results } = await dispatch([i], { send: never, sendSession: never }); assert.equal(results[0].ok, true);
   const [w] = waitsFromHq(); assert.deepEqual([w.watcher, w.subject, w.task], ['아래', '위', '머지해']); removeWatch('아래', w.id); assert.deepEqual(waitsFromHq(), []);
-  assert.equal((await plan('7번 끝나면 2번에 해', { ai: never, sessions, rows })).items[0].error, '7번 채팅이 없습니다.');
+  assert.equal((await plan('7번 끝나면 2번에 해', { ai: never, sessions, rows })).items[0].error, ko('plan.noTalkNumber', { n: '7' }));
 });
 test('쓰는 동안 받을 곳만 볼 때는 AI를 부르지 않는다', async () => {
   number('위'); const o = { ai: never, sessions: [sess('위', 'app')], rows: [seat(1, 'app', '위')], preview: true };
