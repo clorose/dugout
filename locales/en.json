@@ -1601,7 +1601,7 @@
   "sys.ownGitAi": "lycao blocks git commands that merge into or push the base branch. Do not retry with another command. lycao also brings in the latest commits. If the work is done, end your answer with [[merge: commit title]], and if the user told you to push, add [[push: the user's words]]. Do not ask the user which way to merge.",
   "test.mix": "lycao: not run. Do not combine tests with file edits or other work in one command. Hand over only the tests.",
   "test.full": "lycao: not run. No file or test name was given, so this would run the full suite. Hand over only files related to the change or tests that failed. If the user told you to run everything or to release, put --said 'the user's words' in front. If the full run is needed for another reason, explain why in your answer and ask the user.",
-  "test.same": "lycao: not run. These tests already passed, and since then nothing has changed except possibly docs, CSS, or images. Treat them as passed and move on.",
+  "test.same": "lycao: not run. These tests already passed, and since then nothing has changed except possibly docs, CSS, or images. If the user told you to run them again, put --said 'the user's words' in front. Otherwise treat them as passed and move on.",
   "test.said": "lycao: not run. The sentence in --said is not in a recent message from the user, does not ask for tests, or was already used once.",
   "test.pass": "lycao: passed.",
   "test.fail": "lycao: failed (exit code {code}). After fixing, hand over only the failed tests.",
