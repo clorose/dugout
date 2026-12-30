@@ -205,3 +205,13 @@ test('채팅: 워크트리가 없는 채팅은 폴더가 main보다 뒤처져 �
   assert.deepEqual([r.pulled.length, r.stuck.length, r.ai.head, git(side, 'rev-parse', 'HEAD')], [0, 0, at, at]);
   assert.equal(c.state().worktree ?? null, null);
 });
+
+// 근거: 설정의 커밋 형식(lib/commit-format.mjs). 처음과 바뀐 뒤에 한 번만 알리고, 없음으로 바꾸면 그만 따르라고 알린다
+test('커밋 형식: 정한 형식을 한 번만 알리고, 바꾸거나 끄면 다시 한 번 알린다', async t => {
+  const { setFormat } = await import('../lib/commit-format.mjs'), c = chat(t, { auto: false }); t.after(() => setFormat({ mode: 'off' }));
+  const told = async (s, ...l) => { const { ai } = await c.say(s); return l.map(x => ai.say.includes(x)); }, off = JSON.parse(readFileSync(new URL('../locales/ko.json', import.meta.url), 'utf8'))['format.off'];
+  assert.deepEqual(await told('하나', '<커밋형식>', off), [false, false]);
+  setFormat({ mode: 'text', text: 'AAA: <제목>' }); assert.deepEqual(await told('둘', 'AAA: <제목>'), [true]); assert.deepEqual(await told('셋', 'AAA', '<커밋형식>'), [false, false]);
+  setFormat({ mode: 'text', text: 'BBB: <제목>' }); assert.deepEqual(await told('넷', 'BBB: <제목>', 'AAA'), [true, false]);
+  setFormat({ mode: 'off' }); assert.deepEqual(await told('다섯', off, 'BBB'), [true, false]); assert.deepEqual(await told('여섯', off), [false]);
+});

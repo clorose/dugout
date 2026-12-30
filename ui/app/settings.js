@@ -166,7 +166,7 @@ function paintPicks(input) {
 }
 const goTab = t => { setTab = t; setArm = null; setErr = ''; renderSet(); drawTimes(); drawNote(); drawIgn(); if (t === 'look') drawFont(); $('#setBody').scrollTop = 0; };
 function openSet(tab = setTab) {
-  if (!$('#setDlg').open) { setArm = null; setErr = ''; fillArchSet(); fillOrcaSet(); $('#setDlg').show(); $('#setBody').focus(); }
+  if (!$('#setDlg').open) { setArm = null; setErr = ''; fillArchSet(); fillOrcaSet(); fillFmt(); $('#setDlg').show(); $('#setBody').focus(); }
   goTab(tab); loadMine().then(() => renderSet(true)); loadSetup(); loadUsage();
 }
 // Orca 접속 정보를 읽어도 되는지. 체크하면 바로 적용한다

@@ -24,6 +24,7 @@
 import './lib/watch-env.mjs';
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
@@ -32,6 +33,7 @@ import { autoPull, pulledText, stuckText } from './lib/pull.mjs';
 import { changes, commitsOf, gitDirOf, intoOf, makeWorktree, pullBase, reopenWorktree, repoOf, workDir } from './lib/worktree.mjs';
 import { gitGate } from './lib/own-git.mjs';
 import { testGuide } from './lib/test-run.mjs';
+import { commitFormat } from './lib/commit-format.mjs';
 import { timesOf } from './lib/tags.mjs';
 import { topOf } from './lib/branch.mjs';
 import { takeMoved } from './lib/home-folder.mjs';
@@ -115,9 +117,9 @@ function briefing(me, others, late, lang) {
 const COACH_RULES = 7; // 코치 지침(locales/prompts/*/coach.md)이 크게 바뀌면 올린다. 그 전에 시작한 코치에게 다음 말에 새 지침을 한 번 알린다
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
-  if (state.coach) { delete me.coachSaw; me.coachRules = COACH_RULES; return prompt('coach', { project: state.coach, cwd: state.cwd }); }
-  const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true; delete me.mergeTold; delete me.titleTold; delete me.relayTold; delete me.testTold;
-  return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() }) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me);
+  if (state.coach) { delete me.coachSaw; me.coachRules = COACH_RULES; delete me.formatTold; return prompt('coach', { project: state.coach, cwd: state.cwd }) + tellFormat(me); }
+  const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true; delete me.mergeTold; delete me.titleTold; delete me.relayTold; delete me.testTold; delete me.formatTold;
+  return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() }) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me);
 }
 // 한 단위의 일이 끝나면 합치자고 묻는 법 (lib/merge.mjs). 새 대화의 규칙에도, 이 기능이 생기기 전에 시작한 대화에도 한 번 알린다
 const tellMerge = me => { if (state.coach || me.mergeTold || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = true; return `\n\n${prompt('merge-ask')}`; };
@@ -129,6 +131,13 @@ function tellTest(me) {
   const on = !state.coach && !me.isolated && me.perm !== 'read' && !!timesOf().test; if (on === !!me.testTold) return '';
   if (on) { me.testTold = true; return `\n\n${testGuide(dir)}`; }
   delete me.testTold; return me.perm === 'read' ? '' : `\n\n${tt('test.off')}`;
+}
+// 사용자가 정한 커밋 형식 (lib/commit-format.mjs). 처음과 내용이 바뀐 뒤에 한 번 알리고, 없음으로 바꾸면 그만 따르라고 알린다. 코치는 읽기 전용이어도 커밋 제목을 지으므로 알린다
+function tellFormat(me) {
+  if (me.perm === 'read' && !state.coach) return '';
+  const format = commitFormat(), sum = format && createHash('sha256').update(format).digest('hex').slice(0, 16); if (sum === (me.formatTold ?? '')) return '';
+  if (format) { me.formatTold = sum; return `\n\n${prompt('commit-format', { format })}`; }
+  delete me.formatTold; return `\n\n${tt('format.off')}`;
 }
 // 지금 대화 제목. 바꾼 이름은 state.json이 아니라 titles.json에 있다 (lib/titles.mjs)
 const roomId = () => dir.split('/').pop();
@@ -353,9 +362,9 @@ async function promptFor(me, others) {
     const brief = me.unbriefed ? `${soloBriefing(me)}\n\n` : ''; delete me.unbriefed; // 새 대화를 명령으로 시작했으면 규칙은 그다음 말에 알린다
     if (me.sessionId) {
       // 지난 답을 하는 도중에 바뀐 권한은 그 답보다 앞에 적혀 있어서 따로 알린다
-      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + history.slice(history.findLastIndex(isSummed) + 1).map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me); // 첫 답을 하다가 끊겼다
+      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + history.slice(history.findLastIndex(isSummed) + 1).map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me); // 첫 답을 하다가 끊겼다
       const from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
-      return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1).filter(e => !isSummed(e))].map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me);
+      return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1).filter(e => !isSummed(e))].map(fmtEntry).join('\n\n') + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me);
     }
     return `${soloBriefing(me)}\n\n${await handOver(me)}`;
   }

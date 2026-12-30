@@ -71,6 +71,7 @@ import { lite, markOf, sameUpTo } from '../lib/lite-history.mjs';
 import { moveTrees } from '../lib/move-trees.mjs';
 import { codeSince, releaseOld } from '../lib/code-stamp.mjs';
 import { compactIdle } from '../lib/idle-compact.mjs';
+import { formatView, setFormat } from '../lib/commit-format.mjs';
 import { setTag, setTagName, setTimes, setIgnored, timesOf, loadTags } from '../lib/tags.mjs';
 import { setTitle, linkTitle, loadTitles } from '../lib/titles.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
@@ -432,6 +433,12 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/times') {
     const b = await readBody(req);
     try { return json(res, 200, setTimes(b)); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // 커밋 형식. { mode: 'off' | 'file' | 'text', path?, text? } (lib/commit-format.mjs)
+  if (req.method === 'GET' && p === '/api/commit-format') return json(res, 200, formatView());
+  if (req.method === 'POST' && p === '/api/commit-format') {
+    const b = await readBody(req);
+    try { return json(res, 200, setFormat(b)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 브리핑에서 무시하기·되돌리기. { id, title | project, on }
   if (req.method === 'POST' && p === '/api/ignore') {

@@ -1,5 +1,7 @@
 // 설정 창과 첫 실행 안내: 모델 등록·빼기, 기능별 모델, 로그인 풀림 알림, 등록한 모델이 지시 바·새 채널·감독 설정에 나오는지.
 import { test, expect } from '@playwright/test';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { launch, gotoApp, watchErrors, overflowX, ago } from './_server.mjs';
 
 const saved = app => app.rootJson('models.json');
@@ -236,5 +238,22 @@ test('대화 저장: 지난 대화의 저장 설정이 설정 창의 그 칸을 
     await expect(page.locator('#archOk')).toHaveText('저장했습니다.');
     await page.locator('#setClose').click();
     await expect(page.locator('[data-archset]')).toHaveText('저장 설정');
+  } finally { await app.stop(); }
+});
+
+for (const width of [1440, 390]) test(`커밋 형식 ${width}px: 파일은 심링크의 원본을 읽어 보여 주고, 직접 입력과 없음으로 바꿔도 다시 열면 그대로다`, async ({ page }) => {
+  const app = await launch({ seed: a => { mkdirSync(join(a.home, 'dotfiles')); writeFileSync(join(a.home, 'dotfiles/commit.txt'), '# <이모지> <Type>: <제목>\n# 예) ✨ Feat: 로그인 추가\n'); symlinkSync(join(a.home, 'dotfiles/commit.txt'), join(a.home, 'commit.txt')); } });
+  try {
+    await page.setViewportSize({ width, height: 900 }); const errors = watchErrors(page), pick = m => page.locator(`#fmtSeg [data-fmt="${m}"]`), save = page.locator('#fmtForm [type=submit]'), conf = () => app.rootJson('commit-format.json');
+    const toSet = async () => { if (width < 721) await page.locator('#listBack').click(); await openSettings(page, 'look'); };
+    await gotoApp(page, app); await toSet(); await expect(pick('off')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#fmtForm')).toBeHidden();
+    await pick('file').click(); await expect(page.locator('#fmtPath')).toBeFocused(); expect(conf()).toBeNull(); // 적기 전에는 바뀌지 않는다
+    await page.locator('#fmtPath').fill('~/none.txt'); await save.click(); await expect(page.locator('#fmtErr')).not.toBeEmpty(); expect(conf()).toBeNull();
+    await page.locator('#fmtPath').fill('~/commit.txt'); await save.click(); await expect(page.locator('#fmtBody')).toContainText('✨ Feat'); await expect(page.locator('#fmtReal')).toContainText('~/dotfiles/commit.txt'); expect(conf().mode).toBe('file');
+    await page.locator('#fmtForm').scrollIntoViewIfNeeded(); await page.screenshot({ path: test.info().outputPath('file.png') }); expect(await overflowX(page)).toBe(0);
+    await pick('text').click(); await page.locator('#fmtText').fill('<Type>: <제목>'); await save.click(); await expect.poll(() => conf().mode).toBe('text'); await page.screenshot({ path: test.info().outputPath('text.png') });
+    await page.reload(); await toSet(); await expect(pick('text')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#fmtText')).toHaveValue('<Type>: <제목>');
+    await pick('off').click(); await expect.poll(() => conf().mode).toBe('off'); await expect(page.locator('#fmtForm')).toBeHidden(); await pick('file').click(); await expect.poll(() => conf().mode).toBe('file');
+    expect(errors.filter(e => !/400/.test(e))).toEqual([]);
   } finally { await app.stop(); }
 });

@@ -44,6 +44,8 @@ test('제목 짓기: 바뀐 내용과 커밋 형식을 그 대화의 AI에게 �
   assert.equal(got, '✨ Feat: 정렬 추가'); assert.equal(seen[0][0], 'codex:gpt-6'); // 다른 회사의 AI에게 코드를 넘기지 않는다
   for (const x of ['<이모지> <Type>: <제목>', '✨ Feat: 처음', 'a.txt', '+정렬']) assert.ok(seen[0][1].includes(x), x);
   assert.ok(!seen[0][1].includes(st.title));
+  const { setFormat } = await import('../lib/commit-format.mjs'); setFormat({ mode: 'text', text: '[사용자형식] <제목>' }); await writeTitle(st, wt, { ai: async (id, p) => { seen.push([id, p]); return { text: '' }; } }); setFormat({ mode: 'off' });
+  assert.ok(seen[1][1].includes('[사용자형식]') && !seen[1][1].includes('<이모지>')); // 설정에서 정한 형식이 프로젝트의 템플릿보다 먼저다
   for (const ai of [async () => { throw new Error('꺼짐'); }, async () => ({ text: '모르겠습니다' }), async () => ({ text: '{"title": ""}' })]) assert.equal(await writeTitle(st, wt, { ai }), 'chore: a.txt 수정');
   put(wt.path, { 'c.txt': 'c\n', 'd.txt': 'd\n' }); assert.equal(await writeTitle(st, wt, { ai: async () => { throw 0; } }), 'chore: a.txt 외 2개 수정');
 });
