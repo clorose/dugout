@@ -31,6 +31,7 @@ import { isolation } from './lib/sandbox.mjs';
 import { autoPull, pulledText, stuckText } from './lib/pull.mjs';
 import { changes, commitsOf, gitDirOf, intoOf, makeWorktree, pullBase, reopenWorktree, repoOf, workDir } from './lib/worktree.mjs';
 import { gitGate } from './lib/own-git.mjs';
+import { testGate } from './lib/test-gate.mjs';
 import { topOf } from './lib/branch.mjs';
 import { takeMoved } from './lib/home-folder.mjs';
 import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
@@ -394,17 +395,20 @@ let live = null; // { s: 켜 둔 AI, member, model, perm: 그 AI에 적용된 �
 let lastActive = Date.now();
 if (state.asking) state.asking = []; // 지난 프로세스가 물어 놓고 끝난 것
 if (state.sent?.length) { backInbox(dir, state.sent); state.sent = []; } // 지난 프로세스가 넣었는데 읽기 전에 꺼진 것
-// 직접 하는 머지·푸시는 거절하고, 되풀이하면 AI를 끈다 (lib/own-git.mjs). 끈 뒤에는 대화에 경고를 남기고 사용자의 말을 기다린다. 다시 부르지 않는다
-let defied = null; // { n, cmds } 이번 차례를 그렇게 끝냈다
-const gitGuard = gitGate({ get repo() { return state.worktree?.repo ?? state.cwd; }, get tree() { return state.worktree?.path ?? null; }, into: () => intoOf({ repo: state.worktree?.repo ?? state.cwd }) }, d => { if (!live) return; defied = d; live.s.kill(); });
-const freshGate = () => { defied = null; gitGuard.reset(); };
-function warnDefied(me) { const d = defied; freshGate(); add({ kind: 'end', status: 'error', event: 'defied', cmds: d.cmds, text: tt('end.defied', { name: me.label, n: d.n }), ...takeSteps() }); }
+// 직접 하는 머지·푸시(lib/own-git.mjs)와 필요 없는 테스트(lib/test-gate.mjs)는 거절하고, 되풀이하면 AI를 끈다. 끈 뒤에는 대화에 경고를 남기고 사용자의 말을 기다린다. 다시 부르지 않는다
+let defied = null; // { n, cmds, test } 이번 차례를 그렇게 끝냈다
+const gitGuard = gitGate({ get repo() { return state.worktree?.repo ?? state.cwd; }, get tree() { return state.worktree?.path ?? null; }, into: () => intoOf({ repo: state.worktree?.repo ?? state.cwd }) }, stubborn);
+const tests = testGate({ file: join(dir, 'tests.json'), times: join(ROOT, 'test-times.json'), repo: () => state.worktree?.repo ?? state.cwd, history: () => history }, stubborn);
+const guard = { check(command, cwd) { const no = gitGuard.check(command, cwd); if (no) return no; try { return tests.check(command, cwd); } catch (e) { console.error(e.message); return null; } } }; // 명령을 못 읽었으면 돌게 둔다
+function stubborn(d) { if (!live) return; defied = d; live.s.kill(); }
+const freshGate = () => { defied = null; gitGuard.reset(); tests.reset(); };
+function warnDefied(me) { const d = defied; freshGate(); add({ kind: 'end', status: 'error', event: 'defied', cmds: d.cmds, text: tt(d.test ? 'end.defiedTest' : 'end.defied', { name: me.label, n: d.n }), ...takeSteps() }); }
 async function liveFor(me) {
   if (!solo || !me.adapter.live) return null;
   if (live?.member === me && live.s.alive) return live.s;
   await closeLive();
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
-  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), guard: gitGuard, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onSession: id => { state.session = id; save(); }, // session = 지금 켜 둔 대화. 답하는 동안에도 서브에이전트의 기록을 찾는다 (lib/subagents.mjs)
+  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), guard, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onSession: id => { state.session = id; save(); }, // session = 지금 켜 둔 대화. 답하는 동안에도 서브에이전트의 기록을 찾는다 (lib/subagents.mjs)
     onStep: watched, onCompact: packed, onPacking: on => { if (on === !!state.packing) return; state.packing = on ? Date.now() : null; save(); } });
   live = { s, member: me, model: me.model ?? null, perm };
   return s;
@@ -446,7 +450,7 @@ const saveProgress = () => {
   progressTimer = null; if (!progress) return;
   try { writeFileSync(`${PROGRESS}.tmp`, JSON.stringify({ ...progress, steps: doing.list() })); renameSync(`${PROGRESS}.tmp`, PROGRESS); } catch {} // 화면에 보여 줄 것뿐이라 못 적어도 답은 계속 받는다
 };
-function watched(s) { doing.put(s); if (s.done) stepAt = Date.now(); if (progress) progressTimer ??= setTimeout(saveProgress, 200); }
+function watched(s) { doing.put(s); tests.step(s); if (s.done) stepAt = Date.now(); if (progress) progressTimer ??= setTimeout(saveProgress, 200); }
 // 1:1 작업에서 일하는 중에 온 말을 넣는다: 지금 보내기를 누른 것은 바로, 나머지는 '작업 중간에'일 때 도구 하나를 마치면. 열린 세션(lib/queue.mjs)과 같은 규칙이다
 //   held = 앞 묶음을 보내고 뒤 묶음이 남았다. 앞 묶음을 다 끝낼 때까지 뒤 묶음은 넣지 않는다
 let stepAt = 0, held = false, feeding = false;
@@ -532,12 +536,12 @@ function asked(me, q) {
   }
   const what = askWhat(q.input), diff = askDiff(q.input), tool = TOOL_WORD[q.tool] ? tt(TOOL_WORD[q.tool]) : q.tool;
   const said = cut(String(q.said ?? '').trim(), 1000), perm = permOf(me.adapter, me.perm);
-  const k = askWhy({ why: q.why, perm, tool: q.tool, cmdAsks: me.adapter.cmdAsks, said });
+  const k = q.test ? null : askWhy({ why: q.why, perm, tool: q.tool, cmdAsks: me.adapter.cmdAsks, said });
   const kinds = k === 'ask.why.risk' || k === 'ask.why.said' ? askRiskKinds({ said, what, cwd: where(me).cwd ?? state.cwd }) : [];
-  const why = kinds.length ? tt('ask.why.kinds', { list: kinds.map(x => tt(`ask.risk.${x}`)).join(' · ') }) : k ? tt(k, { text: said }) : '';
+  const why = kinds.length ? tt('ask.why.kinds', { list: kinds.map(x => tt(`ask.risk.${x}`)).join(' · ') }) : k ? tt(k, { text: said }) : q.test ? tt('ask.why.test', { why: q.test.why, time: q.test.sec ? tt(q.test.sec < 60 ? 'ask.testSec' : 'ask.testMin', { n: q.test.sec < 60 ? q.test.sec : Math.round(q.test.sec / 60) }) : tt('ask.testNew') }) : '';
   const whyRaw = kinds.length && said ? said : '';
   const note = q.note && String(q.note).trim() !== what ? short(String(q.note)).slice(0, 300) : '';
-  (state.asking ??= []).push({ id: q.id, who: me.id, tool, what, why, ...(kinds.length && { whyKinds: kinds }), ...(whyRaw && { whyRaw }) });
+  (state.asking ??= []).push({ id: q.id, who: me.id, tool, what, why, ...(q.test && { test: true }), ...(kinds.length && { whyKinds: kinds }), ...(whyRaw && { whyRaw }) });
   add({ kind: 'system', event: 'ask', who: me.id, ask: q.id, tool, what, why, ...(kinds.length && { whyKinds: kinds }), ...(whyRaw && { whyRaw }), ...(note && { note }), ...(diff && { patch: diff }), ping: true, text: tt('sys.ask', { name: me.label, tool }) });
   save();
 }
@@ -552,7 +556,7 @@ function answered(ev) {
   const me = ev.member, picks = a.kind === 'choice' && ev.allow ? a.qs.map(q => [q, String(ev.answers?.[q] ?? '').trim()]) : null;
   if (picks && (!picks.length || picks.some(p => !p[1]))) return; // 고르지 않은 질문이 있다
   const from = me.perm, to = a.kind === 'plan' && ev.allow && from === 'plan' ? permOf(me.adapter, me.permWas) : null; // 계획을 승인하면 바꾸기 전 권한으로 시작한다
-  noAsk(a.id);
+  noAsk(a.id); if (a.test && !ev.allow) tests.denied();
   if (!live?.s.answer(ev.ask, ev.allow, { ...(picks && { answers: Object.fromEntries(picks) }), ...(to && { perm: to }) })) return;
   if (to) { me.perm = live.perm = to; delete me.permWas; }
   add({ kind: 'system', event: 'answer', who: me.id, ask: ev.ask, allow: ev.allow, ...(picks && { picks }), text: picks ? tt('sys.picked', { list: picks.map(p => p.join(' → ')).join(' / ') }) : tt(a.kind === 'plan' ? ev.allow ? 'sys.planOk' : 'sys.planNo' : ev.allow ? 'sys.askAllowed' : 'sys.askDenied', { tool: a.tool }) });
