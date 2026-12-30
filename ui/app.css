@@ -1510,7 +1510,8 @@
   #updDlg { border:0; border-radius:14px; padding:0; width:min(460px, calc(100vw - 32px)); color:var(--text); background:var(--raise); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); } #updDlg::backdrop { background:var(--backdrop); }
   .upd-b { padding:14px 16px 16px; } #updLead { margin:0 0 6px; font:600 calc(15px*var(--fz))/1.45 var(--sans); color:var(--text); word-break:keep-all; } #updText { margin:0; font:400 calc(13.5px*var(--fz))/1.55 var(--sans); color:var(--tx-2); word-break:keep-all; text-wrap:pretty; } #updErr { margin:10px 0 0; overflow-wrap:anywhere; } #updErr:empty { display:none; }
   #updBar { display:block; width:100%; height:6px; margin-top:14px; accent-color:var(--accent); } #updBar[hidden] { display:none; }
-  .upd-f { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:16px; } .upd-f a { font:500 calc(13px*var(--fz))/1.4 var(--sans); color:var(--muted); }
+  .upd-f { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:16px; } .upd-f a { font:500 calc(13px*var(--fz))/1.4 var(--sans); color:var(--muted); } #updGo { margin-left:auto; }
+  @media (max-width:720px) { .upd-f { flex-wrap:wrap; } #updNotes[hidden] + #updGo { width:100%; min-height:38px; } }
   .set-alert { margin-left:auto; font:500 calc(12px*var(--fz))/1 var(--sans); color:var(--amber); }
 
   /* 설정 창: 칸을 바꿔도 크기가 그대로다 */

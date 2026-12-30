@@ -1460,6 +1460,7 @@
   "upd.putting": "正在安装…",
   "upd.ending": "正在停止旧版本… {n}%",
   "upd.starting": "正在启动新版本… {n}%",
+  "upd.timeout": "服务器重启耗时较长，请稍后刷新页面。",
   "upd.failed": "更新失败：{msg}",
   "set.timeRead": "已读回复保留在“当前”中的时间",
   "set.timeStale": "多久后收起为搁置的对话",

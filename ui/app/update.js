@@ -57,8 +57,9 @@ async function putCode() {
   const t = await ask(); let r; const job = ask({ install: true }).then(x => { r = x ?? {}; });
   while (!r) { await Promise.race([job, nap(400)]); if (r) break; const x = await ask(); if (x && !r) step('getting', (x.got ?? 0) / 2); }
   if (!r.ok) return updateSay({ state: 'failed', text: r.error ?? tr('common.netError') });
-  let at = Date.now(), gone = false; step('ending', 50);
+  let at = Date.now(), gone = false; const until = at + 60_000; step('ending', 50);
   for (;;) {
+    if (Date.now() > until) return updateSay({ state: 'failed', text: tr('upd.timeout') });
     await nap(300); const x = await ask();
     if (x && x.at > t.at) { step('starting', 100); await nap(250); keepPlace(); return location.reload(); }
     if (x?.failed && x.failed.at > (t.failed?.at ?? 0)) return updateSay({ state: 'failed', text: tr('upd.back') });

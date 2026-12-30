@@ -1460,6 +1460,7 @@
   "upd.putting": "Installing…",
   "upd.ending": "Stopping the previous version… {n}%",
   "upd.starting": "Starting the new version… {n}%",
+  "upd.timeout": "Server restart is taking longer than expected. Refresh the page shortly.",
   "upd.failed": "Update failed: {msg}",
   "set.timeRead": "Keep read replies in Current for",
   "set.timeStale": "Fold as Gone quiet after",

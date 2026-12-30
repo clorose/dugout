@@ -24,7 +24,7 @@ for (const width of [1440, 390]) test(`${width}px: 누르면 그 줄이 열리�
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/fv-code-${width}.png` });
     // 보는 동안 다시 그려도 그대로고, 입력칸에 쓸 수 있고, 새 답이 오면 알린다
     const y = await page.locator('.fvbody').evaluate(b => b.scrollTop); await page.locator('#input').fill('이어서 해 줘'); await expect(page.locator('.fvback em')).toBeHidden();
-    app.appendHistory('room-f', { kind: 'ai', id: 'claude', label: 'Claude', turn: 99, ts: Date.now(), text: '새로 온 답' }); await expect(page.locator('.fvback em')).toHaveText('새 답'); await page.evaluate(() => refresh());
+    app.appendHistory('room-f', { kind: 'ai', id: 'claude', label: 'Claude', turn: 99, ts: Date.now(), text: '새로 온 답' }); await expect(page.locator('.fvback em')).toHaveText('새 응답'); await page.evaluate(() => refresh());
     expect(await page.locator('.fvbody').evaluate(b => b.scrollTop)).toBe(y); await expect(page.locator('#input')).toHaveValue('이어서 해 줘');
     await page.locator('.fvback').click(); await expect(view).toHaveCount(0); expect(Math.abs(await page.locator('#log').evaluate(x => x.scrollTop) - top)).toBeLessThan(2); await page.locator('#input').fill('');
     // 문서: 글로 그리고, 안에 든 링크와 그림은 그 문서의 폴더에서 찾는다. 스크립트는 돌지 않는다
