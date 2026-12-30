@@ -29,7 +29,8 @@ import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
 import { autoPull, pulledText, stuckText } from './lib/pull.mjs';
-import { changes, commitsOf, gitDirOf, makeWorktree, pullBase, reopenWorktree, repoOf, workDir } from './lib/worktree.mjs';
+import { changes, commitsOf, gitDirOf, intoOf, makeWorktree, pullBase, reopenWorktree, repoOf, workDir } from './lib/worktree.mjs';
+import { gitGate } from './lib/own-git.mjs';
 import { topOf } from './lib/branch.mjs';
 import { takeMoved } from './lib/home-folder.mjs';
 import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
@@ -393,12 +394,17 @@ let live = null; // { s: 켜 둔 AI, member, model, perm: 그 AI에 적용된 �
 let lastActive = Date.now();
 if (state.asking) state.asking = []; // 지난 프로세스가 물어 놓고 끝난 것
 if (state.sent?.length) { backInbox(dir, state.sent); state.sent = []; } // 지난 프로세스가 넣었는데 읽기 전에 꺼진 것
+// 직접 하는 머지·푸시는 거절하고, 되풀이하면 AI를 끈다 (lib/own-git.mjs). 끈 뒤에는 대화에 경고를 남기고 사용자의 말을 기다린다. 다시 부르지 않는다
+let defied = null; // { n, cmds } 이번 차례를 그렇게 끝냈다
+const gitGuard = gitGate({ get repo() { return state.worktree?.repo ?? state.cwd; }, get tree() { return state.worktree?.path ?? null; }, into: () => intoOf({ repo: state.worktree?.repo ?? state.cwd }) }, d => { if (!live) return; defied = d; live.s.kill(); });
+const freshGate = () => { defied = null; gitGuard.reset(); };
+function warnDefied(me) { const d = defied; freshGate(); add({ kind: 'end', status: 'error', event: 'defied', cmds: d.cmds, text: tt('end.defied', { name: me.label, n: d.n }), ...takeSteps() }); }
 async function liveFor(me) {
   if (!solo || !me.adapter.live) return null;
   if (live?.member === me && live.s.alive) return live.s;
   await closeLive();
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
-  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onSession: id => { state.session = id; save(); }, // session = 지금 켜 둔 대화. 답하는 동안에도 서브에이전트의 기록을 찾는다 (lib/subagents.mjs)
+  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), guard: gitGuard, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onSession: id => { state.session = id; save(); }, // session = 지금 켜 둔 대화. 답하는 동안에도 서브에이전트의 기록을 찾는다 (lib/subagents.mjs)
     onStep: watched, onCompact: packed, onPacking: on => { if (on === !!state.packing) return; state.packing = on ? Date.now() : null; save(); } });
   live = { s, member: me, model: me.model ?? null, perm };
   return s;
@@ -497,8 +503,8 @@ function spoke(me, { text, usage = null }) {
 // AI가 스스로 깨어 일하는 동안도 시킨 일처럼 보인다: 일하는 중 표시, 진행 상황, 멈추기, 말 끼워 넣기
 function selfTurn(me, on) {
   if (aborted || (on && progress)) return;
-  if (on) { state.turn++; startProgress(me); state.status = 'running'; state.speaking = me.id; }
-  else { if (progress) state.turn--; takeSteps(); state.status = 'idle'; state.speaking = null; }
+  if (on) { freshGate(); state.turn++; startProgress(me); state.status = 'running'; state.speaking = me.id; }
+  else { if (defied) warnDefied(me); else if (progress) state.turn--; takeSteps(); state.status = 'idle'; state.speaking = null; }
   lastActive = Date.now(); save();
 }
 // Stop Hook이 답을 돌려보냈다: 거기까지의 답을 답으로 남기고(마지막 말만 답으로 치면 가려진다), Hook이 보낸 글을 붙인다
@@ -560,7 +566,7 @@ const RETRY_WAIT = [10, 30]; // 초
 const sleep = async ms => { for (const end = Date.now() + ms; Date.now() < end && !aborted;) await new Promise(r => setTimeout(r, 300)); };
 // again = 같은 세션에 다시 물을 글 (빈 답을 다시 받을 때). 없으면 평소처럼 대화를 모아 묻는다
 async function speak(me, others, again = null) {
-  let prompt = again ?? await buildPrompt(me, others);
+  let prompt = again ?? await buildPrompt(me, others); freshGate();
   for (let attempt = 0; ; attempt++) {
     if (aborted) throw new Error(tt('end.aborted'));
     state.speaking = me.id; save();
@@ -582,7 +588,7 @@ async function speak(me, others, again = null) {
       // 답하기 전에 끊겨도 그 대화는 남아 있다. 다음 말은 거기에 이어서 한다
       const begun = live?.member === me ? live.s.sessionId : null, keep = () => { if (begun) { me.sessionId = begun; delete me.fork; save(); } };
       if (live?.member === me) await closeLive(); // 다시 부를 때는 새로 띄운다
-      if (aborted || e.timeout) { keep(); throw e; }
+      if (aborted || e.timeout || defied) { keep(); throw e; }
       if (!existsSync(state.cwd)) { keep(); throw noFolder(); } // 폴더가 없으면 AI 실행 파일이 없다는 오류(ENOENT)로 나온다. 다시 불러도 되지 않고, 앞 대화와의 연결은 멀쩡하다
       if (attempt < RETRY_WAIT.length) {
         add({ kind: 'system', event: 'retry', text: tt('sys.retry', { name: me.label, sec: RETRY_WAIT[attempt], msg: e.message.slice(0, 200) }), ...takeSteps() });
@@ -846,7 +852,7 @@ try {
     if (solo) {
       state.status = 'running'; save();
       try { await soloTurn(); }
-      catch (e) { state.speaking = null; if (aborted) { endRound('aborted'); break; } endRound('error', tt('end.replyFailed', { name: members[0].label, msg: e.message.slice(0, 300) })); }
+      catch (e) { state.speaking = null; if (aborted) { endRound('aborted'); break; } if (defied) warnDefied(members[0]); else endRound('error', tt('end.replyFailed', { name: members[0].label, msg: e.message.slice(0, 300) })); }
       continue;
     }
     // 새 토론은 제안 없이 시작 (이전 결론은 기록에 남아 있다)

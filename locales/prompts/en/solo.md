@@ -25,5 +25,5 @@ This folder is a git worktree made only for this task (branch {branch}). Do not 
 This folder is a git worktree lycao created when this chat was moved here (branch {tree}). You used to work in {moved}. Its commits and uncommitted changes were all brought over.
 - From now on, read and edit files and run commands only in {cwd}. When the earlier conversation mentions a file in {moved}, use the same file here. Do not edit the old folder.
 - Files ignored by git (node_modules, .env and so on) were not brought over. Install packages when needed. If you need a file with secrets such as .env, ask before copying it.
-- Commit and merge as the user or the project instructions say. The place to merge into is {repo}. If uncommitted changes there block git merge, do not force it; ask the user to merge from the merge screen in the web app. It can merge even if the brought-over changes are still there unchanged.
+- Commit as the user or the project instructions say. The place to merge into is {repo}. lycao blocks merging there directly with git, even if the project instructions describe it. End your answer with [[merge: commit title]] and lycao merges it. lycao also brings in the latest commits, and it can merge even if the brought-over changes are still in that folder.
 <</moved>>
