@@ -150,20 +150,29 @@ async function olderTurns(force) {
   const gap = body.scrollHeight - body.scrollTop; drawTurns(HIST.who); body.scrollTop = body.scrollHeight - gap;
   olderTurns();
 }
+// 본문에서 찾아 가운데부터 연 대화는 아래로 내리면 뒤를 이어 붙인다
+async function newerTurns() {
+  const h = HIST, body = $('#agentBody'); if (!h?.arch || !h.end || !viewing(h) || histBusy || body.scrollHeight - body.scrollTop - body.clientHeight > 600) return;
+  histBusy = true; const r = await api(`/api/archive/turns?id=${encodeURIComponent(h.id)}&after=${h.end}`).then(x => x.json()).catch(() => null); histBusy = false;
+  if (HIST !== h || !viewing(h) || !r?.items) return;
+  h.items.push(...r.items); h.end = r.end; const top = body.scrollTop; drawTurns(h.who); body.scrollTop = top;
+}
 // 저장해 둔 대화 하나. 답장 칸 없이 보기와 지우기만
-async function openArch(id) {
+// hit = 본문에서 찾은 말. 있으면 그 자리부터 보여 주고 뒤는 내리면 이어 읽는다
+async function openArch(id, hit = null) {
   if (es) { es.close(); es = null; }
   current = null; currentAgent = null; currentSrv = null; showPane('agentView'); currentArch = id; markSel(); screen('detail'); agentLoad++;
-  const x = ARCH.sessions.find(s => s.id === id), body = $('#agentBody'); HIST = null;
+  const x = ARCH.sessions.find(s => s.id === id) ?? hit, body = $('#agentBody'); HIST = null;
   $('#agentView > footer').hidden = true; body.classList.add('arch'); $('#agentErr').textContent = '';
   drawHead('agentTitle', { id, project: archName(x?.project), title: x?.title ?? tr('common.untitled'), fixed: true });
   $('#agentSub').textContent = [x?.first_at ? new Date(x.first_at).toLocaleDateString(I18N.locale || 'ko-KR') : null, x?.room ?? tr('arch.savedChat')].filter(Boolean).join(' · ');
   $('#agentActs').innerHTML = `<button type="button" class="btn ghost sm danger" data-archs>${esc(tr('arch.deleteChat'))}</button>`;
   body.innerHTML = '<div id="turns"><div class="dskel"></div><div class="dskel"></div></div>';
-  const r = await api(`/api/archive/turns?id=${encodeURIComponent(id)}`).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
+  const r = await api(`/api/archive/turns?id=${encodeURIComponent(id)}${hit ? `&around=${encodeURIComponent(hit.uuid)}` : ''}`).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (currentArch !== id) return;
   if (r.error) { body.innerHTML = `<div class="err-text">${esc(r.error)}</div>`; return; }
-  HIST = { id, arch: true, who: r.label ?? 'Claude', cli: r.cli ?? 'claude', key: r.key, items: r.items, start: r.start }; drawTurns(HIST.who); body.scrollTop = body.scrollHeight; agentAtEnd = true; syncEnd(body, $('#agentEnd')); olderTurns();
+  HIST = { id, arch: true, who: r.label ?? 'Claude', cli: r.cli ?? 'claude', key: r.key, items: r.items, start: r.start, end: r.end }; drawTurns(HIST.who); const el = hit && body.querySelector(`[data-uuid="${CSS.escape(hit.uuid)}"]`);
+  if (el) { el.scrollIntoView({ block: 'center' }); agentAtEnd = false; flash(el); } else { body.scrollTop = body.scrollHeight; agentAtEnd = true; } syncEnd(body, $('#agentEnd')); olderTurns();
 }
 // 지우기는 되돌릴 수 없어서 한 번 더 눌러야 한다
 async function delArch(b, kind, id, ask) {
@@ -197,7 +206,7 @@ $('#archForm').onsubmit = async e => {
   if (r.error) { $('#archErr').textContent = r.error; return; }
   await loadArchive(); fillArchSet(); $('#archOk').textContent = tr('set.saved'); setTimeout(loadArchive, 3000);
 };
-$('#agentBody').addEventListener('scroll', () => olderTurns(), { passive: true });
+$('#agentBody').addEventListener('scroll', () => { olderTurns(); newerTurns(); }, { passive: true });
 $('#agentBody').addEventListener('click', e => { if (e.target.closest('#histMore')) olderTurns(true); });
 $('#agentBody').addEventListener('toggle', e => { const d = e.target.closest?.('details.think'); if (d) d.open ? THINK_OPEN.add(d.dataset.k) : THINK_OPEN.delete(d.dataset.k); }, true);
 $('#agentKeys').onclick = async e => {

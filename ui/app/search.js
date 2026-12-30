@@ -9,6 +9,7 @@ async function runSearch(more = false) {
   drawSearch(q);
   // 레포가 아주 많으면 처음 훑는 데 몇 초 걸린다. 채널을 먼저 보여 주고 레포는 받는 대로 붙인다
   if (more) return;
+  findSaid(q);
   REPOS = await allRepos().catch(() => REPOS);
   if (q === searchQ) drawSearch(q);
 }
@@ -16,10 +17,36 @@ function drawSearch(q) {
   // 이름이 맞는 레포를 먼저, 그 아래에 채널
   const words = q.toLowerCase().split(/\s+/), found = [...new Set([...projectsOf(DASHDATA ?? { waiting: [], merge: [], working: [], recent: [] }).map(([p]) => p), ...REPOS])].filter(p => words.every(w => p.toLowerCase().includes(w))).sort((a, b) => a.localeCompare(b));
   const head = found.length ? `<section class="dsec"><h3>${esc(tr('nav.projects'))} · ${found.length}</h3>${found.slice(0, 20).map(p => `<button type="button" class="fl" data-gop="${esc(p)}"><span class="pj">${esc([...p][0])}</span><span class="tx">${esc(p)}</span>${DASHDATA?.servers?.some(s => s.project === p) ? `<span class="up" role="img" aria-label="${esc(tr('srv.isOn'))}" title="${esc(tr('srv.isOn'))}">${ICON.plug(true)}</span>` : ''}</button>`).join('')}</section>${searchRows.length ? `<h3 class="fh">${esc(tr('list.channels'))}</h3>` : ''}` : '';
-  setHead(tr('list.searchHead', { q }), searchTotal + found.length);
+  setHead(tr('list.searchHead', { q }), searchTotal + found.length || (SAID.q === q && SAID.items.length ? '' : 0)); // 이름으로 찾은 수. 대화 내용은 몇 개인지 세지 않는다
   renderNav();
-  $('#dashList').innerHTML = (head + searchRows.map(dashRow).join('') || `<div class="dempty"><b>${esc(tr('list.notFoundTitle'))}</b>${esc(tr('list.notFoundDesc'))}</div>`)
-    + (searchRows.length < searchTotal ? `<button type="button" class="btn ghost sm dmore" data-more>${esc(tr('hq.quietMore', { n: searchTotal - searchRows.length }))}</button>` : '');
+  const said = SAID.q === q ? saidHtml() : '';
+  $('#dashList').innerHTML = (head + searchRows.map(dashRow).join('') || (SAID.q === q && SAID.items.length ? '' : `<div class="dempty"><b>${esc(tr('list.notFoundTitle'))}</b>${esc(tr('list.notFoundDesc'))}</div>`))
+    + (searchRows.length < searchTotal ? `<button type="button" class="btn ghost sm dmore" data-more>${esc(tr('hq.quietMore', { n: searchTotal - searchRows.length }))}</button>` : '') + said;
+}
+// 대화 내용에서 찾은 것. 대화 저장을 켜야 나온다 (lib/archive.mjs의 searchArchive)
+let SAID = { q: '', on: false, items: [], next: null };
+const saidWord = () => inHq() ? hqWord() : searchQ; // 브리핑은 검색칸이 따로 있다
+async function findSaid(q, more = false) {
+  const r = await api(`/api/archive/search?q=${encodeURIComponent(q)}${more ? `&before=${SAID.next}` : ''}`).then(r => r.json()).catch(() => null);
+  if (q !== saidWord() || !r?.items) return;
+  SAID = { ...r, q, items: more ? [...SAID.items, ...r.items] : r.items }; if (inHq()) renderHq(); else drawSearch(q);
+}
+const saidRow = (x, i) => `<div class="dr idle said" data-said="${i}" role="link" tabindex="0">${face(x.ai?.length ? x.ai : ['claude'])}
+    <div class="l0"><span class="tt">${esc(x.coach ? tr('coach.title') : x.title ?? tr('common.untitled'))}</span><span class="tm">${x.ts ? ago(x.ts) : ''}</span></div>
+    <div class="l2">${x.cut.map(c => c.hit ? `<mark>${esc(c.t)}</mark>` : esc(c.t)).join('')}</div>${whLine({ projectName: archName(x.project) }, whItem('', archName(x.project)))}</div>`;
+const saidHtml = () => SAID.items.length ? `<section class="dsec"><h3>${esc(tr('list.saidHead'))}</h3>${SAID.items.map(saidRow).join('')}${SAID.next ? `<button type="button" class="btn ghost sm dmore" data-saidmore>${esc(tr('list.saidMore'))}</button>` : ''}</section>`
+  : SAID.on ? '' : `<div class="archbar"><div><span>${esc(tr('list.saidOff'))}</span><button type="button" class="btn ghost sm" data-archset>${esc(tr('arch.enable'))}</button></div></div>`;
+// 찾은 말이 있는 대화를 열고 그 자리로 간다
+const flash = el => { el.classList.add('found'); setTimeout(() => el.classList.remove('found'), 2500); };
+async function goSaid(x) {
+  if (!x) return; if (x.arch) return openArch(x.arch, x);
+  const id = x.room, log = $('#log'); open(id);
+  for (let i = 0; i < 100 && current === id && !(logOf === id && lastView); i++) await new Promise(r => setTimeout(r, 100));
+  if (current !== id || !lastView) return;
+  const h = lastView.history, at = h.findIndex(e => e.ts >= x.ts); if (at < 0) return;
+  autoscroll = false; showFrom(h, at - 10); await loadPart(h.slice(backTo(h, at - 10))); if (current !== id) return;
+  drawLog(lastView); const el = log.querySelector(x.ask ? `[data-said-ask="${CSS.escape(x.uuid.split(/[:#]/)[1])}"]` : `[data-said-at="${x.ts}"]`); if (!el) return;
+  if (el.nodeName === 'DETAILS') el.open = true; el.scrollIntoView({ block: 'center' }); autoscroll = false; logTop = log.scrollTop; flash(el);
 }
 $('#dashQ').oninput = e => {
   searchQ = e.target.value.trim(); clearTimeout(searchTimer);
@@ -206,9 +233,11 @@ $('#dashBody').onclick = e => {
   if (e.target.closest('[data-stale]')) { try { localStorage.getItem('dugout:staleopen') ? localStorage.removeItem('dugout:staleopen') : localStorage.setItem('dugout:staleopen', '1'); } catch {} renderDash(); return $('#dashList [data-stale]')?.focus({ preventScroll: true }); }
   if (e.target.closest('[data-hidden]')) { hidOpen = !hidOpen; renderDash(); return $('#dashList [data-hidden]')?.focus({ preventScroll: true }); }
   const uh = e.target.closest('[data-unhide]'); if (uh) return putBack(uh.dataset.unhide);
-  if (e.target.closest('[data-morerows]')) { shown += PAGE; return FILTER === 'debates' ? loadDebates() : FILTER === 'archive' ? loadArchive() : renderDash(); }
+  if (e.target.closest('[data-morerows]')) { if (FILTER === 'archive') return loadArchive(true); shown += PAGE; return FILTER === 'debates' ? loadDebates() : renderDash(); }
+  if (e.target.closest('[data-saidmore]')) return findSaid(saidWord(), true);
+  const sd = e.target.closest('[data-said]'); if (sd) return goSaid(SAID.items[sd.dataset.said]);
   if (e.target.closest('[data-archset]')) return openSet('arch');
-  const ap = e.target.closest('[data-archp]'); if (ap) { archProject = ap.dataset.archp || null; shown = PAGE; return loadArchive(); }
+  const ap = e.target.closest('[data-archp]'); if (ap) { archProject = ap.dataset.archp || null; return loadArchive(); }
   const ad = e.target.closest('[data-archdel]'); if (ad) return delArch(ad, 'project', archProject, tr('arch.confirmAll', { n: ARCH.total }));
   const trR = e.target.closest('[data-tr-restore]'); if (trR) return restoreTrashRow(trR, trR.dataset.trRestore);
   const trD = e.target.closest('[data-tr-del]'); if (trD) return deleteTrashRow(trD, trD.dataset.trDel);

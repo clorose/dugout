@@ -219,7 +219,7 @@ function askTalkHtml(a) {
   const row = (m, ts, body) => `<div class="qa">${av(m.cli, m.label, 'sm')}<div><div class="qn">${esc(m.label ?? '')}<time>${esc(hm(ts))}</time></div><div class="text">${body}</div></div></div>`;
   const end = a.state === 'wait' ? `<div class="qw"><i class="spin" aria-hidden="true"></i><span>${esc(tr('ask.waiting', { ai: a.peer.label ?? a.peer.title }))}</span><button type="button" class="btn ghost sm" data-askx="${esc(a.id)}">${esc(tr('common.cancel'))}</button></div>`
     : a.state === 'cancel' ? `<div class="qw">${esc(tr('ask.cancelled'))}</div>` : a.state === 'fail' ? `<div class="qw bad">${esc(tr('ask.failed', { msg: a.error }))}</div>` : row(a.out ? a.peer : a.me, a.doneAt, md(a.answer));
-  return `<details class="qtalk${a.out ? '' : ' in'}" data-${a.out ? 'shut' : 'patch'}="${k}"${on ? ' open' : ''}><summary>${a.out ? '' : av(a.peer.cli, a.peer.label, 'sm')}<span>${esc(tr(a.out ? 'ask.out' : 'ask.in', { who }))}</span></summary>${row(a.out ? a.me : a.peer, a.at, md(a.text))}${end}</details>`;
+  return `<details class="qtalk${a.out ? '' : ' in'}" data-${a.out ? 'shut' : 'patch'}="${k}"${on ? ' open' : ''} data-said-ask="${esc(a.id)}"><summary>${a.out ? '' : av(a.peer.cli, a.peer.label, 'sm')}<span>${esc(tr(a.out ? 'ask.out' : 'ask.in', { who }))}</span></summary>${row(a.out ? a.me : a.peer, a.at, md(a.text))}${end}</details>`;
 }
 function renderRoom(view, first = 0) {
   const { state, history } = view, talks = (view.asks ?? []).filter(a => !first || a.at >= (history[first]?.ts ?? 0)).sort((a, b) => a.at - b.at), woke = new Set((view.asks ?? []).map(a => a.wake).filter(Boolean)); // woke = 답이 왔다고 AI를 깨운 말. 물은 상자에 답이 있어 다시 보이지 않는다

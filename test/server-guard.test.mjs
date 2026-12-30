@@ -62,7 +62,7 @@ const ROUTES = [
   ['GET', `/api/sessions/${S}`], ['GET', `/api/sessions/${S}/history`], ['GET', '/api/sessions/abc/visual/a.html'], ['POST', `/api/sessions/${S}/seen`], ['POST', `/api/sessions/${S}/message`], ['POST', `/api/sessions/${S}/options`], ['POST', `/api/sessions/${S}/watch`],
   ['POST', `/api/sessions/${S}/queue`], ['POST', `/api/sessions/${S}/keys`], ['POST', `/api/sessions/${S}/stop`], ['POST', `/api/sessions/${S}/close`], ['POST', `/api/sessions/${S}/hide`], ['POST', `/api/sessions/${S}/title`], ['GET', `/api/sessions/${S}/context`], ['GET', `/api/sessions/${S}/file?path=a.md`],
   ['GET', '/api/chats'], ['POST', '/api/adopt'], ['GET', '/api/orca-link'], ['POST', '/api/orca-link'],
-  ['GET', '/api/archive'], ['GET', '/api/archive/turns?id=s1'], ['GET', '/api/archive/shown?id=past:x&name=y'], ['POST', '/api/archive'], ['POST', '/api/archive/delete'],
+  ['GET', '/api/archive'], ['GET', '/api/archive/turns?id=s1'], ['GET', '/api/archive/shown?id=past:x&name=y'], ['GET', '/api/archive/search?q=x'], ['POST', '/api/archive'], ['POST', '/api/archive/delete'],
   ['POST', '/api/plan'], ['POST', '/api/dispatch'], ['GET', '/api/briefing'], ['POST', '/api/briefing'], ['POST', '/api/commander'], ['POST', '/api/hq/log'], ['GET', '/api/hq/last'],
   ['GET', '/api/manager'], ['POST', '/api/manager'], ['POST', '/api/manager/tick'],
   ['GET', '/api/aliases'], ['POST', '/api/aliases'],

@@ -182,10 +182,14 @@ async function loadDebates() {
 }
 // 지난 대화: /clear로 비운 채널의 앞 대화(lib/past.mjs)와 저장해 둔 Claude Code 대화. 저장은 기본이 꺼져 있다 (lib/archive.mjs)
 let ARCH = { on: false, total: 0, sessions: [], projects: [] }, archProject = null, currentArch = null;
-async function loadArchive() {
-  const r = await api(`/api/archive?limit=${shown}${archProject ? `&project=${encodeURIComponent(archProject)}` : ''}`).then(r => r.json()).catch(() => null);
+// 한 쪽(PAGE)씩 받는다. more = 이미 받은 것 뒤로 한 쪽 더. 다시 받을 때는 첫 쪽만 받고, 펼쳐 둔 뒤쪽은 그대로 잇는다
+async function loadArchive(more = false) {
+  const of = archProject, last = more === true && ARCH.sessions.at(-1), r = await api(`/api/archive?limit=${PAGE}${of ? `&project=${encodeURIComponent(of)}` : ''}${last ? `&beforeAt=${last.last_at ?? 0}&beforeId=${encodeURIComponent(last.id)}` : ''}`).then(r => r.json()).catch(() => null);
   if (!r) return false;
-  if (r.sessions == null) return;
+  if (r.sessions == null || of !== archProject) return;
+  if (last) { if (ARCH.sessions.at(-1) !== last) return; r.sessions = [...ARCH.sessions, ...r.sessions]; }
+  else if (ARCH.of === of && ARCH.sessions.length > PAGE && r.sessions.length) { const end = r.sessions.at(-1), have = new Set(r.sessions.map(x => x.id)); r.sessions.push(...ARCH.sessions.filter(x => !have.has(x.id) && ((x.last_at ?? 0) < (end.last_at ?? 0) || (x.last_at ?? 0) === (end.last_at ?? 0) && x.id < end.id))); }
+  r.of = of;
   if (archProject && !r.projects.some(p => p.name === archProject)) { archProject = null; return loadArchive(); }
   ARCH = r; if (FILTER === 'archive' || !r.total) renderDash(); else renderNav();
 }

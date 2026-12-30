@@ -176,7 +176,8 @@ $('#hqFilter').onclick = e => {
   const b = e.target.closest('[data-hf]'); if (!b) return;
   hqFilter = b.dataset.hf; $('#dashBody').scrollTop = 0; renderDash(); $(`#hqFilter [data-hf="${hqFilter}"]`).focus();
 };
-$('#hqQ').oninput = e => { hqQuery = e.target.value; renderDash(); };
+let hqSaid = null; const hqWord = () => { const q = hqQuery.trim(); return /^(\d+|[a-z]{1,2})$/i.test(q) ? '' : q; }; // 번호만 친 것은 대화 내용에서 찾지 않는다
+$('#hqQ').oninput = e => { hqQuery = e.target.value; renderDash(); clearTimeout(hqSaid); if (hqWord()) hqSaid = setTimeout(() => findSaid(hqWord()), 200); };
 let quietAll = false;
 function renderHq() {
   const allRows = hqRows(), by = itemsById(), asks = decisions(by); renderMgr();
@@ -196,8 +197,9 @@ function renderHq() {
   const old = r => { const open = staleOpen.has(r.name ?? '') || !!q; return r.stale.length ? `<div class="dsec stale${open ? '' : ' folded'}"><h3><button type="button" class="sectog" data-hqstale="${esc(r.name ?? '')}" aria-expanded="${open}" title="${esc(tr('wait.staleNote', { n: TIMES().stale }))}">${CHV}<span>${esc(tr('wait.stale'))} · ${r.stale.length}</span></button></h3>${open ? r.stale.map(row).join('') : ''}</div>` : ''; };
   const plug = r => r.servers.length ? `<span class="sv" title="${esc(`${tr('srv.isOn')} · ${r.servers.join(', ')}`)}">${ICON.plug(true)}</span>` : '';
   const name = r => r.n ? `<button type="button" class="hqh" data-n="${letterOf(r.n)}" title="${esc(tr('hq.newIn', { name: r.name }))}"><b>${letterOf(r.n)}</b><span>${esc(r.name)}</span>${plug(r)}</button>` : `<div class="hqh"><span>${esc(tr('hq.noProject'))}</span></div>`;
-  const html = (busy.map(r => `<section class="hqg">${r.n ? `<div class="hqr">${name(r)}${ignBtn('proj', r.name)}</div>` : name(r)}${r.live.map(row).join('')}${old(r)}</section>`).join('') || (q ? `<div class="dempty"><b>${esc(tr('list.notFoundTitle'))}</b></div>` : all.length && !restOn() ? `<div class="dempty"><b>${esc(tr('hq.emptyLive'))}</b>${esc(tr('hq.emptyLiveDesc'))}</div>` : quiet.length ? '' : `<div class="dempty"><b>${esc(tr('hq.emptyTitle'))}</b>${esc(tr('hq.emptyDesc'))}</div>`))
-    + (quiet.length ? `<div class="hqq"><div>${quiet.slice(0, quietAll ? 1e9 : 24).map(r => `<button type="button" data-n="${letterOf(r.n)}" title="${esc(tr('hq.newIn', { name: r.name }))}"><b>${letterOf(r.n)}</b>${esc(r.name)}${r.servers.length ? ICON.plug(true) : ''}</button>`).join('')}${quiet.length > 24 && !quietAll ? `<button type="button" data-quiet>${esc(tr('hq.quietMore', { n: quiet.length - 24 }))}</button>` : ''}</div></div>` : '') + (ignCount() && !q ? `<button type="button" class="ignc" data-ignset>${esc(tr('ign.count', { n: ignCount() }))}</button>` : '');
+  const said = hqWord() && SAID.q === hqWord() ? saidHtml() : '';
+  const html = (busy.map(r => `<section class="hqg">${r.n ? `<div class="hqr">${name(r)}${ignBtn('proj', r.name)}</div>` : name(r)}${r.live.map(row).join('')}${old(r)}</section>`).join('') || (q ? said && SAID.items.length ? '' : `<div class="dempty"><b>${esc(tr('list.notFoundTitle'))}</b></div>` : all.length && !restOn() ? `<div class="dempty"><b>${esc(tr('hq.emptyLive'))}</b>${esc(tr('hq.emptyLiveDesc'))}</div>` : quiet.length ? '' : `<div class="dempty"><b>${esc(tr('hq.emptyTitle'))}</b>${esc(tr('hq.emptyDesc'))}</div>`))
+    + (quiet.length ? `<div class="hqq"><div>${quiet.slice(0, quietAll ? 1e9 : 24).map(r => `<button type="button" data-n="${letterOf(r.n)}" title="${esc(tr('hq.newIn', { name: r.name }))}"><b>${letterOf(r.n)}</b>${esc(r.name)}${r.servers.length ? ICON.plug(true) : ''}</button>`).join('')}${quiet.length > 24 && !quietAll ? `<button type="button" data-quiet>${esc(tr('hq.quietMore', { n: quiet.length - 24 }))}</button>` : ''}</div></div>` : '') + (ignCount() && !q ? `<button type="button" class="ignc" data-ignset>${esc(tr('ign.count', { n: ignCount() }))}</button>` : '') + said;
   const list = $('#dashList'), first = !lastDashHtml, top = $('#dashBody').scrollTop;
   if (html !== lastDashHtml && !list.querySelector('.armed, .aerr:not(:empty), .acts button:disabled')) { syncHtml(list, lastDashHtml = html); $('#dashBody').scrollTop = top; if (first) list.querySelector('.dr.sel')?.scrollIntoView({ block: 'center' }); }
   renderFeed(asks);
