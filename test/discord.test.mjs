@@ -190,7 +190,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   const th5 = d.user('10', '구조 정하자');
   await until(() => ends(th5).length === 1, '구조 결론');
   d.user(th5, '!작업'); await said(th5, '🔀 **작업 모드로 바꿨습니다. Claude 🔒가 맡습니다');
-  await said(th5, '커밋 안 된 변경 1개도 가져감');
+  await said(th5, '커밋 전 변경 파일 1개도 함께 가져옴');
   const r5 = await changed(th5);
   assert.match(r5.content, /변경 파일 1개[\s\S]*\+ claude-made\.txt/);
   d.user(th5, '!참가자'); await said(th5, '이 작업은 **Claude 🔒**가 맡고 있습니다');
@@ -279,7 +279,7 @@ test('코드가 바뀌면 봇이 알아서 다시 켜진다 (--watch)', { timeou
   writeFileSync(f, readFileSync(f, 'utf8') + '\n// 바뀜\n');
   await until(() => d.identify.length === 2, `다시 접속\n${out}`);
   await new Promise(r => setTimeout(r, 1500));
-  assert.doesNotMatch(out, /이미 켜져 있습니다/);
+  assert.doesNotMatch(out, /이미 실행 중입니다/);
   assert.equal(bot.exitCode, null);
 });
 
@@ -574,7 +574,7 @@ add('켜기: 봇이 이미 켜져 있으면 두 번째는 켜지지 않고, 먼�
   const w = await world(t);
   const first = w.bot, second = startBot(w.env); w.bots.push(second);
   assert.equal(await second.exited, 1);
-  assert.equal(second.out.match(/이미 켜져 있습니다 \(pid (\d+)\)/)?.[1], String(first.proc.pid));
+  assert.equal(second.out.match(/이미 실행 중입니다 \(pid (\d+)\)/)?.[1], String(first.proc.pid));
   w.bot = first; await w.sync();
   assert.equal(w.d.identify.length, 1);
 });

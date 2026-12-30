@@ -74,5 +74,5 @@ test('같은 폴더를 여러 채팅이 쓰면 최근 채팅 하나에만 시킨
 
 test('채팅 하나만 시키기, 없는 채팅, 다른 일로 기다리던 것은 그대로 남는다', async () => {
   const f = farm(), a = f.chat('모델'), b = f.chat('소리'); put(a); put(b); f.user('소리만 커밋시켜'); addWatch(f.id, b.id, { task: '알리기' });
-  assert.deepEqual((await f.ask('소리')).said.map(x => x[0]), ['소리']); assert.equal(watchesOf(f.id).length, 2); assert.match((await f.ask('없는 방')).back[0], /하나로 고르지/);
+  assert.deepEqual((await f.ask('소리')).said.map(x => x[0]), ['소리']); assert.equal(watchesOf(f.id).length, 2); assert.match((await f.ask('없는 방')).back[0], /하나로 특정하지/);
 });

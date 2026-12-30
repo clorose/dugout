@@ -33,10 +33,10 @@
   <header>
     <div class="lh"><button type="button" class="icon-btn" id="listBack" aria-label="메뉴로" data-i18n-aria="nav.backToMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="listTitle" data-i18n="nav.active">진행 중</h2><button type="button" class="icon-btn" id="projOpen" title="폴더 열기" aria-label="폴더 열기" data-i18n-title="act.openFolder" data-i18n-aria="act.openFolder" hidden></button><span class="n" id="listCount">0</span><span class="sub" id="listSub"></span><button type="button" class="btn ghost sm" id="projNew" data-i18n="list.newChat" hidden>+ 새 채팅</button><button type="button" class="loadbtn" aria-haspopup="dialog" aria-expanded="false" hidden></button></div>
     <label class="dsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dashQ" type="search" placeholder="채널 제목, 프로젝트 찾기" data-i18n-placeholder="list.searchPlaceholder" autocomplete="off" spellcheck="false" aria-label="채널과 프로젝트 찾기" data-i18n-aria="list.searchAria"><kbd>/</kbd></label>
-    <div class="hq-seg" id="actSeg" role="group" aria-label="진행 중인 대화 골라 보기" data-i18n-aria="list.actAria" hidden></div>
+    <div class="hq-seg" id="actSeg" role="group" aria-label="진행 중인 대화 필터" data-i18n-aria="list.actAria" hidden></div>
     <label class="dsearch hq-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="hqQ" type="search" placeholder="번호, 프로젝트, 채팅 찾기" data-i18n-placeholder="hq.searchPlaceholder" autocomplete="off" spellcheck="false" aria-label="번호, 프로젝트, 채팅 찾기" data-i18n-aria="hq.searchPlaceholder"><kbd>/</kbd></label>
     <div id="mgrRow" class="hq-only"></div>
-    <div class="ptabs hq-only" id="hqFilter" role="tablist" aria-label="채팅 골라 보기" data-i18n-aria="hq.filterAria">
+    <div class="ptabs hq-only" id="hqFilter" role="tablist" aria-label="채팅 필터" data-i18n-aria="hq.filterAria">
       <button type="button" role="tab" data-hf="all" aria-selected="true"><b data-i18n="common.all">전체</b><span></span></button><button type="button" role="tab" data-hf="live" aria-selected="false"><b data-i18n="wait.live">활동 중</b><span></span></button><button type="button" role="tab" data-hf="waiting" aria-selected="false"><b data-i18n="wait.rest">대기 중</b><span></span></button>
     </div>
   </header>
@@ -57,7 +57,7 @@
     <header>
       <button class="icon-btn" id="hqBack" aria-label="목록으로" data-i18n-aria="nav.backToList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
       <h2 id="hqH" data-i18n="mgr.title">감독</h2><div class="hqst"><span id="hqSum"></span><button type="button" id="mgrNow" aria-controls="mgrWhy" aria-expanded="false" hidden></button></div>
-      <button type="button" class="btn ghost sm" id="hqBrief" title="AI가 읽고 한 줄로 요약할 대화를 고릅니다." data-i18n-title="hq.briefTitle" data-i18n="hq.brief">요약</button>
+      <button type="button" class="btn ghost sm" id="hqBrief" title="AI가 읽고 한 줄로 요약할 대화를 선택합니다." data-i18n-title="hq.briefTitle" data-i18n="hq.brief">요약</button>
       <div class="mgrwrap"><button type="button" class="btn ghost sm" id="mgrShow" aria-controls="mgrMenu" aria-expanded="false"></button>
         <div id="mgrMenu" hidden>
           <div class="mgr-seg" id="mgrSeg" role="group" aria-label="감독 모드" data-i18n-aria="mgr.modeAria">
@@ -77,15 +77,15 @@
       <div id="hqWaits" hidden></div>
       <div id="cmdTo" aria-live="polite" hidden></div>
       <p id="cmdErr" class="err-text" role="alert"></p>
-      <div class="composer"><div id="cmdRcv"></div><textarea id="cmdIn" rows="2" placeholder="시킬 일 쓰기" data-i18n-placeholder="hq.cmdPlaceholder" aria-label="시킬 일이나 답" data-i18n-aria="hq.cmdAria" aria-describedby="cmdHelp"></textarea>
+      <div class="composer"><div id="cmdRcv"></div><textarea id="cmdIn" rows="2" placeholder="시킬 일 쓰기" data-i18n-placeholder="hq.cmdPlaceholder" aria-label="지시 또는 응답 입력" data-i18n-aria="hq.cmdAria" aria-describedby="cmdHelp"></textarea>
       <div id="cmdHelp" hidden>
         <b data-i18n="hq.cmdHelp">사용법</b>
         <dl>
           <dt data-i18n="hq.help1Title">채팅</dt><dd data-i18n-html="hq.help1"><code>36/ 커밋해</code> 또는 <code>36번 커밋해</code>. 여러 채팅이면 <code>4, 5/ 커밋해</code>.</dd>
           <dt data-i18n="hq.help2Title">새 채팅</dt><dd data-i18n-html="hq.help2"><code>B/ 첫 화면 만들어</code>. B 프로젝트에 새 채팅을 엽니다.</dd>
           <dt data-i18n="hq.help3Title">끝나면</dt><dd data-i18n-html="hq.help3"><code>7번 끝나면 8번에 이어서 해</code>. 7번이 끝날 때 8번에 시킵니다.</dd>
-          <dt data-i18n="hq.help4Title">번호 없이</dt><dd data-i18n="hq.help4">AI가 채팅을 읽고 받을 곳을 고릅니다. 번호와 같이 쓸 때는 맨 위에 씁니다.</dd>
-          <dt data-i18n="hq.help5Title">확인</dt><dd data-i18n="hq.help5">누구에게 무엇이 가는지 먼저 보여 줍니다. 바꾸거나 뺀 뒤 보낼 수 있습니다.</dd>
+          <dt data-i18n="hq.help4Title">번호 없이</dt><dd data-i18n="hq.help4">AI가 채팅을 읽고 보낼 대상을 선택합니다. 번호와 같이 쓸 때는 맨 위에 씁니다.</dd>
+          <dt data-i18n="hq.help5Title">확인</dt><dd data-i18n="hq.help5">누구에게 무엇이 가는지 먼저 보여 줍니다. 수정하거나 제외한 뒤 보낼 수 있습니다.</dd>
         </dl>
       </div>
       <div class="bar"><button type="button" class="bigbtn addpic" data-addpic aria-label="이미지 첨부" title="이미지 첨부" data-i18n-title="chat.addPic" data-i18n-aria="chat.addPic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="qhelp" id="cmdHelpBtn" aria-controls="cmdHelp" aria-expanded="false" aria-label="사용법" title="사용법" data-i18n-title="hq.cmdHelp" data-i18n-aria="hq.cmdHelp">?</button><span class="hint" id="cmdHint"></span><div class="howpick"><button type="button" id="cmdHow" aria-haspopup="menu" aria-expanded="false" aria-controls="cmdHowMenu"></button><div id="cmdHowMenu" role="menu" aria-label="보내는 방법" data-i18n-aria="hq.howAria" popover="manual"></div></div><button type="submit" class="btn sm" id="cmdGo" data-i18n="hq.cmdSend" disabled>보내기</button></div></div>
@@ -262,12 +262,12 @@
       <div id="setPane-arch" role="tabpanel" aria-labelledby="setTab-arch" hidden>
       <form id="archForm">
         <label class="ck"><input type="checkbox" name="on"><span><b data-i18n="arch.enableTitle">대화를 저장합니다</b><span data-i18n="arch.enableDesc">사용자 메시지와 AI 응답만 저장합니다. AI가 읽은 파일과 명령 결과는 저장하지 않습니다.</span></span></label>
-        <fieldset><legend data-i18n="arch.dest">저장할 곳</legend>
-          <label class="ck"><input type="radio" name="kind" value="sqlite"><span><b data-i18n="arch.sqliteTitle">이 컴퓨터의 파일</b><span data-i18n="arch.sqliteDesc">따로 준비할 것이 없습니다 (SQLite, ~/.lycao/archive.db).</span></span></label>
-          <label class="ck"><input type="radio" name="kind" value="postgres"><span><b data-i18n="arch.pgTitle">내 PostgreSQL</b><span data-i18n="arch.pgDesc">쓰고 있는 DB에 dugout_ 접두사 테이블을 만들어 저장합니다.</span></span></label>
+        <fieldset><legend data-i18n="arch.dest">저장 위치</legend>
+          <label class="ck"><input type="radio" name="kind" value="sqlite"><span><b data-i18n="arch.sqliteTitle">이 컴퓨터의 파일</b><span data-i18n="arch.sqliteDesc">별도 설정이 필요 없습니다 (SQLite, ~/.lycao/archive.db).</span></span></label>
+          <label class="ck"><input type="radio" name="kind" value="postgres"><span><b data-i18n="arch.pgTitle">내 PostgreSQL</b><span data-i18n="arch.pgDesc">사용 중인 DB에 dugout_ 접두사 테이블을 생성해 저장합니다.</span></span></label>
           <div id="archDb" hidden><input name="db" type="text" autocomplete="off" spellcheck="false" aria-label="PostgreSQL URL"><small data-i18n="arch.pgNote">주소와 비밀번호는 이 컴퓨터의 설정 파일에 저장합니다. 다른 컴퓨터의 DB를 넣으면 대화가 해당 외부 DB로 전송됩니다.</small></div>
         </fieldset>
-        <ul><li data-i18n="arch.warn1">비밀번호나 키처럼 생긴 글자는 가리지만, 전부 찾아내지는 못합니다.</li><li data-i18n="arch.warn2">저장할 곳을 바꿔도 이미 저장한 대화는 옮기지 않습니다.</li><li data-i18n="arch.warn3">저장한 대화를 지우면 되돌릴 수 없습니다.</li></ul>
+        <ul><li data-i18n="arch.warn1">비밀번호나 키처럼 보이는 문자열은 가리지만, 모두 감지하지는 못합니다.</li><li data-i18n="arch.warn2">저장 위치를 변경해도 기존에 저장된 대화는 이동하지 않습니다.</li><li data-i18n="arch.warn3">저장된 대화를 삭제하면 복구할 수 없습니다.</li></ul>
         <div class="afoot"><span id="archErr" role="alert"></span><span id="archOk" role="status"></span><button type="submit" class="btn sm" id="archGo" data-i18n="common.save">저장</button></div>
       </form>
       </div>
@@ -360,14 +360,14 @@
     <input type="search" id="wdQ" placeholder="제목이나 프로젝트" aria-label="대화 찾기" data-i18n-placeholder="adopt.search" data-i18n-aria="adopt.searchAria" autocomplete="off" spellcheck="false">
     <div id="wdList"></div>
     <div id="wdPager" hidden><button type="button" class="btn ghost sm" id="wdPrev" data-i18n="adopt.prev">이전</button><span id="wdPage"></span><button type="button" class="btn ghost sm" id="wdNext" data-i18n="adopt.next">다음</button></div>
-    <label class="mt"><b id="wdTaskName"></b><textarea id="wdTask" rows="2" maxlength="4000" placeholder="비워 두면 답만 보냅니다" data-i18n-placeholder="watch.taskHint"></textarea></label>
+    <label class="mt"><b id="wdTaskName"></b><textarea id="wdTask" rows="2" maxlength="4000" placeholder="비워 두면 응답만 전달합니다" data-i18n-placeholder="watch.taskHint"></textarea></label>
     <div class="ma"><p class="err-text" id="wdErr" role="alert"></p><p class="mn" id="wdNote"></p><button type="submit" class="btn" id="wdGo"></button></div>
   </form>
 </dialog>
 
 <dialog id="adoptDlg" aria-labelledby="adHead">
   <div class="fhead"><b id="adHead" data-i18n="adopt.head">이전 대화 가져오기</b><button type="button" id="adClose" data-i18n="common.close">닫기</button></div>
-  <p class="ad-lead" data-i18n="adopt.lead">고른 대화를 lycao에서 이어서 합니다. 진행 중인 작업도 변경 파일까지 lycao 워크트리로 옮깁니다. 원래 대화와 폴더는 그대로 남습니다.</p>
+  <p class="ad-lead" data-i18n="adopt.lead">선택한 대화를 lycao에서 이어서 합니다. 진행 중인 작업도 변경 파일까지 lycao 워크트리로 옮깁니다. 원래 대화와 폴더는 그대로 남습니다.</p>
   <input type="search" id="adQ" placeholder="제목이나 프로젝트" aria-label="대화 찾기" data-i18n-placeholder="adopt.search" data-i18n-aria="adopt.searchAria" autocomplete="off" spellcheck="false">
   <p class="err-text" id="adErr" role="status"></p>
   <div id="adList"></div>
@@ -413,8 +413,8 @@
     </label>
     <details class="mgr-guide" id="mgrGuide" hidden>
       <summary><span data-i18n="mgr.guide">감독 프롬프트</span><span class="mgr-tag" id="mgrGuideTag"></span></summary>
-      <p class="mgr-note" data-i18n="mgr.guideNote">감독이 무엇을 할지 고르는 기준입니다. 화면 언어마다 따로 저장됩니다. 안전 규칙과 출력 형식은 여기에 나오지 않으며 바꿀 수 없습니다.</p>
-      <p class="mgr-note mgr-old" id="mgrGuideOld" data-i18n="mgr.guideOutdated" hidden>직접 고친 뒤에 기본값이 바뀌었습니다. 새 기본값을 쓰려면 되돌리세요.</p>
+      <p class="mgr-note" data-i18n="mgr.guideNote">감독이 무엇을 할지 판단하는 기준입니다. 화면 언어마다 따로 저장됩니다. 안전 규칙과 출력 형식은 여기에 표시되지 않으며 변경할 수 없습니다.</p>
+      <p class="mgr-note mgr-old" id="mgrGuideOld" data-i18n="mgr.guideOutdated" hidden>직접 수정한 뒤에 기본값이 바뀌었습니다. 새 기본값을 쓰려면 되돌리세요.</p>
       <textarea name="guide" rows="12" spellcheck="false" aria-label="감독 프롬프트" data-i18n-aria="mgr.guide"></textarea>
       <div class="mgr-presets"><button type="button" id="mgrGuideReset" data-i18n="mgr.guideReset">기본값으로 되돌리기</button></div>
     </details>

@@ -195,7 +195,7 @@ test('복사한 파일을 정리하기 전에는 작업으로 바꾸지 않는�
   const src = mkdtempSync(join(tmp, 'src-'));
   writeFileSync(join(src, 'pay.ts'), 'export const fee = 100;\n');
   const { dir } = open({ cwd: src, files: ['pay.ts'] }), before = stateFile(dir);
-  assert.match((await run(dir, '!작업 고쳐 줘')).text, /`!가져오기`로 옮기거나 `!버리기`로 치운 뒤/);
+  assert.match((await run(dir, '!작업 고쳐 줘')).text, /`!가져오기`로 옮기거나 `!버리기`로 정리한 뒤/);
   assert.equal(stateFile(dir), before);
 });
 

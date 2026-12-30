@@ -171,7 +171,7 @@ test('어떤 순서로 넣고 꺼내고 번호를 바꾸고 옮겨도 번호는 
 // [L2·EP·invalid] 빈 글은 보내지도 쌓지도 않는다
 test('빈 글은 보내지 않고 대기열에도 넣지 않는다', async () => {
   const f = fake('say-empty');
-  for (const text of ['', '   \n ', null, undefined]) await assert.rejects(say('say-empty', text, f.d), /보낼 글이 없습니다/, JSON.stringify(text));
+  for (const text of ['', '   \n ', null, undefined]) await assert.rejects(say('say-empty', text, f.d), /보낼 내용이 없습니다/, JSON.stringify(text));
   assert.deepEqual([f.sent, queueOf('say-empty')], [[], []]);
 });
 

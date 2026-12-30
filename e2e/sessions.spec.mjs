@@ -120,7 +120,7 @@ test('답장: 쉬는 세션에는 그 tmux 칸에 붙여 넣고 Enter를 보낸�
   await expect(page.locator('#agentHint')).toHaveText('전송 완료.');
   await expect(page.locator('#agentIn')).toHaveValue('');
   // 화면 글자: README는 "○○가 답하는 중…"
-  await expect(page.locator('#agentBody .replying')).toHaveText('Claude가 답하는 중…');
+  await expect(page.locator('#agentBody .replying')).toHaveText('Claude 응답 중…');
   await expect.poll(() => tmuxOps('%1')).toEqual(['paste:응, 커밋해줘\n메시지는 한 줄로', 'key:Enter']);
   expect(tmuxOps('%2')).toEqual([]);
   expect(tmuxOps('%3')).toEqual([]);
@@ -211,7 +211,7 @@ test('압축하는 동안에는 답하는 중이 아니라 압축하는 중과 �
   await gotoApp(page, app); await openSession(page, S.busy); const w = page.locator('#agentBody .replying');
   const sub = page.locator('#agentSub'); await expect(sub).toContainText('압축하는 중'); await expect(sub).not.toContainText('일하는 중'); // 제목 밑도 목록과 같은 말이다
   await expect(w).toHaveText(/^대화를 압축하는 중 · 1:0\d$/); const was = await w.textContent(); await expect.poll(() => w.textContent()).not.toBe(was); // 1초마다 는다
-  at = null; await page.evaluate(() => loadAgent(currentAgent, true)); await expect(w).toHaveText('Claude가 답하는 중…'); await expect(w).toHaveCount(1); await expect(sub).toContainText('일하는 중'); await expect(sub).not.toContainText('압축하는 중');
+  at = null; await page.evaluate(() => loadAgent(currentAgent, true)); await expect(w).toHaveText('Claude 응답 중…'); await expect(w).toHaveCount(1); await expect(sub).toContainText('일하는 중'); await expect(sub).not.toContainText('압축하는 중');
   done = true; await page.evaluate(() => loadAgent(currentAgent, true)); await expect(sub).not.toContainText('일하는 중'); // 열어 둔 채로 끝나도 바뀐다
 });
 
@@ -300,7 +300,7 @@ test('보기만 되는 세션: 답장 칸이 잠기고 이유를 알려 주며, 
 test('열린 세션의 ⋯ 메뉴: 보기만 되는 세션도 답을 다른 세션에 넘길 수 있고, 이미 끝나 있으면 바로 들어간다', async ({ page }) => {
   await openSession(page, S.view);
   const dlg = page.locator('#watchDlg'), give = async () => { await page.locator('#agentMore').click(); await page.locator('#agentActs [data-give]').click(); await expect(dlg).toBeVisible(); };
-  await give(); await expect(dlg.locator('#wdTask')).toHaveAttribute('placeholder', '비워 두면 답만 보냅니다'); await expect(dlg.locator('#wdNote')).not.toContainText('채팅에');
+  await give(); await expect(dlg.locator('#wdTask')).toHaveAttribute('placeholder', '비워 두면 응답만 전달합니다'); await expect(dlg.locator('#wdNote')).not.toContainText('채팅에');
   await dlg.locator('#wdQ').fill('로그인 폼 검증 수정'); await dlg.locator('[data-pick="tmux:%1"]').click(); await dlg.locator('#wdTask').fill('버전 목록을 문서에 적기'); await dlg.locator('#wdGo').click(); await expect(dlg).toBeHidden();
   const got = () => tmuxOps('%1').filter(x => x.includes('버전 목록을 문서에 적기'));
   await expect.poll(() => got().length, { timeout: 20_000 }).toBe(1); expect(got()[0]).toContain('의존성은 모두 최신입니다.');

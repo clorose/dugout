@@ -156,9 +156,9 @@ for (const [name, size, pick, files, skipped] of [
 test('뺀 파일 안내: 없으면 빈 글, 5개까지는 모두 적고, 6개면 다섯 개와 "외 1개"', () => {
   const list = k => Array.from({ length: k }, (_, i) => ({ file: `f${i + 1}.js`, why: '없는 파일' }));
   assert.equal(skippedText([]), ''); assert.equal(skippedText(null), '');
-  assert.equal(skippedText(list(1)), '뺀 파일: f1.js (없는 파일)');
-  assert.equal(skippedText(list(5)), `뺀 파일: ${[1, 2, 3, 4, 5].map(i => `f${i}.js (없는 파일)`).join(', ')}`);
-  assert.equal(skippedText(list(6)), `뺀 파일: ${[1, 2, 3, 4, 5].map(i => `f${i}.js (없는 파일)`).join(', ')} 외 1개`);
+  assert.equal(skippedText(list(1)), '제외된 파일: f1.js (없는 파일)');
+  assert.equal(skippedText(list(5)), `제외된 파일: ${[1, 2, 3, 4, 5].map(i => `f${i}.js (없는 파일)`).join(', ')}`);
+  assert.equal(skippedText(list(6)), `제외된 파일: ${[1, 2, 3, 4, 5].map(i => `f${i}.js (없는 파일)`).join(', ')} 외 1개`);
 });
 
 // ---------- 복사 폴더 열기 (openWorkspace · openOf) ----------
@@ -344,7 +344,7 @@ test('역할을 정하는 AI가 쓸 파일도 고르고, 말로 고칠 수 있�
   const cwd = project(), roles = [{ name: '가', duty: 'a' }, { name: '나', duty: 'b' }];
   const d = await makeDraft({ key: 'k', cwd, text: '주제', title: '주제', seats, style: '토론' }, { ai: async () => JSON.stringify({ roles, files: ['pay.js', '.env'] }) });
   assert.deepEqual(d.files, ['pay.js']);
-  assert.match(draftText(d), /쓸 파일 1개.*`pay\.js`/); assert.match(draftText(d), /뺀 파일: \.env/);
+  assert.match(draftText(d), /쓸 파일 1개.*`pay\.js`/); assert.match(draftText(d), /제외된 파일: \.env/);
   let asked;
   const d2 = await reviseDraft(d, 'a도 넣어', { ai: async p => { asked = p; return JSON.stringify({ roles, files: ['pay.js', 'lib/a.js'] }); } });
   assert.match(asked, /쓸 파일: pay\.js/); assert.deepEqual(d2.files, ['pay.js', 'lib/a.js']);
@@ -441,7 +441,7 @@ test('터미널: 종류만 적으면 역할과 파일을 정해 바로 시작하
   assert.equal(r.code, 0, r.out);
   const id = r.out.match(/방: (.+)/)[1].split('/').pop(), st = loadState(join(process.env.DUGOUT_ROOT, id));
   assert.deepEqual(st.members.map(m => m.role.name), ['방어', '공격']); assert.deepEqual(st.workspace.files, ['pay.js']); assert.equal(st.chair.cli, 'claude');
-  assert.match(r.out, /뺀 파일: \.env/); assert.match(r.out, /가져갈 파일: ~ pay\.js, \+ src\/added\.js/); assert.match(r.out, new RegExp(`--room ${id} --take`));
+  assert.match(r.out, /제외된 파일: \.env/); assert.match(r.out, /가져갈 파일: ~ pay\.js, \+ src\/added\.js/); assert.match(r.out, new RegExp(`--room ${id} --take`));
   assert.ok(calls().filter(c => c.p.includes('[역할 정하기]')).every(c => !c.args.includes('acceptEdits')), '역할을 정하는 AI는 읽기만 한다');
   assert.equal(read(cwd, 'pay.js'), 'old\n');
   const t = await cli('--room', id, '--take');

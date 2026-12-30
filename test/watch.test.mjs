@@ -212,7 +212,7 @@ test('마지막 답이 비어 있으면 답 없이 끝났다고만 알린다', a
 
 // [L2·BV] 마지막 답은 2000자까지만 넣는다 (받는 세션의 입력에 통째로 들어가므로)
 test('마지막 답은 2000자까지 그대로 넣고 2001자부터 줄인다', async () => {
-  const body = async text => { const { sent, deps } = fresh(text); addWatch(B.id, 'orca:a'); await checkWatches([B, A({ status: 'working' })], deps); await checkWatches([B, A({ status: 'idle' })], deps); return sent[0][1].split('마지막 답:\n')[1]; };
+  const body = async text => { const { sent, deps } = fresh(text); addWatch(B.id, 'orca:a'); await checkWatches([B, A({ status: 'working' })], deps); await checkWatches([B, A({ status: 'idle' })], deps); return sent[0][1].split('마지막 응답:\n')[1]; };
   assert.equal(await body('가'.repeat(2000)), '가'.repeat(2000));
   assert.equal(await body('가'.repeat(2001)), '가'.repeat(2000) + '…');
 });
@@ -235,7 +235,7 @@ test('한 세션을 두 세션이 지켜보면 둘 다에게 알리고, 붙은 �
   await checkWatches([B, C, { ...far, status: 'working' }], deps);
   await checkWatches([B, C, { ...far, status: 'idle' }], deps);
   assert.deepEqual(sent.map(x => x[0]), [B.id, C.id]);
-  assert.ok(sent.every(x => x[1] === '[lycao] 기다리던 대화가 일을 마쳤습니다: WSL 빌드\n마지막 답:\n배포 끝'));
+  assert.ok(sent.every(x => x[1] === '[lycao] 기다리던 대화가 일을 마쳤습니다: WSL 빌드\n마지막 응답:\n배포 끝'));
   assert.deepEqual(asked, [far.id, far.id]);
   assert.equal(hasWatches(), false);
 });

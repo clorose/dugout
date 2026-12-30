@@ -79,7 +79,7 @@ test('시키고 기다리기: 보냈으면 적은 순서와 상관없이 기다�
 // [DT][Reg] 못 보낸 까닭마다 따로 본다
 const FAILS = [
   ['시키지 않은 위험한 일', /시키지 않은 일/, () => ({ ...scene(), opt: { text: '합치고 푸시해' } })],
-  ['받는 대화를 하나로 못 고름', /하나로 고르지/, () => { const s = scene(); s.talks.push(talk(chan(s.src, '게임'), '게임')); return s; }],
+  ['받는 대화를 하나로 못 고름', /하나로 특정하지/, () => { const s = scene(); s.talks.push(talk(chan(s.src, '게임'), '게임')); return s; }],
   ['say 실패', /보내지 못했습니다[^]*연결 끊김/, () => ({ ...scene(), say: async () => { throw new Error('연결 끊김'); } })],
   ['읽기 전용', /읽기 전용/, () => { const s = scene(), st = R.loadState(s.me.dir); st.members[0].perm = 'read'; R.saveState(s.me.dir, st); return s; }],
   ['자기 변경이 안 합쳐짐', /\[\[merge: /, () => { const s = scene(); writeFileSync(join(s.me.cwd, 'm.txt'), 'm\n'); return s; }],

@@ -192,8 +192,8 @@ test('답하는 중에 모델을 바꾸면, 그 답에 안 먹는 AI는 다음 �
     put(dir, 'model.json', { op: 'model', who: cli, model: 'b' });
     return apply(dir, s => { s.speaking = speaking; }).added[0].text;
   };
-  assert.equal(said('agy', 'agy'), 'Antigravity 모델 변경: a → b · 다음 답부터');
-  assert.equal(said('codex', 'codex'), 'Codex 모델 변경: a → b · 다음 답부터');
+  assert.equal(said('agy', 'agy'), 'Antigravity 모델 변경: a → b · 다음 응답부터');
+  assert.equal(said('codex', 'codex'), 'Codex 모델 변경: a → b · 다음 응답부터');
   assert.equal(said('claude', 'claude'), 'Claude 모델 변경: a → b');
   assert.equal(said('agy', null), 'Antigravity 모델 변경: a → b', '쉬는 중이면 바로 다음 말부터라 덧붙이지 않는다');
 });
@@ -204,7 +204,7 @@ test('1:1 작업을 다른 AI가 이어받으면 새 세션으로 시작해 앞 
   put(dir, 'a.json', { op: 'swap', who: 'claude', cli: 'codex', model: 'gpt-6-sol@high' });
   const { st, added, events } = apply(dir, s => { Object.assign(s.members[0], { sessionId: 's1', isolated: true }); });
   assert.deepEqual(st.members.map(m => [m.id, m.cli, m.label, m.model, m.sessionId, m.isolated]), [['codex', 'codex', 'Codex', 'gpt-6-sol@high', null, true]]);
-  assert.deepEqual(notes(added), [{ kind: 'system', event: 'swap', who: 'codex', text: '맡은 AI 변경: Claude → Codex (gpt-6-sol · 높음). 앞 대화는 요약해서 넘깁니다.' }]);
+  assert.deepEqual(notes(added), [{ kind: 'system', event: 'swap', who: 'codex', text: '담당 AI 변경: Claude → Codex (gpt-6-sol · 높음). 이전 대화는 요약해 전달합니다.' }]);
   assert.deepEqual(events.map(e => [e.op, e.member.id]), [['swap', 'codex']]);
 });
 

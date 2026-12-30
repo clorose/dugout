@@ -79,7 +79,7 @@ test('모델 이름이 여럿에 걸리면 고르지 않고 후보를 알려 준
 test('없는 모델이면 고를 수 있는 모델을 알려 준다', async t => {
   // [L2·EP·invalid] 원인: 목록에 없음
   fakeModels(t);
-  await assert.rejects(parseSeats('클로드:gemini-pro'), says(/^Claude에 "gemini-pro" 모델이 없습니다\. 고를 수 있는 모델: `claude-opus-5`, `claude-sonnet-5`, `claude-haiku-5`$/));
+  await assert.rejects(parseSeats('클로드:gemini-pro'), says(/^Claude에 "gemini-pro" 모델이 없습니다\. 선택 가능한 모델: `claude-opus-5`, `claude-sonnet-5`, `claude-haiku-5`$/));
 });
 
 test('모르는 이름이 하나라도 있으면 아무도 부르지 않고 부를 수 있는 이름을 알려 준다', async t => {

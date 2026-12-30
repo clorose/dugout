@@ -115,7 +115,7 @@ test('버튼으로 넘기기: 이 대화가 끝나면 합친 뒤 저 대화에 �
   removeWatch(b.id + 'x', watchView(a.id)[0].id); assert.equal(watchView(a.id).length, 1); removeWatch(a.id, watchView(a.id)[0].id); assert.deepEqual([watchView(a.id), watchView(b.id)], [[], []]);
   give(); assert.deepEqual(await check(), []); // 아직 아무 답도 없다
   writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '다 깎았습니다', { merge: { title: 'feat: 모델' } });
-  const said = await check(); assert.equal(said.length, 1); assert.equal(said[0][0], b.id); for (const x of ['[lycao]', '게임에 넣기', '다 깎았습니다', '이 대화에 넘깁니다', 'git merge main']) assert.ok(said[0][1].includes(x), x);
+  const said = await check(); assert.equal(said.length, 1); assert.equal(said[0][0], b.id); for (const x of ['[lycao]', '게임에 넣기', '다 깎았습니다', '이 대화로 전달합니다', 'git merge main']) assert.ok(said[0][1].includes(x), x);
   assert.ok(existsSync(join(src, 'm.txt'))); assert.deepEqual(await check(), []); assert.equal(watchView(a.id).length, 1); await reached(b, a.id); assert.deepEqual(watchView(a.id), []);
   addWatch(b.id, a.id, { task: '먼저 맡긴 일' }); give(); assert.equal(watchView(b.id).length, 1); assert.equal(watchView(b.id)[0].task, '먼저 맡긴 일\n게임에 넣기'); // 기다리던 일을 지우지 않는다
   assert.throws(() => giveWork(a.id, a.id, { task: 'x' }));
@@ -144,7 +144,7 @@ test('넘기기: 합치지 않은 변경이 있으면 보내지 않고 먼저 �
 test('넘기기: 못 고르거나 일을 못 받는 대화, 읽기만 권한, 시키지 않은 푸시는 보내지 않고 돌려준다', async () => {
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'), all = [talk(a, '모델'), talk(b, '게임')]; user(a, '게임 방에 넘겨'); ai(a, '네');
   const tell = async (to, text, talks = all) => { postRelay(a.id, { op: 'tell', to, text }); const r = await run(talks); assert.equal(hasRelays(), false); return r; };
-  for (const [to, text, why, talks] of [['소리', '해', /하나로 고르지/], ['모델', '해', /하나로 고르지/], ['게임', '해', /맞는 대화가 없습니다/, [talk(a, '모델'), talk(b, '게임', { canTell: false })]], ['게임', '합치고 푸시해', /시키지 않은 일.*푸시/]]) { const r = await tell(to, text, talks); assert.deepEqual(r.said, [], text); assert.match(r.back[0][1], why); }
+  for (const [to, text, why, talks] of [['소리', '해', /하나로 특정하지/], ['모델', '해', /하나로 특정하지/], ['게임', '해', /맞는 대화가 없습니다/, [talk(a, '모델'), talk(b, '게임', { canTell: false })]], ['게임', '합치고 푸시해', /시키지 않은 일.*푸시/]]) { const r = await tell(to, text, talks); assert.deepEqual(r.said, [], text); assert.match(r.back[0][1], why); }
   assert.equal((await tell('게임', '커밋하고 머지해 줘')).said.length, 1); user(a, '푸시까지 해'); { const r = await tell('게임', '합치고 푸시해'); assert.equal(r.said.length, 1); assert.match(JSON.stringify(r.said[0]), /푸시를 부탁받았으면 사용자가 시킨 것/); } // 허락도 같이 간다
   { user(a, '저쪽도 푸시 드가자고 해'); const r = await tell('게임', '합치고 푸시해 | push: 저쪽도 푸시 드가자고'); assert.match(r.said[0][1], /푸시를 부탁받았으면 사용자가 시킨 것/); assert.doesNotMatch(r.said[0][1], /드가자고/); } // 옮겨 적은 말은 떼고 보낸다
   assert.match(JSON.stringify((await tell('게임', '커밋하고 머지해 줘')).said[0]), /푸시, 배포, 삭제는 사용자가 이 대화에서 직접/); // 푸시를 맡기지 않는 말에는 허락을 붙이지 않는다

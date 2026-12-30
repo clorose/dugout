@@ -52,7 +52,7 @@ test('나누고, 이어 받을 방을 찾고, 보낸다', async () => {
   ])}` };
   const { items } = await plan('1/ wizord 커밋 2/ 마작 테스트 3/ 블로그 글 다듬어 4/ ?', { ai });
   assert.match(asked, /augment_mahjong: /);
-  assert.equal(items[0].error, '어느 프로젝트인가요? 골라 주세요.');
+  assert.equal(items[0].error, '어느 프로젝트인가요? 선택해 주세요.');
   assert.ok(items[0].candidates.some(c => c.endsWith('augment_mahjong')), '못 찾으면 최근에 일한 프로젝트를 먼저 보여 준다');
   assert.deepEqual([items[1].name, items[1].merge, items[1].target?.id, items[1].error], ['wizord', true, 'w1', null]);
   assert.deepEqual([items[2].name, items[2].target?.id], ['augment_mahjong', 'm1']);
@@ -89,7 +89,7 @@ test('블로그가 여럿이면 고르지 않고 묻는다. 별칭을 등록하�
   assert.match(r.items[0].error, /"블로그"가 여러 개입니다/);
   assert.equal(r.items[0].ambiguous, true);
   r = await plan('x', { ai: ai([{ said: '블로그', path: null, candidates: [], text: 'x', merge: false }]) });
-  assert.equal(r.items[0].error, '"블로그"가 어느 프로젝트인가요? 골라 주세요.');
+  assert.equal(r.items[0].error, '"블로그"가 어느 프로젝트인가요? 선택해 주세요.');
   assert.ok(!r.items[0].ambiguous);
   assert.ok(r.projects.some(p => p.name === 'beauty-blog'), '고를 수 있는 프로젝트 목록도 준다');
   // 별칭 저장 → 다음 나누기에서는 AI가 틀리게 골라도 별칭이 이긴다. 안내문에도 별칭이 들어간다
@@ -136,7 +136,7 @@ test('AI가 후보에 없는 폴더를 골라도 그 폴더로는 보내지 않�
   const outside = join(tmp, 'outside-secret'); mkdirSync(outside, { recursive: true });
   const r = await plan('비밀 폴더 정리해', { ai: answer([{ said: '비밀 폴더', path: outside, candidates: [outside, '/etc'], text: '정리해', merge: false }]), sessions: [] });
   assert.deepEqual([r.items[0].path, r.items[0].name, r.items[0].target], [null, null, null]);
-  assert.match(r.items[0].error, /"비밀 폴더"가 어느 프로젝트인가요\? 골라 주세요/);
+  assert.match(r.items[0].error, /"비밀 폴더"가 어느 프로젝트인가요\? 선택해 주세요/);
   assert.ok(!r.items[0].candidates.includes(outside) && !r.items[0].candidates.includes('/etc'), '고르라고 보여 주는 후보에도 없다');
 });
 
@@ -180,7 +180,7 @@ test('AI가 받을 대화를 고를 때: 별칭이 가장 먼저, 그다음 고�
   });
   await t.test('대화도 폴더도 못 고르면 보내지 않고 묻는다', async () => {
     const it = await one({ talk: 'no-such-talk', path: '~/no-such-folder' });
-    assert.deepEqual([it.path, it.target], [null, null]); assert.match(it.error, /골라 주세요/);
+    assert.deepEqual([it.path, it.target], [null, null]); assert.match(it.error, /선택해 주세요/);
   });
   await t.test('사용자가 부른 말이 별칭이면 AI가 다른 대화를 골라도 별칭의 프로젝트로 간다', async () => {
     saveAlias('쇼핑몰', SRV);

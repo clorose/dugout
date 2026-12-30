@@ -93,7 +93,7 @@ test('번호 없는 지시는 맨 위에 쓰고, AI가 화면의 대화를 읽�
   assert.deepEqual(r.items.map(i => [i.name, i.text, i.target?.id, !!i.guess, i.why ?? null]), [['app', '커밋 내용 확인하고 답해', 'a1', true, '마지막 말이 커밋할지 묻고 있음'], ['api', '테스트 돌려', 'b1', false, null]]);
   // AI도 근거가 없으면 지금처럼 골라 달라고 한다
   const q = await plan('뭔가 해', { ai: async () => '[{"said":null,"path":null,"candidates":[],"text":"뭔가 해","merge":false,"talk":null,"why":null}]', sessions, rows });
-  assert.equal(q.items[0].path, null); assert.match(q.items[0].error, /골라 주세요/);
+  assert.equal(q.items[0].path, null); assert.match(q.items[0].error, /선택해 주세요/);
 });
 
 test('정리는 저장해 두고 답이 바뀐 대화만 다시 AI에게 맡긴다', async () => {

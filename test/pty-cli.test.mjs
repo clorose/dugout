@@ -107,7 +107,7 @@ describe('lycao run / attach / ls', { concurrency: true, skip }, () => {
     assert.notEqual(a, b);
     const r = await lycao(root, ['attach']);
     assert.equal(r.code, 1);
-    assert.match(r.err, /세션이 2개입니다\. ID를 골라 주세요/);
+    assert.match(r.err, /세션이 2개입니다\. ID를 선택해 주세요/);
     assert.match((await lycao(root, ['ls'])).out, new RegExp(`${a}[\\s\\S]*${b}|${b}[\\s\\S]*${a}`), '두 세션은 그대로 있다');
   });
 

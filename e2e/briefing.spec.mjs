@@ -57,7 +57,7 @@ test('번호는 프로젝트와 상관없이 하나로 이어지고, 순서가 �
   app.appendHistory('docs', { kind: 'ai', id: 'codex', label: 'codex', turn: 2, ts: Date.now(), text: '한 줄 더 고쳤습니다.' }); await refreshNow(page); await expect(row(page, 'docs')).toContainText('한 줄 더 고쳤습니다.');
   expect(await nos()).toEqual(was); await page.reload(); await expect(row(page, 'stale-a')).toBeVisible(); expect(await nos()).toEqual(was); // 펼친 것도 그대로다
   await page.locator('#hqQ').fill(String(was[0])); await expect(page.locator('#dashList .dr')).toHaveCount(1); await expect(row(page, 'pay')).toBeVisible();
-  await page.locator('#hqQ').fill('없는 채팅'); await expect(page.locator('#dashList')).toContainText('찾은 것이 없습니다'); await page.locator('#hqQ').fill('');
+  await page.locator('#hqQ').fill('없는 채팅'); await expect(page.locator('#dashList')).toContainText('검색 결과가 없습니다'); await page.locator('#hqQ').fill('');
   await expect(page.locator('#dashList .hqh', { hasText: 'beta-api' }).locator('.sv')).toHaveAttribute('title', /5173/); await shot(page, 'briefing'); expect(errs).toEqual([]);
 });
 
@@ -153,5 +153,5 @@ test('폰: 목록 → 감독 → 채팅 → 뒤로가 되고 넘치지 않는다
 
 test('켜진 서버: 포트를 연 프로세스가 그 프로젝트의 서버로 보인다 (목록 표시까지)', async ({ page }) => {
   await open(page); await expect(page.locator('#projects [data-p="beta-api"] .up')).toHaveCount(1); await expect(page.locator('#projects [data-p="alpha-web"] .up')).toHaveCount(0);
-  await page.locator('#filters [data-f="servers"]').click(); await expect(page.locator('#listTitle')).toHaveText('켜진 서버'); const r = page.locator('#dashList .dr.srv'); await expect(r).toHaveCount(1); await expect(r).toHaveClass(/\bon\b/); await expect(r).toContainText('5173'); await expect(r).toContainText('beta-api'); expect(app.calls('lsof').length).toBeGreaterThan(0);
+  await page.locator('#filters [data-f="servers"]').click(); await expect(page.locator('#listTitle')).toHaveText('실행 중인 서버'); const r = page.locator('#dashList .dr.srv'); await expect(r).toHaveCount(1); await expect(r).toHaveClass(/\bon\b/); await expect(r).toContainText('5173'); await expect(r).toContainText('beta-api'); expect(app.calls('lsof').length).toBeGreaterThan(0);
 });

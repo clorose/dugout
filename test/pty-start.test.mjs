@@ -93,7 +93,7 @@ test('데몬이 못 띄웠다고 답하면 그 이유로 실패한다', { skip }
 for (const cli of ['vim', 'sh', '', undefined]) test(`띄울 수 있는 AI가 아니면(${JSON.stringify(cli)}) 거절하고 데몬에 아무것도 시키지 않는다`, { skip }, async t => {
   // [L3·Neg] 웹에서 온 이름으로 아무 명령이나 띄우지 않는다
   const d = await fakeDaemon(t);
-  await assert.rejects(P.startPtySession({ cli, cwd: work, text: 'x' }), /띄울 수 없는 CLI/);
+  await assert.rejects(P.startPtySession({ cli, cwd: work, text: 'x' }), /실행할 수 없는 CLI/);
   assert.equal(d.got.length, 0, '데몬에 묻지도 않는다');
 });
 

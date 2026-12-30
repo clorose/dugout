@@ -432,7 +432,7 @@ test('선택지로 묻기: 고르는 동안 다시 그려도 고른 것이 남�
   await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, 'DB 고르기');
   const say = async t => { await page.locator('#input').fill(t); await page.locator('#send').click(); }, form = page.locator('#log .att.form.open'), op = t => form.locator('.op', { hasText: t }), go = form.locator('[data-ask]');
   await say('DB를 정하자'); await expect(form).toContainText('어느 DB로 할까요?'); await expect(op('SQLite')).toContainText('<b>파일</b> 하나'); await expect(go).toBeDisabled();
-  await expect(page.locator(`#dashList .dr[data-id="${id}"] .pill-st`)).toHaveText('답 기다림', { timeout: 8000 });
+  await expect(page.locator(`#dashList .dr[data-id="${id}"] .pill-st`)).toHaveText('응답 대기', { timeout: 8000 });
   await op('SQLite').click(); await op('PostgreSQL').click(); await expect(op('SQLite')).toHaveAttribute('aria-checked', 'false'); await expect(go).toBeDisabled();
   await op('통계').click(); await op('검색').click(); await op('백업').click(); await op('백업').click();
   await page.evaluate(() => applyView(lastView)); await expect(op('PostgreSQL')).toHaveAttribute('aria-checked', 'true'); await expect(op('백업')).toHaveAttribute('aria-checked', 'false');

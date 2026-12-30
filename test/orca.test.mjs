@@ -249,7 +249,7 @@ test('여러 줄 글은 줄바꿈을 지킨 채 한 번에 보낸다', async () 
 test('없는 채팅이나 빈 글은 보내지 않는다', async () => {
   reset();
   await assert.rejects(sendToAgent('nope', '안녕'), /찾지 못했습니다/);
-  await assert.rejects(sendToAgent('c1', '  '), /보낼 글이 없습니다/);
+  await assert.rejects(sendToAgent('c1', '  '), /보낼 내용이 없습니다/);
   assert.equal(calls().filter(a => a[1] === 'send').length, 0);
 });
 
@@ -292,7 +292,7 @@ test('터미널 세션만 그 칸 하나를 닫는다. 채팅은 거절한다', 
 // [L2·EP·invalid] 닫지 못하는 까닭마다 따로: Orca가 대답하지 않음, 터미널이 이미 사라짐
 test('Orca가 대답하지 않으면 닫지 않고 잠시 뒤 다시 하라고 알린다', async () => {
   reset({ fail: { 'agent list': 'timeout' } });
-  await assert.rejects(closeAgent('t1'), /Orca가 대답하지 않습니다/);
+  await assert.rejects(closeAgent('t1'), /Orca가 응답하지 않습니다/);
   assert.equal(calls().filter(a => a[1] === 'close').length, 0);
 });
 test('터미널이 이미 사라졌으면 다른 터미널을 닫지 않는다', async () => {

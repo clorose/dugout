@@ -78,16 +78,16 @@ test('2. [점검]을 눌러 읽었고 시킬 일이 없었던 것도 시킬 일 
 
 test('3. 읽은 것이 없으면 새 답 없음. 3분이 지났으면 3분 전', async ({ page }) => {
   await open(page);
-  await both(page, '방금 점검 · 새 답 없음');
+  await both(page, '방금 점검 · 새 응답 없음');
   await show(page, { lastTick: Date.now() - 3 * 60_000 - 2000 });
-  await both(page, '3분 전 점검 · 새 답 없음');
+  await both(page, '3분 전 점검 · 새 응답 없음');
 });
 
 test('3·6. 확인 필요한 것이 있어도 읽은 것이 없으면 새 답 없음', async ({ page }) => {
   const no = await open(page);
   await show(page, { jobs: [job(no(2), { auto: false, status: 'held', action: 'escalate', risk: [] })] });
   await expect(page.locator('#hqSum')).toHaveText('확인 필요 1개');
-  await both(page, '방금 점검 · 새 답 없음');
+  await both(page, '방금 점검 · 새 응답 없음');
 });
 
 test('4. 점검 실패: 서버 오류와 목록 채팅의 판단 실패가 빨갛게 보인다', async ({ page }) => {
@@ -99,7 +99,7 @@ test('4. 점검 실패: 서버 오류와 목록 채팅의 판단 실패가 빨�
   await both(page, '점검 실패 · 답을 읽지 못함');
   await expectRed(head(page)); await expectRed(side(page));
   await show(page, { jobs: [job('not-listed', { status: 'failed', report: '목록에 없는 채팅' })] });
-  await both(page, '방금 점검 · 새 답 없음');
+  await both(page, '방금 점검 · 새 응답 없음');
 });
 
 test('5. 꺼져 있으면 꺼짐', async ({ page }) => {

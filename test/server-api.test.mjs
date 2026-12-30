@@ -368,7 +368,7 @@ test('빈 지시, 보낼 것 없는 전송, 주제 없는 토론은 AI를 부르
     ['/api/debate/plan', { text: '캐시를 어디에 둘까', seats: [{ label: 'Claude' }] }, /둘 이상/], // README: 토론은 둘 이상
     ['/api/debate/plan', { text: '캐시를 어디에 둘까' }, /둘 이상/], ['/api/debate/plan', { text: '캐시를 어디에 둘까', seats: 'claude,codex' }, /둘 이상/],
     ['/api/commander', { op: 'send', id: 'no-such-job' }, /보낼 답장이 없습니다/],
-    ['/api/sessions/no-such-session/message', { text: '  ' }, /보낼 글이 없습니다/],
+    ['/api/sessions/no-such-session/message', { text: '  ' }, /보낼 내용이 없습니다/],
   ];
   for (const [path, body, why] of rows) await t.test(`${path} ← ${JSON.stringify(body)}`, async () => {
     const res = await post(path, body);

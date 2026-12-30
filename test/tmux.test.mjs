@@ -198,8 +198,8 @@ T('보내기는 붙여 넣기 뒤 Enter다 (여러 줄도 한 번에, 버퍼 이
 // [L2·EP·invalid] 빈 글은 보내지 않는다. tmux를 부르지도 않는다
 T('빈 글은 보내지 않고 tmux도 부르지 않는다', async () => {
   reset();
-  await assert.rejects(sendText('%1', '  '), /보낼 글이 없습니다/);
-  await assert.rejects(sendText('%1', null), /보낼 글이 없습니다/);
+  await assert.rejects(sendText('%1', '  '), /보낼 내용이 없습니다/);
+  await assert.rejects(sendText('%1', null), /보낼 내용이 없습니다/);
   assert.deepEqual(calls(), []);
 });
 
@@ -267,7 +267,7 @@ T('첫 메시지를 넘기는 방법은 CLI마다 다르고, Antigravity와 빈 
 // [L2·EP·invalid] 띄울 수 없는 CLI(Cursor 등)는 거절하고 tmux를 부르지 않는다
 T('모르는 CLI는 띄우지 않는다', async () => {
   reset();
-  await assert.rejects(startSession({ cli: 'cursor', cwd: '/tmp' }), /띄울 수 없는 CLI/);
+  await assert.rejects(startSession({ cli: 'cursor', cwd: '/tmp' }), /실행할 수 없는 CLI/);
   assert.deepEqual(calls(), []);
 });
 

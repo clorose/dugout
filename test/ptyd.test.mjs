@@ -100,7 +100,7 @@ describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true
     // [L2·EP·invalid]
     const r = await rq({ op: 'spawn', cli: null, args: ['-c', 'read _'], cwd: tmp, env: ENV });
     assert.equal(r.ok, false);
-    assert.equal(r.error, '띄울 명령이 없습니다.');
+    assert.equal(r.error, '실행할 명령이 없습니다.');
     assert.equal(r.result, undefined);
   });
 
@@ -139,7 +139,7 @@ describe('lycao 터미널 데몬에 소켓으로 묻는다', { concurrency: true
     for (const text of ['', '   ', '\n\t ', undefined, null]) {
       const r = await rq({ op: 'write', id: s.id, text });
       assert.equal(r.ok, false, JSON.stringify(text));
-      assert.equal(r.error, '보낼 글이 없습니다.');
+      assert.equal(r.error, '보낼 내용이 없습니다.');
     }
     await ok({ op: 'write', id: s.id, text: 'real' });
     assert.ok(await seen(s.id, /got:\[real\]/), '앞에서 빈 줄이 들어갔다면 got:[]가 먼저 찍힌다');

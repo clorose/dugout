@@ -301,7 +301,7 @@ test('가져간 변경 안내: 가져간 파일이 있을 때만 개수를 붙�
   // [L2·BV] 0개 / 2개. README "원래 폴더의 커밋 안 된 변경(새 파일 포함)도 가져가서 시작한다" · [Assumption] 문구
   await t.test('워크트리 없음', () => assert.equal(E.carriedNote(null), ''));
   await t.test('0개', () => assert.equal(E.carriedNote({ carried: {} }), ''));
-  await t.test('2개', () => assert.equal(E.carriedNote({ carried: { 'pay.ts': 'abc', 'old.ts': null } }), ' · 원래 폴더의 커밋 안 된 변경 2개도 가져감'));
+  await t.test('2개', () => assert.equal(E.carriedNote({ carried: { 'pay.ts': 'abc', 'old.ts': null } }), ' · 원래 폴더의 커밋 전 변경 파일 2개도 함께 가져옴'));
 });
 
 // ---------- 방 만들기 ----------
@@ -388,7 +388,7 @@ test('작업 방 만들기: git 저장소면 작업마다 새 브랜치의 워�
   assert.equal(git(src, 'branch', '--show-current'), 'main');
   assert.equal(git(src, 'status', '--porcelain'), 'M pay.ts\n?? refund.ts');
   assert.deepEqual(R.loadState(dir).worktree, wt, '워크트리 정보가 방에 저장된다');
-  assert.ok(header.includes(`의 새 브랜치 \`${wt.branch}\`에서 수정합니다`) && header.includes('커밋 안 된 변경 2개도 가져감'), header);
+  assert.ok(header.includes(`의 새 브랜치 \`${wt.branch}\`에서 수정합니다`) && header.includes('커밋 전 변경 파일 2개도 함께 가져옴'), header);
 });
 
 test('작업 방 만들기: 방을 못 만들면 만들던 워크트리와 브랜치를 치운다', () => {

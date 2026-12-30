@@ -267,7 +267,7 @@ for (const [name, o] of [['빈 글', { body: { text: '   ' } }], ['글이 없는
   // [L2·EP·invalid] [L3·Neg] 빈 Enter가 들어가면 안 된다
   const s = await session(t);
   const r = await ask('POST', `${s.path}/message`, o);
-  assert.deepEqual([r.status, r.json], [400, { error: '보낼 글이 없습니다.' }]);
+  assert.deepEqual([r.status, r.json], [400, { error: '보낼 내용이 없습니다.' }]);
   await ask('POST', `${s.path}/message`, { body: { text: '표식' } });
   assert.ok(await until(async () => /받음:\[표식\]/.test(await screen(s.id))));
   assert.doesNotMatch(await screen(s.id), /받음:\[\]|text=/);
@@ -402,7 +402,7 @@ test('포트를 다른 프로그램이 쓰고 있으면 못 들었다고 알리�
   t.after(() => other.close());
   t.mock.timers.enable({ apis: ['setInterval'] });
   const w = watch(t);
-  assert.ok(await w.has(new RegExp(`127\\.0\\.0\\.1:${port}에서 듣지 못했습니다`)), w.logs.join('\n'));
+  assert.ok(await w.has(new RegExp(`127\\.0\\.0\\.1:${port} 수신 대기를 시작하지 못했습니다`)), w.logs.join('\n'));
   await new Promise(r => other.close(r));
   t.mock.timers.tick(5000);
   assert.ok(await w.has(/수신 대기 중/), w.logs.join('\n'));
