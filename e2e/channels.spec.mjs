@@ -242,7 +242,7 @@ test('휴지통: 영구 삭제와 비우기는 한 번 더 눌러야 하고, 확
   await gotoApp(page, app);
   await page.locator('#filters [data-f="trash"]').click();
   const one = page.locator('#dashList .dr[data-trash="room-old-1"]'), del = one.locator('[data-tr-del]');
-  await expect(del).toContainText('영구 삭제');
+  await expect(del).toContainText('영구 제거');
   await del.click();
   await expect(del).toHaveText('정말 삭제');
   await refreshNow(page);
