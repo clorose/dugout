@@ -386,6 +386,7 @@
   "arch.deleting": "지우는 중…",
   "trash.daysLeft": "{n}일 후 자동 삭제",
   "srv.portBusy": "{port}번 사용 중",
+  "srv.inUse": "사용 중",
   "srv.portNum": "포트 {port}",
   "srv.removeFromList": "목록에서 빼기",
   "srv.selfScreen": "지금 보는 화면",

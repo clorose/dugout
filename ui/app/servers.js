@@ -244,7 +244,7 @@ function renderDash() {
   if (current && !$('#chat').hidden) syncRoomPull();
 }
 function pickFilter(f, p = null) {
-  if (p !== PROJECT) { PTAB = 'chat'; SRV_Q = ''; SRV_ONLY_ON = false; }
+  if (p !== PROJECT) { PTAB = 'chat'; SRV_EDIT = null; SRV_Q = ''; SRV_ONLY_ON = false; }
   FILTER = p ? null : f; PROJECT = p; ACT = 'all'; picked = true; shown = PAGE; hidOpen = false;
   if (searchQ) { searchQ = ''; $('#dashQ').value = ''; }
   $('#dashBody').scrollTop = 0;

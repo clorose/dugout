@@ -386,6 +386,7 @@
   "arch.deleting": "删除中…",
   "trash.daysLeft": "{n} 天后自动删除",
   "srv.portBusy": "端口 {port} 已占用",
+  "srv.inUse": "已被占用",
   "srv.portNum": "端口 {port}",
   "srv.removeFromList": "从列表移除",
   "srv.selfScreen": "当前界面服务",

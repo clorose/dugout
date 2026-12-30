@@ -386,6 +386,7 @@
   "arch.deleting": "Deleting…",
   "trash.daysLeft": "Auto-deletes in {n}d",
   "srv.portBusy": "Port {port} in use",
+  "srv.inUse": "In use",
   "srv.portNum": "Port {port}",
   "srv.removeFromList": "Remove from list",
   "srv.selfScreen": "Current UI server",

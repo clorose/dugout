@@ -214,7 +214,7 @@ $('#dashBody').onclick = e => {
   const trD = e.target.closest('[data-tr-del]'); if (trD) return deleteTrashRow(trD, trD.dataset.trDel);
   const trE = e.target.closest('[data-tr-empty]'); if (trE) return emptyTrashAll(trE);
   const go = e.target.closest('[data-gop]'); if (go) return pickFilter(null, go.dataset.gop);
-  if (e.target.closest('a.srv-port')) return;
+  if (e.target.closest('.sn a, [data-srvin]')) return;
   if (e.target.closest('[data-addsrv]')) return togglePick();
   if (e.target.closest('[data-srvonly]')) { SRV_ONLY_ON = !SRV_ONLY_ON; return renderDash(); }
   const sat = e.target.closest('[data-stopalltemp]'); if (sat && !sat.disabled) return stopAllTemp(sat);
@@ -222,6 +222,7 @@ $('#dashBody').onclick = e => {
   const pk = e.target.closest('[data-pick]'); if (pk) return addPick(pk.dataset.pick);
   const r = e.target.closest('.dr'), sb = e.target.closest('[data-rowsrv]');
   if (e.target.closest('[data-rmsrv]')) { const x = srvList().find(x => x.id === r.dataset.sid); if (x) dropSrv(x); return; }
+  if (e.target.closest('[data-srvname]')) { const x = srvList().find(x => x.id === r.dataset.sid); if (x?.key) editSrv(x.key); return; }
   if (sb) { const x = srvList().find(x => x.id === r.dataset.sid); if (x && !sb.disabled) rowSrv(sb, x); return; }
   if (r?.dataset.sid) { const x = srvList().find(x => x.id === r.dataset.sid); if (x) openServer(x); }
   else if (r?.dataset.arch) openArch(r.dataset.arch);
@@ -285,12 +286,12 @@ async function dropSrv(s) {
   if (PICK?.project === s.project) { const l = await srvApi(s.project, '/scripts'); if (PICK && l.scripts) PICK.list = l.scripts; }
   await loadServers();
 }
-// 목록 줄의 켜기/끄기. 안 되면 그 서버를 열어 이유와 로그를 보여 준다
+// 목록 줄의 켜기/끄기/재시작. 안 되면 그 서버를 열어 이유와 로그를 보여 준다
 async function rowSrv(b, s) {
   const act = b.dataset.rowsrv; if (act === 'stop' && !armStop(b)) return;
-  b.disabled = true; b.classList.remove('armed'); b.textContent = act === 'start' ? tr('srv.startingDots') : tr('srv.stoppingDots');
+  b.disabled = true; b.classList.remove('armed'); if (act === 'restart') b.classList.add('spin'); else b.textContent = act === 'start' ? tr('srv.startingDots') : tr('srv.stoppingDots');
   const r = await srvApi(s.project, `/${act}`, act === 'start' ? { key: s.key } : { id: s.id });
-  b.disabled = false;
+  b.disabled = false; b.classList.remove('spin'); lastDashHtml = ''; // 글자를 직접 바꿔서, 결과가 같아도 다시 그린다
   if (r.error) { openServer(s); $('#srvErr').className = ''; $('#srvErr').textContent = r.error.split('\n')[0]; }
   await refresh(); if (PROJECT) await loadServers();
 }

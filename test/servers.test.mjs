@@ -241,6 +241,7 @@ test('다중 포트 런처(dev:all)는 1줄로 묶이고 하위 패키지가 중
   const cur = await all();
   assert.equal(cur.filter(s => !s.temp).length, 1, 'web·api가 중복 꺼짐 줄로 나오지 않고 dev:all 1줄만 나와야 한다');
   assert.equal(grouped.ports.length, 2);
+  assert.ok(Object.keys(grouped.portRoles).every(p => grouped.ports.includes(Number(p))), '포트별 종류는 열린 포트에만 붙는다');
   await m.stopServer('shop', grouped.id);
   await until(async () => { const l = await all(); return l.some(s => s.key === devAll.key && !s.on && !s.starting); });
   assert.equal((await all()).filter(s => s.on).length, 0, '묶인 자식 서버가 모두 꺼져야 한다');
