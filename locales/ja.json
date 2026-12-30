@@ -1309,6 +1309,7 @@
   "doc.written": "{name} さんが結論を文書にまとめました: {path}",
   "doc.failed": "結論のまとめに失敗: {msg}",
   "end.replyFailed": "{name} の応答に失敗: {msg}",
+  "end.defied": "{name} を強制終了しました: 直接マージ・プッシュしないようにという lycao の案内を無視して {n} 回試みました",
   "sys.extraTurn": "最大ラウンドに達しましたが、{name} さんの票だけが残っているため、もう一度番を回します。",
   "sys.leftByError": "{name} さんがエラーで退出しました。（{msg}）",
   "sys.emptySkip": "{name} さんの応答が空のため、今回の番を飛ばします。",

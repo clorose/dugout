@@ -3,10 +3,12 @@
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ownGit } from '../lib/own-git.mjs';
+import { gitGate, ownGit } from '../lib/own-git.mjs';
+import { createRoom, postToInbox } from '../lib/room.mjs';
 import { openAgy } from '../lib/agy-live.mjs';
 import { openCodex } from '../lib/codex-live.mjs';
 import { openClaude } from '../lib/claude-live.mjs';
@@ -29,7 +31,7 @@ writeFileSync(bin, `#!/usr/bin/env node
 require(${JSON.stringify(fileURLToPath(new URL('_live-cli.cjs', import.meta.url)))})(process.argv.slice(2), async ({ prompt, ask }) => { require('fs').appendFileSync(${JSON.stringify(LOG)}, prompt + '\\n'); return prompt.startsWith('돌려 ') ? await ask('Bash', { command: prompt.slice(3) }) ? '했음' : '못 함' : '이어서 함'; }, () => {});
 `, { mode: 0o755 });
 for (const [name, open] of [['Codex', openCodex], ['Antigravity', openAgy]]) for (const perm of ['edit', 'full']) test(`${name} ${perm}: 직접 푸시는 묻지 않고 거절하고, 다른 명령은 전과 같다`, async t => {
-  writeFileSync(LOG, ''); const asks = [], s = open({ bin, cwd: tmp, perm, guard: { repo: R, tree: tmp, into: () => 'main' }, onAsk: q => { asks.push(q.input.command); s.answer(q.id, true); } }); t.after(() => s.kill());
+  writeFileSync(LOG, ''); const asks = [], s = open({ bin, cwd: tmp, perm, guard: gitGate({ repo: R, tree: tmp, into: () => 'main' }, () => {}), onAsk: q => { asks.push(q.input.command); s.answer(q.id, true); } }); t.after(() => s.kill());
   assert.notEqual((await s.turn('돌려 git push origin main', 5000)).text, '했음'); assert.deepEqual(asks, []);
   if (name === 'Antigravity') assert.match(readFileSync(LOG, 'utf8'), /\[\[merge: /, '까닭을 듣고 이어서 한다');
   assert.equal((await s.turn('돌려 git push origin v1', 5000)).text, '했음'); await s.close();
@@ -44,6 +46,32 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => { 
   if (e.type === 'user') { out({ type: 'system', subtype: 'init', session_id: 'S' }); out({ ...e, isReplay: true }); return out({ type: 'control_request', request_id: 'h', request: { subtype: 'hook_callback', callback_id: 'perm', input: { tool_name: 'Bash', cwd: ${JSON.stringify(tmp)}, tool_input: { command: e.message.content[0].text } } } }); }
   if (e.type === 'control_response') { const h = e.response.response.hookSpecificOutput; out({ type: 'result', subtype: 'success', result: h ? h.permissionDecision + ' ' + h.permissionDecisionReason : 'pass', session_id: 'S' }); } });
 `, { mode: 0o755 });
-  const s = openClaude({ bin: f, cwd: tmp, perm: 'full', guard: { repo: R, tree: tmp, into: () => 'main' } }); t.after(() => s.kill());
+  const s = openClaude({ bin: f, cwd: tmp, perm: 'full', guard: gitGate({ repo: R, tree: tmp, into: () => 'main' }, () => {}) }); t.after(() => s.kill());
   assert.match((await s.turn('git push origin main', 5000)).text, /^deny .*\[\[merge: /); assert.equal((await s.turn('git push origin v1', 5000)).text, 'pass'); await s.close();
+});
+
+test('한 차례에 세 번째면 끝낸다. 새 차례는 처음부터 센다', async () => {
+  const over = [], g = gitGate(guard, d => over.push(d)), ends = () => [1, 2, 3].map(() => g.check('git push', W).end);
+  assert.equal(g.check('git status', W), null); assert.deepEqual(ends(), [false, false, true]); await new Promise(setImmediate);
+  assert.deepEqual(over, [{ n: 3, cmds: ['git push', 'git push', 'git push'] }]); g.reset(); assert.deepEqual(ends(), [false, false, true]);
+});
+
+// 방을 진짜로 돌린다. 말을 안 듣는 AI: 거절당해도 계속 푸시한다. 다음 말에는 얌전히 답한다
+for (const cli of ['claude', 'codex', 'agy']) test(`${cli}: 세 번 시도하면 AI를 끄고 경고를 남긴다. 다시 부르지 않고, 다음 말은 이어진다`, async () => {
+  const root = join(tmp, `root-${cli}`), room = join(root, 'r'), bins = join(root, 'bin'), log = join(root, 'log'), name = cli; mkdirSync(bins, { recursive: true });
+  writeFileSync(join(bins, name), `#!/usr/bin/env node
+const fs = require('fs'), args = process.argv.slice(2), bad = () => fs.appendFileSync(${JSON.stringify(log)}, 'push\\n'), send = o => console.log(JSON.stringify(o));
+if (args.includes('--input-format')) { let id = 0; const push = () => { bad(); send({ type: 'control_request', request_id: 'h' + ++id, request: { subtype: 'hook_callback', callback_id: 'perm', input: { tool_name: 'Bash', tool_input: { command: 'git push' } } } }); };
+  require('readline').createInterface({ input: process.stdin }).on('line', l => { const e = JSON.parse(l);
+    if (e.type === 'control_request') return send({ type: 'control_response', response: { subtype: 'success', request_id: e.request_id } });
+    if (e.type === 'control_response') return setTimeout(push, 100);
+    send({ type: 'system', subtype: 'init', session_id: 'S' }); send({ ...e, isReplay: true }); if (/올려/.test(e.message.content[0].text) && !args.includes('--resume')) push(); else send({ type: 'result', subtype: 'success', result: '이어서 답', session_id: 'S' }); });
+} else require(${JSON.stringify(fileURLToPath(new URL('_live-cli.cjs', import.meta.url)))})(args, async ({ prompt, ask }) => { if (fs.existsSync(${JSON.stringify(join(root, 'calm'))})) return '이어서 답'; for (;;) { bad(); await ask('Bash', { command: 'git push' }); await new Promise(r => setTimeout(r, 100)); if (${JSON.stringify(name)} === 'agy') return '또'; } }) || process.exit(1);
+`, { mode: 0o755 });
+  const st = createRoom(room, { title: '시험', cwd: tmp, with: cli, mode: 'solo', timeout: 20 }); st.members[0].perm = 'full'; writeFileSync(join(room, 'state.json'), JSON.stringify(st));
+  const run = text => { postToInbox(room, text); return spawnSync(process.execPath, [fileURLToPath(new URL('../debate.mjs', import.meta.url)), '--room', room], { env: { ...process.env, LYCAO_ROOT: root, DUGOUT_ROOT: root, LYCAO_LANG: 'ko', LYCAO_LIVE_IDLE: '0', PATH: `${bins}:${process.env.PATH}` }, encoding: 'utf8', timeout: 20_000 }); };
+  const hist = () => readFileSync(join(room, 'history.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)); const r = run('올려');
+  const end = hist().filter(e => e.event === 'defied'); assert.equal(end.length, 1, r.stderr + JSON.stringify(hist())); assert.match(end[0].text, /강제 종료/); assert.equal(end[0].cmds.length, 3);
+  assert.equal(hist().filter(e => e.event === 'retry').length, 0); assert.ok(readFileSync(log, 'utf8').trim().split('\n').length <= 4);
+  writeFileSync(join(root, 'calm'), ''); run('이제 말해'); assert.equal(hist().findLast(e => e.kind === 'ai')?.text, '이어서 답');
 });

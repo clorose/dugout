@@ -1309,6 +1309,7 @@
   "doc.written": "{name} wrote the conclusion up as a document: {path}",
   "doc.failed": "Writing up the conclusion failed: {msg}",
   "end.replyFailed": "{name} failed to respond: {msg}",
+  "end.defied": "{name} was stopped: it ignored lycao's notice not to merge or push directly and tried {n} times",
   "sys.extraTurn": "The maximum rounds were reached, but only {name}'s vote is missing, so one more turn is given.",
   "sys.leftByError": "{name} left because of an error. ({msg})",
   "sys.emptySkip": "{name}'s response was empty, so this turn is skipped.",

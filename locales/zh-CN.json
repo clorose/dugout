@@ -1309,6 +1309,7 @@
   "doc.written": "{name} 已将结论整理成文档：{path}",
   "doc.failed": "整理结论失败：{msg}",
   "end.replyFailed": "{name} 响应失败：{msg}",
+  "end.defied": "已强制结束 {name}：无视 lycao 不得直接合并或推送的提示，尝试了 {n} 次",
   "sys.extraTurn": "已达到最大轮数，但只差 {name} 的一票，因此再给一次发言机会。",
   "sys.leftByError": "{name} 因错误退出。（{msg}）",
   "sys.emptySkip": "{name} 的响应为空，跳过本轮。",

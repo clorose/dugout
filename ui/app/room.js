@@ -296,7 +296,8 @@ function renderRoom(view, first = 0) {
       const me = e.steps && state.mode === 'solo' ? state.members[0] : null;
       if (me) html.push(msg({ id:me.id, label:state.coach ? tr('coach.title') : me.label, coach:!!state.coach, ts:e.ts, before:stepsFold(e), cont:speakerOf(prev) === me.id }));
       else if (e.steps) html.push(`<div class="left">${stepsFold(e)}</div>`);
-      html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.event === 'tidied' ? 'lines' : e.kind === 'end' ? 'end' : ''));
+      if (e.event === 'defied') html.push(gitBox(e, { ic: 'stop', cls: 'bad', head: esc(e.text), why: e.cmds.map(c => `<code>${esc(c)}</code>`).join('<br>') })); // 말을 안 들어 lycao가 끝냈다 (lib/own-git.mjs)
+      else html.push(sys(e.text, e.event === 'reset' ? 'reset' : e.event === 'tidied' ? 'lines' : e.kind === 'end' ? 'end' : ''));
     }
   }
   html.push(...talks.map(askTalkHtml));
