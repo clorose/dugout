@@ -40,7 +40,7 @@ function drawUpd() {
   $('#updErr').textContent = st === 'failed' ? tr('upd.failed', { msg: UPD.text }) : '';
   $('#updGo').hidden = !app || updBusy(); $('#updGo').textContent = tr(code ? 'upd.goCode' : 'upd.go');
 }
-const updStep = () => tr({ putting: 'upd.putting', ending: 'upd.ending', starting: 'upd.starting' }[UPD.state] ?? 'upd.getting', { n: UPD.pct });
+const updStep = () => tr(UPD.state === 'putting' ? 'upd.putting' : (UPD.state === 'ending' || UPD.state === 'starting' || (UPD.how === 'code' && !UPD.whole)) ? 'upd.applying' : 'upd.getting', { n: UPD.pct });
 $('#updBtn').onclick = () => { $('#updDlg').showModal(); drawUpd(); };
 $('#updClose').onclick = () => $('#updDlg').close();
 $('#updDlg').addEventListener('click', async e => {
