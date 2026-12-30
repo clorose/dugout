@@ -46,6 +46,8 @@
     "discord/format.mjs",
     "lib/agy-sessions.mjs",
     "lib/aliases.mjs",
+    "lib/archive-rooms.mjs",
+    "lib/archive-text.mjs",
     "lib/archive-worker.mjs",
     "lib/archive.mjs",
     "lib/branch.mjs",

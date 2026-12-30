@@ -57,7 +57,7 @@ import { roomRing, ringOf, insideOf, fileOf, claudeCap } from '../lib/context.mj
 import { orcaLinkOn, setOrcaLink, chatVisual } from '../lib/orca-chat.mjs';
 import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSessionTask, setSessionOptions, hideSession, hiddenSessions, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
-import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive } from '../lib/archive.mjs';
+import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive, searchArchive } from '../lib/archive.mjs';
 import { pastShown } from '../lib/past.mjs';
 import { hasTmux, startSession } from '../lib/tmux.mjs';
 import { hasPty, startPtySession } from '../lib/pty.mjs';
@@ -524,8 +524,9 @@ async function handle(req, res) {
   if (p === '/api/archive' || p.startsWith('/api/archive/')) {
     try {
       const q = url.searchParams;
-      if (req.method === 'GET' && p === '/api/archive') { const n = Number(q.get('limit')); return json(res, 200, await listArchive({ project: q.get('project') || null, limit: Math.min(1000, Number.isFinite(n) && n > 0 ? Math.floor(n) : 50) })); }
-      if (req.method === 'GET' && p === '/api/archive/turns') { const t = await archivedTurns(q.get('id') ?? '', Number(q.get('before')) || null); return t ? json(res, 200, t) : json(res, 404, { error: tt('err.noArchived') }); }
+      if (req.method === 'GET' && p === '/api/archive') { const n = Number(q.get('limit')); return json(res, 200, await listArchive({ project: q.get('project') || null, limit: Math.min(1000, Number.isFinite(n) && n > 0 ? Math.floor(n) : 50), before: q.has('beforeId') ? { at: Number(q.get('beforeAt')) || 0, id: q.get('beforeId') } : null })); }
+      if (req.method === 'GET' && p === '/api/archive/search') return json(res, 200, await searchArchive({ q: String(q.get('q') ?? '').slice(0, 200), before: Number(q.get('before')) || null }));
+      if (req.method === 'GET' && p === '/api/archive/turns') { const t = await archivedTurns(q.get('id') ?? '', Number(q.get('before')) || null, 40, { around: q.get('around'), after: q.has('after') ? Number(q.get('after')) || 0 : null }); return t ? json(res, 200, t) : json(res, 404, { error: tt('err.noArchived') }); }
       if (req.method === 'GET' && p === '/api/archive/shown') { const d = pastShown(q.get('id') ?? ''); return sendShown(req, res, d && shownPath(d, q.get('name') ?? ''), q.get('name')); }
       const b = req.method === 'POST' ? await readBody(req) : null;
       if (b && p === '/api/archive') { await setArchive({ on: b.on, ...(typeof b.db === 'string' && { db: b.db }) }); syncArchive(); return json(res, 200, await listArchive()); }

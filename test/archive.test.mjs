@@ -11,7 +11,7 @@ import { join } from 'node:path';
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-ar-')), root = join(tmp, 'root'), DB = join(root, 'archive.db');
 process.env.LYCAO_ROOT = root; process.env.DUGOUT_ROOT = root; process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // LYCAO_ROOT가 먼저라 둘 다 넣는다
 process.env.HOME = tmp; // 레포 찾기는 홈 안의 폴더만 본다. 실제 홈 대신 임시 폴더를 홈으로 둔다
-const { syncArchive, setArchive, listArchive, archivedTurns, removeArchived, redact, projectOf, archiveConfig, closeArchive } = await import('../lib/archive.mjs');
+const { syncArchive, setArchive, listArchive, archivedTurns, removeArchived, redact, projectOf, archiveConfig, closeArchive, cleanArchive } = await import('../lib/archive.mjs');
 test.after(async () => { await closeArchive(); rmSync(tmp, { recursive: true, force: true }); });
 const skip = await import('node:sqlite').then(() => false, () => '이 Node에는 SQLite가 없다');
 
@@ -54,7 +54,7 @@ test('켜면 말만 저장하고, 다음부터는 늘어난 것만 더한다', {
   assert.equal(statSync(DB).mode & 0o777, 0o600);
   const l = await listArchive(); assert.deepEqual(l.sessions.map(s => [s.id, s.project, s.title, Number(s.n)]), [['s1', 'app', '삼겹살 생겼는데 뭐 해 먹지', 3]]);
   assert.deepEqual((await archivedTurns('s1')).items.map(t => [t.role, t.text, t.branch]), [['user', '삼겹살 생겼는데 뭐 해 먹지', 'main'], ['ai', '구워 드세요', 'main'], ['user', '브랜치 바꾼 뒤', 'feat/x']]);
-  assert.ok(!raw().includes('파일 내용 전체') && !raw().includes('프로그램이 부른 것'));
+  await cleanArchive(); await cleanArchive(); assert.ok(!raw().includes('파일 내용 전체') && !raw().includes('프로그램이 부른 것'));
   // 쓰다 만 줄은 다 쓰인 뒤에 저장한다
   const l2 = line('user', '또 물어볼게'); appendFileSync(file('s1'), l2.slice(0, 40)); assert.equal(await syncArchive(), 0);
   appendFileSync(file('s1'), l2.slice(40)); assert.equal(await syncArchive(), 1);
@@ -69,7 +69,7 @@ test('프로그램이 부른 대화는 나중에 말이 더 붙어도 저장하�
   await fresh({ on: true });
   writeFileSync(file('auto'), AUTO()); assert.equal(await syncArchive(), 0);
   appendFileSync(file('auto'), line('user', '자동 대화에 덧붙은 말')); assert.equal(await syncArchive(), 0);
-  assert.equal(await archivedTurns('auto'), null); assert.ok(!raw().includes('자동 대화에 덧붙은 말') && !raw().includes('자동 답'));
+  assert.equal(await archivedTurns('auto'), null); await cleanArchive(); assert.ok(!raw().includes('자동 대화에 덧붙은 말') && !raw().includes('자동 답'));
 });
 
 // [L2·BV] 큰 기록은 2MB씩 나눠 읽는다. 나뉘는 자리에 걸친 줄, 한 덩어리보다 긴 줄도 한 번씩 온전히 저장한다
@@ -131,15 +131,15 @@ test('지우면 파일에서도 사라지고, 원본이 남아 있어도 다시 
   assert.ok(raw().includes('뱃살삼겹살비밀'));
   const t = (await archivedTurns('s2')).items[0];
   assert.deepEqual(await removeArchived('turn', t.uuid), { sessions: 0, turns: 1 });
-  assert.ok(!raw().includes('뱃살삼겹살비밀')); assert.equal((await listArchive()).sessions.find(s => s.id === 's2').title, '남길 말');
+  await cleanArchive(); await cleanArchive(); assert.ok(!raw().includes('뱃살삼겹살비밀')); assert.equal((await listArchive()).sessions.find(s => s.id === 's2').title, '남길 말');
   // 세션을 갈라 만든 기록에 같은 말이 들어 있어도 안 들어온다
   writeFileSync(file('s3'), copy + line('user', '갈라진 뒤 말')); await syncArchive();
-  assert.ok(!raw().includes('뱃살삼겹살비밀')); assert.equal((await archivedTurns('s3')).items.length, 3);
+  await cleanArchive(); await cleanArchive(); assert.ok(!raw().includes('뱃살삼겹살비밀')); assert.equal((await archivedTurns('s3')).items.length, 3);
   assert.deepEqual(await removeArchived('session', 's2'), { sessions: 1, turns: 2 });
   appendFileSync(file('s2'), line('user', '지운 세션에 이어 한 말')); await syncArchive();
-  assert.equal(await archivedTurns('s2'), null); assert.ok(!raw().includes('지운 세션에 이어 한 말'));
+  assert.equal(await archivedTurns('s2'), null); await cleanArchive(); assert.ok(!raw().includes('지운 세션에 이어 한 말'));
   assert.deepEqual(await removeArchived('project', 'app'), { sessions: 2, turns: 7 });
-  for (const w of ['삼겹살', '구워 드세요', '갈라진 뒤 말', '남길 말']) assert.ok(!raw().includes(w), w);
+  await cleanArchive(); for (const w of ['삼겹살', '구워 드세요', '갈라진 뒤 말', '남길 말']) assert.ok(!raw().includes(w), w);
   await assert.rejects(removeArchived('project', 'app'), /찾지 못했습니다/);
 });
 
@@ -186,7 +186,7 @@ test('여러 쪽에 걸친 긴 말을 지워도 DB 파일에 글자가 남지 �
   assert.ok(raw().includes(`${mark}799`));
   const big = (await archivedTurns('long')).items.find(t => t.text.includes(mark));
   assert.deepEqual(await removeArchived('turn', big.uuid), { sessions: 0, turns: 1 });
-  assert.ok(!raw().includes(mark));
+  await cleanArchive(); await cleanArchive(); assert.ok(!raw().includes(mark));
   assert.deepEqual(await texts('long'), ['짧은 첫마디', '알겠습니다']);
 });
 
@@ -198,10 +198,10 @@ test('말을 지운 뒤 원본이 짧게 다시 쓰여도 지운 말은 돌아�
   await removeArchived('turn', (await archivedTurns('re')).items[0].uuid);
   writeFileSync(file('re'), a + b); await syncArchive(); // 더 짧아졌다
   assert.deepEqual((await texts('re')).sort(), ['그다음 할 일', '메모해 뒀어요']);
-  assert.ok(!raw().includes('지워야 하는 계좌 메모'));
+  await cleanArchive(); await cleanArchive(); assert.ok(!raw().includes('지워야 하는 계좌 메모'));
   appendFileSync(file('re'), c + line('user', '새로 한 말')); await syncArchive(); // 다시 길어졌다
   assert.deepEqual((await texts('re')).sort(), ['그다음 할 일', '메모해 뒀어요', '새로 한 말']);
-  assert.ok(!raw().includes('지워야 하는 계좌 메모'));
+  await cleanArchive(); await cleanArchive(); assert.ok(!raw().includes('지워야 하는 계좌 메모'));
 });
 
 // [Seq] 저장과 지우기를 기다리지 않고 연달아 불러도 부른 순서대로 하나씩 한다 (지우는 사이에 다시 저장되지 않는다)
@@ -210,14 +210,14 @@ test('저장·지우기·저장을 연달아 불러도 지운 대화는 다시 �
   writeFileSync(file('race'), line('user', '곧 지울 대화의 말') + line('assistant', '곧 지울 대화의 답'));
   const [first, removed, second] = await Promise.all([syncArchive(), removeArchived('session', 'race'), syncArchive()]);
   assert.deepEqual([first, removed, second], [2, { sessions: 1, turns: 2 }, 0]);
-  assert.equal(await archivedTurns('race'), null); assert.ok(!raw().includes('곧 지울 대화'));
+  assert.equal(await archivedTurns('race'), null); await cleanArchive(); assert.ok(!raw().includes('곧 지울 대화'));
 });
 
 // ---------- 켜고 끄기 · 저장할 곳 ----------
 // [ST]
 test('끄면 더 저장하지 않는다. 잘못된 DB 주소는 저장하지 않는다', { skip }, async () => {
   await fresh({ on: true });
-  await setArchive({ on: false }); writeFileSync(file('s9'), line('user', '끈 뒤에 한 말')); assert.equal(await syncArchive(), 0); assert.ok(!raw().includes('끈 뒤에 한 말'));
+  await setArchive({ on: false }); writeFileSync(file('s9'), line('user', '끈 뒤에 한 말')); assert.equal(await syncArchive(), 0); await cleanArchive(); assert.ok(!raw().includes('끈 뒤에 한 말'));
   await assert.rejects(setArchive({ on: true, db: 'mysql://x' }), /postgres/); assert.deepEqual(archiveConfig(), { on: false, db: null });
 });
 
@@ -229,7 +229,7 @@ test('끈 뒤에도 저장해 둔 대화는 보고 지울 수 있다', { skip },
   assert.deepEqual((await listArchive()).sessions.map(s => s.id), ['before-off']); assert.equal((await listArchive()).on, false);
   assert.deepEqual(await texts('before-off'), ['끄기 전에 한 말', '끄기 전의 답']);
   assert.deepEqual(await removeArchived('session', 'before-off'), { sessions: 1, turns: 2 });
-  assert.ok(!raw().includes('끄기 전에 한 말'));
+  await cleanArchive(); await cleanArchive(); assert.ok(!raw().includes('끄기 전에 한 말'));
 });
 
 // [L2·EP·invalid] README: 다른 컴퓨터의 DB를 넣으면 대화가 그 컴퓨터로 나간다 → 열리지 않는 주소로는 켜지지 않아야 하고,
