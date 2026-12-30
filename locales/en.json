@@ -1596,6 +1596,7 @@
   "sys.askAgainAi": "The user switched the permission to 'Auto-approve'. This is not a denial. Do the exact thing that was waiting for permission again, then continue your work. Do not mention this notice.",
   "sys.askDeniedAi": "The user denied this. Do not try the same thing another way; if you need it, explain why.",
   "sys.wideSearchAi": "lycao blocks searches of the whole computer or the whole home folder. Do not retry with another command; search the working folder or a specific subfolder. If it is not there, ask the user where it is.",
+  "sys.ownGitAi": "lycao blocks git commands that merge into or push the base branch. Do not retry with another command. lycao also brings in the latest commits. If the work is done, end your answer with [[merge: commit title]], and if the user told you to push, add [[push: the user's words]]. Do not ask the user which way to merge.",
   "sys.liveSetFailed": "Could not apply the new settings to {name}, so they were restored: {msg}",
   "err.liveGone": "The AI has stopped.",
   "err.liveBusy": "It is still replying.",

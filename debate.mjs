@@ -29,7 +29,7 @@ import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
 import { autoPull, pulledText, stuckText } from './lib/pull.mjs';
-import { changes, commitsOf, gitDirOf, makeWorktree, pullBase, reopenWorktree, repoOf, workDir } from './lib/worktree.mjs';
+import { changes, commitsOf, gitDirOf, intoOf, makeWorktree, pullBase, reopenWorktree, repoOf, workDir } from './lib/worktree.mjs';
 import { topOf } from './lib/branch.mjs';
 import { takeMoved } from './lib/home-folder.mjs';
 import { openOf, openWorkspace, wsChanges, wsDiff, wsPicked, skippedText } from './lib/workspace.mjs';
@@ -393,12 +393,14 @@ let live = null; // { s: 켜 둔 AI, member, model, perm: 그 AI에 적용된 �
 let lastActive = Date.now();
 if (state.asking) state.asking = []; // 지난 프로세스가 물어 놓고 끝난 것
 if (state.sent?.length) { backInbox(dir, state.sent); state.sent = []; } // 지난 프로세스가 넣었는데 읽기 전에 꺼진 것
+// 직접 하는 머지·푸시를 막을 때 볼 것 (lib/own-git.mjs)
+const gitGuard = () => { const wt = state.worktree; return { repo: wt?.repo ?? state.cwd, tree: wt?.path ?? null, into: () => intoOf({ repo: wt?.repo ?? state.cwd }) }; };
 async function liveFor(me) {
   if (!solo || !me.adapter.live) return null;
   if (live?.member === me && live.s.alive) return live.s;
   await closeLive();
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
-  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onSession: id => { state.session = id; save(); }, // session = 지금 켜 둔 대화. 답하는 동안에도 서브에이전트의 기록을 찾는다 (lib/subagents.mjs)
+  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), guard: gitGuard(), onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onSession: id => { state.session = id; save(); }, // session = 지금 켜 둔 대화. 답하는 동안에도 서브에이전트의 기록을 찾는다 (lib/subagents.mjs)
     onStep: watched, onCompact: packed, onPacking: on => { if (on === !!state.packing) return; state.packing = on ? Date.now() : null; save(); } });
   live = { s, member: me, model: me.model ?? null, perm };
   return s;
