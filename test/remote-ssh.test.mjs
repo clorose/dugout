@@ -17,6 +17,7 @@ writeFileSync(join(bin, 'ssh'), `#!/bin/sh
 echo "$@" >> "${LOG}"
 if [ -f "${FAIL}" ]; then cat > /dev/null; echo "ssh: connect to host: Connection refused" >&2; exit 255; fi
 [ -f "${SLOW}" ] && sleep 0.4
+case "$*" in *off.invalid*) sleep 1.5 ;; esac
 case "$*" in *nolog.invalid*) HOME="${FAR}-nolog" ;; *) HOME="${FAR}" ;; esac
 export HOME; exec sh -s
 `, { mode: 0o755 });
@@ -149,4 +150,14 @@ test('hosts.json의 이름이 -로 시작하면 ssh에 넘기지 않는다', asy
   hostsFile([{ ssh: '-oProxyCommand=touch-pwned' }, { ssh: '-v' }, { ssh: '-F/tmp/evil' }]);
   assert.deepEqual(await remoteSessions(), []);
   assert.equal(existsSync(LOG) ? readFileSync(LOG, 'utf8') : '', before, 'ssh를 부르지 않았다');
+});
+
+test('처음 접속이 오래 걸려도 0.7초쯤만 기다리고, 늦게 온 세션은 다음 갱신에 나온다', async () => {
+  // [Reg] 꺼진 기기를 hosts.json에 적어 두면 서버가 켜진 뒤 첫 채팅 목록이 SSH 접속 시간만큼 늦었다
+  const hosts = [{ ssh: 'off.invalid' }], t = Date.now();
+  assert.deepEqual(await remoteSessions({ hosts }), []);
+  assert.ok(Date.now() - t < 1300, `${Date.now() - t}ms`);
+  let got = []; for (let i = 0; i < 40 && !got.length; i++) { await sleep(100); got = await remoteSessions({ hosts }); }
+  assert.deepEqual(got.map(s => s.id), ['r:off.invalid:sess-live']);
+  assert.equal(calls('off.invalid').length, 1, '기다리는 동안 또 접속하지 않는다');
 });
