@@ -31,7 +31,7 @@ Node가 앱 안에 들어 있어 따로 설치할 필요가 없습니다.
 
 ### 웹 UI / CLI (macOS · Linux · WSL)
 
-macOS 또는 Linux(WSL 포함)에 **Node 20 이상**이 필요합니다(Discord 봇은 **Node 22 이상**, 내장 SQLite 지난 대화 저장은 **Node 24 이상**).
+macOS 또는 Linux(WSL 포함)에 **Node 20 이상**이 필요합니다(Discord 봇은 **Node 22 이상**, 내장 SQLite 지난 대화 저장은 **Node 22.13 이상**).
 
 ```bash
 npm i -g lycao      # lycao, lycao-ui, lycao-discord 명령 설치
@@ -273,7 +273,7 @@ git 저장소면 `amber-otter` 같은 두 단어 브랜치의 워크트리를 �
 Claude Code는 오래된 대화 기록을 삭제합니다. 사이드바 `지난 대화`에서 **저장 켜기**를 누르면 내 지시와 AI 응답을 DB에 보관합니다. 기본값은 **꺼짐**이며, 꺼져 있으면 기록을 읽지 않습니다.
 
 - 말·시각·폴더·브랜치만 저장합니다(읽은 파일·명령 출력은 제외되므로 세션 재개는 불가).
-- 기본 DB는 `~/.lycao/archive.db`(SQLite, **Node 24 이상**)이며, PostgreSQL 주소도 지정할 수 있습니다(`pnpm add pg` 필요).
+- 기본 DB는 `~/.lycao/archive.db`(SQLite, **Node 22.13 이상**)입니다.
 - `lycao-ui` 실행 중 1분마다 증분 저장하며, 메시지·대화·프로젝트 단위로 영구 제거할 수 있습니다(삭제한 대화는 재수집하지 않음).
 - 비밀번호·키 패턴은 마스킹하지만 모든 민감 정보를 완벽히 걸러내지는 못합니다.
 

@@ -31,7 +31,7 @@ No Node.js installation is needed (Node is bundled inside the app).
 
 ### Web UI / CLI (macOS · Linux · WSL)
 
-Requires **Node 20+** on macOS or Linux (including WSL) — **Node 22+** for the Discord bot, **Node 24+** for built-in SQLite History DB.
+Requires **Node 20+** on macOS or Linux (including WSL) — **Node 22+** for the Discord bot, **Node 22.13+** for built-in SQLite History DB.
 
 ```bash
 npm i -g lycao      # installs lycao, lycao-ui, lycao-discord
@@ -216,7 +216,7 @@ Work with a single AI directly on your repository (`New Channel → Chat` or `ly
 
 ## History DB (Optional)
 
-Off by default. Turn on **Enable Archive** in the sidebar (`History DB`) to archive Claude Code user prompts and AI replies into `~/.lycao/archive.db` (SQLite, **Node 24+**) or PostgreSQL (`pnpm add pg`) every minute so old conversations survive Claude's retention cleanup.
+Off by default. Turn on **Enable Archive** in the sidebar (`History DB`) to archive Claude Code user prompts and AI replies into `~/.lycao/archive.db` (SQLite, **Node 22.13+**) every minute so old conversations survive Claude's retention cleanup.
 
 ## Use from Other Devices
 

@@ -31,7 +31,7 @@ Node.js がアプリに同梱されているため、事前のインストール
 
 ### Web UI / CLI（macOS · Linux · WSL）
 
-macOS または Linux（WSL 含む）の **Node 20 以上** が必要です（Discord ボットは **Node 22 以上**、組み込み SQLite の会話履歴 DB は **Node 24 以上**）。
+macOS または Linux（WSL 含む）の **Node 20 以上** が必要です（Discord ボットは **Node 22 以上**、組み込み SQLite の会話履歴 DB は **Node 22.13 以上**）。
 
 ```bash
 npm i -g lycao      # lycao, lycao-ui, lycao-discord コマンドをインストール
@@ -216,7 +216,7 @@ lycao --room <ID> "キャッシュ失効はどうする？"
 
 ## 会話履歴DB（オプション）
 
-既定はオフです。サイドバーの `会話履歴DB` で **保存をオン** を有効にすると、Claude Codeのユーザー指示とAI返信を1分ごとに `~/.lycao/archive.db`（SQLite、**Node 24以上**）または PostgreSQL（`pnpm add pg`）へ保存し、古い会話の消滅を防ぎます。
+既定はオフです。サイドバーの `会話履歴DB` で **保存をオン** を有効にすると、Claude Codeのユーザー指示とAI返信を1分ごとに `~/.lycao/archive.db`（SQLite、**Node 22.13以上**）へ保存し、古い会話の消滅を防ぎます。
 
 ## 他デバイスからの利用
 

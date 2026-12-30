@@ -889,7 +889,7 @@
   "conflict.asked": "{into} 브랜치와 충돌해 이 채팅의 AI에게 해결을 요청했습니다. 해결되면 이어서 머지합니다.",
   "conflict.again": "{into} 브랜치와 충돌이 반복되어 머지를 멈췄습니다. 잠시 후 다시 머지해 주세요.",
   "err.mergeFailed": "머지하지 못했습니다: {msg}",
-  "err.noSqlite": "이 Node({ver})에는 SQLite가 없습니다. Node 24 이상으로 올려 주세요.",
+  "err.noSqlite": "이 Node({ver})에는 SQLite가 없습니다. Node 22.13 이상으로 올려 주세요.",
   "err.needPg": "PostgreSQL을 쓰려면 lycao 폴더에서 `pnpm add pg`를 먼저 실행해 주세요.",
   "arch.badUrl": "주소를 읽지 못함",
   "err.archNoChat": "지울 대화를 찾지 못했습니다.",

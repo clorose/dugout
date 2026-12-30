@@ -232,10 +232,12 @@ test('대화 저장: 지난 대화의 저장 설정이 설정 창의 그 칸을 
     await page.locator('[data-archset]').click();
     await expect(page.locator('#setPane-arch')).toBeVisible();
     const on = page.locator('#archForm input[name="on"]');
+    await expect(page.locator('#archForm [data-pg]:visible')).toHaveCount(0); await expect(page.locator('#archDb')).toBeHidden(); // SQLite만 고른다
     await expect(on).not.toBeChecked();
     await on.check();
     await page.locator('#archGo').click();
     await expect(page.locator('#archOk')).toHaveText('저장했습니다.');
+    expect(app.rootJson('archive.json')).toEqual({ on: true, db: null }); await page.screenshot({ path: test.info().outputPath('arch.png') }); await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: test.info().outputPath('arch-phone.png') });
     await page.locator('#setClose').click();
     await expect(page.locator('[data-archset]')).toHaveText('저장 설정');
   } finally { await app.stop(); }

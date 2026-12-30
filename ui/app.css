@@ -1169,6 +1169,7 @@
   /* 가운데 창 */
   #archForm { padding:16px 18px 18px; display:grid; gap:16px; } #archForm fieldset { border:0; margin:0; padding:0; display:grid; gap:12px; } #archForm legend { padding:0 0 8px; font-size:calc(12px*var(--fz)); color:var(--muted); }
   #setDlg .ck { display:flex; gap:10px; align-items:flex-start; font-size:calc(13px*var(--fz)); line-height:1.5; color:var(--tx-2); cursor:pointer; } #setDlg .ck b { display:block; font-size:calc(14px*var(--fz)); color:var(--text); } #setDlg .ck input { margin:4px 0 0; accent-color:var(--accent); }
+  #archWhere.one input[type=radio], #archForm [data-pg][hidden] { display:none; }
   #archDb { margin-left:24px; display:grid; gap:6px; } #archDb[hidden] { display:none; } #archDb input { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--text); font:calc(13px*var(--fz)) var(--mono); } #archDb small, #archForm ul { font-size:calc(12.5px*var(--fz)); line-height:1.55; color:var(--muted); } #archForm ul { margin:0; padding-left:18px; }
   #archForm .afoot { display:flex; gap:12px; align-items:center; justify-content:flex-end; } #archErr { margin-right:auto; font-size:calc(12.5px*var(--fz)); color:var(--red); } #archOk { font-size:calc(12.5px*var(--fz)); color:var(--green); }
   .archbar { display:grid; gap:10px; padding:4px 10px 12px; font-size:calc(12.5px*var(--fz)); color:var(--muted); } .archbar > div:not(.pjs) { display:flex; align-items:center; gap:8px; justify-content:space-between; } .archbar p { margin:0; }

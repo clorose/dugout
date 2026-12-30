@@ -183,6 +183,7 @@ const archHint = () => { $('#archForm').db.placeholder = ARCH.kind === 'postgres
 // 설정 창의 '대화 저장' 칸을 지금 설정으로 채운다 (ui/app/settings.js가 창을 열 때)
 function fillArchSet() {
   const f = $('#archForm'); $('#archOk').textContent = ''; f.on.checked = ARCH.on; f.kind.value = ARCH.kind ?? 'sqlite'; f.db.value = ''; archHint();
+  const pg = ARCH.kind === 'postgres'; $('#archWhere').classList.toggle('one', !pg); for (const el of f.querySelectorAll('[data-pg]')) el.hidden = !pg; // 지금은 SQLite만 고른다. 전에 PostgreSQL로 정해 둔 사람에게만 그것도 보인다
   $('#archErr').textContent = ''; syncArchSet();
 }
 const syncArchSet = () => { $('#archDb').hidden = $('#archForm').kind.value !== 'postgres'; };

@@ -889,7 +889,7 @@
   "conflict.asked": "{into} ブランチと競合したため、このチャットのAIに解決を依頼しました。解決後、続けてマージします。",
   "conflict.again": "{into} ブランチとの競合が繰り返されるため、マージを停止しました。しばらくしてからもう一度マージしてください。",
   "err.mergeFailed": "マージできませんでした: {msg}",
-  "err.noSqlite": "この Node（{ver}）には SQLite がありません。Node 24 以上に上げてください。",
+  "err.noSqlite": "この Node（{ver}）には SQLite がありません。Node 22.13 以上に上げてください。",
   "err.needPg": "PostgreSQL を使うには、先に lycao フォルダで `pnpm add pg` を実行してください。",
   "arch.badUrl": "アドレスを読めません",
   "err.archNoChat": "削除する会話が見つかりません。",

@@ -889,7 +889,7 @@
   "conflict.asked": "与 {into} 分支冲突，已请此聊天的 AI 解决。解决后会继续合并。",
   "conflict.again": "与 {into} 分支反复冲突，已停止合并。请稍后再次合并。",
   "err.mergeFailed": "无法合并：{msg}",
-  "err.noSqlite": "此 Node（{ver}）不含 SQLite，请升级到 Node 24 或更高版本。",
+  "err.noSqlite": "此 Node（{ver}）不含 SQLite，请升级到 Node 22.13 或更高版本。",
   "err.needPg": "要使用 PostgreSQL，请先在 lycao 目录中运行 `pnpm add pg`。",
   "arch.badUrl": "无法读取地址",
   "err.archNoChat": "未找到要删除的对话。",

@@ -264,12 +264,12 @@
       <div id="setPane-arch" role="tabpanel" aria-labelledby="setTab-arch" hidden>
       <form id="archForm">
         <label class="ck"><input type="checkbox" name="on"><span><b data-i18n="arch.enableTitle">대화를 저장합니다</b><span data-i18n="arch.enableDesc">사용자 메시지와 AI 응답만 저장합니다. AI가 읽은 파일과 명령 결과는 저장하지 않습니다.</span></span></label>
-        <fieldset><legend data-i18n="arch.dest">저장 위치</legend>
+        <fieldset id="archWhere"><legend data-i18n="arch.dest">저장 위치</legend>
           <label class="ck"><input type="radio" name="kind" value="sqlite"><span><b data-i18n="arch.sqliteTitle">이 컴퓨터의 파일</b><span data-i18n="arch.sqliteDesc">별도 설정이 필요 없습니다 (SQLite, ~/.lycao/archive.db).</span></span></label>
-          <label class="ck"><input type="radio" name="kind" value="postgres"><span><b data-i18n="arch.pgTitle">내 PostgreSQL</b><span data-i18n="arch.pgDesc">사용 중인 DB에 dugout_ 접두사 테이블을 생성해 저장합니다.</span></span></label>
+          <label class="ck" data-pg><input type="radio" name="kind" value="postgres"><span><b data-i18n="arch.pgTitle">내 PostgreSQL</b><span data-i18n="arch.pgDesc">사용 중인 DB에 dugout_ 접두사 테이블을 생성해 저장합니다.</span></span></label>
           <div id="archDb" hidden><input name="db" type="text" autocomplete="off" spellcheck="false" aria-label="PostgreSQL URL"><small data-i18n="arch.pgNote">주소와 비밀번호는 이 컴퓨터의 설정 파일에 저장합니다. 다른 컴퓨터의 DB를 넣으면 대화가 해당 외부 DB로 전송됩니다.</small></div>
         </fieldset>
-        <ul><li data-i18n="arch.warn1">비밀번호나 키처럼 보이는 문자열은 가리지만, 모두 감지하지는 못합니다.</li><li data-i18n="arch.warn2">저장 위치를 변경해도 기존에 저장된 대화는 이동하지 않습니다.</li><li data-i18n="arch.warn3">저장된 대화를 삭제하면 복구할 수 없습니다.</li></ul>
+        <ul><li data-i18n="arch.warn1">비밀번호나 키처럼 보이는 문자열은 가리지만, 모두 감지하지는 못합니다.</li><li data-pg data-i18n="arch.warn2">저장 위치를 변경해도 기존에 저장된 대화는 이동하지 않습니다.</li><li data-i18n="arch.warn3">저장된 대화를 삭제하면 복구할 수 없습니다.</li></ul>
         <div class="afoot"><span id="archErr" role="alert"></span><span id="archOk" role="status"></span><button type="submit" class="btn sm" id="archGo" data-i18n="common.save">저장</button></div>
       </form>
       </div>

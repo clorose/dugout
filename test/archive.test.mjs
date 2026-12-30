@@ -265,3 +265,8 @@ test('살아 있는 git 워크트리의 대화는 원래 레포 이름으로 묶
   assert.equal(projectOf(realpathSync(wt)), 'shop-api');
   assert.equal(projectOf(realpathSync(repo)), 'shop-api');
 });
+
+test('DB를 처음 여는 순간에 목록·저장·열기가 겹쳐도 하나만 열어 모두 답한다', async () => {
+  await fresh({ on: false }); writeFileSync(file('busy'), line('user', '겹쳐서 부른 말')); await setArchive({ on: true });
+  const [n, ...l] = await Promise.all([syncArchive(), listArchive(), listArchive(), archivedTurns('없는 것')]); assert.equal(n, 1); assert.ok(l.slice(0, 2).every(x => !x.error)); assert.equal((await listArchive()).total, 1);
+});

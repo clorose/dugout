@@ -31,7 +31,7 @@
 
 ### Web UI / CLI（macOS · Linux · WSL）
 
-需要 macOS 或 Linux（含 WSL）上的 **Node 20+**（Discord 机器人需要 **Node 22+**，内置 SQLite 历史记录库需要 **Node 24+**）。
+需要 macOS 或 Linux（含 WSL）上的 **Node 20+**（Discord 机器人需要 **Node 22+**，内置 SQLite 历史记录库需要 **Node 22.13+**）。
 
 ```bash
 npm i -g lycao      # 安装 lycao、lycao-ui、lycao-discord 命令
@@ -216,7 +216,7 @@ lycao --room <ID> "缓存失效策略怎么处理？"
 
 ## 历史记录库（可选）
 
-默认关闭。在侧边栏的 `历史记录库` 中点击 **开启保存** 后，每分钟会将 Claude Code 的用户指令与 AI 回复增量归档至 `~/.lycao/archive.db`（SQLite，需 **Node 24+**）或 PostgreSQL（`pnpm add pg`），避免旧对话被清理。
+默认关闭。在侧边栏的 `历史记录库` 中点击 **开启保存** 后，每分钟会将 Claude Code 的用户指令与 AI 回复增量归档至 `~/.lycao/archive.db`（SQLite，需 **Node 22.13+**），避免旧对话被清理。
 
 ## 跨设备使用
 

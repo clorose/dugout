@@ -889,7 +889,7 @@
   "conflict.asked": "It conflicts with the {into} branch, so the AI in this chat was asked to resolve it. The merge continues once it is resolved.",
   "conflict.again": "It keeps conflicting with the {into} branch, so the merge was stopped. Try merging again in a moment.",
   "err.mergeFailed": "Could not merge: {msg}",
-  "err.noSqlite": "This Node ({ver}) has no SQLite. Please upgrade to Node 24 or later.",
+  "err.noSqlite": "This Node ({ver}) has no SQLite. Please upgrade to Node 22.13 or later.",
   "err.needPg": "To use PostgreSQL, first run `pnpm add pg` in the lycao folder.",
   "arch.badUrl": "unreadable address",
   "err.archNoChat": "The chat to delete was not found.",
