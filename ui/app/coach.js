@@ -14,12 +14,14 @@ async function openCoach(p, go = true) {
   (DASHDATA.coaches ??= {})[p] = { id: r.id, mode: 'solo', members: [], status: 'new', projectName: p, waits: 0 };
   open(r.id, go);
 }
+// 내 답을 기다리는 채팅 수
+const coachAsks = p => talksOf(DASHDATA, p).filter(x => !x.archived && (asked(x.id) || x.asking || x.source && x.status !== 'working' && ['blocked', 'waiting'].includes(x.state))).length;
 // 지금 상태 한 줄: 내가 할 것이 먼저다
 function coachSay(p) {
-  const c = coachOf(p), l = talksOf(DASHDATA, p).filter(x => !x.archived), ask = l.filter(x => asked(x.id) || x.asking || x.source && x.status !== 'working' && ['blocked', 'waiting'].includes(x.state)).length, fresh = l.filter(isNew).length, busy = l.filter(x => x.status === 'working').length;
+  const c = coachOf(p), l = talksOf(DASHDATA, p).filter(x => !x.archived), ask = coachAsks(p), fresh = l.filter(isNew).length, busy = l.filter(x => x.status === 'working').length;
   return c?.status === 'working' ? tr('coach.sayBusy') : c?.unseen && c.reply?.text ? c.reply.text : ask ? tr('coach.sayAsk', { n: ask }) : c?.waits ? tr('coach.sayWait', { n: c.waits }) : fresh ? tr('coach.sayNew', { n: fresh }) : busy ? tr('coach.sayWork', { n: busy }) : tr('coach.sayIdle');
 }
-const coachRow = p => { const c = coachOf(p); return `<button type="button" class="crow${c && c.id === current ? ' sel' : ''}${c?.unseen ? ' unseen' : ''}" data-coach><span class="cface">${COACH_SVG}</span><span class="ct"><b>${esc(tr('coach.title'))}</b><span>${esc(coachSay(p))}</span></span></button>`; };
+const coachRow = p => { const c = coachOf(p); return `<button type="button" class="crow${c && c.id === current ? ' sel' : ''}${c?.unseen ? ' unseen' : ''}" data-coach data-asks="${coachAsks(p)}"><span class="cface">${COACH_SVG}</span><span class="ct"><b>${esc(tr('coach.title'))}</b><span>${esc(coachSay(p))}</span></span></button>`; };
 
 // 원래 폴더의 브랜치 (lib/home-folder.mjs). 늘 기본 브랜치여야 합친 결과가 보인다. 아니면 빨갛게 알리고, 누르면 하던 작업을 새 작업 폴더로 옮긴 뒤 돌린다
 let homeBusy = null;
@@ -60,7 +62,7 @@ function projectHtml(d) {
   const [chats, debates] = projTalks(PROJECT), srv = SRV.project === PROJECT ? SRV.list : null, idle = IDLE.get(PROJECT)?.list ?? null;
   const tabs = [['chat', 'proj.chats', chats.length, ICON.chat], ['debate', 'proj.debates', debates.length, ICON.talk], ['server', 'proj.servers', srv?.length, ICON.plug(false)], ['tree', 'proj.trees', idle?.length, WH.branch]]
     .filter(([k]) => k !== 'tree' || idle?.length || PTAB === 'tree') // 남은 것이 없으면 탭도 없다
-    .map(([k, key, n, icon]) => `<button type="button" role="tab" data-ptab="${k}" aria-selected="${PTAB === k}" tabindex="${PTAB === k ? 0 : -1}">${icon}${esc(tr(key))}<span>${n ?? ''}</span></button>`).join('');
+    .map(([k, key, n, icon]) => `<button type="button" role="tab" data-ptab="${k}" data-n="${n ?? ''}" aria-selected="${PTAB === k}" tabindex="${PTAB === k ? 0 : -1}">${icon}${esc(tr(key))}<span>${n ?? ''}</span></button>`).join('');
   return `<div class="phead">${coachRow(PROJECT)}${homeRow(PROJECT)}<div class="ptabs" role="tablist">${tabs}</div></div>${PTAB === 'server' ? serverTab(srv) : PTAB === 'tree' ? treeTab(idle) : PTAB === 'debate' ? chatTab(d, debates, 'empty.debatesTitle', 'empty.debatesDesc') : chatTab(d, chats, 'empty.talksTitle', 'empty.talksDesc')}`;
 }
 // 채팅은 정한 순서 그대로 두고, 보관한 것만 맨 아래에 접어 둔다 (진행 중처럼 활동 중·대기 중으로 나누지 않는다)
@@ -129,7 +131,7 @@ function treeTab(l) {
   const swept = IDLE.get(PROJECT)?.swept ?? [], note = swept.length ? `<p class="wtnote">${esc(tr('wt.swept', { n: swept.length, names: swept.slice(0, 3).map(x => x.branch).join(', ') }))}</p>` : '';
   if (!l.length) return pEmpty('empty.treesTitle') + note;
   return `<section class="dsec plist idle"><ul>${l.map(w => { const name = w.branch ?? tr('wt.detached', { at: w.head }), left = leftWords(w);
-    return `<li>${WH.branch}<div><b>${esc(name)}</b><small title="${esc(w.path)}">${left ? `<em>${esc(left)}</em>` : esc(w.path)}</small></div><button type="button" class="qb" data-wtopen="${esc(w.path)}" aria-label="${esc(`${name} · ${tr('wt.open')}`)}">${esc(tr('wt.open'))}</button><button type="button" class="qb stop" data-wtdel="${esc(w.path)}" aria-label="${esc(`${name} · ${tr('act.delete')}`)}">${esc(tr('act.delete'))}</button></li>`; }).join('')}</ul>${note}</section>`;
+    return `<li data-files="${w.files}" data-commits="${w.commits}">${WH.branch}<div><b>${esc(name)}</b><small title="${esc(w.path)}">${left ? `<em>${esc(left)}</em>` : esc(w.path)}</small></div><button type="button" class="qb" data-wtopen="${esc(w.path)}" aria-label="${esc(`${name} · ${tr('wt.open')}`)}">${esc(tr('wt.open'))}</button><button type="button" class="qb stop" data-wtdel="${esc(w.path)}" aria-label="${esc(`${name} · ${tr('act.delete')}`)}">${esc(tr('act.delete'))}</button></li>`; }).join('')}</ul>${note}</section>`;
 }
 function pickTab(k) { PTAB = k; shown = PAGE; $('#dashBody').scrollTop = 0; renderDash(); $(`#dashList [data-ptab="${k}"]`)?.focus({ preventScroll: true }); }
 $('#dashList').addEventListener('click', e => {
@@ -170,7 +172,7 @@ function leftHtml(d) {
   const push = d.ahead ? tr('coach.notPushed', { n: d.ahead }) : '';
   if (!d.left.length) return `<p class="cdone${push ? ' some' : ''}">${esc([tr('coach.allIn', { into: d.into }), push].filter(Boolean).join(' · '))}</p>`;
   const cut = leftAll ? d.left : d.left.slice(0, LEFT_ROWS), more = d.left.length - cut.length;
-  return `<h2>${esc(tr('coach.leftTitle'))}</h2>${cut.map(x => `<div class="step"><span>${rowNo(x.id)}<button type="button" class="tlk" data-talk="${esc(x.id)}">${esc(x.title)}</button></span><em>${esc([x.files && tr('wt.files', { n: x.files }), x.commits && tr('wt.commits', { n: x.commits, base: d.into })].filter(Boolean).join(' · '))}</em></div>`).join('')}${more ? `<button type="button" class="cmore" data-leftall>${esc(tr('coach.leftMore', { n: more }))}</button>` : ''}${push ? `<p class="cdone some">${esc(push)}</p>` : ''}`;
+  return `<h2>${esc(tr('coach.leftTitle'))}</h2>${cut.map(x => `<div class="step" data-files="${x.files}" data-commits="${x.commits}"><span>${rowNo(x.id)}<button type="button" class="tlk" data-talk="${esc(x.id)}">${esc(x.title)}</button></span><em>${esc([x.files && tr('wt.files', { n: x.files }), x.commits && tr('wt.commits', { n: x.commits, base: d.into })].filter(Boolean).join(' · '))}</em></div>`).join('')}${more ? `<button type="button" class="cmore" data-leftall>${esc(tr('coach.leftMore', { n: more }))}</button>` : ''}${push ? `<p class="cdone some">${esc(push)}</p>` : ''}`;
 }
 $('#roomW').addEventListener('click', e => { if (e.target.closest('[data-leftall]')) { leftAll = true; drawPlan($('#roomW'), lastView?.watches ?? []); } });
 function drawPlan(box, list) {
@@ -179,6 +181,6 @@ function drawPlan(box, list) {
   // stay = 끝나서 결과는 받았고, 그 작업이 머지되기를 기다리는 것 (lib/watch.mjs). 저쪽이 다시 일하면(busy) 다시 끝나기를 기다린다
   const landing = w => w.stay && !w.busy;
   // check = 커밋·머지를 시켜 두고 lycao가 확인하는 것 (lib/commit-ask.mjs)
-  const html = leftHtml(LEFT.get(current)?.d) + (list.length ? `<h2>${esc(tr('coach.plan'))}</h2>${list.map(w => `<div class="step" data-w="${esc(w.id)}"><span>${w.check || landing(w) ? talkBtn(w) : esc(tr('coach.when', { title: '\u0001' })).replace('\u0001', () => talkBtn(w))} ${esc(w.task ?? '')}</span><em>${esc(tr(w.check ? 'coach.doing' : landing(w) ? 'coach.landing' : 'coach.waiting'))}</em><button type="button" class="x" data-wx aria-label="${esc(tr('watch.cancel'))}" title="${esc(tr('watch.cancel'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`).join('')}` : '');
+  const html = leftHtml(LEFT.get(current)?.d) + (list.length ? `<h2>${esc(tr('coach.plan'))}</h2>${list.map(w => `<div class="step" data-w="${esc(w.id)}" data-st="${w.check ? 'doing' : landing(w) ? 'landing' : 'waiting'}"><span>${w.check || landing(w) ? talkBtn(w) : esc(tr('coach.when', { title: '\u0001' })).replace('\u0001', () => talkBtn(w))} ${esc(w.task ?? '')}</span><em>${esc(tr(w.check ? 'coach.doing' : landing(w) ? 'coach.landing' : 'coach.waiting'))}</em><button type="button" class="x" data-wx aria-label="${esc(tr('watch.cancel'))}" title="${esc(tr('watch.cancel'))}">${qIcon('M6 6l12 12M18 6L6 18')}</button></div>`).join('')}` : '');
   box.classList.add('cplan'); if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }

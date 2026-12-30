@@ -13,15 +13,15 @@ for (const [name, viewport] of [['데스크톱', { width: 1440, height: 900 }], 
     app.seedRoom('r-a', { title: '메인', cwd: repo, seen: Date.now(), history: [{ kind: 'user', ts: ago(65000), text: '해줘' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(60000), text: '답' }] });
     app.seedRoom('r-b', { title: '워크트리', cwd: wt('talk'), seen: Date.now(), history: [{ kind: 'user', ts: ago(65000), text: '해줘' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(60000), text: '답' }] });
     const go = () => page.evaluate(() => pickFilter(null, 'alpha-web')), tab = page.locator('[data-ptab="tree"]'), again = () => page.evaluate(() => { IDLE.clear(); return refresh(); }), box = page.locator('#dashList .idle');
-    await gotoApp(page, app); await go(); await expect(tab).toHaveText('남은 워크트리2'); await expect(box.locator('li')).toHaveCount(0);
+    await gotoApp(page, app); await go(); await expect(tab).toHaveAttribute('data-n', '2'); await expect(box.locator('li')).toHaveCount(0);
     await expect(page.locator('#dashList .talks .dr')).toHaveCount(2); // 워크트리에서 하는 대화도 원래 프로젝트에 묶인다
-    await tab.click(); await expect(box.locator('li')).toHaveCount(2); await expect(box.locator('li').first()).toContainText('fix/two'); await expect(box.locator('li').first()).toContainText('변경 파일 1개');
+    await tab.click(); await expect(box.locator('li')).toHaveCount(2); await expect(box.locator('li').first()).toContainText('fix/two'); await expect(box.locator('li').first()).toHaveAttribute('data-files', '1');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.evaluate(() => refresh()); await expect(box.locator('li')).toHaveCount(2);
     await page.screenshot({ path: test.info().outputPath('open.png') });
-    await box.locator('li').first().locator('[data-wtopen]').click(); await expect(page.locator('#whoNote')).toContainText('새 워크트리를 만들지 않고'); await page.screenshot({ path: test.info().outputPath('new.png') });
+    await box.locator('li').first().locator('[data-wtopen]').click(); await expect(page.locator('#newForm')).toBeVisible(); await page.screenshot({ path: test.info().outputPath('new.png') });
     await page.locator('#newForm [name="text"]').fill('이어서 해줘'); await page.locator('#create').click(); await expect(page.locator('#log')).toContainText('번째 답입니다', { timeout: 15000 });
     const id = await page.evaluate(() => current), st = app.state(id); expect([st.cwd, st.worktree ?? null, st.mode]).toEqual([wt('two'), null, 'solo']); expect(app.git(repo, 'worktree', 'list').trim().split('\n')).toHaveLength(4); expect(app.git(wt('two'), 'status', '--porcelain')).toContain('a.txt');
-    await go(); await again(); await page.locator('[data-ptab="chat"]').click(); await expect(page.locator(`#dashList .talks .dr[data-id="${id}"]`)).toContainText('fix/two'); await expect(tab).toHaveText('남은 워크트리1');
+    await go(); await again(); await page.locator('[data-ptab="chat"]').click(); await expect(page.locator(`#dashList .talks .dr[data-id="${id}"]`)).toContainText('fix/two'); await expect(tab).toHaveAttribute('data-n', '1');
     await tab.click(); await box.locator('[data-wtdel]').click(); await expect(page.locator('dialog[open]')).toBeVisible(); await page.screenshot({ path: test.info().outputPath('del.png') }); await page.locator('dialog[open] button').last().click(); await expect(box.locator('li')).toHaveCount(0); expect(existsSync(wt('one'))).toBe(false); expect(app.git(repo, 'branch', '--list', 'feat/one')).toContain('feat/one');
     await page.locator('[data-ptab="chat"]').click(); await expect(tab).toHaveCount(0); // 남은 것이 없으면 탭도 없다
   } finally { await app.stop(); }
