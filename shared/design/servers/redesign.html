@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lycao 서버 화면 리디자인 시안 (A · B · C)</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --side: #f6f6f7;
+    --raise: #ffffff;
+    --soft: #f1f1f3;
+    --hover: rgba(15, 15, 25, .04);
+    --sel: rgba(23, 23, 25, .065);
+    --sel-line: rgba(23, 23, 25, .22);
+    --line: rgba(15, 15, 25, .08);
+    --line-2: rgba(15, 15, 25, .14);
+    --line-3: rgba(15, 15, 25, .24);
+    --text: #17181c;
+    --tx-2: #55575f;
+    --muted: #6b6d77;
+    --accent: #242428;
+    --on-accent: #ffffff;
+    --red: #d6403a;
+    --red-bg: rgba(214, 64, 58, .08);
+    --red-line: rgba(214, 64, 58, .28);
+    --green: #1d9560;
+    --amber: #b57614;
+    --shadow: rgba(20, 20, 40, .14);
+    --sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0d0e10;
+    --side: #0a0b0d;
+    --raise: #16171b;
+    --soft: #1c1d22;
+    --hover: rgba(255, 255, 255, .045);
+    --sel: rgba(255, 255, 255, .075);
+    --sel-line: rgba(255, 255, 255, .22);
+    --line: rgba(255, 255, 255, .07);
+    --line-2: rgba(255, 255, 255, .12);
+    --line-3: rgba(255, 255, 255, .2);
+    --text: #ececef;
+    --tx-2: #a3a4ad;
+    --muted: #8a8c96;
+    --accent: #ecebe6;
+    --on-accent: #171719;
+    --red: #f0716b;
+    --red-bg: rgba(240, 113, 107, .12);
+    --red-line: rgba(240, 113, 107, .3);
+    --green: #4fc28a;
+    --amber: #e3a94b;
+    --shadow: rgba(0, 0, 0, .55);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    font: 14px/1.45 var(--sans);
+    color: var(--text);
+    background: var(--side);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  input { font: inherit; color: inherit; }
+
+  /* 상단 시안 전환 바 */
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+    padding: 10px 16px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line-2);
+  }
+  .topbar h1 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
+  .seg {
+    display: inline-flex; padding: 2px; border-radius: 8px;
+    background: var(--soft); box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .seg button {
+    padding: 5px 11px; border-radius: 6px;
+    font-size: 12.5px; font-weight: 500; color: var(--tx-2); white-space: nowrap;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--raise); color: var(--text); font-weight: 650;
+    box-shadow: 0 1px 2px rgba(0,0,0,.06), inset 0 0 0 1px var(--line-2);
+  }
+  .top-right { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .concept-note {
+    width: 100%;
+    padding: 8px 16px;
+    background: var(--side);
+    border-bottom: 1px solid var(--line);
+    font-size: 12.5px; color: var(--tx-2);
+    display: block;
+  }
+  .concept-note b { color: var(--text); font-weight: 650; }
+
+  /* 실제 lycao 앱 프레임 */
+  .shell {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    height: calc(100vh - 88px);
+    background: var(--bg);
+  }
+  /* 왼쪽 내비 (실제 앱과 동일) */
+  .nav {
+    width: 210px; flex: none;
+    background: var(--side);
+    border-right: 1px solid var(--line);
+    padding: 12px 8px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; padding: 4px 8px 12px; font-weight: 700; font-size: 15px; }
+  .brand small { margin-left: auto; font-size: 11px; color: var(--muted); font-weight: 500; padding: 1px 6px; border-radius: 99px; background: var(--soft); }
+  .nfl {
+    display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px;
+    border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--tx-2); text-align: left; width: 100%;
+  }
+  .nfl:hover { background: var(--hover); color: var(--text); }
+  .nfl.on { background: var(--soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
+  .nfl .c { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .nfl .pj {
+    width: 18px; height: 18px; border-radius: 5px; background: var(--soft);
+    box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center;
+    font-size: 10px; font-weight: 700; color: var(--tx-2); flex: none;
+  }
+  .nfl .dot-on { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex: none; }
+  .nav-sep { height: 1px; background: var(--line); margin: 8px 6px; }
+  .nav-lbl { font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 6px 8px 2px; }
+
+  /* 가운데 목록 칼럼 (실제 앱 400px) */
+  .listcol {
+    width: 400px; min-width: 340px; flex: none;
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0;
+    background: var(--bg);
+  }
+  .lhead {
+    padding: 14px 14px 10px;
+    border-bottom: 1px solid var(--line);
+    display: grid; gap: 10px;
+  }
+  .lh { display: flex; align-items: center; gap: 8px; }
+  .lh h2 { margin: 0; font-size: 15px; font-weight: 650; }
+  .lh .cnt {
+    min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+    background: var(--soft); font-size: 11.5px; font-weight: 600; color: var(--tx-2);
+    display: inline-grid; place-items: center; font-variant-numeric: tabular-nums;
+  }
+  .lh .act {
+    margin-left: auto; height: 28px; padding: 0 10px; border-radius: 6px;
+    border: 1px solid var(--line-2); font-size: 12.5px; font-weight: 600; color: var(--text);
+  }
+  .lh .act:hover { background: var(--hover); }
+  .dsearch {
+    display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px;
+    border-radius: 8px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+  .dsearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 13px; }
+  .dsearch input::placeholder { color: var(--muted); }
+  .dsearch .ftog {
+    flex: none; height: 24px; padding: 0 8px; border-radius: 5px;
+    font-size: 11.5px; font-weight: 600; color: var(--tx-2);
+  }
+  .dsearch .ftog:hover { background: var(--hover); color: var(--text); }
+  .dsearch .ftog[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+  .lbody { flex: 1; overflow-y: auto; padding: 8px 8px 28px; }
+
+  /* 프로젝트 헤더 (코치 + 탭) */
+  .phead { margin: -8px -8px 8px; padding: 8px 8px 0; background: var(--bg); position: sticky; top: -8px; z-index: 3; }
+  .crow {
+    display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 10px; align-items: center;
+    padding: 8px 10px; border-radius: 8px;
+  }
+  .crow:hover { background: var(--hover); }
+  .cface {
+    width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: var(--on-accent);
+    display: grid; place-items: center; font-size: 13px; font-weight: 700;
+  }
+  .crow b { display: block; font-size: 13.5px; font-weight: 600; }
+  .crow span { display: block; font-size: 12.5px; color: var(--tx-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ptabs {
+    display: flex; gap: 18px; margin: 4px 6px 0;
+    box-shadow: inset 0 -1px var(--line-2);
+  }
+  .ptabs span {
+    padding: 8px 0 9px; font-size: 13px; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap;
+  }
+  .ptabs span.on { color: var(--text); font-weight: 650; border-color: var(--text); }
+  .ptabs small { margin-left: 4px; color: var(--muted); font-weight: 400; font-size: 12px; }
+
+  /* 공통 최소 상태 점 (단 1개, 6px) */
+  .sdot { width: 7px; height: 7px; border-radius: 50%; flex: none; display: inline-block; }
+  .sdot.on { background: var(--green); }
+  .sdot.off { border: 1.5px solid var(--muted); opacity: .55; }
+  .sdot.busy { background: var(--amber); }
+
+  /* 공통 무채색 섹션 헤더 */
+  .sec-h {
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 10px 4px;
+    font-size: 11.5px; font-weight: 600; color: var(--muted);
+  }
+  .sec-h.sep { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .sec-h .n { font-variant-numeric: tabular-nums; font-weight: 500; }
+  .sec-h button.fold {
+    display: flex; align-items: center; gap: 5px; width: 100%;
+    padding: 4px 6px; margin: -4px -6px; border-radius: 6px;
+    font: inherit; color: var(--muted); text-align: left;
+  }
+  .sec-h button.fold:hover { background: var(--hover); color: var(--text); }
+  .sec-h .stopall {
+    margin-left: auto; font-size: 11.5px; color: var(--tx-2); padding: 2px 7px; border-radius: 5px;
+  }
+  .sec-h .stopall:hover { background: var(--red-bg); color: var(--red); }
+
+  /* 공통 무채색 포트 링크/버튼 (초록 알약 배지 금지!) */
+  .plink {
+    display: inline-flex; align-items: center; gap: 2px;
+    font: 550 12px/1.3 var(--mono); font-variant-numeric: tabular-nums;
+    color: var(--text); text-decoration: none;
+    padding: 1px 5px; border-radius: 4px; background: var(--soft);
+    white-space: nowrap; flex: none;
+  }
+  .plink:hover { background: var(--line-2); }
+  .plink.off { color: var(--muted); background: transparent; padding: 0; font-weight: 500; }
+  .plink.busy { color: var(--amber); background: transparent; padding: 0; font-weight: 600; }
+  .alt-arrow { font: 500 11.5px/1.3 var(--mono); color: var(--muted); white-space: nowrap; }
+
+  /* 공통 조용한 액션 버튼 */
+  .actbtn {
+    flex: none; height: 26px; padding: 0 9px; border-radius: 6px;
+    font-size: 12px; font-weight: 600; color: var(--tx-2);
+    white-space: nowrap;
+  }
+  .actbtn:hover { background: var(--hover); color: var(--text); }
+  .actbtn.start { border: 1px solid var(--line-2); background: var(--bg); color: var(--text); }
+  .actbtn.start:hover { border-color: var(--line-3); background: var(--soft); }
+  .actbtn.stop:hover { background: var(--red-bg); color: var(--red); }
+  .pjt { font-weight: 650; color: var(--text); margin-right: 5px; }
+
+  .addrow {
+    display: flex; align-items: center; gap: 7px;
+    margin: 10px 4px 0; padding: 6px 8px; border-radius: 6px;
+    font-size: 12.5px; color: var(--muted); width: calc(100% - 8px); text-align: left;
+  }
+  .addrow:hover { background: var(--hover); color: var(--text); }
+
+  /* ============================================================
+     A안: 네이티브 2줄 리스트 (채팅 목록과 완전 일체형)
+     ============================================================ */
+  .a-row {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    align-items: center;
+    padding: 9px 10px 9px 11px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+  }
+  .a-row + .a-row { margin-top: 2px; }
+  .a-row:hover { background: var(--hover); }
+  .a-row.sel { background: var(--sel); border-color: var(--sel-line); }
+  .a-row.off .a-nm { color: var(--tx-2); font-weight: 500; }
+  .a-dot { display: grid; place-items: center; }
+  .a-nm {
+    min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .a-sub {
+    grid-column: 2 / 4;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    font-size: 12px; color: var(--muted); margin-top: 2px; min-width: 0;
+  }
+  .a-src {
+    font-family: var(--mono); font-size: 11.5px; color: var(--muted);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+  }
+  .a-sep { color: var(--line-3); }
+  .a-dur { font-variant-numeric: tabular-nums; margin-left: auto; flex: none; font-size: 11.5px; }
+
+  /* ============================================================
+     B안: 포트 레일 표 (Port-First Ledger — 포트 세로 정렬)
+     ============================================================ */
+  .b-tbl { display: flex; flex-direction: column; }
+  .b-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    padding: 9px 8px 9px 12px;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .b-row:first-child { border-top: 1px solid var(--line); }
+  .b-row:hover { background: var(--hover); }
+  .b-row.sel { background: var(--sel); }
+  .b-row.on::before {
+    content: ""; position: absolute; left: 0; top: 8px; bottom: 8px;
+    width: 2.5px; border-radius: 2px; background: var(--green);
+  }
+  .b-row.busy::before {
+    content: ""; position: absolute; left: 0; top: 8px; bottom: 8px;
+    width: 2.5px; border-radius: 2px; background: var(--amber);
+  }
+  .b-ports {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    font: 600 12.5px/1.35 var(--mono); font-variant-numeric: tabular-nums;
+  }
+  .b-ports a {
+    color: var(--text); text-decoration: none;
+    border-bottom: 1px dashed var(--line-3);
+  }
+  .b-ports a:hover { border-bottom-color: var(--text); }
+  .b-ports .p-off { color: var(--muted); font-weight: 500; }
+  .b-ports .p-alt { font-size: 10.5px; font-weight: 500; color: var(--muted); }
+  .b-ports .p-busy { color: var(--amber); }
+  .b-main { min-width: 0; }
+  .b-nm {
+    font-size: 13.5px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .b-row.off .b-nm { color: var(--tx-2); font-weight: 500; }
+  .b-meta {
+    margin-top: 1px; font-size: 11.5px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .b-meta code { font-family: var(--mono); font-size: 11px; }
+
+  /* ============================================================
+     C안: 초고밀도 1줄 리스트 (Compact Single-Row — 포트 우측 고정)
+     ============================================================ */
+  .c-row {
+    display: flex; align-items: center; gap: 8px;
+    min-height: 40px; padding: 5px 6px 5px 10px;
+    border-radius: 7px; border: 1px solid transparent;
+    cursor: pointer;
+  }
+  .c-row + .c-row { margin-top: 1px; }
+  .c-row:hover { background: var(--hover); }
+  .c-row.sel { background: var(--sel); border-color: var(--sel-line); }
+  .c-tx { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
+  .c-nm {
+    flex: 0 1 auto; min-width: 80px;
+    font-size: 13.5px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .c-row.off .c-nm { color: var(--tx-2); font-weight: 500; }
+  .c-src {
+    flex: 0 99 auto; min-width: 0;
+    font: 400 11.5px/1 var(--mono); color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .c-ports { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+  .c-ico {
+    flex: none; width: 26px; height: 26px; border-radius: 6px;
+    display: grid; place-items: center; color: var(--muted);
+  }
+  .c-ico:hover { background: var(--soft); color: var(--text); }
+  .c-ico.stop:hover { background: var(--red-bg); color: var(--red); }
+  .c-ico svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ============================================================
+     오른쪽 상세 패널 (공통 — AI 이름 + 포트/대체 포트 설정 + 로그)
+     ============================================================ */
+  .detail {
+    flex: 1; min-width: 0;
+    display: flex; flex-direction: column;
+    background: var(--bg);
+  }
+  .dhead {
+    min-height: 56px; padding: 10px 20px;
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .dhead-tx { flex: 1; min-width: 0; }
+  .dhead-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .dhead h3 {
+    margin: 0; font-size: 15.5px; font-weight: 650;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .dhead .origin {
+    font-size: 11px; font-weight: 550; color: var(--muted);
+    padding: 1px 6px; border-radius: 4px; background: var(--soft);
+    white-space: nowrap; flex: none;
+  }
+  .dhead small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .dacts { display: flex; align-items: center; gap: 6px; flex: none; }
+  .dbtn {
+    height: 30px; padding: 0 11px; border-radius: 6px;
+    border: 1px solid var(--line-2); font-size: 12.5px; font-weight: 600; color: var(--text);
+    background: var(--raise);
+  }
+  .dbtn:hover { background: var(--hover); }
+  .dbtn.pri { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+  .dbtn.pri:hover { opacity: .88; }
+  .dbtn.danger:hover { border-color: var(--red-line); background: var(--red-bg); color: var(--red); }
+
+  /* 메타 + 포트/대체 포트 제어 영역 */
+  .dmeta {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 8px 16px;
+    font-size: 13px;
+    align-items: center;
+  }
+  .dmeta dt { color: var(--muted); font-size: 12.5px; }
+  .dmeta dd { margin: 0; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .dmeta code { font: 12.5px/1.4 var(--mono); color: var(--text); }
+  .inline-edit {
+    font-size: 12px; font-weight: 600; color: var(--tx-2);
+    padding: 2px 7px; border-radius: 5px;
+  }
+  .inline-edit:hover { background: var(--soft); color: var(--text); }
+
+  /* 포트·대체 포트 인라인 설정 박스 */
+  .port-editor {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: var(--side);
+    border: 1px solid var(--line-2);
+    display: grid; gap: 10px;
+  }
+  .pe-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pe-field { display: flex; flex-direction: column; gap: 4px; }
+  .pe-field label { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .pe-field input {
+    width: 112px; height: 30px; padding: 0 9px; border-radius: 6px;
+    border: 1px solid var(--line-2); background: var(--bg);
+    font: 600 13px/1 var(--mono); outline: 0;
+  }
+  .pe-field input:focus { border-color: var(--accent); }
+  .pe-hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .pe-foot { display: flex; align-items: center; gap: 8px; }
+  .pe-msg { font-size: 12px; color: var(--green); font-weight: 500; }
+
+  .busy-bar {
+    margin: 12px 20px 0; padding: 9px 12px; border-radius: 8px;
+    background: var(--soft); border: 1px solid var(--line-2);
+    display: flex; align-items: center; gap: 10px; font-size: 12.5px;
+  }
+  .busy-bar span { flex: 1; color: var(--tx-2); }
+  .busy-bar b { color: var(--text); }
+
+  .dlog {
+    flex: 1; overflow: auto; padding: 16px 20px 24px;
+  }
+  .dlog-h { font-size: 12px; color: var(--muted); margin-bottom: 8px; font-weight: 600; }
+  .dlog pre {
+    margin: 0; font: 12.5px/1.6 var(--mono); color: var(--tx-2);
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+
+  /* 모바일 (390px) */
+  @media (max-width: 820px) {
+    .nav, .detail { display: none; }
+    .shell { height: auto; min-height: calc(100vh - 110px); }
+    .listcol { width: 100%; min-width: 0; border-right: 0; }
+    body.show-detail .listcol { display: none; }
+    body.show-detail .detail { display: flex; width: 100%; }
+    .mob-back { display: inline-flex !important; }
+  }
+  .mob-back { display: none; height: 28px; padding: 0 8px; border-radius: 6px; font-size: 13px; color: var(--tx-2); align-items: center; }
+  .mob-back:hover { background: var(--hover); color: var(--text); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>서버 디자인 리디자인</h1>
+  <div class="seg" role="group" aria-label="시안 선택">
+    <button type="button" data-concept="A" aria-pressed="true">A안 · 네이티브 2줄</button>
+    <button type="button" data-concept="B" aria-pressed="false">B안 · 포트 레일 표</button>
+    <button type="button" data-concept="C" aria-pressed="false">C안 · 고밀도 1줄</button>
+  </div>
+  <div class="top-right">
+    <div class="seg" role="group" aria-label="화면 전환">
+      <button type="button" data-scope="project" aria-pressed="true">프로젝트 → 서버</button>
+      <button type="button" data-scope="running" aria-pressed="false">켜진 서버 (전체)</button>
+    </div>
+    <div class="seg" role="group" aria-label="항목 수">
+      <button type="button" data-density="normal" aria-pressed="true">기본 (5개)</button>
+      <button type="button" data-density="many" aria-pressed="false">넘침 (12개)</button>
+    </div>
+    <div class="seg" role="group" aria-label="테마">
+      <button type="button" data-theme="light" aria-pressed="true">라이트</button>
+      <button type="button" data-theme="dark" aria-pressed="false">다크</button>
+    </div>
+  </div>
+</div>
+
+<div class="concept-note" id="conceptNote"></div>
+
+<div class="shell">
+  <aside class="nav" aria-label="사이드바">
+    <div class="brand">lycao <small>v0.1.3</small></div>
+    <button class="nfl" type="button">브리핑 <span class="c">0</span></button>
+    <button class="nfl" type="button">진행 중 <span class="c">5</span></button>
+    <button class="nfl" type="button">토론 <span class="c">4</span></button>
+    <div class="nav-sep"></div>
+    <button class="nfl" id="navRunning" type="button">켜진 서버 <span class="c" id="navRunCnt">5</span></button>
+    <div class="nav-lbl">프로젝트</div>
+    <button class="nfl on" id="navProj" type="button"><span class="pj">A</span> acme-board <span class="dot-on"></span></button>
+    <button class="nfl" type="button"><span class="pj">N</span> nova-api <span class="dot-on"></span></button>
+    <button class="nfl" type="button"><span class="pj">P</span> pixel-shop</button>
+  </aside>
+
+  <section class="listcol">
+    <header class="lhead">
+      <div class="lh">
+        <h2 id="listTitle">acme-board</h2>
+        <span class="cnt" id="listCnt" hidden></span>
+        <button type="button" class="act" id="newChatBtn">+ 새 채팅</button>
+      </div>
+      <div class="dsearch" id="searchWrap">
+        <input id="qIn" type="search" placeholder="이름, 포트, 스크립트 검색">
+        <button type="button" class="ftog" id="onlyOnBtn" aria-pressed="false">켜짐만</button>
+      </div>
+    </header>
+    <div class="lbody" id="listBody"></div>
+  </section>
+
+  <main class="detail" id="detailPane"></main>
+</div>
+
+<script>
+const NOTES = {
+  A: '<b>A안 · 네이티브 2줄 리스트</b> — 초록 그라데이션·카드 테두리 전면 제거. 채팅 목록과 같은 평면 2줄 구조에 AI 이름(1줄) + 포트·대체포트·스크립트(2줄)를 정리해 앱 전체와 이질감이 없습니다.',
+  B: '<b>B안 · 포트 레일 표</b> — 왼쪽 74px 모노스페이스 열에 포트 번호를 세로로 칼정렬. 서버가 10개 이상 쌓여도 "몇 번 포트가 열려 있는지" 가장 빠르게 훑고 바로 클릭할 수 있습니다.',
+  C: '<b>C안 · 고밀도 1줄 리스트</b> — 한 줄(40px)에 상태 점·AI 이름·스크립트·우측 고정 포트를 모두 담아 스크롤 없이 15개 이상 한눈에 봅니다. 클릭하면 오른쪽에서 포트·대체 포트를 바로 제어합니다.',
+};
+
+const BASE_SERVERS = [
+  {
+    id: 's1', project: 'acme-board', name: '개발 전체 서버', origin: 'AI 등록',
+    cmd: 'pnpm run dev:all', src: 'dev:all', dir: '~/dev/acme-board',
+    on: true, ports: [1234, 1999], basePort: 1234, altPort: 1235, since: '2d', by: 'lycao',
+    log: '[web]  VITE v6.1.0 ready in 214 ms\n[web]  ➜ Local: http://localhost:1234/\n[api]  WebSocket + REST listening on :1999\n[web]  02:14:08 [vite] hmr update /src/views/board.tsx',
+  },
+  {
+    id: 's2', project: 'acme-board', name: '실서비스 로컬 서버', origin: 'AI 등록',
+    cmd: '/bin/sh ./scripts/start-prod.sh', src: './scripts/start-prod.sh', dir: '~/dev/acme-board',
+    on: true, ports: [8080], basePort: 8080, altPort: 8081, since: '6h', by: '터미널',
+    log: 'Loading .env.production...\nStarting production bundle via scripts/start-prod.sh\nListening on http://localhost:8080 (workers=2)',
+  },
+  {
+    id: 's3', project: 'acme-board', name: '관리자 대시보드', origin: '직접 이름 지정',
+    cmd: 'pnpm --filter admin dev', src: 'admin · dev', dir: '~/dev/acme-board/apps/admin',
+    on: false, busy: true, ports: [], basePort: 3000, altPort: 3001, since: null, by: null,
+    log: '이전 로그 없음 — 기본 포트 :3000이 다른 프로세스에서 사용 중입니다. 대체 포트 :3001로 바로 켤 수 있습니다.',
+  },
+  {
+    id: 's4', project: 'acme-board', name: '알림 워커 (포트 없음)', origin: 'AI 등록',
+    cmd: 'pnpm run worker:notify', src: 'worker:notify', dir: '~/dev/acme-board',
+    on: false, ports: [], basePort: null, altPort: null, since: null, by: null,
+    log: '포트를 열지 않는 백그라운드 워커입니다. 켜기를 누르면 로그가 여기에 표시됩니다.',
+  },
+  {
+    id: 's5', project: 'acme-board', name: '디자인 토큰 미리보기', origin: 'AI 등록',
+    cmd: '/bin/sh ./tools/preview.sh', src: './tools/preview.sh', dir: '~/dev/acme-board',
+    on: false, ports: [], basePort: 4173, altPort: 4174, since: null, by: null,
+    log: '대기 중 (마지막 실행: 어제 22:10)',
+  },
+  {
+    id: 't1', project: 'acme-board', name: '결제 흐름 확인용 임시 서버', origin: '워크트리 자동 감지',
+    cmd: 'vite --port 4791', src: 'feat/checkout-retry', dir: '~/.lycao/wt/checkout',
+    on: true, temp: true, ports: [4791], basePort: 4791, altPort: null, since: '18m', by: 'Claude 채팅',
+    log: 'VITE ready on http://localhost:4791 (worktree: feat/checkout-retry)',
+  },
+  {
+    id: 't2', project: 'acme-board', name: '긴 워크트리 이름 테스트용 임시 서버 확인', origin: '워크트리 자동 감지',
+    cmd: 'node server.mjs --port 4792', src: '2026-12-30-긴-작업-브랜치-검증', dir: '~/.lycao/wt/verify',
+    on: true, temp: true, ports: [4792], basePort: 4792, altPort: null, since: '4m', by: 'Antigravity',
+    log: 'Listening on http://localhost:4792',
+  },
+  // 다른 프로젝트 (켜진 서버 전체 화면용)
+  {
+    id: 'o1', project: 'nova-api', name: '인증 · 게이트웨이 API', origin: 'AI 등록',
+    cmd: 'uv run fastapi dev --port 8000', src: 'fastapi dev', dir: '~/dev/nova-api',
+    on: true, ports: [8000], basePort: 8000, altPort: 8002, since: '3d', by: 'lycao',
+    log: 'INFO: Uvicorn running on http://127.0.0.1:8000',
+  },
+  {
+    id: 'o2', project: 'nova-api', name: '디스코드 봇', origin: 'AI 등록',
+    cmd: 'pnpm run bot', src: 'bot', dir: '~/dev/nova-api',
+    on: true, ports: [], basePort: null, altPort: null, since: '15d', by: '터미널',
+    log: 'Bot connected as nova-helper#4021 (guilds=3)',
+  },
+];
+
+const EXTRA_SERVERS = [
+  { id: 'e1', project: 'acme-board', name: '스토리북 컴포넌트 카탈로그', origin: 'AI 등록', cmd: 'pnpm storybook', src: 'storybook', dir: '~/dev/acme-board', on: true, ports: [6006], basePort: 6006, altPort: 6007, since: '4h', by: 'lycao', log: 'Storybook 8.5 ready on :6006' },
+  { id: 'e2', project: 'acme-board', name: '로컬 결제 목업 서버', origin: 'AI 등록', cmd: '/bin/sh ./scripts/mock-pay.sh', src: './scripts/mock-pay.sh', dir: '~/dev/acme-board', on: true, ports: [9100, 9101, 9102], basePort: 9100, altPort: 9200, since: '1h', by: 'lycao', log: 'Mock gateway :9100 / webhook :9101 / admin :9102' },
+  { id: 'e3', project: 'acme-board', name: '문서 사이트 미리보기', origin: 'AI 등록', cmd: 'pnpm --filter docs dev', src: 'docs · dev', dir: '~/dev/acme-board/docs', on: false, ports: [], basePort: 4321, altPort: 4322, since: null, by: null, log: '대기 중' },
+  { id: 'e4', project: 'acme-board', name: '이미지 프록시 캐시', origin: 'AI 등록', cmd: '/bin/sh ./scripts/img-proxy.sh', src: './scripts/img-proxy.sh', dir: '~/dev/acme-board', on: false, ports: [], basePort: 7070, altPort: 7071, since: null, by: null, log: '대기 중' },
+  { id: 'e5', project: 'acme-board', name: 'E2E 테스트 전용 백엔드 서버 이름이 아주 긴 경우 확인', origin: 'AI 등록', cmd: 'pnpm run api:e2e', src: 'api:e2e', dir: '~/dev/acme-board', on: false, ports: [], basePort: 5050, altPort: 5051, since: null, by: null, log: '대기 중' },
+  { id: 'e6', project: 'acme-board', name: '실시간 지표 수집기', origin: 'AI 등록', cmd: 'pnpm run metrics', src: 'metrics', dir: '~/dev/acme-board', on: false, ports: [], basePort: 9090, altPort: null, since: null, by: null, log: '대기 중' },
+  { id: 'e7', project: 'acme-board', name: '웹훅 릴레이 터널', origin: '직접 등록', cmd: '/bin/sh ./scripts/relay.sh', src: './scripts/relay.sh', dir: '~/dev/acme-board', on: false, ports: [], basePort: 4040, altPort: 4041, since: null, by: null, log: '대기 중' },
+];
+
+let state = {
+  concept: 'A',
+  scope: 'project', // 'project' | 'running'
+  density: 'normal',
+  q: '',
+  onlyOn: false,
+  tempOpen: false,
+  selectedId: 's1',
+  portEditOpen: true,
+  savedMsg: '',
+  servers: JSON.parse(JSON.stringify(BASE_SERVERS)),
+};
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+function currentPool() {
+  const all = state.density === 'many'
+    ? [...state.servers, ...EXTRA_SERVERS.map(e => state.servers.find(x => x.id === e.id) || e)]
+    : state.servers;
+  return state.scope === 'project'
+    ? all.filter(s => s.project === 'acme-board')
+    : all.filter(s => s.on);
+}
+
+function findSrv(id) {
+  return [...state.servers, ...EXTRA_SERVERS].find(s => s.id === id);
+}
+
+function toggleRun(id, useAlt = false) {
+  let s = state.servers.find(x => x.id === id);
+  if (!s) {
+    const ext = EXTRA_SERVERS.find(x => x.id === id);
+    if (ext) { s = JSON.parse(JSON.stringify(ext)); state.servers.push(s); }
+  }
+  if (!s) return;
+  if (s.on) {
+    s.on = false; s.ports = []; s.since = null;
+  } else {
+    s.on = true; s.busy = false; s.since = '방금';
+    const p = useAlt && s.altPort ? s.altPort : s.basePort;
+    s.ports = p ? [p] : [];
+  }
+  render();
+}
+
+function portSummaryHtml(s, compact = false) {
+  if (s.on) {
+    if (!s.ports.length) return `<span class="plink off">포트 없음</span>`;
+    return s.ports.map(p => `<a class="plink" href="#open-${p}" data-portlink="${s.id}" title="localhost:${p} 열기 (클릭)">:${p} ↗</a>`).join('');
+  }
+  if (s.busy) {
+    return `<span class="plink busy">:${s.basePort} 사용 중</span>${s.altPort ? `<span class="alt-arrow">→ :${s.altPort}</span>` : ''}`;
+  }
+  if (s.basePort) {
+    return `<span class="plink off">:${s.basePort}</span>${!compact && s.altPort ? `<span class="alt-arrow">대체 :${s.altPort}</span>` : ''}`;
+  }
+  return `<span class="plink off">포트 없음</span>`;
+}
+
+function rowHtml(s) {
+  const sel = s.id === state.selectedId ? ' sel' : '';
+  const st = s.on ? 'on' : s.busy ? 'busy' : 'off';
+  const pj = state.scope === 'running' ? `<span class="pjt">${esc(s.project)}</span>` : '';
+  const act = s.on
+    ? `<button type="button" class="actbtn stop" data-toggle="${s.id}">끄기</button>`
+    : s.busy && s.altPort
+      ? `<button type="button" class="actbtn start" data-toggle-alt="${s.id}">:${s.altPort} 켜기</button>`
+      : `<button type="button" class="actbtn start" data-toggle="${s.id}">켜기</button>`;
+
+  if (state.concept === 'A') {
+    return `<div class="a-row ${st}${sel}" data-pick="${s.id}">
+      <span class="a-dot"><span class="sdot ${st}"></span></span>
+      <span class="a-nm">${pj}${esc(s.name)}</span>
+      ${act}
+      <div class="a-sub">
+        ${portSummaryHtml(s)}
+        <span class="a-sep">·</span>
+        <span class="a-src" title="${esc(s.cmd)}">${esc(s.src)}</span>
+        ${s.since ? `<span class="a-dur">${esc(s.since)}</span>` : ''}
+      </div>
+    </div>`;
+  }
+
+  if (state.concept === 'B') {
+    const portCol = s.on
+      ? (s.ports.length
+          ? s.ports.map(p => `<a href="#open-${p}" data-portlink="${s.id}">:${p} ↗</a>`).join('')
+          : `<span class="p-off">데몬</span>`)
+      : s.busy
+        ? `<span class="p-busy">:${s.basePort} !</span>${s.altPort ? `<span class="p-alt">→ :${s.altPort}</span>` : ''}`
+        : s.basePort
+          ? `<span class="p-off">:${s.basePort}</span>${s.altPort ? `<span class="p-alt">→ :${s.altPort}</span>` : ''}`
+          : `<span class="p-off">—</span>`;
+    const meta = [s.src, s.on ? s.since : (s.busy ? '포트 사용 중' : '꺼짐'), s.temp ? s.by : ''].filter(Boolean).join(' · ');
+    return `<div class="b-row ${st}${sel}" data-pick="${s.id}">
+      <div class="b-ports">${portCol}</div>
+      <div class="b-main">
+        <div class="b-nm">${pj}${esc(s.name)}</div>
+        <div class="b-meta"><code>${esc(meta)}</code></div>
+      </div>
+      ${act}
+    </div>`;
+  }
+
+  // C안: 초고밀도 1줄 (포트 우측 고정)
+  const cPort = s.on
+    ? (s.ports.length ? s.ports.map(p => `<a class="plink" href="#open-${p}" data-portlink="${s.id}">:${p}</a>`).join('') : `<span class="plink off">데몬</span>`)
+    : s.busy
+      ? `<span class="plink busy">:${s.basePort}→${s.altPort ?? '?'}</span>`
+      : s.basePort
+        ? `<span class="plink off">:${s.basePort}</span>`
+        : `<span class="plink off">—</span>`;
+  const ico = s.on
+    ? `<button type="button" class="c-ico stop" data-toggle="${s.id}" title="끄기" aria-label="끄기"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>`
+    : `<button type="button" class="c-ico" data-toggle="${s.id}" title="켜기" aria-label="켜기"><svg viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19 7 5"/></svg></button>`;
+  return `<div class="c-row ${st}${sel}" data-pick="${s.id}">
+    <span class="sdot ${st}"></span>
+    <span class="c-tx">
+      <span class="c-nm">${pj}${esc(s.name)}</span>
+      <span class="c-src">${esc(s.src)}</span>
+    </span>
+    <span class="c-ports">${cPort}</span>
+    ${ico}
+  </div>`;
+}
+
+function renderList() {
+  const pool = currentPool();
+  const ql = state.q.trim().toLowerCase();
+  const isProj = state.scope === 'project';
+  document.getElementById('listTitle').textContent = isProj ? 'acme-board' : '켜진 서버';
+  const cntEl = document.getElementById('listCnt');
+  cntEl.hidden = isProj;
+  cntEl.textContent = String(pool.length);
+  document.getElementById('newChatBtn').hidden = !isProj;
+  document.getElementById('navProj').classList.toggle('on', isProj);
+  document.getElementById('navRunning').classList.toggle('on', !isProj);
+  document.getElementById('navRunCnt').textContent = String(state.servers.filter(s => s.on).length + (state.density === 'many' ? 2 : 0));
+
+  const mine = isProj ? pool.filter(s => !s.temp) : pool;
+  const temps = isProj ? pool.filter(s => s.temp) : [];
+  const filtered = mine.filter(s =>
+    (!state.onlyOn || s.on) &&
+    (!ql || `${s.project} ${s.name} ${s.src} ${s.cmd} ${s.ports.join(' ')} ${s.basePort ?? ''} ${s.altPort ?? ''}`.toLowerCase().includes(ql))
+  );
+
+  const head = isProj ? `<div class="phead">
+    <div class="crow"><div class="cface">코</div><div><b>코치</b><span>서버 2개가 켜져 있습니다</span></div></div>
+    <div class="ptabs"><span>채팅<small>3</small></span><span>토론<small>1</small></span><span class="on">서버<small>${mine.length + temps.length}</small></span><span>워크트리<small>2</small></span></div>
+  </div>` : '';
+
+  const wrap = rows => state.concept === 'B' ? `<div class="b-tbl">${rows}</div>` : rows;
+
+  let body = '';
+  if (isProj) {
+    const up = filtered.filter(s => s.on), off = filtered.filter(s => !s.on);
+    if (up.length) body += `<div class="sec-h"><span>켜짐</span><span class="n">${up.length}</span></div>${wrap(up.map(rowHtml).join(''))}`;
+    if (off.length) body += `<div class="sec-h${up.length ? ' sep' : ''}"><span>꺼짐</span><span class="n">${off.length}</span></div>${wrap(off.map(rowHtml).join(''))}`;
+    if (!filtered.length) body += `<div style="padding:20px 12px;color:var(--muted);font-size:12.5px">조건에 맞는 서버가 없습니다.</div>`;
+    if (temps.length) {
+      body += `<div class="sec-h sep"><button type="button" class="fold" data-foldtemp>${state.tempOpen ? '▾' : '▸'} <span>임시 실행 중 · ${temps.length}</span></button>${state.tempOpen ? `<button type="button" class="stopall" data-stopalltemp>모두 끄기</button>` : ''}</div>`;
+      if (state.tempOpen) body += wrap(temps.map(rowHtml).join(''));
+    }
+    body += `<button type="button" class="addrow">+ 서버 추가 (package.json · .sh 스크립트)</button>`;
+  } else {
+    body = filtered.length ? wrap(filtered.map(rowHtml).join('')) : `<div style="padding:20px 12px;color:var(--muted);font-size:12.5px">켜진 서버가 없습니다.</div>`;
+  }
+
+  document.getElementById('listBody').innerHTML = head + body;
+}
+
+function renderDetail() {
+  const s = findSrv(state.selectedId) || currentPool()[0];
+  if (!s) return;
+  const statusText = s.on ? `켜짐 · ${s.since}` : s.busy ? `포트 :${s.basePort} 사용 중` : '꺼짐';
+  const portsHtml = s.on
+    ? (s.ports.length ? s.ports.map(p => `<a class="plink" href="#open-${p}">localhost:${p} ↗</a>`).join('') : '<span style="color:var(--muted)">포트 없음</span>')
+    : (s.basePort ? `<code>:${s.basePort}</code>${s.altPort ? `<span class="alt-arrow">충돌 시 → :${s.altPort}</span>` : ''}` : '<span style="color:var(--muted)">포트 없음</span>');
+
+  const editor = state.portEditOpen ? `<div class="port-editor">
+    <div class="pe-row">
+      <div class="pe-field">
+        <label for="inBase">기본 포트</label>
+        <input id="inBase" type="number" min="1" max="65535" value="${s.basePort ?? ''}" placeholder="예: 1234">
+      </div>
+      <div class="pe-field">
+        <label for="inAlt">대체 포트 (충돌 시)</label>
+        <input id="inAlt" type="number" min="1" max="65535" value="${s.altPort ?? ''}" placeholder="예: 1235">
+      </div>
+    </div>
+    <div class="pe-hint">기본 포트가 이미 사용 중이면 지정한 대체 포트로 실행합니다. AI가 등록한 서버도 여기서 바로 바꿀 수 있습니다.</div>
+    <div class="pe-foot">
+      <button type="button" class="dbtn pri" id="savePorts">저장</button>
+      <button type="button" class="dbtn" id="cancelPorts">닫기</button>
+      ${state.savedMsg ? `<span class="pe-msg">${esc(state.savedMsg)}</span>` : ''}
+    </div>
+  </div>` : '';
+
+  const busyBanner = s.busy && !s.on ? `<div class="busy-bar">
+    <span>기본 포트 <b>:${s.basePort}</b>이 이미 사용 중입니다.</span>
+    ${s.altPort ? `<button type="button" class="dbtn pri" data-toggle-alt="${s.id}">대체 포트 :${s.altPort}로 켜기</button>` : ''}
+  </div>` : '';
+
+  document.getElementById('detailPane').innerHTML = `
+    <header class="dhead">
+      <button type="button" class="mob-back" id="mobBack">← 목록</button>
+      <div class="dhead-tx">
+        <div class="dhead-top">
+          <span class="sdot ${s.on ? 'on' : s.busy ? 'busy' : 'off'}"></span>
+          <h3>${esc(s.name)}</h3>
+          <span class="origin">${esc(s.origin)}</span>
+        </div>
+        <small>${esc(s.project)} · ${esc(statusText)}</small>
+      </div>
+      <div class="dacts">
+        <button type="button" class="dbtn" id="renameBtn">이름 바꾸기</button>
+        ${s.on ? `<button type="button" class="dbtn" data-toggle="${s.id}">재시작</button><button type="button" class="dbtn danger" data-toggle="${s.id}">끄기</button>` : `<button type="button" class="dbtn pri" data-toggle="${s.id}">켜기</button>`}
+      </div>
+    </header>
+    ${busyBanner}
+    <dl class="dmeta">
+      <dt>포트</dt>
+      <dd>${portsHtml} <button type="button" class="inline-edit" id="togglePortEdit">${state.portEditOpen ? '접기' : '포트 · 대체 포트 설정'}</button></dd>
+      ${editor}
+      <dt>실행 명령</dt><dd><code>${esc(s.cmd)}</code></dd>
+      <dt>폴더</dt><dd><code>${esc(s.dir)}</code></dd>
+      ${s.by ? `<dt>켠 곳</dt><dd>${esc(s.by)}</dd>` : ''}
+    </dl>
+    <div class="dlog">
+      <div class="dlog-h">로그</div>
+      <pre>${esc(s.log)}</pre>
+    </div>
+  `;
+}
+
+function render() {
+  document.getElementById('conceptNote').innerHTML = NOTES[state.concept];
+  renderList();
+  renderDetail();
+}
+
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-concept]');
+  if (c) {
+    state.concept = c.dataset.concept;
+    document.querySelectorAll('[data-concept]').forEach(b => b.setAttribute('aria-pressed', b === c));
+    return render();
+  }
+  const sc = e.target.closest('[data-scope]');
+  if (sc) {
+    state.scope = sc.dataset.scope;
+    document.querySelectorAll('[data-scope]').forEach(b => b.setAttribute('aria-pressed', b === sc));
+    return render();
+  }
+  const dn = e.target.closest('[data-density]');
+  if (dn) {
+    state.density = dn.dataset.density;
+    document.querySelectorAll('[data-density]').forEach(b => b.setAttribute('aria-pressed', b === dn));
+    return render();
+  }
+  const th = e.target.closest('[data-theme]');
+  if (th) {
+    document.documentElement.setAttribute('data-theme', th.dataset.theme);
+    document.querySelectorAll('[data-theme]').forEach(b => b.setAttribute('aria-pressed', b === th));
+    return;
+  }
+  if (e.target.id === 'navRunning') {
+    state.scope = 'running';
+    document.querySelectorAll('[data-scope]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === 'running'));
+    return render();
+  }
+  if (e.target.id === 'navProj') {
+    state.scope = 'project';
+    document.querySelectorAll('[data-scope]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === 'project'));
+    return render();
+  }
+  if (e.target.id === 'onlyOnBtn') {
+    state.onlyOn = !state.onlyOn;
+    e.target.setAttribute('aria-pressed', state.onlyOn);
+    return renderList();
+  }
+  if (e.target.closest('[data-foldtemp]')) {
+    state.tempOpen = !state.tempOpen;
+    return renderList();
+  }
+  if (e.target.closest('[data-stopalltemp]')) {
+    state.servers = state.servers.filter(s => !s.temp);
+    return render();
+  }
+  const ta = e.target.closest('[data-toggle-alt]');
+  if (ta) { e.stopPropagation(); return toggleRun(ta.dataset.toggleAlt, true); }
+  const tg = e.target.closest('[data-toggle]');
+  if (tg) { e.stopPropagation(); return toggleRun(tg.dataset.toggle, false); }
+  const pl = e.target.closest('[data-portlink]');
+  if (pl) { e.preventDefault(); e.stopPropagation(); state.selectedId = pl.dataset.portlink; state.portEditOpen = true; document.body.classList.add('show-detail'); return render(); }
+  const pk = e.target.closest('[data-pick]');
+  if (pk) { state.selectedId = pk.dataset.pick; state.savedMsg = ''; document.body.classList.add('show-detail'); return render(); }
+  if (e.target.id === 'mobBack') { document.body.classList.remove('show-detail'); return; }
+  if (e.target.id === 'togglePortEdit' || e.target.id === 'cancelPorts') {
+    state.portEditOpen = !state.portEditOpen; state.savedMsg = ''; return renderDetail();
+  }
+  if (e.target.id === 'savePorts') {
+    const s = findSrv(state.selectedId);
+    if (s) {
+      const b = Number(document.getElementById('inBase').value) || null;
+      const a = Number(document.getElementById('inAlt').value) || null;
+      s.basePort = b; s.altPort = a;
+      state.savedMsg = '저장했습니다';
+      render();
+    }
+    return;
+  }
+  if (e.target.id === 'renameBtn') {
+    const s = findSrv(state.selectedId);
+    if (!s) return;
+    const next = prompt('서버 이름을 입력하세요', s.name);
+    if (next && next.trim()) { s.name = next.trim(); s.origin = '직접 이름 지정'; render(); }
+  }
+});
+
+document.getElementById('qIn').addEventListener('input', e => {
+  state.q = e.target.value;
+  renderList();
+});
+
+render();
+</script>
+</body>
+</html>
