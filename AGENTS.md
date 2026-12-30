@@ -18,7 +18,7 @@
 3. 테스트를 붙인다. 단위 테스트는 `test/*.test.mjs`(`node --test`), 화면 흐름은 E2E `e2e/*.spec.mjs`(Playwright, 지어낸 데이터로 임시 서버를 띄운다)에 둔다. 진짜 `~/.claude`·`~/.codex`·`~/.lycao`를 읽지 않게 임시 폴더를 환경 변수(`LYCAO_ROOT`, `DUGOUT_CLAUDE_DIR`, `DUGOUT_CODEX_DIR` 등)로 넘긴다.
 4. 테스트는 바꾼 것과 관련된 파일만 돌린다: `node --test test/<이름>.test.mjs`, `pnpm exec playwright test e2e/<이름>.spec.mjs`. 문서만 바꿨으면 돌리지 않는다.
    - 돌리기 전에 이번 변경으로 무엇이 깨질 수 있는지 먼저 생각하고, 깨질 수 있는데 아직 확인하지 않은 것만 돌린다. 로고·문구·스크린샷·버전 번호처럼 동작이 바뀌지 않는 변경이나 이미 통과한 테스트는 다시 돌리지 않는다.
-   - 전체(`pnpm test` 100초쯤, `pnpm test:e2e` 30초쯤)는 여러 곳이 함께 쓰는 코드가 바뀌어 관련 테스트만으로 확인되지 않을 때만 돌린다. 버전을 올린다는 이유만으로 돌리지 않는다. lycao 채팅에서는 전체 실행을 lycao가 막고, 사용자가 시켰거나 승인했을 때만 돌린다(`lib/test-gate.mjs`).
+   - 전체(`pnpm test` 100초쯤, `pnpm test:e2e` 30초쯤)는 여러 곳이 함께 쓰는 코드가 바뀌어 관련 테스트만으로 확인되지 않을 때만 돌린다. 버전을 올린다는 이유만으로 돌리지 않는다. lycao에 맡기라는 안내를 받은 채팅에서는 직접 돌리지 않고 lycao에 맡긴다(`lib/test-run.mjs`).
 5. UI를 바꿨으면 복사한 데이터로 임시 서버(포트 4790)를 띄워 실제 초기화·렌더링을 확인한다. 끝나면 내가 켠 서버와 토론 프로세스를 pid로 끈다.
    ```bash
    rsync -a --exclude .discord --exclude 'inbox/*' --exclude task.json --exclude queue.json --exclude peer.json --exclude peers.json --exclude hosts.json <데이터 폴더>/ <scratchpad>/root/

@@ -211,7 +211,7 @@
   .att.ask.no { --c:var(--red); --surf:var(--red-bg); } .att.ask.no::before { background:var(--red-line); }
   .att.ask.form > .ab > details > summary { margin:0; }
   .att.ask .end { font-weight:700; } .att.ask.yes .end { color:var(--green); } .att.ask.no .end { color:var(--red); }
-  .att.ask .ab > .why { margin:2px 0 4px; font-size:calc(13px*var(--fz)); color:var(--tx-2); overflow-wrap:anywhere; white-space:pre-line; }
+  .att.ask .ab > .why { margin:2px 0 4px; font-size:calc(13px*var(--fz)); color:var(--tx-2); overflow-wrap:anywhere; }
   .ask-tags { display:flex; flex-wrap:wrap; gap:5px; margin:2px 0 6px; }
   .ask-tags span { display:inline-flex; align-items:center; padding:2px 8px; border-radius:6px; font-size:calc(12px*var(--fz)); font-weight:600; color:var(--amber); background:var(--amber-bg); }
   .ask-raw { margin:0 0 6px; font-size:calc(12px*var(--fz)); color:var(--muted); }
