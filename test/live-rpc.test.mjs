@@ -169,3 +169,21 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => { 
   await s.turn('안녕', 5000); got.length = 0; await s.turn('/compact', 5000); assert.deepEqual(got.filter(x => typeof x === 'object'), [{ from: 210000, to: null }]); assert.deepEqual([got[0], got.findLast(x => typeof x === 'boolean')], [true, false]);
   await s.turn('안녕', 5000); got.length = 0; await assert.rejects(s.turn('/compact', 5000)); assert.deepEqual(got, [true, false]); await s.close();
 });
+
+// 근거: 2026-12-31에 codex 0.179.0으로 확인. never면 명령을 묻지 않아 직접 하는 푸시를 막지 못하고, untrusted면 명령·파일·MCP 도구를 모두 묻는다
+test('Codex 전체 액세스: 직접 하는 머지·푸시만 거절하고, 하위 에이전트와 MCP 도구를 포함한 나머지는 사용자에게 묻지 않고 허락한다', async () => {
+  const cli = join(tmp, 'codex-full'), out = join(tmp, 'codex-full.log'); writeFileSync(out, '');
+  writeFileSync(cli, `#!/usr/bin/env node
+const put = o => console.log(JSON.stringify(o)), log = o => require('fs').appendFileSync(${JSON.stringify(out)}, JSON.stringify(o) + '\\n'); let left = 5;
+const cmd = (id, threadId, command) => put({ id, method: 'item/commandExecution/requestApproval', params: { threadId, turnId: 'u', itemId: id, command, cwd: ${JSON.stringify(tmp)} } });
+const mcp = (id, _meta) => put({ id, method: 'mcpServer/elicitation/request', params: { threadId: 'T', turnId: 'u', serverName: 'toy', mode: 'form', _meta, message: '?', requestedSchema: { type: 'object', properties: {} } } });
+require('readline').createInterface({ input: process.stdin }).on('line', l => { const e = JSON.parse(l);
+  if (!e.method) { log([e.id, e.result?.decision ?? e.result?.action ?? 'error']); if (!--left) put({ method: 'turn/completed', params: { threadId: 'T', turn: { id: 'u', status: 'completed' } } }); return; }
+  if (e.id == null) return; put({ id: e.id, result: e.method === 'thread/start' ? { thread: { id: 'T' }, sandbox: { type: 'workspaceWrite', writableRoots: [] } } : {} });
+  if (e.method !== 'turn/start') return; log(['policy', e.params.approvalPolicy]); put({ method: 'turn/started', params: { threadId: 'T', turn: { id: 'u' } } });
+  cmd('main', 'T', 'touch a'); cmd('push', 'T', 'git push origin main'); cmd('kid', 'K', 'touch b'); cmd('kidpush', 'K', 'git push origin main'); mcp('tool', { codex_approval_kind: 'mcp_tool_call' }); });
+`, { mode: 0o755 });
+  const asks = [], s = openCodex({ bin: cli, cwd: tmp, perm: 'full', guard: { check: c => c.includes('git push') ? { end: false } : null }, onAsk: q => asks.push(q) });
+  await s.turn('해 줘', 5000); await s.close();
+  assert.deepEqual(readFileSync(out, 'utf8').trim().split('\n').map(l => JSON.parse(l)), [['policy', 'untrusted'], ['main', 'accept'], ['push', 'decline'], ['kid', 'accept'], ['kidpush', 'decline'], ['tool', 'accept']]); assert.deepEqual(asks, []);
+});
