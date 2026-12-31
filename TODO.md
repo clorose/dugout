@@ -23,7 +23,9 @@
   - 한계: 같은 폴더에 Codex를 여럿 켜면 어느 대화인지를 켠 순서로 짐작한다. 켜고 아직 아무 말도 하지 않은 대화는 내용이 비어 있다
 - 터미널에서 연 Codex와 Antigravity의 모델을 대화 중에 바꿀 수 있다. Codex는 노력 수준도 바꾼다. 답하는 동안에는 바꿀 수 없다. Codex는 그 대화에만 적용되고, Antigravity는 다음에 켤 때의 기본 모델도 함께 바뀐다
 - Codex에서 사용자가 중단한 대화가 계속 일하는 중으로 보이던 버그를 고쳤다
-- `지난 대화 저장`을 켜 두면 Codex를 직접 쓴 대화도 저장한다. 기본은 그대로 꺼짐이다. `codex exec`와 하위 에이전트의 대화는 저장하지 않는다
+- `지난 대화 저장`을 켜 두면 Codex와 Antigravity를 직접 쓴 대화도 저장한다. 기본은 그대로 꺼짐이다. `codex exec`와 하위 에이전트의 대화는 저장하지 않는다
+  - Antigravity는 이 버전으로 바꾼 뒤에 시작한 대화부터 저장한다. 그 전의 대화는 lycao가 시킨 것인지 가릴 수 없다
+  - 한계: 사용자나 다른 프로그램이 `agy -p`로 부른 대화는 직접 쓴 것과 구분되지 않아 함께 저장된다
 
 ### 할 것
 
@@ -31,9 +33,8 @@
 - 채팅끼리 주고받은 것의 표시 나누기 (2026-12-31에 시킨 일). 위의 대기 표시와 함께 시안을 만든다
   - 기다리던 채팅이 끝났을 때: lycao가 알리는 말(머지 상태, 끝나면 하기로 한 일)과 상대 채팅의 답을 나눈다. 지금은 둘이 한 말풍선에 이어져 있고, 그 말풍선이 사용자가 보낸 메시지와 같은 모양이다
   - 상대 채팅에 보냈을 때: 보낸 글 전체가 가운데 정렬된 회색 글로 길게 나온다. 보기 좋게 다시 디자인한다
-- 지난 대화 저장에 Antigravity를 터미널에서 직접 쓴 대화도 넣기(`lib/archive.mjs`의 `records`). 기록 파일에는 어느 폴더에서 한 대화인지, lycao가 켠 것인지가 없어서 `~/.gemini/antigravity-cli/conversation_summaries.db`를 읽어야 한다. 이 DB를 읽어도 되는지 사용자에게 묻고 한다
 - Codex에서 `전체 액세스`가 아닌 권한일 때 MCP 도구가 묻지도 않고 거절된다(`lib/codex-live.mjs`의 `onCall`이 `mcpServer/elicitation/request`를 모른다고 답한다). Claude처럼 사용자에게 묻게 한다
-- README에 반영할 것(제미나이): 답장·보기 표의 `iTerm2·Terminal.app의 Claude Code`와 `SSH 원격 기기의 Claude Code`는 이제 Codex와 Antigravity도 된다. `지난 대화 저장`은 Codex를 직접 쓴 대화도 저장한다
+- README에 반영할 것(제미나이): 답장·보기 표의 `iTerm2·Terminal.app의 Claude Code`와 `SSH 원격 기기의 Claude Code`는 이제 Codex와 Antigravity도 된다. `지난 대화 저장`은 Codex와 Antigravity를 직접 쓴 대화도 저장한다
 - 왼쪽 메뉴에 `사용량` 탭 (그림을 보여 줬다: 위는 모델마다 5시간·주간 사용량과 다시 차는 시각, 아래는 채팅별 Rot 지수). PC 하단 한 줄도 그림을 보여 줬다. 폰은 늘 보이는 것을 붙이지 않는다
   - 한도를 읽는 코드는 이미 있다(`lib/usage.mjs`)
   - Rot 지수는 이미 있다(`lib/rot.mjs`, 컨텍스트 링을 누르면 나온다). Antigravity는 찬 정도만 센다

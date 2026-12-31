@@ -5,6 +5,7 @@ import { tt } from '../lib/i18n.mjs';
 import { openAgy } from '../lib/agy-live.mjs';
 import { acpCommands } from '../lib/commands.mjs';
 import { agyUsage } from '../lib/usage.mjs';
+import { markOwn, markSaid } from '../lib/own.mjs';
 
 export default {
   name: 'agy', label: 'Antigravity', bin: 'agy',
@@ -41,12 +42,13 @@ export default {
     const args = ['--output-format', 'json', ...(write && perm === 'full' ? ['--dangerously-skip-permissions'] : ['--mode', !write ? 'plan' : perm === 'auto' ? 'auto' : 'accept-edits'])];
     if (sessionId) args.push('--conversation', sessionId);
     if (model) args.push('--model', model);
-    args.push('-p', prompt);
+    args.push('-p', prompt); if (!sessionId) markSaid(prompt);
     const { code, out, err } = await run(this.bin, args, { cwd, timeoutMs, sandbox });
     // agy는 응답 문자열 안의 줄바꿈을 이스케이프하지 않는다 → 제어문자를 이스케이프한 뒤 파싱
     let d;
     try { d = JSON.parse(out.trim().replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/\t/g, '\\t')); }
     catch { throw new Error(tt('err.aiParse', { code, out: (err || out).slice(0, 600) })); }
+    markOwn(d.conversation_id);
     if (d.status && d.status !== 'SUCCESS') throw new Error(tt('err.agyError', { status: d.status, msg: String(d.response ?? '').slice(0, 300) }));
     const u = d.usage ?? {};
     const usage = { model: model || null, input: u.input_tokens ?? 0, cached: u.cache_read_tokens ?? 0, output: (u.output_tokens ?? 0) + (u.thinking_tokens ?? 0) };

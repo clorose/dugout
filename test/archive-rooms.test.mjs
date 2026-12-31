@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-arr-')), root = join(tmp, 'root');
-process.env.LYCAO_ROOT = root; process.env.DUGOUT_ROOT = root; process.env.DUGOUT_CODEX_DIR = join(tmp, 'codex'); process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); process.env.HOME = tmp;
+process.env.LYCAO_ROOT = root; process.env.DUGOUT_ROOT = root; process.env.DUGOUT_CODEX_DIR = join(tmp, 'codex'); process.env.DUGOUT_AGY_DIR = join(tmp, 'agy'); process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); process.env.HOME = tmp;
 const A = await import('../lib/archive.mjs'), { keepPast } = await import('../lib/past.mjs'), { saveState } = await import('../lib/room.mjs');
 test.after(async () => { await A.closeArchive(); rmSync(tmp, { recursive: true, force: true }); });
 

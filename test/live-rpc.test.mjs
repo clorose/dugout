@@ -6,13 +6,11 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openCodex } from '../lib/codex-live.mjs';
-import { openAgy } from '../lib/agy-live.mjs';
-import { openClaude } from '../lib/claude-live.mjs';
 import { agyDb, stepOf } from './_agy-db.mjs';
-import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-rpc-'))), bin = join(tmp, 'ai'), LOG = join(tmp, 'log');
+process.env.LYCAO_ROOT = join(tmp, 'root'); // 켠 대화를 적는 폴더 (lib/own.mjs)
+const { ko, koRe } = await import('./_ko.mjs'), { openCodex } = await import('../lib/codex-live.mjs'), { openAgy } = await import('../lib/agy-live.mjs'), { openClaude } = await import('../lib/claude-live.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const AGY = process.env.DUGOUT_AGY_DIR = join(tmp, 'agy'); // 진짜 Antigravity 대화를 읽지 않는다
 // "실행"이 든 말이면 명령을 돌려도 되는지 묻고 결과를 답한다

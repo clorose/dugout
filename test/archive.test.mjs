@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-ar-')), root = join(tmp, 'root'), DB = join(root, 'archive.db');
-process.env.LYCAO_ROOT = root; process.env.DUGOUT_ROOT = root; process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); process.env.DUGOUT_CODEX_DIR = join(tmp, 'codex'); // LYCAO_ROOT가 먼저라 둘 다 넣는다
+process.env.LYCAO_ROOT = root; process.env.DUGOUT_ROOT = root; process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); process.env.DUGOUT_CODEX_DIR = join(tmp, 'codex'); process.env.DUGOUT_AGY_DIR = join(tmp, 'agy'); // LYCAO_ROOT가 먼저라 둘 다 넣는다
 process.env.HOME = tmp; // 레포 찾기는 홈 안의 폴더만 본다. 실제 홈 대신 임시 폴더를 홈으로 둔다
 const { syncArchive, setArchive, listArchive, archivedTurns, removeArchived, redact, projectOf, archiveConfig, closeArchive, cleanArchive } = await import('../lib/archive.mjs');
 test.after(async () => { await closeArchive(); rmSync(tmp, { recursive: true, force: true }); });
@@ -286,4 +286,23 @@ test('Codex를 직접 쓴 대화도 저장한다: 늘어난 것만 더하고, ly
   const t = await archivedTurns(key); assert.deepEqual([t.cli, t.items.map(x => [x.role, x.text, x.branch])], ['codex', [['user', '두부는 언제 넣어', 'feat/y'], ['ai', '마지막에요', 'feat/y'], ['user', '고마워', 'feat/y']]]);
   assert.deepEqual(await removeArchived('session', key), { sessions: 1, turns: 3 }); appendFileSync(f(1), say('user', '또 왔어')); assert.equal(await syncArchive(), 0); assert.deepEqual((await listArchive()).sessions, []);
   await cleanArchive(); await cleanArchive(); for (const w of ['두부는', '명령 결과 전체', '뺄 것']) assert.ok(!raw().includes(w), w); rmSync(join(tmp, 'codex'), { recursive: true });
+});
+
+// ---------- Antigravity ----------
+// 근거: TODO 0.1.5 "지난 대화 저장에 Antigravity를 터미널에서 직접 쓴 대화도 넣기". 폴더와 하위 에이전트인지는 목록 DB에만 있고, lycao가 켠 것은 lib/own.mjs의 표시로 안다
+test('Antigravity를 직접 쓴 대화도 저장한다: 폴더는 목록 DB에서 읽고, lycao가 켠 것·하위 에이전트·표시 전의 것은 빼고, 목록에 늦게 올라온 것은 다음에 저장한다', { skip }, async () => {
+  await fresh(); const { DatabaseSync } = await import('node:sqlite'), { markOwn, markSaid, ownSince } = await import('../lib/own.mjs'), agy = join(tmp, 'agy'); mkdirSync(agy);
+  const list = new DatabaseSync(join(agy, 'conversation_summaries.db')); list.exec('CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, workspace_uris TEXT, non_top_level INTEGER)');
+  const put = (id, sub = 0) => list.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?)').run(id, '["file:///p/my%20app"]', sub), f = id => join(agy, 'brain', id, '.system_generated/logs/transcript_full.jsonl');
+  const row = (type, content, o = {}) => JSON.stringify({ type, content, created_at: new Date(Date.now() + 60_000 + ++n).toISOString(), ...o }) + '\n', said = (t, o) => row('USER_INPUT', `<USER_REQUEST>\n${t}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>`, o);
+  const talk = (id, text) => { mkdirSync(join(f(id), '..'), { recursive: true }); writeFileSync(f(id), text); };
+  talk('hand', said('두부는 언제 넣어') + row('RUN_COMMAND', '명령 결과 전체') + row('PLANNER_RESPONSE', '마지막에요', { thinking: '속생각' })); put('hand');
+  for (const id of ['own', 'once', 'child', 'old']) { talk(id, said(`뺄 것 ${id}`, id === 'old' ? { created_at: '2026-01-01T00:00:00Z' } : {})); put(id, id === 'child' ? 1 : 0); }
+  markOwn('own'); markSaid('뺄 것 once'); talk('late', said('늦게 올라온 것')); ownSince();
+  assert.equal(await syncArchive(), 0); assert.equal(existsSync(DB), false, '꺼져 있으면 저장하지 않는다'); await setArchive({ on: true });
+  assert.equal(await syncArchive(), 2); assert.equal(await syncArchive(), 0); put('late'); assert.equal(await syncArchive(), 1); appendFileSync(f('hand'), said('고마워')); assert.equal(await syncArchive(), 1);
+  assert.deepEqual((await listArchive()).sessions.map(s => [s.id, s.cli, s.project, s.title, Number(s.n)]).sort(), [['agy:hand', 'agy', 'my app', '두부는 언제 넣어', 3], ['agy:late', 'agy', 'my app', '늦게 올라온 것', 1]]);
+  const t = await archivedTurns('agy:hand'); assert.deepEqual([t.cli, t.items.map(x => [x.role, x.text])], ['agy', [['user', '두부는 언제 넣어'], ['ai', '마지막에요'], ['user', '고마워']]]);
+  assert.deepEqual(await removeArchived('session', 'agy:hand'), { sessions: 1, turns: 3 }); appendFileSync(f('hand'), said('또 왔어')); assert.equal(await syncArchive(), 0);
+  await cleanArchive(); await cleanArchive(); for (const w of ['두부는', '명령 결과 전체', '속생각', '뺄 것']) assert.ok(!raw().includes(w), w); list.close(); rmSync(agy, { recursive: true });
 });
