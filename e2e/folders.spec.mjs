@@ -1,6 +1,6 @@
 // 프로젝트 폴더 등록: 처음 쓰는 사람이 화면에서 폴더를 등록하고 그 안의 프로젝트를 고른다. 1440px·390px
 import { test, expect } from '@playwright/test';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch } from './_server.mjs';
 import { ko, koRe } from '../test/_ko.mjs';
@@ -32,5 +32,19 @@ for (const width of [1440, 390]) test(`${width}px: 등록 전에는 안내만 �
     await page.locator('[data-unreg="~/work"]').click();
     await expect(root.getByText('work')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { await app.stop(); }
+});
+
+for (const width of [1440, 390]) test(`${width}px: 새 폴더를 만들면 바로 선택되고, 있는 이름이면 까닭을 알리고 쓰던 이름이 남는다`, async ({ page }) => {
+  const app = await launch({ projects: ['alpha'] });
+  try {
+    await page.setViewportSize({ width, height: 844 }); await page.goto(app.url); if (width < 721) await page.locator('#listBack').click();
+    await page.locator('#newBtn').click(); await page.locator('#cwdBtn').click(); await expect(page.locator('#finderBtn')).toBeHidden(); // 맥 앱에서만
+    await page.locator('#fRoots [data-view="~/work"]').click(); await page.locator('[data-mk="~/work"]').click(); const name = page.locator('#mkName'); await expect(name).toBeFocused();
+    await name.fill('alpha'); await name.press('Enter'); await expect(page.locator('#mkErr')).toHaveText(ko('err.folderExists')); await expect(name).toHaveValue('alpha'); await expect(name).toBeFocused();
+    await name.fill('new-app'); await page.locator('[data-mkgo]').click(); await expect(page.locator('#fList .frow.sel')).toHaveAttribute('data-sel', '~/work/new-app'); expect(existsSync(join(app.work, 'new-app', '.git'))).toBe(true);
+    await page.locator('[data-mk="~/work"]').click(); await name.press('Escape'); await expect(name).toHaveCount(0); await expect(page.locator('#cwdDlg')).toBeVisible(); // Esc는 만들기만 그만둔다
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.locator('#fFoot [data-choose]').click(); await expect(page.locator('#cwdBtn')).toContainText('new-app');
   } finally { await app.stop(); }
 });

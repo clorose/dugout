@@ -490,6 +490,10 @@
   .az button:hover { color:var(--accent); background:var(--accent-bg); }
   .fempty { padding:14px 12px; color:var(--muted); font-size:calc(13.5px*var(--fz)); line-height:1.55; }
   .fempty p { margin:0 0 12px; }
+  /* 새 폴더 */
+  .mkadd { flex:none; width:100%; min-height:38px; padding:0 10px; border-radius:8px; color:var(--accent); font:600 calc(14px*var(--fz))/1.3 var(--sans); text-align:left; } .mkadd:hover { background:var(--accent-bg); }
+  .mk { margin:0 0 8px; padding:8px; border-radius:8px; background:var(--soft); } .mkr { display:flex; gap:6px; } .mkr input { flex:1; min-width:0; height:32px; padding:0 10px; border:1px solid var(--line-2); border-radius:7px; background:var(--bg); color:var(--text); font:400 calc(14px*var(--fz))/1.3 var(--sans); } .mkr .btn { flex:none; } .mk .err-text { margin:6px 2px 0; } .mk .err-text:empty { display:none; } .mkg { display:flex; align-items:center; gap:8px; width:max-content; max-width:100%; margin-top:8px; font-size:calc(13px*var(--fz)); color:var(--tx-2); cursor:pointer; } .mkg input { width:15px; height:15px; margin:0; accent-color:var(--accent); }
+  @media (max-width:720px) { .mkadd { min-height:48px; } .mkr { flex-wrap:wrap; } .mkr input { flex-basis:100%; height:44px; font-size:max(16px,calc(16px*var(--fz))); } .mkr .btn { flex:1; min-height:44px; } .mkg { min-height:40px; } }
   .ffoot { display:flex; align-items:center; gap:10px; min-height:60px; padding:10px 16px 10px 20px; border-top:1px solid var(--line); font-size:calc(13px*var(--fz)); color:var(--muted); }
   .ffoot .sp { flex:1; }
   .ffoot .ferr { color:var(--red); font-weight:600; }
@@ -1600,7 +1604,7 @@
     /* 폰은 탭 목록에서 하나를 누르면 그 설정만 보인다 */
     .set-tabs { padding:10px 14px 24px; border-right:0; background:var(--raise); } #setDlg:not(.menu) .set-tabs, #setDlg.finding .set-tabs, #setDlg.menu:not(.finding) .set-body { display:none; }
     .set-tabs button { display:flex; flex:none; align-items:center; min-height:48px; font-size:calc(15px*var(--fz)); } .set-tabs button[aria-selected="true"] { background:none; box-shadow:none; font-weight:500; } .set-tabs button::after { content:"›"; margin-left:auto; color:var(--muted); }
-    #setDlg:not(.menu, .finding) #setBack { display:block; min-height:40px; margin-left:-10px; } .set-find input { height:44px; font-size:max(16px,calc(16px*var(--fz))); } .fold > .ai-h { min-height:60px; flex-wrap:nowrap; } .ai-m .btn { height:40px; padding:0 14px; }
+    #setDlg:not(.menu, .finding) #setBack { display:block; min-height:40px; margin-left:-10px; } .set-find input { height:44px; font-size:max(16px,calc(16px*var(--fz))); } .fold > .ai-h { min-height:60px; flex-wrap:nowrap; } :is(.ai-m, .ver-bar, .set-row.ver) .btn { height:40px; padding:0 14px; }
     .set-body { padding:14px 16px 28px; }
     .use-g { width:100%; }
     .ai-h { flex-wrap:wrap; } .how { margin-left:0; width:100%; } .how button { flex:1; min-height:40px; font-size:calc(14px*var(--fz)); }

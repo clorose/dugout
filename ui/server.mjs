@@ -87,7 +87,7 @@ import { usageNow } from '../lib/usage.mjs';
 import { SUPPORTED_LOCALES, clearI18nCache, resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
 import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash } from '../lib/trash.mjs';
 import { createHash } from 'node:crypto';
-import { tilde, untilde, groupRoots, rootsLocked, addRoot, removeRoot, initRoots, under, isDir, byName, subdirs, checkCwd, ASKS, SCAN_SKIP } from '../lib/folders.mjs';
+import { tilde, untilde, groupRoots, rootsLocked, addRoot, removeRoot, initRoots, under, isDir, byName, subdirs, checkCwd, ASKS, SCAN_SKIP, makeFolder } from '../lib/folders.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.argv[process.argv.indexOf('--port') + 1]) || 4747;
@@ -204,6 +204,7 @@ initRoots();
 // kids = 안으로 들어갈 하위 폴더가 있는지 (› 표시용)
 const folderInfo = p => ASKS.has(p) ? { path: tilde(p), name: p.split('/').pop(), git: false, guide: null, kids: true } : ({ path: tilde(p), name: p.split('/').pop(), git: existsSync(join(p, '.git')), guide: ['CLAUDE.md', 'AGENTS.md'].find(f => existsSync(join(p, f))) ?? null, kids: subdirs(p).length > 0 });
 
+let finding = false; // Finder 창은 한 번에 하나만 띄운다
 const PREFS = join(ROOT, 'folders.json');
 const loadPrefs = () => { try { const j = JSON.parse(readFileSync(PREFS, 'utf8')); return { favorites: j.favorites ?? [], hidden: j.hidden ?? [], hiddenRoots: j.hiddenRoots ?? [] }; } catch { return { favorites: [], hidden: [], hiddenRoots: [] }; } };
 function savePrefs(b) {
@@ -618,6 +619,14 @@ async function handle(req, res) {
     let dir; try { dir = checkCwd(url.searchParams.get('path') ?? ''); } catch (e) { return json(res, 400, { error: e.message }); }
     if (url.searchParams.has('tree')) return json(res, 200, { tree: treeState(dir) });
     return json(res, 200, { dirty: existsSync(join(dir, '.git')) ? await gitDirty(dir) : null });
+  }
+  // 새 폴더: { at: 넣을 폴더, name, git }. → 만든 폴더와 새 목록
+  if (req.method === 'POST' && p === '/api/folders/new') { try { const made = makeFolder(await readBody(req)); return json(res, 200, { made: folderInfo(made), ...listFolders() }); } catch (e) { return json(res, 400, { error: e.message }); } }
+  // Finder에서 고르기: 맥 앱에서만 부른다. 창은 lycao가 켜진 맥에 뜬다. 취소하면 path가 없다
+  if (req.method === 'POST' && p === '/api/folders/finder') {
+    if (process.platform !== 'darwin' || finding) return json(res, 200, {});
+    finding = true; const got = await new Promise(r => execFile('osascript', ['-e', 'activate', '-e', 'POSIX path of (choose folder)'], { encoding: 'utf8', timeout: 300_000 }, (e, out) => r(e ? '' : out.trim()))); finding = false;
+    if (!got) return json(res, 200, {}); try { return json(res, 200, { path: tilde(checkCwd(got)) }); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   // 프로젝트 폴더 등록·해제: { add: "~/code" } 또는 { remove: "~/code" }. 해제해도 폴더는 그대로다
   if (req.method === 'POST' && p === '/api/folders/roots') {

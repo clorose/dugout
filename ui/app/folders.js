@@ -10,6 +10,7 @@ let fHome = true;
 // regHome = [폴더 등록] 중이면 홈 폴더 하나로 된 묶음. 그동안은 이 묶음만 보이고, 고른 폴더는 작업 폴더가 아니라 등록 목록으로 간다
 let regHome = null;
 const showHid = {}, DIRTY = {};
+let mk = null; // 새 폴더를 만드는 중 { at: 넣을 폴더, name, git, err, busy }
 const ICON_STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>';
 const ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>', ICON_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 // 폴더 앞 표시: git 저장소는 왼쪽 메뉴의 프로젝트와 같은 첫 글자, 그냥 폴더는 폴더 그림
@@ -68,9 +69,22 @@ function wantDirty(list) {
     const p = dirtyQueue.shift(); dirtyRunning++;
     api(`/api/folders/status?path=${encodeURIComponent(p)}`).then(r => r.json()).catch(() => ({})).then(r => {
       DIRTY[p] = r.dirty ?? null; dirtyRunning--;
-      if ($('#cwdDlg').open) renderPicker(); else wantDirty([]);
+      if ($('#cwdDlg').open && !mk) renderPicker(); else wantDirty([]); // 이름을 쓰는 동안에는 다시 그리지 않는다 (한글이 끊기지 않게)
     });
   }
+}
+// 새 폴더: 보고 있는 폴더의 목록 맨 위에서 만든다. 만들면 바로 고른 것이 된다
+const mkHtml = at => tidy ? '' : mk?.at !== at ? `<button type="button" class="mkadd" data-mk="${esc(at)}">+ ${esc(tr('cwd.new'))}</button>`
+  : `<div class="mk"><div class="mkr"><input id="mkName" maxlength="100" value="${esc(mk.name)}" placeholder="${esc(tr('cwd.newName'))}" aria-label="${esc(tr('cwd.newName'))}" aria-describedby="mkErr" autocomplete="off" spellcheck="false"><button type="button" class="btn sm" data-mkgo ${mk.busy ? 'disabled' : ''}>${esc(tr('cwd.make'))}</button><button type="button" class="btn ghost sm" data-mkno>${esc(tr('common.cancel'))}</button></div><p class="err-text" id="mkErr" role="alert">${esc(mk.err ?? '')}</p><label class="mkg"><input type="checkbox" id="mkGit" ${mk.git ? 'checked' : ''}> ${esc(tr('cwd.newGit'))}</label></div>`;
+const mkFocus = () => { const i = $('#mkName'); i?.focus({ preventScroll: true }); i?.setSelectionRange(i.value.length, i.value.length); };
+async function mkGo() {
+  if (!mk || mk.busy) return; const m = mk; m.busy = true; $('#cwdWrap [data-mkgo]').disabled = true;
+  const r = await api('/api/folders/new', { json: { at: m.at, name: m.name, git: m.git } }).then(x => x.json()).catch(() => ({ error: tr('common.netError') })); m.busy = false;
+  if (mk !== m) return; if (r.error) { m.err = r.error; renderPicker(); return mkFocus(); }
+  mk = null; const { made, ...rest } = r; FOLDERS = rest;
+  if (CHILDREN[m.at]) CHILDREN[m.at] = [...CHILDREN[m.at], made].sort((a, b) => a.name.localeCompare(b.name, 'ko', { sensitivity: 'base', numeric: true }));
+  if (regHome && m.at === '~') regHome.folders = [...regHome.folders, made]; fSel = made.path;
+  renderPicker(); $('#fList .frow.sel')?.scrollIntoView({ block: 'nearest' }); $('#fFoot .go')?.focus();
 }
 function renderPicker() {
   const groups = visibleGroups();
@@ -126,7 +140,7 @@ function renderPicker() {
       const openHid = showHid[path] || tidy;
       if (chain.length === 1 && vis.length > 12) az = [...letters].map(L => `<button type="button" data-az="${esc(L)}">${esc(L)}</button>`).join('');
       if (last) shown = openHid ? folders : vis;
-      return `<div class="fcol"><div class="fsec ${ci === 0 && tidy ? 'act' : ''}">${esc(name)} <span class="cnt">${vis.length}</span><span class="sp"></span>${ci === 0 && tidy ? `<button type="button" data-hideroot="${esc(root.path)}">${esc(off ? tr('cwd.showRoot') : tr('cwd.hideRoot'))}</button>${FOLDERS.locked ? '' : `<button type="button" data-unreg="${esc(root.path)}" title="${esc(tr('cwd.unregTitle'))}">${esc(tr('cwd.unreg'))}</button>`}` : ''}</div><div class="frows">${rows || `<div class="fempty">${esc(tr('cwd.noSub'))}</div>`}</div>`
+      return `<div class="fcol"><div class="fsec ${ci === 0 && tidy ? 'act' : ''}">${esc(name)} <span class="cnt">${vis.length}</span><span class="sp"></span>${ci === 0 && tidy ? `<button type="button" data-hideroot="${esc(root.path)}">${esc(off ? tr('cwd.showRoot') : tr('cwd.hideRoot'))}</button>${FOLDERS.locked ? '' : `<button type="button" data-unreg="${esc(root.path)}" title="${esc(tr('cwd.unregTitle'))}">${esc(tr('cwd.unreg'))}</button>`}` : ''}</div>${last ? mkHtml(path) : ''}<div class="frows">${rows || `<div class="fempty">${esc(tr('cwd.noSub'))}</div>`}</div>`
         + (hid.length ? `<button type="button" class="hidbtn" data-showhid="${esc(path)}">${openHid ? '▾' : '▸'} ${esc(tr('cwd.hiddenCount', { n: hid.length }))}</button>${openHid ? `<div class="frows">${hid.map(f => frow(f, { open: true })).join('')}</div>` : ''}` : '') + '</div>';
     });
     // 경로 줄: 폰에서는 칸이 하나만 보여서 여기로 돌아온다. ‹ = 한 단계 위
@@ -152,7 +166,7 @@ function renderPicker() {
 }
 function setCwd(p) { cwdValue = p; syncCwd(); renderSeats(); }
 const syncCwd = () => { $('#cwdBtn').innerHTML = `${ICON_FOLDER}<span class="tx">${cwdValue ? esc(cwdValue.split('/').pop()) : mode !== 'debate' ? tr('cwd.pickPrompt') : tr('cwd.title')}</span>${ICON_DOWN}`; $('#cwdBtn').title = cwdValue || tr('cwd.noFolderTitle'); };
-$('#cwdQ').oninput = e => { fq = e.target.value.trim(); $('#fList').scrollTop = 0; renderPicker(); };
+$('#cwdQ').oninput = e => { mk = null; fq = e.target.value.trim(); $('#fList').scrollTop = 0; renderPicker(); };
 // Enter = 거른 결과의 첫 폴더
 const chooseFolder = p => {
   if (regHome) { if (p) setRoots({ add: p }); return; }
@@ -168,20 +182,27 @@ let pickFor = null;
 function openPicker(cb = null, title = null) {
   pickFor = cb;
   pickTitle = title ?? (cb ? tr('cwd.docFolder') : tr('cwd.title')); regHome = null; regTitle();
+  mk = null; $('#finderBtn').hidden = !APP_KEY; // 브라우저는 다른 기기일 수 있어 맥 앱에서만
   fq = ''; $('#cwdQ').value = ''; tidy = false; CHILDREN = {}; fSel = cb ? '' : cwdValue; fView = startView(); fHome = cb ? true : !cwdValue;
   $('#cwdDlg').showModal(); renderPicker(); loadFolders();
   $(matchMedia('(pointer:coarse)').matches ? '#cwdWrap' : '#cwdQ').focus(); // 바로 이름을 칠 수 있게. 폰은 자판이 목록을 가려서 두지 않는다
 }
 $('#cwdBtn').onclick = () => openPicker();
 $('#cwdClose').onclick = () => $('#cwdDlg').close();
-$('#cwdDlg').addEventListener('close', () => { pickFor = null; regHome = null; });
+$('#cwdDlg').addEventListener('close', () => { pickFor = null; regHome = null; mk = null; });
 // 창 바깥(배경)을 누르면 닫는다
 $('#cwdDlg').addEventListener('click', e => { if (e.target === $('#cwdDlg')) $('#cwdDlg').close(); });
-$('#tidyBtn').onclick = () => { tidy = !tidy; renderPicker(); };
+$('#cwdWrap').addEventListener('input', e => { if (!mk) return; if (e.target.id === 'mkName') { mk.name = e.target.value; mk.err = ''; $('#mkErr').textContent = ''; } else if (e.target.id === 'mkGit') mk.git = e.target.checked; });
+$('#cwdWrap').addEventListener('keydown', e => { if (e.target.id !== 'mkName' || e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); mkGo(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); mk = null; renderPicker(); } });
+$('#finderBtn').onclick = async e => { const b = e.target; b.disabled = true; const r = await api('/api/folders/finder', { json: {} }).then(x => x.json()).catch(() => ({ error: tr('common.netError') })); b.disabled = false; if (r.error) $('#fFoot').innerHTML = `<b class="ferr" role="alert">${esc(r.error)}</b>`; else if (r.path && $('#cwdDlg').open) chooseFolder(r.path); };
+$('#tidyBtn').onclick = () => { tidy = !tidy; mk = null; renderPicker(); };
 $('#cwdWrap').onclick = e => {
-  const b = e.target.closest('[data-reg],[data-regend],[data-regthis],[data-unreg],[data-fav],[data-hide],[data-hideroot],[data-showhid],[data-home],[data-view],[data-tidy],[data-az],[data-choose],[data-pick],[data-sel]'); if (!b) return;
+  const b = e.target.closest('[data-mk],[data-mkgo],[data-mkno],[data-reg],[data-regend],[data-regthis],[data-unreg],[data-fav],[data-hide],[data-hideroot],[data-showhid],[data-home],[data-view],[data-tidy],[data-az],[data-choose],[data-pick],[data-sel]'); if (!b) return;
   const d = b.dataset;
   const toggle = (list, v) => list.includes(v) ? list.filter(x => x !== v) : [...list, v];
+  if ('mkgo' in d) return void mkGo();
+  if (d.mk) { mk = { at: d.mk, name: '', git: true }; renderPicker(); return mkFocus(); }
+  mk = null; if ('mkno' in d) return renderPicker();
   if ('reg' in d) return void startReg();
   if ('regend' in d) return endReg();
   if ('regthis' in d) { if (fSel) setRoots({ add: fSel }); return; }

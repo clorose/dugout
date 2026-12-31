@@ -275,3 +275,15 @@ test('훑은 결과는 1분 동안 기억하고 그 뒤에 다시 훑는다', t 
   assert.ok(f.projectFolders().includes(fresh), '60초 + 1ms: 다시 훑는다');
   clock += 60_001;
 });
+
+test('새 폴더: 홈 안에만, 쓸 수 있는 이름으로만 만들고, 있는 것은 덮지 않는다', () => {
+  const at = dir(HOME, 'make'), has = n => { try { return statSync(join(at, n)).isDirectory(); } catch { return false; } };
+  assert.equal(f.makeFolder({ at: '~/make', name: ' 새 앱 ' }), join(at, '새 앱')); assert.ok(has('새 앱')); assert.ok(!has('새 앱/.git'));
+  f.makeFolder({ at, name: 'repo', git: true }); assert.ok(has('repo/.git'));
+  writeFileSync(join(at, 'repo', 'keep.txt'), '남는다'); writeFileSync(join(at, 'file'), '');
+  for (const name of ['repo', 'file']) assert.throws(() => f.makeFolder({ at, name, git: true }), { message: ko('err.folderExists') });
+  assert.equal(readFileSync(join(at, 'repo', 'keep.txt'), 'utf8'), '남는다');
+  for (const name of ['../out', 'a/b', 'a\\b', 'a:b', '.', '..', '.hidden', 'a\nb', '가'.repeat(100)]) assert.throws(() => f.makeFolder({ at, name }), { message: ko('err.folderBadName') }, name);
+  for (const name of ['', '  ', null, undefined, 3]) assert.throws(() => f.makeFolder({ at, name }), { message: ko('err.folderNoName') });
+  for (const bad of [OUT, join(HOME, 'links', 'escape'), join(HOME, 'none'), 'make', '']) assert.throws(() => f.makeFolder({ at: bad, name: 'x' }));
+});
