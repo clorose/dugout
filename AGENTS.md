@@ -47,7 +47,7 @@
 - 올리기 전에 `npm publish --dry-run`으로 파일 목록을 보고, `npm pack` 한 것을 임시 prefix에 global 설치해서 명령 셋이 생기고 도는지 확인한다.
 - 올리는 것은 사용자가 시켰을 때 버전 태그(`lycao-v<버전>`)를 푸시해서 한다. `.github/workflows/release.yml`이 GitHub 릴리스를 만든 뒤 npm에도 올린다(Trusted publishing이라 토큰이 없다). npm의 `lycao` 패키지 설정 → Trusted publishing에 사용자 `clorose`, 저장소 `lycao`, 파일 `release.yml`, `npm publish` 허용이 등록돼 있어야 한다. 등록한 뒤 2일 안에 첫 배포를 하지 않으면 등록이 사라진다. 실패하면 등록을 확인하고 GitHub에서 그 작업만 다시 돌린다. 급하면 사용자가 터미널에서 `cd ~/20_Dev/dugout && npm publish`로 올릴 수도 있다. 버전은 올릴 때마다 바꾸고, 배포가 끝나면 `TODO.md`에서 그 버전 칸을 지운다.
 - 맥 앱은 `node desktop/build.mjs`로 만든 뒤 `릴리스에 올릴 것`으로 나온 폴더의 다섯 파일(`.dmg`, `.app.tar.gz`, `latest.json`, `lycao_code_<기기>.tar.gz`, `code.json`)을 모두 `gh release upload`로 붙인다. 하나라도 빠지면 깔린 앱이 새 버전을 못 찾는다. 서명 키는 `~/.tauri/lycao.key`이고 git·대화·로그에 내용을 적지 않는다. 키를 잃으면 이미 깔린 앱은 더 업데이트할 수 없다. 새로 만들어 덮어쓰지 않는다.
-- 업데이트 노트(`notes/<언어>.md`)와 README는 제미나이가 `TODO.md`의 `한 것`을 읽고 쓴다. 다른 AI는 쓰거나 다듬지 않는다. 파일 맨 위에 `## [버전] - 날짜`를 넣고 그 아래에 `### 제목`과 `- 항목`으로 쓴다. 아직 배포하지 않을 내용은 넣지 않는다. 앱의 업데이트 노트와 GitHub 릴리스 글이 이 파일에서 나오고, 네 언어 가운데 하나라도 그 버전이 없으면 배포가 멈춘다(`scripts/release-notes.mjs`). 그래서 태그를 올리기 전에 `node scripts/release-notes.mjs lycao-v<버전>`을 돌려 본다.
+- 업데이트 노트(`notes/<언어>.md`)는 제미나이가 `TODO.md`의 `한 것`을 읽고 쓰고, README는 업데이트 노트를 보고 고친다. 노트에 옮긴 `한 것`은 대조한 뒤 바로 지운다. 다른 AI는 쓰거나 다듬지 않는다. 파일 맨 위에 `## [버전] - 날짜`를 넣고 그 아래에 `### 제목`과 `- 항목`으로 쓴다. 아직 배포하지 않을 내용은 넣지 않는다. 앱의 업데이트 노트와 GitHub 릴리스 글이 이 파일에서 나오고, 네 언어 가운데 하나라도 그 버전이 없으면 배포가 멈춘다(`scripts/release-notes.mjs`). 그래서 태그를 올리기 전에 `node scripts/release-notes.mjs lycao-v<버전>`을 돌려 본다.
 - GitHub 태그는 `lycao-v<버전>`으로 단다. `v0.3.0`~`v0.7.0`은 이름이 duggle이던 때의 태그라 나중에 버전이 겹친다. 예전 릴리스와 태그는 지우지 않는다.
 
 ## 품질·안전 체크리스트
