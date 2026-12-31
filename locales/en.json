@@ -2199,6 +2199,7 @@
   "dbt.toSolo": "[Request] The debate is over. From now on this is one-on-one work, not a debate. Do not attach votes or a JSON block.",
   "dbt.dropped": "The conversation is long, so the first {n} messages were left out.",
   "dbt.readMore": " If you need to check earlier work, search {file} and read only the parts you need.",
+  "dbt.cut": "Your previous reply was cut off. 'No response requested.' in the record is a line Claude Code filled in automatically where it was cut. You did not write it, and the user never saw it. Do not mention it or apologize for sending an empty reply; answer the user's last message.",
   "dbt.newRules": "The instructions have changed. Follow the ones below instead of the earlier ones.",
   "dbt.visuals": "The lycao screen can show images and HTML inside replies.",
   "dbt.emptyAgain": "Your reply on the last turn was empty. If a command was refused, do not try it again; write your message for this turn using only what you have read so far. Say so for anything you could not check.",
