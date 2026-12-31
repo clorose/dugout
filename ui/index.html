@@ -228,6 +228,7 @@
       <div class="gh" role="presentation" data-i18n="set.gAi">AI</div>
       <button type="button" role="tab" id="setTab-models" data-tab="models" aria-controls="setPane-models" aria-selected="true" tabindex="0" data-i18n="set.tabModels">AI와 모델</button>
       <button type="button" role="tab" id="setTab-fns" data-tab="fns" aria-controls="setPane-fns" aria-selected="false" tabindex="-1" data-i18n="set.tabFns">기능별 모델</button>
+      <button type="button" role="tab" id="setTab-skills" data-tab="skills" aria-controls="setPane-skills" aria-selected="false" tabindex="-1" data-i18n="set.tabSkills">스킬</button>
       <div class="gh" role="presentation" data-i18n="set.gWork">작업</div>
       <button type="button" role="tab" id="setTab-git" data-tab="git" aria-controls="setPane-git" aria-selected="false" tabindex="-1" data-i18n="set.tabGit">Git과 테스트</button>
       <div class="gh" role="presentation" data-i18n="set.gKeep">연결과 저장</div>
@@ -239,6 +240,7 @@
       <p class="ai-none" id="setNone" data-i18n="set.findNone" hidden>찾는 설정이 없습니다.</p>
       <div id="setPane-models" role="tabpanel" aria-labelledby="setTab-models"></div>
       <div id="setPane-fns" role="tabpanel" aria-labelledby="setTab-fns" hidden></div>
+      <div id="setPane-skills" role="tabpanel" aria-labelledby="setTab-skills" hidden></div>
       <p class="err-text" id="timeErr" role="alert"></p>
       <div id="setPane-app" role="tabpanel" aria-labelledby="setTab-app" hidden>
         <div class="set-row"><b id="lbLang" data-i18n="lang.label">언어</b><select id="langSel" class="set-sel" aria-labelledby="lbLang">
@@ -470,6 +472,7 @@
 <script src="/app/servers.js"></script>
 <script src="/app/coach.js"></script>
 <script src="/app/settings.js"></script>
+<script src="/app/skills.js"></script>
 <script src="/app/picker.js"></script>
 <script src="/app/perm.js"></script>
 <script src="/app/context.js"></script>

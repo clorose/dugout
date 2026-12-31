@@ -13,7 +13,7 @@ import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, renameSy
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGzip, gzipSync, constants } from 'node:zlib';
-import { commandsOf } from '../lib/commands.mjs';
+import { commandsOf, forgetCommands } from '../lib/commands.mjs';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, applyControlIfIdle, markSeen, seenAt, INDEX,
@@ -82,6 +82,7 @@ import { loadChangelog } from '../lib/changelog.mjs';
 import { checkUpdate, codeReady, fetchCode, updateInfo, watchSource } from '../lib/update.mjs';
 import { pushing } from '../lib/push.mjs';
 import { checkSetup } from '../lib/setup.mjs';
+import { fetchSkill, installSkill, listSkills, lookRepo, removeSkill, setSkill } from '../lib/skills.mjs';
 import { aiVersions, autoUpdateAi, updateAi } from '../lib/ai-update.mjs';
 import { usageNow } from '../lib/usage.mjs';
 import { SUPPORTED_LOCALES, clearI18nCache, resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
@@ -305,6 +306,17 @@ async function handle(req, res) {
   if (req.method === 'GET' && (p === '/vendor/sortable.min.js' || p === '/vendor/highlight.min.js')) { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }); return res.end(readFileSync(join(here, p.slice(1)))); }
   if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? tt('common.latestAuto') : (a.defaultModel ?? null), latest: !!a.defaultModel?.startsWith('latest:'), usual: a.usual?.() ?? null, effort: !!a.canEffort, perms: a.perms ?? [], pack: packOf(a.name), live: !!a.live }))); // latest면 화면이 고른 언어로 다시 쓴다 (목록은 처음 한 번만 받아 가므로)
   if (req.method === 'GET' && p === '/api/setup') return json(res, 200, await checkSetup());
+  // 스킬 (lib/skills.mjs). GET = 목록, POST { op: set | remove | look | get | put } → 바뀐 목록과 결과
+  if (req.method === 'GET' && p === '/api/skills') return json(res, 200, { skills: listSkills() });
+  if (req.method === 'POST' && p === '/api/skills') {
+    const b = await readBody(req) ?? {}, more = {};
+    try {
+      if (b.op === 'set') setSkill({ name: b.name, ai: b.ai, on: b.on === true }); else if (b.op === 'remove') removeSkill(b.name);
+      else if (b.op === 'look') { const r = await lookRepo(b.url); Object.assign(more, { repo: r.repo, list: r.skills }); } else if (b.op === 'get') more.got = await fetchSkill({ repo: b.repo, skill: b.skill, update: b.update });
+      else if (b.op === 'put') more.name = installSkill({ token: b.token, ais: b.ais }); else return json(res, 400, { error: 'op' });
+      if (['set', 'remove', 'put'].includes(b.op)) forgetCommands(); return json(res, 200, { skills: listSkills(), ...more });
+    } catch (e) { return json(res, 400, { error: e.message, skills: listSkills() }); }
+  }
   // AI CLI의 버전과 업데이트 (lib/ai-update.mjs). look=0이면 새 버전이 있는지 밖에 묻지 않는다
   if (req.method === 'GET' && p === '/api/ai-update') return json(res, 200, await aiVersions({ look: url.searchParams.get('look') !== '0', force: url.searchParams.get('force') === '1' }));
   if (req.method === 'POST' && p === '/api/ai-update') { try { updateAi((await readBody(req))?.id); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); } }

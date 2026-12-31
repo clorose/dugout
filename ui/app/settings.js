@@ -191,8 +191,10 @@ function renderSet(late = false) {
   $('#setErr').textContent = ['models', 'fns'].includes(setTab) ? setErr : '';
   if (setTab === 'models' || setWord) setDraw($('#setPane-models'), setModels(), $('#setBody'));
   if (setTab === 'fns' || setWord) setDraw($('#setPane-fns'), setFns(), $('#setBody'));
+  if (setTab === 'skills' || setWord) { if (!SK && !skLoading) { skLoading = true; loadSkills().finally(() => { skLoading = false; }); } setDraw($('#setPane-skills'), setSkills(), $('#setBody')); }
   showPanes();
 }
+let skLoading = false;
 // 설정 검색: 찾는 동안에는 탭을 넘어 맞는 줄만 모아 보인다. AI는 접혀 있어도 안의 설정이 맞으면 펼쳐 보인다
 let setWord = '', setMenu = false; // setMenu = 폰에서 탭 목록을 보고 있다
 const setTabs = () => [...document.querySelectorAll('.set-tabs [role=tab]')];
@@ -204,7 +206,7 @@ function showPanes() {
     t.setAttribute('aria-selected', on); t.tabIndex = t.dataset.tab === setTab ? 0 : -1;
     if (on) $('#setH').textContent = wide() || setMenu ? tr('set.title') : t.textContent;
     if (!pane.previousElementSibling.matches('.set-h')) pane.before(Object.assign(document.createElement('h3'), { className: 'set-h' }));
-    for (const r of pane.querySelectorAll(':scope > :is(.set-row, .fn, .ai, .ck, form)')) {
+    for (const r of pane.querySelectorAll(':scope > :is(.set-row, .fn, .ai, .ck, form, .sk-row:not(.sk-head))')) {
       const hit = !q || all || has(r); r.classList.toggle('miss', !hit); if (hit && !r.hidden) n++;
       if (r.matches('.fold')) r.classList.toggle('peek', !!q && hit && !all && !has(r.querySelector('.ai-h')));
     }
@@ -223,7 +225,7 @@ function paintPicks(input) {
 const goTab = t => { setTab = t; setMenu = false; setWord = $('#setFind').value = ''; setArm = null; setErr = ''; renderSet(); drawTimes(); drawNote(); drawIgn(); if (t === 'look') drawFont(); $('#setBody').scrollTop = 0; };
 function openSet(tab) {
   if (!$('#setDlg').open) { setArm = null; setErr = ''; fillArchSet(); fillOrcaSet(); fillFmt(); $('#setDlg').show(); $('#setBody').focus(); }
-  goTab(tab ?? setTab); if (!tab && !wide()) { setMenu = true; showPanes(); } // 폰은 탭 목록부터
+  SK = null; goTab(tab ?? setTab); if (!tab && !wide()) { setMenu = true; showPanes(); } // 폰은 탭 목록부터
   loadMine().then(() => renderSet(true)); loadSetup(); loadUsage(); loadVers();
 }
 // Orca 접속 정보를 읽어도 되는지. 체크하면 바로 적용한다
