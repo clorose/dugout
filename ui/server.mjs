@@ -79,7 +79,7 @@ import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
 import { shownPath, shownHeaders, framed, isMedia, sendMedia, withLocalImages } from '../lib/visuals.mjs';
 import { findFile, readFile as openedFile } from '../lib/files.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
-import { checkUpdate, codeReady, fetchCode, updateInfo, watchSource } from '../lib/update.mjs';
+import { checkUpdate, codeReady, fetchCode, nextNotes, updateInfo, watchSource } from '../lib/update.mjs';
 import { pushing } from '../lib/push.mjs';
 import { checkSetup } from '../lib/setup.mjs';
 import { fetchSkill, installSkill, listSkills, lookRepo, removeSkill, setSkill } from '../lib/skills.mjs';
@@ -327,7 +327,7 @@ async function handle(req, res) {
     const b = await readBody(req);
     try { return json(res, 200, editModels(b)); } catch (e) { return json(res, 400, { error: e.message }); }
   }
-  if (req.method === 'GET' && p === '/api/changelog') { const cl = loadChangelog({ locale: url.searchParams.get('lang') ?? 'ko' }); return json(res, 200, { version: cl.version, releases: cl.releases }); }
+  if (req.method === 'GET' && p === '/api/changelog') { const cl = loadChangelog({ locale: url.searchParams.get('lang') ?? 'ko', dir: url.searchParams.get('next') === '1' ? nextNotes() : undefined }); return json(res, 200, { version: cl.version, releases: cl.releases }); }
   // 새 버전 확인 (lib/update.mjs). GET은 어떻게 깔았는지만, POST는 npm에 묻는다
   if (req.method === 'GET' && p === '/api/update') return json(res, 200, updateInfo());
   if (req.method === 'POST' && p === '/api/update') { const b = await readBody(req); return json(res, 200, b.install === true ? await fetchCode() : await checkUpdate({ force: b.force === true })); }

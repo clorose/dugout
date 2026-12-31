@@ -1489,6 +1489,9 @@
   .upd-now:has(#updSay:empty) #updSay { display:none; } .upd-now button { padding:0; color:var(--accent); font:500 calc(12.5px*var(--fz))/1.5 var(--sans); } .upd-now button:hover { text-decoration:underline; } .upd-now button:disabled { color:var(--muted); text-decoration:none; }
   #updDlg { border:0; border-radius:14px; padding:0; width:min(460px, calc(100vw - 32px)); color:var(--text); background:var(--raise); box-shadow:0 24px 60px var(--shadow), 0 0 0 1px var(--line-2); } #updDlg::backdrop { background:var(--backdrop); }
   .upd-b { padding:14px 16px 16px; } #updLead { margin:0 0 6px; font:600 calc(15px*var(--fz))/1.45 var(--sans); color:var(--text); word-break:keep-all; } #updText { margin:0; font:400 calc(13.5px*var(--fz))/1.55 var(--sans); color:var(--tx-2); word-break:keep-all; text-wrap:pretty; } #updErr { margin:10px 0 0; overflow-wrap:anywhere; } #updErr:empty { display:none; }
+  /* 버전이 올랐으면 점, 크게 올랐으면 버튼 전체에 색 */
+  .upd[data-level="patch"] .tx::before { content:''; display:inline-block; width:7px; height:7px; margin-right:7px; border-radius:50%; background:var(--green); vertical-align:1px; }
+  .upd[data-level="major"], .upd[data-level="major"]:hover { background:color-mix(in srgb, var(--green) 80%, #000); color:#fff; font-weight:600; } :root[data-theme="dark"] .upd[data-level="major"] { background:var(--green); color:var(--bg); }
   #updBar { display:block; width:100%; height:6px; margin-top:14px; accent-color:var(--accent); } #updBar[hidden] { display:none; }
   .upd-f { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:16px; } .upd-f a { font:500 calc(13px*var(--fz))/1.4 var(--sans); color:var(--muted); } #updGo { margin-left:auto; }
   @media (max-width:720px) { .upd-f { flex-wrap:wrap; } #updNotes[hidden] + #updGo { width:100%; min-height:38px; } }

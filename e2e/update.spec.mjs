@@ -113,6 +113,22 @@ for (const width of [1440, 390]) test(`코드 묶음 ${width}px: 새 커밋이 �
   expect(seen.some(t => t.startsWith('starting') && !t.includes('100%'))).toBe(true); for (const t of seen) if (/%/.test(t)) expect(t.split(' ')[1]).toBe(/(\d+)%/.exec(t)[1]);
 });
 
+for (const width of [1440, 390]) test(`버전이 얼마나 올랐는지 ${width}px: 커밋만, 끝 숫자, 그 앞 숫자를 다르게 보이고 업데이트 노트를 연다`, async ({ page }) => {
+  let latest = '0.1.3', n = 11; const errors = watchErrors(page);
+  await page.route('**/api/update', r => { const me = { how: 'code', version: '0.1.3', id: 'a', at: 1, got: 0, failed: null, command: null }; return r.fulfill({ json: r.request().method() === 'GET' ? me : { ...me, latest, id: 'new', n } }); });
+  await page.setViewportSize({ width, height: 844 }); await gotoApp(page, app); const btn = page.locator('#updBtn'), lead = page.locator('#updLead'), notes = page.locator('#updNotes');
+  const see = async (v, commits, level, name) => {
+    latest = v; n = commits; await page.evaluate(() => checkUpd(true)); await expect(btn).toHaveAttribute('data-level', level); await expect(page.locator('#updBtnTx')).toHaveText(name); await page.evaluate(() => { document.querySelector('#listBack')?.click(); }); await page.screenshot({ path: test.info().outputPath(`${v}-${commits}-btn.png`) });
+    await page.evaluate(() => document.querySelector('#updBtn').click()); await fits(page, '#updDlg'); await page.screenshot({ path: test.info().outputPath(`${v}-${commits}.png`) });
+  };
+  const shut = () => page.locator('#updClose').click();
+  await see('0.1.3', 11, '', ko('upd.btnMain', { n: '11' })); await expect(lead).toHaveText(ko('upd.foundMain', { n: '11' })); await expect(notes).toBeHidden(); await shut();
+  await see('0.1.4', 11, 'patch', ko('upd.btn', { v: '0.1.4' })); await expect(page.locator('#updH')).toHaveText(ko('upd.btn', { v: '0.1.4' })); await expect(lead).toContainText('0.1.3'); await expect(lead).toContainText('11');
+  await notes.click(); await expect(page.locator('#changelogBody .cl-rel')).toHaveCount(1); await page.locator('#changelogClose').click(); await shut(); // 이 맥의 것은 앱 안에서 연다
+  await see('0.2.1', 0, 'major', ko('upd.btnMajor', { v: '0.2.1' })); await expect(lead).toContainText(ko('upd.majorNote')); await expect(notes).toHaveAttribute('href', /lycao-v0\.2\.1$/); await shut();
+  expect(await page.evaluate(() => [['0.9.9', '0.10.0'], ['0.1.9', '1.0.0'], ['0.1.9', '0.1.10'], ['0.1.4', '0.1.4']].map(a => updLevel(...a)))).toEqual(['major', 'major', 'patch', '']); expect(errors).toEqual([]);
+});
+
 test('npm으로 깐 곳: 창에 명령이 보이고 설치 버튼은 없다. 끄면 POST를 보내지 않는다', async ({ page }) => {
   const calls = await npmRoute(page);
   await gotoApp(page, app);
@@ -134,7 +150,7 @@ test('앱이 준 version·text의 HTML은 실행되지 않는다', async ({ page
   await expect(page.locator('#updBtn')).toContainText(bad);
   await openLook(page); await expect(page.locator('#updSay')).toContainText(bad);
   await page.locator('#setClose').click(); await page.locator('#updBtn').click();
-  await expect(page.locator('#updLead')).toContainText(bad);
+  await expect(page.locator('#updH')).toContainText(bad);
   await say(page, { state: 'failed', text: bad }); await expect(page.locator('#updErr')).toContainText(bad);
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__pwn)).toBeUndefined();

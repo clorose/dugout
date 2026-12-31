@@ -24,24 +24,27 @@ async function checkUpd(force = false) {
   UPD.whole = !!r.app; if (r.app) return APP_UPD ? askWhole() : updateSay({ state: 'none' });
   Object.assign(UPD, { id: r.id ?? '', n: r.n ?? 0 }); updateSay(r.error ? { state: 'noCheck' } : r.latest ? { state: 'new', version: r.latest } : { state: 'none' });
 }
+// 얼마나 큰 업데이트인가: '' 버전은 그대로이고 커밋만 | patch 맨 끝 숫자만 | major 그 앞 숫자가 올랐다. 여러 버전을 건너뛰면 가장 크게 오른 쪽
+const updLevel = (now, v) => { const n = x => /^v?(\d+)\.(\d+)\./.exec(x), a = n(now), b = n(v); return now === v ? '' : a && b && (a[1] !== b[1] || a[2] !== b[2]) ? 'major' : 'patch'; };
 function drawUpd() {
-  const code = UPD.how === 'code' && !UPD.whole, app = UPD.how === 'app' || UPD.how === 'code', v = UPD.version, st = UPD.state, mine = code && UPD.n; // mine = 이 맥에서 만든 것이라 버전은 그대로다
-  $('#updBtn').hidden = !v; $('#updBtnTx').textContent = updBusy() ? updStep() : v ? mine ? tr('upd.btnMain', { n: UPD.n }) : tr('upd.btn', { v }) : '';
+  const code = UPD.how === 'code' && !UPD.whole, app = UPD.how === 'app' || UPD.how === 'code', v = UPD.version, st = UPD.state, mine = code && UPD.n, level = v ? updLevel(UPD.now, v) : '', name = !v ? '' : level ? tr(level === 'major' ? 'upd.btnMajor' : 'upd.btn', { v }) : tr('upd.btnMain', { n: UPD.n }); // mine = 이 맥의 저장소에서 만든 것
+  $('#updBtn').hidden = !v; $('#updBtnTx').textContent = updBusy() ? updStep() : name; $('#updBtn').dataset.level = level;
   $('#updRow').hidden = !UPD.how; $('#updDesc').textContent = UPD.how ? tr(app ? 'upd.descApp' : 'upd.descNpm') : '';
-  $('#updSay').textContent = st === 'checking' ? tr('upd.checking') : st === 'noCheck' ? tr('upd.noCheck') : v ? mine ? tr('upd.foundMain', { n: UPD.n }) : tr('upd.found', { v }) : st === 'none' ? tr('upd.latest', { v: UPD.now }) : '';
+  $('#updSay').textContent = st === 'checking' ? tr('upd.checking') : st === 'noCheck' ? tr('upd.noCheck') : v ? !level ? tr('upd.foundMain', { n: UPD.n }) : tr('upd.found', { v }) : st === 'none' ? tr('upd.latest', { v: UPD.now }) : '';
   $('#updCheck').disabled = st === 'checking' || updBusy();
   for (const b of document.querySelectorAll('#updSeg [data-upd]')) b.setAttribute('aria-pressed', String((b.dataset.upd === '1') === updOn()));
   if (!$('#updDlg').open) return;
   if (!v) return $('#updDlg').close();
-  $('#updH').textContent = tr('upd.title'); $('#updLead').textContent = updBusy() ? updStep() : mine ? tr('upd.foundMain', { n: UPD.n }) : tr('upd.ready', { v }); $('#updText').textContent = tr(code ? 'upd.textCode' : app ? 'upd.textApp' : 'upd.textNpm');
+  $('#updH').textContent = level ? name : tr('upd.title'); $('#updLead').textContent = updBusy() ? updStep() : !level ? tr('upd.foundMain', { n: UPD.n }) : [tr('upd.now', { v: UPD.now }), mine && tr('upd.withMain', { n: UPD.n }), level === 'major' && tr('upd.majorNote')].filter(Boolean).join(' · '); $('#updText').textContent = tr(code ? 'upd.textCode' : app ? 'upd.textApp' : 'upd.textNpm');
   $('#updCmd').innerHTML = UPD.command ? setCmd(UPD.command) : '';
-  $('#updNotes').hidden = !!mine; $('#updNotes').href = `https://github.com/clorose/lycao/releases/tag/lycao-v${encodeURIComponent(v)}`;
+  $('#updNotes').hidden = !level; $('#updNotes').dataset.here = mine ? '1' : ''; $('#updNotes').href = `https://github.com/clorose/lycao/releases/tag/lycao-v${encodeURIComponent(v)}`;
   $('#updBar').hidden = !updBusy(); if (st === 'putting') $('#updBar').removeAttribute('value'); else $('#updBar').value = UPD.pct;
   $('#updErr').textContent = st === 'failed' ? tr('upd.failed', { msg: UPD.text }) : '';
   $('#updGo').hidden = !app || updBusy(); $('#updGo').textContent = tr(code ? 'upd.goCode' : 'upd.go');
 }
 const updStep = () => tr(UPD.state === 'putting' ? 'upd.putting' : (UPD.state === 'ending' || UPD.state === 'starting' || (UPD.how === 'code' && !UPD.whole)) ? 'upd.applying' : 'upd.getting', { n: UPD.pct });
 $('#updBtn').onclick = () => { $('#updDlg').showModal(); drawUpd(); };
+$('#updNotes').onclick = e => { if (e.currentTarget.dataset.here) { e.preventDefault(); openChangelog(true); } }; // 이 맥의 저장소 것은 GitHub에 아직 없을 수 있어 앱에서 연다
 $('#updClose').onclick = () => $('#updDlg').close();
 $('#updDlg').addEventListener('click', async e => {
   if (e.target === $('#updDlg')) return $('#updDlg').close();

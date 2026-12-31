@@ -89,19 +89,19 @@ function drawChangelog() {
   $('#changelogBody').innerHTML = `<article class="cl-rel" data-ver="${esc(rel.version)}"><div class="cl-hd"><b>v${esc(rel.version)}</b>${rel.version === cur ? `<span class="cl-cur">${esc(tr('cl.current'))}</span>` : ''}${rel.date ? `<span class="cl-date">${esc(rel.date)}</span>` : ''}</div>${secs}</article>`;
   $('#changelogBody').scrollTop = 0;
 }
-async function openChangelog() {
+async function openChangelog(next = false) { // next = 아직 받지 않은, 이 맥 저장소의 업데이트 노트
   const say = k => { $('#changelogBody').innerHTML = `<div class="cl-empty">${esc(tr(k))}</div>`; };
   $('#changelogNav').hidden = true; say('cl.loading'); $('#changelogDlg').showModal();
   try {
-    const r = await (await api(`/api/changelog?lang=${encodeURIComponent(I18N.locale)}`)).json(), cur = r.version || APP_VER;
-    if (cur) { try { localStorage.setItem('dugout:seenVersion', cur); } catch {} $('#verBtn').classList.remove('new'); }
+    const r = await (await api(`/api/changelog?lang=${encodeURIComponent(I18N.locale)}${next === true ? '&next=1' : ''}`)).json(), cur = next === true ? APP_VER : r.version || APP_VER;
+    if (cur && next !== true) { try { localStorage.setItem('dugout:seenVersion', cur); } catch {} $('#verBtn').classList.remove('new'); }
     if (!r.releases?.length) return say('cl.empty');
     CL = { releases: r.releases, cur }; clAt = 0; drawChangelog();
   } catch { say('cl.error'); }
 }
 $('#changelogNav').addEventListener('click', e => { const v = e.target.closest('[data-clver]')?.dataset.clver; if (v) { clAt = CL.releases.findIndex(r => r.version === v); drawChangelog(); } });
 $('#changelogNav').addEventListener('change', e => { clAt = Number(e.target.value); drawChangelog(); $('#clPick').focus(); });
-$('#verBtn').onclick = openChangelog;
+$('#verBtn').onclick = () => openChangelog();
 $('#changelogClose').onclick = () => $('#changelogDlg').close();
 $('#changelogDlg').addEventListener('click', e => { if (e.target === $('#changelogDlg')) $('#changelogDlg').close(); });
 
