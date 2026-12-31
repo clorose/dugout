@@ -27,6 +27,7 @@ export default {
   label: 'Codex',
   bin: 'codex',
   setup: {
+    pkg: { npm: '@openai/codex', args: ['update'] }, // 버전 확인과 업데이트 (lib/ai-update.mjs)
     installs: {
       curl: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh',
       brew: 'brew install --cask codex',

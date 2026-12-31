@@ -65,6 +65,7 @@
     "lib/dispatch.mjs",
     "lib/adopt.mjs",
     "lib/agy-live.mjs",
+    "lib/ai-update.mjs",
     "lib/idle-compact.mjs",
     "lib/animal-name.mjs",
     "lib/merge.mjs",

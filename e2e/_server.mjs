@@ -56,6 +56,9 @@ const arg = k => { const i = args.indexOf(k); return i < 0 ? null : args[i + 1];
     if (cmd === 'kill-pane') { log({ op: 'kill', pane: t }); st.panes = st.panes.filter(p => p.paneId !== t); fs.writeFileSync(file, JSON.stringify(st)); return; }
     log({ op: 'refused' }); console.error('가짜 tmux: 지원하지 않는 명령 ' + cmd); process.exit(1);
   }
+  // 버전과 업데이트 (lib/ai-update.mjs). 버전은 versions.json, 업데이트하면 latest.json의 것이 된다. updating이 있으면 지울 때까지 기다린다
+  if (args[0] === '--version') { console.log(read('versions.json', {})[tool] || '1.0.0'); return; }
+  if (args[0] === 'update' || args[0] === 'upgrade') { log({ op: 'update' }); while (fs.existsSync(path.join(base, 'fake', 'updating'))) await sleep(50); const v = read('latest.json', {})[tool]; if (!v || v === 'bad') { console.error('가짜 업데이트 실패'); process.exit(1); } fs.writeFileSync(path.join(base, 'fake', 'versions.json'), JSON.stringify({ ...read('versions.json', {}), [tool]: v })); return; }
   // AI CLI: 목록 명령은 빈 출력, 그 밖에는 프롬프트(stdin)를 읽고 규칙에 맞는 답을 낸다
   if (args[0] === 'models') { log({ op: 'models' }); for (const l of read('models.json', {})[tool] || []) console.log(l); return; }
   // 로그인 상태 확인 (lib/setup.mjs). fakeState('login.json', { codex: false })로 로그아웃한 것처럼 보이게 한다
@@ -120,7 +123,7 @@ export async function launch({ projects = [], gitProjects = [], sessions = false
 
   const env = {
     PATH: `${dir.bin}:/usr/bin:/bin`, HOME: dir.home, TMPDIR: process.env.TMPDIR ?? '/tmp', LANG: 'ko_KR.UTF-8', USER: 'e2e', LOGNAME: 'e2e', SHELL: '/bin/sh',
-    LYCAO_ROOT: dir.root, ...(register ? { DUGOUT_PROJECTS: work } : {}),
+    LYCAO_ROOT: dir.root, LYCAO_AI_LATEST: join(dir.fake, 'latest.json'), ...(register ? { DUGOUT_PROJECTS: work } : {}),
     DUGOUT_ORCA: '/nonexistent', DUGOUT_CODEX_DIR: '/nonexistent', DUGOUT_LSOF: join(dir.bin, 'lsof'),
     DUGOUT_TMUX: sessions ? join(dir.bin, 'tmux') : '/nonexistent', DUGOUT_CLAUDE_DIR: sessions ? dir.claude : '/nonexistent',
     GIT_AUTHOR_NAME: 'E2E Tester', GIT_AUTHOR_EMAIL: 'e2e@example.invalid', GIT_COMMITTER_NAME: 'E2E Tester', GIT_COMMITTER_EMAIL: 'e2e@example.invalid',
@@ -231,9 +234,9 @@ export async function launch({ projects = [], gitProjects = [], sessions = false
 // ---------- 화면 쪽 도우미 ----------
 // 5초 주기를 기다리지 않고 화면의 갱신 함수를 바로 부른다 (ui/index.html의 전역 refresh)
 export const refreshNow = page => page.evaluate(() => refresh());
-// 설정 창의 '화면' 칸에서 언어를 바꾸고 창을 닫는다
+// 설정 창의 '일반' 칸에서 언어를 바꾸고 창을 닫는다
 export async function pickLang(page, locale) {
-  await page.evaluate(() => openSet('look')); // 폰에서는 설정 버튼이 메뉴 화면에만 있다
+  await page.evaluate(() => openSet('app')); // 폰에서는 설정 버튼이 메뉴 화면에만 있다
   await page.selectOption('#langSel', locale);
   await page.locator('#setClose').click();
 }

@@ -107,13 +107,15 @@ for (const locale of LOCALES) {
       await page.locator('#modeSeg [data-mode="solo"]').click();
       await clean('새 채널(1:1)');
 
-      // 설정 창 네 칸
+      // 설정 창
       await nav();
       await page.locator('#setBtn').click();
-      for (const t of ['models', 'fns', 'look', 'arch']) {
+      for (const t of ['models', 'fns', 'app', 'look', 'chat', 'brief', 'git', 'arch']) {
+        if (await page.locator('#setBack').isVisible()) await page.locator('#setBack').click(); // 폰은 탭 목록으로 돌아가서 고른다
         await page.locator(`#setTab-${t}`).click();
+        if (t === 'models') for (const id of ['claude', 'codex', 'agy', 'opencode']) await page.locator(`#setPane-models [data-fold="${id}"][aria-expanded="false"]`).click();
         await expect(page.locator(`#setPane-${t}`)).toBeVisible();
-        await expect(page.locator('#setPane-models [data-recheck]')).toBeEnabled({ timeout: 10_000 });
+        if (t === 'models') await expect(page.locator('#setPane-models [data-recheck]')).toBeEnabled({ timeout: 10_000 });
         await clean(`설정(${t})`);
         expect(await page.locator('#setBody').evaluate(e => e.scrollWidth - e.clientWidth), `설정(${t}) 가로 넘침(px)`).toBe(0);
       }

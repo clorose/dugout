@@ -7,6 +7,7 @@ import { ko, koRe } from '../test/_ko.mjs';
 
 const saved = app => app.rootJson('models.json');
 const seedRoom = app => app.seedRoom('room-a', { title: '결제 고치기', cwd: app.proj('alpha-web'), seen: Date.now(), history: [{ kind: 'user', ts: ago(400_000), text: '고쳐줘' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(300_000), text: '고쳤습니다. 커밋할까요?' }] });
+const unfold = (page, ...ids) => ids.reduce((p, id) => p.then(() => page.locator(`#setPane-models [data-fold="${id}"]`).click()), Promise.resolve()); // 접힌 AI를 펼친다
 const openSettings = async (page, tab = 'models') => { await page.locator('#setBtn').click(); await page.locator(`#setTab-${tab}`).click(); };
 
 for (const width of [1440, 390]) test(`첫 실행 ${width}px: 연결 안내 → 모델 고르기 → 시작. 새로고침해도 다시 뜨지 않는다`, async ({ page }) => {
@@ -59,7 +60,7 @@ test('쓰던 사람은 첫 실행 안내 없이, 쓰던 모델이 이미 등록�
     await gotoApp(page, app);
     await expect(page.locator('#hqView')).toBeVisible();
     await expect(page.locator('#firstView')).toBeHidden();
-    await openSettings(page);
+    await openSettings(page); await expect(page.locator('#setPane-models .ai-b:visible')).toHaveCount(0); await unfold(page, 'claude');
     await expect(page.locator('#setPane-models .mdls .nm')).toHaveText(['Sonnet', 'Haiku']);
     expect(saved(app)).toBeNull(); // 보기만 해서는 파일을 만들지 않는다
   } finally { await app.stop(); }
@@ -68,7 +69,7 @@ test('쓰던 사람은 첫 실행 안내 없이, 쓰던 모델이 이미 등록�
 test('내 모델: 구독 한도를 얼마나 썼는지 원으로 보인다. 못 읽은 AI는 그렇다고 적고, 로그아웃한 AI에는 없다', async ({ page }) => {
   const app = await launch({ projects: ['alpha-web'], seed(a) { seedRoom(a); a.fakeState('login.json', { codex: false }); } });
   try {
-    const errors = watchErrors(page), ai = id => page.locator(`#setPane-models [data-ai="${id}"]`); await gotoApp(page, app); await openSettings(page);
+    const errors = watchErrors(page), ai = id => page.locator(`#setPane-models [data-ai="${id}"]`); await gotoApp(page, app); await openSettings(page); await unfold(page, 'claude');
     await expect(ai('claude').locator('.use1')).toHaveText([new RegExp(`^${ko('use.5h')} 35%${koRe('use.reset').source}$`), `${ko('use.week')} 88%`]); await expect(ai('claude').locator('.ring.hot')).toHaveCount(1); // 88%는 빨강
     await expect(ai('claude').locator('.ring svg')).toHaveCount(2); await expect(ai('codex').locator('.ai-use')).toHaveCount(0);
     expect(errors).toEqual([]); expect(app.aiCalls()).toEqual([]);
@@ -80,7 +81,7 @@ test('모델 등록: 검색·직접 입력으로 더하고, 쓰는 모델은 한
   try {
     const errors = watchErrors(page), pane = page.locator('#setPane-models'), fns = page.locator('#setPane-fns');
     await gotoApp(page, app);
-    await openSettings(page);
+    await openSettings(page); await unfold(page, 'codex', 'opencode');
 
     // 목록이 비어 있어도 이름을 직접 적어 더한다
     await pane.locator('[data-pick="codex"]').click();
@@ -244,11 +245,39 @@ test('대화 저장: 지난 대화의 저장 설정이 설정 창의 그 칸을 
   } finally { await app.stop(); }
 });
 
+for (const width of [1440, 390]) test(`설정 찾기 ${width}px: 탭을 넘어 맞는 줄만 나오고, 접힌 AI의 설정도 찾고, 지우면 보던 탭으로 돌아온다`, async ({ page }) => {
+  const app = await launch();
+  try {
+    await page.setViewportSize({ width, height: 900 }); const errors = watchErrors(page), find = page.locator('#setFind'), rows = page.locator('#setBody :is(.set-row, .fn, .ai):visible'); await gotoApp(page, app);
+    await page.evaluate(() => openSet()); await expect(page.locator('#setBody')).toBeVisible({ visible: width > 720 }); // 폰은 탭 목록부터
+    await find.fill(ko('set.font')); await expect(page.locator('#fontSel')).toBeVisible(); await expect(page.locator('#termSel')).toBeVisible(); await expect(page.locator('#langSel')).toBeHidden();
+    await find.fill(ko('set.pack')); await expect(page.locator('[data-aiset="compact:1"]')).toBeVisible(); await expect(page.locator('[data-ai="glm"]')).toBeHidden(); await expect(page.locator('#fontSel')).toBeHidden(); expect(await overflowX(page)).toBe(0);
+    await find.fill('zzz'); await expect(rows).toHaveCount(0); await expect(page.locator('#setNone')).toBeVisible();
+    await find.fill(''); await expect(page.locator('#setNone')).toBeHidden(); await expect(page.locator('#setTab-models')).toHaveAttribute('aria-selected', 'true');
+    if (width < 721) { await page.locator('#setTab-look').click(); await expect(page.locator('#fontSel')).toBeVisible(); await expect(page.locator('#setTab-look')).toBeHidden(); await page.locator('#setBack').click(); await expect(page.locator('#setTab-look')).toBeVisible(); }
+    expect(errors).toEqual([]);
+  } finally { await app.stop(); }
+});
+
+test('AI 업데이트: 새 버전이 있는 AI만 알리고, 누르면 그 AI가 답을 마친 뒤 업데이트하고, 안 되면 까닭을 남긴다', async ({ page }) => {
+  const app = await launch({ projects: ['alpha-web'], seed(a) { a.fakeState('versions.json', { claude: '2.1.0', codex: '0.9.0', agy: '1.6.7', opencode: '2.4.1' }); a.fakeState('latest.json', { claude: '2.1.10', codex: '0.10.0', agy: '1.6.7', opencode: '2.4.0' }); a.rules([{ tool: 'claude', hold: 'hold' }]); a.hold('hold'); } });
+  try {
+    const errors = watchErrors(page), go = id => page.locator(`[data-updai="${id}"]`), ran = tool => app.calls(tool).filter(x => x.op === 'update').length; await gotoApp(page, app);
+    const id = await page.evaluate(async cwd => (await (await api('/api/rooms', { json: { mode: 'solo', title: '일', text: '해줘', seats: [{ cli: 'claude' }], cwd } })).json()).id, app.proj('alpha-web')); await expect.poll(() => app.calls('claude').filter(x => x.op === 'turn').length).toBe(1);
+    await openSettings(page); await unfold(page, 'claude', 'codex', 'agy', 'opencode'); await expect(go('claude')).toBeEnabled(); await expect(go('codex')).toBeEnabled(); await expect(go('agy')).toHaveCount(0); await expect(go('opencode')).toHaveCount(0);
+    await go('claude').click(); await expect(go('claude')).toBeDisabled(); await page.waitForTimeout(1500); expect(ran('claude')).toBe(0); // 답하는 중에는 하지 않는다
+    app.release('hold'); await expect.poll(() => ran('claude'), { timeout: 15_000 }).toBe(1); await expect(go('claude')).toHaveCount(0, { timeout: 10_000 }); await expect(page.locator('[data-ai="claude"] .ver')).toContainText('2.1.10');
+    app.fakeState('latest.json', { claude: '2.1.10', codex: 'bad' }); await go('codex').click(); await expect(page.locator('[data-ai="codex"] .err-text')).toContainText('가짜 업데이트 실패'); await expect(page.locator('[data-ai="codex"] .ver')).toContainText('0.9.0');
+    await expect(page.locator('[data-aiset="updClaude:0"]')).toHaveAttribute('aria-pressed', 'true'); // 자동 업데이트는 기본이 꺼짐
+    expect(id).toBeTruthy(); expect(errors).toEqual([]);
+  } finally { await app.stop(); }
+});
+
 for (const width of [1440, 390]) test(`커밋 형식 ${width}px: 파일은 심링크의 원본을 읽어 보여 주고, 직접 입력과 없음으로 바꿔도 다시 열면 그대로다`, async ({ page }) => {
   const app = await launch({ seed: a => { mkdirSync(join(a.home, 'dotfiles')); writeFileSync(join(a.home, 'dotfiles/commit.txt'), '# <이모지> <Type>: <제목>\n# 예) ✨ Feat: 로그인 추가\n'); symlinkSync(join(a.home, 'dotfiles/commit.txt'), join(a.home, 'commit.txt')); } });
   try {
     await page.setViewportSize({ width, height: 900 }); const errors = watchErrors(page), pick = m => page.locator(`#fmtSeg [data-fmt="${m}"]`), save = page.locator('#fmtForm [type=submit]'), conf = () => app.rootJson('commit-format.json');
-    const toSet = async () => { if (width < 721) await page.locator('#listBack').click(); await openSettings(page, 'look'); };
+    const toSet = async () => { if (width < 721) await page.locator('#listBack').click(); await openSettings(page, 'git'); };
     await gotoApp(page, app); await toSet(); await expect(pick('off')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#fmtForm')).toBeHidden();
     await pick('file').click(); await expect(page.locator('#fmtPath')).toBeFocused(); expect(conf()).toBeNull(); // 적기 전에는 바뀌지 않는다
     await page.locator('#fmtPath').fill('~/none.txt'); await save.click(); await expect(page.locator('#fmtErr')).not.toBeEmpty(); expect(conf()).toBeNull();

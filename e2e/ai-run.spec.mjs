@@ -180,7 +180,7 @@ test('답 도착 알림: 켠 뒤에 새로 온 답만, 보고 있지 않을 때 
   seed(ai('먼저 와 있던 답', ago(8e4)));
   await page.addInitScript(() => { window.away = true; document.hasFocus = () => !window.away; window.notes = []; window.Notification = class { static permission = 'default'; static async requestPermission() { return this.permission = 'granted'; } constructor(title, o) { Object.assign(this, { title, ...o }); window.notes.push(this); } close() { this.closed = true; } }; });
   await gotoApp(page, app); const notes = () => page.evaluate(() => window.notes.map(n => [n.title, n.body]));
-  await page.locator('#setBtn').click(); await page.locator('#setTab-look').click(); await expect(page.locator('#noteSeg [data-note="0"]')).toHaveAttribute('aria-pressed', 'true'); // 기본은 꺼짐
+  await page.locator('#setBtn').click(); await page.locator('#setTab-app').click(); await expect(page.locator('#noteSeg [data-note="0"]')).toHaveAttribute('aria-pressed', 'true'); // 기본은 꺼짐
   await page.locator('#noteSeg [data-note="1"]').click(); await expect(page.locator('#noteSeg [data-note="1"]')).toHaveAttribute('aria-pressed', 'true'); await page.keyboard.press('Escape');
   await page.evaluate(() => refresh()); expect(await notes()).toEqual([]);
   seed(ai('먼저 와 있던 답', ago(8e4)), ai('새로 온 답', ago(1000))); await page.evaluate(() => refresh()); await page.evaluate(() => refresh());

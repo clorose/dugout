@@ -71,7 +71,7 @@ import { lite, markOf, sameUpTo } from '../lib/lite-history.mjs';
 import { moveTrees } from '../lib/move-trees.mjs';
 import { sweepTrees, sweptTrees, removeTree } from '../lib/tree-sweep.mjs';
 import { codeSince, releaseOld } from '../lib/code-stamp.mjs';
-import { compactIdle } from '../lib/idle-compact.mjs';
+import { compactIdle, packOf } from '../lib/idle-compact.mjs';
 import { formatView, setFormat } from '../lib/commit-format.mjs';
 import { setTag, setTagName, setTimes, setIgnored, timesOf, loadTags } from '../lib/tags.mjs';
 import { setTitle, linkTitle, loadTitles } from '../lib/titles.mjs';
@@ -82,6 +82,7 @@ import { loadChangelog } from '../lib/changelog.mjs';
 import { checkUpdate, codeReady, fetchCode, updateInfo, watchSource } from '../lib/update.mjs';
 import { pushing } from '../lib/push.mjs';
 import { checkSetup } from '../lib/setup.mjs';
+import { aiVersions, autoUpdateAi, updateAi } from '../lib/ai-update.mjs';
 import { usageNow } from '../lib/usage.mjs';
 import { SUPPORTED_LOCALES, clearI18nCache, resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
 import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash } from '../lib/trash.mjs';
@@ -126,6 +127,8 @@ async function contextOf(file, url) {
 setInterval(() => deliver().catch(() => {}), 2000);
 // 쉬는 대화 압축: 캐시가 사라지기 전에 큰 대화를 줄여 둔다 (lib/idle-compact.mjs)
 setInterval(compactIdle, 30_000);
+// 자동 업데이트를 켜 둔 AI를 한 시간마다 확인한다 (lib/ai-update.mjs)
+for (const go of [f => setTimeout(f, 60_000), f => setInterval(f, 3600_000)]) go(() => autoUpdateAi().catch(e => console.error(e.message)));
 // 업데이트 전에 켜진 채 쉬는 채팅을 끝내, 다음 메시지부터 새 코드로 답하게 한다 (lib/code-stamp.mjs)
 const newSince = codeSince(); let releasing = false;
 const refreshOld = async () => { if (releasing) return; releasing = true; try { await releaseOld(newSince); } finally { releasing = false; } };
@@ -299,8 +302,11 @@ async function handle(req, res) {
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=3600' }); return res.end(readFileSync(f));
   }
   if (req.method === 'GET' && (p === '/vendor/sortable.min.js' || p === '/vendor/highlight.min.js')) { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }); return res.end(readFileSync(join(here, p.slice(1)))); }
-  if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? tt('common.latestAuto') : (a.defaultModel ?? null), latest: !!a.defaultModel?.startsWith('latest:'), usual: a.usual?.() ?? null, effort: !!a.canEffort, perms: a.perms ?? [], live: !!a.live }))); // latest면 화면이 고른 언어로 다시 쓴다 (목록은 처음 한 번만 받아 가므로)
+  if (req.method === 'GET' && p === '/api/adapters') return json(res, 200, Object.values(adapters).map(a => ({ id: a.name, label: a.label, base: BASE.includes(a.name), model: a.defaultModel?.startsWith('latest:') ? tt('common.latestAuto') : (a.defaultModel ?? null), latest: !!a.defaultModel?.startsWith('latest:'), usual: a.usual?.() ?? null, effort: !!a.canEffort, perms: a.perms ?? [], pack: packOf(a.name), live: !!a.live }))); // latest면 화면이 고른 언어로 다시 쓴다 (목록은 처음 한 번만 받아 가므로)
   if (req.method === 'GET' && p === '/api/setup') return json(res, 200, await checkSetup());
+  // AI CLI의 버전과 업데이트 (lib/ai-update.mjs). look=0이면 새 버전이 있는지 밖에 묻지 않는다
+  if (req.method === 'GET' && p === '/api/ai-update') return json(res, 200, await aiVersions({ look: url.searchParams.get('look') !== '0', force: url.searchParams.get('force') === '1' }));
+  if (req.method === 'POST' && p === '/api/ai-update') { try { updateAi((await readBody(req))?.id); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); } }
   if (req.method === 'GET' && p === '/api/usage') return json(res, 200, await usageNow({ fresh: url.searchParams.get('fresh') === '1' })); // 구독 한도. 설정의 내 모델이나 채팅의 사용량 칸을 볼 때만 부른다
   // 내 모델과 기능별 모델 (lib/models.mjs). CLI가 가진 모델 목록은 /api/models/<cli>
   if (req.method === 'GET' && p === '/api/models') return json(res, 200, modelSettings());

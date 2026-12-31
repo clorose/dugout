@@ -9,6 +9,7 @@ import { agyUsage } from '../lib/usage.mjs';
 export default {
   name: 'agy', label: 'Antigravity', bin: 'agy',
   setup: {
+    pkg: { feed: `https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/${process.platform}_${process.arch === 'x64' ? 'amd64' : process.arch}.json`, args: ['update'] }, // 버전 확인과 업데이트 (lib/ai-update.mjs)
     installs: {
       curl: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
       brew: 'brew install --cask antigravity-cli',

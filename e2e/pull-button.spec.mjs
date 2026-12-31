@@ -38,7 +38,7 @@ for (const [name, viewport] of [['데스크톱', { width: 1440, height: 900 }], 
     await expect(rp).toBeVisible();
 
     // 2) 설정(켬·끔·개별 설정): 켬이면 일반 채팅 스트립·배지가 숨고, 충돌 채팅은 유지된다
-    const pick = async v => { await page.evaluate(() => openSet()); await page.locator('#setTab-look').click(); await page.locator(`#pullSeg [data-pullset="${v}"]`).click(); await expect(page.locator('#pullSeg [aria-pressed="true"]')).toHaveAttribute('data-pullset', String(v)); await page.evaluate(() => $('#setDlg').close()); };
+    const pick = async v => { await page.evaluate(() => openSet()); await page.locator('#setTab-git').click(); await page.locator(`#pullSeg [data-pullset="${v}"]`).click(); await expect(page.locator('#pullSeg [aria-pressed="true"]')).toHaveAttribute('data-pullset', String(v)); await page.evaluate(() => $('#setDlg').close()); };
     await pick(1); await refreshNow(page);
     await expect(rp).toBeHidden(); await expect(badge('r-one')).toHaveCount(0);
     await page.evaluate(() => open('r-two'));

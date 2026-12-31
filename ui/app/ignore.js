@@ -17,6 +17,6 @@ function drawIgn() {
   const group = (k, l) => l.length ? `<optgroup label="${esc(tr(k))}">${l.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</optgroup>` : '';
   $('#ignAdd').innerHTML = `<option value="">${esc(tr('ign.add'))}</option>${group('ign.proj', projs.map(p => [`p:${p}`, p]))}${group('ign.chat', chats.map(x => [`c:${x.id}`, `${x.projectName ? `${x.projectName} · ` : ''}${x.title ?? ''}`]))}`;
 }
-function openIgn() { openSet('look'); $('#ignRow').scrollIntoView({ block: 'center' }); $('#ignAdd').focus({ preventScroll: true }); }
+function openIgn() { openSet('brief'); $('#ignRow').scrollIntoView({ block: 'center' }); $('#ignAdd').focus({ preventScroll: true }); }
 $('#ignAdd').onchange = e => { const v = e.target.value; if (v) setIgnore(v.startsWith('p:') ? { project: v.slice(2) } : { id: v.slice(2) }); };
 $('#ignList').onclick = e => { const b = e.target.closest('[data-back]'); if (b) setIgnore(b.dataset.back === 'proj' ? { project: b.dataset.of } : { id: b.dataset.of }, false); };

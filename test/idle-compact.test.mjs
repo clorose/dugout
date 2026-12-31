@@ -11,7 +11,7 @@ process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); process.env.DUGOUT_CODEX_DI
 const { createRoom, saveState, loadState, appendHistory, postToInbox } = await import('../lib/room.mjs');
 const { compactIdle, isDue, HOUR } = await import('../lib/idle-compact.mjs');
 const { transcriptOf, readTurns, cacheOf, usageOf } = await import('../lib/transcript.mjs');
-const { setTimes } = await import('../lib/tags.mjs');
+const { setTimes, timesOf } = await import('../lib/tags.mjs');
 const { toHistory } = await import('../lib/adopt.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -56,6 +56,13 @@ for (const [cli, log] of [
   for (const [min, n, window] of [[23, 300_000], [29, 300_000], [55, 300_000], [25, 199_000]]) { make(min, n, window); assert.deepEqual(due(), [], `${min}분 ${n}`); }
   const ok = make(25, 200_000, 475_000); assert.deepEqual(due(), [ok.id]); assert.deepEqual(JSON.parse(readFileSync(join(ok.dir, 'task.json'), 'utf8')), { op: 'compact', at: ok.at });
   if (cli === 'codex') { make(25, 129_000, 258_400); assert.deepEqual(due(), []); const small = make(25, 129_300, 258_400); assert.deepEqual(due(), [small.id], '담는 양이 작은 모델은 절반부터'); }
+});
+
+test('AI마다 끈다: 하나로 끄던 때의 값은 세 AI가 물려받고, 그 뒤에는 고른 AI만 바뀐다', () => {
+  const file = join(process.env.LYCAO_ROOT, 'tags.json'), packs = () => { const t = timesOf(); return [t.compact, t.compactCodex, t.compactAgy]; };
+  writeFileSync(file, JSON.stringify({ times: { compact: 0 } })); assert.deepEqual(packs(), [0, 0, 0]);
+  setTimes({ compact: 1 }); assert.deepEqual(packs(), [1, 0, 0]); setTimes({ compactAgy: 1 }); assert.deepEqual(packs(), [1, 0, 1]);
+  setTimes({ compact: 0, compactCodex: 1 }); const r = room(); assert.deepEqual(due(), []); setTimes({ compact: 1, compactCodex: 0, compactAgy: 0 }); assert.deepEqual(due(), [r.id]); setTimes({ compactCodex: 1, compactAgy: 1 });
 });
 
 test('설정에서 끄면 하지 않는다', () => {

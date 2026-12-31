@@ -44,7 +44,7 @@ test('활동 중인 채팅만 나오고 번호도 거기에만 붙는다. 대기
   expect((await Promise.all(live.map(id => no(page, id)))).sort()).toEqual([1, 2, 3, 4, 5]); expect(await page.evaluate(() => Object.keys(DASHDATA.nos).length)).toBe(5); await shot(page, 'live');
   await expect(page.locator('#dashList .hqq [data-n]')).toContainText('alpha-web'); // 활동 중인 채팅이 없는 프로젝트도 새 채팅은 시킬 수 있다
   await page.locator('#hqQ').fill('문서 정리'); await expect(row(page, 'docs')).toBeVisible(); await page.locator('#hqQ').fill('');
-  await page.locator('#setBtn').click(); await page.locator('#setTab-look').click(); const on = n => page.locator(`#restSeg [data-rest="${n}"]`); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await on(1).scrollIntoViewIfNeeded(); await shot(page, 'set');
+  await page.locator('#setBtn').click(); await page.locator('#setTab-brief').click(); const on = n => page.locator(`#restSeg [data-rest="${n}"]`); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await on(1).scrollIntoViewIfNeeded(); await shot(page, 'set');
   await on(1).click(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true'); await page.keyboard.press('Escape'); await expect(row(page, 'docs')).toBeVisible(); await expect(tabs).toBeVisible(); await expect(row(page, 'docs').locator('.no')).toHaveText('6');
   await page.reload(); await expect(row(page, 'docs')).toBeVisible(); // 뒤의 시험은 켠 채로 본다
 });

@@ -38,6 +38,7 @@ export function makeOpencode({ name, label, defaultModel, authMatch = null }) {
   return {
     name, label, bin: 'opencode', defaultModel,
     setup: {
+      pkg: { npm: '@opencode/cli', args: ['upgrade'] }, // 버전 확인과 업데이트 (lib/ai-update.mjs)
       installs: {
         curl: 'curl -fsSL https://opencode.ai/v2/install | bash',
         brew: 'brew install anomalyco/tap/opencode-v2',

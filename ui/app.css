@@ -1500,7 +1500,11 @@
   .set-tabs button { min-height:32px; padding:0 10px; border-radius:6px; color:var(--tx-2); font:500 calc(13px*var(--fz))/1.3 var(--sans); text-align:left; white-space:nowrap; }
   .set-tabs button:hover { background:var(--hover); color:var(--text); }
   .set-tabs button[aria-selected="true"] { background:var(--soft); color:var(--text); font-weight:600; box-shadow:inset 0 0 0 1px var(--line); }
+  .set-tabs .gh { padding:12px 10px 4px; font:600 calc(11.5px*var(--fz))/1.4 var(--sans); color:var(--muted); } .set-tabs .gh:first-child { padding-top:0; } .set-tabs { overflow-y:auto; }
   .set-body { min-width:0; overflow-y:auto; padding:18px 22px 28px; outline:0; }
+  .set-find { flex:none; padding:10px 16px; border-bottom:1px solid var(--line); } .set-find input { width:100%; height:34px; padding:0 12px; border:0; border-radius:8px; background:var(--soft); color:var(--text); font:400 calc(13.5px*var(--fz))/1 var(--sans); } .set-find input:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .set-h { margin:22px 0 0; font:700 calc(15px*var(--fz))/1.4 var(--sans); } .set-h:first-of-type { margin-top:0; } .set-body .miss { display:none; }
+  #setBack { display:none; } #setBack::before { content:"‹ "; }
   .set-lead { margin:0 0 6px; font-size:calc(13px*var(--fz)); line-height:1.55; color:var(--tx-2); text-wrap:pretty; } .set-lead:lang(ko) { word-break:keep-all; }
   .set-top { display:flex; align-items:flex-start; gap:16px; } .set-top .set-lead { flex:1; min-width:0; } .set-top .btn { flex:none; }
 
@@ -1517,6 +1521,10 @@
   .how { flex:none; } .how button { min-width:48px; padding:3px 10px; font:500 calc(12.5px*var(--fz))/1.5 var(--mono); }
   .how small { margin-left:6px; font:500 calc(11.5px*var(--fz))/1 var(--sans); color:var(--tx-2); } .how small i { font-style:normal; color:var(--amber); }
   .ai-b { margin-left:34px; }
+  .ver-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:8px 0 4px; padding:10px 14px; border-radius:10px; background:var(--soft); font-size:calc(13.5px*var(--fz)); } .ai-n em { margin-right:10px; font-style:normal; font-weight:600; color:var(--amber); } .set-row.ver > .btn { justify-self:end; } .set-row.ver strong { color:var(--text); font-weight:600; } .ai-b .set-row .err-text { white-space:pre-line; overflow-wrap:anywhere; }
+  .ai.fold { padding:0; } .fold > .ai-h { width:100%; min-height:54px; text-align:left; } .fold > .ai-h:hover .chev { color:var(--text); }
+  .ai-n { margin-left:auto; font-size:calc(12.5px*var(--fz)); color:var(--muted); } .fold .chev { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; color:var(--muted); transition:transform .15s; } .fold > [aria-expanded="true"] .chev, .fold.peek .chev { transform:rotate(180deg); }
+  .fold > .ai-b { padding-bottom:16px; } .fold.peek > .ai-b { display:block !important; } .ai-b .how { width:max-content; margin:0; } .ai-m { display:flex; align-items:center; justify-content:space-between; min-height:30px; margin-top:12px; } .ai-m b { font:600 calc(14px*var(--fz))/1.4 var(--sans); }
   .ai-none, .ai-note { margin:4px 0 0; font-size:calc(13px*var(--fz)); color:var(--muted); }
 
   /* 다음에 칠 명령 */
@@ -1588,9 +1596,11 @@
 
   @media (max-width:720px) {
     #setDlg { width:100vw; max-width:none; height:100dvh; border-radius:0; }
-    .set-in { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); }
-    .set-tabs { flex-direction:row; padding:6px 10px; border-right:0; border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
-    .set-tabs button { flex:1 0 auto; min-height:40px; text-align:center; font-size:calc(14px*var(--fz)); }
+    .set-in { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+    /* 폰은 탭 목록에서 하나를 누르면 그 설정만 보인다 */
+    .set-tabs { padding:10px 14px 24px; border-right:0; background:var(--raise); } #setDlg:not(.menu) .set-tabs, #setDlg.finding .set-tabs, #setDlg.menu:not(.finding) .set-body { display:none; }
+    .set-tabs button { display:flex; flex:none; align-items:center; min-height:48px; font-size:calc(15px*var(--fz)); } .set-tabs button[aria-selected="true"] { background:none; box-shadow:none; font-weight:500; } .set-tabs button::after { content:"›"; margin-left:auto; color:var(--muted); }
+    #setDlg:not(.menu, .finding) #setBack { display:block; min-height:40px; margin-left:-10px; } .set-find input { height:44px; font-size:max(16px,calc(16px*var(--fz))); } .fold > .ai-h { min-height:60px; flex-wrap:nowrap; } .ai-m .btn { height:40px; padding:0 14px; }
     .set-body { padding:14px 16px 28px; }
     .use-g { width:100%; }
     .ai-h { flex-wrap:wrap; } .how { margin-left:0; width:100%; } .how button { flex:1; min-height:40px; font-size:calc(14px*var(--fz)); }

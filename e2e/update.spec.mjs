@@ -26,7 +26,7 @@ const npmRoute = async page => {
   });
   return calls;
 };
-const openLook = page => page.evaluate(() => openSet('look'));
+const openLook = page => page.evaluate(() => openSet('app'));
 // 창이 화면 안에 있고, 창 안에서도 가로로 넘치지 않는다
 const fits = async (page, sel) => {
   const r = await page.locator(sel).evaluate(el => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, inner: el.scrollWidth - el.clientWidth, view: document.documentElement.clientWidth }; });

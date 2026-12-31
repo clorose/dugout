@@ -138,7 +138,7 @@ test('토론 참가자 카드와 설정의 내 모델에서도 노력 수준을 
   await expect(page.locator('.profile .mp-btn')).toContainText(ko('effort.max'));
   await page.keyboard.press('Escape');
 
-  await page.locator('#setBtn').click();
+  await page.locator('#setBtn').click(); await page.locator('#setPane-models [data-fold="claude"]').click();
   const row = page.locator('#setPane-models .mdls li', { hasText: 'Sonnet' });
   await row.locator('select').selectOption('high');
   await expect.poll(() => app.rootJson('models.json').models.map(m => m.id)).toContain('claude:sonnet@high');

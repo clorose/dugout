@@ -62,7 +62,6 @@ drawSendDown();
 // 목록을 나누는 시간. 서버(tags.json)에 두어 앱과 브라우저가 같은 값을 쓴다. 목록에 없는 값이 저장돼 있으면 그것도 보여 준다
 const TIME_PICKS = { read: ['minute', [0, 5, 15, 30, 60]], stale: ['hour', [0, 3, 6, 12, 24, 72]], auto: ['day', [0, 1, 2, 7, 14, 30]] };
 function drawTimes() {
-  for (const b of document.querySelectorAll('#packSeg [data-pack]')) b.setAttribute('aria-pressed', String(Number(b.dataset.pack) === TIMES().compact));
   for (const b of document.querySelectorAll('#pullSeg [data-pullset]')) b.setAttribute('aria-pressed', String(Number(b.dataset.pullset) === TIMES().pull));
   for (const k of ['test', 'git', 'tree']) for (const b of document.querySelectorAll(`#own${k}Seg [data-own${k}]`)) b.setAttribute('aria-pressed', String(Number(b.dataset['own' + k]) === TIMES()[k]));
   for (const b of document.querySelectorAll('#restSeg [data-rest]')) b.setAttribute('aria-pressed', String(Number(b.dataset.rest) === TIMES().rest));
@@ -76,13 +75,12 @@ async function saveTime(k, v) {
   $('#timeErr').textContent = '';
   const r = await api('/api/times', { json: { [k]: v } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.error) $('#timeErr').textContent = r.error; else { DASHDATA.times = r; refresh().catch(() => {}); }
-  drawTimes();
+  drawTimes(); renderSet(true);
 }
-$('#packSeg').onclick = e => { const b = e.target.closest('[data-pack]'); if (b) saveTime('compact', Number(b.dataset.pack)); };
 $('#pullSeg').onclick = e => { const b = e.target.closest('[data-pullset]'); if (b) saveTime('pull', Number(b.dataset.pullset)); };
 for (const k of ['test', 'git', 'tree']) $(`#own${k}Seg`).onclick = e => { const b = e.target.closest(`[data-own${k}]`); if (b) saveTime(k, Number(b.dataset['own' + k])); };
 $('#restSeg').onclick = e => { const b = e.target.closest('[data-rest]'); if (b) saveTime('rest', Number(b.dataset.rest)); };
-$('#setPane-look').addEventListener('change', e => { const s = e.target.closest('[data-time]'); if (s) saveTime(s.dataset.time, Number(s.value)); });
+$('#setPane-brief').addEventListener('change', e => { const s = e.target.closest('[data-time]'); if (s) saveTime(s.dataset.time, Number(s.value)); });
 $('#clockSeg').onclick = async e => {
   const b = e.target.closest('[data-clock]'); if (!b) return; await saveTime('clock', Number(b.dataset.clock));
   if (current && lastView) applyView(lastView); if (HIST && $('#turns')) { const l = $('#agentBody'), top = l.scrollTop; drawTurns(HIST.who); l.scrollTop = top; } // 열어 둔 대화의 시각도 바로 바꾼다

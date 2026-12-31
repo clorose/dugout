@@ -46,10 +46,10 @@ test('위쪽에는 현재만 보이고, 누적은 설정에서 켠다. 바로 �
   await expect(now).toHaveText(ko('tok.now', { n: '3,300' })); await expect(sum).toBeHidden(); await expect(page.locator('#roomTok button')).toHaveCount(1); // 눈 단추가 없다
   await page.evaluate(() => { lastView.ring = { input: 130_000, model: 'm', window: 1_000_000 }; roomRing(lastView); }); await expect(page.locator('#roomCtx')).toHaveAttribute('aria-label', /13%/); await expect(now).toHaveText(ko('tok.now', { n: '3,300' })); // 찬 정도는 동그라미에만
   await page.locator('#tokOpen').click(); await expect(rows).toHaveText([/3,000.*300/s]); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/tok3-pc.png` });
-  await page.evaluate(() => openSet('look')); await expect(seg(0)).toHaveAttribute('aria-pressed', 'true'); await seg(1).click(); await expect(seg(1)).toHaveAttribute('aria-pressed', 'true'); await seg(1).scrollIntoViewIfNeeded(); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/tok3-setting.png` });
+  await page.evaluate(() => openSet('chat')); await expect(seg(0)).toHaveAttribute('aria-pressed', 'true'); await seg(1).click(); await expect(seg(1)).toHaveAttribute('aria-pressed', 'true'); await seg(1).scrollIntoViewIfNeeded(); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/tok3-setting.png` });
   await page.keyboard.press('Escape'); await expect(sum).toHaveText(ko('tok.sum', { n: '8,800' })); await expect(rows).toHaveText([/3,000.*300/s, /8,000.*800/s]); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/tok3-on.png` });
   await gotoApp(page, app); await page.evaluate(() => open('room-tok')); await expect(sum).toHaveText(ko('tok.sum', { n: '8,800' })); await expect(now).toHaveText(ko('tok.now', { n: '3,300' }));
-  await page.evaluate(() => openSet('look')); await seg(0).click(); await page.keyboard.press('Escape'); await expect(sum).toBeHidden(); await expect(now).toBeVisible();
+  await page.evaluate(() => openSet('chat')); await seg(0).click(); await page.keyboard.press('Escape'); await expect(sum).toBeHidden(); await expect(now).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 }); await gotoApp(page, app); await page.evaluate(() => open('room-tok')); await expect(now).toHaveText(ko('tok.now', { n: '3,300' })); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/tok3-phone.png` });
 });
 
@@ -76,13 +76,13 @@ test('압축이 끝난 채팅을 누르면 안 읽은 점이 사라진다', asyn
 });
 
 test('쉬는 대화 압축은 켜져 있고, 설정에서 끄면 다시 열어도 꺼져 있다', async ({ page }) => {
-  await gotoApp(page, app); const go = async () => { await page.locator('#setBtn').click(); await page.locator('#setTab-look').click(); }, on = n => page.locator(`#packSeg [data-pack="${n}"]`);
-  await go(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true'); await page.locator('#packSeg').scrollIntoViewIfNeeded(); await page.screenshot({ path: test.info().outputPath('set.png') });
-  await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/times')), on(0).click()]); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await page.reload(); await go(); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await on(1).click(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true');
+  await gotoApp(page, app); const go = async () => { await page.locator('#setBtn').click(); await page.locator('#setTab-models').click(); await page.locator('[data-fold="codex"]').click(); }, on = n => page.locator(`[data-aiset="compactCodex:${n}"]`), rest = page.locator('[data-ai="claude"] [data-aiset="compact:1"]');
+  await go(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true'); await page.screenshot({ path: test.info().outputPath('set.png') });
+  await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/times')), on(0).click()]); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await expect(rest).toHaveAttribute('aria-pressed', 'true'); /* 끈 AI만 꺼진다 */ await page.reload(); await go(); await expect(on(0)).toHaveAttribute('aria-pressed', 'true'); await expect(rest).toHaveAttribute('aria-pressed', 'true'); await on(1).click(); await expect(on(1)).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('목록이 오기 전에 설정을 열어도, 목록이 오면 고른 값이 채워진다', async ({ page }) => {
   let go; const wait = new Promise(r => { go = r; }); await page.route('**/api/dashboard', async r => { await wait; await r.continue(); });
-  await page.goto(app.url); await page.locator('#setBtn').click(); await page.locator('#setTab-look').click(); const on = page.locator('#packSeg [aria-pressed="true"]'); await expect(on).toHaveCount(0);
-  go(); await expect(on).toHaveCount(1); await expect(page.locator('[data-time="read"]')).toBeEnabled();
+  await page.goto(app.url); await page.locator('#setBtn').click(); await page.locator('#setTab-git').click(); const on = page.locator('#pullSeg [aria-pressed="true"]'); await expect(on).toHaveCount(0);
+  go(); await expect(on).toHaveCount(1); await page.locator('#setTab-brief').click(); await expect(page.locator('[data-time="read"]')).toBeEnabled();
 });

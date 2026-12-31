@@ -339,7 +339,7 @@ test('말을 보낸 뒤: 기본은 최신 대화로 내려가고, 설정에서 �
   const say = async text => { await body.evaluate(e => { e.scrollTop = 60; }); await page.locator('#agentIn').fill(text); await page.locator('#agentIn').press('Enter'); await expect(page.locator('#agentIn')).toHaveValue(''); app.claudeTurn(S.reply, { role: 'user', text }); app.claudeTurn(S.reply, { role: 'ai', text: `${text} 했습니다` }); await refreshNow(page); await expect(body).toContainText(`${text} 했습니다`); };
   await say('첫째 일');
   await expect.poll(gap).toBeLessThan(5);
-  await page.locator('#setBtn').click(); await page.locator('#setTab-look').click();
+  await page.locator('#setBtn').click(); await page.locator('#setTab-chat').click();
   await expect(page.locator('#sendSeg [data-down="1"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#sendSeg [data-down="0"]').click(); await page.keyboard.press('Escape');
   await say('둘째 일');
