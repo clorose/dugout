@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>설정·AI 업데이트·스킬·새 폴더 시안</title>
+<style>
+.bar { display:flex; flex-wrap:wrap; gap:8px 20px; margin-bottom:10px; } .seg { display:flex; gap:4px; }
+.seg button { min-height:36px; padding:0 14px; border:1px solid var(--line-2); border-radius:8px; background:none; color:var(--text); font:600 13.5px var(--sans); cursor:pointer; }
+.seg button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+#why { margin:0 0 4px; color:var(--tx-2); font-size:13.5px; } h3 { margin:14px 0 6px; font:600 13px var(--sans); }
+.w { overflow-x:auto; } .host { position:relative; overflow:hidden; border:1px solid var(--line-2); border-radius:12px; } #pc { width:780px; height:620px; } #ph { width:390px; max-width:100%; height:700px; }
+</style></head>
+<body>
+<div class="bar"><div class="seg" id="vs"></div><div class="seg" id="ss"><button type="button" data-s="set">설정</button><button type="button" data-s="cwd">새 폴더</button></div></div>
+<p id="why"></p>
+<h3>PC</h3><div class="w"><div class="host" id="pc"></div></div>
+<h3>폰</h3><div class="host" id="ph"></div>
+<template id="rows"><!--ROWS--></template>
+<script type="text/plain" id="css"><!--CSS--></script>
+<style id="own" media="not all">
+:host { font:14px/1.5 var(--sans); color:var(--text); background:var(--raise); }
+#setDlg, #cwdDlg { position:absolute; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; border-radius:0; box-shadow:none; background:var(--raise); }
+[hidden] { display:none !important; } .btn { white-space:nowrap; } .btn.sm { min-height:28px; }
+.gh { padding:12px 10px 4px; font-size:11.5px; font-weight:600; color:var(--muted); } .gh:first-child { padding-top:2px; }
+.set-tabs { overflow-y:auto; } .set-tabs button { display:flex; align-items:center; gap:8px; } .set-tabs .new { margin-left:auto; font-size:11.5px; font-weight:600; color:var(--amber); }
+.back { display:none; } .ver { color:var(--muted); font-size:12.5px; font-variant-numeric:tabular-nums; } .ver b { display:inline !important; font:600 12.5px var(--sans) !important; color:var(--text); }
+.note { display:flex; align-items:center; gap:12px; padding:12px 14px; margin-bottom:6px; border-radius:10px; background:var(--soft); font-size:13.5px; } .note span { flex:1; }
+h4 { margin:26px 0 2px; padding-top:4px; font:700 15.5px/1.4 var(--sans); } h4:first-of-type { margin-top:8px; }
+.sk { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 14px; padding:14px 0; border-bottom:1px solid var(--line); } .sk b { font:650 14px/1.4 var(--sans); } .sk p { margin:0; font-size:12.5px; color:var(--tx-2); } .sk small { color:var(--muted); font-size:12px; }
+.who { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; } .who button { height:28px; padding:0 10px; border-radius:7px; border:1px solid var(--line-2); font:500 12.5px var(--sans); color:var(--muted); } .who button[aria-pressed="true"] { background:var(--accent-bg); border-color:var(--accent); color:var(--accent); font-weight:600; }
+.act { display:flex; gap:6px; align-items:start; } .btn { transition:none !important; } .btn.armed { background:var(--red); border-color:var(--red); color:var(--bg); }
+.box { margin:10px 0; padding:14px; border-radius:10px; background:var(--soft); display:grid; gap:10px; font-size:13px; } .box .r { display:flex; gap:8px; } .box input.set-sel { flex:1; min-width:0; width:auto; } .files { margin:0; padding:0; list-style:none; display:grid; gap:4px; font:12.5px var(--mono); } .files .x { color:var(--amber); font-weight:600; }
+.tb { width:100%; border-collapse:collapse; font-size:13px; } .tb th { padding:8px 6px; text-align:center; font:600 12px var(--sans); color:var(--muted); } .tb td { padding:10px 6px; border-top:1px solid var(--line); text-align:center; } .tb :is(th,td):first-child { text-align:left; padding-left:0; } .tb td:last-child { text-align:right; padding-right:0; white-space:nowrap; } .tb b { font:650 13.5px var(--sans); } .tb input { width:17px; height:17px; accent-color:var(--accent); } .tb .btn + .btn { margin-left:6px; }
+.find { flex:none; display:flex; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line); } .find input { flex:1; min-width:0; height:38px; padding:0 14px; border:0; border-radius:9px; background:var(--soft); color:var(--text); font:14px var(--sans); } .find select { display:none; } .none { padding:28px 0; color:var(--muted); }
+.head { display:flex; align-items:center; gap:12px; padding:2px 0 14px; border-bottom:1px solid var(--line); } .head > div { flex:1; min-width:0; } .head strong { display:block; font:700 19px/1.4 var(--sans); }
+.sw { display:flex; align-items:center; gap:12px; min-height:52px; padding:8px 0; border-bottom:1px solid var(--line); cursor:pointer; } .sw span { flex:1; min-width:0; } .sw b { display:block; font:600 14px/1.4 var(--sans); } .sw small { color:var(--muted); font-size:12.5px; } .sw input { width:18px; height:18px; accent-color:var(--accent); }
+.ck { padding:10px 0; } .fn select { justify-self:stretch; }
+.mk { display:flex; gap:8px; align-items:center; padding:6px 8px; margin:2px 0 6px; border-radius:8px; background:var(--accent-bg); } .mk input { flex:1; min-width:0; width:auto; } .err { margin:0 10px 6px; color:var(--red); font-size:12.5px; } .err:empty { display:none; }
+.opt { display:flex; gap:8px; align-items:center; padding:4px 10px 10px; font-size:13px; color:var(--tx-2); } .opt input { accent-color:var(--accent); width:16px; height:16px; } .made { color:var(--green); font-size:12.5px; } .add { width:100%; min-height:40px; padding:0 10px; border-radius:8px; text-align:left; color:var(--accent); font:600 14px var(--sans); } .add:hover { background:var(--accent-bg); }
+.form { flex:1; overflow:auto; padding:8px 20px 20px; display:grid; gap:18px; align-content:start; } .form label.f { display:grid; gap:6px; font:600 13px var(--sans); } .form .r { display:flex; gap:8px; } .form .r > :first-child { flex:1; min-width:0; } .path { padding:12px 14px; border-radius:9px; background:var(--soft); font:13px var(--mono); overflow-wrap:anywhere; } .form .opt, .form .err { padding:0; margin:0; }
+.fbody { flex:1; }
+@media (max-width:720px) {
+  .set-tabs { flex-direction:column; padding:10px 14px; border:0; background:var(--raise); } .set-in { grid-template-rows:minmax(0,1fr); } .set-tabs button { flex:none; min-height:48px; text-align:left; font-size:15px; background:none !important; box-shadow:none !important; font-weight:500 !important; } .set-tabs button::after { content:"›"; color:var(--muted); margin-left:auto; } .set-tabs .new + *, .set-tabs button:has(.new)::after { margin-left:0; }
+  .menu .set-body, #setDlg:not(.menu):not(.one) .set-tabs, .one .set-tabs { display:none; } #setDlg:not(.menu):not(.one) .back { display:block; }
+  .who button { height:40px; padding:0 14px; } .btn, .btn.sm { min-height:44px; } .mk { flex-wrap:wrap; } .mk input { flex-basis:100%; } .mk .btn { flex:1; } .add { min-height:48px; } .pcx { display:none; }
+  .find select { display:block; width:128px; height:44px; border:1px solid var(--line-2); border-radius:9px; background:var(--bg); color:var(--text); font:16px var(--sans); } .find input { height:44px; font-size:16px; }
+  .tb .btn { min-height:40px; padding:0 8px; } .tb td:last-child { display:grid; gap:6px; justify-items:end; } .tb .btn + .btn { margin:0; } .tb input { width:22px; height:22px; } .tb th { padding-inline:2px; font-size:11px; } .tb :is(th,td) { padding-inline:3px; }
+}
+</style>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), $id = i => document.getElementById(i);
+const WHY = { a: ['A 성격별', '설정을 성격별로 묶은 탭입니다. 새 폴더는 목록 맨 위에서 바로 만듭니다.'], b: ['B 한 화면과 검색', '모든 설정을 한 화면에 놓고 검색합니다. 새 폴더는 검색 칸에 없는 이름을 쓰면 만들 수 있습니다.'], c: ['C AI별', 'AI를 누르면 그 AI의 버전, 모델, 스킬이 한곳에 나옵니다. 새 폴더는 위치와 이름을 정하는 화면에서 만듭니다.'] };
+const ROWS = { app: ['일반', 'Lang', 'Note', 'Upd'], look: ['화면', 'Theme', 'Font', 'Code', 'Edit', 'Term', 'Size', 'CardStyle', 'GitStyle', 'Clock'], chat: ['채팅', 'Send', 'Sum', 'Pack'], brief: ['채팅 목록과 브리핑', 'Rest', 'Ign', 'T-read', 'T-stale', 'T-auto'], git: ['Git과 테스트', 'Pull', 'Fmt', 'Git', 'Tree', 'Test'] };
+const NAME = { models: 'AI와 모델', fns: '기능별 모델', skills: '스킬', orca: 'Orca', arch: '대화 저장', ...Object.fromEntries(Object.entries(ROWS).map(([k, v]) => [k, v[0]])) };
+const NAV = { a: [['기본', 'app', 'look', 'chat', 'brief'], ['AI', 'models', 'fns', 'skills'], ['작업', 'git'], ['연결과 저장', 'orca', 'arch']], c: [['AI', 'ai0', 'ai1', 'ai2', 'ai3', 'fns'], ['lycao', 'app', 'look', 'chat', 'brief'], ['작업과 저장', 'git', 'orca', 'arch']] }; NAV.b = NAV.a;
+const FNS = <!--FNS-->;
+const MODELS = ['Claude · Opus', 'Claude · Haiku', 'Codex · 기본 모델', 'Antigravity · 기본 모델'], three = ['Claude', 'Codex', 'Antigravity', 'OpenCode'], pick = (l, v, a = '') => `<select class="set-sel" ${a}>${l.map(x => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+const F = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+
+// 앱의 CSS를 PC용과 폰용으로 나눈다. 틀 안에 틀을 넣지 않아야 lycao의 답 안에서도 그려진다
+const cssFor = phone => ($id('css').textContent + $id('own').textContent).replace(/:root((?:\[[^\]]*\]|:not\(\[[^\]]*\]\))*)/g, (_, a) => a ? `:host(${a})` : ':host')
+  .replace(/@media ([^{]+)\{/g, (_, q) => `@media ${/max-width|hover:none|pointer:coarse/.test(q) ? (phone && !/min-width/.test(q) ? 'all' : 'not all') : /min-width|hover:hover/.test(q) ? (phone ? 'not all' : 'all') : q} {`);
+
+function mount(host, phone) {
+  const root = host.attachShadow({ mode: 'open' }), st = document.createElement('style'), box = document.createElement('div'); st.textContent = cssFor(phone); root.append(st, box); box.style.height = '100%';
+  const $ = s => root.querySelector(s), rows = {};
+  const src = $id('rows').content.cloneNode(true);
+  for (const r of src.querySelectorAll('.set-row')) { const l = r.querySelector('[id^=lb]'); if (!l) continue; r.hidden = false; r.dataset.row = l.id.slice(2); rows[l.id.slice(2)] = r;
+    r.querySelectorAll('select').forEach(s => { if (!s.options.length) s.innerHTML = '<option>기본값</option><option>직접 정하기</option>'; });
+    r.querySelectorAll('.theme').forEach(t => { const b = [...t.querySelectorAll('button')]; (b.find(x => /보통|24시간/.test(x.textContent)) ?? b[0])?.setAttribute('aria-pressed', 'true'); }); }
+  let V, SCR, S, D;
+  const reset = () => {
+    S = { tab: { a: 'models', b: 'app', c: 'ai0' }[V], menu: phone, q: '', auto: 0, add: 0, pick: [...three], arm: '', fresh: '',
+      ai: [{ n: 'Claude', v: '2.1.0', to: '2.1.4', how: '자체 설치', m: ['Opus', 'Haiku'] }, { n: 'Codex', v: '0.170.0', to: '0.172.0', how: 'Homebrew', m: ['기본 모델'] }, { n: 'Antigravity', v: '1.6.0', how: '자체 설치', m: ['기본 모델'] }, { n: 'OpenCode', v: '2.4.0', to: '2.4.1', how: 'Homebrew', m: ['기본 모델'] }],
+      sk: [{ n: 'release-notes', d: '커밋을 읽어 릴리스 글을 정리합니다.', src: 'github.com/example/skills', on: ['Claude', 'Codex'], to: 1 }, { n: 'ui-check', d: 'PC와 폰 화면을 찍어 깨진 곳을 찾습니다.', src: '직접 만든 스킬', on: [...three] }, { n: 'db-guide', d: 'DB를 바꿀 때 지킬 순서를 알려 줍니다.', src: 'github.com/example/db', on: ['Antigravity'] }] };
+    D = { g: 'work', all: { work: ['alpha-web', 'beta-api', 'gamma-docs'], study: ['algo'] }, sel: '', making: false, made: '', git: true, name: '', err: '' };
+  };
+  const old = a => a.to && !a.done, ver = a => `<span class="ver">${old(a) ? `v${a.v} → <b>v${a.to}</b>` : `v${a.done ? a.to : a.v} · 최신`} · ${a.how}</span>`;
+  const upBtn = (a, i) => a.busy ? '<button type="button" class="btn ghost sm" disabled>업데이트 중…</button>' : old(a) ? `<button type="button" class="btn sm" data-up="${i}">업데이트</button>` : '';
+  const allBar = () => { const n = S.ai.filter(old).length; return `<div class="note"><span>${n ? `업데이트할 AI ${n}개` : '모든 AI가 최신 버전입니다.'}</span>${n ? `<button type="button" class="btn sm" data-all ${S.ai.some(a => a.busy) ? 'disabled' : ''}>모두 업데이트</button>` : ''}</div>`; };
+  const autoRow = () => `<div class="set-row"><div><b>AI 자동 업데이트</b><small class="set-note">켜면 그 AI로 작업 중인 채팅이 없을 때 업데이트합니다. 끄면 새 버전만 알립니다.</small></div><div class="theme two"><button type="button" data-auto="0" aria-pressed="${!S.auto}">끔</button><button type="button" data-auto="1" aria-pressed="${!!S.auto}">켬</button></div></div>`;
+  const who = (on, k) => `<div class="who">${three.map(a => `<button type="button" aria-pressed="${on.includes(a)}" data-who="${k}" data-ai="${a}">${a}</button>`).join('')}</div>`;
+  const adder = () => S.add === 1 ? `<div class="box"><b>GitHub 주소</b><div class="r"><input class="set-sel" aria-label="GitHub 주소" value="github.com/example/pdf-tools"><button type="button" class="btn sm" data-look>내용 확인</button></div></div>` : S.add === 2 ? `<div class="box"><b>pdf-tools</b><span>PDF를 읽고 합칩니다. 설치 전에 들어 있는 파일을 확인하세요.</span><ul class="files"><li>SKILL.md</li><li>guide.md</li><li class="x">merge.py · 실행 파일</li></ul><span>사용할 AI</span>${who(S.pick, 'new')}<div class="r"><button type="button" class="btn sm" data-install ${S.pick.length ? '' : 'disabled'}>설치</button></div></div>` : '';
+  const addBtn = () => `<button type="button" class="btn sm ${S.add ? 'ghost' : ''}" data-add>${S.add ? '취소' : '스킬 추가'}</button>`;
+  const skAct = (s, i) => `${s.to ? `<button type="button" class="btn sm" data-skup="${i}">업데이트</button>` : ''}<button type="button" class="btn ghost sm ${S.arm === s.n ? 'armed' : ''}" data-del="${i}">${S.arm === s.n ? (V === 'b' && phone ? '삭제 확인' : '한 번 더 눌러 삭제') : '삭제'}</button>`;
+  const pane = {
+    models: () => (V === 'b' ? '' : allBar()) + S.ai.map((a, i) => `<section class="ai"><div class="ai-h"><b>${a.n}</b><span class="ai-st yes"><i></i>연결됨</span>${upBtn(a, i)}</div><p class="ai-note">${ver(a)}</p><p class="ai-note">모델: ${a.m.join(', ')}</p></section>`).join('') + autoRow(),
+    fns: () => FNS.map(([n, d], i) => `<div class="fn"><label><b>${n}</b><span>${d}</span></label>${pick(MODELS, MODELS[i % 2])}</div>`).join(''),
+    skills: () => V === 'b' ? `<div class="set-top"><p class="set-lead">선택한 AI에서만 사용합니다.</p>${addBtn()}</div>${adder()}<table class="tb"><tr><th>스킬</th>${three.map(a => `<th>${a}</th>`).join('')}<th></th></tr>${S.sk.map((s, i) => `<tr><td><b>${s.n}</b></td>${three.map(a => `<td><input type="checkbox" aria-label="${s.n} · ${a}" data-who="${i}" data-ai="${a}" ${s.on.includes(a) ? 'checked' : ''}></td>`).join('')}<td>${skAct(s, i)}</td></tr>`).join('')}</table>`
+      : `<div class="set-top"><p class="set-lead">AI 이름을 누르면 그 AI에서 켜고 끕니다.</p>${addBtn()}</div>${adder()}` + S.sk.map((s, i) => `<div class="sk"><div><b>${s.n}</b><p>${s.d}</p><small>${s.src}</small>${who(s.on, i)}</div><div class="act">${skAct(s, i)}</div></div>`).join(''),
+    orca: () => '<label class="ck"><input type="checkbox"><span><b>lycao에서 Orca 채팅 제어</b><span>실행 중인 Orca의 모델 변경·중단을 요청하고, AI가 보여 준 화면과 질문을 읽어 옵니다.</span></span></label>',
+    arch: () => '<label class="ck"><input type="checkbox"><span><b>대화를 저장합니다</b><span>사용자 메시지와 AI 응답만 저장합니다. AI가 읽은 파일과 명령 결과는 저장하지 않습니다.</span></span></label><label class="ck"><input type="radio" name="k" checked><span><b>이 컴퓨터의 파일</b><span>별도 설정이 필요 없습니다.</span></span></label><label class="ck"><input type="radio" name="k"><span><b>내 PostgreSQL</b><span>사용 중인 DB에 저장합니다.</span></span></label>',
+    ai(i) { const a = S.ai[i];
+      return `<div class="head"><div><strong>${a.n}</strong>${ver(a)}</div>${upBtn(a, i)}</div>${autoRow().replace('AI 자동', `${a.n} 자동`).replace('그 AI로', `${a.n}로`)}<h4>모델</h4>${a.m.map(m => `<label class="sw"><span><b>${m}</b></span><input type="checkbox" checked></label>`).join('')}<div class="set-top" style="align-items:end"><h4 style="flex:1">스킬</h4>${addBtn()}</div>`
+      + (adder() + S.sk.map((s, k) => `<div class="sw"><span><b>${s.n}</b><small>${s.d}</small></span><div class="act">${skAct(s, k)}</div><input type="checkbox" aria-label="${s.n}" data-who="${k}" data-ai="${a.n}" ${s.on.includes(a.n) ? 'checked' : ''}></div>`).join('')); },
+  };
+  const secHtml = id => id.startsWith('ai') ? pane.ai(+id[2]) : ROWS[id] ? ROWS[id].slice(1).map(r => `<i data-slot="${r}"></i>`).join('') : pane[id]();
+  const fill = el => el.querySelectorAll('[data-slot]').forEach(s => rows[s.dataset.slot] ? s.replaceWith(rows[s.dataset.slot]) : s.remove());
+  const title = id => id.startsWith('ai') ? S.ai[id[2]].n : NAME[id];
+  function drawSet() {
+    const top = $('.set-body')?.scrollTop ?? 0, one = V === 'b', ids = NAV[V].flatMap(g => g.slice(1));
+    const nav = NAV[V].map(([g, ...l]) => `<div class="gh">${g}</div>` + l.map(id => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === S.tab}">${title(id)}${id.startsWith('ai') && old(S.ai[id[2]]) ? '<span class="new">새 버전</span>' : ''}</button>`).join('')).join('');
+    if (!$('#setDlg')) box.innerHTML = '<dialog id="setDlg" open><div class="fhead"></div><div class="find" hidden><input placeholder="설정 검색" aria-label="설정 검색"><select aria-label="이동"></select></div><div class="set-in"><div class="set-tabs"></div><div class="set-body"></div></div></dialog>';
+    const d = $('#setDlg'); d.className = one ? 'one' : S.menu ? 'menu' : ''; $('.find').hidden = !one;
+    $('.fhead').innerHTML = `<button type="button" class="back" data-back>‹ 설정</button><b>${phone && !one && !S.menu ? title(S.tab) : '설정'}</b><button type="button">닫기</button>`;
+    $('.set-tabs').innerHTML = nav; if (one && !$('.find select').options.length) $('.find select').innerHTML = ids.map(i => `<option value="${i}">${title(i)}</option>`).join('');
+    const b = $('.set-body'); b.innerHTML = one ? (S.q ? '' : allBar()) + ids.map(id => `<div data-sec="${id}"><h4>${title(id)}</h4>${secHtml(id)}</div>`).join('') + '<p class="none" hidden>찾는 설정이 없습니다.</p>' : secHtml(S.tab); fill(b);
+    if (one && S.q) { let any = false; const q = S.q.toLowerCase(), hit = e => e.textContent.toLowerCase().includes(q);
+      b.querySelectorAll('[data-sec]').forEach(s => { const whole = s.querySelector('h4').textContent.toLowerCase().includes(q); let n = 0; s.querySelectorAll('.set-row, .fn, .ai, .ck, .tb tr:not(:first-child)').forEach(e => { const y = whole || hit(e); e.style.display = y ? '' : 'none'; n += y; }); s.hidden = !n; any ||= !!n; }); $('.none').hidden = any; }
+    else b.querySelectorAll('[style*="display"]').forEach(e => { e.style.display = ''; });
+    b.scrollTop = top;
+  }
+  const bad = n => !n ? '이름을 입력하세요.' : /[\/\\:]/.test(n) || n.startsWith('.') ? '이름에 / \\ : 를 쓰거나 마침표로 시작할 수 없습니다.' : D.all[D.g].includes(n) ? '같은 이름의 폴더가 있습니다.' : '';
+  const gitBox = () => `<label class="opt"><input type="checkbox" data-git ${D.git ? 'checked' : ''}> Git 저장소로 만들기</label>`;
+  function drawCwd() {
+    const l = D.all[D.g] ?? [], q = V === 'b' ? D.name.trim() : '', shown = l.filter(n => n.toLowerCase().includes(q.toLowerCase())), make = V === 'c' && D.making;
+    if (!$('#cwdDlg')) box.innerHTML = '<dialog id="cwdDlg" open><div id="cwdWrap"></div></dialog>';
+    const w = $('#cwdWrap'), hadFocus = root.activeElement?.dataset?.nm !== undefined; w.className = phone && !D.g ? 'home' : '';
+    const row = n => `<div class="frow ${n === D.sel ? 'sel' : ''}" data-f="${n}"><span class="pj dir">${F}</span><span class="nm">${esc(n)}</span>${n === D.made ? '<span class="made">만들었습니다</span>' : ''}</div>`;
+    const foot = make ? `<button type="button" class="btn ghost" data-no>취소</button><span class="sp"></span><button type="button" class="btn go" data-make>만들고 선택</button>` : (D.sel ? `<span class="fpick"><b>${esc(D.sel)}</b><small>~/${D.g}/${esc(D.sel)}</small></span>` : '폴더를 선택하세요') + `<span class="sp"></span><button type="button" class="btn go" ${D.sel ? '' : 'disabled'}>이 폴더 선택</button>`;
+    w.innerHTML = `<div class="fhead"><b>${make ? '새 폴더' : '작업 폴더'}</b><button type="button">닫기</button></div>` + (make
+      ? `<div class="form"><label class="f">위치<span class="r"><select class="set-sel" data-loc>${Object.keys(D.all).map(k => `<option value="${k}" ${k === D.g ? 'selected' : ''}>~/${k}</option>`).join('')}</select><button type="button" class="btn ghost sm pcx">Finder에서 선택</button></span></label><label class="f">이름<input class="set-sel" data-nm value="${esc(D.name)}" placeholder="예: new-app"></label><p class="err">${D.err}</p>${gitBox()}<div class="path">~/${D.g}/${esc(D.name.trim() || '…')}</div></div>`
+      : `<div class="fbar"><label class="fq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input ${V === 'b' ? `data-nm value="${esc(D.name)}" placeholder="폴더 검색 또는 새 폴더 이름"` : 'data-find placeholder="폴더 이름 검색"'}></label>${V === 'c' ? '<button type="button" class="btn sm" data-mk>새 폴더</button>' : '<button type="button" class="tidy pcx">Finder에서 선택</button>'}</div>
+        <div class="fbody"><div class="froots">${Object.keys(D.all).map(k => `<button type="button" class="${k === D.g ? 'on' : ''}" data-g="${k}">${F}<span>${k}</span><small>${D.all[k].length}</small></button>`).join('')}</div><div class="flist">${!D.g ? '' : `<div class="fsec">${phone ? '<button type="button" data-g="">‹ 폴더</button>' : ''}${D.g} <span class="cnt">${l.length}</span></div>`
+          + (V === 'a' ? D.making ? `<div class="mk"><input class="set-sel" data-nm value="${esc(D.name)}" placeholder="새 폴더 이름" aria-label="새 폴더 이름"><button type="button" class="btn sm" data-make>만들기</button><button type="button" class="btn ghost sm" data-no>취소</button></div><p class="err">${D.err}</p>${gitBox()}` : '<button type="button" class="add" data-mk>+ 새 폴더</button>' : '')
+          + (V === 'b' && q && !l.includes(q) ? `<button type="button" class="add" data-make>+ ‘${esc(q)}’ 폴더 만들기</button><p class="err">${D.err}</p>${gitBox()}` : '') + shown.map(row).join('')}</div></div>`) + `<div class="ffoot">${foot}</div>`;
+    if (hadFocus || D.focus) { const i = $('[data-nm]'); i?.focus({ preventScroll: true }); i?.setSelectionRange(i.value.length, i.value.length); D.focus = false; }
+  }
+  const draw = () => SCR === 'set' ? drawSet() : drawCwd();
+  const make = () => { const n = D.name.trim(); D.err = bad(n); if (!D.err) { D.all[D.g].push(n); D.all[D.g].sort(); D.sel = D.made = n; D.making = false; D.name = ''; } draw(); };
+  const up = i => { S.ai[i].busy = true; draw(); const at = S; return new Promise(r => setTimeout(() => { Object.assign(at.ai[i], { busy: false, done: true }); if (at === S && SCR === 'set') draw(); r(at === S); }, 1200)); };
+  const jump = id => { const s = $(`[data-sec="${id}"]`); if (s) $('.set-body').scrollTop += s.getBoundingClientRect().top - $('.set-body').getBoundingClientRect().top; };
+  root.addEventListener('click', async e => {
+    const b = e.target.closest('button, [data-f], input[data-who]'); if (!b) return; const d = b.dataset;
+    if (SCR === 'cwd') { if ('make' in d) return make(); if ('g' in d) Object.assign(D, { g: d.g, sel: '', making: false, err: '' }); else if (d.f) D.sel = d.f; else if ('mk' in d) Object.assign(D, { making: true, focus: true, name: '', err: '' }); else if ('no' in d) Object.assign(D, { making: false, name: '', err: '' }); else return; return draw(); }
+    if (d.tab) { S.tab = d.tab; S.menu = false; S.arm = ''; S.add = 0; if (V === 'b') { if (S.q) { S.q = ''; $('.find input').value = ''; } draw(); return jump(d.tab); } draw(); $('.set-body').scrollTop = 0; return; }
+    if ('back' in d) S.menu = true; else if (d.up) return up(+d.up); else if ('all' in d) { for (const i of S.ai.keys()) if (old(S.ai[i]) && !await up(i)) return; return; } else if (d.auto) S.auto = +d.auto;
+    else if ('add' in d) S.add = S.add ? 0 : 1; else if ('look' in d) S.add = 2; else if ('install' in d) { S.sk.unshift({ n: 'pdf-tools', d: 'PDF를 읽고 합칩니다.', src: 'github.com/example/pdf-tools', on: [...S.pick] }); S.add = 0; }
+    else if (d.who) { const l = d.who === 'new' ? S.pick : S.sk[d.who].on, i = l.indexOf(d.ai); i < 0 ? l.push(d.ai) : l.splice(i, 1); if (b.matches('input')) return; } else if (d.skup) S.sk[d.skup].to = 0;
+    else if (d.del) { const s = S.sk[d.del]; if (S.arm === s.n) { S.sk.splice(d.del, 1); S.arm = ''; } else S.arm = s.n; }
+    else if (b.closest('.theme')) { b.closest('.theme').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); return; } else return; draw(); });
+  root.addEventListener('input', e => { const t = e.target; if (t.matches('.find input')) { S.q = t.value.trim(); $('.set-body').scrollTop = 0; draw(); } else if ('nm' in t.dataset) { D.name = t.value; D.err = ''; if (V !== 'a' && !e.isComposing) draw(); } else if ('find' in t.dataset) root.querySelectorAll('.frow').forEach(r => { r.style.display = r.dataset.f.includes(t.value.trim()) ? '' : 'none'; }); });
+  // B: 보고 있는 곳을 왼쪽 목록과 이동 칸에 표시한다
+  root.addEventListener('scroll', e => { if (V !== 'b' || SCR !== 'set' || S.q || !e.target.matches?.('.set-body')) return; const y = e.target.getBoundingClientRect().top + 40, l = [...root.querySelectorAll('[data-sec]')], end = e.target.scrollTop + e.target.clientHeight >= e.target.scrollHeight - 2, c = (end ? l.at(-1) : l.findLast(x => x.getBoundingClientRect().top <= y) ?? l[0]).dataset.sec;
+    if (c !== S.tab) { S.tab = c; root.querySelectorAll('[data-tab]').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === c)); $('.find select').value = c; } }, true);
+  root.addEventListener('compositionend', e => { if ('nm' in e.target.dataset && V !== 'a') setTimeout(draw); });
+  root.addEventListener('change', e => { const t = e.target; if ('git' in t.dataset) D.git = t.checked; else if ('loc' in t.dataset) { D.g = t.value; draw(); } else if (t.matches('.find select')) jump(t.value); });
+  root.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && 'nm' in e.target.dataset && (V !== 'b' || D.name.trim())) make(); });
+  return (v, s) => { V = v; SCR = s; reset(); box.innerHTML = ''; draw(); };
+}
+const pc = mount($id('pc'), false), ph = mount($id('ph'), true); let v = 'a', s = 'set';
+$id('vs').innerHTML = Object.entries(WHY).map(([k, [n]]) => `<button type="button" data-v="${k}">${n}</button>`).join('');
+const go = () => { document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); document.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === s)); $id('why').textContent = WHY[v][1]; pc(v, s); ph(v, s); };
+document.querySelector('.bar').onclick = e => { const d = e.target.dataset; if (d.v) v = d.v; else if (d.s) s = d.s; else return; go(); };
+const theme = () => ['pc', 'ph'].forEach(i => { $id(i).dataset.theme = document.documentElement.dataset.theme ?? 'light'; }); theme(); new MutationObserver(theme).observe(document.documentElement, { attributeFilter: ['data-theme'] }); go();
+</script>
+</body></html>
