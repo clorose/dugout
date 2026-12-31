@@ -12,9 +12,9 @@ const names = page => page.locator('#slash .sl code').allTextContents(), on = pa
 
 test('/를 치면 목록이 뜨고, 이어 치면 좁혀지고, 방향키·Tab·Enter·Esc가 듣는다', async ({ page }) => {
   await room(page); const inp = page.locator('#input'), menu = page.locator('#slash');
-  await inp.pressSequentially('/'); await expect(menu).toBeVisible(); await expect.poll(() => names(page)).toEqual(['/clear', '/compact', '/context', '/my-skill']);
+  await inp.pressSequentially('/'); await expect(menu).toBeVisible(); await expect.poll(() => names(page)).toEqual(['/clear', '/vsc', '/compact', '/context', '/my-skill']);
   const m = await menu.boundingBox(), i = await inp.boundingBox(); expect(m.y + m.height).toBeLessThanOrEqual(i.y); await page.screenshot({ path: test.info().outputPath('menu.png') });
-  await expect(on(page)).toHaveText('/clear'); await page.keyboard.press('ArrowDown'); await expect(on(page)).toHaveText('/compact'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await expect(on(page)).toHaveText('/my-skill');
+  await expect(on(page)).toHaveText('/clear'); await page.keyboard.press('ArrowDown'); await expect(on(page)).toHaveText('/vsc'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await expect(on(page)).toHaveText('/my-skill');
   await inp.pressSequentially('co'); await expect.poll(() => names(page)).toEqual(['/compact', '/context']);
   await page.keyboard.press('Escape'); await expect(menu).toBeHidden(); await expect(inp).toHaveValue('/co'); await expect(page.locator('#chat')).toBeVisible();
   await inp.pressSequentially('m'); await expect(menu).toBeVisible(); const before = app.calls('claude').filter(c => c.op === 'turn').length;
@@ -85,4 +85,11 @@ test('목록이 오기 전에 설정을 열어도, 목록이 오면 고른 값�
   let go; const wait = new Promise(r => { go = r; }); await page.route('**/api/dashboard', async r => { await wait; await r.continue(); });
   await page.goto(app.url); await page.locator('#setBtn').click(); await page.locator('#setTab-git').click(); const on = page.locator('#pullSeg [aria-pressed="true"]'); await expect(on).toHaveCount(0);
   go(); await expect(on).toHaveCount(1); await page.locator('#setTab-brief').click(); await expect(page.locator('[data-time="read"]')).toBeEnabled();
+});
+
+test('/vsc: 작업 폴더를 여는 요청만 보내고 AI에게는 보내지 않는다', async ({ page }) => {
+  const id = await room(page), asked = []; await page.route('**/api/rooms/*/vsc', r => { asked.push(decodeURIComponent(new URL(r.request().url()).pathname)); return r.fulfill({ json: { ok: true } }); }); // 진짜 VS Code를 켜지 않는다
+  const turns = () => app.calls('claude').filter(c => c.op === 'turn').length, before = turns();
+  await page.locator('#input').pressSequentially('/vs'); await expect(on(page)).toHaveText('/vsc'); await page.keyboard.press('Enter');
+  await expect.poll(() => asked).toEqual([`/api/rooms/${id}/vsc`]); await expect(page.locator('#input')).toHaveValue(''); await expect(page.locator('#log .m.me')).toHaveCount(1); expect(turns()).toBe(before);
 });

@@ -2,7 +2,7 @@
 // /를 치면 입력칸 바로 위에 뜬다. 이어서 치면 좁혀지고, 방향키·Enter·Tab·클릭으로 고르고 Esc로 닫는다. 목록은 서버가 그 AI의 CLI에서 받아 온다 (lib/commands.mjs)
 const SLASH = { by: {}, open: false, at: 0, list: [], off: null }; // by = 채널:AI → 목록 | 받는 중(Promise), off = Esc로 닫은 글 (글이 바뀌면 다시 뜬다)
 const slashKey = () => curState?.mode === 'solo' && current ? `${current}:${cliOf(curState.members[0]?.id)}` : null;
-const CLEAR_CMD = () => ({ name: 'clear', hint: '', desc: tr('slash.clear'), run: true });
+const OWN_CMDS = () => ['clear', 'vsc'].map(name => ({ name, hint: '', desc: tr(`slash.${name}`), run: true })); // 목록을 받기 전에도 되는 것
 function loadSlash(k) {
   if (SLASH.by[k]) return;
   SLASH.by[k] = api(`/api/rooms/${encodeURIComponent(current)}/commands`).then(r => r.json()).then(l => { if (!Array.isArray(l) || !l.length) throw 0; SLASH.by[k] = l; }).catch(() => { delete SLASH.by[k]; }).then(drawSlash);
@@ -16,7 +16,7 @@ function drawSlash() {
   if (!k || q == null || document.activeElement !== input || SLASH.off === input.value) return closeSlash();
   SLASH.off = null; loadSlash(k);
   const got = SLASH.by[k], ready = Array.isArray(got), was = SLASH.list[SLASH.at]?.name;
-  SLASH.list = slashHits(ready ? got : [CLEAR_CMD()], q);
+  SLASH.list = slashHits(ready ? got : OWN_CMDS(), q);
   SLASH.at = SLASH.open && SLASH.q === q ? Math.max(0, SLASH.list.findIndex(c => c.name === was)) : 0; SLASH.q = q; SLASH.open = true;
   const box = $('#slash'); box.hidden = false; input.setAttribute('aria-expanded', 'true');
   box.innerHTML = `<div class="sl-h" id="slashH">${esc(tr('slash.title'))}</div><div role="listbox" aria-labelledby="slashH" id="slashList">${SLASH.list.map((c, i) => `<div role="option" id="sl${i}" class="sl" data-i="${i}" aria-selected="${i === SLASH.at}"><code>/${esc(c.name)}</code>${c.hint ? `<span class="hint">${esc(c.hint)}</span>` : ''}<small>${esc(c.desc)}</small></div>`).join('')}</div>${ready ? SLASH.list.length ? '' : `<div class="sl-n">${esc(tr('slash.none'))}</div>` : `<div class="sl-n">${esc(tr('slash.loading'))}</div>`}`;

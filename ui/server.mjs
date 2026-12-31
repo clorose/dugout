@@ -38,7 +38,7 @@ import { headquarters } from '../lib/hq.mjs';
 import { jobs, working, approve, dismiss } from '../lib/commander.mjs';
 import { loadManager, saveManager, managerState, managerSettings, tickManager } from '../lib/manager.mjs';
 import { blocked, fromHere } from '../lib/guard.mjs';
-import { openFolder } from '../lib/open-ui.mjs';
+import { openCode, openFolder } from '../lib/open-ui.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { addHqLog, forgetTalk, hqLog } from '../lib/hq-log.mjs';
@@ -783,6 +783,8 @@ async function roomRoute(req, res, url) {
     if (req.method === 'GET' && action === 'context') { const st = loadState(dir), m = st?.mode === 'solo' ? st.members?.[0] : null; return json(res, 200, await contextOf(m && cliOf(m) !== 'agy' && fileOf(cliOf(m), m.sessionId, st.cwd), url)); }
     // 입력칸에 /를 치면 뜨는 목록. 토론에는 없다
     if (req.method === 'GET' && action === 'commands') { const st = loadState(dir), m = st?.mode === 'solo' ? st.members?.[0] : null; return json(res, 200, m && adapters[cliOf(m)] ? await commandsOf(adapters[cliOf(m)], st.cwd) : []); }
+    // /vsc: 이 채팅의 작업 폴더를 VS Code로 연다. AI에게 보내지 않는다
+    if (req.method === 'POST' && action === 'vsc') { try { if (!fromHere(req)) throw new Error(tt('err.openHere')); const at = loadState(dir)?.cwd; if (!at) throw new Error(tt('err.badRequest')); await openCode(untilde(at)); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && action === 'title') { try { return json(res, 200, { title: setTitle(id, (await readBody(req)).title) }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && action === 'message') {
       const b = await readBody(req);

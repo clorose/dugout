@@ -161,6 +161,10 @@ for (const ta of [input, $('#agentIn'), cmdIn]) {
 input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#send').click(); } };
 $('#send').onclick = async () => {
   const raw = input.value.trim(), id = current; if (!raw || !id || !saysSome(input)) return;
+  if (/^\/vsc$/i.test(raw)) { // 작업 폴더를 VS Code로 연다. 채팅에는 남기지 않는다
+    input.value = ''; delete DRAFTS[id]; grow(); syncSend();
+    const r = await post('vsc', {}); if (r.error) popup(r.error); return;
+  }
   const text = raw, slot = DRAFTS[slotKey(id)];
   input.value = ''; delete DRAFTS[id]; delete DRAFTS[slotKey(id)]; grow(); syncSend();
   if (sendDown()) { autoscroll = true; logTop = 0; $('#log').scrollTop = $('#log').scrollHeight; } else autoscroll = false;
