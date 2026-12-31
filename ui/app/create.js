@@ -169,19 +169,26 @@ function renderSeats() {
     : seats.length < 2 ? tr('new.needTwo') : orderNote() ? tr('new.orderStyle', { order: orderNote() }) : `${tr('new.orderSeats', { order: seats.map((_, i) => seatName(i)).join(' → ') })}${chair ? tr('new.orderChair') : ''}`;
   const text = $('#newForm').text.value.trim();
   // 첫 메시지가 있으면 바로 시작, 비어 있으면 빈 채널만 만든다
-  $('#create').innerHTML = group ? esc(tr('new.createGroup')) : live ? esc(tr('new.createLive')) : text ? `${esc(solo ? tr('new.createSolo') : tr('new.createDebate'))} <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.01 6.53L15 12 3.41 13.87z"/></svg>` : esc(tr('new.createPlain'));
+  $('#create').innerHTML = group ? esc(tr('new.createGroup')) : live ? esc(tr('new.createLive')) : text ? `${esc(solo ? tr('new.createSolo') : tr('new.createDebate'))}` : esc(tr('new.createPlain'));
   $('#create').disabled = group ? seats.length < 2 || !cwdValue : solo ? seats.length !== 1 || !cwdValue : seats.length < 2 || planBusy || (!!style && !text);
   renderStyles();
   $('#reviewNote').hidden = !reviewing(); if (reviewing()) $('#reviewNote').textContent = tr(review.files ? 'new.reviewNote' : 'new.reviewNoteTalk', { title: review.title });
   // 종류를 골랐으면 먼저 각자 할 일을 정해 보여 주고, 그다음에 시작한다
   if (mode === 'debate' && style && !ROLES) $('#create').textContent = planBusy ? tr('new.planningRoles') : tr('new.planRoles');
   if (mode === 'debate' && planBusy && !ROLES) $('#whoNote').textContent = tr('new.planning');
+  // 만드는 중에는 글을 치거나 화면을 다시 그려도 이 표시가 남는다. 단축키 글자는 CSS가 그린다(폰에서는 숨긴다)
+  if (!$('#create').disabled) $('#whoNote').classList.remove('nudge');
+  $('#create').toggleAttribute('aria-busy', making);
+  if (making) { $('#create').disabled = true; $('#create').innerHTML = `<span class="spin" aria-hidden="true"></span>${esc(tr(live ? 'new.creatingLive' : 'new.creating'))}`; }
+  else if (!planBusy) $('#create').insertAdjacentHTML('beforeend', `<kbd aria-hidden="true" data-k="${/Mac/.test(navigator.platform) ? '⌘↵' : 'Ctrl ↵'}"></kbd>`);
+  $('#newForm').text.readOnly = making;
   $('#newForm').text.placeholder = group ? tr('new.placeholderGroup') : live ? tr('new.placeholderLive') : solo ? tr('new.placeholderSolo') : tr('new.placeholderDebate');
   $('#newForm').elements.title.placeholder = tr(solo ? 'new.namePlaceholderSolo' : 'new.namePlaceholder');
   for (const r of document.querySelectorAll('#adv .debate-only')) r.hidden = solo || group;
   $('#advBtn').hidden = live;
   keepPick(); // 자리를 새로 그려도 떠 있는 고르기 창을 그 자리에 잇는다
 }
+let making = false; // 만들기를 누르고 서버의 답을 기다리는 중
 let dragJustEnded = false;
 function onSeatClick(e) {
   if (dragJustEnded) return; // 끌기가 끝난 뒤 따라오는 클릭은 무시
@@ -230,8 +237,10 @@ addEventListener('pointerup', () => {
 $('#modeSeg').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { closePick(); setMode(b.dataset.mode); dropRoles(); openMenu = null; syncCwd(); renderSeats(); } };
 $('#advBtn').onclick = () => { $('#adv').hidden = !$('#adv').hidden; };
 $('#newForm').text.oninput = renderSeats;
+// 아직 만들 수 없을 때 누르면 아래의 까닭(작업 폴더를 고르세요 등)을 흔들어 보인다
+function nudgeNew() { const n = $('#whoNote'); n.classList.remove('nudge'); void n.offsetWidth; n.classList.add('nudge'); }
 // ⌘+Enter(Ctrl+Enter)는 만들기 버튼과 같다. 먼저 칸을 벗어나 조합 중이던 한글을 확정한다. 그대로 두면 확정된 뒤 Enter가 한 번 더 와서 두 개가 만들어질 수 있다
-$('#newForm').text.onkeydown = e => { if (e.key !== 'Enter' && e.code !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.repeat) return; e.preventDefault(); if ($('#create').disabled) return; e.target.blur(); $('#create').click(); };
+$('#newForm').text.onkeydown = e => { if (e.key !== 'Enter' && e.code !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.repeat) return; e.preventDefault(); if ($('#create').disabled) { if (!making) nudgeNew(); return; } e.target.blur(); $('#create').click(); };
 // 메뉴 밖을 누르거나 Esc를 누르면 메뉴를 닫는다
 $('#newView').addEventListener('mousedown', e => { if (openMenu && !e.target.closest('.schip-wrap')) { openMenu = null; renderSeats(); } });
 $('#newView').addEventListener('keydown', e => { if (e.key === 'Escape' && openMenu) { openMenu = null; renderSeats(); } });
@@ -239,10 +248,10 @@ $('#newView').addEventListener('keydown', e => { if (e.key === 'Escape' && openM
 // here = 그 폴더(이미 있는 워크트리)에서 바로 일한다. 폴더를 바꾸면 풀린다
 let cwdHere = '';
 const workHere = () => mode === 'solo' && !!cwdHere && cwdValue === cwdHere;
-function openNew(presetCwd = '', presetMode = 'debate', here = false, of = null) {
+function openNew(presetCwd = '', presetMode = 'solo', here = false, of = null) {
   if (es) { es.close(); es = null; }
   closePick(); current = null; currentAgent = null; markSel(); screen('detail');
-  $('#newForm').reset(); $('#newErr').textContent = ''; $('#adv').hidden = true;
+  $('#newForm').reset(); $('#newErr').textContent = ''; $('#whoNote').classList.remove('nudge'); $('#adv').hidden = true;
   mode = presetMode; review = of; openMenu = null; chair = firstCli(); style = ''; dropRoles();
   seats = (presetMode === 'debate' ? [chair, secondCli(chair)] : [chair]).map(cli => ({ cli, model: null }));
   if (of) { style = '코드리뷰'; seats = [of.seat, { cli: secondCli(of.seat.cli), model: null }]; $('#newForm').text.value = tr('dbt.review'); $('#newForm').elements.title.value = tr('new.reviewTitle', { title: of.title }); }

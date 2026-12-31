@@ -43,7 +43,7 @@ async function expectFilled(page) {
   await expect(page.locator('#dashList .dr', { hasText: '배포 순서 정리' }).first()).toBeVisible();
   await expect.poll(() => page.evaluate(() => [ADAPTERS.length > 0, MINE.models.length])).toEqual([true, 2]);
   await page.locator('#newBtn').click();
-  await expect(page.locator('#newView')).toContainText('Codex'); // 참가자 칸 = AI 목록
+  await expect(page.locator('#soloSeat')).toContainText('Claude'); // AI 고르는 버튼 = AI 목록
   expect(await leakedKeys(page)).toEqual([]);
   await page.evaluate(() => openSet('models'));
   await expect(page.locator('#setPane-models')).toContainText(/sonnet/i); // 설정의 내 모델

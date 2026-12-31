@@ -140,6 +140,7 @@
   "new.createSolo": "Start Task",
   "new.createLive": "Open Session",
   "new.creatingLive": "Launching…",
+  "new.creating": "Starting…",
   "new.folderPick": "Choose working folder",
   "chat.stop": "Stop",
   "chat.stopKey": "Stop (Esc)",

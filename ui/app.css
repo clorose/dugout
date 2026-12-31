@@ -770,6 +770,9 @@
   * { scrollbar-width:thin; scrollbar-color:var(--line-2) transparent; }
   :focus { outline:none; } :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   kbd { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; border:1px solid var(--line-2); border-bottom-width:2px; border-radius:4px; background:var(--soft); font:500 calc(11px*var(--fz))/1 var(--mono); color:var(--tx-2); }
+  #create kbd { height:auto; min-width:0; padding:0; border:0; background:none; color:inherit; font:500 calc(14px*var(--fz))/1 var(--sans); opacity:.8; } #create kbd::after { content:attr(data-k); } @media (pointer:coarse) { #create kbd { display:none; } }
+  #create .spin { border-color:color-mix(in srgb, currentColor 35%, transparent); border-top-color:currentColor; } #create[aria-busy] { opacity:1; cursor:progress; }
+  #whoNote.nudge { color:var(--red); animation:nudge .3s; } @keyframes nudge { 25% { transform:translateX(-5px); } 75% { transform:translateX(5px); } } @media (prefers-reduced-motion:reduce) { #whoNote.nudge { animation:none; } }
   .i { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 
   /* 버튼 */

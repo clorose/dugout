@@ -140,7 +140,7 @@ test('새 채널(토론): 참가자를 더하고 빼고, 글 없이 만들면 �
   // [L1][L2·BV] 토론은 둘 이상. 같은 AI를 또 넣을 수 있다 (README "토론")
   await gotoApp(page, app);
   const calls = app.aiCalls().length, before = app.roomIds();
-  await page.locator('#newBtn').click();
+  await page.locator('#newBtn').click(); await page.locator('#modeSeg [data-mode="debate"]').click();
   await expect(page.locator('#newHead')).toHaveText(ko('new.headDebate'));
   await expect(page.locator('#seatChips [data-seat]')).toHaveCount(2);
   // 둘뿐이면 뺄 수 없다
@@ -216,4 +216,16 @@ for (const key of ['Meta+Enter', 'Control+Enter']) test(`새 채널: ${key}로 �
   await page.keyboard.press(key); await expect.poll(() => app.roomIds().length).toBe(before.length + 1);
   await page.waitForTimeout(400); expect(app.roomIds().length).toBe(before.length + 1);
   await expect(page.locator('#log')).toContainText('둘째 줄봐');
+});
+
+test('새 채널: 버튼은 채팅으로 열고, 누르면 바로 만드는 중으로 바뀌며, 연결이 끊기면 글을 둔 채 되돌아온다', async ({ page }) => {
+  await gotoApp(page, app); await page.locator('#newBtn').click(); await expect(page.locator('#modeSeg [data-mode="solo"]')).toHaveAttribute('aria-selected', 'true');
+  const text = page.locator('#newForm [name="text"]'), btn = page.locator('#create'); await expect(btn.locator('kbd')).toBeVisible();
+  await page.evaluate(() => setCwd('')); await text.fill('이어서'); await text.press('Meta+Enter'); await expect(page.locator('#whoNote')).toHaveClass(/nudge/);
+  await page.evaluate(cwd => setCwd(cwd), app.proj('repo-one')); await expect(page.locator('#whoNote')).not.toHaveClass(/nudge/);
+  let drop; const held = new Promise(r => { drop = r; }); let calls = 0;
+  await page.route('**/api/rooms', async r => { if (r.request().method() !== 'POST') return r.fallback(); calls++; await held; await r.abort(); });
+  await text.press('Meta+Enter'); await expect(btn).toHaveAttribute('aria-busy', ''); await expect(btn.locator('.spin')).toBeVisible();
+  await page.evaluate(() => { renderSeats(); $('#newForm').requestSubmit(); }); await expect(btn).toBeDisabled(); expect(calls).toBe(1);
+  drop(); await expect(page.locator('#newErr')).toHaveText(ko('common.netError')); await expect(btn).toBeEnabled(); await expect(btn).not.toHaveAttribute('aria-busy'); await expect(text).toHaveValue('이어서'); await expect(text).toBeFocused();
 });

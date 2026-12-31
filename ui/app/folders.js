@@ -227,30 +227,31 @@ $('#cwdWrap').onclick = e => {
   renderPicker();
 };
 
+// 새 채널을 만드는 요청. 누르자마자 버튼이 바뀌고, 실패하면 쓴 글을 그대로 둔 채 버튼을 되돌리고 까닭을 보인다
+async function sendNew(path, json) {
+  making = true; $('#newErr').textContent = ''; renderSeats();
+  const r = await api(path, { json }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
+  making = false; renderSeats();
+  if (r.error) { $('#newErr').textContent = r.error; $('#newForm').text.focus(); return null; }
+  return r;
+}
 $('#newForm').onsubmit = async e => {
-  e.preventDefault();
+  e.preventDefault(); if (making) return;
   const f = new FormData(e.target);
   if (mode === 'live') {
-    $('#create').disabled = true; $('#create').textContent = tr('new.creatingLive');
-    const r = await (await api('/api/sessions', { json: { cli: seats[0]?.cli, cwd: cwdValue, text: f.get('text') } })).json().catch(() => ({ error: tr('common.netError') }));
-    renderSeats();
-    if (r.error) { $('#newErr').textContent = r.error; return; }
+    const r = await sendNew('/api/sessions', { cli: seats[0]?.cli, cwd: cwdValue, text: f.get('text') }); if (!r) return;
     e.target.reset();
     await refresh(); // 열린 세션 목록에 올라온 뒤 연다
     FILTER = 'agents'; PROJECT = null; renderDash();
     return openAgent(r.id);
   }
   if (mode === 'group') {
-    $('#create').disabled = true; const r = await api('/api/rooms', { json: { mode, title: f.get('title'), text: f.get('text'), seats, cwd: cwdValue } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') }));
-    renderSeats(); if (r.error) { $('#newErr').textContent = r.error; return; }
+    const r = await sendNew('/api/rooms', { mode, title: f.get('title'), text: f.get('text'), seats, cwd: cwdValue }); if (!r) return;
     e.target.reset(); return open(r.id);
   }
   if (mode === 'debate' && style && !ROLES) { if (f.get('text').trim()) makeRoles(); return; }
   const body = { title: f.get('title'), text: f.get('text'), mode, seats, roles: mode === 'debate' && ROLES ? ROLES.roles : [], files: mode === 'debate' && cwdValue && !reviewing() ? ROLES?.files ?? [] : [], ...(reviewing() && { review: review.room }), chair: mode === 'debate' ? chair : null, cwd: cwdValue, here: workHere(), lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
-  $('#create').disabled = true;
-  const r = await (await api('/api/rooms', { json: body })).json();
-  $('#create').disabled = false;
-  if (r.error) { $('#newErr').textContent = r.error; return; }
+  const r = await sendNew('/api/rooms', body); if (!r) return;
   e.target.reset(); IDLE.clear();
   open(r.id);
 };

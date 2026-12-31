@@ -140,6 +140,7 @@
   "new.createSolo": "开始任务",
   "new.createLive": "打开会话",
   "new.creatingLive": "启动中…",
+  "new.creating": "正在开始…",
   "new.folderPick": "选择工作目录",
   "chat.stop": "停止",
   "chat.stopKey": "停止 (Esc)",

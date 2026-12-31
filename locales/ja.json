@@ -140,6 +140,7 @@
   "new.createSolo": "作業開始",
   "new.createLive": "セッションを開く",
   "new.creatingLive": "起動中…",
+  "new.creating": "開始しています…",
   "new.folderPick": "作業フォルダを選択",
   "chat.stop": "中断",
   "chat.stopKey": "中断 (Esc)",
