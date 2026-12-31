@@ -22,7 +22,10 @@
   },
   "files": [
     "debate.mjs",
-    "CHANGELOG.md",
+    "notes/en.md",
+    "notes/ja.md",
+    "notes/ko.md",
+    "notes/zh-CN.md",
     "LICENSE",
     "adapters/_spawn.mjs",
     "adapters/agy.mjs",

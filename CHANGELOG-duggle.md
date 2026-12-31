@@ -1,6 +1,6 @@
 # duggle 업데이트 노트
 
-lycao의 예전 이름인 duggle 0.1.0~0.7.0의 기록입니다. 더 고치지 않습니다. 그 뒤는 [`CHANGELOG.md`](CHANGELOG.md)에 있습니다.
+lycao의 예전 이름인 duggle 0.1.0~0.7.0의 기록입니다. 더 고치지 않습니다. 그 뒤는 [`notes/ko.md`](notes/ko.md)에 있습니다.
 
 ## [0.7.0] - 2026-12-26
 

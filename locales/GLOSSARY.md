@@ -1,6 +1,6 @@
 # 한국어 용어 기준 (Glossary)
 
-새 한국어 UI 문구(`locales/ko.json`)와 한국어 문서(`README-ko.md`·`CHANGELOG.md`·릴리스 노트)를 쓸 때는 아래 표를 원본(SSoT)으로 따릅니다.
+새 한국어 UI 문구(`locales/ko.json`)와 한국어 문서(`README-ko.md`·`notes/ko.md`)를 쓸 때는 아래 표를 원본(SSoT)으로 따릅니다.
 
 ## 기본 원칙
 

@@ -78,16 +78,15 @@ test('초기화: 에러 없이 로드되고 브리핑과 버전 배지가 표시
   expect(errors).toEqual([]);
 });
 
-test('업데이트 노트 창: 버전 배지 클릭 시 CHANGELOG 내용이 열린다', async ({ page }) => {
-  await page.goto(baseUrl);
-  await page.locator('#verBtn').click();
-  await expect(page.locator('#changelogDlg')).toBeVisible();
-  await expect(page.locator('#changelogBody')).toContainText('v0.1.0');
-  await expect(page.locator('#changelogBody')).toContainText(ko('cl.current'));
-  await page.locator('#changelogClose').click();
-  await expect(page.locator('#changelogDlg')).not.toBeVisible();
+for (const width of [1440, 390]) test(`업데이트 노트 창 ${width}px: 버전마다 한 페이지이고, 버튼과 목록으로 넘긴다`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 }); await page.goto(baseUrl); await page.waitForFunction(() => /^v\d/.test(document.querySelector('#verBtn')?.textContent ?? '')); await page.evaluate(() => openChangelog());
+  const rel = page.locator('#changelogBody .cl-rel'), at = v => expect(rel).toHaveAttribute('data-ver', v), all = await page.evaluate(async () => (await (await api('/api/changelog')).json()).releases.map(r => r.version));
+  await expect(rel).toHaveCount(1); await at(all[0]); await page.screenshot({ path: test.info().outputPath('notes.png') });
+  await page.locator(`[data-clver="${all[1]}"]`).click(); await at(all[1]); await page.locator(`[data-clver="${all[0]}"]`).click(); await at(all[0]);
+  await page.locator('#clPick').selectOption({ index: all.length - 1 }); await at('0.1.0'); await expect(rel).toHaveCount(1); await expect(page.locator('#changelogNav [data-clver]')).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await page.locator('#changelogClose').click(); await expect(page.locator('#changelogDlg')).not.toBeVisible();
 });
-
 test('프로젝트 추가: + 버튼으로 새 프로젝트를 추가하고 목록을 연다', async ({ page }) => {
   await page.goto(baseUrl);
   await page.locator('#projAddBtn').click();

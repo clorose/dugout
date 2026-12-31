@@ -1,7 +1,7 @@
 # lycao 에이전트 작업 지침
 
 이 저장소에서 작업하는 AI 에이전트(Codex, Claude Code, Antigravity 등)는 이 문서를 따른다.
-프로젝트 아키텍처·UI 설계 원칙·모듈 설명은 `ARCHITECTURE.md`, 남은 일은 `TODO.md`, 버전별 변경 기록은 `CHANGELOG.md`, 사용자 설명은 `README.md`, 세션 인수인계는 메인 저장소 `local/handoff.md`(`session-handoff` 스킬)를 쓴다. 최종 원본은 코드다.
+프로젝트 아키텍처·UI 설계 원칙·모듈 설명은 `ARCHITECTURE.md`, 버전마다 한 것과 할 것은 `TODO.md`, 이용자가 읽는 업데이트 노트는 `notes/`, 사용자 설명은 `README.md`, 세션 인수인계는 메인 저장소 `local/handoff.md`(`session-handoff` 스킬)를 쓴다. 최종 원본은 코드다.
 
 ## 참가자 범위
 
@@ -29,7 +29,7 @@
    - `DUGOUT_ORCA`, `DUGOUT_TMUX`, `DUGOUT_CLAUDE_DIR`를 빼면 실제 세션이 뜨고 거기 답장하면 사용자 실제 채팅으로 들어간다. 보내기·머지 시험은 버려도 되는 저장소 방에서만 한다.
    - 열린 세션 전송 시험은 테스트용 채팅을 따로 띄워 한다: `orca agent launch --agent claude --model haiku --surface chat --json` → 첫 글은 `orca agent send orca_session_id:<sessionId> "…"`로 보낸다. 끝나면 탭을 닫아 달라고 사용자에게 알린다.
    - 화면은 Impeccable로 찍고 검사한다: `~/.claude/skills/impeccable/scripts/impeccable shot <url>`(1440px, 390px), `detect --json ui/index.html`. 여러 화면을 찍을 때는 `--out <폴더>`를 화면마다 다르게 준다.
-6. 사용자가 시킨 일은 받는 즉시 `TODO.md`에 적는다. 바로 할 일, 나중으로 미룬 일, 하겠다고 말한 일을 모두 적는다. 대화가 압축되거나 세션이 바뀌면 적지 않은 일은 사라지기 때문이다. 남은 일을 물으면 기억이 아니라 `TODO.md`를 보고 답한다. 끝낸 줄은 지우고, 사용자 눈에 보이는 변경이면 `CHANGELOG.md`의 `[Unreleased]`에 적는다. 구조나 모듈이 바뀌었으면 `ARCHITECTURE.md`와 `README.md`도 갱신한다.
+6. 사용자가 시킨 일은 받는 즉시 `TODO.md`에 적는다. 바로 할 일, 나중으로 미룬 일, 하겠다고 말한 일을 모두 적는다. 대화가 압축되거나 세션이 바뀌면 적지 않은 일은 사라지기 때문이다. 남은 일을 물으면 기억이 아니라 `TODO.md`를 보고 답한다. 끝낸 줄은 `할 것`에서 지우고, 이용자에게 보이는 변경이면 그 버전의 `한 것`에 적는다(쓰는 법은 `TODO.md` 맨 위). 구조나 모듈이 바뀌었으면 `ARCHITECTURE.md`와 `README.md`도 갱신한다.
 7. 작업 브랜치에 **사용자가 따로 말하지 않아도 바로 커밋**한다. 커밋 메시지는 `~/.config/git/commit-template.txt` 형식(`<이모지> <Type>: <제목>`, 50자 이내, 마침표 금지. 예: `✨ Feat:`, `🐛 Fix:`, `📝 Docs:`, `♻️ Refactor:`, `✅ Test:`, `📦 Build:`, `🧹 Chore:`)을 따른다.
 8. main에 머지한다(원격 푸시와 브랜치 삭제는 요청·승인 시에만). lycao 채팅에서는 답 끝에 `[[merge: 커밋 제목]]`을 쓴다. git으로 직접 머지하거나 푸시하면 lycao가 자동으로 거절한다(`lib/own-git.mjs`). lycao 밖(터미널, Orca)에서는 fast-forward로 머지한다. main은 `~/20_Dev/dugout`에 체크아웃돼 있어서 워크트리에서는 이렇게 한다.
    ```bash
@@ -45,9 +45,9 @@
 - README 번역본은 `README-ko.md`처럼 붙임표로 이름 짓는다. `README.ko.md`처럼 점으로 지으면 npm이 영어 대신 그것을 대표 README로 등록한다.
 - 버전을 올리기 전에 지난 버전 뒤로 바뀐 것 중 테스트하지 않은 것이 있는지 보고, 있으면 그것만 돌린다(범위는 작업 순서 4).
 - 올리기 전에 `npm publish --dry-run`으로 파일 목록을 보고, `npm pack` 한 것을 임시 prefix에 global 설치해서 명령 셋이 생기고 도는지 확인한다.
-- 올리는 것은 사용자가 시켰을 때 버전 태그(`lycao-v<버전>`)를 푸시해서 한다. `.github/workflows/release.yml`이 GitHub 릴리스를 만든 뒤 npm에도 올린다(Trusted publishing이라 토큰이 없다). npm의 `lycao` 패키지 설정 → Trusted publishing에 사용자 `clorose`, 저장소 `lycao`, 파일 `release.yml`, `npm publish` 허용이 등록돼 있어야 한다. 등록한 뒤 2일 안에 첫 배포를 하지 않으면 등록이 사라진다. 실패하면 등록을 확인하고 GitHub에서 그 작업만 다시 돌린다. 급하면 사용자가 터미널에서 `cd ~/20_Dev/dugout && npm publish`로 올릴 수도 있다. 버전은 올릴 때마다 바꾸고, `CHANGELOG.md`의 `[Unreleased]`를 새 버전과 날짜로 묶는다.
+- 올리는 것은 사용자가 시켰을 때 버전 태그(`lycao-v<버전>`)를 푸시해서 한다. `.github/workflows/release.yml`이 GitHub 릴리스를 만든 뒤 npm에도 올린다(Trusted publishing이라 토큰이 없다). npm의 `lycao` 패키지 설정 → Trusted publishing에 사용자 `clorose`, 저장소 `lycao`, 파일 `release.yml`, `npm publish` 허용이 등록돼 있어야 한다. 등록한 뒤 2일 안에 첫 배포를 하지 않으면 등록이 사라진다. 실패하면 등록을 확인하고 GitHub에서 그 작업만 다시 돌린다. 급하면 사용자가 터미널에서 `cd ~/20_Dev/dugout && npm publish`로 올릴 수도 있다. 버전은 올릴 때마다 바꾸고, 배포가 끝나면 `TODO.md`에서 그 버전 칸을 지운다.
 - 맥 앱은 `node desktop/build.mjs`로 만든 뒤 `릴리스에 올릴 것`으로 나온 폴더의 다섯 파일(`.dmg`, `.app.tar.gz`, `latest.json`, `lycao_code_<기기>.tar.gz`, `code.json`)을 모두 `gh release upload`로 붙인다. 하나라도 빠지면 깔린 앱이 새 버전을 못 찾는다. 서명 키는 `~/.tauri/lycao.key`이고 git·대화·로그에 내용을 적지 않는다. 키를 잃으면 이미 깔린 앱은 더 업데이트할 수 없다. 새로 만들어 덮어쓰지 않는다.
-- 릴리스 글은 태그를 올리면 GitHub 작업이 `CHANGELOG.md`에서 뽑아 만든다. 글을 다듬을 때는 GitHub 릴리스에서 바로 고치고, 저장소에 사본을 두지 않는다.
+- 업데이트 노트(`notes/<언어>.md`)와 README는 제미나이가 `TODO.md`의 `한 것`을 읽고 쓴다. 다른 AI는 쓰거나 다듬지 않는다. 파일 맨 위에 `## [버전] - 날짜`를 넣고 그 아래에 `### 제목`과 `- 항목`으로 쓴다. 아직 배포하지 않을 내용은 넣지 않는다. 앱의 업데이트 노트와 GitHub 릴리스 글이 이 파일에서 나오고, 네 언어 가운데 하나라도 그 버전이 없으면 배포가 멈춘다(`scripts/release-notes.mjs`). 그래서 태그를 올리기 전에 `node scripts/release-notes.mjs lycao-v<버전>`을 돌려 본다.
 - GitHub 태그는 `lycao-v<버전>`으로 단다. `v0.3.0`~`v0.7.0`은 이름이 duggle이던 때의 태그라 나중에 버전이 겹친다. 예전 릴리스와 태그는 지우지 않는다.
 
 ## 품질·안전 체크리스트

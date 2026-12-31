@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Extract release notes from CHANGELOG.md
+      - name: Extract release notes from notes/
         id: notes
         env:
           INPUT_TAG: ${{ inputs.tag }}

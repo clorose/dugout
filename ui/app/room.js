@@ -77,29 +77,30 @@ function syncAppVersion(ver) {
   b.classList.toggle('new', !!seen && seen !== ver);
   if (!seen) { try { localStorage.setItem('dugout:seenVersion', ver); } catch {} }
 }
-async function openChangelog() {
-  $('#changelogBody').innerHTML = `<div class="cl-empty">${esc(tr('cl.loading'))}</div>`;
-  $('#changelogDlg').showModal();
-  try {
-    const r = await (await api('/api/changelog')).json();
-    const cur = r.version || APP_VER;
-    $('#changelogHead').textContent = cur ? `${tr('app.changelog')} · v${cur}` : tr('app.changelog');
-    if (cur) { try { localStorage.setItem('dugout:seenVersion', cur); } catch {} $('#verBtn').classList.remove('new'); }
-    if (!r.releases?.length) { $('#changelogBody').innerHTML = `<div class="cl-empty">${esc(tr('cl.empty'))}</div>`; return; }
-    const clInline = t => esc(t).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-    $('#changelogBody').innerHTML = r.releases.map(rel => {
-      const title = rel.unreleased ? tr('cl.unreleased') : `v${esc(rel.version)}`;
-      const isCur = !rel.unreleased && cur && rel.version === cur;
-      const secs = (rel.sections?.length ? rel.sections : []).map(s =>
-        `<div class="cl-sec">${s.title ? `<h4>${esc(s.title)}</h4>` : ''}<ul>${s.items.map(it => `<li>${clInline(it)}</li>`).join('')}</ul></div>`
-      ).join('') || `<div class="text">${md(rel.body || '')}</div>`;
-      return `<article class="cl-rel"><div class="cl-hd"><b>${title}</b>${isCur ? `<span class="cl-cur">${esc(tr('cl.current'))}</span>` : ''}${rel.date ? `<span class="cl-date">${esc(rel.date)}</span>` : ''}</div>${secs}</article>`;
-    }).join('');
-    $('#changelogBody').scrollTop = 0;
-  } catch {
-    $('#changelogBody').innerHTML = `<div class="cl-empty">${esc(tr('cl.error'))}</div>`;
-  }
+// 버전마다 한 페이지. 처음에는 가장 새 버전을 보인다
+let CL = null, clAt = 0;
+function drawChangelog() {
+  const { releases, cur } = CL, rel = releases[clAt], older = releases[clAt + 1], newer = releases[clAt - 1];
+  const inline = t => esc(t).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  const go = (r, word) => `<button type="button" class="btn ghost sm" ${r ? `data-clver="${esc(r.version)}"` : 'disabled'}>${esc(word)}</button>`;
+  $('#changelogNav').hidden = false;
+  $('#changelogNav').innerHTML = `${go(older, `‹ ${older ? `v${older.version}` : ''}`)}<select class="set-sel" id="clPick" aria-label="${esc(tr('app.changelog'))}">${releases.map((r, i) => `<option value="${i}" ${i === clAt ? 'selected' : ''}>v${esc(r.version)}</option>`).join('')}</select>${go(newer, `${newer ? `v${newer.version}` : ''} ›`)}`;
+  const secs = rel.sections.map(s => `<div class="cl-sec">${s.title ? `<h4>${esc(s.title)}</h4>` : ''}<ul>${s.items.map(it => `<li>${inline(it)}</li>`).join('')}</ul></div>`).join('') || `<div class="text">${md(rel.body || '')}</div>`;
+  $('#changelogBody').innerHTML = `<article class="cl-rel" data-ver="${esc(rel.version)}"><div class="cl-hd"><b>v${esc(rel.version)}</b>${rel.version === cur ? `<span class="cl-cur">${esc(tr('cl.current'))}</span>` : ''}${rel.date ? `<span class="cl-date">${esc(rel.date)}</span>` : ''}</div>${secs}</article>`;
+  $('#changelogBody').scrollTop = 0;
 }
+async function openChangelog() {
+  const say = k => { $('#changelogBody').innerHTML = `<div class="cl-empty">${esc(tr(k))}</div>`; };
+  $('#changelogNav').hidden = true; say('cl.loading'); $('#changelogDlg').showModal();
+  try {
+    const r = await (await api(`/api/changelog?lang=${encodeURIComponent(I18N.locale)}`)).json(), cur = r.version || APP_VER;
+    if (cur) { try { localStorage.setItem('dugout:seenVersion', cur); } catch {} $('#verBtn').classList.remove('new'); }
+    if (!r.releases?.length) return say('cl.empty');
+    CL = { releases: r.releases, cur }; clAt = 0; drawChangelog();
+  } catch { say('cl.error'); }
+}
+$('#changelogNav').addEventListener('click', e => { const v = e.target.closest('[data-clver]')?.dataset.clver; if (v) { clAt = CL.releases.findIndex(r => r.version === v); drawChangelog(); } });
+$('#changelogNav').addEventListener('change', e => { clAt = Number(e.target.value); drawChangelog(); $('#clPick').focus(); });
 $('#verBtn').onclick = openChangelog;
 $('#changelogClose').onclick = () => $('#changelogDlg').close();
 $('#changelogDlg').addEventListener('click', e => { if (e.target === $('#changelogDlg')) $('#changelogDlg').close(); });
