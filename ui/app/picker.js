@@ -239,7 +239,13 @@ $('#roomModel').onclick = e => {
 
 // ---------- 열린 세션 ----------
 // Orca 채팅은 Orca에 바꿔 달라고 요청한다(lib/orca-chat.mjs). 채팅에 글이 남지 않는다.
-// 터미널에서는 대화 중에 바꾸는 명령(/model, /effort)을 받는 Claude Code만 된다. 다른 AI는 지금 쓰는 것만 보인다
+// 터미널에서는 대화 중에 바꾸는 명령을 한 줄로 받는 AI만 된다. 다른 AI는 지금 쓰는 것만 보인다
+//   Claude는 일하는 중이면 대기열에 넣는다. Codex와 Antigravity는 넣을 수 없어서 쉴 때만 바꾼다. Codex는 그 대화만, Antigravity는 다음에 켤 때의 기본 모델까지 바뀐다 (2026-12-31에 codex 0.179.0, agy 1.6.7로 확인)
+const SWITCH = {
+  claude: (n, was) => [n.model && n.model !== was.model && `/model ${n.model}`, n.effort && n.effort !== was.effort && `/effort ${n.effort}`],
+  codex: (n, was) => [(n.model !== was.model || n.effort !== was.effort) && n.model && `/model ${n.model}${n.effort ? ` --reasoning=${n.effort}` : ''}`],
+  agy: (n, was) => [n.model && n.model !== was.model && `/model ${n.model}`],
+};
 // 명령으로 바꾼 것은 기록에 남은 뒤에 읽히므로, 그 전까지는 고른 것을 보인다
 let sent = null; // { id, was, model, effort }
 const usageSig = u => `${u?.model ?? ''}|${u?.effort ?? ''}`;
@@ -261,14 +267,14 @@ async function askOrcaLink() {
 }
 function syncAgentModel(id, r) {
   LINK = r.orcaLink === false ? (r.source === 'peer' ? 'peer' : 'here') : '';
-  const open = !$('#agentIn').disabled && !$('#agentView > footer').hidden, u = r.usage, o = r.options;
+  const open = !$('#agentIn').disabled && !$('#agentView > footer').hidden, u = r.usage ?? r.using, o = r.options;
   if (LINK && open) { agentCur = { cli: r.agent, model: u?.model ?? null, effort: u?.effort ?? null }; return drawPickBtn($('#agentModel'), { ...agentCur, ...(!u?.model && { name: tr('common.pickModel') }) }); }
   if (o) { agentCur = { cli: r.agent, model: o.model, effort: o.effort, list: o.models, orca: true }; return drawPickBtn($('#agentModel'), { ...agentCur, off: open && o.models.length ? null : tr('pick.orcaOff') }); }
-  const can = open && r.agent === 'claude' && !isOrcaChat(r);
-  if (!u?.model && !can) { agentCur = null; return drawPickBtn($('#agentModel'), null); }
+  const known = !!SWITCH[r.agent] && !isOrcaChat(r), rest = r.agent === 'claude' || !(r.working || itemOf(id)?.status === 'working'), can = open && known && rest;
+  if (!u?.model && !(open && known)) { agentCur = null; return drawPickBtn($('#agentModel'), null); }
   if (sent && (sent.id !== id || sent.was !== usageSig(u))) sent = null;
   agentCur = { cli: r.agent, model: sent?.model ?? u?.model ?? null, effort: sent?.effort ?? u?.effort ?? null, sig: usageSig(u) };
-  drawPickBtn($('#agentModel'), { ...agentCur, off: can ? null : tr(isOrcaChat(r) ? 'pick.orcaOff' : 'pick.claudeOnly') });
+  drawPickBtn($('#agentModel'), { ...agentCur, ...(!agentCur.model && { name: tr('common.pickModel') }), off: can ? null : tr(isOrcaChat(r) ? 'pick.orcaOff' : known && open ? 'pick.busy' : 'pick.termNo') });
 }
 // Orca 채팅 바꾸기. 바꾸는 사이에 떠난 조회가 옛 값을 다시 그리지 않게 agentLoad를 올린다 → { error } | 바뀐 뒤의 값
 async function setAgentOptions(id, o) {
@@ -287,11 +293,11 @@ $('#agentModel').onclick = async e => {
       if (currentAgent === id) { agentCur = { ...agentCur, model: r.model, effort: r.effort }; drawPickBtn($('#agentModel'), agentCur); }
       return '';
     }
-    for (const [k, cmd] of [['model', '/model'], ['effort', '/effort']]) {
-      if (!n[k] || n[k] === before[k]) continue;
-      const r = await api(`/api/sessions/${encodeURIComponent(id)}/message`, { json: { text: `${cmd} ${n[k]}` } }).then(x => x.json());
+    for (const text of SWITCH[agentCur.cli](n, before).filter(Boolean)) {
+      const r = await api(`/api/sessions/${encodeURIComponent(id)}/message`, { json: { text } }).then(x => x.json());
       if (r.error) return r.error;
     }
+    if (currentAgent !== id) return ''; // 그사이 다른 대화로 옮겼다. 그 대화의 버튼에 적지 않는다
     sent = { id, was: agentCur?.sig ?? '|', model: n.model, effort: n.effort };
     agentCur = { ...agentCur, ...n }; drawPickBtn($('#agentModel'), agentCur);
     return '';

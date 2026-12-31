@@ -10,7 +10,7 @@ test.beforeAll(async () => {
     const cwd = a.proj('alpha-web'), pid = a.dummy('claude');
     sess = { pid, id: 'sess-pick-0001', cwd, name: '모델 바꿀 세션' };
     a.claudeSession({ ...sess, turns: [{ role: 'user', text: '안녕', perm: 'bypassPermissions', ts: ago(60_000) }, { role: 'ai', text: '안녕하세요.', ts: ago(50_000) }] });
-    a.fakeState('tmux.json', { panes: [{ paneId: '%1', session: 'work', pid, cwd, title: '', screen: '' }] });
+    a.fakeState('tmux.json', { panes: [{ paneId: '%1', session: 'work', pid, cwd, title: '', screen: '' }, ...['codex', 'agy'].map((c, i) => ({ paneId: `%${i + 2}`, session: c, pid: a.dummy(c), cwd, title: '', screen: '' }))] });
   } });
 });
 test.afterAll(async () => { const { left } = await app.stop(); expect(left).toEqual([]); });
@@ -68,6 +68,15 @@ test('열린 Claude 세션: 고른 것만 명령으로 보내고, 기록에 남�
   await pick.locator('.mp-m', { hasText: 'Opus' }).click();
   await expect.poll(pasted).toEqual(['/effort high', '/model opus']);
   await expect(btn).toContainText('Opus');
+});
+
+test('열린 Codex·Antigravity 터미널: 그 CLI가 받는 한 줄로 바꾼다', async ({ page }) => {
+  await page.route('**/api/models/agy', r => r.fulfill({ json: [{ id: 'gemini-helium-high', name: 'Gemini Helium (High)' }, { id: 'gemini-helium-low', name: 'Gemini Helium (Low)' }] }));
+  await page.route('**/api/models/codex', r => r.fulfill({ json: [{ id: 'gpt-lab', name: 'GPT Lab', efforts: ['low', 'high'] }] }));
+  await gotoApp(page, app); await openProject(page, 'alpha-web'); const btn = page.locator('#agentModel'), pick = page.locator('.mp'), last = () => app.calls('tmux').filter(c => c.op === 'paste').at(-1)?.text;
+  await page.locator('#dashList .dr[data-agent="tmux:%2"]').click(); await expect(btn).toBeEnabled({ timeout: 15_000 }); await btn.click(); await pick.locator('.mp-m', { hasText: 'GPT Lab' }).click(); await expect.poll(last).toBe('/model gpt-lab');
+  await pick.getByRole('radio', { name: ko('effort.high'), exact: true }).click(); await expect.poll(last).toBe('/model gpt-lab --reasoning=high'); await page.keyboard.press('Escape');
+  await page.locator('#dashList .dr[data-agent="tmux:%3"]').click(); await expect(btn).toBeEnabled({ timeout: 15_000 }); await btn.click(); await pick.locator('.mp-m', { hasText: 'Helium (Low)' }).click(); await expect.poll(last).toBe('/model gemini-helium-low');
 });
 
 test('권한: 1:1 방에서 고르면 켜 둔 AI에 신호로 바꾸고, 토론에는 없고, 열린 세션은 보여 주기만 한다', async ({ page }) => {

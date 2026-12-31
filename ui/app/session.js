@@ -27,6 +27,7 @@ $('#agentMoved').onclick = e => { if (e.target.closest('[data-to-room]')) open($
 async function openAgent(id) {
   addTab(id, true);
   if (es) { es.close(); es = null; }
+  if (currentAgent !== id) { agentCur = null; drawPickBtn($('#agentModel'), null); } // 앞 대화의 모델 버튼을 누르지 못하게 새로 읽을 때까지 숨긴다
   current = null; currentSrv = null; currentArch = null; currentAgent = id; markSel(); $('#agentView > footer').hidden = false; $('#agentBody').classList.remove('arch');
   showPane('agentView'); screen('detail');
   const x = DASHDATA?.sessions?.find(s => s.id === id);

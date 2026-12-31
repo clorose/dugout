@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-aroff-')), root = join(tmp, 'root'), CONF = join(root, 'archive.json');
-process.env.LYCAO_ROOT = root; process.env.DUGOUT_ROOT = root; process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude');
+process.env.LYCAO_ROOT = root; process.env.DUGOUT_ROOT = root; process.env.DUGOUT_CODEX_DIR = join(tmp, 'codex'); process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude');
 const { syncArchive, setArchive, listArchive, archiveConfig, closeArchive } = await import('../lib/archive.mjs');
 test.after(async () => { await closeArchive(); rmSync(tmp, { recursive: true, force: true }); });
 const noSqlite = await import('node:sqlite').then(() => false, () => '이 Node에는 SQLite가 없다');

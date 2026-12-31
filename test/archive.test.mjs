@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-ar-')), root = join(tmp, 'root'), DB = join(root, 'archive.db');
-process.env.LYCAO_ROOT = root; process.env.DUGOUT_ROOT = root; process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); // LYCAO_ROOT가 먼저라 둘 다 넣는다
+process.env.LYCAO_ROOT = root; process.env.DUGOUT_ROOT = root; process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); process.env.DUGOUT_CODEX_DIR = join(tmp, 'codex'); // LYCAO_ROOT가 먼저라 둘 다 넣는다
 process.env.HOME = tmp; // 레포 찾기는 홈 안의 폴더만 본다. 실제 홈 대신 임시 폴더를 홈으로 둔다
 const { syncArchive, setArchive, listArchive, archivedTurns, removeArchived, redact, projectOf, archiveConfig, closeArchive, cleanArchive } = await import('../lib/archive.mjs');
 test.after(async () => { await closeArchive(); rmSync(tmp, { recursive: true, force: true }); });
@@ -270,4 +270,20 @@ test('살아 있는 git 워크트리의 대화는 원래 레포 이름으로 묶
 test('DB를 처음 여는 순간에 목록·저장·열기가 겹쳐도 하나만 열어 모두 답한다', async () => {
   await fresh({ on: false }); writeFileSync(file('busy'), line('user', '겹쳐서 부른 말')); await setArchive({ on: true });
   const [n, ...l] = await Promise.all([syncArchive(), listArchive(), listArchive(), archivedTurns('없는 것')]); assert.equal(n, 1); assert.ok(l.slice(0, 2).every(x => !x.error)); assert.equal((await listArchive()).total, 1);
+});
+
+// ---------- Codex ----------
+// 근거: TODO 0.1.5 "지난 대화 저장에 Codex를 터미널에서 직접 쓴 대화도 넣기". lycao가 켠 것은 lycao 채팅으로 이미 저장된다
+test('Codex를 직접 쓴 대화도 저장한다: 늘어난 것만 더하고, lycao·exec·하위 에이전트의 것과 도구 결과는 빼고, 지우면 다시 저장하지 않는다', { skip }, async () => {
+  await fresh(); const d = join(tmp, 'codex', 'sessions', '2026', '12', '31'), id = k => `01a2cae7-0000-7000-8000-00000000000${k}`, f = k => join(d, `rollout-2026-12-31T00-00-0${k}-${id(k)}.jsonl`); mkdirSync(d, { recursive: true });
+  const row = (type, payload) => JSON.stringify({ timestamp: new Date(1.79e12 + ++n * 1000).toISOString(), type, payload }) + '\n', say = (role, text, o = {}) => row('response_item', { type: 'message', role, content: [{ type: role === 'user' ? 'input_text' : 'output_text', text }], ...o });
+  const meta = o => row('session_meta', { cwd: '/p/app', originator: 'codex-tui', source: 'vscode', git: { branch: 'feat/y' }, ...o });
+  writeFileSync(f(1), meta() + say('user', '두부는 언제 넣어') + say('assistant', '생각하는 중', { phase: 'commentary' }) + row('response_item', { type: 'function_call_output', output: '명령 결과 전체' }) + say('assistant', '마지막에요', { phase: 'final_answer' }));
+  [[2, { originator: 'lycao' }], [3, { originator: 'codex_exec', source: 'exec' }], [4, { source: { subagent: 'review' } }]].forEach(([k, o]) => writeFileSync(f(k), meta(o) + say('user', `뺄 것 ${k}`)));
+  assert.equal(await syncArchive(), 0); assert.equal(existsSync(DB), false, '꺼져 있으면 저장하지 않는다'); await setArchive({ on: true });
+  assert.equal(await syncArchive(), 2); assert.equal(await syncArchive(), 0); appendFileSync(f(1), say('user', '고마워')); assert.equal(await syncArchive(), 1);
+  const key = `codex:${id(1)}`, l = await listArchive(); assert.deepEqual(l.sessions.map(s => [s.id, s.cli, s.project, s.title, Number(s.n)]), [[key, 'codex', 'app', '두부는 언제 넣어', 3]]);
+  const t = await archivedTurns(key); assert.deepEqual([t.cli, t.items.map(x => [x.role, x.text, x.branch])], ['codex', [['user', '두부는 언제 넣어', 'feat/y'], ['ai', '마지막에요', 'feat/y'], ['user', '고마워', 'feat/y']]]);
+  assert.deepEqual(await removeArchived('session', key), { sessions: 1, turns: 3 }); appendFileSync(f(1), say('user', '또 왔어')); assert.equal(await syncArchive(), 0); assert.deepEqual((await listArchive()).sessions, []);
+  await cleanArchive(); await cleanArchive(); for (const w of ['두부는', '명령 결과 전체', '뺄 것']) assert.ok(!raw().includes(w), w); rmSync(join(tmp, 'codex'), { recursive: true });
 });

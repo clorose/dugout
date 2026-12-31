@@ -34,7 +34,7 @@ before(async () => {
   if (!noSqlite) {
     const claude = join(home, 'claude-fixture'), dir = join(claude, 'projects', '-p-app'); mkdirSync(dir, { recursive: true });
     for (let i = 0; i < SAVED; i++) writeFileSync(join(dir, `s${i}.jsonl`), JSON.stringify({ type: 'user', uuid: `u${i}`, timestamp: new Date(1.7e12 + i * 1000).toISOString(), cwd: '/p/app', entrypoint: 'cli', message: { role: 'user', content: `${i}번째 대화의 첫마디` } }) + '\n');
-    Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, DUGOUT_CLAUDE_DIR: claude });
+    Object.assign(process.env, { LYCAO_ROOT: root, DUGOUT_ROOT: root, DUGOUT_CLAUDE_DIR: claude, DUGOUT_CODEX_DIR: join(home, 'codex-fixture') });
     const A = await import('../lib/archive.mjs');
     await A.setArchive({ on: true }); assert.equal(await A.syncArchive(), SAVED); await A.setArchive({ on: false }); await A.closeArchive();
   }
