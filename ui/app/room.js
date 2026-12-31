@@ -153,7 +153,7 @@ $('#log').addEventListener('click', async e => {
   box.querySelector('.err')?.remove(); box.insertAdjacentHTML('beforeend', `<div class="err" role="alert">${esc(r.error)}</div>`);
 });
 // 대화를 압축한 자리: 가운데 한 줄. 앞뒤로 대화에 든 양을 적는다
-const packHtml = e => sys([tr(e.auto ? 'chat.packAuto' : 'chat.packDone'), e.from && e.to ? `${tok(e.from)} → ${tok(e.to)}` : e.from ? tr('chat.packWas', { from: tok(e.from) }) : ''].filter(Boolean).join(' '), 'pack', e.idle ? tr('chat.packedIdle') : '');
+const packHtml = e => sys([tr(e.auto ? 'chat.packAuto' : 'chat.packDone'), e.from && e.to ? `${tok(e.from)} → ${tok(e.to)}` : e.from ? tr('chat.packWas', { from: tok(e.from) }) : ''].filter(Boolean).join(' '), 'pack', e.idle ? tr('chat.packedIdle', { n: e.idle === true ? 54 : e.idle }) : '');
 // → 덩어리의 html 목록 (patchParts). first번째 말부터 그린다. 그 앞에서 아직 기다리는 물음은 빼지 않는다
 // 커밋·머지·푸시: 커밋이 줄기를 타고 올라가는 그림. 채워진 점 = 원격에 올라간 커밋, 빈 점 = 아직 이 컴퓨터에만 있는 커밋
 //   git = { into, n, list: [[해시, 제목]], to, view, code, why, elsewhere, nested } (lib/engine.mjs, lib/push.mjs). 말은 기록에 적힌 것이 아니라 이 값으로 지금 언어로 짓는다. 이 값이 없는 옛 기록만 적힌 말을 보여 준다

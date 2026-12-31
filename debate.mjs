@@ -62,6 +62,8 @@ import { coachLook, coachNow } from './lib/coach.mjs';
 import { keepVisuals, moreVisuals, readyVisuals } from './lib/visuals.mjs';
 import { withEffort } from './lib/effort.mjs';
 import { ensureRunner } from './lib/runner.mjs';
+import { fileOf, ringOf } from './lib/context.mjs';
+import { restMin } from './lib/idle-compact.mjs';
 import { stepLog } from './lib/steps.mjs';
 import { initRoots } from './lib/folders.mjs';
 
@@ -428,17 +430,17 @@ async function liveFor(me) {
 }
 // 대화를 압축했다. 압축하려고 연 차례면 차례가 끝난 뒤 쓴 토큰과 함께 적고(asked = 사용자가 시켰다), 일하다가 Claude가 스스로 한 것이면 바로 적는다
 let packing = null;
-function packed(x) { if (packing) packing.done = x; else { add(packedEvent({ ...x, auto: true })); save(); } }
+function packed(x) { if (packing) packing.done = { ...x, from: x.from ?? packing.from }; else { add(packedEvent({ ...x, auto: true })); save(); } }
 async function packTurn(run, more = {}) {
-  const mine = packing = { done: null };
-  try { const res = await run(); await live?.s.packed; if (mine.done) add({ ...packedEvent({ ...mine.done, auto: more.idle }), ...more, ...(res.usage?.input && { usage: res.usage }) }); return { res, done: !!mine.done }; }
+  const me = members[0], mine = packing = { done: null, from: ringOf(fileOf(cliOf(me), me.sessionId, state.cwd))?.input ?? null }; // from = 압축하기 전의 양. 켜자마자 압축하면 AI가 모른다
+  try { const res = await run(); await live?.s.packed; if (mine.done) add({ ...packedEvent({ ...mine.done, auto: !!more.idle }), ...more, ...(res.usage?.input && { usage: res.usage }) }); return { res, done: !!mine.done }; }
   finally { packing = null; }
 }
 // 쉬는 대화 압축 (lib/idle-compact.mjs). 못 줄여도 대화는 그대로라서 알리지 않고, 같은 답에 두 번 하지 않는다. 끝나면 AI를 바로 끈다
 async function idleCompact({ at }) {
   const me = members[0]; if (state.idleTried === at) return;
   Object.assign(state, { idleTried: at, compacting: true, status: 'running', speaking: me.id }); save();
-  try { const s = await liveFor(me); if (s) await packTurn(async () => { const r = await s.turn('/compact', 300_000); if (r.sessionId) me.sessionId = r.sessionId; return r; }, { idle: true }); } catch {}
+  try { const s = await liveFor(me); if (s) await packTurn(async () => { const r = await s.turn('/compact', 300_000); if (r.sessionId) me.sessionId = r.sessionId; return r; }, { idle: restMin(cliOf(me)) }); } catch {}
   Object.assign(state, { compacting: false, speaking: null }); lastActive = 0; save();
 }
 async function closeLive() { const l = live; await settleSent(); live = null; await l?.s.close(); }

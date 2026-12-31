@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { ko, koRe } from './_ko.mjs';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-pack-')));
-process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); process.env.LYCAO_ROOT = join(tmp, 'root'); process.env.LYCAO_LANG = 'ko';
+process.env.DUGOUT_CLAUDE_DIR = join(tmp, 'claude'); process.env.DUGOUT_CODEX_DIR = join(tmp, 'codex'); process.env.DUGOUT_AGY_DIR = join(tmp, 'agy'); process.env.LYCAO_ROOT = join(tmp, 'root'); process.env.LYCAO_LANG = 'ko';
 const { createRoom, saveState, loadState, appendHistory, postToInbox } = await import('../lib/room.mjs');
 const { compactIdle, isDue, HOUR } = await import('../lib/idle-compact.mjs');
 const { transcriptOf, readTurns, cacheOf, usageOf } = await import('../lib/transcript.mjs');
@@ -41,10 +41,21 @@ test('채널: 답이 끝나고 쉬는 큰 Claude 1:1 채널에만 작업을 남�
   assert.deepEqual(due(), [], '이미 맡겼다'); rmSync(join(ok.dir, 'task.json')); saveState(ok.dir, { ...loadState(ok.dir), idleTried: T0 }); assert.deepEqual(due(), [], '같은 답에 이미 해 봤다');
   for (const [why, o] of Object.entries({
     작다: { input: 150_000 }, 이르다: { at: Date.now() - 30 * MIN }, 늦었다: { at: Date.now() - 59 * MIN }, '5분 캐시': { usage: { cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 100 } } },
-    '다른 AI': { cli: 'codex' }, 토론: { mode: 'debate' }, '아직 가르지 않은 대화': { member: { fork: true } }, '폴더가 없다': { state: { cwd: join(tmp, '없음') } }, '끝난 작업': { state: { worktree: { done: 'merged' } } },
+    '켜 두지 않는 AI': { cli: 'glm' }, '이미 압축했다': { log: [{ kind: 'user', text: '일' }, { kind: 'ai', text: '답' }, { kind: 'system', event: 'compacted', text: '압축' }] }, 토론: { mode: 'debate' }, '아직 가르지 않은 대화': { member: { fork: true } }, '폴더가 없다': { state: { cwd: join(tmp, '없음') } }, '끝난 작업': { state: { worktree: { done: 'merged' } } },
     '실패로 끝났다': { log: [{ kind: 'user', text: '일' }, { kind: 'end', status: 'error', text: '오류' }] }, '비운 대화': { log: [{ kind: 'user', text: '일' }, { kind: 'ai', text: '답' }, { kind: 'system', event: 'cleared', text: '새 대화' }] },
   })) { const r = room(o); assert.deepEqual(due(), [], why); assert.ok(!existsSync(join(r.dir, 'task.json')), why); }
   const w = room(); postToInbox(w.dir, '기다리는 말'); assert.deepEqual(due(), [], '보낼 말이 있다');
+});
+
+// 근거: OpenAI 문서의 30분 캐시, 2026-12-31에 잰 Antigravity 기록
+for (const [cli, log] of [
+  ['codex', (sid, n, window) => { const d = join(tmp, 'codex/sessions/2026/01/01'); mkdirSync(d, { recursive: true }); writeFileSync(join(d, `rollout-2026-01-01T00-00-00-${sid}.jsonl`), JSON.stringify({ timestamp: iso(T0), type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: n, output_tokens: 1 }, last_token_usage: { input_tokens: n }, model_context_window: window } } }) + '\n'); }],
+  ['agy', (sid, n) => { const d = join(tmp, 'agy/brain', sid, '.system_generated/logs'); mkdirSync(d, { recursive: true }); writeFileSync(join(d, 'transcript_full.jsonl'), JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: iso(T0), model: 'g', input_tokens: 1000, cache_read_tokens: n - 1000, content: '답' }) + '\n'); }],
+]) test(`${cli}: 마지막 답에서 24분부터 28분 사이에, 큰 대화만 압축을 맡긴다`, () => {
+  const make = (min, n, window) => { const at = Date.now() - min * MIN, r = room({ cli, at, member: { sessionId: `${cli}-${min}-${n}-${window ?? 0}` } }); log(`${cli}-${min}-${n}-${window ?? 0}`, n, window); return { ...r, at }; };
+  for (const [min, n, window] of [[23, 300_000], [29, 300_000], [55, 300_000], [25, 199_000]]) { make(min, n, window); assert.deepEqual(due(), [], `${min}분 ${n}`); }
+  const ok = make(25, 200_000, 475_000); assert.deepEqual(due(), [ok.id]); assert.deepEqual(JSON.parse(readFileSync(join(ok.dir, 'task.json'), 'utf8')), { op: 'compact', at: ok.at });
+  if (cli === 'codex') { make(25, 129_000, 258_400); assert.deepEqual(due(), []); const small = make(25, 129_300, 258_400); assert.deepEqual(due(), [small.id], '담는 양이 작은 모델은 절반부터'); }
 });
 
 test('설정에서 끄면 하지 않는다', () => {

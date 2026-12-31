@@ -152,3 +152,20 @@ test('Antigravity: 프로세스가 재시작되어 같은 JSON-RPC rid가 와도
   assert.equal(ids.length, 2);
   assert.notEqual(ids[0], ids[1]);
 });
+
+// 근거: 2026-12-31에 codex 0.179.0, agy 1.6.6이 /compact에 보낸 줄
+for (const [name, open, kind] of [['Codex', openCodex, 'codex'], ['Antigravity', openAgy, 'agy']]) test(`${name}: /compact를 하면 압축하는 중과 압축했다는 것, 압축 전 크기를 알린다. 실패하면 압축했다고 하지 않는다`, async () => {
+  const f = join(tmp, `pack-${kind}`); writeFileSync(f, `#!/usr/bin/env node
+const out = o => console.log(JSON.stringify({ jsonrpc: '2.0', ...o })), cx = (method, p) => out({ method, params: { threadId: 'T', ...p } }), up = update => out({ method: 'session/update', params: { sessionId: 'S', update } }); let n = 0, packs = 0;
+require('readline').createInterface({ input: process.stdin }).on('line', l => { const e = JSON.parse(l); if (!e.method || e.id == null) return; const ok = result => out({ id: e.id, result }), begin = () => { ok({}); n++; cx('turn/started', { turn: { id: 'u' + n } }); }, end = status => cx('turn/completed', { turn: { id: 'u' + n, status, error: status === 'failed' ? { message: 'x' } : null } });
+  if (e.method === 'thread/start') return ok({ thread: { id: 'T' }, sandbox: { type: 'workspaceWrite', writableRoots: [] } });
+  if (e.method === 'session/new') return ok({ sessionId: 'S', configOptions: [] });
+  if (e.method === 'turn/start') { begin(); cx('item/completed', { item: { type: 'agentMessage', id: 'm', phase: 'final_answer', text: '답' } }); cx('thread/tokenUsage/updated', { turnId: 'u' + n, tokenUsage: { total: { inputTokens: 210000 }, last: { inputTokens: 210000 } } }); return end('completed'); }
+  if (e.method === 'thread/compact/start') { begin(); cx('item/started', { item: { type: 'contextCompaction', id: 'c' } }); if (++packs > 1) return end('failed'); cx('item/completed', { item: { type: 'contextCompaction', id: 'c' } }); return end('completed'); }
+  if (e.method === 'session/prompt') { const pack = e.params.prompt[0].text === '/compact'; if (pack && ++packs > 1) return out({ id: e.id, error: { code: 1, message: 'x' } }); if (!pack) up({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: '답' } }); up({ sessionUpdate: 'usage_update', used: pack ? 212000 : 210000 }); return ok({ stopReason: 'end_turn', usage: { inputTokens: 1, outputTokens: 1 } }); }
+  ok({}); });
+`, { mode: 0o755 });
+  const got = [], s = open({ bin: f, cwd: tmp, perm: 'read', onPacking: on => got.at(-1) !== on && got.push(on), onCompact: x => got.push(x) });
+  await s.turn('안녕', 5000); got.length = 0; await s.turn('/compact', 5000); assert.deepEqual(got.filter(x => typeof x === 'object'), [{ from: 210000, to: null }]); assert.deepEqual([got[0], got.findLast(x => typeof x === 'boolean')], [true, false]);
+  await s.turn('안녕', 5000); got.length = 0; await assert.rejects(s.turn('/compact', 5000)); assert.deepEqual(got, [true, false]); await s.close();
+});

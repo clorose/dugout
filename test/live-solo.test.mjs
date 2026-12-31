@@ -517,7 +517,7 @@ test('압축: 직접 친 /compact는 명령을 실행했다는 답 대신 압축
 });
 test('압축: 쉬는 동안 맡긴 것은 자동으로 적고, 끝나면 AI를 끄고, 같은 답에 두 번 하지 않는다', async () => {
   const { dir, start, idleNow, mine } = room(); postToInbox(dir, '하나'); start(); await until(() => idleNow() && loadHistory(dir).some(e => e.kind === 'ai'), '첫 답');
-  postTask(dir, { op: 'compact', at: 7 }); const got = await until(() => loadHistory(dir).find(e => e.event === 'compacted'), '압축'); assert.deepEqual([got.auto, got.idle, got.text], [true, true, `${ko('sys.packAuto')} 333k → 20k`]);
+  postTask(dir, { op: 'compact', at: 7 }); const got = await until(() => loadHistory(dir).find(e => e.event === 'compacted'), '압축'); assert.deepEqual([got.auto, got.idle, got.text], [true, 54, `${ko('sys.packAuto')} 333k → 20k`]);
   await until(() => !lockHolder(dir), '꺼짐'); const st = loadState(dir); assert.deepEqual([st.idleTried, st.compacting, st.status, loadHistory(dir).some(e => e.kind === 'user' && e.text === '/compact')], [7, false, 'idle', false]);
   const n = mine().length; postTask(dir, { op: 'compact', at: 7 }); start(); await until(() => !hasTask(dir) && !lockHolder(dir), '넘김'); assert.equal(mine().length, n);
 });
