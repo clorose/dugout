@@ -208,3 +208,12 @@ test('아무것도 안 건드린 서버에서 지난 대화는 꺼짐이고, 목
   assert.equal((await ask('GET', '/api/archive/turns?id=s1')).status, 404);
   assert.deepEqual(readdirSync(root).filter(f => f.startsWith('archive')), []);
 });
+
+// [회귀] 주소를 가르는 정규식에 vsc가 빠져 /vsc가 404였다. 가짜 open·code를 PATH 앞에 두어 진짜 VS Code는 켜지지 않는다
+test('/vsc는 서버를 거쳐 그 채팅의 작업 폴더로 편집기를 부른다', { timeout: 10000 }, async () => {
+  const said = join(home, 'opened');
+  for (const n of ['open', 'code']) writeFileSync(join(home, 'bin', n), `#!/bin/sh\necho "$PWD" > '${said}'\n`, { mode: 0o755 });
+  const res = await ask('POST', `/api/rooms/${R}/vsc`, { headers: { origin: `http://localhost:${port}`, 'content-type': 'application/json' }, body: {} });
+  assert.equal(res.status, 200, res.text);
+  assert.ok(readFileSync(said, 'utf8').trim().endsWith(join('root', R)));
+});
