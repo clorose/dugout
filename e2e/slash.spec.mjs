@@ -54,7 +54,7 @@ test('위쪽에는 현재만 보이고, 누적은 설정에서 켠다. 바로 �
 });
 
 test('폰: 목록과 토큰이 화면을 넘치지 않는다', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 }); await room(page); await page.locator('#input').pressSequentially('/'); await expect(page.locator('#slash')).toBeVisible(); await expect.poll(async () => (await names(page)).length).toBe(4);
+  await page.setViewportSize({ width: 390, height: 844 }); await room(page); await page.locator('#input').pressSequentially('/'); await expect(page.locator('#slash')).toBeVisible(); await expect.poll(async () => (await names(page)).length).toBe(5);
   const m = await page.locator('#slash').boundingBox(); expect(m.x).toBeGreaterThanOrEqual(0); expect(m.x + m.width).toBeLessThanOrEqual(390); await page.screenshot({ path: test.info().outputPath('phone.png') });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
