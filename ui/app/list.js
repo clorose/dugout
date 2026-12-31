@@ -128,7 +128,7 @@ const appOf = x => x.source === 'peer' ? `${x.host} · ${x.via === 'orca' ? 'Orc
 const movedChat = x => noOf(x.movedTo) ? tr('moved.no', { n: noOf(x.movedTo) }) : tr('moved.chat');
 function sessionRow(x) {
   // Orca는 일을 시작한 시각을 주지 않아서(갱신 시각만 준다) 일하는 중에는 시간을 안 붙인다
-  const tm = x.status === 'working' ? (x.source === 'claude' && x.since ? dur(x.since) : '') : [x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
+  const tm = x.status === 'working' ? (['claude', 'term'].includes(x.source) && x.since ? dur(x.since) : '') : [x.since ? ago(x.since) : ''].filter(Boolean).join(' · ');
   const need = x.wait && !x.archived;
   return `<div class="dr ${x.status === 'working' ? 'working' : need ? 'waiting' : 'idle'} ${isPacking(x) ? 'packing' : ''} ${isNew(x) ? 'unseen' : ''} ${x.id === currentAgent ? 'sel' : ''}" data-agent="${esc(x.id)}" role="link" tabindex="0">${face([x.agent], x.status === 'working' || isNew(x), rowSeed(x.id), true)}
     <div class="l0">${rowNo(x.id)}<span class="tt">${PINNED.has(x.id) ? PIN_SVG() : ''}${tagDot(x)}${pjOf(x)}${esc(x.title ?? tr('common.untitled'))}</span>${rowPill(x)}<span class="tm">${esc(tm)}</span></div>

@@ -68,7 +68,7 @@ for (const [name, body] of [['깨진 JSON', '[{ "ssh": "win" '], ['배열이 아
 
 test('빈 SSH 출력은 세션 없음으로 읽는다', () => {
   // [L2·BV] 빈 출력
-  assert.deepEqual(parse(''), { hostname: null, os: null, sessions: [], tails: {} });
+  assert.deepEqual(parse(''), { hostname: null, os: null, sessions: [], tails: {}, terms: [], mtimes: {} });
 });
 
 test('기록 끝부분의 세션 ID에 경로 글자가 들어 있으면 그 기록은 버린다', () => {

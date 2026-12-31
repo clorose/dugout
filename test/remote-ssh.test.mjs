@@ -21,6 +21,9 @@ case "$*" in *off.invalid*) sleep 1.5 ;; esac
 case "$*" in *nolog.invalid*) HOME="${FAR}-nolog" ;; *) HOME="${FAR}" ;; esac
 export HOME; exec sh -s
 `, { mode: 0o755 });
+// 이 기기에서 실제로 켜 둔 AI가 섞이지 않게 프로세스 표도 가짜로 준다. 파일이 없으면 아무것도 없다
+const PS = join(tmp, 'ps-list'); writeFileSync(join(bin, 'ps'), `#!/bin/sh\ncase "$*" in *etime*) echo "   10:00" ;; *) [ -f "${PS}" ] && cat "${PS}" ;; esac; exit 0\n`, { mode: 0o755 });
+for (const f of ['ssh', 'ps']) spawnSync(join(bin, f), ['-o', 'etime='], { input: '' }); rmSync(LOG, { force: true }); // 맥은 처음 보는 실행 파일을 검사하느라 첫 실행이 느리다
 process.env.PATH = `${bin}:${process.env.PATH}`;
 const { remoteSessions } = await import('../lib/remote.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -160,4 +163,14 @@ test('처음 접속이 오래 걸려도 0.7초쯤만 기다리고, 늦게 온 �
   let got = []; for (let i = 0; i < 40 && !got.length; i++) { await sleep(100); got = await remoteSessions({ hosts }); }
   assert.deepEqual(got.map(s => s.id), ['r:off.invalid:sess-live']);
   assert.equal(calls('off.invalid').length, 1, '기다리는 동안 또 접속하지 않는다');
+});
+
+test('다른 기기의 터미널에서 켠 Codex도 보인다: 그 폴더의 기록만 가져오고, 뒤에서 도는 것과 lycao의 기록은 뺀다', async () => {
+  const d = join(FAR, '.codex/sessions/2026/12/31'), id = n => `rollout-2026-12-31T00-00-0${n}-01a2cae7-0000-7000-8000-00000000000${n}`, cwd = realpathSync(process.cwd()); mkdirSync(d, { recursive: true });
+  const put = (n, meta, text) => writeFileSync(join(d, `${id(n)}.jsonl`), [{ type: 'session_meta', payload: { cwd, originator: 'codex-tui', ...meta } }, { timestamp: '2026-12-31T00:00:00Z', type: 'response_item', payload: { type: 'message', role: 'assistant', phase: 'final_answer', content: [{ type: 'output_text', text }] } }].map(line).join('\n') + '\n');
+  put(1, {}, '맞는 답'); put(2, { originator: 'lycao' }, 'lycao의 답'); put(3, { cwd: '/other' }, '다른 폴더');
+  writeFileSync(PS, `${process.pid} 1 ttys001 codex\n${process.ppid} 1 ?? codex app-server\n`); hostsFile([{ ssh: 'codex.invalid', name: 'far' }]);
+  const x = await until(async () => (await remoteSessions()).find(s => s.agent === 'codex')); rmSync(PS);
+  assert.deepEqual([x.id, x.canReply, x.status, x.reply.text, x.cwd], [`r:codex.invalid:${id(1)}`, false, 'idle', '맞는 답', cwd]);
+  assert.deepEqual(readdirSync(join(ROOT, 'remote', 'codex.invalid')).sort(), [`${id(1)}.jsonl`, 'sess-live.jsonl']); assert.equal(statSync(join(ROOT, 'remote', 'codex.invalid', `${id(1)}.jsonl`)).mode & 0o777, 0o600);
 });
