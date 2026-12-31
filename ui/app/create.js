@@ -87,6 +87,7 @@ let LIVE = { tmux: false, clis: [] };
 const solo1 = () => mode === 'solo' || mode === 'live';
 function setMode(m) {
   mode = m;
+  if (!seats.length) seats = [{ cli: firstCli(), model: null }]; // 그룹에서 모두 빼고 옮겨 왔다
   if (m === 'live') { if (!LIVE.clis.some(c => c.id === seats[0]?.cli)) seats = [{ cli: LIVE.clis[0]?.id ?? 'claude', model: null }]; else seats = seats.slice(0, 1); if (!cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? ''); }
   else if (m === 'solo') { seats = seats.slice(0, 1); if (!cwdValue) setCwd(FOLDERS.recent[0]?.path ?? FOLDERS.favorites[0]?.path ?? ''); }
   else {
@@ -229,6 +230,8 @@ addEventListener('pointerup', () => {
 $('#modeSeg').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { closePick(); setMode(b.dataset.mode); dropRoles(); openMenu = null; syncCwd(); renderSeats(); } };
 $('#advBtn').onclick = () => { $('#adv').hidden = !$('#adv').hidden; };
 $('#newForm').text.oninput = renderSeats;
+// ⌘+Enter(Ctrl+Enter)는 만들기 버튼과 같다. 먼저 칸을 벗어나 조합 중이던 한글을 확정한다. 그대로 두면 확정된 뒤 Enter가 한 번 더 와서 두 개가 만들어질 수 있다
+$('#newForm').text.onkeydown = e => { if (e.key !== 'Enter' && e.code !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.repeat) return; e.preventDefault(); if ($('#create').disabled) return; e.target.blur(); $('#create').click(); };
 // 메뉴 밖을 누르거나 Esc를 누르면 메뉴를 닫는다
 $('#newView').addEventListener('mousedown', e => { if (openMenu && !e.target.closest('.schip-wrap')) { openMenu = null; renderSeats(); } });
 $('#newView').addEventListener('keydown', e => { if (e.key === 'Escape' && openMenu) { openMenu = null; renderSeats(); } });

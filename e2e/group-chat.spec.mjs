@@ -54,6 +54,12 @@ for (const [s, size] of SIZES) test(`새 그룹 채팅: 폴더를 정하고 AI�
   await page.locator('#seatChips .gchip-rm').nth(2).click(); await expect(chips).toHaveCount(2);
   await page.locator('#seatChips .gchip-rm').nth(1).click(); await expect(chips).toHaveCount(1);
   await expect(page.locator('#create')).toBeDisabled();
+  // 모두 빼서 0명이어도 다른 종류로 넘어간다
+  for (const [mode, n] of [['solo', 0], ['debate', 2]]) {
+    await page.locator('#seatChips .gchip-rm').first().click(); if (mode === 'debate') await page.locator('#seatChips .gchip-rm').first().click(); await expect(chips).toHaveCount(0);
+    const tab = page.locator(`#modeSeg [data-mode="${mode}"]`); await tab.click(); await expect(tab).toHaveAttribute('aria-selected', 'true'); await expect(chips).toHaveCount(n); if (!n) await expect(page.locator('#seatBtn0')).toBeVisible();
+    await page.locator('#modeSeg [data-mode="group"]').click(); await expect(chips).toHaveCount(2);
+  }
   await page.evaluate(() => openNew('', 'solo')); await page.locator('#modeSeg [data-mode="group"]').click(); await expect(chips).toHaveCount(2);
   await openAdd();
   await pick.getByRole('tab', { name: 'Antigravity' }).click();

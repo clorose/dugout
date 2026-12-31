@@ -206,3 +206,14 @@ test('새 채널: 등록하지 않은 모델과 노력 수준을 바로 골라 �
   const id = app.roomIds().find(i => !before.includes(i)); expect(app.state(id).members.map(m => [m.cli, m.model])).toEqual([['claude', 'opus@high']]);
   expect(app.rootJson('models.json').models.map(m => m.id)).toEqual(['claude:sonnet', 'claude:haiku']); // 고른다고 내 모델에 쌓이지 않는다
 });
+
+for (const key of ['Meta+Enter', 'Control+Enter']) test(`새 채널: ${key}로 하나만 만들고 글을 그대로 보낸다. Enter만 누르면 줄이 바뀌고, 만들 수 없으면 아무 일도 없다`, async ({ page }) => {
+  await gotoApp(page, app); await page.evaluate(async () => { openNew('', 'solo'); await loadFolders(); }); const text = page.locator('#newForm [name="text"]'), before = app.roomIds();
+  await page.evaluate(() => setCwd('')); await text.fill('첫 줄'); await expect(page.locator('#create')).toBeDisabled(); await text.press(key); await expect(text).toBeFocused();
+  await page.evaluate(cwd => setCwd(cwd), app.proj('repo-one')); await text.press('Enter'); await expect(text).toHaveValue('첫 줄\n'); expect(app.roomIds()).toEqual(before);
+  await text.pressSequentially('둘째 줄');
+  const cdp = await page.context().newCDPSession(page); await cdp.send('Input.imeSetComposition', { text: '봐', selectionStart: 1, selectionEnd: 1 }); // 마지막 글자가 아직 조합 중이다
+  await page.keyboard.press(key); await expect.poll(() => app.roomIds().length).toBe(before.length + 1);
+  await page.waitForTimeout(400); expect(app.roomIds().length).toBe(before.length + 1);
+  await expect(page.locator('#log')).toContainText('둘째 줄봐');
+});
