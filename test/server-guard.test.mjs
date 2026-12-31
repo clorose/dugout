@@ -53,7 +53,8 @@ const ROUTES = [
   ['GET', '/api/adapters'], ['GET', '/api/setup'], ['GET', '/api/usage'], ['GET', '/api/changelog'], ['GET', '/api/update'], ['POST', '/api/update'],
   ['GET', '/api/i18n'], ['POST', '/api/i18n'],
   ['GET', '/api/trash'], ['DELETE', '/api/trash'], ['POST', '/api/trash/old-room/restore'], ['DELETE', '/api/trash/old-room'],
-  ['GET', '/api/dashboard'], ['POST', '/api/load'],
+  ['GET', '/api/dashboard'], ['POST', '/api/load'], ['POST', '/api/stall'],
+  ['GET', '/api/skills'], ['POST', '/api/skills'], ['GET', '/api/ai-update'], ['POST', '/api/ai-update'], ['POST', '/api/folders/new'], ['POST', '/api/folders/finder'],
   ['POST', '/api/upload'], ['GET', '/api/upload/20261215-090507-0a1b2c3d.png'],
   ['POST', '/api/tag'], ['POST', '/api/tag-name'], ['POST', '/api/times'], ['POST', '/api/ignore'], ['GET', '/api/commit-format'], ['POST', '/api/commit-format'],
   ['POST', '/api/projects/add'], ['GET', '/api/projects/path?name=shop-api'], ['GET', '/api/projects/worktrees?name=shop-api'], ['POST', '/api/projects/worktrees/remove'], ['POST', '/api/projects/remove'], ['POST', '/api/projects/open'], ['POST', '/api/projects/coach'], ['GET', '/api/projects/home?name=shop-api'], ['POST', '/api/projects/home'], ['GET', '/api/projects/files?name=shop-api'], ['POST', '/api/projects/files'], ['POST', '/api/projects/move'],
@@ -71,7 +72,7 @@ const ROUTES = [
   ['GET', '/api/folders'], ['GET', '/api/folders/children?path=~'], ['GET', '/api/folders/status?path=~'], ['POST', '/api/folders/prefs'], ['POST', '/api/folders/roots'],
   ['GET', '/api/models'], ['POST', '/api/models'], ['GET', '/api/models/claude'],
   ['POST', '/api/rooms'],
-  ['GET', `/api/rooms/${R}/events`], ['POST', `/api/rooms/${R}/seen`], ['POST', `/api/rooms/${R}/message`], ['POST', `/api/rooms/${R}/queue`], ['POST', `/api/rooms/${R}/stop`], ['POST', `/api/rooms/${R}/unask`],
+  ['GET', `/api/rooms/${R}/events`], ['POST', `/api/rooms/${R}/seen`], ['POST', `/api/rooms/${R}/message`], ['POST', `/api/rooms/${R}/queue`], ['POST', `/api/rooms/${R}/stop`], ['POST', `/api/rooms/${R}/unask`], ['POST', `/api/rooms/${R}/vsc`],
   ['POST', `/api/rooms/${R}/join`], ['POST', `/api/rooms/${R}/leave`], ['POST', `/api/rooms/${R}/delete`], ['POST', `/api/rooms/${R}/model`], ['POST', `/api/rooms/${R}/perm`], ['POST', `/api/rooms/${R}/answer`], ['POST', `/api/rooms/${R}/role`],
   ['POST', `/api/rooms/${R}/summary`], ['GET', `/api/rooms/${R}/context`], ['GET', `/api/rooms/${R}/file?path=a.md`], ['GET', `/api/rooms/${R}/commands`], ['GET', `/api/rooms/${R}/part?from=0&to=1`], ['GET', `/api/rooms/${R}/shown/0123456789abcdef.html`], ['GET', `/api/rooms/${R}/doc?ts=1`], ['POST', `/api/rooms/${R}/work`], ['GET', `/api/rooms/${R}/pull`], ['POST', `/api/rooms/${R}/pull`], ['GET', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/discard`], ['POST', `/api/rooms/${R}/switch`], ['POST', `/api/rooms/${R}/title`], ['POST', `/api/rooms/${R}/watch`], ['GET', `/api/rooms/${R}/before`],
 ];

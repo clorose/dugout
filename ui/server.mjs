@@ -39,6 +39,7 @@ import { jobs, working, approve, dismiss } from '../lib/commander.mjs';
 import { loadManager, saveManager, managerState, managerSettings, tickManager } from '../lib/manager.mjs';
 import { blocked, fromHere } from '../lib/guard.mjs';
 import { openCode, openFolder } from '../lib/open-ui.mjs';
+import { noteStall } from '../lib/stall.mjs';
 import { loadAliases, saveAlias } from '../lib/aliases.mjs';
 import { indexedRooms, dashboard, searchRooms } from '../lib/dashboard.mjs';
 import { addHqLog, forgetTalk, hqLog } from '../lib/hq-log.mjs';
@@ -379,6 +380,8 @@ async function handle(req, res) {
     const b = await readBody(req); if (b.stop) return await stopLoad(String(b.stop)) ? json(res, 200, { ok: true }) : json(res, 409, { error: tt('err.loadGone') });
     ackLoad(); return json(res, 200, { ok: true });
   }
+  // 맥 앱에서 글자가 늦게 나온 순간 (lib/stall.mjs)
+  if (req.method === 'POST' && p === '/api/stall') return noteStall(await readBody(req)) ? json(res, 200, { ok: true }) : json(res, 400, { error: tt('err.badRequest') });
   // 붙여넣은 이미지 저장 → { path }. 본문은 그림 그대로, 종류는 content-type
   if (req.method === 'POST' && p === '/api/upload') {
     const chunks = []; let n = 0, over = false;

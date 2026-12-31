@@ -553,3 +553,15 @@ $('#people').onclick = async e => {
   if (r.error) { l.disabled = false; l.textContent = tr('act.kick'); popup(r.error); }
 };
 $('#stop').onclick = () => current && post('stop');
+
+// 맥 앱에서 누른 글자가 0.3초 넘게 늦으면 얼마나, 어디서 늦었는지 이 컴퓨터에 적는다 (lib/stall.mjs). 어떤 키인지는 적지 않는다
+//   밀린 키는 한꺼번에 오니 10초에 한 번만, 가장 오래 기다린 첫 것을 적는다
+let stallAt = -1e9, screenAt = 0;
+addEventListener('resize', () => { screenAt = performance.now(); });
+addEventListener('keydown', e => {
+  const got = performance.now(), wait = got - e.timeStamp; if (!APP_KEY || !e.isTrusted || got - stallAt < 10_000 || wait > 120_000) return;
+  requestAnimationFrame(() => setTimeout(() => {
+    const now = performance.now(), draw = now - got; if ((wait < 300 && draw < 300) || now - stallAt < 10_000) return; stallAt = now;
+    api('/api/stall', { json: { wait, draw, up: now / 1000, moved: (now - screenAt) / 1000, work: document.querySelectorAll('.dr.working').length, nodes: document.querySelectorAll('*').length, w: innerWidth, h: innerHeight, dpr: devicePixelRatio } }).catch(() => {});
+  }));
+}, true);
