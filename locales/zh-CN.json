@@ -1127,7 +1127,7 @@
   "eng.filesDropped": "↩️ 未采用讨论中修改的文件。原目录 {src} 保持不变。",
   "eng.nothingToTakeHint": "没有可采用的文件。如需修改，请在本讨论中继续说明；若只想清理目录，请使用 `!discard`。",
   "eng.noTaskRunning": "没有正在进行的任务。",
-  "eng.heldLeft": "已停止。{n} 条排队中的消息未发送，已保留。发送新消息即可继续。",
+  "eng.stopNext": "已停止。接着发送 {n} 条排队中的消息。",
   "eng.noBranch": "这不是 git 仓库，已直接修改工作目录，没有可合并或丢弃的分支。",
   "eng.noBranchHere": "未另建工作树，已直接修改 **{path}**。提交和合并请直接告诉 AI。",
   "eng.taskDone": "该任务已结束。",

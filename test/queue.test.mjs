@@ -10,7 +10,7 @@ import { ko, koRe } from './_ko.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'dugout-q-')); process.env.LYCAO_ROOT = process.env.DUGOUT_ROOT = join(tmp, 'root');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
-const { say, sayNow, heldOf, stopHeld, take, queueOf, deliver, move, setWhen, setGroup, regroup, passing } = await import('../lib/queue.mjs');
+const { say, sayNow, heldOf, take, queueOf, deliver, move, setWhen, setGroup, regroup, passing } = await import('../lib/queue.mjs');
 const { slotOf, placed } = await import('../lib/queue-order.mjs');
 const { postToInbox, listInbox, slotInbox, takeInbox, moveInbox, drainInbox, nextInbox, groupInbox, nowInbox, hasInbox, isBusy, isHeld, stopRoom, createRoom } = await import('../lib/room.mjs');
 // 세션 하나와 보낸 기록을 흉내 낸다. 테스트마다 다른 세션 id를 써서 서로의 대기열·보낸 기억에 기대지 않는다
@@ -329,24 +329,15 @@ test('고치려고 꺼낸 말: 원래 번호와 자리로 돌아가고, 그사�
   assert.deepEqual(listInbox(dir).map(x => [x.text, x.g]), [['가', 1], ['나 고침', 2], ['다', 3]]);
 });
 
-// ---------- 멈추면 대기열도 멈춘다 ----------
-test('열린 세션을 멈추면 기다리던 말은 가지 않고, 새 말이나 지금 보내기로 풀린다', async () => {
-  const stop = r => async () => { if (r instanceof Error) throw r; return r; };
-  const f = fake('held1'); await say('held1', '하나', f.d); await say('held1', '둘', f.d);
-  // 멈추지 못했으면(그사이 끝났거나 실패) 하던 대로 보낸다
-  await stopHeld('held1', stop({ stopped: false })); assert.equal(heldOf('held1'), false);
-  await assert.rejects(stopHeld('held1', stop(new Error('끊김'))), /끊김/); assert.equal(heldOf('held1'), false);
-  await stopHeld('held1', stop({ stopped: true })); f.set('done'); await deliver(f.d); assert.deepEqual([f.sent, heldOf('held1')], [[], true]);
-  move('held1', idOf('held1', '둘'), idOf('held1', '하나')); setGroup('held1', idOf('held1', '하나'), 2); assert.equal(heldOf('held1'), true, '순서를 바꾸는 것은 보내라는 말이 아니다');
-  await say('held1', '다른 대화의 답', { ...f.d, keep: true }); await deliver(f.d); assert.deepEqual([f.sent, heldOf('held1')], [[], true], '사용자가 보낸 말이 아니면 같이 기다린다');
-  await sayNow('held1', idOf('held1', '둘'), f.d); assert.deepEqual([f.sent, heldOf('held1')], [['!둘'], false]);
-  const g = fake('held2'); await say('held2', '앞', g.d); await stopHeld('held2', stop({ stopped: true })); g.set('done');
-  await say('held2', '새 말', g.d); await deliver(g.d); assert.deepEqual([g.sent, heldOf('held2')], [['앞\n새 말'], false]);
-  // 다 빼면 멈춤도 사라져서, 다음에 온 말이 붙잡히지 않는다
-  const h = fake('held3'); await say('held3', '뺄 말', h.d); await stopHeld('held3', stop({ stopped: true })); take('held3', idOf('held3', '뺄 말')); assert.equal(heldOf('held3'), false);
-  await stopHeld('held3', stop({ stopped: true })); assert.equal(heldOf('held3'), false, '기다리는 말이 없으면 붙잡을 것도 없다');
+// ---------- 멈추면 기다리던 말이 바로 나간다 ----------
+test('열린 세션: 멈춰서 쉬면 기다리던 말을 바로 보낸다. 예전 버전이 붙잡아 둔 말은 새 말이나 지금 보내기 전까지 나가지 않는다', async () => {
+  const f = fake('stop1'); await say('stop1', '하나', f.d); await deliver(f.d); assert.deepEqual(f.sent, []); f.set('done'); await deliver(f.d); assert.deepEqual(f.sent, ['하나']);
+  const old = id => { const p = join(tmp, 'root', 'queue.json'), q = JSON.parse(readFileSync(p, 'utf8')); q[id].held = true; writeFileSync(p, JSON.stringify(q)); };
+  const g = fake('held1'); await say('held1', '앞', g.d); await say('held1', '둘', g.d); old('held1'); g.set('done'); await deliver(g.d); assert.deepEqual([g.sent, heldOf('held1')], [[], true]);
+  await say('held1', '다른 대화의 답', { ...g.d, keep: true }); await deliver(g.d); assert.deepEqual([g.sent, heldOf('held1')], [[], true], '사용자가 보낸 말이 아니면 같이 기다린다');
+  await sayNow('held1', idOf('held1', '둘'), g.d); assert.deepEqual([g.sent, heldOf('held1')], [['!둘'], false]);
 });
-test('채널을 멈추면 기다리던 말은 받은 함에 남지만 보낼 말로 치지 않고, 새 말이나 지금 보내기로 풀린다', () => {
+test('채널: 예전 버전이 붙잡아 둔 말은 받은 함에 남지만 보낼 말로 치지 않고, 새 말이나 지금 보내기로 풀린다', () => {
   const dir = join(tmp, 'root', 'held-room'); createRoom(dir, { title: '멈춤', cwd: tmp, with: 'claude', mode: 'solo' });
   assert.equal(stopRoom(dir), null, '일하는 중이 아니면 멈출 것이 없다');
   const hold = () => writeFileSync(join(dir, 'inbox', 'held'), ''), state = () => [listInbox(dir).map(x => x.text), hasInbox(dir), isBusy(dir), isHeld(dir)];

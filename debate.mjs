@@ -497,8 +497,8 @@ function wasRead(l) {
 }
 // 읽지 않은 말은 대기열로 되돌린다
 function unsend(l = state.sent ?? []) { const got = notSent(l); if (got.length) { backInbox(dir, got); save(); } }
-// 차례가 끝났는데 아직 안 읽었다. 사용자가 멈췄으면 다시 시작하지 않게 대화에만 남긴다
-async function settleSent() { while (feeding) await new Promise(r => setTimeout(r, 50)); if (aborted) wasRead(state.sent ?? []); else unsend(); }
+// 차례가 끝났는데 아직 안 읽었다. 사용자가 멈췄어도 대기열로 되돌려 다음에 보낸다
+async function settleSent() { while (feeding) await new Promise(r => setTimeout(r, 50)); unsend(); }
 // 선택지나 계획을 내밀고 기다리는 동안 온 말은 그 답이다. 도구를 써도 되는지 묻는 것은 말로 답하지 않는다
 function byWords(a, l) {
   if (!a.kind || l[0].text.trim().startsWith('/')) return;

@@ -17,9 +17,9 @@ import { commandsOf, forgetCommands } from '../lib/commands.mjs';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, applyControlIfIdle, markSeen, seenAt, INDEX,
-  postToInbox, listInbox, takeInbox, slotInbox, moveInbox, groupInbox, nowInbox, isHeld, stopRoom, postControl, answerAsk, stopTask, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
+  postToInbox, listInbox, takeInbox, slotInbox, moveInbox, groupInbox, nowInbox, isHeld, postControl, answerAsk, stopTask, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
 } from '../lib/room.mjs';
-import { ensureRunner } from '../lib/runner.mjs';
+import { ensureRunner, stopAndGo } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles, workerOf } from '../lib/engine.mjs';
 import { asksOf, cancelAsk } from '../lib/ask.mjs';
 import { openGroup, branchGroup } from '../lib/group.mjs';
@@ -48,7 +48,7 @@ import { canCoach, catchUp, coachLeft, coaches, homeLeft, homeView, noteShown, o
 import { homeNow } from '../lib/home-folder.mjs';
 import { dropFiles, homeFiles, keepFiles, showFile } from '../lib/home-files.mjs';
 import { freeHome, keptText } from '../lib/tidy.mjs';
-import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, stopHeld, deliver } from '../lib/queue.mjs';
+import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, deliver } from '../lib/queue.mjs';
 import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
 import { watchView, watchedBy, giveWork, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
 import { findInRoom } from '../lib/room-find.mjs';
@@ -57,7 +57,7 @@ import { rotOf, score } from '../lib/rot.mjs';
 import { withAgents } from '../lib/subagents.mjs';
 import { roomRing, ringOf, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
 import { orcaLinkOn, setOrcaLink, chatVisual } from '../lib/orca-chat.mjs';
-import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSessionTask, setSessionOptions, hideSession, hiddenSessions, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
+import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSession, stopSessionTask, setSessionOptions, hideSession, hiddenSessions, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive, searchArchive } from '../lib/archive.mjs';
 import { pastShown } from '../lib/past.mjs';
@@ -564,7 +564,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'options') { const { model, effort } = await readBody(req); return json(res, 200, await setSessionOptions(id, { model, effort })); }
       if (req.method === 'POST' && act === 'title') { const b = await readBody(req), s = (await collectSessions()).find(x => x.id === id); if (!s) return json(res, 404, { error: tt('err.noSession') }); if (!sessionFile(id)) await sessionDetail(id).catch(() => null); return json(res, 200, { title: setTitle(id, b.title, s, sessionFile(id)) }); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
-      if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopHeld(id));
+      if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopSession(id));
       if (req.method === 'POST' && act === 'stop-task') return json(res, 200, await stopSessionTask(id, (await readBody(req)).task));
       if (req.method === 'POST' && act === 'close') return json(res, 200, await closeSession(id));
       if (req.method === 'POST' && act === 'hide') { const b = await readBody(req); return json(res, 200, hideSession(id, b?.on !== false)); }
@@ -974,7 +974,7 @@ async function roomRoute(req, res, url) {
     }
     if (req.method === 'POST' && action === 'unask') return json(res, 200, { ok: cancelAsk(dir, String((await readBody(req))?.id ?? '')) }); // 다른 채팅에 물은 것을 거둔다 (lib/ask.mjs)
     if (req.method === 'POST' && action === 'stop') {
-      dropMerge(dir); return json(res, 200, { ok: !!stopRoom(dir) }); // 중단하면 해결 뒤 이어서 머지하기로 한 것도 거둔다
+      dropMerge(dir); return json(res, 200, { ok: !!stopAndGo(dir) }); // 중단하면 해결 뒤 이어서 머지하기로 한 것도 거둔다
     }
   }
   json(res, 404, { error: 'not found' });

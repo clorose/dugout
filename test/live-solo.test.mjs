@@ -12,6 +12,7 @@ import { ko, koRe, promptRe } from './_ko.mjs';
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-live-'))), bin = join(tmp, 'bin'), root = join(tmp, 'rooms');
 for (const d of [bin, root]) mkdirSync(d, { recursive: true });
 process.env.LYCAO_ROOT = root; process.env.LOG = join(tmp, 'calls.jsonl'); process.env.LYCAO_LANG = 'ko';
+process.env.PATH = `${bin}:${process.env.PATH}`; // 중단한 뒤 이어서 보낼 때는 lib/runner.mjs가 띄운다. 여기에 없으면 진짜 claude가 켜진다
 const runners = [];
 test.after(() => { for (const p of runners) p.kill('SIGTERM'); });
 test.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
@@ -152,7 +153,7 @@ let k = 0;
 function room({ idle = 60_000, perm = null } = {}) {
   const dir = join(root, `room-${++k}`), st = createRoom(dir, { title: '시험', cwd: tmp, with: 'claude', mode: 'solo', timeout: 20 });
   if (perm) { st.members[0].perm = perm; writeFileSync(join(dir, 'state.json'), JSON.stringify(st)); }
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, LYCAO_LIVE_IDLE: String(idle) };
+  const env = { ...process.env, LYCAO_LIVE_IDLE: String(idle) };
   const start = () => { const p = spawn(process.execPath, [fileURLToPath(new URL('../debate.mjs', import.meta.url)), '--room', dir], { env, stdio: 'ignore' }); runners.push(p); return p; };
   const ais = () => loadHistory(dir).filter(e => e.kind === 'ai').map(e => e.text), idleNow = () => lockHolder(dir) && !isBusy(dir);
   const from = calls().length, mine = () => calls().slice(from);
@@ -316,12 +317,12 @@ test('1:1 작업: 도구를 마치고 읽은 말의 위에는 그때까지 한 �
   assert.deepEqual(render(loadHistory(dir).find(e => e.event === 'did'), 'me'), []);
   postToInbox(dir, '다음'); await until(() => ais().length === 2 && idleNow(), '다음 답'); assert.equal(mine().filter(c => c.say).at(-1).say, `${ko('tag.user')}\n다음`);
 });
-test('1:1 작업: 읽기 전에 AI가 꺼지면 넣은 말을 잃지 않고 다시 보내고, 사용자가 멈췄으면 대화에만 남긴다', async () => {
+test('1:1 작업: 읽기 전에 AI가 꺼지면 넣은 말을 잃지 않고 다시 보내고, 사용자가 멈췄어도 이어서 보낸다', async () => {
   const { dir, start, ais, mine } = room(); postToInbox(dir, '#늦게 #꺼짐'); start(); await until(() => mine().some(c => c.say), '첫 말');
   postToInbox(dir, '잃으면 안 되는 말'); nowInbox(dir, listInbox(dir)[0].id); await until(() => loadState(dir).sent?.length, '보냄');
   await until(() => !loadState(dir).sent.length && listInbox(dir).length === 1, '되돌림'); await roomCommand(dir, { name: '중단', args: '' }); await until(() => !lockHolder(dir), '중단'); assert.equal(listInbox(dir)[0].text, '잃으면 안 되는 말');
   const b = room(); postToInbox(b.dir, '#늦게'); b.start(); await until(() => b.mine().some(c => c.say), '첫 말'); postToInbox(b.dir, '멈추기 전 말'); nowInbox(b.dir, listInbox(b.dir)[0].id); await until(() => loadState(b.dir).sent?.length, '보냄');
-  await roomCommand(b.dir, { name: '중단', args: '' }); await until(() => !lockHolder(b.dir), '중단'); assert.deepEqual([talkOf(b.dir).at(-1), listInbox(b.dir), loadState(b.dir).sent], ['멈추기 전 말', [], []]);
+  await roomCommand(b.dir, { name: '중단', args: '' }); await until(() => b.mine().filter(c => c.say).at(-1).say.includes('멈추기 전 말') && b.ais().length && b.idleNow(), '이어서 보냄'); assert.deepEqual([talkOf(b.dir).filter(t => t === '멈추기 전 말').length, listInbox(b.dir), loadState(b.dir).sent], [1, [], []]); await releaseIdle(b.dir);
 });
 test('1:1 작업: 고치려고 꺼낸 2번은 1번이 먼저 떠났어도 그 일이 끝난 뒤에 보낸다', async () => {
   const { dir, start, ais, idleNow, mine } = room(); postToInbox(dir, '#일 #두번'); start(); await until(() => mine().some(c => c.say), '첫 말');
@@ -503,12 +504,14 @@ test('한 일: 말과 생각은 길어도 자르지 않고, 명령은 맨 앞의
   for (const [t, want] of [['cd "/a b/c"; ls', 'ls'], ["cd '/a b' && ls", 'ls'], ['cd /a\\ b && ls', 'ls'], ['cd ~/x\nls -a', 'ls -a'], ['cd /a && cd b && ls', 'cd b && ls'],
     ['cd /a', 'cd /a'], ['cd /a || ls', 'cd /a || ls'], ['cdk deploy && ls', 'cdk deploy && ls'], ['ls && cd /a && ls', 'ls && cd /a && ls'], ['cd $(git root) && ls', 'cd $(git root) && ls']]) assert.equal(bareCommand(t), want, t);
 });
-test('1:1 작업: 멈추면 기다리던 말로 다시 시작하지 않는다. 새 말을 보내면 함께 간다', async () => {
-  const { dir, start, ais, idleNow, mine } = room(); postToInbox(dir, '#늦게'); start(); await until(() => isBusy(dir) && existsSync(join(dir, 'progress.json')), '시작');
-  setWhen('end'); postToInbox(dir, '기다리던 말'); const r = await roomCommand(dir, { name: '중단', args: '' }); setWhen('gap'); assert.match(r.text, koRe('eng.heldLeft', { n: 1 }));
-  await until(() => !lockHolder(dir), '중단'); assert.deepEqual([isBusy(dir), listInbox(dir).map(x => x.text), loadHistory(dir).at(-1).status], [false, ['기다리던 말'], 'aborted']);
-  start(); await until(() => !lockHolder(dir) || idleNow(), '켜져도 쉰다'); await new Promise(r => setTimeout(r, 600)); assert.deepEqual([ais(), listInbox(dir).length], [[], 1]);
-  postToInbox(dir, '새 말'); if (!lockHolder(dir)) start(); await until(() => ais().length === 1, '답'); assert.match(mine().filter(c => c.say).at(-1).say, /기다리던 말[\s\S]*새 말/); assert.deepEqual(listInbox(dir), []); await releaseIdle(dir);
+test('1:1 작업: 멈추면 기다리던 말이 바로 나가고, AI에게 넣었지만 아직 읽지 않은 말도 사라지지 않고 답을 받는다', async () => {
+  const { dir, start, ais, mine } = room(); postToInbox(dir, '#늦게'); start(); await until(() => isBusy(dir) && existsSync(join(dir, 'progress.json')), '시작');
+  setWhen('end'); postToInbox(dir, '기다리던 말'); const r = await roomCommand(dir, { name: '중단', args: '' }); setWhen('gap'); assert.match(r.text, koRe('eng.stopNext', { n: 1 }));
+  await until(() => ais().length === 1, '이어서 온 답'); assert.match(mine().filter(c => c.say).at(-1).say, /기다리던 말/); assert.deepEqual(listInbox(dir), []); assert.equal(loadHistory(dir).filter(e => e.status === 'aborted').length, 1);
+  postToInbox(dir, '#늦게'); await until(() => isBusy(dir) && existsSync(join(dir, 'progress.json')) && mine().filter(c => c.say?.includes('#늦게')).length === 2, '다시 시작');
+  postToInbox(dir, '안 읽은 말'); nowInbox(dir, listInbox(dir)[0].id); await until(() => loadState(dir).sent?.length || loadHistory(dir).some(e => e.text === '안 읽은 말'), '넣음'); await roomCommand(dir, { name: '중단', args: '' });
+  await until(() => ais().length === 2, '안 읽은 말의 답'); const h = loadHistory(dir), at = h.findLastIndex(e => e.text === '안 읽은 말'); assert.ok(at > h.findLastIndex(e => e.status === 'aborted'), '멈춘 뒤에 나갔다'); assert.equal(h.filter(e => e.text === '안 읽은 말').length, 1);
+  await releaseIdle(dir);
 });
 
 test('압축: 직접 친 /compact는 명령을 실행했다는 답 대신 압축 완료 줄로 남고, 목록에서는 답이 끝난 대화다', async () => {

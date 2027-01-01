@@ -1127,7 +1127,7 @@
   "eng.filesDropped": "↩️ The files changed in the debate were left out. The original folder {src} is untouched.",
   "eng.nothingToTakeHint": "There are no files to take. If something should change, keep talking in this debate; to just clear the folder, use `!discard`.",
   "eng.noTaskRunning": "No task is in progress.",
-  "eng.heldLeft": "Stopped. {n} queued message(s) were kept, not sent. Send a new message to continue.",
+  "eng.stopNext": "Stopped. Sending {n} queued message(s) next.",
   "eng.noBranch": "This is not a git repository, so the working folder was edited directly. There is no branch to merge or discard.",
   "eng.noBranchHere": "**{path}** was edited directly without a separate worktree. Ask the AI to commit or merge.",
   "eng.taskDone": "That task is already finished.",
