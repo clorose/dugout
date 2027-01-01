@@ -90,6 +90,7 @@
     "lib/test-run.mjs",
     "lib/codex-hook.mjs",
     "lib/codex-live.mjs",
+    "lib/leak.mjs",
     "lib/live-core.mjs",
     "lib/steps.mjs",
     "lib/subagents.mjs",
