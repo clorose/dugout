@@ -70,7 +70,7 @@ import { ackLoad, loadNow, stopLoad, tickLoad } from '../lib/load.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
 import { lite, markOf, sameUpTo } from '../lib/lite-history.mjs';
 import { moveTrees } from '../lib/move-trees.mjs';
-import { codeFolder, codeFolders, codeRead, codeSave, codeTree } from '../lib/code.mjs';
+import { codeChanges, codeFind, codeFolder, codeFolders, codeList, codeRead, codeSave } from '../lib/code.mjs';
 import { sweepTrees, sweptTrees, removeTree } from '../lib/tree-sweep.mjs';
 import { codeSince, releaseOld } from '../lib/code-stamp.mjs';
 import { compactIdle, packOf } from '../lib/idle-compact.mjs';
@@ -462,7 +462,12 @@ async function handle(req, res) {
       if (!b && !q('dir')) { const real = x => { try { return realpathSync(untilde(x)); } catch { return null; } }, used = chats.map(x => ({ id: x.id, title: x.title, at: real(x.at ?? x.project ?? '') })).filter(x => x.at && x.title); return json(res, 200, { folders: (await codeFolders(at)).map(w => { const r = real(w.path); return { ...w, path: tilde(w.path), chats: w.home ? [] : used.filter(x => x.at === r || x.at.startsWith(r + '/')).map(({ id, title }) => ({ id, title })) }; }) }); }
       const w = await codeFolder(at, untilde(q('dir')));
       if (b) return json(res, 200, await codeSave(w, b.file, b));
-      if (!q('file')) return json(res, 200, await codeTree(w));
+      const ac = new AbortController(); res.on('close', () => ac.abort()); // 화면이 그만두면 git도 끈다
+      if (q('find')) { // 한 줄에 하나씩, 찾는 대로 보낸다
+        res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' }); await codeFind(w, q('find'), x => { if (!res.destroyed) res.write(`${JSON.stringify(x)}\n`); }, { only: q('only') === '1', signal: ac.signal }).catch(() => {}); return res.end();
+      }
+      if (q('changes')) return json(res, 200, await codeChanges(w, { signal: ac.signal }));
+      if (!q('file')) return json(res, 200, { lists: Object.fromEntries(await Promise.all(url.searchParams.getAll('at').slice(0, 50).map(async d => [d, await codeList(w, d).catch(e => ({ error: e.message }))]))) });
       const f = await codeRead(w, q('file'), q('had'));
       if (q('raw') === '1') { if (f.kind !== 'image') return json(res, 404, { error: tt('err.noImage') }); res.writeHead(200, { ...shownHeaders(`x.${f.ext}`), 'cache-control': 'no-cache' }); return res.end(f.buf); }
       const { buf, ...o } = f; return json(res, 200, o);

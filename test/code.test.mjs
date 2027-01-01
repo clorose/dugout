@@ -10,7 +10,7 @@ import { koRe } from './_ko.mjs';
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lycao-cd-'))), ROOT = join(tmp, 'rooms');
 Object.assign(process.env, { HOME: join(tmp, 'home'), LYCAO_ROOT: ROOT, DUGOUT_ROOT: ROOT, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' });
 for (const d of [process.env.HOME, ROOT]) mkdirSync(d, { recursive: true });
-const { codeFolders, codeFolder, codeTree, codeRead, codeSave, merge3 } = await import('../lib/code.mjs'), { setTimes } = await import('../lib/tags.mjs');
+const { codeFolders, codeFolder, codeList, codeChanges, codeRead, codeSave, codeFind, merge3 } = await import('../lib/code.mjs'), { setTimes } = await import('../lib/tags.mjs');
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(), write = (d, f, t = 'x\n') => { mkdirSync(dirname(join(d, f)), { recursive: true }); writeFileSync(join(d, f), t); };
 let n = 0;
@@ -23,15 +23,25 @@ async function repo() {
 test('폴더와 파일 목록: 무시하는 폴더만 숨기고, 무시하는 파일은 보인다', async () => {
   const r = await repo(); write(r.wt, 'new.js'); write(r.wt, 'src/한글.js', 'y'); rmSync(join(r.wt, 'old.js'));
   assert.deepEqual((await codeFolders(r.wt)).map(f => [f.branch, !!f.home]), [['main', true], ['fern', false]]);
-  const h = await codeTree(r.H), w = await codeTree(r.W);
-  assert.deepEqual([h.files, h.ignored], [['.env', '.gitignore', 'old.js', 'src/한글.js'], ['.env']]);
-  assert.deepEqual([w.files, w.state], [['.gitignore', 'new.js', 'src/한글.js'], { 'new.js': 'new', 'src/한글.js': 'edit' }]);
+  assert.deepEqual(await codeList(r.H), { dirs: ['src'], files: ['.env', '.gitignore', 'old.js'], ignored: ['.env'], more: false }); assert.deepEqual((await codeList(r.W, 'src')).files, ['한글.js']);
+  assert.deepEqual(await codeChanges(r.W), { state: { 'new.js': 'new', 'src/한글.js': 'edit' }, more: false }); git(r.wt, 'add', '-f', write(r.wt, 'node_modules/keep.js') ?? 'node_modules/keep.js'); assert.deepEqual((await codeList(r.W, 'node_modules')).ignored, []);
   await assert.rejects(codeFolder(r.home, tmp), koRe('err.treeGone'));
+});
+
+const find = async (w, q, o) => { const out = { names: [], files: [] }; await codeFind(w, q, x => { if (x.name) out.names.push(x.name); else if (x.text) out.files.push(x.text); else Object.assign(out, x.namesDone ? { moreNames: x.more } : { more: x.more }); }, o); return out; };
+test('내용 검색: 목록에 보이는 파일만, 대소문자 없이 찾는다. 많으면 줄이고, 그만두면 멈춘다', async () => {
+  const r = await repo(), names = async (w, q, o) => (await find(w, q, o)).files.map(f => f.file); write(r.wt, 'new.js', 'a\n  const Fern = 1;\n'); write(r.wt, '.env', 'FERN=1\n'); write(r.wt, 'node_modules/p/i.js', 'fern\n'); write(r.wt, 'src/한글.js', '화분에 물\n'); write(r.wt, 'a [1].js', '-e fern\n'); symlinkSync(join(r.home, '.env'), join(r.wt, 'link'));
+  assert.deepEqual((await names(r.W, 'fErN')).sort(), ['.env', 'a [1].js', 'new.js']); assert.deepEqual(await names(r.W, '화분'), ['src/한글.js']); assert.deepEqual(await names(r.W, '-e fern'), ['a [1].js']); assert.deepEqual(await names(r.W, 'f.rn'), []); assert.deepEqual(await names(r.W, 'a\nb'), []);
+  assert.deepEqual((await find(r.W, 'fern =')).files[0].lines, [{ n: 2, pre: 'const ', hit: 'Fern =', post: ' 1;' }]);
+  assert.deepEqual(await names(r.W, 'x', { only: true }), []); assert.deepEqual(await names(r.W, 'x'), ['old.js']); assert.deepEqual((await names(r.W, 'fern', { only: true })).sort(), ['a [1].js', 'new.js']);
+  for (let i = 0; i < 40; i++) write(r.wt, `m/${i}.js`, 'moss\n'.repeat(25)); const m = await find(r.W, 'moss'); assert.deepEqual([m.more, m.files.length, m.files[0].lines.length, m.files[0].rest], [true, 15, 20, 1]); assert.deepEqual(await names(r.W, 'moss', { signal: AbortSignal.abort() }), []);
+  assert.deepEqual((await find(r.W, '한글')).names, ['src/한글.js']); assert.deepEqual((await find(r.W, 'A [1]')).names, ['a [1].js']); assert.deepEqual((await find(r.W, '.ENV')).names, ['.env']); rmSync(join(r.wt, 'old.js')); assert.deepEqual((await find(r.W, 'old')).names, []);
+  const plain = join(tmp, 'plain'); write(plain, 'b.txt', 'fern'); write(plain, 'node_modules/x.js', 'fern'); assert.deepEqual(await names(await codeFolder(plain, plain), 'fern'), ['b.txt']);
 });
 
 test('폴더 밖, .git, 밖을 가리키는 링크는 열지도 저장하지도 않는다', async () => {
   const r = await repo(); write(tmp, 'secret.txt'); symlinkSync(join(tmp, 'secret.txt'), join(r.wt, 'link.txt')); symlinkSync(tmp, join(r.wt, 'dir'));
-  for (const p of ['../secret.txt', join(tmp, 'secret.txt'), 'link.txt', 'dir/secret.txt', '.git', 'src/../.git']) { await assert.rejects(codeRead(r.W, p), koRe('err.codeOutside'), p); await assert.rejects(codeSave(r.W, p, { text: 'z', base: 'x\n', hash: '0' }), koRe('err.codeOutside'), p); }
+  for (const p of ['../secret.txt', join(tmp, 'secret.txt'), 'link.txt', 'dir/secret.txt', '.git', 'src/../.git']) { await assert.rejects(codeRead(r.W, p), koRe('err.codeOutside'), p); await assert.rejects(codeList(r.W, p), koRe('err.codeOutside'), p); await assert.rejects(codeSave(r.W, p, { text: 'z', base: 'x\n', hash: '0' }), koRe('err.codeOutside'), p); }
   await assert.rejects(codeRead(r.H, '.git/config'), koRe('err.codeOutside')); assert.equal(readFileSync(join(tmp, 'secret.txt'), 'utf8'), 'x\n');
 });
 
