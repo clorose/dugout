@@ -1841,7 +1841,7 @@
   "set.test": "Run tests through lycao",
   "set.testDesc": "Has the AI hand tests to lycao instead of running them itself. lycao runs only tests related to the change, and runs the full suite only when you ask for it. Tests that already passed with unchanged code are skipped.",
   "set.git": "Block direct merges and pushes by AI",
-  "set.gitDesc": "Blocks the AI from merging into or pushing the base branch with git, and has it use lycao's merge and push instead. For Codex and Antigravity, only commands they ask lycao to approve are blocked.",
+  "set.gitDesc": "Blocks the AI from merging into or pushing the base branch with git, and has it use lycao's merge and push instead. With Codex set to 'Auto-approve', some may not be blocked.",
   "fmt.title": "Commit format",
   "fmt.desc": "The AI in every chat and lycao commit in this format. It takes priority over the project’s own format. None follows the project’s format.",
   "fmt.off": "None",

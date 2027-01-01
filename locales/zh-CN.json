@@ -1841,7 +1841,7 @@
   "set.test": "通过 lycao 运行测试",
   "set.testDesc": "让 AI 把测试交给 lycao，而不是自己运行。lycao 只运行与改动相关的测试，仅在你要求时运行全部测试。已通过且代码未变的测试会跳过。",
   "set.git": "阻止 AI 直接合并和推送",
-  "set.gitDesc": "阻止 AI 用 git 直接合并到基础分支或推送基础分支，改用 lycao 的合并和推送。对 Codex 和 Antigravity，只能阻止它们向 lycao 请求批准的命令。",
+  "set.gitDesc": "阻止 AI 用 git 直接合并到基础分支或推送基础分支，改用 lycao 的合并和推送。Codex 设为“自动批准”时可能无法阻止。",
   "fmt.title": "提交格式",
   "fmt.desc": "所有聊天中的 AI 和 lycao 都按此格式提交。优先于项目自己的格式。选择“无”则遵循项目的格式。",
   "fmt.off": "无",

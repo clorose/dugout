@@ -38,6 +38,20 @@ for (const [name, open] of [['Codex', openCodex], ['Antigravity', openAgy]]) for
   assert.equal((await s.turn('돌려 git push origin v1', 5000)).text, '했음'); await s.close();
 });
 
+// 자동 승인·전체 액세스의 Antigravity는 묻지 않고 실행한다. 훅이 머지·푸시만 묻게 한다
+test('Antigravity 훅: 직접 하는 머지·푸시만 묻게 하고, 사용자의 설정은 건드리지 않는다', () => {
+  const root = join(tmp, 'hook'), repo = join(root, 'app'), env = { ...process.env, LYCAO_ROOT: join(root, 'data'), HOME: root }; mkdirSync(repo, { recursive: true }); spawnSync('git', ['init', '-q', '-b', 'main', repo]);
+  const code = `const { hookFor } = await import(${JSON.stringify(new URL('../lib/agy-hook.mjs', import.meta.url).href)}); console.log(JSON.stringify(hookFor({ repo: ${JSON.stringify(repo)}, tree: '/w/yak' })))`;
+  const made = JSON.parse(spawnSync(process.execPath, ['--input-type=module', '-e', code], { env, encoding: 'utf8' }).stdout); assert.equal(made.args[0], '--add-dir'); assert.ok(made.args[1].startsWith(join(root, 'data')));
+  const [{ matcher, hooks: [{ command }] }] = JSON.parse(readFileSync(join(made.args[1], '.agents/hooks.json'), 'utf8')).lycao.PreToolUse; assert.equal(matcher, 'run_command');
+  const run = (input, more = made.env) => JSON.parse(spawnSync('sh', ['-c', command], { env: { ...env, ...more }, input, encoding: 'utf8' }).stdout).decision, ask = (CommandLine, Cwd) => run(JSON.stringify({ cwd: '/w/yak', toolCall: { name: 'run_command', args: { CommandLine, ...(Cwd && { Cwd }) } } }));
+  for (const c of ['git push origin main', 'bash -c "git push"', `git -C ${repo} merge yak`]) assert.equal(ask(c), 'force_ask', c);
+  assert.equal(ask('git merge yak', repo), 'force_ask');
+  for (const c of ['git commit -m "git push"', 'git merge main', 'git push origin v1', 'ls']) assert.equal(ask(c), undefined, c);
+  assert.equal(run('깨진 입력'), 'force_ask'); assert.equal(run('{}', {}), undefined);
+  mkdirSync(join(root, 'data'), { recursive: true }); writeFileSync(join(root, 'data/tags.json'), JSON.stringify({ times: { git: 0 } })); assert.equal(ask('git push origin main'), undefined, '설정에서 끄면 막지 않는다');
+});
+
 // 실제 Claude는 도구를 쓰기 전에 늘 훅(PreToolUse)부터 부른다. 전체 액세스여도 같다
 test('Claude: 전체 액세스여도 훅에서 까닭과 함께 거절한다', async t => {
   const f = join(tmp, 'claude'); writeFileSync(f, `#!/usr/bin/env node

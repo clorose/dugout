@@ -67,6 +67,7 @@
     "lib/desktop.mjs",
     "lib/dispatch.mjs",
     "lib/adopt.mjs",
+    "lib/agy-hook.mjs",
     "lib/agy-live.mjs",
     "lib/ai-update.mjs",
     "lib/idle-compact.mjs",
