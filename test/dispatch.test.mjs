@@ -38,7 +38,7 @@ test('나누고, 이어 받을 방을 찾고, 보낸다', async () => {
   const w = join(ROOT, 'w1');
   createRoom(w, { cwd: wiz, title: '랭킹 고치기', mode: 'solo', with: 'claude' });
   appendHistory(w, [], { kind: 'ai', id: 'claude', label: 'Claude', text: '고쳤어' });
-  const wt = makeWorktree(wiz, 'w1'); writeFileSync(join(wt.path, 'b.txt'), 'x');
+  const wt = makeWorktree(wiz, 'w1'); writeFileSync(join(wt.path, 'b.txt'), 'x'); git(wt.path, 'add', '-A'); git(wt.path, 'commit', '-qm', 'b'); // lycao는 커밋한 것만 머지한다
   const ws = loadState(w); ws.worktree = wt; ws.cwd = wt.path; saveState(w, ws);
   const m = join(ROOT, 'm1');
   createRoom(m, { cwd: mj, title: '마작 작업', mode: 'solo', with: 'codex' });
@@ -268,7 +268,7 @@ test('git 저장소가 아닌 폴더는 워크트리 없이 그 폴더에서 새
 
 test('충돌이 나서 머지하지 못하면 그 채팅의 AI에게 해결을 맡기고 작업을 닫지 않는다', async () => {
   // [L2·EP·invalid] 사용자가 정한 것: 충돌하면 그 채팅에 해결하라고 바로 올린다 (lib/conflict.mjs)
-  const sent = [], dir = mergeRoom('conf1', CONF, '충돌 작업');
+  const sent = [], dir = mergeRoom('conf1', CONF, '충돌 작업'); git(loadState(dir).cwd, 'commit', '-qam', 'work');
   writeFileSync(join(CONF, 'a.txt'), '원래 폴더에서 고침\n'); git(CONF, 'commit', '-qam', 'main change');
   const { results } = await dispatch([{ path: CONF, text: '머지해', merge: true, target: { id: 'conf1' } }], { send: (d, t) => sent.push([d, t]), sendSession: never });
   assert.equal(results[0].ok, true); assert.match(results[0].text, koRe('conflict.asked')); assert.equal(sent.length, 1); assert.equal(sent[0][0], dir); assert.match(sent[0][1], /a\.txt/);
