@@ -30,7 +30,7 @@ import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
 import { autoPull, pulledText, stuckText } from './lib/pull.mjs';
-import { changes, commitsOf, gitDirOf, intoOf, makeWorktree, pullBase, reopenWorktree, repoOf, workDir } from './lib/worktree.mjs';
+import { changes, commitsOf, gitDirOf, intoOf, makeWorktree, pullBase, reopenWorktree, repoOf, unstageCarried, workDir } from './lib/worktree.mjs';
 import { gitGate } from './lib/own-git.mjs';
 import { testGuide } from './lib/test-run.mjs';
 import { commitFormat } from './lib/commit-format.mjs';
@@ -124,7 +124,7 @@ function soloBriefing(me) {
   return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() }) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me);
 }
 // 2027-01-01 전의 안내는 커밋하지 말라고 했다(lycao가 하나로 묶었다). 그때 시작한 대화에 거둔다고 한 번 알린다. 커밋하는 법은 말하지 않는다. 사용자와 프로젝트가 정한다
-const tellCommit = me => { if (state.coach || me.commitFree || me.perm === 'read' || !openTree(state)) return ''; me.commitFree = true; return `\n\n${tt('sys.commitFree')}`; };
+const tellCommit = me => { if (state.coach || me.commitFree || me.perm === 'read' || !openTree(state)) return ''; me.commitFree = true; unstageCarried(state.worktree); return `\n\n${tt('sys.commitFree')}`; };
 // 한 단위의 일이 끝나면 합치자고 묻는 법 (lib/merge.mjs). 새 대화의 규칙에도, 이 기능이 생기기 전에 시작한 대화에도 한 번 알린다
 const tellMerge = me => { if (state.coach || me.mergeTold || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = true; return `\n\n${prompt('merge-ask')}`; };
 // 다른 대화를 기다리거나 일을 넘기는 법과 푸시를 맡기는 법 (lib/relay.mjs). 한 번만 알린다. 안내가 크게 바뀌면 RELAY_RULES를 올려 다시 알린다
