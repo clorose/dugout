@@ -9,7 +9,7 @@ import '../lib/move-root.mjs'; // 데이터 폴더를 정하는 다른 모듈보
 import http from 'node:http';
 import { homedir } from 'node:os';
 import { spawn, execFile } from 'node:child_process';
-import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, renameSync, rmSync, existsSync, watchFile, unwatchFile } from 'node:fs';
+import { readFileSync, realpathSync, readdirSync, statSync, writeFileSync, mkdirSync, renameSync, rmSync, existsSync, watchFile, unwatchFile } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGzip, gzipSync, constants } from 'node:zlib';
@@ -70,6 +70,7 @@ import { ackLoad, loadNow, stopLoad, tickLoad } from '../lib/load.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
 import { lite, markOf, sameUpTo } from '../lib/lite-history.mjs';
 import { moveTrees } from '../lib/move-trees.mjs';
+import { codeFolder, codeFolders, codeRead, codeSave, codeTree } from '../lib/code.mjs';
 import { sweepTrees, sweptTrees, removeTree } from '../lib/tree-sweep.mjs';
 import { codeSince, releaseOld } from '../lib/code-stamp.mjs';
 import { compactIdle, packOf } from '../lib/idle-compact.mjs';
@@ -451,6 +452,21 @@ async function handle(req, res) {
     const name = url.searchParams.get('name') ?? '', away = [], chats = [...indexedRooms(), ...await liveSessions(away), ...away]; // 숨긴 채팅도 열려 있다
     const at = await folderOf(name, chats);
     return json(res, 200, { home: at ? await homeLeft(at) : null, worktrees: at ? (await idleWorktrees(untilde(at), chats.map(x => x.at ?? x.project).filter(Boolean).map(untilde))).map(w => ({ ...w, path: tilde(w.path) })) : [], swept: at ? sweptTrees(mainOf(untilde(at))).map(x => ({ branch: x.branch ?? x.head, at: x.at })) : [] });
+  }
+  // 프로젝트의 코드 탭 (lib/code.mjs). GET name = 폴더들, +dir = 그 폴더의 파일 목록, +file = 그 파일(raw=1이면 그림 자체, had = 화면이 가진 것의 hash). POST { name, dir, file, text, base, hash } = 저장
+  if (p === '/api/projects/code' && (req.method === 'GET' || req.method === 'POST')) {
+    const b = req.method === 'POST' ? await readBody(req) : null, q = k => String((b ? b[k] : url.searchParams.get(k)) ?? '');
+    try {
+      const away = [], chats = [...indexedRooms(), ...await liveSessions(away), ...away], found = await folderOf(q('name'), chats); if (!found) throw new Error(tt('coach.noFolder', { project: q('name') }));
+      const at = untilde(found);
+      if (!b && !q('dir')) { const real = x => { try { return realpathSync(untilde(x)); } catch { return null; } }, used = chats.map(x => ({ id: x.id, title: x.title, at: real(x.at ?? x.project ?? '') })).filter(x => x.at && x.title); return json(res, 200, { folders: (await codeFolders(at)).map(w => { const r = real(w.path); return { ...w, path: tilde(w.path), chats: w.home ? [] : used.filter(x => x.at === r || x.at.startsWith(r + '/')).map(({ id, title }) => ({ id, title })) }; }) }); }
+      const w = await codeFolder(at, untilde(q('dir')));
+      if (b) return json(res, 200, await codeSave(w, b.file, b));
+      if (!q('file')) return json(res, 200, await codeTree(w));
+      const f = await codeRead(w, q('file'), q('had'));
+      if (q('raw') === '1') { if (f.kind !== 'image') return json(res, 404, { error: tt('err.noImage') }); res.writeHead(200, { ...shownHeaders(`x.${f.ext}`), 'cache-control': 'no-cache' }); return res.end(f.buf); }
+      const { buf, ...o } = f; return json(res, 200, o);
+    } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if (req.method === 'POST' && p === '/api/projects/worktrees/remove') {
     try {

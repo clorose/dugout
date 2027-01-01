@@ -54,6 +54,7 @@ const ROUTES = [
   ['GET', '/api/i18n'], ['POST', '/api/i18n'],
   ['GET', '/api/trash'], ['DELETE', '/api/trash'], ['POST', '/api/trash/old-room/restore'], ['DELETE', '/api/trash/old-room'],
   ['GET', '/api/dashboard'], ['POST', '/api/load'], ['POST', '/api/stall'],
+  ['GET', '/api/projects/code'], ['POST', '/api/projects/code'],
   ['GET', '/api/skills'], ['POST', '/api/skills'], ['GET', '/api/ai-update'], ['POST', '/api/ai-update'], ['POST', '/api/folders/new'], ['POST', '/api/folders/finder'],
   ['POST', '/api/upload'], ['GET', '/api/upload/20261215-090507-0a1b2c3d.png'],
   ['POST', '/api/tag'], ['POST', '/api/tag-name'], ['POST', '/api/times'], ['POST', '/api/ignore'], ['GET', '/api/commit-format'], ['POST', '/api/commit-format'],
