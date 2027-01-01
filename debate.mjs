@@ -475,7 +475,7 @@ async function feed() {
   const s = live?.s, a = state.asking?.[0]; if (feeding || !s || (!a && !(s.push && s.sessionId))) return;
   const l = isHeld(dir) ? [] : listInbox(dir); if (!l.length) return;
   if (a) return byWords(a, l);
-  const now = l.find(x => x.now), out = now ? [now] : nextOut(l); if (isClear(out[0].text)) return; // 하던 일을 마친 뒤에 비운다
+  const now = l.find(x => x.now), out = now ? [now] : nextOut(l); if (isClear(out[0].text)) return; // 하던 일을 마친 뒤에 비운다. 지금 보내기를 누르면 lib/runner.mjs의 sendNow가 멈추고 비운다
   if (!now && (held || out.some(x => x.end) || whenOf() !== 'gap' || out[0].text.startsWith('/') || stepAt <= Math.min(...out.map(x => x.at)))) return;
   feeding = true;
   const got = out.filter(x => { try { takeInbox(dir, x.id); return true; } catch { return false; } });

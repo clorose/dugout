@@ -514,6 +514,12 @@ test('1:1 작업: 멈추면 기다리던 말이 바로 나가고, AI에게 넣�
   await releaseIdle(dir);
 });
 
+test('1:1 작업: 답하는 중에 /clear를 지금 보내면 답을 기다리지 않고 멈춘 뒤 바로 비운다', async () => {
+  const { sendNow } = await import('../lib/runner.mjs'), { dir, start, mine } = room(); postToInbox(dir, '#멈춤'); start(); await until(() => isBusy(dir) && mine().some(c => c.say), '시작');
+  postToInbox(dir, '/clear'); sendNow(dir, listInbox(dir)[0].id); await until(() => loadHistory(dir).some(e => e.event === 'cleared') && !isBusy(dir), '비움');
+  assert.deepEqual([listInbox(dir), loadHistory(dir).map(e => e.event)], [[], ['cleared']]); await releaseIdle(dir);
+});
+
 test('압축: 직접 친 /compact는 명령을 실행했다는 답 대신 압축 완료 줄로 남고, 목록에서는 답이 끝난 대화다', async () => {
   const { dir, start, idleNow } = room(); postToInbox(dir, '하나'); start(); await until(() => idleNow() && loadHistory(dir).some(e => e.kind === 'ai'), '첫 답');
   postToInbox(dir, '/compact'); assert.ok(await until(() => loadState(dir).packing, '압축하는 중')); const got = await until(() => loadHistory(dir).find(e => e.event === 'compacted'), '압축'); assert.equal(loadState(dir).packing, null); await until(idleNow, '쉼');

@@ -17,9 +17,9 @@ import { commandsOf, forgetCommands } from '../lib/commands.mjs';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, applyControlIfIdle, markSeen, seenAt, INDEX,
-  postToInbox, listInbox, takeInbox, slotInbox, moveInbox, groupInbox, nowInbox, isHeld, postControl, answerAsk, stopTask, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
+  postToInbox, listInbox, takeInbox, slotInbox, moveInbox, groupInbox, isHeld, postControl, answerAsk, stopTask, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
 } from '../lib/room.mjs';
-import { ensureRunner, stopAndGo } from '../lib/runner.mjs';
+import { ensureRunner, sendNow, stopAndGo } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles, workerOf } from '../lib/engine.mjs';
 import { asksOf, cancelAsk } from '../lib/ask.mjs';
 import { openGroup, branchGroup } from '../lib/group.mjs';
@@ -835,7 +835,7 @@ async function roomRoute(req, res, url) {
     if (req.method === 'GET' && action === 'before') { const at = url.searchParams.get('at'); return json(res, 200, await earlier(id, at == null ? null : Number(at)).catch(() => null) ?? { items: [], start: 0 }); }
     // 1:1 채널만 다른 대화의 답을 받는다 (토론에 넣으면 토론이 새로 시작된다). 넘기기(give)는 토론도 된다
     if (req.method === 'POST' && action === 'watch') { try { const b = await readBody(req); if (!['remove', 'give'].includes(b.op) && loadState(dir)?.mode !== 'solo') return json(res, 400, { error: tt('err.badRequest') }); setWatch(id, b); return json(res, 200, { watches: watchView(id) }); } catch (e) { return json(res, 400, { error: e.message }); } }
-    if (req.method === 'POST' && action === 'queue') { try { const b = await readBody(req); let r = {}; if (b.op === 'move') moveInbox(dir, b.item, b.before); else if (b.op === 'take') r = { slot: slotInbox(dir, b.item), text: takeInbox(dir, b.item) }; else if (b.op === 'group') groupInbox(dir, b.item, b.g); else if (b.op === 'now') { nowInbox(dir, b.item); ensureRunner(dir); } else if (b.op === 'when') setWhen(b.when); return json(res, 200, { ...r, queue: listInbox(dir), held: isHeld(dir), when: whenOf() }); } catch (e) { return json(res, 400, { error: e.message }); } }
+    if (req.method === 'POST' && action === 'queue') { try { const b = await readBody(req); let r = {}; if (b.op === 'move') moveInbox(dir, b.item, b.before); else if (b.op === 'take') r = { slot: slotInbox(dir, b.item), text: takeInbox(dir, b.item) }; else if (b.op === 'group') groupInbox(dir, b.item, b.g); else if (b.op === 'now') sendNow(dir, b.item); else if (b.op === 'when') setWhen(b.when); return json(res, 200, { ...r, queue: listInbox(dir), held: isHeld(dir), when: whenOf() }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && (action === 'join' || action === 'leave')) {
       const b = await readBody(req);
       // join의 who는 CLI 이름 (같은 CLI를 또 넣을 수 있다), leave의 who는 참가자 ID
