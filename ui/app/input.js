@@ -210,7 +210,7 @@ function showProfile(who, anchor) {
       closeProfile();
     };
   }
-  const btn = profile.querySelector('.mp-btn'), show = c => drawPickBtn(btn, c);
+  const btn = profile.querySelector('.mp-btn'), show = c => drawPickBtn(btn, { ...c, dft: true });
   show(memberCur(m));
   btn.onclick = () => openPick(btn, { cur: BTN.get(btn), apply: async n => { const r = await post('model', { who, model: joinModel(n.model, n.effort) }); if (!r.error) show(n); return r.error ?? ''; } });
 }

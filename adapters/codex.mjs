@@ -57,7 +57,7 @@ export default {
     try {
       return listed().map(m => {
         const can = (m.supported_reasoning_levels ?? []).map(x => x.effort);
-        return { id: m.slug, name: m.display_name ?? m.slug, ...(can.length && { efforts: EFFORTS.filter(e => can.includes(e)) }) };
+        return { id: m.slug, name: m.display_name ?? m.slug, ...(can.length && { efforts: EFFORTS.filter(e => can.includes(e)), effort: defaultEffort(m.slug) }) };
       });
     } catch { return []; }
   },

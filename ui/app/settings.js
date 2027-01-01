@@ -111,7 +111,7 @@ function dropNote(m) {
 function effortSel(m) {
   if (!ADAPTERS.find(a => a.id === m.cli)?.effort) return '';
   const can = effortsOf(m.cli, splitModel(m.model).model), l = m.effort && !can.includes(m.effort) ? [...can, m.effort] : can; if (!l.length) return '';
-  return `<select class="set-sel ef" data-ef="${esc(m.id)}" aria-label="${esc(tr('effort.aria', { name: m.name }))}"><option value="">${esc(tr('effort.follow'))}</option>${l.map(e => `<option value="${e}"${e === m.effort ? ' selected' : ''}>${esc(effortName(e))}</option>`).join('')}</select>`;
+  return `<select class="set-sel ef" data-ef="${esc(m.id)}" aria-label="${esc(tr('effort.aria', { name: m.name }))}"><option value="">${esc(defaultText(m.cli, splitModel(m.model).model ?? usualOf(m.cli).model ?? null, 'effort.follow') || tr('effort.follow'))}</option>${l.map(e => `<option value="${e}"${e === m.effort ? ' selected' : ''}>${esc(effortName(e))}</option>`).join('')}</select>`;
 }
 // 노력 수준이 붙었든 아니든 등록한 그 모델
 const mineBare = id => MINE.models.find(m => `${m.cli}:${splitModel(m.model).model ?? ''}` === id) ?? null;

@@ -644,6 +644,19 @@ test('Codex: 모델마다 되는 노력 수준만 낮은 것부터 준다', asyn
   try { assert.deepEqual((await codex.models())[0].efforts, ['low', 'high']); } finally { was == null ? rmSync(f) : writeFileSync(f, was); }
 });
 
+// 근거: code.claude.com/docs/en/settings-reference의 modelSettings·effortLevel, model-config의 기본 노력 수준
+test('Claude: 고르지 않았을 때의 노력 수준은 모델마다 저장한 값, 없으면 모델의 기본이고, 맨 위 effortLevel은 최신 모델에 쓰지 않는다', async () => {
+  const dir = mkdtempSync(join(TMP, 'claude-set-')), was = process.env.DUGOUT_CLAUDE_DIR; process.env.DUGOUT_CLAUDE_DIR = dir;
+  const set = s => writeFileSync(join(dir, 'settings.json'), JSON.stringify(s)), of = async () => Object.fromEntries((await claude.models()).map(m => [m.id, m.effort]));
+  try {
+    assert.deepEqual([claude.usual(), (await of()).opus], [{ model: null, effort: null }, 'medium']); // 설정 파일이 없다
+    set({ model: 'opus[1m]', effortLevel: 'high', modelSettings: { 'claude-sonnet-5-6': { effortLevel: 'low' } } });
+    assert.deepEqual([claude.usual(), await of()], [{ model: 'opus', effort: 'medium' }, { fable: 'medium', opus: 'medium', sonnet: 'low', haiku: 'medium' }]);
+    set({ model: 'claude-opus-4-8', effortLevel: 'high' }); assert.deepEqual(claude.usual(), { model: 'claude-opus-4-8', effort: 'high' });
+    set({ model: 'claude-opus-4-8' }); assert.equal(claude.usual().effort, null);
+  } finally { if (was == null) delete process.env.DUGOUT_CLAUDE_DIR; else process.env.DUGOUT_CLAUDE_DIR = was; }
+});
+
 // ---------- 권한 ----------
 test('1:1 작업의 권한을 CLI마다 맞는 인자로 넘기고, 읽기만이면 어떤 권한도 넘기지 않는다', async () => {
   // 근거: 2026-12-21 실제 CLI 호출로 확인한 인자. 토론(write 없음)은 perm이 섞여 와도 읽기 전용이다

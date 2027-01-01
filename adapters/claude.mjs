@@ -18,6 +18,22 @@ function turnModel(mu = {}) {
   return (now.length ? now : all).sort((x, y) => (y[1].outputTokens ?? 0) - (x[1].outputTokens ?? 0))[0]?.[0];
 }
 
+// 목록을 주는 명령이 없어서 CLI가 받는 별칭을 쓴다. 별칭은 각 계열의 최신 모델로 연결되고,
+// 이름 옆 버전은 2026-12-22에 실제로 불러 본 결과다 (새 버전이 나오면 여기만 고친다). full = 설정 파일에 적히는 이름
+const LATEST = [
+  { id: 'fable', name: 'Fable 5.2', full: 'claude-fable-5-2' },
+  { id: 'opus', name: 'Opus 5.6', full: 'claude-opus-5-6' },
+  { id: 'sonnet', name: 'Sonnet 5.6', full: 'claude-sonnet-5-6' },
+  { id: 'haiku', name: 'Haiku 5.5', full: 'claude-haiku-5-5' },
+];
+const settings = () => { try { return JSON.parse(readFileSync(join(CLAUDE_DIR(), 'settings.json'), 'utf8')) ?? {}; } catch { return {}; } };
+// 노력 수준을 고르지 않았을 때 켜지는 것 (code.claude.com/docs/en/model-config, 2027-01-01에 확인).
+// 모델마다 저장한 값이 먼저다. 사용자 설정의 맨 위 effortLevel은 최신 모델에는 적용되지 않고, 최신 모델의 기본은 모두 medium이다. 그 밖의 모델은 설정에 없으면 모른다(null)
+function defaultEffort(model) {
+  const s = settings(), now = LATEST.find(m => m.id === model || m.full === model), own = s.modelSettings?.[now?.full ?? model]?.effortLevel;
+  return [own, now ? 'medium' : model && s.effortLevel].find(e => EFFORTS.includes(e)) ?? null;
+}
+
 export default {
   name: 'claude',
   label: 'Claude',
@@ -53,12 +69,10 @@ export default {
   push: true, // 일하는 중에 말을 넣을 수 있다 (지금 보내기, 작업 중간에)
   live(o) { return openClaude({ bin: this.bin, ...o }); },
   // 모델을 고르지 않으면 켜지는 것. Claude Code의 설정 파일에서 읽고, 정해 두지 않았으면 모른다(null)
-  usual() { try { const s = JSON.parse(readFileSync(join(CLAUDE_DIR(), 'settings.json'), 'utf8')); return { model: typeof s.model === 'string' && s.model !== 'default' ? s.model.replace(/\[.*\]$/, '') || null : null, effort: EFFORTS.includes(s.effortLevel) ? s.effortLevel : null }; } catch { return { model: null, effort: null }; } },
+  usual() { const m = settings().model, model = typeof m === 'string' && m !== 'default' ? m.replace(/\[.*\]$/, '') || null : null; return { model, effort: defaultEffort(model) }; },
   canEffort: true, // 노력 수준을 고를 수 있다 (models()의 efforts)
-  // 목록을 주는 명령이 없어서 CLI가 받는 별칭을 쓴다. 별칭은 각 계열의 최신 모델로 연결되고,
-  // 이름 옆 버전은 2026-12-22에 실제로 불러 본 결과다 (새 버전이 나오면 여기 숫자만 고친다)
   async models() {
-    return [['fable', 'Fable 5.2'], ['opus', 'Opus 5.6'], ['sonnet', 'Sonnet 5.6'], ['haiku', 'Haiku 5.5']].map(([id, name]) => ({ id, name, efforts: ['low', 'medium', 'high', 'xhigh', 'max'] })); // claude --help의 --effort
+    return LATEST.map(({ id, name }) => ({ id, name, efforts: ['low', 'medium', 'high', 'xhigh', 'max'], effort: defaultEffort(id) })); // efforts = claude --help의 --effort, effort = 고르지 않았을 때 켜지는 것
   },
 
   // { prompt, sessionId, cwd, model, timeoutMs, write, fork } -> { text, sessionId, usage }

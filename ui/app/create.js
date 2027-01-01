@@ -80,7 +80,11 @@ const adLabel = cli => ADAPTERS.find(a => a.id === cli)?.label ?? cli;
 const seatName = i => { const same = seats.filter(x => x.cli === seats[i].cli); return adLabel(seats[i].cli) + (same.length > 1 ? ` ${same.indexOf(seats[i]) + 1}` : ''); };
 const groupSeatBase = x => { const { model } = splitModel(x.model); if (!model) return adLabel(x.cli); return mineOf(`${x.cli}:${x.model}`)?.name || modelName(x.cli, model); };
 const groupSeatLabel = i => { const base = groupSeatBase(seats[i]), same = seats.filter(x => groupSeatBase(x) === base); return base + (same.length > 1 ? ` ${same.indexOf(seats[i]) + 1}` : ''); };
-const modelLabel = x => x.model ? (mine => mine ? mineName(mine) : (m => mineName({ name: modelName(x.cli, m.model), effort: m.effort }))(splitModel(x.model)))(mineOf(`${x.cli}:${x.model}`)) : (usualName(x.cli) ?? adapterModel(ADAPTERS.find(a => a.id === x.cli)) ?? tr('common.defaultModel'));
+function modelLabel(x) {
+  const mine = x.model && mineOf(`${x.cli}:${x.model}`), { model, effort } = splitModel(x.model), id = model ?? usualOf(x.cli).model ?? null;
+  const name = mine?.name ?? (id ? modelName(x.cli, id) : adapterModel(ADAPTERS.find(a => a.id === x.cli)) ?? tr('common.defaultModel'));
+  return [name, effort ? effortName(effort) : defaultText(x.cli, id)].filter(Boolean).join(' · ');
+}
 function showNew(on) { if (on) showPane('newView'); }
 // live = 터미널 세션: lycao가 연 터미널(없으면 tmux)에서 대화형 CLI를 띄운다 (토론·작업 방이 아니라 열린 세션에 들어간다)
 let LIVE = { tmux: false, clis: [] };

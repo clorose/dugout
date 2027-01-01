@@ -33,9 +33,16 @@ function effortsOf(cli, model, l = modelsIn(cli)) {
   return x ? x.efforts ?? [] : (l[0]?.efforts ?? []).filter(e => l.every(m => m.efforts?.includes(e)));
 }
 
+// 노력 수준을 고르지 않았을 때 켜지는 것. 모르면 null (다른 기기의 채팅이면 그 기기의 설정을 모른다)
+const defaultOf = (cli, model) => itemOf(current)?.source === 'peer' ? null : (model ? modelsIn(cli).find(m => m.id === model || modelName(cli, model) === m.name)?.effort : null) ?? (usualOf(cli).model === model ? usualOf(cli).effort : null) ?? null;
+// "기본(중간)", 모르면 "기본", 노력 수준이 없는 모델이면 빈 글자
+const defaultText = (cli, model, key = 'effort.default') => { const e = defaultOf(cli, model); return e ? tr(`${key}Of`, { level: effortName(e) }) : effortsOf(cli, model).length ? tr(key) : ''; };
+
 const BTN = new Map(); // 버튼 → 지금 보일 것. 목록이 늦게 와도 이름을 다시 쓴다
 const redrawPicks = () => { for (const [b, v] of BTN) if (b.isConnected) drawPickBtn(b, v); else BTN.delete(b); };
-const pickFace = v => { const name = v.name ?? modelName(v.cli, v.model, v.list); return `${av(v.cli, name, 'sm')}<span class="nm">${esc(name)}</span>${v.effort ? `<span class="ef">${esc(effortName(v.effort))}</span>` : ''}${v.off ? '' : ICON_DOWN}`; };
+// dft = 노력 수준을 고르지 않았으면 기본이 무엇인지 보인다 (열린 세션은 비어 있으면 모르는 것이라 붙이지 않는다)
+const faceEffort = v => v.effort ? effortName(v.effort) : v.dft ? defaultText(v.cli, v.model) : '';
+const pickFace = v => { const name = v.name ?? modelName(v.cli, v.model, v.list), ef = faceEffort(v); return `${av(v.cli, name, 'sm')}<span class="nm">${esc(name)}</span>${ef ? `<span class="ef">${esc(ef)}</span>` : ''}${v.off ? '' : ICON_DOWN}`; };
 // v = { cli, model, effort, list, off(고를 수 없는 까닭) } | null(숨긴다)
 function drawPickBtn(btn, v) {
   btn.hidden = !v; if (!v) { BTN.delete(btn); if (MP?.btn === btn) closePick(); return; }
@@ -43,7 +50,7 @@ function drawPickBtn(btn, v) {
   const name = v.name ?? modelName(v.cli, v.model, v.list), html = pickFace(v);
   if (btn.dataset.h !== html) { btn.innerHTML = html; btn.dataset.h = html; }
   btn.disabled = !!v.off; btn.title = v.off ?? tr('common.pickModel');
-  btn.setAttribute('aria-label', [tr('common.pickModel'), name, v.effort && effortName(v.effort)].filter(Boolean).join(', '));
+  btn.setAttribute('aria-label', [tr('common.pickModel'), name, faceEffort(v)].filter(Boolean).join(', '));
 }
 
 let MP = null; // 떠 있는 창 { btn, el, cur: { cli, model, effort }, tab, clis, def, apply, busy, next, err }
@@ -112,7 +119,7 @@ function paintPick() {
     : own && (own.following || !cur.model) || (own || fresh) && !q && tab !== cur.cli ? [] : effortsOf(cur.cli, cur.model, inPick(cur.cli));
   const at = steps.indexOf(cur.effort), had = foot.contains(on) ? on.dataset.e : null;
   const other = !multi && !q && !own && !fresh && tab !== cur.cli;
-  foot.innerHTML = (other ? `<p class="mp-n">${esc(tr('pick.swapNote', { name: aiOf(tab).label }))}</p>` : steps.length ? `<div class="mp-e"><b>${esc(tr('effort.title'))}</b><span class="v">${esc(cur.effort ? effortName(cur.effort) : tr('effort.default'))}</span>${(def || own || multi) && cur.effort ? `<button type="button" class="mp-d" data-e="">${esc(tr('effort.reset'))}</button>` : ''}</div>
+  foot.innerHTML = (other ? `<p class="mp-n">${esc(tr('pick.swapNote', { name: aiOf(tab).label }))}</p>` : steps.length ? `<div class="mp-e"><b>${esc(tr('effort.title'))}</b><span class="v">${esc(cur.effort ? effortName(cur.effort) : defaultText(cur.cli, cur.model ?? usualOf(cur.cli).model ?? null) || tr('effort.default'))}</span>${(def || own || multi) && cur.effort ? `<button type="button" class="mp-d" data-e="">${esc(tr('effort.reset'))}</button>` : ''}</div>
     <div class="mp-s" role="radiogroup" aria-label="${esc(tr('effort.title'))}">${steps.map((e, i) => `<button type="button" role="radio" data-e="${e}" aria-checked="${i === at}" tabindex="${i === Math.max(0, at) ? 0 : -1}" class="${i <= at ? 'fill' : ''}${i === at ? ' at' : ''}" aria-label="${esc(effortName(e))}" title="${esc(effortName(e))}"></button>`).join('')}</div>` : '')
     + (drop !== undefined ? `<button type="button" class="mp-x" data-drop${drop ? '' : ' disabled'}>${esc(tr('new.dropSeat'))}</button>` : '')
     + (err ? `<p class="mp-err" role="alert">${esc(err)}</p>` : '')
@@ -167,7 +174,7 @@ async function choose(next) {
 // 내 모델에 등록한 것만이 아니라 로그인된 AI의 모델을 모두 고를 수 있다
 const curOf = id => { const i = String(id ?? '').indexOf(':'); return i < 0 ? null : { cli: id.slice(0, i), ...splitModel(id.slice(i + 1)) }; };
 function fnFace(id, follow) {
-  const c = curOf(id); if (c) return pickFace({ ...c, name: mineOf(id)?.name });
+  const c = curOf(id); if (c) return pickFace({ ...c, name: mineOf(id)?.name, dft: true });
   const base = follow && mineOf(MINE.base); return base ? pickFace({ cli: base.cli, name: tr('set.follow', { name: fullName(base) }) }) : `<span class="nm">${esc(tr('common.pickModel'))}</span>${ICON_DOWN}`;
 }
 // sel = 지금 고른 모델의 id. 없으면 기본 모델을 따른다(follow)    set(id | null, name) → 오류 글 | ''
@@ -222,7 +229,7 @@ function syncRoomModel(state, lastUsage) {
   const m = state?.mode === 'solo' ? state.members?.[0] : null; if (!m) return drawPickBtn($('#roomModel'), null);
   const { model, effort } = splitModel(m.model);
   const cli = cliOf(m.id), used = model ?? (cli === lastUsage?.cli ? lastUsage.model : null), u = used ? {} : usualOf(cli);
-  drawPickBtn($('#roomModel'), { cli, model: used ?? u.model ?? null, effort: effort ?? u.effort ?? null });
+  drawPickBtn($('#roomModel'), { cli, model: used ?? u.model ?? null, effort, dft: true });
 }
 // 고를 수 있는 AI: 로그인한 것과 지금 쓰는 것, 어댑터 순서대로
 function pickClis(cli) {
