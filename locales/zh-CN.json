@@ -1501,6 +1501,8 @@
   "set.sendStay": "停留在原处",
   "set.tokSum": "显示累计 Token",
   "set.tokSumDesc": "在对话顶部“当前”旁显示此对话至今已使用的 Token 总数。执行 /clear 后不会重置，仅在本设备生效。",
+  "set.rot": "Rot 指数信号灯",
+  "set.rotDesc": "在输入框的上下文圆环旁，用绿色（良好）、黄色（初期、注意）、红色（严重）显示对话状态。点击可查看原因，仅在本设备生效。",
   "set.note": "收到回复时通知",
   "set.noteDesc": "仅在未查看 lycao 时通知本设备。点击通知即可打开该对话。",
   "set.noteOff": "关",

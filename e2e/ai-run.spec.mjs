@@ -218,6 +218,21 @@ test('컨텍스트 링: 답에 붙은 사용량(더한 값)으로 채우지 않�
   await page.keyboard.press('Escape'); await expect(box).toHaveCount(0); await expect(ring).toBeFocused(); await expect(page.locator('#chat')).toBeVisible();
 });
 
+test('Rot 신호등: 링 옆에 단계마다 다른 색으로 늘 보이고, 누르면 까닭이 나온다. 다른 채팅으로 가면 지워지고, 설정에서 끈다', async ({ page }) => {
+  const hist = [{ kind: 'user', ts: ago(9e4), text: '물음' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(8e4), text: '답' }]; for (const x of ['가', '나']) app.seedRoom(`room-rot-${x === '가' ? 1 : 2}`, { title: `신호등 ${x}`, cwd: app.proj('beta-api'), seen: Date.now(), history: hist });
+  let rot = { score: 10, level: 'ok', why: [] }; const asked = []; await page.route('**/api/rooms/*/context?*', r => { asked.push(r.request().url()); return r.fulfill({ json: { rot } }); });
+  await page.clock.install(); await gotoApp(page, app); await page.evaluate(() => open('room-rot-1')); await expect(page.locator('#log')).toContainText('답');
+  const dot = page.locator('#roomCtx .rotl'), ring = (n, cli) => page.evaluate(([n, cli]) => { if (cli) lastView.state.members[0].id = lastView.state.members[0].cli = cli; lastView.ring = { input: n, model: 'claude-opus-5-6', cap: 400_000 }; roomRing(lastView); }, [n, cli]), color = () => dot.evaluate(e => getComputedStyle(e).backgroundColor);
+  await ring(1000); await page.clock.runFor(10); await expect(dot).toHaveClass(/\bok\b/); const green = await color(); expect(asked).toHaveLength(1); expect(asked[0]).toContain('only=rot');
+  rot = { score: 40, level: 'early', why: [{ k: 'compact', n: 2 }] }; await ring(1000); await ring(2000); await ring(3000); await page.clock.runFor(5000); expect(asked).toHaveLength(1); // 일하는 동안 자주 묻지 않는다
+  await page.clock.runFor(11_000); await expect(dot).toHaveClass(/early/); const yellow = await color(); expect(asked).toHaveLength(2);
+  if (process.env.SHOTS) for (const [w, h] of [[1440, 900], [390, 844]]) { await page.setViewportSize({ width: w, height: h }); await page.screenshot({ path: `${process.env.SHOTS}/rot-${w}.png` }); }
+  await page.setViewportSize({ width: 1440, height: 900 }); await page.locator('#roomCtx').click(); await page.clock.runFor(10); await expect(page.locator('.cu-rot')).toContainText(ko('rot.why.compact', { n: 2 })); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/rot-open.png` }); await page.keyboard.press('Escape');
+  rot = { score: 80, level: 'bad', why: [] }; await ring(4000); await page.clock.runFor(16_000); await expect(dot).toHaveClass(/bad/); expect(new Set([green, yellow, await color()]).size).toBe(3);
+  await page.evaluate(() => document.querySelector('#rotSeg [data-rotlight="0"]').click()); await expect(dot).toHaveCount(0); await expect(page.locator('#roomCtx')).toBeVisible(); await page.evaluate(() => document.querySelector('#rotSeg [data-rotlight="1"]').click()); await expect(dot).toHaveCount(1);
+  rot = null; await page.evaluate(() => open('room-rot-2')); await expect.poll(() => page.evaluate(() => lastView?.state?.title)).toBe('신호등 나'); await ring(1000); await page.clock.runFor(10); await expect(dot).toHaveCount(0);
+});
+
 test('컨텍스트 링: agy는 서버가 준 ring으로만 그리고 위쪽 `현재`는 어느 AI든 쓴 양이다', async ({ page }) => {
   // [DT] R5: AI(agy·claude·opencode) × ring 있음/없음
   for (const [cli, input] of [['agy', 4_050_000], ['claude', 4_050_000], ['opencode', 50_000]]) app.seedRoom(`room-ring-${cli}`, { title: `링 ${cli}`, cwd: app.proj('beta-api'), seen: Date.now(), members: [{ id: cli, cli, label: cli }],

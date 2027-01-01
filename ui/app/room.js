@@ -361,6 +361,8 @@ function drawTok(view) {
   $('#roomTok').hidden = !(all.input || all.output);
   say($('#tokNow'), 'now', now); say($('#tokSum'), 'sum', all); $('#tokSum').hidden = !on;
 }
+const drawRotSeg = () => { for (const b of document.querySelectorAll('#rotSeg [data-rotlight]')) b.setAttribute('aria-pressed', String((b.dataset.rotlight === '1') === rotOn())); };
+$('#rotSeg').onclick = e => { const b = e.target.closest('[data-rotlight]'); if (!b) return; try { localStorage.setItem('dugout:rotlight', b.dataset.rotlight); } catch {} drawRotSeg(); for (const el of [...RING.keys()]) drawRing(el); };
 const drawTokSum = () => { for (const b of document.querySelectorAll('#sumSeg [data-toksum]')) b.setAttribute('aria-pressed', String((b.dataset.toksum === '1') === tokSumOn())); };
 $('#sumSeg').onclick = e => { const b = e.target.closest('[data-toksum]'); if (!b) return; try { localStorage.setItem('dugout:toksum', b.dataset.toksum); } catch {} drawTokSum(); drawTok(lastView); drawUsage(lastView); };
 drawTokSum();

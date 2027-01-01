@@ -1501,6 +1501,8 @@
   "set.sendStay": "Stay in place",
   "set.tokSum": "Show total tokens",
   "set.tokSumDesc": "Shows total tokens used in this chat next to \"Now\" at the top. Does not reset on /clear and applies to this device only.",
+  "set.rot": "Rot index light",
+  "set.rotDesc": "Shows the chat's condition next to the context ring: green (good), yellow (early, caution), red (severe). Click it to see why. Applies to this device only.",
   "set.note": "Notify me of new replies",
   "set.noteDesc": "Only on this device, when you are not looking at lycao. Click a notification to open the chat.",
   "set.noteOff": "Off",

@@ -53,7 +53,7 @@ import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
 import { watchView, watchedBy, giveWork, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
 import { findInRoom } from '../lib/room-find.mjs';
 import { adopt, pastChats, earlier, markMoved } from '../lib/adopt.mjs';
-import { rotOf } from '../lib/rot.mjs';
+import { rotOf, score } from '../lib/rot.mjs';
 import { withAgents } from '../lib/subagents.mjs';
 import { roomRing, ringOf, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
 import { orcaLinkOn, setOrcaLink, chatVisual } from '../lib/orca-chat.mjs';
@@ -122,9 +122,12 @@ setInterval(() => {
 // 세션의 대기열. sent = 보냈지만 AI가 아직 안 읽은 말 (waiting에도 나오면 한 번만)
 const queueView = (id, d) => { const sent = d ? passing(id, d.turns?.items, d.working) : []; return { queue: queueOf(id), held: heldOf(id), when: whenOf(), watches: watchView(id), ...(d && { sent, waiting: (d.waiting ?? []).filter(w => !sent.includes(w)) }) }; };
 // 컨텍스트 창: 안에 든 것과 Rot 지수. max = 화면이 아는 한 번에 담을 수 있는 크기
+//   only=rot = 신호등이 쓸 지수만(안에 든 것은 읽지 않는다), used = 기록을 읽지 않는 AI가 쓴 양. 찬 정도로만 센다
 async function contextOf(file, url) {
+  const q = url.searchParams, max = Number(q.get('max')), used = Number(q.get('used')); if (used > 0 && max > 0) return { rot: score({ pct: Math.min(100, used / max * 100) }) };
   if (!file) return {};
-  const max = Number(url.searchParams.get('max')), n = ringOf(file)?.input ?? 0, [inside, rot] = await Promise.all([insideOf(file), rotOf(file, max > 0 ? n / max * 100 : 0)]);
+  if (q.get('only') === 'rot') return { rot: await rotOf(file, max > 0 ? (ringOf(file)?.input ?? 0) / max * 100 : 0) };
+  const n = ringOf(file)?.input ?? 0, [inside, rot] = await Promise.all([insideOf(file), rotOf(file, max > 0 ? n / max * 100 : 0)]);
   return { ...inside, rot };
 }
 // 때가 된 세션에 기다리던 말을 보낸다 (lib/queue.mjs)

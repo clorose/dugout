@@ -234,17 +234,18 @@ const ctxLimit = (m, window, input = 0) => window || (/gemini|agy|1m|1000k/i.tes
 // 얼마나 찼는지 보이는 동그라미. 색은 levelOf가 정한다 (.ring.warn, .ring.hot)
 const levelOf = pct => pct >= 85 ? 'hot' : pct >= 70 ? 'warn' : '';
 function ringSvg(pct) { const r = 7, c = 2 * Math.PI * r, off = c * (1 - pct / 100); return `<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="${r}"/><circle class="fg" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>`; }
-// cap = 사용자가 정한 압축 크기 (Claude의 autoCompactWindow). cli = 이 컴퓨터에 기록이 있는 AI. Claude는 안에 든 것까지, Claude와 Codex는 Rot 지수를 물어볼 수 있다
+// cap = 사용자가 정한 압축 크기 (Claude의 autoCompactWindow). cli = 이 컴퓨터에 기록이 있는 AI. Claude는 안에 든 것까지 물어볼 수 있다. 없으면(다른 기기의 대화) 찬 정도만 보인다
 function renderCtxRing(el, input, model, window, cap, cli) {
   if (!el) return;
-  if (!input) { el.hidden = true; RING.delete(el); if (MP?.btn === el) closePick(); return; }
+  if (!input) { el.hidden = true; RING.delete(el); ROT.delete(el); if (MP?.btn === el) closePick(); return; }
   const lim = Math.min(ctxLimit(model, window, input), cap || Infinity), pct = Math.min(100, Math.round((input / lim) * 100));
-  el.hidden = false; RING.set(el, { input, lim, cli });
+  el.hidden = false; RING.set(el, { input, lim, cli, draw: [input, model, window, cap, cli] });
   for (const k of ['warn', 'hot']) el.classList.toggle(k, levelOf(pct) === k);
-  el.title = tr('tok.ctx', { pct, in: tok(input), lim: tok(lim) });
+  el.title = tr('tok.ctx', { pct, in: tok(input), lim: tok(lim) }) + rotWord(el);
   el.setAttribute('aria-label', el.title);
-  syncHtml(el, ringSvg(pct));
+  rotLight(el); syncHtml(el, ringSvg(pct) + rotDot(el));
 }
+const drawRing = el => { const r = RING.get(el); if (r) renderCtxRing(el, ...r.draw); };
 const canCloseAgent = x => x && (x.source === 'tmux' || x.source === 'pty' || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal'));
 // 읽은 답이 남아 있을 때만 안 읽음으로 되돌릴 수 있다
 const canUnread = x => x.id && !x.archived && !isNew(x) && x.status !== 'working' && !!x.reply && (x.source ? !!timeOf(x) : x.last?.kind !== 'user');
