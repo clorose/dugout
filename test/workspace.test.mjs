@@ -399,7 +399,7 @@ test('토론하는 동안 원래 파일이 바뀐 방', { timeout: 30000 }, asyn
 
   // [L2·EP] [Inv] README: 토론하는 동안 원래 폴더에서 같은 파일이 바뀌었으면 하나도 옮기지 않고 알린다
   await t.test('그사이 원래 파일이 바뀌었으면 하나도 안 옮기고 어느 파일인지 알린다. 복사 폴더는 남는다', async () => {
-    const r = await roomCommand(dir, { name: '머지', args: '' });
+    const r = await roomCommand(dir, { name: '머지', args: '', one: true });
     assert.ok(!r.done && /pay\.js/.test(r.text)); assert.ok(read(cwd, 'pay.js') === 'mine\n' && !existsSync(join(cwd, 'src/added.js')));
     assert.ok(existsSync(join(dir, 'files', 'src/added.js')) && openOf(loadState(dir)), 'AI가 고친 것은 남아 있어서 다시 할 수 있다');
   });

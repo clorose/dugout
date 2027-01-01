@@ -22,6 +22,7 @@ let n = 0;
 const chan = (src, title) => { const { dir } = E.openRoom({ key: `k${++n}`, cwd: src, seats: [{ cli: 'claude', model: null }], title, task: true }); return { dir, id: basename(dir), cwd: R.loadState(dir).cwd }; };
 let clock = Date.now();
 const add = (c, e) => R.appendHistory(c.dir, R.loadHistory(c.dir), { ts: ++clock, ...e }), ai = (c, text, more) => add(c, { kind: 'ai', id: 'claude', text, ...more }), user = (c, text) => add(c, { kind: 'user', text });
+const commit = (c, m) => { git(c.cwd, 'add', '-A'); git(c.cwd, 'commit', '-qm', m); }; // AI가 프로젝트의 규칙대로 커밋했다. lycao는 대신 커밋하지 않는다
 const talk = (c, title, more) => ({ id: c.id, title, project: 'game', cwd: c.cwd, ai: 'Claude', working: false, canTell: true, ...more });
 const run = async talks => { const back = [], said = []; await runRelays({ talks: async () => talks, back: async (id, t) => back.push([id, t]), say: async (id, t) => said.push([id, t]) }); return { back, said }; };
 const check = async () => { const said = []; await checkWatches(watchedRooms(), { detail: async id => roomAnswer(id), say: async (id, t) => said.push([id, t]), ask: wakeText, over: landedFor }); return said; };
@@ -44,7 +45,7 @@ test('기다리기: 끝나면 합쳐도 된다고 적은 것을 묻지 않고 �
   assert.deepEqual(await run([talk(a, '모델'), talk(b, '게임')]), { back: [], said: [] }); assert.equal(hasRelays(), false);
   assert.deepEqual(watchesOf(b.id).map(w => [w.subject, w.title, w.task]), [[a.id, 'game · 모델', '모델을 게임에 넣기']]);
   assert.deepEqual(await check(), []); // 아직 아무 답도 없다
-  user(a, '깎아'); writeFileSync(join(a.cwd, 'model.txt'), 'm\n'); ai(a, '다 깎았습니다', { merge: { title: 'feat: 모델' } });
+  user(a, '깎아'); writeFileSync(join(a.cwd, 'model.txt'), 'm\n'); commit(a, 'feat: 모델'); ai(a, '다 깎았습니다', { merge: { title: 'feat: 모델' } });
   const [[to, text], ...rest] = await check(); assert.equal(to, b.id); assert.equal(rest.length, 0);
   assert.match(text, /^\[lycao\]/); for (const x of [ko('relay.merged', { into: 'main' }), '모델을 게임에 넣기', '다 깎았습니다', a.id]) assert.ok(text.includes(x), x);
   assert.equal(readFileSync(join(src, 'model.txt'), 'utf8'), 'm\n'); assert.equal(git(src, 'log', '-1', '--format=%s'), 'feat: 모델'); assert.deepEqual(await check(), []); assert.ok(text.includes(`[[done: ${a.id}]]`)); assert.deepEqual(watchesOf(b.id).map(w => [w.goal, w.busy, !!w.stay]), [[true, false, false]]); assert.deepEqual(await reached(b, a.id), []);
@@ -60,7 +61,7 @@ test('기다리기: 묻고 멈춘 것이나 안 합친 것도 그대로 알리�
   assert.match(first, koRe('relay.stay')); assert.deepEqual(watchesOf(b.id).map(w => [w.stay, w.busy]), [[true, false]]); // 화면이 '머지 대기 중'으로 보인다
   assert.deepEqual(await check(), []); // 다 들어갈 때까지 계속 기다리되, 같은 답으로 또 깨우지 않는다
   wait(); assert.deepEqual(await check(), []);
-  ai(a, '빨강으로 했습니다', { merge: { title: 'feat: 빨강' } }); assert.match((await check())[0][1], koRe('relay.merged', { into: 'main' })); assert.deepEqual(await check(), []); assert.deepEqual(await reached(b, a.id), []);
+  commit(a, 'feat: 빨강'); ai(a, '빨강으로 했습니다', { merge: { title: 'feat: 빨강' } }); assert.match((await check())[0][1], koRe('relay.merged', { into: 'main' })); assert.deepEqual(await check(), []); assert.deepEqual(await reached(b, a.id), []);
 });
 
 // 근거: 사용자 요구. 저쪽이 한 번 멈췄다고 끝난 것으로 치지 않고, 맡긴 목적을 이루면 꺼진다
@@ -115,7 +116,7 @@ test('버튼으로 넘기기: 이 대화가 끝나면 합친 뒤 저 대화에 �
   give(); assert.deepEqual(watchView(a.id).map(w => [w.subject, w.title, w.task, w.give]), [[b.id, 'game · 게임', '게임에 넣기', true]]); assert.equal(watchView(b.id)[0].title, 'game · 모델');
   removeWatch(b.id + 'x', watchView(a.id)[0].id); assert.equal(watchView(a.id).length, 1); removeWatch(a.id, watchView(a.id)[0].id); assert.deepEqual([watchView(a.id), watchView(b.id)], [[], []]);
   give(); assert.deepEqual(await check(), []); // 아직 아무 답도 없다
-  writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '다 깎았습니다', { merge: { title: 'feat: 모델' } });
+  writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); commit(a, 'feat: 모델'); ai(a, '다 깎았습니다', { merge: { title: 'feat: 모델' } });
   const said = await check(); assert.equal(said.length, 1); assert.equal(said[0][0], b.id); for (const x of ['[lycao]', '게임에 넣기', '다 깎았습니다', 'git merge main']) assert.ok(said[0][1].includes(x), x); assert.match(said[0][1], koRe('watch.giveMsg'));
   assert.ok(existsSync(join(src, 'm.txt'))); assert.deepEqual(await check(), []); assert.equal(watchView(a.id).length, 1); await reached(b, a.id); assert.deepEqual(watchView(a.id), []);
   addWatch(b.id, a.id, { task: '먼저 맡긴 일' }); give(); assert.equal(watchView(b.id).length, 1); assert.equal(watchView(b.id)[0].task, '먼저 맡긴 일\n게임에 넣기'); // 기다리던 일을 지우지 않는다
@@ -125,11 +126,11 @@ test('버튼으로 넘기기: 이 대화가 끝나면 합친 뒤 저 대화에 �
 
 test('넘기기: 답을 마친 뒤 먼저 합치고 보낸다. 합치지 못하면 보내지 않고 시킨 대화에 알린다', async () => {
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'), all = [talk(a, '모델'), talk(b, '게임')]; user(a, '끝나면 게임 방에 넣으라고 해');
-  writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '끝냈습니다', { merge: { title: 'feat: 모델' } }); postRelay(a.id, { op: 'tell', to: '게임', text: 'm.txt를 넣어 줘' });
+  writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); commit(a, 'feat: 모델'); ai(a, '끝냈습니다', { merge: { title: 'feat: 모델' } }); postRelay(a.id, { op: 'tell', to: '게임', text: 'm.txt를 넣어 줘' });
   R.postToInbox(a.dir, '잠깐'); assert.deepEqual(await run(all), { back: [], said: [] }); assert.equal(hasRelays(), true); R.takeInbox(a.dir, R.listInbox(a.dir)[0].id); // 아직 일하는 중이면 미룬다
   const { back, said } = await run(all); assert.deepEqual(back, []); assert.equal(said.length, 1); assert.equal(said[0][0], b.id); for (const x of ['m.txt를 넣어 줘', a.id, 'git merge main']) assert.ok(said[0][1].includes(x), x);
   assert.ok(existsSync(join(src, 'm.txt'))); assert.ok(R.loadHistory(a.dir).some(e => e.event === 'told')); assert.equal(hasRelays(), false);
-  const c = chan(src, '충돌'); writeFileSync(join(c.cwd, 'a.txt'), '저쪽\n'); writeFileSync(join(src, 'a.txt'), '이쪽\n'); git(src, 'commit', '-qam', '이쪽'); ai(c, '끝', { merge: { title: 'x' } }); postRelay(c.id, { op: 'tell', to: b.id, text: '넣어' });
+  const c = chan(src, '충돌'); writeFileSync(join(c.cwd, 'a.txt'), '저쪽\n'); writeFileSync(join(src, 'a.txt'), '이쪽\n'); git(src, 'commit', '-qam', '이쪽'); commit(c, 'x'); ai(c, '끝', { merge: { title: 'x' } }); postRelay(c.id, { op: 'tell', to: b.id, text: '넣어' });
   const r = await run([...all, talk(c, '충돌')]); assert.deepEqual(r.said, []); assert.equal(r.back[0][0], c.id);
 });
 
@@ -137,7 +138,7 @@ test('넘기기: 합치지 않은 변경이 있으면 보내지 않고 먼저 �
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'), all = [talk(a, '모델'), talk(b, '게임')], tell = async () => { postRelay(a.id, { op: 'tell', to: '게임', text: 'm.txt를 넣어' }); return run(all); };
   user(a, '끝나면 게임 방에 시켜'); writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '만들었습니다');
   const r = await tell(); assert.deepEqual(r.said, []); assert.equal(r.back[0][0], a.id); assert.match(r.back[0][1], /\[\[merge: /); assert.ok(r.back[0][1].includes('m.txt를 넣어'));
-  user(a, r.back[0][1]); ai(a, '합칩니다', { merge: { title: 'feat: m' } }); assert.equal((await tell()).said.length, 1); assert.ok(existsSync(join(src, 'm.txt')));
+  user(a, r.back[0][1]); commit(a, 'feat: m'); ai(a, '합칩니다', { merge: { title: 'feat: m' } }); assert.equal((await tell()).said.length, 1); assert.ok(existsSync(join(src, 'm.txt')));
   const c = chan(src, '셋'), more = [...all, talk(c, '셋')]; writeFileSync(join(c.cwd, 'c.txt'), 'c\n'); user(c, '모델 방 끝나면 받아'); ai(c, '네'); addWatch(c.id, b.id, { task: 'x' }); postRelay(c.id, { op: 'tell', to: b.id, text: '커밋하고 합쳐 줘' }); assert.equal((await run(more)).said.length, 1);
   postRelay(c.id, { op: 'tell', to: a.id, text: '해' }); const held = await run([...more]); user(c, held.back[0][1]); ai(c, '합치지 말라고 하셨습니다'); postRelay(c.id, { op: 'tell', to: a.id, text: '해' }); assert.equal((await run(more)).said.length, 1); // 다시 그대로 보내면 보낸다
 });
@@ -171,7 +172,9 @@ test('채팅의 [[push]]: 사용자가 시켰을 때만, 먼저 합치고 lycao�
   const a = chan(src, '모델'), all = [talk(a, '모델')], push = async (text = '') => { postRelay(a.id, { op: 'push', to: '', text }); const r = await run(all); await pushesDone(); assert.equal(hasRelays(), false); assert.deepEqual(r.said, []); return r.back[0]?.[1]; };
   user(a, '푸시 버튼 만들어'); writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '끝', { merge: { title: 'feat: m' } }); assert.match(await push(), koRe('push.notAsked')); assert.equal(existsSync(join(src, 'm.txt')), false); // 시키지 않았으면 합치지도 않는다
   user(a, '푸시 드가자'); ai(a, '올리겠습니다'); assert.match(await push(), koRe('push.notAsked')); assert.match(await push('배포 드가자'), koRe('push.notAsked')); const first = await push('푸시 드가자'); assert.match(first, koRe('push.unmerged', { into: 'main', files: 1, commits: 0 })); assert.equal(top(), '처음');
-  user(a, first); ai(a, '합치고 올리겠습니다', { merge: { title: 'feat: m' } }); assert.equal(await push('푸시 드가자'), undefined); assert.equal(top(), 'feat: m'); assert.equal(R.loadHistory(a.dir).at(-1).event, 'pushed');
+  user(a, first); ai(a, '합치고 올리겠습니다', { merge: { title: 'feat: m' } }); const loose = await push('푸시 드가자'); assert.match(loose, koRe('push.uncommitted', { n: 1 })); assert.equal(git(src, 'log', '-1', '--format=%s'), '처음'); // lycao가 대신 묶어 커밋하지 않는다
+  user(a, loose); ai(a, '올리겠습니다', { merge: { title: 'feat: m' } }); assert.match(await push('푸시 드가자'), koRe('push.notMerged')); // 또 그대로면 되풀이하지 않고 사용자에게 알리게 한다
+  git(a.cwd, 'add', '-A'); git(a.cwd, 'commit', '-qm', 'feat: m'); ai(a, '커밋했습니다', { merge: { title: 'feat: m' } }); assert.equal(await push('푸시 드가자'), undefined); assert.equal(top(), 'feat: m'); assert.equal(R.loadHistory(a.dir).at(-1).event, 'pushed');
   ai(a, '또'); assert.match(await push('푸시 드가자'), koRe('push.notAsked')); // 한 번 시킨 것은 한 번만
 });
 

@@ -22,7 +22,7 @@ let seq = 0;
 const key = () => `channel-${++seq}`;
 const SEATS = { duo: [{ cli: 'claude', model: null }, { cli: 'codex', model: null }], trio: [{ cli: 'claude', model: null }, { cli: 'codex', model: null }, { cli: 'glm', model: null }] };
 const open = (opts = {}) => E.openRoom({ key: key(), cwd: work, seats: SEATS.duo, title: `방 ${++seq}`, ...opts });
-const run = (dir, text) => E.roomCommand(dir, E.parseCommand(text));
+const run = (dir, text, more) => E.roomCommand(dir, { ...E.parseCommand(text), ...more });
 const ids = dir => R.loadState(dir).members.map(m => m.id);
 const texts = dir => R.loadHistory(dir).map(e => e.text);
 const pending = dir => readdirSync(join(dir, 'control'));
@@ -347,7 +347,8 @@ test('작업 방의 !머지: 바뀐 파일을 커밋해 원래 폴더의 지금 
   const { dir, src, state } = task();
   writeFileSync(join(state.cwd, 'pay.ts'), 'export const fee = 200;\n');
   writeFileSync(join(state.cwd, 'refund.ts'), 'export const refund = true;\n');
-  const r = await run(dir, '!머지');
+  const no = await run(dir, '!머지'); assert.deepEqual([no.done, no.uncommitted.files.sort()], [undefined, ['pay.ts', 'refund.ts']]); assert.equal(git(state.cwd, 'rev-parse', 'HEAD'), git(src, 'rev-parse', 'HEAD')); // 시키지 않으면 묶지 않는다
+  const r = await run(dir, '!머지', { one: true });
   assert.deepEqual([r.done, r.closed], [true, undefined]);
   assert.deepEqual([r.git.into, r.git.n], ['main', 1]);
   assert.match(r.text, koRe('eng.merged', { into: 'main', n: '1' }));
@@ -379,7 +380,7 @@ test('작업 방의 !버리기: 워크트리와 브랜치를 지우고 원래 �
 test('작업 방의 !머지: 바뀐 것이 없으면 합칠 것이 없다고 알리고 채팅과 워크트리를 그대로 둔다', async () => {
   // [L2·BV] 바뀐 파일 0개. 새 요구 R3
   const { dir, src, state } = task(), head = git(src, 'rev-parse', 'HEAD');
-  const r = await run(dir, '!머지');
+  const r = await run(dir, '!머지', { one: true });
   assert.equal(r.closed, undefined);
   assert.doesNotMatch(r.text, /닫았|끝났/);
   assert.deepEqual([git(src, 'rev-parse', 'HEAD'), made(src)], [head, [state.worktree.branch]]);
@@ -392,7 +393,7 @@ test('머지한 작업 방은 이어서 고쳐 또 합치고 토론으로도 바
   const { dir, src, state } = task();
   for (const [fee, n] of [[200, 1], [300, 2]]) {
     writeFileSync(join(state.cwd, 'pay.ts'), `export const fee = ${fee};\n`);
-    const r = await run(dir, '!머지');
+    const r = await run(dir, '!머지', { one: true });
     assert.deepEqual([r.done, r.closed, r.git?.n], [true, undefined, 1], r.text);
     assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), `export const fee = ${fee};\n`);
     assert.equal(git(src, 'rev-list', '--count', 'HEAD'), String(n + 1));
@@ -450,7 +451,7 @@ for (const [name, commit, other, committed] of [
   if (commit) { git(app, 'add', '-A'); git(app, 'commit', '-q', '-m', 'inner'); }
   if (other) writeFileSync(join(state.cwd, 'pay.ts'), 'export const fee = 200;\n');
   if (committed) { git(state.cwd, 'add', '-A'); git(state.cwd, 'commit', '-q', '-m', 'ai'); }
-  const r = await run(dir, '!머지');
+  const r = await run(dir, '!머지', { one: true });
   assert.equal(r.done, true, r.text); // 실패 오류 글에도 폴더 이름이 들어가므로 성공했는지 먼저 본다
   assert.match(r.text, /newapp/);
   assert.equal(readFileSync(join(src, 'pay.ts'), 'utf8'), `export const fee = ${other ? 200 : 100};\n`);
