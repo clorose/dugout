@@ -340,7 +340,7 @@ function open(id, go = true) {
   $('#chat').classList.toggle('coach', isCoach(id)); if (isCoach(id) && $('#people').dataset.view === 'who') openSide(null);
   current = id; currentAgent = null; autoscroll = true; logTop = 0; markSel();
   input.value = DRAFTS[id] ?? ''; grow(); syncSend();
-  lastView = null; PROG = null; PART.err = null; delete LOGAT[id]; if (logOf !== id) clearRoom(id); // 위쪽 단추보다 먼저. 앞 채널의 단추가 새 채널에 걸리지 않게
+  lastView = null; PROG = null; PART.err = null; delete LOGAT[id]; delete LOGEND[id]; closeChatFind(false); if (logOf !== id) clearRoom(id); // 위쪽 단추보다 먼저. 앞 채널의 단추가 새 채널에 걸리지 않게
   $('#roomActs').innerHTML = ''; renderRoomActs();
   const had = VIEWS.get(id); if (had && logOf !== id) { applyView(had); logOf = id; } // 한 번 연 채팅은 보던 것을 바로 보이고 달라진 것만 받는다
   linkRoom(id);

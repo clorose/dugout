@@ -51,6 +51,7 @@ import { freeHome, keptText } from '../lib/tidy.mjs';
 import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, stopHeld, deliver } from '../lib/queue.mjs';
 import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
 import { watchView, watchedBy, giveWork, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
+import { findInRoom } from '../lib/room-find.mjs';
 import { adopt, pastChats, earlier, markMoved } from '../lib/adopt.mjs';
 import { rotOf } from '../lib/rot.mjs';
 import { withAgents } from '../lib/subagents.mjs';
@@ -760,7 +761,7 @@ async function roomRoute(req, res, url) {
     const id = decodeURIComponent(sv[1]), name = decodeURIComponent(sv[2]); return sendShown(req, res, safeId(id) && shownPath(dirOf(id), name), name);
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|unask|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|pull|discard|switch|title|context|commands|watch|before|part|left|file|vsc)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|unask|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|pull|discard|switch|title|context|commands|watch|before|part|find|left|file|vsc)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
@@ -821,6 +822,7 @@ async function roomRoute(req, res, url) {
     // 다른 곳에서 옮겨 온 채널의 앞 대화 (lib/adopt.mjs)
     // 줄여 보낸 앞쪽 말의 전문 (lib/lite-history.mjs)
     if (req.method === 'GET' && action === 'part') { const n = k => Math.max(0, Math.trunc(Number(url.searchParams.get(k))) || 0); return json(res, 200, { items: loadHistory(dir).slice(n('from'), n('to')) }); }
+    if (req.method === 'GET' && action === 'find') { const ac = new AbortController(); res.on('close', () => ac.abort()); return json(res, 200, await findInRoom(id, dir, url.searchParams.get('q'), { signal: ac.signal })); }
     if (req.method === 'GET' && action === 'before') { const at = url.searchParams.get('at'); return json(res, 200, await earlier(id, at == null ? null : Number(at)).catch(() => null) ?? { items: [], start: 0 }); }
     // 1:1 채널만 다른 대화의 답을 받는다 (토론에 넣으면 토론이 새로 시작된다). 넘기기(give)는 토론도 된다
     if (req.method === 'POST' && action === 'watch') { try { const b = await readBody(req); if (!['remove', 'give'].includes(b.op) && loadState(dir)?.mode !== 'solo') return json(res, 400, { error: tt('err.badRequest') }); setWatch(id, b); return json(res, 200, { watches: watchView(id) }); } catch (e) { return json(res, 400, { error: e.message }); } }

@@ -43,9 +43,8 @@ async function goSaid(x) {
   const id = x.room, log = $('#log'); open(id);
   for (let i = 0; i < 100 && current === id && !(logOf === id && lastView); i++) await new Promise(r => setTimeout(r, 100));
   if (current !== id || !lastView) return;
-  const h = lastView.history, at = h.findIndex(e => e.ts >= x.ts); if (at < 0) return;
-  autoscroll = false; showFrom(h, at - 10); await loadPart(h.slice(backTo(h, at - 10))); if (current !== id) return;
-  drawLog(lastView); const el = log.querySelector(x.ask ? `[data-said-ask="${CSS.escape(x.uuid.split(/[:#]/)[1])}"]` : `[data-said-at="${x.ts}"]`); if (!el) return;
+  if (!await showAround(x.ts, () => current === id)) return;
+  const el = log.querySelector(x.ask ? `[data-said-ask="${CSS.escape(x.uuid.split(/[:#]/)[1])}"]` : `[data-said-at="${x.ts}"]`); if (!el) return;
   if (el.nodeName === 'DETAILS') el.open = true; el.scrollIntoView({ block: 'center' }); autoscroll = false; logTop = log.scrollTop; flash(el);
 }
 $('#dashQ').oninput = e => {
@@ -214,6 +213,7 @@ function roomMenu(b) { // 막 열어서 대화를 아직 못 읽었을 수 있�
   const id = current, was = moreWas; moreWas = false; closeAgentMenu(); if (was) return;
   const r = b.getBoundingClientRect(), solo = (itemOf(id) ?? curState)?.mode === 'solo';
   showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, [
+    { label: tr('chat.find'), sub: /Mac|iP/.test(navigator.platform) ? '⌘F' : 'Ctrl+F', run: () => openChatFind() },
     ...(solo && mergeable(itemOf(id)) ? [{ label: tr('merge.open'), sub: tr('merge.menuSub', { files: itemOf(id).files, commits: itemOf(id).commits }), run: () => openMerge(id) }] : []),
     ...(itemOf(id)?.canPull ? [{ label: tr('pull.menu'), sub: itemOf(id).behind ? tr('pull.count', itemOf(id).behind) : tr('pull.zero'), run: () => openPull(id) }] : []),
     ...debateActs(id, solo),

@@ -167,7 +167,7 @@ $('#send').onclick = async () => {
   }
   const text = raw, slot = DRAFTS[slotKey(id)];
   input.value = ''; delete DRAFTS[id]; delete DRAFTS[slotKey(id)]; grow(); syncSend();
-  if (sendDown()) { autoscroll = true; logTop = 0; $('#log').scrollTop = $('#log').scrollHeight; } else autoscroll = false;
+  if (sendDown()) { toNow(); autoscroll = true; logTop = 0; $('#log').scrollTop = $('#log').scrollHeight; } else autoscroll = false;
   const r = await post('message', { text, slot, ...(curState?.coach && DASHDATA && { talks: projTalks(curState.coach).flat().map(x => x.id) }) });
   if (r.error) DRAFTS[slotKey(id)] = slot;
   if (r.error && current !== id) DRAFTS[id] = raw;
@@ -461,7 +461,7 @@ const CTX_ROW = '.dr[data-id], .dr[data-agent], .dr[data-sid]';
 }
 document.addEventListener('mousedown', e => { if (ctxMenu && !ctxMenu.contains(e.target)) closeCtx(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(true); });
-const syncEnd = (box, btn) => { if (box && btn) btn.hidden = box.scrollHeight - box.scrollTop - box.clientHeight < 240; };
+const syncEnd = (box, btn) => { if (box && btn) btn.hidden = !(box.id === 'log' && LOGEND[current] != null) && box.scrollHeight - box.scrollTop - box.clientHeight < 240; };
 // 스크롤 신호는 한 박자 늦게 온다. 위로 올린 직후에 새 말이 그려져도 끌려 내려가지 않게, 마지막 신호 때의 자리(top)보다 올라가 있는지 직접 본다
 const rolledUp = (l, top) => l.scrollTop < top - 1 && l.scrollHeight - l.scrollTop - l.clientHeight >= 60;
 // 맨 아래를 따라가는 것은 위로 올렸을 때만 그만둔다. 멀리 있다는 것만으로 그만두면, 맨 아래로 내려가는 도중에 그림이 뜨거나 답이 길어질 때 거기서 멈춘다
@@ -469,7 +469,7 @@ let logTop = 0;
 const logLow = () => autoscroll && !rolledUp($('#log'), logTop);
 // 내린 자리를 바로 적는다. 진행 상황이 짧아지면 자리도 같이 올라가는데, 적지 않으면 곧이어 길어질 때 사용자가 올린 것으로 안다
 const followLog = () => { if (logLow()) logDown(); };
-$('#log').onscroll = () => { const l = $('#log'); if (rolledUp(l, logTop)) autoscroll = false; else if (l.scrollHeight - l.scrollTop - l.clientHeight < 60) autoscroll = true; logTop = l.scrollTop; syncEnd(l, $('#logEnd')); };
+$('#log').onscroll = () => { const l = $('#log'); if (rolledUp(l, logTop)) autoscroll = false; else if (l.scrollHeight - l.scrollTop - l.clientHeight < 60) autoscroll = LOGEND[current] == null; logTop = l.scrollTop; syncEnd(l, $('#logEnd')); };
 let agentTop = 0, agentAtEnd = true;
 $('#agentBody').addEventListener('scroll', () => {
   const l = $('#agentBody'), near = l.scrollHeight - l.scrollTop - l.clientHeight < 40;
@@ -512,7 +512,7 @@ function slideEnd(box) {
   const near = box.scrollHeight - box.clientHeight * 1.5; if (box.scrollTop < near) box.scrollTop = near;
   box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
 }
-$('#logEnd').onclick = () => { autoscroll = true; logTop = 0; slideEnd($('#log')); };
+$('#logEnd').onclick = () => { toNow(); autoscroll = true; logTop = 0; slideEnd($('#log')); };
 $('#agentEnd').onclick = () => { agentPin = null; agentAtEnd = true; agentTop = 0; slideEnd($('#agentBody')); };
 // 오른쪽 칸 하나를 둘이 나눠 쓴다: 토큰 단추 = 사용량(use), 참가자 단추 = 대화상대(who). 연 단추를 다시 누르면 닫는다
 function openSide(view) {
