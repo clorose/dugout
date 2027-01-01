@@ -208,10 +208,10 @@ async function loadTrash() {
   const r = await api('/api/trash').then(x => x.json()).catch(() => null);
   if (!r) return false;
   if (!Array.isArray(r.items)) return;
-  TRASH = r;
+  TRASH = r; trashGone();
   if (FILTER === 'trash') renderDash(); else renderNav();
 }
-const trashRow = x => `<div class="dr idle" data-trash="${esc(x.id)}">${x.files ? `<span class="fc tfile" aria-hidden="true">${ICON.trash}</span>` : face((x.members ?? []).map(m => m.cli))}
+const trashRow = x => `<div class="dr idle ${currentArch === `trash:${x.id}` ? 'sel' : ''}" data-trash="${esc(x.id)}" role="link" tabindex="0">${x.files ? `<span class="fc tfile" aria-hidden="true">${ICON.trash}</span>` : face((x.members ?? []).map(m => m.cli))}
     <div class="l0"><span class="tt">${esc(x.files ? tr('trash.filesTitle', { project: x.projectName, n: x.files, file: x.title }) : x.title)}</span><span class="tm">${ago(x.deletedAt)}</span></div>
     ${whLine({ projectName: x.projectName }, whItem(WH.lycao(), `${x.files ? tr('trash.files') : tr(x.mode === 'solo' ? 'new.modeSolo' : x.mode === 'group' ? 'new.modeGroup' : 'new.modeDebate')} · ${tr('trash.daysLeft', { n: x.daysLeft })}`))}
     <div class="acts"><button type="button" class="btn sm" data-tr-restore="${esc(x.id)}">${esc(tr('trash.restore'))}</button><button type="button" class="btn ghost sm danger" data-tr-del="${esc(x.id)}">${ICON.trash}${esc(tr('trash.deleteForever'))}</button><span class="aerr" role="alert"></span></div></div>`;

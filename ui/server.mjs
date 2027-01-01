@@ -89,7 +89,7 @@ import { fetchSkill, installSkill, listSkills, lookRepo, removeSkill, setSkill }
 import { aiVersions, autoUpdateAi, updateAi } from '../lib/ai-update.mjs';
 import { usageNow } from '../lib/usage.mjs';
 import { SUPPORTED_LOCALES, clearI18nCache, resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
-import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash } from '../lib/trash.mjs';
+import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash, readTrash, viewTrash } from '../lib/trash.mjs';
 import { createHash } from 'node:crypto';
 import { tilde, untilde, groupRoots, rootsLocked, addRoot, removeRoot, initRoots, under, isDir, byName, subdirs, checkCwd, ASKS, SCAN_SKIP, makeFolder } from '../lib/folders.mjs';
 
@@ -355,10 +355,12 @@ async function handle(req, res) {
   if (req.method === 'DELETE' && p === '/api/trash') {
     try { return json(res, 200, emptyTrash()); } catch (e) { return json(res, 400, { error: e.message }); }
   }
-  const tm = p.match(/^\/api\/trash\/([^/]+)(?:\/(restore))?$/);
+  const tm = p.match(/^\/api\/trash\/([^/]+)(?:\/(restore|file))?$/);
   if (tm) {
     const id = decodeURIComponent(tm[1]), act = tm[2];
     try {
+      if (req.method === 'GET' && !act) return json(res, 200, viewTrash(id, { q: url.searchParams.get('q') ?? '', page: Number(url.searchParams.get('page')) }));
+      if (req.method === 'GET' && act === 'file') return sendFile(req, res, url, { read: (path, from) => readTrash(id, path, from) });
       if (req.method === 'POST' && act === 'restore') return json(res, 200, restoreTrash(id));
       if (req.method === 'DELETE' && !act) return json(res, 200, deleteTrash(id));
     } catch (e) { return json(res, 400, { error: e.message }); }
@@ -743,8 +745,8 @@ function sendShown(req, res, f, name) {
 function sendFile(req, res, url, where) {
   const q = url.searchParams, dest = req.headers['sec-fetch-dest'];
   if (!where) return json(res, 200, { no: 'far' });
-  const from = q.get('from'), base = from && findFile(from, where); // 연 문서 안의 링크는 그 문서가 있는 폴더에서 찾는다
-  const f = openedFile(q.get('path'), { ...where, from: base && !base.no ? base.full : null });
+  const from = q.get('from'), base = from && !where.read && findFile(from, where); // 연 문서 안의 링크는 그 문서가 있는 폴더에서 찾는다
+  const f = where.read ? where.read(q.get('path'), from) : openedFile(q.get('path'), { ...where, from: base && !base.no ? base.full : null });
   if (q.get('raw') !== '1') { const { buf, ...o } = f; return json(res, 200, f.kind === 'html' ? { ...o, text: undefined } : o); }
   if (['audio', 'video'].includes(f.kind) && sendMedia(req, res, f.full)) return;
   if (f.kind === 'image') { res.writeHead(200, { ...shownHeaders(`x.${f.ext}`), 'cache-control': 'no-cache' }); return res.end(f.buf); }

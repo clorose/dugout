@@ -164,7 +164,7 @@ function showPane(id) {
   for (const s of ['firstView', 'emptyView', 'hqView', 'agentView', 'srvView', 'codeView', 'newView', 'chat']) $('#' + s).hidden = s !== id;
   if (id !== 'chat') openSide(null);
 }
-const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentArch && r.dataset.arch === currentArch) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
+const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentArch && (r.dataset.arch === currentArch || `trash:${r.dataset.trash}` === currentArch)) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
 
 // 토론에서 바꾼 파일을 원래 폴더로 옮기거나 두고 가는 버튼 (채널 화면 위쪽). 옮기지 않으면 지워지므로 먼저 묻는다. 1:1의 머지는 merge.js
 async function rowAct(b) {
@@ -257,6 +257,7 @@ $('#dashBody').onclick = e => {
   if (sb) { const x = srvList().find(x => x.id === r.dataset.sid); if (x && !sb.disabled) rowSrv(sb, x); return; }
   if (r?.dataset.sid) { const x = srvList().find(x => x.id === r.dataset.sid); if (x) openServer(x); }
   else if (r?.dataset.arch) openArch(r.dataset.arch);
+  else if (r?.dataset.trash && !e.target.closest('.acts')) openTrash(r.dataset.trash);
   else if (r?.dataset.agent) openAgent(r.dataset.agent);
   else if (r?.dataset.id) open(r.dataset.id);
 };

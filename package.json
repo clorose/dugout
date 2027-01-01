@@ -269,6 +269,7 @@
     "ui/app/fileview.js",
     "ui/app/code.js",
     "ui/app/find.js",
+    "ui/app/trash.js",
     "ui/app/folders.js",
     "ui/app/font.js",
     "ui/app/group.js",

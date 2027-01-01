@@ -52,7 +52,7 @@ const ROUTES = [
   ['GET', '/'], ['GET', '/avatars/claude.png'], ['GET', '/vendor/sortable.min.js'], ['GET', '/vendor/highlight.min.js'], ['GET', '/app.css'], ['GET', '/app/core.js'],
   ['GET', '/api/adapters'], ['GET', '/api/setup'], ['GET', '/api/usage'], ['GET', '/api/changelog'], ['GET', '/api/update'], ['POST', '/api/update'],
   ['GET', '/api/i18n'], ['POST', '/api/i18n'],
-  ['GET', '/api/trash'], ['DELETE', '/api/trash'], ['POST', '/api/trash/old-room/restore'], ['DELETE', '/api/trash/old-room'],
+  ['GET', '/api/trash'], ['GET', '/api/trash/old-room'], ['GET', '/api/trash/old-room/file'], ['DELETE', '/api/trash'], ['POST', '/api/trash/old-room/restore'], ['DELETE', '/api/trash/old-room'],
   ['GET', '/api/dashboard'], ['POST', '/api/load'], ['POST', '/api/stall'],
   ['GET', '/api/projects/code'], ['POST', '/api/projects/code'],
   ['GET', '/api/skills'], ['POST', '/api/skills'], ['GET', '/api/ai-update'], ['POST', '/api/ai-update'], ['POST', '/api/folders/new'], ['POST', '/api/folders/finder'],
@@ -151,7 +151,7 @@ test('상태를 바꾸는 라우트는 GET으로 부르면 없는 경로이고 �
 
 // [L2·EP·invalid] 없는 경로와 받지 않는 메서드
 test('없는 경로와 받지 않는 메서드는 404 JSON으로 답한다', { timeout: 10000 }, async t => {
-  for (const [method, path] of [['GET', '/api/no-such-route'], ['GET', '/index.html'], ['GET', '/../lib/guard.mjs'], ['GET', '/avatars/../../package.json'], ['GET', '/app/../server.mjs'], ['GET', '/app/none.js'], ['PUT', '/api/aliases'], ['PATCH', '/api/manager'], ['DELETE', '/api/rooms/guard-room'], ['POST', '/'], ['GET', '/api/trash/guard-room'], ['POST', '/api/trash/guard-room']])
+  for (const [method, path] of [['GET', '/api/no-such-route'], ['GET', '/index.html'], ['GET', '/../lib/guard.mjs'], ['GET', '/avatars/../../package.json'], ['GET', '/app/../server.mjs'], ['GET', '/app/none.js'], ['PUT', '/api/aliases'], ['PATCH', '/api/manager'], ['DELETE', '/api/rooms/guard-room'], ['POST', '/'], ['PUT', '/api/trash/guard-room'], ['POST', '/api/trash/guard-room']])
     await t.test(`${method} ${path}`, async () => {
       const res = await ask(method, path);
       assert.equal(res.status, 404); assert.equal(typeof res.json?.error, 'string');

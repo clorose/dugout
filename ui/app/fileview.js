@@ -22,13 +22,13 @@ async function codeHtml(name, text) {
 }
 
 async function openFile(target, from = '') {
-  const id = current ?? currentAgent; if (!id) return;
-  const { path, a, b } = fileLines(target), log = current ? $('#log') : $('#agentBody'), old = FV;
+  const bin = trashFiles(), id = current ?? currentAgent ?? bin; if (!id) return;
+  const { path, a, b } = bin && !from ? { path: target } : fileLines(target), log = current ? $('#log') : $('#agentBody'), old = FV;
   if (!old) { const v = document.createElement('section'); v.className = 'fview'; v.tabIndex = -1; log.after(v); log.inert = true; FV = { box: v, log, at: fileAt(), back: document.activeElement }; if (!history.state?.file) history.pushState({ file: 1 }, ''); }
-  const me = FV = { ...FV, id, base: `/api/${current ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/file`, full: null };
+  const me = FV = { ...FV, id, base: `/api/${bin ? 'trash' : current ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/file`, full: null };
   const name = path.replace(/#[^/]*$/, '').split('/').pop(), draw = (label, title, html) => {
     me.box.setAttribute('aria-label', label);
-    me.box.innerHTML = `<div class="fvbar"><button type="button" class="fvback" data-fvback><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>${esc(tr('file.back'))}<em hidden>${esc(tr('wait.new'))}</em></button><span class="fvpath" title="${esc(title)}"><bdi dir="ltr">${esc(label)}</bdi></span></div><div class="fvbody" tabindex="0"></div>`;
+    me.box.innerHTML = `<div class="fvbar"><button type="button" class="fvback" data-fvback><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>${esc(tr(bin ? 'trash.fileList' : 'file.back'))}<em hidden>${esc(tr('wait.new'))}</em></button><span class="fvpath" title="${esc(title)}"><bdi dir="ltr">${esc(label)}</bdi></span></div><div class="fvbody" tabindex="0"></div>`;
     me.box.querySelector('.fvbody').innerHTML = html; fileNews();
   };
   draw(name, name, '<div class="dskel"></div><div class="dskel"></div>'); me.box.focus({ preventScroll: true });
