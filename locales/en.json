@@ -1892,6 +1892,8 @@
   "merge.titleMany": "chore: update {file} and {n} more",
   "merge.titleNone": "chore: update files",
   "merge.uncommitted": "Not merged: {n} files are not committed yet. Commit them first.",
+  "merge.one": "Merge as a single commit now",
+  "merge.how": "The AI in this chat commits the uncommitted files following the project's commit rules, then lycao merges.",
   "uncommitted.ask": "[lycao] The user pressed `Merge`, but {n} files are not committed, so nothing was merged. Commit them following the user's and the project's commit rules.",
   "uncommitted.files": "Uncommitted files: {files}",
   "uncommitted.how": "If those rules require approval first, do not commit; ask. Once everything is committed, end your reply with `[[merge: commit title]]` and lycao will continue the merge.",

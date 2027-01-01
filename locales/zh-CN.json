@@ -1892,6 +1892,8 @@
   "merge.titleMany": "chore: 修改 {file} 等另外 {n} 个文件",
   "merge.titleNone": "chore: 修改文件",
   "merge.uncommitted": "有 {n} 个文件尚未提交，因此没有合并。请先提交。",
+  "merge.one": "直接作为一个提交合并",
+  "merge.how": "未提交的文件由本对话的 AI 按项目的提交规则提交，然后再合并。",
   "uncommitted.ask": "[lycao] 用户点击了`合并`，但有 {n} 个文件尚未提交，因此没有合并。请按用户和项目的提交规则提交。",
   "uncommitted.files": "未提交的文件：{files}",
   "uncommitted.how": "如果规则要求先获得批准，请不要提交，先提问。全部提交后，请在回复末尾写上 `[[merge: 提交标题]]`，lycao 会继续合并。",

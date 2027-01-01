@@ -12,7 +12,7 @@ for (const [name, viewport] of [['데스크톱', { width: 1440, height: 900 }], 
     app.git(repo, 'worktree', 'add', '-q', '-b', 'work/r-one', path);
     app.seedRoom('r-one', { title: '배너 정리', cwd: path, seen: Date.now(), state: { worktree: { repo, path, branch: 'work/r-one', base }, project: repo }, history: [{ kind: 'user', ts: ago(65000), text: '해줘' }, { kind: 'ai', id: 'claude', label: 'Claude', turn: 1, ts: ago(60000), text: '배너를 바꿨습니다.', merge: { title: 'feat: 배너' } }] });
     writeFileSync(join(path, 'banner.js'), 'AI\n'); writeFileSync(join(repo, 'banner.js'), 'main\n'); app.git(repo, 'add', '-A'); app.git(repo, 'commit', '-q', '-m', 'main');
-    await gotoApp(page, app); await page.evaluate(() => openMerge('r-one')); await expect(page.locator('#mergeDlg')).toBeVisible(); await page.locator('#mergeGo').click();
+    await gotoApp(page, app); await page.evaluate(() => openMerge('r-one')); await expect(page.locator('#mergeDlg')).toBeVisible(); await page.locator('#mergeOne').check(); await page.locator('#mergeGo').click();
     await expect(page.locator('#mergeDlg')).toBeHidden(); await expect(page.locator('#chat')).toBeVisible();
     await expect.poll(() => readFileSync(join(app.root, 'r-one', 'history.jsonl'), 'utf8')).toContain(ko('conflict.files', { files: 'banner.js' })); await expect(page.locator('#log')).toContainText(ko('conflict.files', { files: 'banner.js' }));
     expect(readFileSync(join(repo, 'banner.js'), 'utf8')).toBe('main\n'); expect(await overflowX(page)).toBe(0); await page.screenshot({ path: test.info().outputPath('asked.png') }); expect(errors).toEqual([]);
