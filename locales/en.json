@@ -1891,6 +1891,7 @@
   "merge.titleOne": "chore: update {file}",
   "merge.titleMany": "chore: update {file} and {n} more",
   "merge.titleNone": "chore: update files",
+  "sys.commitFree": "[Notice] The earlier instruction 'Do not commit; lycao commits the changed files at once' is withdrawn. lycao does not commit for you. Follow the user's and the project's rules for commits.",
   "act.undoFiles": "Undo file changes",
   "act.undoing": "Undoing…",
   "act.noTake": "Leave files out",

@@ -1891,6 +1891,7 @@
   "merge.titleOne": "chore: 修改 {file}",
   "merge.titleMany": "chore: 修改 {file} 等另外 {n} 个文件",
   "merge.titleNone": "chore: 修改文件",
+  "sys.commitFree": "[通知] 之前的“不要提交，lycao 会一次性提交更改的文件”已撤销。lycao 不会代为提交。提交请遵循用户和项目的规则。",
   "act.undoFiles": "还原文件更改",
   "act.undoing": "正在还原…",
   "act.noTake": "不采用",

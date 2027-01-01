@@ -1891,6 +1891,7 @@
   "merge.titleOne": "chore: {file} を変更",
   "merge.titleMany": "chore: {file} ほか {n}件を変更",
   "merge.titleNone": "chore: ファイルを変更",
+  "sys.commitFree": "[お知らせ] 以前の「コミットしないでください。lycao がまとめてコミットします」という案内は取り消します。lycao が代わりにコミットすることはありません。コミットはユーザーとプロジェクトの規則に従ってください。",
   "act.undoFiles": "ファイルの変更を元に戻す",
   "act.undoing": "元に戻しています…",
   "act.noTake": "取り込まない",

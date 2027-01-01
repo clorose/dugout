@@ -1891,6 +1891,7 @@
   "merge.titleOne": "chore: {file} 수정",
   "merge.titleMany": "chore: {file} 외 {n}개 수정",
   "merge.titleNone": "chore: 파일 수정",
+  "sys.commitFree": "[알림] 앞에서 안내한 '커밋하지 마세요. lycao가 변경 파일을 한 번에 커밋합니다'는 취소합니다. lycao는 대신 커밋하지 않습니다. 커밋은 사용자와 프로젝트의 규칙을 따르세요.",
   "act.undoFiles": "변경 되돌리기",
   "act.undoing": "되돌리는 중…",
   "act.noTake": "가져오지 않기",
