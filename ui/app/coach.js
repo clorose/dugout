@@ -1,4 +1,4 @@
-// ---------- 프로젝트 화면: 코치와 탭(채팅 · 토론 · 서버 · 워크트리) ----------
+// ---------- 프로젝트 화면: 코치와 탭(채팅 · 토론 · 서버 · 코드) ----------
 // 프로젝트를 누르면 오른쪽에 코치(lib/coach.mjs)가 먼저 나온다. 코치의 한 줄은 AI 없이 만든다. AI는 말을 걸 때와 맡겨 둔 일이 끝났을 때만 돈다
 const COACH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="6"/><path d="M9 8h12v4h-6.4"/><circle cx="9" cy="14" r="1.6"/></svg>'; // 호루라기
 const coachList = d => Object.values(d?.coaches ?? {}), coachOf = p => DASHDATA?.coaches?.[p] ?? null, isCoach = id => !!id && coachList(DASHDATA).some(c => c.id === id);
@@ -59,11 +59,10 @@ const projTalks = p => { const l = talksOf(DASHDATA, p), d = x => !!x.kind && !x
 const noOf = id => DASHDATA?.nos?.[id] ?? null, rowNo = id => (inProject() || inHq()) && noOf(id) ? `<span class="no">${noOf(id)}</span>` : '';
 const pEmpty = (a, b = '') => `<div class="dempty"><b>${esc(tr(a))}</b>${b ? esc(tr(b)) : ''}</div>`;
 function projectHtml(d) {
-  const [chats, debates] = projTalks(PROJECT), srv = SRV.project === PROJECT ? SRV.list : null, idle = IDLE.get(PROJECT)?.list ?? null;
-  const tabs = [['chat', 'proj.chats', chats.length, ICON.chat], ['debate', 'proj.debates', debates.length, ICON.talk], ['server', 'proj.servers', srv?.length, ICON.plug(false)], ['tree', 'proj.trees', idle?.length, WH.branch]]
-    .filter(([k]) => k !== 'tree' || idle?.length || PTAB === 'tree') // 남은 것이 없으면 탭도 없다
-    .map(([k, key, n, icon]) => `<button type="button" role="tab" data-ptab="${k}" data-n="${n ?? ''}" aria-selected="${PTAB === k}" tabindex="${PTAB === k ? 0 : -1}">${icon}${esc(tr(key))}<span>${n ?? ''}</span></button>`).join('');
-  return `<div class="phead">${coachRow(PROJECT)}${homeRow(PROJECT)}<div class="ptabs" role="tablist">${tabs}</div></div>${PTAB === 'server' ? serverTab(srv) : PTAB === 'tree' ? treeTab(idle) : PTAB === 'debate' ? chatTab(d, debates, 'empty.debatesTitle', 'empty.debatesDesc') : chatTab(d, chats, 'empty.talksTitle', 'empty.talksDesc')}`;
+  const [chats, debates] = projTalks(PROJECT), srv = SRV.project === PROJECT ? SRV.list : null;
+  const tabs = [['chat', 'proj.chats', chats.length, ICON.chat], ['debate', 'proj.debates', debates.length, ICON.talk], ['server', 'proj.servers', srv?.length, ICON.plug(false)], ['code', 'proj.code', null, CODE_IC.doc]]
+    .map(([k, key, n, icon]) => `<button type="button" role="tab" data-ptab="${k}" data-n="${n ?? ''}" aria-selected="${PTAB === k}" tabindex="${PTAB === k ? 0 : -1}">${icon}${esc(tr(key))}${k === 'code' ? '' : `<span>${n ?? ''}</span>`}</button>`).join('');
+  return `<div class="phead">${coachRow(PROJECT)}${homeRow(PROJECT)}<div class="ptabs" role="tablist">${tabs}</div></div>${PTAB === 'server' ? serverTab(srv) : PTAB === 'code' ? codeTab() : PTAB === 'debate' ? chatTab(d, debates, 'empty.debatesTitle', 'empty.debatesDesc') : chatTab(d, chats, 'empty.talksTitle', 'empty.talksDesc')}`;
 }
 // 채팅은 정한 순서 그대로 두고, 보관한 것만 맨 아래에 접어 둔다 (진행 중처럼 활동 중·대기 중으로 나누지 않는다)
 function chatTab(d, talks, none, how) {
@@ -125,15 +124,7 @@ $('#dashList').addEventListener('keydown', e => {
   if (!e.target.matches('[data-srvin]') || e.isComposing || !['Enter', 'Escape'].includes(e.key)) return;
   e.preventDefault(); e.stopPropagation(); const row = e.target.closest('.dr'); saveSrvName(e.target, e.key === 'Enter'); if (row.isConnected) row.focus({ preventScroll: true });
 });
-// 열린 채팅이 없는 워크트리 (lib/worktree.mjs의 idleWorktrees). 채팅 열기를 누르면 새 워크트리를 만들지 않고 그 폴더에서 바로 일하는 채널을 만든다 (create.js의 openNew)
-function treeTab(l) {
-  if (!l) return `<div class="dnote">${esc(tr('common.loading'))}</div>`;
-  const swept = IDLE.get(PROJECT)?.swept ?? [], note = swept.length ? `<p class="wtnote">${esc(tr('wt.swept', { n: swept.length, names: swept.slice(0, 3).map(x => x.branch).join(', ') }))}</p>` : '';
-  if (!l.length) return pEmpty('empty.treesTitle') + note;
-  return `<section class="dsec plist idle"><ul>${l.map(w => { const name = w.branch ?? tr('wt.detached', { at: w.head }), left = leftWords(w);
-    return `<li data-files="${w.files}" data-commits="${w.commits}">${WH.branch}<div><b>${esc(name)}</b><small title="${esc(w.path)}">${left ? `<em>${esc(left)}</em>` : esc(w.path)}</small></div><button type="button" class="qb" data-wtopen="${esc(w.path)}" aria-label="${esc(`${name} · ${tr('wt.open')}`)}">${esc(tr('wt.open'))}</button><button type="button" class="qb stop" data-wtdel="${esc(w.path)}" aria-label="${esc(`${name} · ${tr('act.delete')}`)}">${esc(tr('act.delete'))}</button></li>`; }).join('')}</ul>${note}</section>`;
-}
-function pickTab(k) { PTAB = k; shown = PAGE; $('#dashBody').scrollTop = 0; renderDash(); $(`#dashList [data-ptab="${k}"]`)?.focus({ preventScroll: true }); }
+function pickTab(k) { PTAB = k; shown = PAGE; $('#dashBody').scrollTop = 0; renderDash(); if (k === 'code') loadCode(); $(`#dashList [data-ptab="${k}"]`)?.focus({ preventScroll: true }); }
 $('#dashList').addEventListener('click', e => {
   const t = e.target.closest('[data-ptab]'); if (t) return pickTab(t.dataset.ptab);
   const h = e.target.closest('[data-home]'); if (h && PROJECT) return h.dataset.home === 'files' ? openTidy(PROJECT) : goHome(PROJECT, h.dataset.home);

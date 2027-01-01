@@ -19,7 +19,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !e.isComposing && escStop(e)) { e.preventDefault(); return; }
   if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.key === '/') { e.preventDefault(); if (inHq()) return $('#hqQ').focus(); screen('list'); $('#dashQ').focus(); }
-  else if (e.key === 'Escape' && (!$('#chat').hidden || !$('#agentView').hidden || !$('#srvView').hidden) && !ctxMenu && !profile) { if (wide() && isCoach(current)) return; showDash(); screen('list'); }
+  else if (e.key === 'Escape' && (!$('#chat').hidden || !$('#agentView').hidden || !$('#srvView').hidden || !$('#codeView').hidden) && !ctxMenu && !profile) { if (wide() && isCoach(current)) return; showDash(); screen('list'); }
   else if (e.key === 'j' || e.key === 'k') {
     const rows = [...document.querySelectorAll('#dashList .dr')]; if (!rows.length) return;
     const i = rows.findIndex(r => r.classList.contains('sel'));
@@ -63,7 +63,7 @@ drawSendDown();
 const TIME_PICKS = { read: ['minute', [0, 5, 15, 30, 60]], stale: ['hour', [0, 3, 6, 12, 24, 72]], auto: ['day', [0, 1, 2, 7, 14, 30]] };
 function drawTimes() {
   for (const b of document.querySelectorAll('#pullSeg [data-pullset]')) b.setAttribute('aria-pressed', String(Number(b.dataset.pullset) === TIMES().pull));
-  for (const k of ['test', 'git', 'tree']) for (const b of document.querySelectorAll(`#own${k}Seg [data-own${k}]`)) b.setAttribute('aria-pressed', String(Number(b.dataset['own' + k]) === TIMES()[k]));
+  for (const k of ['test', 'git', 'tree', 'code']) for (const b of document.querySelectorAll(`#own${k}Seg [data-own${k}]`)) b.setAttribute('aria-pressed', String(Number(b.dataset['own' + k]) === TIMES()[k]));
   for (const b of document.querySelectorAll('#restSeg [data-rest]')) b.setAttribute('aria-pressed', String(Number(b.dataset.rest) === TIMES().rest));
   for (const b of document.querySelectorAll('#clockSeg [data-clock]')) b.setAttribute('aria-pressed', String(Number(b.dataset.clock) === clockOf()));
   for (const s of document.querySelectorAll('[data-time]')) {
@@ -78,7 +78,7 @@ async function saveTime(k, v) {
   drawTimes(); renderSet(true);
 }
 $('#pullSeg').onclick = e => { const b = e.target.closest('[data-pullset]'); if (b) saveTime('pull', Number(b.dataset.pullset)); };
-for (const k of ['test', 'git', 'tree']) $(`#own${k}Seg`).onclick = e => { const b = e.target.closest(`[data-own${k}]`); if (b) saveTime(k, Number(b.dataset['own' + k])); };
+for (const k of ['test', 'git', 'tree', 'code']) $(`#own${k}Seg`).onclick = e => { const b = e.target.closest(`[data-own${k}]`); if (b) saveTime(k, Number(b.dataset['own' + k])); };
 $('#restSeg').onclick = e => { const b = e.target.closest('[data-rest]'); if (b) saveTime('rest', Number(b.dataset.rest)); };
 $('#setPane-brief').addEventListener('change', e => { const s = e.target.closest('[data-time]'); if (s) saveTime(s.dataset.time, Number(s.value)); });
 $('#clockSeg').onclick = async e => {

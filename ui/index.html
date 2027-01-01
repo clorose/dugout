@@ -114,6 +114,20 @@
     </footer>
   </section>
 
+  <section id="codeView" hidden>
+    <header>
+      <button type="button" class="icon-btn" id="codeBack" aria-label="목록으로" data-i18n-aria="nav.backToList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="ah"><div><b id="codeName"></b><i class="cddot" id="codeDot" title="저장하지 않음" data-i18n-title="code.unsaved" hidden></i></div><small id="codeSub"></small></div>
+      <span id="codeRo" hidden></span>
+      <button type="button" class="btn ghost sm" id="codeBack2" data-i18n="code.cancel" hidden>편집으로 돌아가기</button>
+      <button type="button" class="btn ghost sm" id="codeUndo" data-i18n="code.undo" hidden>되돌리기</button>
+      <button type="button" class="btn sm" id="codeSave" hidden><span data-i18n="code.save">저장</span> <kbd data-mod="S">⌘S</kbd></button>
+      <button type="button" class="icon-btn paneX" data-pane-close aria-label="화면 닫기" title="화면 닫기 (Esc)" data-i18n-aria="common.closePane" data-i18n-title="common.closePaneEsc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <p id="codeNote" role="status" hidden></p>
+    <div id="codeBody"></div>
+  </section>
+
   <section id="srvView" hidden>
     <header>
       <button class="icon-btn" id="srvBack" aria-label="목록으로" data-i18n-aria="nav.backToList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -280,7 +294,8 @@
         <div class="set-row"><div><b id="lbFmt" data-i18n="fmt.title">커밋 형식</b><small class="set-note" data-i18n="fmt.desc">모든 채팅의 AI와 lycao가 이 형식으로 커밋하며, 프로젝트 기본 형식보다 우선합니다. '없음'을 선택하면 프로젝트 형식을 따릅니다.</small></div><div class="theme" id="fmtSeg" role="group" aria-labelledby="lbFmt"><button type="button" data-fmt="off" data-i18n="fmt.off">없음</button><button type="button" data-fmt="file" data-i18n="fmt.file">파일</button><button type="button" data-fmt="text" data-i18n="fmt.text">직접 입력</button></div>
           <form id="fmtForm" hidden><div id="fmtFile"><input id="fmtPath" class="set-sel" autocomplete="off" spellcheck="false" placeholder="~/.config/git/commit-template.txt" aria-label="파일 경로" data-i18n-aria="fmt.path"><small class="set-note" id="fmtReal"></small><pre id="fmtBody" tabindex="0"></pre></div><textarea id="fmtText" class="set-sel" rows="6" spellcheck="false" placeholder="<이모지> <Type>: <제목>" data-i18n-placeholder="fmt.hint" aria-label="커밋 형식" data-i18n-aria="fmt.title"></textarea><div class="fmt-end"><span class="err-text" id="fmtErr" role="alert"></span><span id="fmtOk" role="status"></span><button type="submit" class="btn sm" data-i18n="common.save">저장</button></div></form></div>
         <div class="set-row"><div><b id="lbGit" data-i18n="set.git">AI의 직접 머지·푸시 막기</b><small class="set-note" data-i18n="set.gitDesc">AI가 git으로 기본 브랜치에 직접 머지하거나 푸시하면 막고, lycao의 머지·푸시를 사용하게 합니다. Codex와 Antigravity는 lycao에 승인을 요청한 명령만 막습니다.</small></div><div class="theme two" id="owngitSeg" role="group" aria-labelledby="lbGit"><button type="button" data-owngit="0" data-i18n="set.noteOff">끔</button><button type="button" data-owngit="1" data-i18n="set.noteOn">켬</button></div></div>
-        <div class="set-row"><div><b id="lbTree" data-i18n="set.tree">남은 워크트리 자동 정리</b><small class="set-note" data-i18n="set.treeDesc">연결된 채팅이 없는 워크트리를 3일 이상 사용하지 않았고, 모든 커밋이 기본 브랜치에 반영되어 있으며 커밋 전 변경 파일이 없으면 폴더를 자동 삭제합니다. Orca나 AI가 생성한 워크트리도 포함되며, 브랜치는 유지됩니다.</small></div><div class="theme two" id="owntreeSeg" role="group" aria-labelledby="lbTree"><button type="button" data-owntree="0" data-i18n="set.noteOff">끔</button><button type="button" data-owntree="1" data-i18n="set.noteOn">켬</button></div></div>
+        <div class="set-row"><div><b id="lbTree" data-i18n="set.tree">안 쓰는 워크트리 자동 정리</b><small class="set-note" data-i18n="set.treeDesc">연결된 채팅이 없는 워크트리를 3일 이상 사용하지 않았고, 모든 커밋이 기본 브랜치에 반영되어 있으며 커밋 전 변경 파일이 없으면 폴더를 자동 삭제합니다. Orca나 AI가 생성한 워크트리도 포함되며, 브랜치는 유지됩니다.</small></div><div class="theme two" id="owntreeSeg" role="group" aria-labelledby="lbTree"><button type="button" data-owntree="0" data-i18n="set.noteOff">끔</button><button type="button" data-owntree="1" data-i18n="set.noteOn">켬</button></div></div>
+        <div class="set-row"><div><b id="lbCodeTab" data-i18n="set.codeTab">코드 탭에서 파일 보기·수정</b><small class="set-note" data-i18n="set.codeTabDesc">프로젝트의 코드 탭에서 파일을 열고 간단히 수정합니다. 끄면 워크트리 목록만 표시합니다.</small></div><div class="theme two" id="owncodeSeg" role="group" aria-labelledby="lbCodeTab"><button type="button" data-owncode="0" data-i18n="set.noteOff">끔</button><button type="button" data-owncode="1" data-i18n="set.noteOn">켬</button></div></div>
         <div class="set-row"><div><b id="lbTest" data-i18n="set.test">테스트를 lycao로 실행</b><small class="set-note" data-i18n="set.testDesc">AI가 테스트를 직접 실행하지 않고 lycao에 맡기게 합니다. lycao는 변경과 관련된 테스트만 실행하고, 전체 테스트는 사용자가 요청했을 때만 실행합니다. 이미 통과했고 코드가 그대로인 테스트는 건너뜁니다.</small></div><div class="theme two" id="owntestSeg" role="group" aria-labelledby="lbTest"><button type="button" data-owntest="0" data-i18n="set.noteOff">끔</button><button type="button" data-owntest="1" data-i18n="set.noteOn">켬</button></div></div>
       </div>
       <div id="setPane-orca" role="tabpanel" aria-labelledby="setTab-orca" hidden>
@@ -481,6 +496,7 @@
 <script src="/app/hq.js"></script>
 <script src="/app/dispatch.js"></script>
 <script src="/app/fileview.js"></script>
+<script src="/app/code.js"></script>
 <script src="/app/search.js"></script>
 <script src="/app/merge.js"></script>
 <script src="/app/tidy.js"></script>

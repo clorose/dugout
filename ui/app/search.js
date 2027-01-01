@@ -63,7 +63,7 @@ function checkUi(v) {
   if (!v) return; if (!UI_VER) { UI_VER = v; return; } if (v === UI_VER) return;
   // 화면 파일이 바뀐 것은 옛 서버가 먼저 알아채고, 곧 새 서버로 바뀌느라 잠깐 꺼진다. 그 사이에 새로고침하면 빈 화면이 되므로, 조금 기다렸다가 서버가 답하면 한다
   const ready = async () => { await new Promise(r => setTimeout(r, 1000)); await until(async () => (await api('/api/adapters')).ok); };
-  const typing = () => [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(t => t.offsetParent && t.value.trim()) || !!ctxMenu || !!PLAN;
+  const typing = () => [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(t => t.offsetParent && t.value.trim() && !t.closest('#codeView')) || codeLeft() || !!ctxMenu || !!PLAN;
   const reload = () => { keepPlace(); location.reload(); };
   if (uiNext) return;
   if (!typing()) { uiNext = true; ready().then(() => { uiNext = false; if (typing()) checkUi(v); else reload(); }); return; } // 기다리는 사이에 쓰기 시작했으면 알림으로 바꾼다
@@ -104,7 +104,8 @@ async function refresh() {
   renderDash();
   look(); noteNew(DASHDATA); drawLoad(DASHDATA.load);
   if (current && esBeat && Date.now() - esBeat > ES_QUIET) linkRoom(current, Date.now());
-  if (PROJECT) { loadIdle(); await loadServers(); }
+  if (PROJECT) { loadIdle(); loadCode(); await loadServers(); }
+  if (currentCode) pollCode();
   if (FILTER === 'debates') await loadDebates();
   if (FILTER === 'archive') await loadArchive();
   if (FILTER === 'trash') await loadTrash();
@@ -158,9 +159,10 @@ function blankPane() {
 function showPane(id) {
   closeFile(false);
   if (id !== 'srvView') currentSrv = null;
+  if (id !== 'codeView') currentCode = null;
   if (id !== 'agentView') currentArch = null;
   if (id !== 'firstView' && !$('#firstView').hidden) leaveFirst();
-  for (const s of ['firstView', 'emptyView', 'hqView', 'agentView', 'srvView', 'newView', 'chat']) $('#' + s).hidden = s !== id;
+  for (const s of ['firstView', 'emptyView', 'hqView', 'agentView', 'srvView', 'codeView', 'newView', 'chat']) $('#' + s).hidden = s !== id;
   if (id !== 'chat') openSide(null);
 }
 const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentArch && r.dataset.arch === currentArch) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
