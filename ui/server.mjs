@@ -79,6 +79,7 @@ import { formatView, setFormat } from '../lib/commit-format.mjs';
 import { setTag, setTagName, setTimes, setIgnored, timesOf, loadTags } from '../lib/tags.mjs';
 import { setTitle, linkTitle, loadTitles } from '../lib/titles.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
+import { smallImage } from '../lib/small.mjs';
 import { shownPath, shownHeaders, framed, isMedia, sendMedia, withLocalImages } from '../lib/visuals.mjs';
 import { findFile, readFile as openedFile } from '../lib/files.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
@@ -399,7 +400,8 @@ async function handle(req, res) {
   if (req.method === 'GET' && p.startsWith('/api/upload/')) {
     const name = decodeURIComponent(p.slice(12)), f = uploadPath(name), far = f ? null : await peerUpload(name); if (!f && !far) return json(res, 404, { error: tt('err.noImage') });
     const type = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[name.split('.').pop()];
-    res.writeHead(200, { 'content-type': type, 'cache-control': 'max-age=86400', 'x-content-type-options': 'nosniff' }); return res.end(far ?? readFileSync(f));
+    const less = await smallImage(f, url.searchParams.get('small'));
+    res.writeHead(200, { 'content-type': less?.type ?? type, 'cache-control': 'max-age=86400', 'x-content-type-options': 'nosniff' }); return res.end(less?.buf ?? far ?? readFileSync(f));
   }
   // 태그 달기·떼기 (회색 = 보관). { id, color: 'red'… | null }
   if (req.method === 'POST' && p === '/api/tag') {
@@ -738,10 +740,12 @@ async function handle(req, res) {
   return roomRoute(req, res, url);
 }
 // 답에 띄운 그림·HTML 하나 (f = 찾은 파일, 없으면 404)
-function sendShown(req, res, f, name) {
+async function sendShown(req, res, f, name) {
   const html = f && name.endsWith('.html'), dest = req.headers['sec-fetch-dest'];
   if (f && isMedia(name) && sendMedia(req, res, f)) return;
   if (!f || isMedia(name) || (html && dest && dest !== 'iframe')) return json(res, 404, { error: tt('err.noImage') });
+  const less = html ? null : await smallImage(f, new URL(req.url, 'http://x').searchParams.get('small'));
+  if (less) { res.writeHead(200, { ...shownHeaders(name), 'content-type': less.type }); return res.end(less.buf); }
   res.writeHead(200, shownHeaders(name)); return res.end(html ? framed(readFileSync(f, 'utf8'), readFileSync(join(here, 'app.css'), 'utf8')) : readFileSync(f));
 }
 // 답 속 링크로 연 파일 (lib/files.mjs). raw=1이면 그림·HTML 자체를, 아니면 이름과 글을 준다. where = 그 대화의 폴더, 없으면(다른 기기의 대화) 열지 않는다

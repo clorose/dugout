@@ -144,6 +144,7 @@
     "lib/sessions.mjs",
     "lib/setup.mjs",
     "lib/skills.mjs",
+    "lib/small.mjs",
     "lib/shell-env.mjs",
     "lib/stall.mjs",
     "lib/tags.mjs",
