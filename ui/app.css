@@ -1077,7 +1077,7 @@
   :root { --strip:#e9e9ee; } :root[data-theme="dark"] { --strip:#1d1e23; }
   #tabs { position:relative; flex:none; height:44px; padding-top:6px; background:var(--strip); } #main:has(> #pane > #firstView:not([hidden])) #tabs { display:none; }
   #tabRow { display:flex; height:100%; padding:0 12px; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; } #tabRow::-webkit-scrollbar { display:none; }
-  #tabs.ml #tabRow { mask-image:linear-gradient(90deg, transparent, #000 28px); } #tabs.mr #tabRow { mask-image:linear-gradient(270deg, transparent, #000 28px); } #tabs.ml.mr #tabRow { mask-image:linear-gradient(90deg, transparent, #000 28px calc(100% - 28px), transparent); }
+  #tabs.more-l #tabRow { mask-image:linear-gradient(90deg, transparent, #000 28px); } #tabs.more-r #tabRow { mask-image:linear-gradient(270deg, transparent, #000 28px); } #tabs.more-l.more-r #tabRow { mask-image:linear-gradient(90deg, transparent, #000 28px calc(100% - 28px), transparent); }
   .tab { position:relative; flex:0 1 224px; min-width:124px; } .tab.on { flex-shrink:0; z-index:1; background:var(--bg); border-radius:10px 10px 0 0; }
   .tab.on::before, .tab.on::after { content:""; position:absolute; bottom:0; width:10px; height:10px; } .tab.on::before { right:100%; background:radial-gradient(circle at 0 0, transparent 9.5px, var(--bg) 10px); } .tab.on::after { left:100%; background:radial-gradient(circle at 100% 0, transparent 9.5px, var(--bg) 10px); }
   .tab:not(.on)::after { content:""; position:absolute; right:0; top:11px; height:16px; width:1px; background:var(--line-2); } .tab:has(+ .tab.on)::after, .tab:has(+ .tab:hover)::after, .tab:not(.on):hover::after { opacity:0; }

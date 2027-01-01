@@ -65,7 +65,7 @@ function showTab() {
 // 양 끝: 더 있으면 흐리게, 화면 밖에 새 답이 있으면 몇 개인지 적고 누르면 그 채팅으로 간다
 function tabEdges() {
   const b = $('#tabRow'), l = b.scrollLeft, r = l + b.clientWidth, out = { L: [], R: [] };
-  $('#tabs').classList.toggle('ml', l > 2); $('#tabs').classList.toggle('mr', r < b.scrollWidth - 2);
+  $('#tabs').classList.toggle('more-l', l > 2); $('#tabs').classList.toggle('more-r', r < b.scrollWidth - 2);
   for (const el of b.querySelectorAll('.tab.unseen')) { if (el.offsetLeft + el.offsetWidth / 2 > r) out.R.push(el); else if (el.offsetLeft + el.offsetWidth / 2 < l) out.L.push(el); }
   for (const k of ['L', 'R']) {
     const e = $(`#tab${k}`), n = out[k].length, w = `<span>${esc(tr('tabs.new', { n }))}</span>`; e.hidden = !n; if (!n) continue;
