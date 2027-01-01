@@ -52,6 +52,7 @@ import { startsWithAny, tt } from './lib/i18n.mjs';
 import { prompt } from './lib/prompts.mjs';
 import { permOf, askWhy, askRiskKinds } from './lib/perm.mjs';
 import { openTree, hasWork } from './lib/merge.mjs';
+import { commitFirst } from './lib/conflict.mjs';
 import { ours, takeMarks } from './lib/marks.mjs';
 import { loadTitles, setTitle } from './lib/titles.mjs';
 import { keepPast } from './lib/past.mjs';
@@ -129,7 +130,9 @@ function soloBriefing(me) {
 // 2027-01-01 전의 안내는 커밋하지 말라고 했다(lycao가 하나로 묶었다). 그때 시작한 대화에 거둔다고 한 번 알린다. 커밋하는 법은 말하지 않는다. 사용자와 프로젝트가 정한다
 const tellCommit = me => { if (state.coach || me.commitFree || me.perm === 'read' || !openTree(state)) return ''; me.commitFree = true; unstageCarried(state.worktree); return `\n\n${tt('sys.commitFree')}`; };
 // 한 단위의 일이 끝나면 합치자고 묻는 법 (lib/merge.mjs). 새 대화의 규칙에도, 이 기능이 생기기 전에 시작한 대화에도 한 번 알린다
-const tellMerge = me => { if (state.coach || me.mergeTold || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = true; return `\n\n${prompt('merge-ask')}`; };
+//   안내가 크게 바뀌면 MERGE_RULES를 올려 하던 대화에도 다시 알린다. 클라우드의 AI는 커밋하지 않는다 (locales/prompts/*/cloud.md)
+const MERGE_RULES = 2;
+const tellMerge = me => { if (state.coach || me.mergeTold === MERGE_RULES || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = MERGE_RULES; return `\n\n${prompt('merge-ask', { commit: !me.cloud })}`; };
 // 다른 대화를 기다리거나 일을 넘기는 법과 푸시를 맡기는 법 (lib/relay.mjs). 한 번만 알린다. 안내가 크게 바뀌면 RELAY_RULES를 올려 다시 알린다
 const RELAY_RULES = 5;
 const tellRelay = me => { if (state.coach || me.relayTold === RELAY_RULES) return ''; me.relayTold = RELAY_RULES; return `\n\n${prompt('relay')}`; };
@@ -155,6 +158,14 @@ const tellTitle = me => { const title = titleNow(), first = !!state.autoTitle &&
 function saidBy(raw) {
   const { text, merge, title, relays } = takeMarks(raw, { coach: !!state.coach }), wt = merge && openTree(state);
   return { title, relays, said: { text: text || (relays ? tt(relays.every(r => r.op === 'push') ? 'push.only' : relays.every(r => r.op === 'ask') ? 'ask.only' : relays.every(r => r.op === 'done') ? 'relay.doneOnly' : 'relay.only') : merge ? tt('merge.ready') : title ? tt('sys.titled', { title }) : text), ...(wt && hasWork(wt) && { merge: { title: merge } }) } };
+}
+// 커밋하지 않고 머지하자고 했으면 버튼을 띄우지 않고 그 AI에게 먼저 커밋하게 한다. 눌러야 실패를 알게 되지 않게. 안내(merge-ask.md)를 놓쳤을 때만 걸린다
+//   한 번만 돌려보낸다. 또 그러면 버튼을 띄우고, 누르면 lib/conflict.mjs가 맡는다. 일을 넘기거나 푸시하는 답(relays)은 lib/relay.mjs가 알린다
+function holdMerge(me, said, relays) {
+  const again = state.commitFirst; delete state.commitFirst;
+  if (!said.merge || again || relays || me.cloud || me.perm === 'read' || hasInbox(dir)) return;
+  const text = commitFirst(dir, openTree(state)); if (!text) return;
+  delete said.merge; state.commitFirst = true; postToInbox(dir, text);
 }
 function relay(list = []) {
   for (const x of list.filter(x => x.op === 'done')) postRelay(roomId(), x); list = list.filter(x => x.op !== 'done'); // 그만 기다리는 것은 많이 주고받았어도 받는다
@@ -522,7 +533,7 @@ function takeSteps(reply) { progress = null; clearTimeout(progressTimer); progre
 rmSync(PROGRESS, { force: true }); // 지난 프로세스가 갑자기 꺼지며 남긴 것
 // 시키지 않았는데 스스로 한 말 (뒤에서 돌리던 명령이 끝났을 때 등)
 function spoke(me, { text, usage = null }) {
-  const { said, title, relays } = saidBy(text);
+  const { said, title, relays } = saidBy(text); holdMerge(me, said, relays);
   lastActive = Date.now(); if (!progress) state.turn++;
   add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: tookFrom(progress?.at), usage, ...doing.take(text) }); retitle(me, title); relay(relays); saidAt = Date.now();
   if (progress) { progress.turn = ++state.turn; saveProgress(); } // 차례가 아직 안 끝났다. 남은 답은 다음 번호로 이어진다
@@ -727,6 +738,7 @@ async function soloTurn() {
   const { res, done } = /^\/compact(\s|$)/.test(cmd ?? '') ? await packTurn(() => speak(me, []), { asked: true }) : { res: await speak(me, []) };
   me.sessionId = res.sessionId; if (state.coach) await lookUp(me, res);
   const { said, title, relays } = saidBy(res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')));
+  if (!done) holdMerge(me, said, relays);
   if (done) takeSteps(); else add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: tookFrom(t0), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
   if (res.note) add({ kind: 'system', event: 'cloud-note', text: res.note });
   if (state.given) gaveBack(state.given, roomId(), { title: state.title, text: said.text, files: res.got, note: res.note });

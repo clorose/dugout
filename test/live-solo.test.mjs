@@ -51,6 +51,7 @@ async function turn(e) {
     if (!p.includes('#멈춤')) done('assistant', [{ type: 'text', text: '답 ' }]);
   }
   if (p.includes('#맡김')) return say('기다리겠습니다.\\n\\n[[wait: 모델 방 | 게임에 넣기]]\\n[[tell: 모델 방 | 커밋하고 합쳐 줘]]');
+  if (p.includes('#머지') || p.includes('b.txt')) return say('끝냈습니다.\\n\\n[[merge: feat: b]]');
   if (p.includes('#이름')) return say('바꿨습니다.\\n\\n[[title: 하소연 방]]');
   if (p.includes('#늦게')) { // 답을 쓰는 중에 온 말은 그 답을 마친 뒤에 읽고 이어서 답한다 (2026-12-23에 실제 claude로 확인)
     busy = []; out({ type: 'assistant', message: { model: 'claude-fake-1', content: [{ type: 'text', text: '첫 답' }] } }); await new Promise(r => setTimeout(r, 1200)); say('첫 답');
@@ -390,6 +391,19 @@ test('1:1 작업: 작업 폴더가 없어지면 다시 만들어 이어 가고, 
   const now = loadState(dir).worktree; assert.deepEqual([W.changes(now), W.commitsOf(now)], [[], 0]); assert.equal(git(wt.path, 'branch', '--show-current'), now.branch);
   start(); await talk('셋', 1); rmSync(wt.path, { recursive: true }); rmSync(src, { recursive: true });
   postToInbox(dir, '넷'); await until(() => loadHistory(dir).at(-1).kind === 'end' && !lockHolder(dir), '실패'); assert.match(loadHistory(dir).at(-1).text, koRe('err.cwdMissing')); assert.deepEqual([evs('retry').length, evs('session-reset').length, loadState(dir).members[0].sessionId], [0, 0, 'S1']);
+});
+test('1:1 작업: 커밋하지 않고 머지하자고 하면 버튼을 띄우지 않고 먼저 커밋하게 한다. 한 번만 돌려보내고, 다 커밋했으면 바로 띄운다', async () => {
+  const W = await import('../lib/worktree.mjs'), { saveState } = await import('../lib/room.mjs'), { execFileSync } = await import('node:child_process'), src = join(tmp, 'commit-first'); mkdirSync(src);
+  const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim(); git(src, 'init', '-q', '-b', 'main'); writeFileSync(join(src, 'a.txt'), 'a'); git(src, 'add', '-A'); git(src, 'commit', '-qm', 'i');
+  writeFileSync(join(src, '하던것.txt'), '사용자'); // 가져온 그대로인 것은 세지 않는다
+  const { dir, start, ais, idleNow, mine } = room(), wt = W.makeWorktree(src, basename(dir)); saveState(dir, { ...loadState(dir), cwd: wt.path, worktree: wt });
+  const asks = () => loadHistory(dir).filter(e => e.kind === 'ai').map(e => e.merge?.title ?? null), told = () => loadHistory(dir).filter(e => e.kind === 'user' && e.text.startsWith('[lycao]')).map(e => e.text);
+  writeFileSync(join(wt.path, 'b.txt'), 'b'); start(); postToInbox(dir, '하나 #머지');
+  await until(() => ais().length === 2 && idleNow(), '돌려보냄'); assert.deepEqual(asks(), [null, 'feat: b']); assert.equal(told().length, 1);
+  assert.match(told()[0], koRe('uncommitted.first', { n: 1 })); assert.match(told()[0], /b\.txt/); assert.doesNotMatch(told()[0], /하던것/);
+  git(wt.path, 'add', 'b.txt'); git(wt.path, 'commit', '-qm', 'b'); postToInbox(dir, '둘 #머지');
+  await until(() => ais().length === 3 && idleNow(), '커밋함'); assert.deepEqual([asks().at(-1), told().length], ['feat: b', 1]);
+  assert.equal(mine().filter(c => c.say?.includes(ko('uncommitted.firstHow'))).length, 1);
 });
 // 새 요구 R7·R8: 끝난 표시(done)가 있고 작업 폴더가 없는 채널. branch = 같은 이름의 옛 브랜치(옛 커밋 b.txt)를 남긴다. 원래 폴더는 그 뒤에 c.txt를 커밋했다
 async function doneRoom(name, done, { branch = false } = {}) {
