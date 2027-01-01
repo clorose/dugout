@@ -50,6 +50,7 @@ import { dropFiles, homeFiles, keepFiles, showFile } from '../lib/home-files.mjs
 import { freeHome, keptText } from '../lib/tidy.mjs';
 import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, deliver } from '../lib/queue.mjs';
 import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
+import { canCloud, cloudView, giveCloud } from '../lib/cloud-give.mjs';
 import { watchView, watchedBy, giveWork, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
 import { findInRoom } from '../lib/room-find.mjs';
 import { adopt, pastChats, earlier, markMoved } from '../lib/adopt.mjs';
@@ -685,6 +686,8 @@ async function handle(req, res) {
     return json(res, 200, await listModels(ad));
   }
 
+  // 새 채팅을 클라우드에서 시작하기 전에 보여 줄 것 (lib/cloud.mjs)
+  if (req.method === 'GET' && p === '/api/cloud') { try { return json(res, 200, cloudView(checkCwd(url.searchParams.get('cwd') ?? ''))); } catch (e) { return json(res, 400, { error: e.message }); } }
   if (req.method === 'POST' && p === '/api/rooms') {
     const b = await readBody(req);
     const text = b.text?.trim();
@@ -707,6 +710,7 @@ async function handle(req, res) {
     try {
       // 작업 폴더를 안 고르면 방 폴더 (다른 방 기록을 읽지 않게). 1:1 작업은 폴더가 있어야 한다
       if (b.mode === 'solo' && !b.cwd?.trim()) throw new Error(tt('err.soloNeedsCwd'));
+      if (b.mode === 'solo' && b.cloud) { canCloud(seats[0].cli); cloudView(checkCwd(b.cwd.trim())); }
       const cwd = review ? review.cwd : b.cwd?.trim() ? checkCwd(b.cwd.trim()) : dirOf(id);
       const files = b.mode !== 'solo' && !review && b.cwd?.trim() && Array.isArray(b.files) && b.files.length ? pickedFiles(cwd, b.files) : [];
       const wt = b.mode === 'solo' && !(b.here === true && homeOf(cwd)) ? makeWorktree(cwd, id, { name: autoTitle ? title : null }) : null; // here = 이미 있는 워크트리에서 바로 일한다
@@ -718,7 +722,8 @@ async function handle(req, res) {
           chair: b.mode !== 'solo' && b.chair && adapters[String(b.chair).split(':')[0]] ? b.chair : null,
         });
       } catch (e) { if (wt) discardWorktree(wt); throw e; }
-      if (wt) { st.worktree = wt; saveState(dirOf(id), st); }
+      if (b.mode === 'solo' && b.cloud) st.members[0].cloud = { skip: Array.isArray(b.cloud.skip) ? b.cloud.skip.map(String) : [] };
+      if (wt) st.worktree = wt; if (wt || b.cloud) saveState(dirOf(id), st);
       if (review) { openReview(dirOf(id), st, review); saveState(dirOf(id), st); }
       if (files.length) openWorkspace(dirOf(id), st, cwd, files); // 고른 파일만 복사해 놓고 토론한다
     } catch (e) { return json(res, 400, { error: e.message }); }
@@ -770,7 +775,7 @@ async function roomRoute(req, res, url) {
     const id = decodeURIComponent(sv[1]), name = decodeURIComponent(sv[2]); return sendShown(req, res, safeId(id) && shownPath(dirOf(id), name), name);
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|unask|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|pull|discard|switch|title|context|commands|watch|before|part|find|left|file|vsc)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|unask|join|leave|delete|model|perm|cloud|answer|role|summary|doc|work|merge|pull|discard|switch|title|context|commands|watch|before|part|find|left|file|vsc)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
@@ -862,6 +867,19 @@ async function roomRoute(req, res, url) {
       applyControlIfIdle(dir);
       return json(res, 200, { ok: true });
     }
+    // 클라우드 (lib/cloud.mjs): 보낼 것 보기(GET), 전환(POST { on, skip }), 일만 맡기기(POST { give: 글, skip })
+    if (action === 'cloud' && ['GET', 'POST'].includes(req.method)) {
+      try {
+        const st = loadState(dir), m = st?.members[0]; if (st?.mode !== 'solo' || st.coach) throw new Error(tt('cloud.soloOnly'));
+        if (req.method === 'GET') return json(res, 200, cloudView(st.cwd));
+        const b = await readBody(req), skip = Array.isArray(b.skip) ? b.skip.map(String) : [], model = typeof b.model === 'string' && b.model ? b.model : null;
+        if (b.give !== undefined) return json(res, 201, { id: giveCloud(dir, id, { text: b.give, skip, model }) });
+        if (b.on && st.given) throw new Error(tt('cloud.soloOnly'));
+        if (b.on) { canCloud(b.cli ?? cliOf(m)); cloudView(st.cwd); if (b.cli && b.cli !== cliOf(m)) postControl(dir, 'swap', m.id, model, { cli: b.cli }); else if (model !== (m.model ?? null)) postControl(dir, 'model', m.id, model); }
+        postControl(dir, 'cloud', null, null, { on: b.on === true, skip }); applyControlIfIdle(dir);
+        return json(res, 200, { ok: true });
+      } catch (e) { return json(res, 400, { error: e.message }); }
+    }
     if (req.method === 'POST' && action === 'perm') {
       const b = await readBody(req), st = loadState(dir), m = st?.members.find(m => m.id === b.who);
       if (!m) return json(res, 400, { error: tt('err.notMember', { name: b.who }) });
@@ -929,7 +947,7 @@ async function roomRoute(req, res, url) {
       const nid = newRoomId(title);
       try { createRoom(dirOf(nid), { title, with: src?.model ? `${cli}:${src.model}` : cli, mode: 'solo', cwd: d.cwd }); }
       catch (e) { return json(res, 400, { error: e.message }); }
-      const inherit = !!(src?.sessionId && adapters[cli].canFork && resolve(st.cwd) === resolve(d.cwd));
+      const inherit = !!(src?.sessionId && !src.cloud && adapters[cli].canFork && resolve(st.cwd) === resolve(d.cwd));
       const ns = loadState(dirOf(nid));
       ns.from = { room: id, doc: d.ts };
       if (inherit) Object.assign(ns.members[0], { sessionId: src.sessionId, fork: true });

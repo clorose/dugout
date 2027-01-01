@@ -106,6 +106,7 @@ const secondCli = first => { const l = MINE.models.map(m => m.cli).filter(c => c
 function pickSeat(btn, i) {
   const x = seats[i]; openMenu = null;
   openPick(btn, { cur: { cli: x.cli, ...splitModel(x.model) }, clis: pickClis(x.cli), def: mode !== 'group', fresh: true,
+    ...(mode === 'solo' && { cloud: { on: !!x.cloud, fresh: true, skip: x.cloud?.skip, load: () => cwdValue ? api(`/api/cloud?cwd=${encodeURIComponent(cwdValue)}`).then(r => r.json()) : Promise.resolve({ error: tr('new.needCwd') }), changed: skip => { if (skip) x.cloud = { skip }; else delete x.cloud; renderSeats(); } } }),
     apply: async n => { if (n.cli !== x.cli) dropRoles(); Object.assign(x, { cli: n.cli, model: joinModel(n.model, n.effort) }); renderSeats(); return ''; },
     ...(mode !== 'solo' && { drop: mode === 'group' || seats.length > 2 ? () => { closePick(); seats.splice(seats.indexOf(x), 1); dropRoles(); renderSeats(); } : null }) });
 }
@@ -152,7 +153,7 @@ function renderSeats() {
     const x0 = seats[0];
     $('#seatChips').innerHTML = '';
     $('#soloSeat').innerHTML = x0
-      ? `<button type="button" class="mp-btn nv-pick ${openMenu === 'seat0' ? 'on' : ''}" id="seatBtn0" aria-haspopup="${live ? 'menu' : 'dialog'}" aria-expanded="false" data-menu="seat0">${av(x0.cli, seatName(0), 'sm')}<span class="nm">${esc(live ? (liveCli?.label ?? x0.cli) : seatName(0))}</span><span class="ef">${esc(live ? tr('new.interactive') : modelLabel(x0))}</span>${ICON_DOWN}</button>${openMenu === 'seat0' ? addMenu() : ''}`
+      ? `<button type="button" class="mp-btn nv-pick ${openMenu === 'seat0' ? 'on' : ''}" id="seatBtn0" aria-haspopup="${live ? 'menu' : 'dialog'}" aria-expanded="false" data-menu="seat0">${av(x0.cli, seatName(0), 'sm')}<span class="nm">${esc(live ? (liveCli?.label ?? x0.cli) : seatName(0))}</span><span class="ef">${esc(live ? tr('new.interactive') : modelLabel(x0))}</span>${!live && x0.cloud ? `<span class="cl" role="img" aria-label="${esc(tr('cloud.cloud'))}">${ICON_CLOUD}</span>` : ''}${ICON_DOWN}</button>${openMenu === 'seat0' ? addMenu() : ''}`
       : '';
   } else if (group) {
     $('#soloSeat').innerHTML = `<button type="button" class="mp-btn nv-pick nv-add" id="addSeatBtn" aria-haspopup="dialog" aria-expanded="false" data-menu="addGroup"><span class="nm">${esc(tr('new.addModel'))}</span>${ICON_DOWN}</button>`;

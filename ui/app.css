@@ -1372,6 +1372,15 @@
   .mp-m .av { width:18px; height:18px; min-width:18px; }
   .mp-m span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .mp-m i { font-style:normal; color:var(--accent); font-weight:700; }
   .mp-m .mp-plus { color:var(--muted); opacity:0; } .mp-m:hover .mp-plus, .mp-m:focus-visible .mp-plus { opacity:1; color:var(--text); }
+  .mp-btn .cl { flex:none; display:inline-flex; } .mp-btn .cl svg { width:15px; height:15px; }
+  .mp-c { flex:none; display:flex; gap:2px; margin:8px 8px 0; padding:2px; border-radius:9px; background:var(--hover); }
+  .mp-c button { flex:1; min-height:30px; display:flex; align-items:center; justify-content:center; gap:7px; border-radius:7px; color:var(--tx-2); font-weight:500; } .mp-c [aria-checked="true"] { background:var(--raise); color:var(--text); box-shadow:0 0 0 1px var(--line); }
+  .mp-c svg { flex:none; width:15px; height:15px; }
+  .mp-send { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:6px 14px; margin:12px 0 0; padding-top:12px; border-top:1px solid var(--line); font-size:calc(13px*var(--fz)); } .mp-send:first-child { margin-top:0; padding-top:0; border-top:0; }
+  .mp-send dt { color:var(--muted); } .mp-send dd { margin:0; min-width:0; max-height:112px; overflow-y:auto; } .mp-send label { display:flex; align-items:center; gap:8px; min-height:22px; } .mp-send label span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .mp-send + .mp-n { margin-top:8px; }
+  .mp-go { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:12px; } .mp-go:first-child { margin-top:0; } .mp-go > span:first-child { flex:1 1 100%; font-size:calc(12.5px*var(--fz)); color:var(--tx-2); } .mp-go > span:empty { display:none; } .mp-go button:disabled { opacity:.5; }
+  .mp-give { height:28px; padding:0 12px; border:1px solid var(--line); border-radius:7px; font-size:calc(12.5px*var(--fz)); font-weight:500; } .mp-give:hover:not(:disabled) { background:var(--hover); }
+  @media (pointer:coarse) { .mp-c button { min-height:40px; } .mp-send label { min-height:36px; } .mp-go button { height:40px; } }
   .mp-acts { display:flex; justify-content:flex-end; margin-top:8px; }
   .mp-s + .mp-acts, .mp-err + .mp-acts { margin-top:10px; }
   .mp-close { height:28px; padding:0 12px; border-radius:7px; background:var(--accent); color:var(--on-accent); font-size:calc(12.5px*var(--fz)); font-weight:600; }

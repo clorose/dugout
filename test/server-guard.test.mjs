@@ -53,6 +53,7 @@ const ROUTES = [
   ['GET', '/api/adapters'], ['GET', '/api/setup'], ['GET', '/api/usage'], ['GET', '/api/changelog'], ['GET', '/api/update'], ['POST', '/api/update'],
   ['GET', '/api/i18n'], ['POST', '/api/i18n'],
   ['GET', '/api/trash'], ['GET', '/api/trash/old-room'], ['GET', '/api/trash/old-room/file'], ['DELETE', '/api/trash'], ['POST', '/api/trash/old-room/restore'], ['DELETE', '/api/trash/old-room'],
+  ['GET', '/api/cloud'], ['GET', '/api/rooms/x/cloud'], ['POST', '/api/rooms/x/cloud'],
   ['GET', '/api/dashboard'], ['POST', '/api/load'], ['POST', '/api/stall'],
   ['GET', '/api/projects/code'], ['POST', '/api/projects/code'],
   ['GET', '/api/skills'], ['POST', '/api/skills'], ['GET', '/api/ai-update'], ['POST', '/api/ai-update'], ['POST', '/api/folders/new'], ['POST', '/api/folders/finder'],

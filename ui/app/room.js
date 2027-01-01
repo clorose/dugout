@@ -288,6 +288,8 @@ function renderRoom(view, first = 0) {
       html.push(gitBox(e, { ic: 'merge', cls: e.ok ? 'off' : 'off wait', head: `<button type="button" class="tlk chk${e.ok ? '' : ' no'}" data-talk="${esc(e.talk)}">${esc(e.text)}</button>` }));
     } else if (GIT_EV.has(e.event)) {
       html.push(gitHtml(history, i));
+    } else if (e.event === 'gave' && e.talk) { // 클라우드에 맡긴 일. 누르면 그 채팅이 열린다
+      html.push(gitBox(e, { ic: 'merge', cls: 'off', head: `<button type="button" class="tlk chk" data-talk="${esc(e.talk)}">${esc(e.text)}</button>` }));
     } else if (e.event === 'branched') { // 분기한 그룹 채팅의 첫 줄
       const of = state.split?.room; html.push(sys(e.text)); if (of) html.push(`<div class="forked"><button type="button" class="btn ghost sm" data-chatgo="${esc(of)}">${esc(tr('grp.openChat'))}</button></div>`);
     } else if (e.event === 'hook') {
@@ -448,7 +450,7 @@ function applyView(view) {
   $('#typing').textContent = !running ? ''
     : state.asking?.length ? tr(state.asking[0].kind ? 'room.waitingYou' : 'room.askingYou', { name: labelOf(state.asking[0].who) })
     : state.task && state.speaking ? tr('room.writingDocBy', { name: labelOf(state.speaking) })
-    : state.compacting ? tr('room.compacting') : state.packing ? tr('room.packing') : state.mode === 'group' ? state.speaking ? tr('grp.reading', { name: labelOf(state.speaking) }) : '' : state.speaking ? tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
+    : state.compacting ? tr('room.compacting') : state.packing ? tr('room.packing') : state.mode === 'group' ? state.speaking ? tr('grp.reading', { name: labelOf(state.speaking) }) : '' : state.speaking ? state.members[0]?.cloud ? tr('cloud.working') : tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
   $('#stop').hidden = !running;
   input.disabled = false;
   syncSend();

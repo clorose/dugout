@@ -250,7 +250,7 @@ $('#newForm').onsubmit = async e => {
     e.target.reset(); return open(r.id);
   }
   if (mode === 'debate' && style && !ROLES) { if (f.get('text').trim()) makeRoles(); return; }
-  const body = { title: f.get('title'), text: f.get('text'), mode, seats, roles: mode === 'debate' && ROLES ? ROLES.roles : [], files: mode === 'debate' && cwdValue && !reviewing() ? ROLES?.files ?? [] : [], ...(reviewing() && { review: review.room }), chair: mode === 'debate' ? chair : null, cwd: cwdValue, here: workHere(), lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
+  const body = { title: f.get('title'), text: f.get('text'), mode, seats, roles: mode === 'debate' && ROLES ? ROLES.roles : [], files: mode === 'debate' && cwdValue && !reviewing() ? ROLES?.files ?? [] : [], ...(reviewing() && { review: review.room }), chair: mode === 'debate' ? chair : null, cwd: cwdValue, here: workHere(), ...(mode === 'solo' && seats[0]?.cloud && { cloud: seats[0].cloud }), lang: mode === 'solo' ? null : f.get('lang'), maxRounds: f.get('maxRounds') };
   const r = await sendNew('/api/rooms', body); if (!r) return;
   e.target.reset(); IDLE.clear();
   open(r.id);

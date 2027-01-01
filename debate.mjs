@@ -59,6 +59,8 @@ import { postRelay, tooMany } from './lib/relay.mjs';
 import { newAsk } from './lib/ask.mjs';
 import { runGroup } from './lib/group.mjs';
 import { coachLook, coachNow } from './lib/coach.mjs';
+import { openCloud } from './lib/cloud.mjs';
+import { gaveBack } from './lib/cloud-give.mjs';
 import { keepVisuals, moreVisuals, readyVisuals } from './lib/visuals.mjs';
 import { withEffort } from './lib/effort.mjs';
 import { ensureRunner } from './lib/runner.mjs';
@@ -120,6 +122,7 @@ const COACH_RULES = 7; // 코치 지침(locales/prompts/*/coach.md)이 크게 �
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
   if (state.coach) { delete me.coachSaw; me.coachRules = COACH_RULES; delete me.formatTold; return prompt('coach', { project: state.coach, cwd: state.cwd }) + tellFormat(me); }
+  if (me.cloud) { Object.assign(me, { visuals: true, commitFree: true, testTold: true }); for (const k of ['mergeTold', 'titleTold', 'relayTold', 'formatTold']) delete me[k]; return prompt('cloud', { name: me.label }) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellFormat(me); } // 이 기기의 폴더와 그림 폴더는 거기에 없다
   const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true; me.commitFree = true; delete me.mergeTold; delete me.titleTold; delete me.relayTold; delete me.testTold; delete me.formatTold;
   return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() }) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me);
 }
@@ -422,12 +425,16 @@ const freshGate = () => { defied = null; gitGuard.reset(); };
 function warnDefied(me) { const d = defied; freshGate(); add({ kind: 'end', status: 'error', event: 'defied', cmds: d.cmds, text: tt('end.defied', { name: me.label, n: d.n }), ...takeSteps() }); }
 async function liveFor(me) {
   if (!solo || !me.adapter.live) return null;
-  if (live?.member === me && live.s.alive) return live.s;
+  if (live?.member === me && live.s.alive && live.cloud === (me.cloud ?? null)) return live.s; // 로컬과 클라우드를 바꾸면 cloud가 새것이 된다 (lib/room.mjs)
   await closeLive();
+  if (me.cloud) {
+    const s = openCloud({ bin: me.adapter.bin, cwd: state.cwd, sessionId: me.sessionId, model: me.model, perm: me.perm, cloud: me.cloud, keep: dir, onStep: watched, onCloud: (_, id) => { if (id) me.sessionId = id; save(); } });
+    live = { s, member: me, model: me.model ?? null, perm: permOf(me.adapter, me.perm), cloud: me.cloud }; return s;
+  }
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
   const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), guard: { where: { repo: state.worktree?.repo ?? state.cwd, tree: state.worktree?.path ?? null }, check: (command, cwd) => timesOf().git ? gitGuard.check(command, cwd) : null }, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onSession: id => { state.session = id; save(); }, // session = 지금 켜 둔 대화. 답하는 동안에도 서브에이전트의 기록을 찾는다 (lib/subagents.mjs)
     onStep: watched, onCompact: packed, onPacking: on => { if (on === !!state.packing) return; state.packing = on ? Date.now() : null; save(); } });
-  live = { s, member: me, model: me.model ?? null, perm };
+  live = { s, member: me, model: me.model ?? null, perm, cloud: null };
   return s;
 }
 // 대화를 압축했다. 압축하려고 연 차례면 차례가 끝난 뒤 쓴 토큰과 함께 적고(asked = 사용자가 시켰다), 일하다가 Claude가 스스로 한 것이면 바로 적는다
@@ -440,7 +447,7 @@ async function packTurn(run, more = {}) {
 }
 // 쉬는 대화 압축 (lib/idle-compact.mjs). 못 줄여도 대화는 그대로라서 알리지 않고, 같은 답에 두 번 하지 않는다. 끝나면 AI를 바로 끈다
 async function idleCompact({ at }) {
-  const me = members[0]; if (state.idleTried === at) return;
+  const me = members[0]; if (state.idleTried === at || me.cloud) return;
   Object.assign(state, { idleTried: at, compacting: true, status: 'running', speaking: me.id }); save();
   try { const s = await liveFor(me); if (s) await packTurn(async () => { const r = await s.turn('/compact', 300_000); if (r.sessionId) me.sessionId = r.sessionId; return r; }, { idle: restMin(cliOf(me)) }); } catch {}
   Object.assign(state, { compacting: false, speaking: null }); lastActive = 0; save();
@@ -609,7 +616,7 @@ async function speak(me, others, again = null) {
       // 답하기 전에 끊겨도 그 대화는 남아 있다. 다음 말은 거기에 이어서 한다
       const begun = live?.member === me ? live.s.sessionId : null, keep = () => { if (begun) { me.sessionId = begun; delete me.fork; save(); } };
       if (live?.member === me) await closeLive(); // 다시 부를 때는 새로 띄운다
-      if (aborted || e.timeout || defied) { keep(); throw e; }
+      if (aborted || e.timeout || defied || me.cloud) { keep(); throw e; } // 클라우드에는 이미 보낸 말이라 다시 보내면 두 번 한다
       if (!existsSync(state.cwd)) { keep(); throw noFolder(); } // 폴더가 없으면 AI 실행 파일이 없다는 오류(ENOENT)로 나온다. 다시 불러도 되지 않고, 앞 대화와의 연결은 멀쩡하다
       if (attempt < RETRY_WAIT.length) {
         add({ kind: 'system', event: 'retry', text: tt('sys.retry', { name: me.label, sec: RETRY_WAIT[attempt], msg: e.message.slice(0, 200) }), ...takeSteps() });
@@ -721,6 +728,8 @@ async function soloTurn() {
   me.sessionId = res.sessionId; if (state.coach) await lookUp(me, res);
   const { said, title, relays } = saidBy(res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')));
   if (done) takeSteps(); else add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: tookFrom(t0), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
+  if (res.note) add({ kind: 'system', event: 'cloud-note', text: res.note });
+  if (state.given) gaveBack(state.given, roomId(), { title: state.title, text: said.text, files: res.got, note: res.note });
   if (!done) { retitle(me, title); relay(relays); }
   state.speaking = null; save();
   if (state.worktree) reportChanges();
@@ -873,7 +882,7 @@ try {
     if (solo) {
       state.status = 'running'; save();
       try { await soloTurn(); }
-      catch (e) { state.speaking = null; if (aborted) { endRound('aborted'); break; } if (defied) warnDefied(members[0]); else endRound('error', tt('end.replyFailed', { name: members[0].label, msg: e.message.slice(0, 300) })); }
+      catch (e) { state.speaking = null; if (aborted) { endRound('aborted'); break; } if (defied) warnDefied(members[0]); else { endRound('error', tt('end.replyFailed', { name: members[0].label, msg: e.message.slice(0, 300) })); if (state.given) gaveBack(state.given, roomId(), { title: state.title, text: e.message.slice(0, 300) }); } }
       continue;
     }
     // 새 토론은 제안 없이 시작 (이전 결론은 기록에 남아 있다)
