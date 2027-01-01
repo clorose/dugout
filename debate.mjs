@@ -30,7 +30,7 @@ import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
 import { autoPull, pulledText, stuckText } from './lib/pull.mjs';
-import { changes, commitsOf, gitDirOf, intoOf, makeWorktree, pullBase, reopenWorktree, repoOf, workDir } from './lib/worktree.mjs';
+import { changes, commitsOf, gitDirOf, intoOf, makeWorktree, pullBase, reopenWorktree, repoOf, unstageCarried, workDir } from './lib/worktree.mjs';
 import { gitGate } from './lib/own-git.mjs';
 import { testGuide } from './lib/test-run.mjs';
 import { commitFormat } from './lib/commit-format.mjs';
@@ -120,9 +120,11 @@ const COACH_RULES = 7; // 코치 지침(locales/prompts/*/coach.md)이 크게 �
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
   if (state.coach) { delete me.coachSaw; me.coachRules = COACH_RULES; delete me.formatTold; return prompt('coach', { project: state.coach, cwd: state.cwd }) + tellFormat(me); }
-  const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true; delete me.mergeTold; delete me.titleTold; delete me.relayTold; delete me.testTold; delete me.formatTold;
+  const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true; me.commitFree = true; delete me.mergeTold; delete me.titleTold; delete me.relayTold; delete me.testTold; delete me.formatTold;
   return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() }) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me);
 }
+// 2027-01-01 전의 안내는 커밋하지 말라고 했다(lycao가 하나로 묶었다). 그때 시작한 대화에 거둔다고 한 번 알린다. 커밋하는 법은 말하지 않는다. 사용자와 프로젝트가 정한다
+const tellCommit = me => { if (state.coach || me.commitFree || me.perm === 'read' || !openTree(state)) return ''; me.commitFree = true; unstageCarried(state.worktree); return `\n\n${tt('sys.commitFree')}`; };
 // 한 단위의 일이 끝나면 합치자고 묻는 법 (lib/merge.mjs). 새 대화의 규칙에도, 이 기능이 생기기 전에 시작한 대화에도 한 번 알린다
 const tellMerge = me => { if (state.coach || me.mergeTold || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = true; return `\n\n${prompt('merge-ask')}`; };
 // 다른 대화를 기다리거나 일을 넘기는 법과 푸시를 맡기는 법 (lib/relay.mjs). 한 번만 알린다. 안내가 크게 바뀌면 RELAY_RULES를 올려 다시 알린다
@@ -364,9 +366,9 @@ async function promptFor(me, others) {
     const brief = me.unbriefed ? `${soloBriefing(me)}\n\n` : ''; delete me.unbriefed; // 새 대화를 명령으로 시작했으면 규칙은 그다음 말에 알린다
     if (me.sessionId) {
       // 지난 답을 하는 도중에 바뀐 권한은 그 답보다 앞에 적혀 있어서 따로 알린다
-      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + history.slice(history.findLastIndex(isSummed) + 1).map(fmtEntry).join('\n\n') + cutNote(me, history.slice(last + 1)) + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me); // 첫 답을 하다가 끊겼다
+      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + history.slice(history.findLastIndex(isSummed) + 1).map(fmtEntry).join('\n\n') + cutNote(me, history.slice(last + 1)) + tellVisuals(me) + tellCommit(me) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me); // 첫 답을 하다가 끊겼다
       const from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
-      return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1).filter(e => !isSummed(e))].map(fmtEntry).join('\n\n') + cutNote(me, history.slice(last + 1)) + tellVisuals(me) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me);
+      return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1).filter(e => !isSummed(e))].map(fmtEntry).join('\n\n') + cutNote(me, history.slice(last + 1)) + tellVisuals(me) + tellCommit(me) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me);
     }
     return `${soloBriefing(me)}\n\n${await handOver(me)}`;
   }

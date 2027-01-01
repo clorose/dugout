@@ -61,13 +61,13 @@ test('목록: 1:1에서 파일이나 커밋이 있어도 상태는 그대로이�
 
   // 머지 화면에서 고친 제목과 뺀 파일. 합친 뒤에도 대화가 이어지고, 뺀 것까지 다시 합쳐도 닫히지 않는다 (새 요구 R1)
   put(st.cwd, { 'b.txt': '나중에\n' });
-  const r = await E.roomCommand(dir, { name: '머지', args: '', title: ' ✨ Feat:\n정렬 ', skip: ['b.txt'] }); assert.equal(r.done, true, r.text); assert.ok(!r.closed);
+  const r = await E.roomCommand(dir, { name: '머지', args: '', one: true, title: ' ✨ Feat:\n정렬 ', skip: ['b.txt'] }); assert.equal(r.done, true, r.text); assert.ok(!r.closed);
   assert.equal(git(src, 'log', '-1', '--format=%s'), '✨ Feat: 정렬'); assert.deepEqual([read(src, 'a.txt'), read(src, 'b.txt')], ['z\n', 'b\n']);
   const st2 = R.loadState(dir); assert.ok(!st2.worktree.done); assert.equal(read(st2.cwd, 'b.txt'), '나중에\n'); assert.deepEqual(files(W.pending(st2.worktree)), ['b.txt']);
   // AI가 적어 둔 제목이 있으면 그것을 쓴다 (AI를 부르지 않는다)
   R.appendHistory(dir, R.loadHistory(dir), { kind: 'ai', id: 'claude', text: '끝', merge: { title: '🐛 Fix: 나머지' } });
   assert.equal(await titleOf(dir, st2, st2.worktree, { ai: () => assert.fail('AI를 불렀다') }), '🐛 Fix: 나머지');
-  const last = await E.roomCommand(dir, { name: '머지', args: '' }); assert.deepEqual([last.done, last.closed], [true, undefined], last.text); assert.equal(git(src, 'log', '-1', '--format=%s'), '🐛 Fix: 나머지');
+  const last = await E.roomCommand(dir, { name: '머지', args: '', one: true }); assert.deepEqual([last.done, last.closed], [true, undefined], last.text); assert.equal(git(src, 'log', '-1', '--format=%s'), '🐛 Fix: 나머지');
   const st3 = R.loadState(dir); assert.equal(st3.worktree.done, undefined); assert.ok(existsSync(st3.cwd)); assert.deepEqual([W.changes(st3.worktree), W.commitsOf(st3.worktree)], [[], 0]);
 });
 
@@ -75,13 +75,13 @@ test('원래 폴더에서 하던 변경은 커밋하지 않고 그대로 둔다'
   const src = repo(); put(src, { 'b.txt': '사용자가 쓰던 글\n', 'memo.txt': '메모\n' });
   const { dir } = E.openRoom({ key: 'k', cwd: src, seats: [{ cli: 'claude', model: null }], title: 't', task: true }), st = R.loadState(dir); put(st.cwd, { 'a.txt': 'AI\n' });
   assert.deepEqual(W.pending(st.worktree).filter(x => x.kept).map(x => x.file).sort(), ['b.txt', 'memo.txt']);
-  const r = await E.roomCommand(dir, { name: '머지', args: '', title: 'fix: a' }); assert.deepEqual([r.done, r.closed], [true, undefined], r.text);
+  const r = await E.roomCommand(dir, { name: '머지', args: '', one: true, title: 'fix: a' }); assert.deepEqual([r.done, r.closed], [true, undefined], r.text);
   assert.equal(git(src, 'show', '--name-only', '--format=', 'HEAD'), 'a.txt'); assert.deepEqual([read(src, 'b.txt'), read(src, 'memo.txt')], ['사용자가 쓰던 글\n', '메모\n']);
   assert.equal(git(src, 'status', '--porcelain'), 'M b.txt\n?? memo.txt');
   // 새 요구 R1·R2: 남은 작업 폴더에서 다시 합쳐도 사용자의 변경은 AI가 바꾼 것으로 세지 않고 커밋하지 않는다
   const next = R.loadState(dir).worktree; assert.deepEqual([W.changes(next), W.commitsOf(next)], [[], 0]);
   put(next.path, { 'c.txt': 'c\n' });
-  assert.equal((await E.roomCommand(dir, { name: '머지', args: '', title: 'fix: c' })).done, true);
+  assert.equal((await E.roomCommand(dir, { name: '머지', args: '', one: true, title: 'fix: c' })).done, true);
   assert.equal(git(src, 'show', '--name-only', '--format=', 'HEAD'), 'c.txt'); assert.equal(git(src, 'status', '--porcelain'), 'M b.txt\n?? memo.txt');
 });
 

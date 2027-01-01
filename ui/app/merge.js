@@ -63,7 +63,7 @@ function renderMergeFiles() {
 function syncMerge() {
   const m = MERGE; if (!m) return;
   const n = m.picks.size, total = m.files.length;
-  $('#mergeTitleBox').hidden = !n;
+  const one = $('#mergeOne').checked; $('#mergeTitleBox').hidden = !n || !one; $('#mergeOneBox').hidden = !n; $('#mergeHow').hidden = one; // 커밋 제목은 하나로 묶을 때만 쓴다
   $('#mergeCount').textContent = total ? `${n}/${total}` : '';
   const allBtn = $('#mergeAll'); allBtn.hidden = !total;
   allBtn.textContent = tr(total && n === total ? 'merge.unselectAll' : 'merge.selectAll');
@@ -82,7 +82,7 @@ async function openMerge(id) {
   const into = r.into || tr('merge.noBranch'), repoName = (r.repo || '').split('/').pop();
   $('#mergeH').textContent = tr('merge.head', { into }); mergeErr.textContent = '';
   $('#mergeRoute').innerHTML = [repoName && `<span>${esc(repoName)}</span>`, r.branch && `<span class="br">${esc(r.branch)}</span><span aria-hidden="true">→</span><span class="br">${esc(into)}</span>`].filter(Boolean).join('<span aria-hidden="true">·</span>');
-  mergeTitle.value = r.title ?? ''; mergeTitle.placeholder = tr('merge.titleHint');
+  $('#mergeOne').checked = false; mergeTitle.value = r.title ?? ''; mergeTitle.placeholder = tr('merge.titleHint');
   mergeFilter.value = ''; mergeFilter.placeholder = tr('merge.filter'); mergeFilter.hidden = r.files.length <= 8;
   $('#mergeFilesBox').hidden = !r.files.length;
   const cBox = $('#mergeCommitsBox'), items = r.commitItems?.length ? r.commitItems : r.commits.map(t => ['', t]);
@@ -93,13 +93,16 @@ async function openMerge(id) {
   $('#mergeUndo').textContent = undoSpec(m).label;
   renderMergeFiles(); syncMerge();
   if (!mergeDlg.open) mergeDlg.show();
-  (m.picks.size ? mergeTitle : $('#mergeClose')).focus();
-  if (r.title || !m.picks.size) return;
+  $('#mergeGo').focus();
+}
+// 하나로 묶겠다고 고르면 제목을 받는다
+$('#mergeOne').onchange = async () => {
+  const m = MERGE; if (!m) return; syncMerge(); if (!$('#mergeOne').checked) return; mergeTitle.focus(); if (mergeTitle.value || m.asked) return; m.asked = true;
   mergeTitle.placeholder = tr('merge.titleWait'); // 적어 둔 제목이 없으면 그 대화의 AI가 짓는다. 그사이 직접 쓰면 그대로 둔다
-  const t = await mergeCall(id, 'merge?title'); if (MERGE !== m) return;
+  const t = await mergeCall(m.id, 'merge?title'); if (MERGE !== m) return;
   if (!mergeTitle.value && t.title) { mergeTitle.value = t.title; syncTitleCnt(); }
   mergeTitle.placeholder = tr('merge.titleHint');
-}
+};
 async function mergeRun(act, btn, word, body) {
   const m = MERGE, was = btn.textContent; m.busy = true; btn.textContent = word; mergeErr.textContent = ''; syncMerge();
   const r = await mergeCall(m.id, act, body); m.busy = false; if (MERGE !== m) return refresh();
@@ -109,9 +112,9 @@ async function mergeRun(act, btn, word, body) {
 }
 $('#mergeForm').onsubmit = e => {
   e.preventDefault(); if (!MERGE || MERGE.busy) return;
-  const picks = [...MERGE.picks], title = mergeTitle.value.trim();
-  if (picks.length && !title) { mergeErr.textContent = tr('merge.needTitle'); return mergeTitle.focus(); }
-  mergeRun('merge', $('#mergeGo'), tr('act.merging'), { title, skip: MERGE.files.map(f => f.file).filter(f => !MERGE.picks.has(f)) });
+  const one = $('#mergeOne').checked && MERGE.picks.size > 0, title = one ? mergeTitle.value.trim() : MERGE.title ?? '';
+  if (one && !title) { mergeErr.textContent = tr('merge.needTitle'); return mergeTitle.focus(); }
+  mergeRun('merge', $('#mergeGo'), tr('act.merging'), { title, one, skip: MERGE.files.map(f => f.file).filter(f => !MERGE.picks.has(f)) });
 };
 $('#mergeUndo').onclick = async () => {
   const m = MERGE; if (!m || m.busy) return;

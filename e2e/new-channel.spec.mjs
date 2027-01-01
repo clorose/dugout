@@ -87,7 +87,7 @@ test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI�
   const ask = log.locator('.mask'); await expect(ask).toContainText(ko('merge.ask')); await expect(ask).toContainText('📝 Docs: 변경 기록 추가'); await expect(log).not.toContainText('[[merge');
   expect(existsSync(`${repo}/CHANGES.md`)).toBe(false); // 묻기만 했다
   await ask.locator('button').click();
-  const dlg = page.locator('#mergeDlg'); await expect(dlg).toBeVisible(); await expect(page.locator('#mergeH')).toHaveText(ko('merge.head', { into: 'main' })); await expect(page.locator('#mergeTitle')).toHaveValue('📝 Docs: 변경 기록 추가');
+  const dlg = page.locator('#mergeDlg'); await expect(dlg).toBeVisible(); await expect(page.locator('#mergeH')).toHaveText(ko('merge.head', { into: 'main' })); await expect(page.locator('#mergeTitleBox')).toBeHidden(); await expect(page.locator('#mergeHow')).toBeVisible(); await page.locator('#mergeOne').check(); await expect(page.locator('#mergeHow')).toBeHidden(); await expect(page.locator('#mergeTitle')).toHaveValue('📝 Docs: 변경 기록 추가');
   await expect(dlg.locator('.mf .n')).toHaveText(['CHANGES.md', 'SKIP.md']);
   await dlg.locator('[data-mdiff="CHANGES.md"]').click(); await expect(dlg.locator('.m-diffbox')).toContainText('# 변경 기록');
   await dlg.locator('#mergeAll').click(); await expect(page.locator('#mergeCount')).toHaveText('0/2');
@@ -101,7 +101,7 @@ test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI�
 
   // 사용자가 먼저 합칠 때는 ⋯ 메뉴에서 연다. 적어 둔 제목이 없으면 AI가 짓고, 못 지으면 파일 이름으로 채운다
   await refreshNow(page); await page.locator('#roomMore').click(); await page.locator('.ctx .ex', { hasText: ko('merge.open') }).click();
-  await expect(dlg).toBeVisible(); await expect(page.locator('#mergeTitle')).toHaveValue(ko('merge.titleOne', { file: 'SKIP.md' }), { timeout: 10_000 });
+  await expect(dlg).toBeVisible(); await expect(page.locator('#mergeOne')).not.toBeChecked(); await page.locator('#mergeOne').check(); await expect(page.locator('#mergeTitle')).toHaveValue(ko('merge.titleOne', { file: 'SKIP.md' }), { timeout: 10_000 });
   await page.locator('#mergeGo').click(); await expect(dlg).toBeHidden();
   await expect.poll(() => existsSync(`${repo}/SKIP.md`)).toBe(true); expect(app.git(repo, 'status', '--porcelain')).toBe('');
   expect(existsSync(app.state(id).worktree.path)).toBe(true); expect(branches()).toContain(app.state(id).worktree.branch); expect(app.state(id).worktree.done).toBeFalsy(); // 합친 뒤에도 이 폴더에서 이어 간다

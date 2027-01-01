@@ -130,8 +130,8 @@ test('git 저장소에서 하던 대화: lycao 워크트리로 옮기고, 머지
   assert.deepEqual([st.cwd, wt.path, wt.from, wt.repo, st.members[0].sessionId, st.members[0].fork], [join(ROOT, 'worktrees', basename(cwd), wt.branch), st.cwd, cwd, cwd, 'tree-1', true]);
   assert.equal(readFileSync(join(st.cwd, 'b.txt'), 'utf8'), '하던 것\n'); assert.match(log.at(-1).text, /\/worktrees\//); assert.match(log.at(-1).text, koRe('eng.carried', { n: 1 }));
   assert.deepEqual([roomInfo(id).projectName, roomInfo(id).status], ['gitshop', 'waiting']);
-  assert.equal((await roomCommand(join(ROOT, id), { name: '머지', args: '' })).done, true); assert.equal(git('show', '--name-only', '--format=', 'HEAD'), 'a.txt'); // 가져온 그대로인 파일은 사용자가 하던 것이라 빼지 말라고 해야 커밋한다
-  const r = await roomCommand(join(ROOT, id), { name: '머지', args: '', skip: [] }); assert.deepEqual([r.done, r.closed], [true, undefined]); assert.equal(git('show', '--name-only', '--format=', 'HEAD'), 'b.txt');
+  assert.equal((await roomCommand(join(ROOT, id), { name: '머지', args: '', one: true })).done, true); assert.equal(git('show', '--name-only', '--format=', 'HEAD'), 'a.txt'); // 가져온 그대로인 파일은 사용자가 하던 것이라 빼지 말라고 해야 커밋한다
+  const r = await roomCommand(join(ROOT, id), { name: '머지', args: '', one: true, skip: [] }); assert.deepEqual([r.done, r.closed], [true, undefined]); assert.equal(git('show', '--name-only', '--format=', 'HEAD'), 'b.txt');
   assert.deepEqual([roomInfo(id).closed, roomInfo(id).status, existsSync(st.cwd)], [false, 'waiting', true]);
   writeFileSync(join(st.cwd, 'c.txt'), 'x'); const n = (await adopt({ room: id })).id, now = room(n).st;
   assert.deepEqual([now.cwd, now.worktree.path, roomInfo(n).files, roomInfo(id).closed], [st.cwd, st.cwd, 1, true]);

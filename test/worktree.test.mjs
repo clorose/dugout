@@ -814,3 +814,21 @@ for (const [name, before, act, links] of [
   assert.equal(read(shop, 'docs/ai.md'), 'AI\n');
   assert.deepEqual(gitlinks(shop), links);
 });
+
+// 2027-01-01부터 AI가 직접 커밋한다. 사용자가 하던 변경이 그 커밋에 섞이면 안 된다
+test('AI가 자기 파일만 커밋하면 가져온 변경(고친 것·새 것·지운 것)은 들어가지 않고, 머지한 뒤에도 원래 폴더에 그대로 남는다', async () => {
+  const { pending, keptFiles, uncommitted, unstageCarried } = await import('../lib/worktree.mjs');
+  for (const old of [false, true]) { // old = 가져온 것을 스테이지에 올려 두던 때의 작업 폴더
+    const dir = repo(); write(dir, 'app.js', `${APP}// 하던 것\n`); write(dir, 'memo.txt', '메모'); rmSync(join(dir, 'legacy.js'));
+    const was = git(dir, 'status', '--porcelain'), wt = makeWorktree(dir, roomId());
+    if (old) { git(wt.path, 'add', '-A'); unstageCarried(wt); }
+    assert.equal(git(wt.path, 'diff', '--cached', '--name-only'), ''); assert.deepEqual(changes(wt), []); assert.deepEqual(uncommitted(wt), []);
+    write(wt.path, 'new.js', 'AI'); diffOf(wt); assert.deepEqual(uncommitted(wt), ['new.js']);
+    write(wt.path, 'temp.js', 'AI'); diffOf(wt); rmSync(join(wt.path, 'temp.js')); assert.ok(!pending(wt).some(x => x.file === 'temp.js')); // 만들었다가 지운 것
+    git(wt.path, 'add', 'new.js'); git(wt.path, 'commit', '-q', '-m', 'AI');
+    assert.equal(git(wt.path, 'show', '--name-only', '--format='), 'new.js'); assert.deepEqual(uncommitted(wt), []);
+    const r = mergeWorktree(wt, '안 쓰는 제목', keptFiles(wt));
+    assert.equal(r.merged, 1); assert.equal(git(dir, 'log', '-1', '--format=%s'), 'AI'); assert.equal(git(dir, 'status', '--porcelain'), was);
+    assert.deepEqual(changes(r.next), []);
+  }
+});

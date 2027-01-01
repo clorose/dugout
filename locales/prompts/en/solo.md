@@ -18,7 +18,6 @@ Rules:
 <<branch>>
 
 This folder is a git worktree made only for this task (branch {branch}). Do not touch the original folder ({repo}).
-- Do not commit. When the user decides to merge, lycao commits the changed files at once and merges them into the branch of the original folder.
 <</branch>>
 <<moved>>
 

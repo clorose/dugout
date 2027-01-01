@@ -933,7 +933,7 @@ async function roomRoute(req, res, url) {
     }
     // 작업 브랜치 합치기·되돌리기 (Discord의 !머지 · !버리기와 같은 엔진 명령). 결과는 방 기록에도 남긴다
     if (req.method === 'POST' && (action === 'merge' || action === 'discard')) {
-      if (action === 'merge') { const b = await readBody(req), r = await mergeOrAsk(dir, { ...(typeof b?.title === 'string' && { title: b.title }), ...(Array.isArray(b?.skip) && { skip: b.skip.map(String) }) }); return json(res, r.ok ? 200 : 400, r.ok ? r : { error: r.error ?? tt('err.cannotDo') }); } // 충돌하면 이 채팅의 AI에게 맡긴다 (lib/conflict.mjs)
+      if (action === 'merge') { const b = await readBody(req), r = await mergeOrAsk(dir, { ...(typeof b?.title === 'string' && { title: b.title }), ...(Array.isArray(b?.skip) && { skip: b.skip.map(String) }), ...(b?.one === true && { one: true }) }); return json(res, r.ok ? 200 : 400, r.ok ? r : { error: r.error ?? tt('err.cannotDo') }); } // 충돌하면 이 채팅의 AI에게 맡긴다 (lib/conflict.mjs)
       const r = await roomCommand(dir, { name: '버리기', args: '' });
       if (!r.closed && !r.done) return json(res, 400, { error: r.text ?? tt('err.cannotDo') });
       const text = r.text.split('\n')[0].replace(/^(✅|↩️)\s*/u, '');

@@ -21,12 +21,12 @@ function farm(remote = false) { // 저장소 하나와 그 프로젝트의 코�
   if (remote) { git(tmp, 'init', '-q', '--bare', `${name}.git`); git(d, 'remote', 'add', 'origin', join(tmp, `${name}.git`)); git(d, 'push', '-q', '-u', 'origin', 'main'); }
   const id = C.openCoach(name, d), dir = join(root, id), talks = [];
   const chat = (title, more = {}) => { const c = E.openRoom({ key: `k${++n}`, cwd: d, seats: [{ cli: 'claude', model: null }], title, task: true }).dir, t = { id: basename(c), dir: c, title, project: name, cwd: R.loadState(c).cwd, canTell: true, at: ++clock, ...more }; talks.push(t); return t; };
-  const user = text => R.appendHistory(dir, R.loadHistory(dir), { ts: ++clock, kind: 'user', text }), did = (t, text, more) => R.appendHistory(t.dir, R.loadHistory(t.dir), { ts: Math.max(++clock, Date.now() + 5), kind: 'ai', id: 'claude', text, ...more });
+  const user = text => R.appendHistory(dir, R.loadHistory(dir), { ts: ++clock, kind: 'user', text }), did = (t, text, more) => R.appendHistory(t.dir, R.loadHistory(t.dir), { ts: Math.max(++clock, Date.now() + 5), kind: 'ai', id: 'claude', text, ...more }), commits = (t, m) => { git(t.cwd, 'add', '-A'); git(t.cwd, 'commit', '-qm', m); };
   const run = async () => { const back = [], said = []; await runRelays({ talks: async () => talks, back: async (i, t) => back.push(t), say: async (i, t) => said.push([talks.find(x => x.id === i).title, t]) }); return { back, said }; };
   const ask = (to, text = '') => { postRelay(id, { op: 'commit', to, text }); return run(); };
   const check = async () => { await checkWatches(watchedRooms(), { detail: async i => roomAnswer(i), say: async () => assert.fail('코치의 AI를 깨우면 안 된다'), ask: wakeText }); };
   const notes = () => R.loadHistory(dir).filter(e => ['told', 'checked'].includes(e.event)).map(e => e.text);
-  return { d, id, dir, talks, chat, user, did, run, ask, check, notes };
+  return { d, id, dir, talks, chat, user, did, commits, run, ask, check, notes };
 }
 const put = (t, f = 'm.txt') => writeFileSync(join(t.cwd, f), 'm\n');
 
@@ -44,7 +44,7 @@ test('남은 작업이 있는 채팅에만 시키고, 됐는지는 git으로 확
   for (const x of [ko('commit.doMerge', { into: 'main' }), ko('wt.files', { n: 1 }), '[[merge:']) assert.ok(said[0][1].includes(x), x); assert.match(said[0][1], koRe('relay.from')); assert.doesNotMatch(said[0][1], /\[\[push:/);
   assert.deepEqual(watchesOf(f.id).map(w => [w.title, w.check.push]), [['모델', false]]); await f.check(); assert.equal(f.notes().length, 1); // 시키기 전의 답으로는 확인하지 않는다
   f.did(a, '덜 끝났습니다'); await f.check(); assert.match(f.notes().at(-1), koRe('commit.still', { title: '모델' })); assert.match(f.notes().at(-1), koRe('wt.files', { n: 1 })); await f.check(); assert.equal(f.notes().length, 2); assert.equal(watchesOf(f.id).length, 1);
-  f.did(a, '끝냈습니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), koRe('commit.merged', { title: '모델', into: 'main' })); assert.deepEqual(watchesOf(f.id), []); assert.equal(git(f.d, 'log', '-1', '--format=%s'), 'feat: 모델');
+  f.commits(a, 'feat: 모델'); f.did(a, '끝냈습니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), koRe('commit.merged', { title: '모델', into: 'main' })); assert.deepEqual(watchesOf(f.id), []); assert.equal(git(f.d, 'log', '-1', '--format=%s'), 'feat: 모델');
   const again = await f.ask('all'); assert.deepEqual(again.said, []); assert.match(f.notes().at(-1), koRe('commit.nothing')); assert.equal(hasRelays(), false);
 });
 
@@ -53,8 +53,8 @@ test('푸시: 사용자가 시켰을 때만 한다. 채팅에는 커밋과 머�
   const no = await f.ask('all', 'push'); assert.deepEqual(no.said, []); assert.match(no.back[0], koRe('commit.notAsked')); assert.deepEqual(watchesOf(f.id), []);
   f.user('푸시까지 드가자'); assert.match((await f.ask('all', 'push: 배포해')).back[0], koRe('commit.notAsked')); const { said } = await f.ask('all', 'push: 푸시까지 드가자'); // 옮겨 적은 말은 다 합친 뒤 올릴 때까지 따라간다
   assert.deepEqual(said.map(x => x[0]).sort(), ['모델', '소리']); for (const x of said) { assert.match(x[1], koRe('commit.doMerge', { into: 'main' })); assert.doesNotMatch(x[1], koRe('commit.notAsked')); }
-  f.did(a, '합쳐도 됩니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), koRe('commit.mergedNoPush')); assert.equal(hasRelays(), false); assert.equal(far(), 'x');
-  f.did(b, '합쳐도 됩니다', { merge: { title: 'feat: 소리' } }); await f.check(); assert.match(f.notes().at(-1), koRe('commit.merged', { title: '소리', into: 'main' }));
+  f.commits(a, 'feat: 모델'); f.did(a, '합쳐도 됩니다', { merge: { title: 'feat: 모델' } }); await f.check(); assert.match(f.notes().at(-1), koRe('commit.mergedNoPush')); assert.equal(hasRelays(), false); assert.equal(far(), 'x');
+  f.commits(b, 'feat: 소리'); f.did(b, '합쳐도 됩니다', { merge: { title: 'feat: 소리' } }); await f.check(); assert.match(f.notes().at(-1), koRe('commit.merged', { title: '소리', into: 'main' }));
   const p = await f.run(); await pushesDone(); assert.deepEqual([p.said, p.back], [[], []]); assert.equal(git(join(tmp, `${basename(f.d)}.git`), 'rev-parse', 'main'), git(f.d, 'rev-parse', 'main')); assert.equal(hasRelays(), false); assert.match(R.loadHistory(f.dir).at(-1).text, koRe('push.done', { into: 'main' }));
   // 한 번 시킨 것으로 두 번 올리지 않는다. 다시 시켰는데 올릴 것이 없으면 없다고 적는다
   assert.match((await f.ask('all', 'push')).back[0], koRe('commit.notAsked')); f.user('푸시해'); assert.deepEqual((await f.ask('all', 'push')).said, []); assert.match(f.notes().at(-1), koRe('commit.nothingPush'));

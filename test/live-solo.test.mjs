@@ -415,7 +415,7 @@ for (const [done, branch] of [['merged', false], ['merged', true], ['discarded',
     const args = r.mine().find(c => c.start).start; assert.equal(args[args.indexOf('--resume') + 1], 'S1');
     assert.deepEqual([r.evs('retry').length, r.evs('session-reset').length], [0, 0]);
     writeFileSync(join(r.wt.path, 'd.txt'), 'd');
-    const merged = await roomCommand(r.dir, { name: '머지', args: '', title: 'fix: d' });
+    const merged = await roomCommand(r.dir, { name: '머지', args: '', one: true, title: 'fix: d' });
     assert.deepEqual([merged.done, merged.closed], [true, undefined], merged.text);
     assert.deepEqual([existsSync(join(r.src, 'd.txt')), existsSync(join(r.src, 'b.txt'))], [true, false]);
     await releaseIdle(r.dir);
