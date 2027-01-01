@@ -284,9 +284,9 @@ const CODEX_ARGS = [
   ['이어 가기(토론)', { sessionId: 'T1' }, a => {
     assert.deepEqual(a.slice(0, 3), ['exec', 'resume', 'T1']);
     assert.ok(!a.includes('-s'), 'resume는 -s를 받지 않는다');
-    assert.equal(after(a, '-c'), 'sandbox_mode="read-only"');
+    assert.ok(a.includes('sandbox_mode="read-only"'));
   }],
-  ['이어 가기(1:1 작업)', { sessionId: 'T1', write: true }, a => assert.deepEqual(a.slice(0, 3), ['exec', 'resume', 'T1']) || assert.equal(after(a, '-c'), 'sandbox_mode="workspace-write"')],
+  ['이어 가기(1:1 작업)', { sessionId: 'T1', write: true }, a => assert.deepEqual(a.slice(0, 3), ['exec', 'resume', 'T1']) || assert.ok(a.includes('sandbox_mode="workspace-write"'))],
   ['모델 지정(새 세션)', { model: 'gpt-5.1' }, a => assert.equal(after(a, '-m'), 'gpt-5.1')],
   ['모델 지정(이어 가기)', { sessionId: 'T1', model: 'gpt-5.1' }, a => assert.equal(after(a, '-m'), 'gpt-5.1')],
 ];

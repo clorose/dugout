@@ -26,6 +26,8 @@ module.exports = function live(args, turn, note = () => {}) {
     if (e.id == null) return;
     note({ method: e.method, ...e.params }); const ok = result => out({ id: e.id, result }), tell = (method, p) => out({ method, params: { threadId: thread, ...p } });
     if (/^thread\/(start|resume)$/.test(e.method)) return ok({ thread: { id: e.params.threadId ?? thread }, sandbox: { type: 'workspaceWrite', writableRoots: [], networkAccess: false } });
+    // 2026-12-31에 codex 0.180.0으로 확인: -c로 건 훅은 지문이 맞으면 trusted. LYCAO_FAKE_NO_HOOK = 훅이 없는 옛 Codex
+    if (e.method === 'hooks/list') return process.env.LYCAO_FAKE_NO_HOOK ? out({ id: e.id, error: { code: -32601, message: 'unknown method' } }) : ok({ data: [{ hooks: [{ key: '/<session-flags>/config.toml:pre_tool_use:0:0', command: JSON.parse(args.find(a => a.startsWith('hooks.PreToolUse=')).match(/command=("(?:[^"\\]|\\.)*")/)[1]), enabled: true, trustStatus: 'trusted' }] }] });
     ok({});
     if (e.method === 'turn/steer') steered?.(e.params.input[0].text);
     if (e.method === 'turn/start') queue(async () => {

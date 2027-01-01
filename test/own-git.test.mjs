@@ -46,6 +46,25 @@ for (const [name, open] of [['Codex', openCodex], ['Antigravity', openAgy]]) for
   assert.deepEqual(asks, []); assert.equal((await s.turn('돌려 ls', 5000)).text, '했음'); await s.close();
 });
 
+// 자동 승인의 Codex는 검토 AI가 허락해서 lycao에 묻지 않는다. 실행 직전에 훅만 부른다 (2026-12-31에 codex 0.180.0으로 확인)
+test('Codex 자동 승인: 명령 직전의 훅이 까닭과 함께 거절한다. 세 번째 머지·푸시면 끝내고, 비밀값은 세지 않는다', async t => {
+  const root = join(tmp, 'cx'), repo = join(root, 'app'), f = join(root, 'codex'), over = []; mkdirSync(repo, { recursive: true }); spawnSync('git', ['init', '-q', '-b', 'main', repo]);
+  writeFileSync(f, `#!/usr/bin/env node
+const args = process.argv.slice(2), cmd = JSON.parse(args.find(a => a.startsWith('hooks.PreToolUse=')).match(/command=("(?:[^"\\\\]|\\\\.)*")/)[1]);
+require(${JSON.stringify(fileURLToPath(new URL('_live-cli.cjs', import.meta.url)))})(args, async ({ prompt }) => {
+  const got = require('child_process').spawnSync('sh', ['-c', cmd], { input: prompt === '깨짐' ? '{' : JSON.stringify({ tool_name: 'Bash', cwd: ${JSON.stringify(tmp)}, tool_input: { command: prompt } }), encoding: 'utf8' }).stdout; if (!got) return '했음';
+  const h = JSON.parse(got).hookSpecificOutput; console.log(JSON.stringify({ method: 'hook/completed', params: { threadId: '하위', run: { source: 'sessionFlags', status: 'blocked', entries: [{ kind: 'feedback', text: h.permissionDecisionReason }] } } })); return h.permissionDecision + ' ' + h.permissionDecisionReason; });
+`, { mode: 0o755 });
+  const gate = gitGate({ repo, tree: tmp, into: () => 'main' }, d => over.push(d)), s = openCodex({ bin: f, cwd: tmp, perm: 'auto', env: { LYCAO_ROOT: join(root, 'data'), HOME: root }, guard: { where: { repo, tree: join(root, 'yak') }, check: gate.check, denied: gate.denied }, onAsk: () => assert.fail('묻지 않는다') }); t.after(() => s.kill());
+  const say = async c => (await s.turn(c, 5000)).text;
+  for (const c of [...LEAKS, '깨짐']) assert.match(await say(c), /^deny /, c);
+  for (const c of ['ls', 'git push origin v1', 'git merge main']) assert.equal(await say(c), '했음', c);
+  for (const c of ['git push origin main', `git -C ${repo} merge yak`, 'git push']) assert.match(await say(c), /^deny .*\[\[merge: /, c);
+  await new Promise(setImmediate); assert.deepEqual(over.map(d => d.cmds), [['git push origin main', `git -C ${repo} merge yak`, 'git push']]);
+  mkdirSync(join(root, 'data'), { recursive: true }); writeFileSync(join(root, 'data/tags.json'), JSON.stringify({ times: { git: 0 } })); assert.equal(await say('git push'), '했음', '설정에서 끄면 막지 않는다'); assert.match(await say(LEAKS[0]), /^deny /);
+  await s.close();
+});
+
 // 자동 승인·전체 액세스의 Antigravity는 묻지 않고 실행한다. 훅이 머지·푸시만 묻게 한다
 test('Antigravity 훅: 직접 하는 머지·푸시만 묻게 하고, 사용자의 설정은 건드리지 않는다', () => {
   const root = join(tmp, 'hook'), repo = join(root, 'app'), env = { ...process.env, LYCAO_ROOT: join(root, 'data'), HOME: root }; mkdirSync(repo, { recursive: true }); spawnSync('git', ['init', '-q', '-b', 'main', repo]);

@@ -88,6 +88,7 @@
     "lib/wide-search.mjs",
     "lib/own-git.mjs",
     "lib/test-run.mjs",
+    "lib/codex-hook.mjs",
     "lib/codex-live.mjs",
     "lib/live-core.mjs",
     "lib/steps.mjs",
