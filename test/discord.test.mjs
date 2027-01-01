@@ -2,9 +2,10 @@
 // 가짜 Discord·가짜 CLI·봇 띄우기는 test/_discord.mjs에 있다. 글 나누기와 메시지 만들기는 test/discord-format.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { promisify } from 'node:util';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync, existsSync, cpSync, statSync, chmodSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +24,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   const WIZORD = join(home, '20_Dev', 'Wizord');
   const GIT = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
   const git = (...a) => execFileSync('git', ['-C', WIZORD, ...a], { env: { ...process.env, ...GIT }, encoding: 'utf8' }).trim();
-  const commitIn = f => { const wt = git('worktree', 'list', '--porcelain').split('\n').filter(l => l.startsWith('worktree ')).map(l => l.slice(9)).find(p => p !== WIZORD && existsSync(join(p, f))); for (const a of [['add', '--', f], ['commit', '-qm', f]]) execFileSync('git', ['-C', wt, ...a], { env: { ...process.env, ...GIT } }); };
+  const commitIn = async f => { const wt = git('worktree', 'list', '--porcelain').split('\n').filter(l => l.startsWith('worktree ')).map(l => l.slice(9)).find(p => p !== WIZORD && existsSync(join(p, f))); for (const a of [['add', '--', f], ['commit', '-qm', f]]) await promisify(execFile)('git', ['-C', wt, ...a], { env: { ...process.env, ...GIT } }); }; // 기다리는 동안에도 가짜 서버가 대답해야 연결이 안 끊긴다
   git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-q', '-m', 'init');
   const d = fakeDiscord(); await d.listen();
   let bot, out = '';
@@ -170,7 +171,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.deepEqual(done.allowed_mentions.users, ['1']);
   assert.ok(!existsSync(join(WIZORD, 'codex-made.txt')));
   d.user(tk, '!참가자'); await said(tk, koRe('eng.taskOwner', { name: 'Codex' }));
-  d.user(tk, '!merge'); await said(tk, koRe('merge.uncommitted', { n: '1' })); commitIn('codex-made.txt'); // 대신 묶어 커밋하지 않는다
+  d.user(tk, '!merge'); await said(tk, koRe('merge.uncommitted', { n: '1' })); await commitIn('codex-made.txt'); // 대신 묶어 커밋하지 않는다
   d.user(tk, '!merge'); await said(tk, koRe('eng.merged', { into: 'main', n: '1' }));
   assert.ok(existsSync(join(WIZORD, 'codex-made.txt')));
   assert.equal(git('log', '-1', '--format=%s'), 'codex-made.txt');
@@ -204,7 +205,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.match(review.filter(m => m.as === 'Claude').map(m => m.content).join(), /비밀 파일 막힘 · 격리 안내 받음 · diff 받음/);
   assert.ok(!review.some(m => m.content.includes('+x'))); // diff는 스레드에 올리지 않는다
   d.user(th5, '!폴더'); await said(th5, koRe('eng.taskFolderBranch'));
-  commitIn('claude-made.txt'); d.user(th5, '!머지'); await said(th5, koRe('eng.merged', { into: 'main' }));
+  await commitIn('claude-made.txt'); d.user(th5, '!머지'); await said(th5, koRe('eng.merged', { into: 'main' }));
   assert.ok(existsSync(join(WIZORD, 'claude-made.txt')));
   assert.equal(git('status', '--porcelain'), '?? dirty.txt'); // 사용자가 하던 변경은 커밋하지 않는다
   assert.equal(git('stash', 'list'), '');
