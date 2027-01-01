@@ -237,13 +237,13 @@ function ringSvg(pct) { const r = 7, c = 2 * Math.PI * r, off = c * (1 - pct / 1
 // cap = 사용자가 정한 압축 크기 (Claude의 autoCompactWindow). cli = 이 컴퓨터에 기록이 있는 AI. Claude는 안에 든 것까지 물어볼 수 있다. 없으면(다른 기기의 대화) 찬 정도만 보인다
 function renderCtxRing(el, input, model, window, cap, cli) {
   if (!el) return;
-  if (!input) { el.hidden = true; RING.delete(el); ROT.delete(el); if (MP?.btn === el) closePick(); return; }
+  if (!input) { el.hidden = true; RING.delete(el); ROT.delete(el); drawRot(el); if (MP?.btn === el) closePick(); return; }
   const lim = Math.min(ctxLimit(model, window, input), cap || Infinity), pct = Math.min(100, Math.round((input / lim) * 100));
   el.hidden = false; RING.set(el, { input, lim, cli, draw: [input, model, window, cap, cli] });
   for (const k of ['warn', 'hot']) el.classList.toggle(k, levelOf(pct) === k);
-  el.title = tr('tok.ctx', { pct, in: tok(input), lim: tok(lim) }) + rotWord(el);
+  el.title = tr('tok.ctx', { pct, in: tok(input), lim: tok(lim) });
   el.setAttribute('aria-label', el.title);
-  rotLight(el); syncHtml(el, ringSvg(pct) + rotDot(el));
+  syncHtml(el, ringSvg(pct)); rotLight(el); drawRot(el);
 }
 const drawRing = el => { const r = RING.get(el); if (r) renderCtxRing(el, ...r.draw); };
 const canCloseAgent = x => x && (x.source === 'tmux' || x.source === 'pty' || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal'));
