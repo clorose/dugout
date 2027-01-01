@@ -1165,7 +1165,7 @@
   .chairln.warn { color:var(--text); background:color-mix(in srgb, var(--amber) 12%, transparent); border-left:3px solid var(--amber); padding:6px 10px; border-radius:0 6px 6px 0; }
   .chair-chip { border-style:dashed; }
   #agentBody pre.screen { margin:0; max-height:420px; overflow:auto; padding:10px 12px; border-radius:8px; background:var(--soft); border:1px solid var(--line-2); font:calc(12px*var(--fz))/1.45 var(--mono-term); color:var(--text); white-space:pre; }
-  @media (max-width:720px) { #agentActs [data-attach] { display:none; } .bar.tri { gap:8px; } .bar.tri > div { gap:6px; } #agentView .bar:has(.keys:not([hidden])) .hint, #agentView .bar:has(.mp-btn:not([hidden]):not(:disabled)) .hint { display:none; } }
+  @media (max-width:720px) { #agentActs [data-attach] { display:none; } .bar.tri { gap:4px; grid-template-columns:max-content minmax(0,1fr) max-content; } .bar.tri > :nth-child(2) { justify-content:center; } .bar.tri > div { gap:2px; } .bar.tri .mp-btn { gap:4px; padding:0 4px; } #agentView .bar:has(.keys:not([hidden])) .hint, #agentView .bar:has(.mp-btn:not([hidden]):not(:disabled)) .hint { display:none; } }
   #agentView .keys { display:flex; gap:4px; }
   @media (max-width:720px) { #agentView .bar.tri:has(.keys:not([hidden])) { flex-wrap:wrap; } #agentView .bar.tri:has(.keys:not([hidden])) > div { display:contents; } #agentView .bar.tri .keys:not([hidden]) { order:-1; flex:1 0 100%; } #agentView .bar.tri .keys .btn { flex:1 0 auto; min-height:38px; padding:0 8px; font-size:calc(12px*var(--fz)); } #agentView .bar.tri:has(.keys:not([hidden])) .mp-btn { margin-left:auto; } } /* 폰에서는 한 줄에 다 안 들어가 모델 이름이 사라진다. 키를 윗줄로 올린다 */
   #agentView .keys .btn { min-width:30px; padding:0 7px; font-family:var(--mono); }
