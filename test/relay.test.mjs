@@ -179,6 +179,15 @@ test('채팅의 [[push]]: 사용자가 시켰을 때만, 먼저 합치고 lycao�
   ai(a, '또'); assert.match(await push('푸시 드가자'), koRe('push.notAsked')); // 한 번 시킨 것은 한 번만
 });
 
+test('채팅의 [[push]]: 남은 것을 일부러 뺀다고 적었으면 되묻지 않고 이미 머지한 것만 올린다', async () => {
+  const src = repo(), far = join(tmp, 'far-skip.git'); git(tmp, 'init', '-q', '--bare', far); git(src, 'remote', 'add', 'origin', far); git(src, 'push', '-q', '-u', 'origin', 'main');
+  const a = chan(src, '모델'), push = async text => { postRelay(a.id, { op: 'push', to: '', text }); const r = await run([talk(a, '모델')]); await pushesDone(); return r.back; };
+  writeFileSync(join(src, 'up.txt'), 'u'); git(src, 'add', 'up.txt'); git(src, 'commit', '-qm', '머지한 것'); writeFileSync(join(a.cwd, 'm.txt'), 'm\n');
+  user(a, '푸시하지 마'); ai(a, '네'); assert.match((await push('푸시 | skip'))[0][1], koRe('push.notAsked')); // 뺀다고 적어도 시키지 않은 푸시는 하지 않는다
+  user(a, '푸시 드가자'); ai(a, '빼고 올리겠습니다'); assert.deepEqual(await push('푸시 드가자 | skip'), []);
+  assert.equal(git(far, 'log', '-1', '--format=%s', 'main'), '머지한 것'); assert.equal(existsSync(join(src, 'm.txt')), false); assert.equal(existsSync(join(a.cwd, 'm.txt')), true);
+});
+
 test('채팅의 [[push]]: 커밋이 하나도 없는 새 저장소면 첫 커밋을 하라고 돌려보내고, 커밋하면 처음 올린다', async () => {
   const d = realpathSync(mkdtempSync(join(tmp, 'fresh-'))), far = join(tmp, 'fresh.git'); git(tmp, 'init', '-q', '--bare', '-b', 'main', far); git(d, 'init', '-q', '-b', 'main'); git(d, 'remote', 'add', 'origin', far); writeFileSync(join(d, 'a.txt'), 'a\n');
   const a = chan(d, '새 저장소'), push = async () => { postRelay(a.id, { op: 'push', to: '', text: '푸시 드가자' }); const r = await run([talk(a, '새 저장소')]); await pushesDone(); return r.back[0]?.[1]; };

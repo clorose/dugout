@@ -30,7 +30,7 @@ import { getAdapter, adapters } from './adapters/index.mjs';
 import { run } from './adapters/_spawn.mjs';
 import { isolation } from './lib/sandbox.mjs';
 import { autoPull, pulledText, stuckText } from './lib/pull.mjs';
-import { changes, commitsOf, gitDirOf, intoOf, makeWorktree, pullBase, reopenWorktree, repoOf, unstageCarried, workDir } from './lib/worktree.mjs';
+import { changes, commitsOf, gitDirOf, intoOf, makeWorktree, pullBase, reopenWorktree, repoOf, unfinished, unstageCarried, workDir } from './lib/worktree.mjs';
 import { gitGate } from './lib/own-git.mjs';
 import { testGuide } from './lib/test-run.mjs';
 import { commitFormat } from './lib/commit-format.mjs';
@@ -50,7 +50,7 @@ import { nextOut } from './lib/queue-order.mjs';
 import { isClear } from './lib/commands.mjs';
 import { startsWithAny, tt } from './lib/i18n.mjs';
 import { prompt } from './lib/prompts.mjs';
-import { permOf, askWhy, askRiskKinds } from './lib/perm.mjs';
+import { permOf, askWhy, askRiskKinds, canCommit } from './lib/perm.mjs';
 import { openTree, hasWork } from './lib/merge.mjs';
 import { commitFirst } from './lib/conflict.mjs';
 import { ours, takeMarks } from './lib/marks.mjs';
@@ -160,12 +160,14 @@ function saidBy(raw) {
   return { title, relays, said: { text: text || (relays ? tt(relays.every(r => r.op === 'push') ? 'push.only' : relays.every(r => r.op === 'ask') ? 'ask.only' : relays.every(r => r.op === 'done') ? 'relay.doneOnly' : 'relay.only') : merge ? tt('merge.ready') : title ? tt('sys.titled', { title }) : text), ...(wt && hasWork(wt) && { merge: { title: merge } }) } };
 }
 // 커밋하지 않고 머지하자고 했으면 버튼을 띄우지 않고 그 AI에게 먼저 커밋하게 한다. 눌러야 실패를 알게 되지 않게. 안내(merge-ask.md)를 놓쳤을 때만 걸린다
-//   한 번만 돌려보낸다. 또 그러면 버튼을 띄우고, 누르면 lib/conflict.mjs가 맡는다. 일을 넘기거나 푸시하는 답(relays)은 lib/relay.mjs가 알린다
-function holdMerge(me, said, relays) {
-  const again = state.commitFirst; delete state.commitFirst;
-  if (!said.merge || again || relays || me.cloud || me.perm === 'read' || hasInbox(dir)) return;
-  const text = commitFirst(dir, openTree(state)); if (!text) return;
-  delete said.merge; state.commitFirst = true; postToInbox(dir, text);
+//   한 번만 돌려보낸다. 또 그러면 버튼 대신 까닭을 적는다 (돌려준 함수를 답을 기록한 뒤에 부른다). 일을 넘기거나 푸시하는 답은 lib/relay.mjs가 알린다
+function holdMerge(me, said, relays = []) {
+  const sent = state.commitFirst; delete state.commitFirst;
+  if (!said.merge || relays.some(r => ['tell', 'push'].includes(r.op)) || !canCommit(me)) return () => {};
+  const wt = openTree(state), text = commitFirst(dir, wt); if (!text) return () => {};
+  const why = tt('merge.uncommitted', { n: unfinished(wt).length }); delete said.merge; if (said.text === tt('merge.ready')) said.text = why;
+  if (sent && loadHistory(dir).findLast(e => e.kind === 'user')?.text === sent) return () => add({ kind: 'system', event: 'merge-failed', text: tt('relay.mergeFailed', { msg: why }), git: { why } });
+  state.commitFirst = text; postToInbox(dir, text); return () => {};
 }
 function relay(list = []) {
   for (const x of list.filter(x => x.op === 'done')) postRelay(roomId(), x); list = list.filter(x => x.op !== 'done'); // 그만 기다리는 것은 많이 주고받았어도 받는다
@@ -533,9 +535,9 @@ function takeSteps(reply) { progress = null; clearTimeout(progressTimer); progre
 rmSync(PROGRESS, { force: true }); // 지난 프로세스가 갑자기 꺼지며 남긴 것
 // 시키지 않았는데 스스로 한 말 (뒤에서 돌리던 명령이 끝났을 때 등)
 function spoke(me, { text, usage = null }) {
-  const { said, title, relays } = saidBy(text); holdMerge(me, said, relays);
+  const { said, title, relays } = saidBy(text), held = holdMerge(me, said, relays);
   lastActive = Date.now(); if (!progress) state.turn++;
-  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: tookFrom(progress?.at), usage, ...doing.take(text) }); retitle(me, title); relay(relays); saidAt = Date.now();
+  add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: tookFrom(progress?.at), usage, ...doing.take(text) }); held(); retitle(me, title); relay(relays); saidAt = Date.now();
   if (progress) { progress.turn = ++state.turn; saveProgress(); } // 차례가 아직 안 끝났다. 남은 답은 다음 번호로 이어진다
   save();
 }
@@ -738,8 +740,9 @@ async function soloTurn() {
   const { res, done } = /^\/compact(\s|$)/.test(cmd ?? '') ? await packTurn(() => speak(me, []), { asked: true }) : { res: await speak(me, []) };
   me.sessionId = res.sessionId; if (state.coach) await lookUp(me, res);
   const { said, title, relays } = saidBy(res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')));
-  if (!done) holdMerge(me, said, relays);
+  const held = done ? null : holdMerge(me, said, relays);
   if (done) takeSteps(); else add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: tookFrom(t0), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
+  held?.();
   if (res.note) add({ kind: 'system', event: 'cloud-note', text: res.note });
   if (state.given) gaveBack(state.given, roomId(), { title: state.title, text: said.text, files: res.got, note: res.note });
   if (!done) { retitle(me, title); relay(relays); }
