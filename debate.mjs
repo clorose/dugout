@@ -53,6 +53,7 @@ import { prompt } from './lib/prompts.mjs';
 import { permOf, askWhy, askRiskKinds, canCommit } from './lib/perm.mjs';
 import { openTree, hasWork } from './lib/merge.mjs';
 import { commitFirst } from './lib/conflict.mjs';
+import { userEntry } from './lib/mail.mjs';
 import { ours, takeMarks } from './lib/marks.mjs';
 import { loadTitles, setTitle } from './lib/titles.mjs';
 import { keepPast } from './lib/past.mjs';
@@ -512,7 +513,7 @@ const notSent = l => { const ids = new Set(l.map(x => x.id)), had = (state.sent 
 function wasRead(l) {
   const got = notSent(l), me = live?.member; if (!got.length) return;
   const did = doing.split(); if (did.steps && me) add({ kind: 'system', event: 'did', id: me.id, label: me.label, text: '', ...did });
-  for (const x of got) add({ kind: 'user', text: x.text.trim() });
+  for (const x of got) add(userEntry(x.text.trim()));
   if (progress) saveProgress(); save();
 }
 // 읽지 않은 말은 대기열로 되돌린다
@@ -523,7 +524,7 @@ async function settleSent() { while (feeding) await new Promise(r => setTimeout(
 function byWords(a, l) {
   if (!a.kind || l[0].text.trim().startsWith('/')) return;
   const got = nextOut(l).filter(x => { try { takeInbox(dir, x.id); return true; } catch { return false; } }); if (!got.length) return;
-  noAsk(a.id); for (const x of got) add({ kind: 'user', text: x.text.trim() });
+  noAsk(a.id); for (const x of got) add(userEntry(x.text.trim()));
   live?.s.answer(a.id, false, { text: got.map(x => x.text.trim()).join('\n\n') }); save();
 }
 const fmtInbox = x => fmtEntry({ kind: 'user', text: x.text.trim() });
@@ -892,7 +893,7 @@ try {
     let lost = null; if (state.review) try { await reopenFolder(); } catch (e) { lost = e; }
     if (solo) try { await reopenFolder(); if (!isClear(msgs[0])) { await ownFolder(msgs[0].startsWith('/')); freshen(msgs); } } catch (e) { lost = e; }
     if (solo && isClear(msgs[0])) { await clearTalk(); if (lost) endRound('error', lost.message); continue; } // /명령은 대기열이 하나씩 준다 (nextOut)
-    for (const t of msgs) add({ kind: 'user', text: t });
+    for (const t of msgs) add(userEntry(t));
     if (lost) { endRound('error', lost.message); continue; }
     if (solo) {
       state.status = 'running'; save();
@@ -913,7 +914,7 @@ try {
       control(i => { if (i < nextIdx) nextIdx--; });
       const more = drainInbox(dir);
       if (more.length) {
-        for (const t of more) add({ kind: 'user', text: t });
+        for (const t of more) add(userEntry(t));
         resetVotes('sys.resetUser');
         rounds = 0; lapTurns = 0; extraTurn = false; // 사용자가 더 말하면 라운드를 새로 센다
       }

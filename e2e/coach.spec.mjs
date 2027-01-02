@@ -53,7 +53,7 @@ test('맡겨 둔 일: 앞의 채팅이 끝나면 코치가 깨어나 다음 채�
     await expect(page.locator('[data-coach]')).toHaveAttribute('data-asks', '1');
     const n = app.aiCalls().length; await page.waitForTimeout(4000); expect(app.aiCalls()).toHaveLength(n); await expect(step).toHaveCount(1); await shot(page, 'waiting'); // 기다리는 동안 AI를 부르지 않는다
     rmSync(join(app.base, 'fake', 'hold'));
-    await expect(page.locator('#log')).toContainText('에 시켰습니다', { timeout: 20000 }); await expect(page.locator('.cnote summary')).toContainText('작물 모델 깎기'); await expect(page.locator('#log .m.me')).toHaveCount(1); expect(app.aiCalls().some(c => c.prompt.includes(ko('watch.doneMsg', { title: '작물 모델 깎기' })) && c.prompt.includes('호박까지 만들었습니다.'))).toBe(true); await expect(step).toHaveCount(0);
+    await expect(page.locator('#log')).toContainText('에 시켰습니다', { timeout: 20000 }); await expect(page.locator('#log [data-mail="done"] summary')).toContainText('작물 모델 깎기'); await expect(page.locator('#log .m.me')).toHaveCount(1); expect(app.aiCalls().some(c => c.prompt.includes(ko('watch.doneMsg', { title: '작물 모델 깎기' })) && c.prompt.includes('호박까지 만들었습니다.'))).toBe(true); await expect(step).toHaveCount(0);
     await expect.poll(() => app.aiCalls().filter(c => c.prompt.includes('수확을 만들어 주세요')).length, { timeout: 15000 }).toBeGreaterThan(0); await shot(page, 'done');
     await page.locator('#log .tlk', { hasText: '밭 심기와 수확' }).click(); await expect(page.locator('#title')).toContainText('밭 심기와 수확'); await expect(page.locator('#log')).toContainText('수확을 만들었습니다.', { timeout: 15000 });
   } finally { await app.stop(); }

@@ -1,5 +1,5 @@
 // ---------- 방 화면 ----------
-const speakerOf = e => e?.kind === 'user' ? 'me' : e?.kind === 'ai' || e?.event === 'did' ? e.id : null;
+const speakerOf = e => e?.mail ? null : e?.kind === 'user' ? 'me' : e?.kind === 'ai' || e?.event === 'did' ? e.id : null;
 const continues = (a, b) => a && b && speakerOf(a) && speakerOf(a) === speakerOf(b) && b.ts - a.ts < 5 * 6e4;
 
 // 이번 토론(직전 종료 다음부터 i까지)에 쓴 토큰
@@ -244,7 +244,7 @@ function renderRoom(view, first = 0) {
     if (i < first) { /* 날짜는 보이는 말에만 */ } else if (!i && e.event === 'cleared') { /* 비운 자리는 안 보인다 */ } else if (!prev || !sameDay(prev.ts, e.ts)) html.push(`<div class="day"><span>${dayLabel(e.ts)}</span></div>`);
     if (e.kind === 'user' && woke.has(e.text.split('\n')[0])) continue;
     const cont = continues(prev, e) && !e.took; // 걸린 시간은 이름 줄에 보인다
-    if (e.kind === 'user' && state.coach && /^\[(?:lycao|duggle)\]/.test(e.text)) html.push(coachNote(e));
+    if (e.mail) html.push(mailHtml(e));
     else if (e.kind === 'user') {
       html.push(msg({ id:'me', label:tr('common.user'), ts:e.ts, html:calls(md(e.text)), cont, me:true }));
     } else if (e.kind === 'ai') {

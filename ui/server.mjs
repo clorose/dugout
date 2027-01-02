@@ -25,6 +25,7 @@ import { asksOf, cancelAsk } from '../lib/ask.mjs';
 import { openGroup, branchGroup } from '../lib/group.mjs';
 import { reviewTarget, openReview } from '../lib/review.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
+import { withMail } from '../lib/mail.mjs';
 import { mergeView, mergeFileDiff, writeTitle, openTree } from '../lib/merge.mjs';
 import { makeWorktree, workDir, discardWorktree, idleWorktrees, dirtyCount, treeState, intoOf, mainOf } from '../lib/worktree.mjs';
 import { counted, forget, gapOf, hasCommit, homeOf, topOf } from '../lib/branch.mjs';
@@ -110,6 +111,7 @@ let UI = { at: '', v: '' };
 const uiVersion = () => { try { const fs = uiFiles(), at = fs.map(f => `${f}:${statSync(f).mtimeMs}`).join(); if (at !== UI.at) { clearI18nCache(); const h = createHash('sha1'); for (const f of fs) h.update(readFileSync(f)); UI = { at, v: h.digest('hex').slice(0, 12) }; } } catch {} return UI.v; };
 const readBody = req => new Promise(r => { let b = ''; req.on('data', d => b += d); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
 const noFolder = (dir, st) => st.cwd === dir || st.cwd.startsWith(ROOT + '/') && !homeOf(st.cwd); // 방 폴더뿐이고 프로젝트가 없다. 채팅의 워크트리를 읽는 리뷰 토론은 아니다
+const mailFace = id => { const m = /^[\w\p{L}\p{N}.-]+$/u.test(id) && isRoom(dirOf(id)) ? loadState(dirOf(id))?.members?.[0] : null; return m && { cli: cliOf(m), label: m.label }; }; // 주고받은 채팅의 얼굴 (lib/mail.mjs)
 const publicState = st => st && (({ session, ...st }) => ({ ...st, members: st.members.map(({ sessionId, ...m }) => m) }))(st);
 // 1:1 채널에서 뒤에서 도는 것과 서브에이전트 (lib/subagents.mjs)
 const tasksFor = (dir, st) => { const m = st?.mode === 'solo' ? st.members?.[0] : null, l = st?.tasks ?? []; return m && cliOf(m) === 'claude' && lockHolder(dir) ? withAgents(fileOf('claude', st.session ?? m.sessionId, st.cwd), l, st.status === 'running') : l; };
@@ -790,10 +792,10 @@ async function roomRoute(req, res, url) {
       const files = [join(dir, 'history.jsonl'), join(dir, 'state.json'), join(dir, 'asks.json'), join(dir, 'inbox'), join(ROOT, 'watches.json')];
       let ring = 'null', tasks = '';
       const send = () => {
-        const st = loadState(dir), r = roomRing(st), history = loadHistory(dir), lines = history.map(e => JSON.stringify(e)); ring = JSON.stringify(r);
+        const st = loadState(dir), r = roomRing(st), history = loadHistory(dir), shown = withMail(history, mailFace, { notes: !!st?.coach }), lines = history.map(e => JSON.stringify(e)); ring = JSON.stringify(r);
         const bg = tasksFor(dir, st); tasks = JSON.stringify(bg);
         let from = 0; if (slim && !sent) from = sameUpTo(url.searchParams.get('have'), lines); else if (tail && sent) while (from < sent.length && from < lines.length && sent[from] === lines[from]) from++; sent = lines;
-        put(`data: ${JSON.stringify({ ping: true, ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: slim ? lite(history, from, st?.asking?.map(a => a.id)) : history.slice(from), ...(slim && { mark: markOf(lines) }), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), watchers: watchedBy(id), asks: asksOf(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && noFolder(dir, st), ...(st?.mode === 'debate' && { worker: workerOf(st, history)?.label }) })}\n\n`);
+        put(`data: ${JSON.stringify({ ping: true, ring: r, ...(from && { from }), state: st && { ...publicState(st), tasks: bg }, into: st?.worktree ? intoOf(st.worktree) : null, named: loadTitles()[id]?.title ?? null, kind: kindOf(st), history: slim ? lite(shown, from, st?.asking?.map(a => a.id)) : shown.slice(from), ...(slim && { mark: markOf(lines) }), running: !!lockHolder(dir) && st?.status === 'running', alive: !!lockHolder(dir), pendingTask: hasTask(dir), queue: listInbox(dir), held: isHeld(dir), watches: watchView(id), watchers: watchedBy(id), asks: asksOf(dir), when: st?.mode === 'solo' && st.feed ? whenOf() : null, push: !!adapters[cliOf(st?.members?.[0] ?? {})]?.push, cwd: st && tilde(openOf(st)?.src ?? st.cwd), noCwd: !!st && !openOf(st) && noFolder(dir, st), ...(st?.mode === 'debate' && { worker: workerOf(st, history)?.label }) })}\n\n`);
       };
       send();
       const listener = () => send();
@@ -835,7 +837,7 @@ async function roomRoute(req, res, url) {
     }
     // 다른 곳에서 옮겨 온 채널의 앞 대화 (lib/adopt.mjs)
     // 줄여 보낸 앞쪽 말의 전문 (lib/lite-history.mjs)
-    if (req.method === 'GET' && action === 'part') { const n = k => Math.max(0, Math.trunc(Number(url.searchParams.get(k))) || 0); return json(res, 200, { items: loadHistory(dir).slice(n('from'), n('to')) }); }
+    if (req.method === 'GET' && action === 'part') { const n = k => Math.max(0, Math.trunc(Number(url.searchParams.get(k))) || 0); return json(res, 200, { items: withMail(loadHistory(dir).slice(n('from'), n('to')), mailFace, { notes: !!loadState(dir)?.coach }) }); }
     if (req.method === 'GET' && action === 'find') { const ac = new AbortController(); res.on('close', () => ac.abort()); return json(res, 200, await findInRoom(id, dir, url.searchParams.get('q'), { signal: ac.signal })); }
     if (req.method === 'GET' && action === 'before') { const at = url.searchParams.get('at'); return json(res, 200, await earlier(id, at == null ? null : Number(at)).catch(() => null) ?? { items: [], start: 0 }); }
     // 1:1 채널만 다른 대화의 답을 받는다 (토론에 넣으면 토론이 새로 시작된다). 넘기기(give)는 토론도 된다

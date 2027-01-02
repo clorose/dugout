@@ -137,8 +137,6 @@ $('#dashList').addEventListener('keydown', e => {
 
 // ---------- 코치 방 ----------
 const coachEmpty = p => `<div class="placeholder cempty"><b>${esc(tr('coach.emptyTitle', { project: p }))}</b><span>${esc(tr('coach.emptyDesc'))}</span><div>${['coach.try1', 'coach.try2'].map(k => `<button type="button" data-try="${esc(tr(k))}">${esc(tr(k))}</button>`).join('')}</div></div>`;
-// 맡긴 일이 끝났다고 lycao가 알린 말 (lib/relay.mjs). 사용자가 한 말이 아니라서 가운데 한 줄로 두고, 누르면 전문이 펼쳐진다
-const coachNote = e => { const [head, ...rest] = e.text.replace(/^\[(?:lycao|duggle)\]\s*/, '').split('\n'), k = `n${e.ts}`; return `<details class="cnote" data-patch="${k}"${openPatch.has(k) ? ' open' : ''}><summary>${esc(head)}</summary><div>${md(rest.join('\n'))}</div></details>`; };
 // 코치가 말한 채팅을 누르면 그 채팅이 열린다 (글 속의 [제목](talk:ID), core.js의 md)
 function goTalk(id) {
   if (DASHDATA?.sessions?.some(x => x.id === id)) return openAgent(id);
