@@ -76,7 +76,7 @@ test('기다리기: 묻고 멈춘 것이나 안 합친 것도 그대로 알리�
 // 근거: 사용자 요구. 저쪽이 한 번 멈췄다고 끝난 것으로 치지 않고, 맡긴 목적을 이루면 꺼진다
 test('목적을 이룰 때까지: 저쪽이 묻고 멈추면 알리되 계속 기다리고, 다시 멈출 때마다 한 번씩 깨우고, 이뤘다고 하면 끝난다', async () => {
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'); addWatch(b.id, a.id, { task: '색 알려 주기' });
-  ai(a, '무슨 색으로 할까요?'); const [[, first]] = await check(); assert.match(first, /무슨 색으로[^]*/); assert.match(first, koRe('relay.goal'));
+  ai(a, '무슨 색으로 할까요?'); const [[, first]] = await check(); assert.match(first, /무슨 색으로[^]*/); assert.match(first, koRe('relay.goalIdle'));
   for (let i = 0; i < 3; i++) assert.deepEqual(await check(), []); assert.equal(watchesOf(b.id).length, 1); // 같은 답으로 또 깨우지 않는다
   user(a, '빨강'); ai(a, '빨강으로 끝냈습니다'); assert.match((await check())[0][1], /빨강으로 끝냈습니다/); assert.equal(watchesOf(b.id).length, 1);
   assert.equal((await reached(b, '없는 채팅')).length, 1); assert.deepEqual(await reached(b, a.id), []); user(a, '또'); ai(a, '다른 일'); assert.deepEqual(await check(), []);
