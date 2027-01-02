@@ -82,7 +82,7 @@ async function openMerge(id) {
   const into = r.into || tr('merge.noBranch'), repoName = (r.repo || '').split('/').pop();
   $('#mergeH').textContent = tr('merge.head', { into }); mergeErr.textContent = '';
   $('#mergeRoute').innerHTML = [repoName && `<span>${esc(repoName)}</span>`, r.branch && `<span class="br">${esc(r.branch)}</span><span aria-hidden="true">→</span><span class="br">${esc(into)}</span>`].filter(Boolean).join('<span aria-hidden="true">·</span>');
-  $('#mergeOne').checked = false; mergeTitle.value = r.title ?? ''; mergeTitle.placeholder = tr('merge.titleHint');
+  $('#mergeOne').checked = $('#mergeOne').disabled = !!r.one; mergeTitle.value = r.title ?? ''; mergeTitle.placeholder = tr('merge.titleHint');
   mergeFilter.value = ''; mergeFilter.placeholder = tr('merge.filter'); mergeFilter.hidden = r.files.length <= 8;
   $('#mergeFilesBox').hidden = !r.files.length;
   const cBox = $('#mergeCommitsBox'), items = r.commitItems?.length ? r.commitItems : r.commits.map(t => ['', t]);

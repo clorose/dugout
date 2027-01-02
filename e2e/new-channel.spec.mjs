@@ -1,6 +1,6 @@
 // 새 채널 만들기와 1:1 작업의 워크트리: 만들기, 합칠지 묻기, 머지 화면, 되돌리기.
 import { test, expect } from '@playwright/test';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { launch, gotoApp, openProject, refreshNow, ago } from './_server.mjs';
 import { ko, koRe } from '../test/_ko.mjs';
 
@@ -71,7 +71,7 @@ test('프로젝트 줄의 +: 글 없이 만들면 AI를 부르지 않고, git �
 test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI가 끝났다고 하면 답 아래에서 물어 머지 화면을 연다', async ({ page }) => {
   // [ST] 새 채널 → 고침(아무것도 안 뜬다) → 다 끝났다(묻는다) → 머지 화면 → 합침(끝남). 합치기 전에는 원래 폴더가 그대로다
   app.rules([
-    { tool: 'claude', match: '마무리해줘', reply: '다 만들고 확인했습니다.\n\n[[merge: 📝 Docs: 변경 기록 추가]]', write: { file: 'SKIP.md', text: '아직\n' } },
+    { tool: 'claude', match: '마무리해줘', reply: '다 만들고 확인했습니다.\n\n[[merge: 📝 Docs: 변경 기록 추가]]' },
     { tool: 'claude', match: '변경 기록 파일을 만들어줘', reply: 'CHANGES.md를 만들었습니다.', write: { file: 'CHANGES.md', text: '# 변경 기록\n- 첫 줄\n' } }]);
   await gotoApp(page, app);
   const id = await makeSolo(page), repo = app.proj('repo-one'), log = page.locator('#log');
@@ -83,20 +83,22 @@ test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI�
   await expect(page.locator(`#dashList .dr[data-id="${id}"] [data-act], #dashList .dr[data-id="${id}"] .pill-st.merge, #roomActs [data-act], #log .mask`)).toHaveCount(0);
 
   await page.locator(`#dashList .dr[data-id="${id}"]`).click(); await expect(log).toContainText('CHANGES.md를 만들었습니다.'); // 프로젝트를 누르면 오른쪽이 코치로 바뀐다
+  const at = app.state(id).worktree.path; app.git(at, 'add', '-A'); app.git(at, 'commit', '-qm', '📝 Docs: 첫 기록'); // 커밋해야 묻는다
   await say(page, '마무리해줘');
   const ask = log.locator('.mask'); await expect(ask).toContainText(ko('merge.ask')); await expect(ask).toContainText('📝 Docs: 변경 기록 추가'); await expect(log).not.toContainText('[[merge');
   expect(existsSync(`${repo}/CHANGES.md`)).toBe(false); // 묻기만 했다
+  appendFileSync(`${at}/CHANGES.md`, '- 둘째 줄\n'); writeFileSync(`${at}/SKIP.md`, '아직\n'); // 물은 뒤에 더 고쳤다
   await ask.locator('button').click();
   const dlg = page.locator('#mergeDlg'); await expect(dlg).toBeVisible(); await expect(page.locator('#mergeH')).toHaveText(ko('merge.head', { into: 'main' })); await expect(page.locator('#mergeTitleBox')).toBeHidden(); await expect(page.locator('#mergeHow')).toBeVisible(); await page.locator('#mergeOne').check(); await expect(page.locator('#mergeHow')).toBeHidden(); await expect(page.locator('#mergeTitle')).toHaveValue('📝 Docs: 변경 기록 추가');
   await expect(dlg.locator('.mf .n')).toHaveText(['CHANGES.md', 'SKIP.md']);
-  await dlg.locator('[data-mdiff="CHANGES.md"]').click(); await expect(dlg.locator('.m-diffbox')).toContainText('# 변경 기록');
+  await dlg.locator('[data-mdiff="CHANGES.md"]').click(); await expect(dlg.locator('.m-diffbox')).toContainText('- 둘째 줄');
   await dlg.locator('#mergeAll').click(); await expect(page.locator('#mergeCount')).toHaveText('0/2');
   await dlg.locator('#mergeAll').click(); await expect(page.locator('#mergeCount')).toHaveText('2/2');
   await dlg.locator('.mf', { hasText: 'SKIP.md' }).click(); await expect(page.locator('#mergeCount')).toHaveText('1/2'); await expect(page.locator('#mergeLeft')).toBeVisible();
   await refreshNow(page); await expect(dlg.locator('.mf', { hasText: 'SKIP.md' }).locator('input')).not.toBeChecked(); // 갱신이 지나가도 고른 것이 그대로다
   await page.locator('#mergeTitle').fill('📝 Docs: 변경 기록'); await page.locator('#mergeGo').click();
   await expect(dlg).toBeHidden(); await expect(log.locator('.mask:not(.done)')).toHaveCount(0); await expect(log.locator('.mask.done')).toContainText(ko('merge.requested')); await expect(log.locator('.gitg')).toContainText(ko('git.merged', { into: 'main' }));
-  expect(app.git(repo, 'log', '-1', '--format=%s').trim()).toBe('📝 Docs: 변경 기록'); expect(readFileSync(`${repo}/CHANGES.md`, 'utf8')).toBe('# 변경 기록\n- 첫 줄\n'); expect(existsSync(`${repo}/SKIP.md`)).toBe(false);
+  expect(app.git(repo, 'log', '-1', '--format=%s').trim()).toBe('📝 Docs: 변경 기록'); expect(readFileSync(`${repo}/CHANGES.md`, 'utf8')).toBe('# 변경 기록\n- 첫 줄\n- 둘째 줄\n'); expect(existsSync(`${repo}/SKIP.md`)).toBe(false);
   expect(existsSync(`${app.state(id).worktree.path}/SKIP.md`)).toBe(true); // 뺀 파일은 이 대화에 남는다
 
   // 사용자가 먼저 합칠 때는 ⋯ 메뉴에서 연다. 적어 둔 제목이 없으면 AI가 짓고, 못 지으면 파일 이름으로 채운다
@@ -108,12 +110,13 @@ test('1:1 작업: 파일이 바뀐 것만으로는 아무것도 안 뜨고, AI�
 });
 
 test('물어 둔 작업을 다른 곳에서 합치면 물음과 실패 표시가 사라지고 합쳤다고 나온다', async ({ page }) => {
-  app.rules([{ tool: 'claude', match: '소개 파일을 만들어줘', reply: '만들었습니다.\n\n[[merge: 📝 Docs: 소개]]', write: { file: 'ABOUT.md', text: '소개\n' } }]);
+  app.rules([{ tool: 'claude', match: '소개 파일을 만들어줘', reply: '만들었습니다.\n\n[[merge: 📝 Docs: 소개]]' }]);
   await gotoApp(page, app); const id = await makeSolo(page), repo = app.proj('repo-one'), log = page.locator('#log'), at = app.state(id).worktree.path;
+  writeFileSync(`${at}/ABOUT.md`, '소개\n'); app.git(at, 'add', '-A'); app.git(at, 'commit', '-qm', '소개');
   await say(page, '소개 파일을 만들어줘'); await expect(log.locator('.mask')).toContainText('📝 Docs: 소개');
   appendFileSync(`${app.root}/${id}/history.jsonl`, JSON.stringify({ ts: Date.now(), kind: 'system', event: 'merge-failed', text: '합치지 못했습니다: 충돌', git: { why: '충돌이 나서 합치지 않았습니다' } }) + '\n');
   await expect(log.locator('.gitg.bad')).toContainText('충돌이 나서'); await expect(log.locator('.mask')).toHaveCount(1);
-  app.git(at, 'add', '-A'); app.git(at, 'commit', '-qm', '소개'); app.git(repo, 'merge', '-q', app.state(id).worktree.branch);
+  app.git(repo, 'merge', '-q', app.state(id).worktree.branch);
   await expect(log.locator('.gitg')).toHaveText(ko('git.elsewhere', { into: 'main' }), { timeout: 20_000 }); await expect(log.locator('.mask')).toHaveCount(0);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });
