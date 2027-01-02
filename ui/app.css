@@ -56,8 +56,9 @@
   #peopleBtn .seen { display:flex; align-items:center; gap:5px; padding-left:8px; border-left:1px solid var(--line-2); } #peopleBtn .seen[hidden] { display:none; }
   #peopleBtn .seen svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   #peopleBtn .seen .cface { width:22px; height:22px; border:2px solid var(--bg); border-radius:6px; } #peopleBtn .seen .cface svg { width:13px; height:13px; } #peopleBtn .seen .faces .av { margin-left:0; } #peopleBtn .seen .more:empty { display:none; }
-  #watchBy .person { width:100%; min-height:48px; text-align:left; } #watchBy .person:hover { background:var(--hover); } #watchBy .cface { flex:none; width:32px; height:32px; } #watchBy .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #watchBy .person > svg { flex:none; width:16px; height:16px; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .wlist .person { width:100%; min-height:48px; text-align:left; } .wlist .person:hover { background:var(--hover); } .wlist .cface { flex:none; width:32px; height:32px; } .wlist .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #watchOn .person { display:flex; padding:0 8px 0 0; gap:4px; } #watchOn .wgo { flex:1; min-width:0; min-height:48px; display:flex; align-items:center; gap:10px; padding:6px 0 6px 16px; text-align:left; } #watchOn [data-wx] { flex:none; min-height:36px; padding:0 8px; border-radius:6px; font-size:calc(13px*var(--fz)); font-weight:600; color:var(--tx-2); } #watchOn [data-wx]:hover { background:var(--bg); color:var(--text); } @media (max-width:720px) { #watchOn [data-wx] { min-height:44px; } }
+  .wlist .person > svg { flex:none; width:16px; height:16px; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 
   #log { flex:1; overflow:auto; padding:8px 0 12px; }
   .day { position:relative; text-align:center; margin:18px 0 6px; }

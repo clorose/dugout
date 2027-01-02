@@ -20,7 +20,7 @@ test.afterAll(async () => { const { left } = await app.stop(); expect(left).toEq
 for (const [name, size] of [['PC', { width: 1440, height: 900 }], ['폰', { width: 390, height: 844 }]]) test(`${name}: 보는 중이 떴다가 사라지고, 누르면 그 채팅으로 간다`, async ({ page }) => {
   const errors = watchErrors(page); await page.setViewportSize(size); wait(0);
   await gotoApp(page, app); if (name === '폰') await page.evaluate(() => open('r-api')); else { await openProject(page, 'alpha-web'); await openRoomRow(page, '로그인 API 만들기'); }
-  const btn = page.locator('#peopleBtn'), seen = btn.locator('.seen'), rows = page.locator('#watchBy [data-watcher]');
+  const btn = page.locator('#peopleBtn'), seen = btn.locator('.seen.by'), rows = page.locator('#watchBy [data-watcher]');
   await expect(btn).toBeVisible(); await expect(seen).toBeHidden(); await expect(btn.locator('.cnt')).toHaveText('1');
   wait(3); await expect(seen.locator('.faces > *')).toHaveCount(3); await expect(btn).toHaveAttribute('aria-label', /3/);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/by-${name}-shut.png` });

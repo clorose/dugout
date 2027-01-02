@@ -286,7 +286,7 @@ test('중단: 일하는 AI를 멈추면 답이 기록되지 않고 다시 보낼
   await expect(page.locator('#log .m:not(.me)').last()).toContainText('다시 보낸 부탁의 답입니다.');
 });
 
-test('중단하면 대기 중인 말도 보내지 않고 남기고, 지금 보내기를 누르면 이어서 간다', async ({ page }) => {
+test('중단하면 하던 답은 버리고, 대기 중인 말을 바로 보낸다', async ({ page }) => {
   app.rules([{ tool: 'claude', match: '남겨 둘 말', reply: '남겨 둔 말의 답입니다.' }, { tool: 'claude', match: '오래 걸릴 부탁', hold: 'hold-held', reply: '나오면 안 되는 답' }]);
   app.hold('hold-held');
   const id = await newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title: '멈춤 대기열', seats: [{ cli: 'claude' }] });
@@ -294,13 +294,9 @@ test('중단하면 대기 중인 말도 보내지 않고 남기고, 지금 보�
   const say = async t => { await page.locator('#input').fill(t); await page.locator('#input').press('Enter'); }, q = page.locator('#roomQ .qi');
   await say('오래 걸릴 부탁'); await expect.poll(() => app.aiCalls().filter(c => c.prompt.includes('오래 걸릴 부탁')).length).toBe(1);
   await say('남겨 둘 말'); await expect(q).toHaveCount(1); await expect(page.locator('#roomQ .qhold')).toHaveCount(0);
-  await page.locator('#stop').click(); await expect(page.locator('#stop')).toBeHidden();
-  await expect(page.locator('#roomQ .qhold')).toBeVisible(); await expect(q).toContainText('남겨 둘 말');
-  app.release('hold-held'); await page.waitForTimeout(3000); // 서버는 2초마다 남은 말을 찾아 다시 켠다
-  expect(app.aiCalls().filter(c => c.prompt.includes('남겨 둘 말'))).toEqual([]); await expect(page.locator('#stop')).toBeHidden(); await expect(q).toHaveCount(1);
-  await q.locator('[data-qop="now"]').click();
-  await expect(page.locator('#log .m:not(.me)').last()).toContainText('남겨 둔 말의 답입니다.'); await expect(page.locator('#roomQ')).toBeHidden();
-  expect(app.history(id).filter(e => e.kind === 'ai').length).toBe(1);
+  await page.locator('#stop').click();
+  await expect(page.locator('#log .m:not(.me)').last()).toContainText('남겨 둔 말의 답입니다.'); await expect(page.locator('#roomQ')).toBeHidden(); app.release('hold-held'); await page.waitForTimeout(1000);
+  expect(app.history(id).filter(e => e.kind === 'ai').map(e => e.text)).toEqual(['남겨 둔 말의 답입니다.']); expect(app.aiCalls().filter(c => c.prompt.includes('남겨 둘 말'))).toHaveLength(1);
 });
 
 test('토론: 모두 찬성하면 합의로 끝나고, 결론 정리를 누르면 작업 폴더에 문서가 생긴다', async ({ page }) => {
@@ -364,17 +360,17 @@ test('자율 감독이 꺼져 있으면 입력 대기 대화가 있어도 AI를 
   expect(mgr.aiCalls().length).toBe(1);
 });
 
-test('채팅으로 시켜서 기다리기: 기다리는 것이 입력칸 위에 보이고, 다른 대화가 끝나면 AI가 깨어나 이어서 한다', async ({ page }) => {
+test('채팅으로 시켜서 기다리기: 기다리는 것이 대화상대에 보이고, 다른 대화가 끝나면 AI가 깨어나 이어서 한다', async ({ page }) => {
   app.rules([{ tool: 'claude', match: koPart('watch.doneMsg'), reply: '빌드 결과를 받았습니다.\n\n[[done: 빌드 맡긴 대화]]' }, { tool: 'claude', match: '빌드 돌려줘', hold: 'hold-watch', reply: '빌드가 끝났습니다. 오류 0개.' }, { tool: 'claude', match: '끝나면 받아서', reply: '기다리겠습니다.\n\n[[wait: 빌드 맡긴 대화 | 결과 확인하기]]' }]);
   app.hold('hold-watch');
   const mk = title => newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title, seats: [{ cli: 'claude' }] });
   const work = await mk('빌드 맡긴 대화'), wait = await mk('답 기다리는 대화');
   await post(page, `/api/rooms/${work}/message`, { text: '빌드 돌려줘' });
   await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '답 기다리는 대화');
-  const more = page.locator('#roomMore'), menu = page.locator('.ctx'), chip = page.locator('#roomW .wchip');
+  const more = page.locator('#roomMore'), menu = page.locator('.ctx'), chip = page.locator('#watchOn [data-w]');
 
   // 열고 닫기: 다시 누르면 닫히고, Esc는 메뉴만 닫고 ⋯로 돌아온다
-  await more.click(); await expect(menu.locator('[data-act="pin"], [data-act="delete"]')).toHaveCount(2); await expect(menu.locator('[data-act="extra"]')).toHaveCount(3);
+  await more.click(); await expect(menu.locator('[data-act="pin"], [data-act="delete"]')).toHaveCount(2); await expect(menu.locator('[data-act="extra"]')).toHaveCount(4);
   await more.click(); await expect(menu).toHaveCount(0);
   await more.click(); await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0); await expect(more).toBeFocused(); await expect(page.locator('#chat')).toBeVisible();
   await more.click(); await menu.locator('[data-act="pin"]').click();
@@ -382,13 +378,13 @@ test('채팅으로 시켜서 기다리기: 기다리는 것이 입력칸 위에 
 
   const ask = async () => { await post(page, `/api/rooms/${wait}/message`, { text: '빌드 끝나면 받아서 확인해 줘' }); await expect(chip).toContainText('빌드 맡긴 대화', { timeout: 15000 }); };
   await ask(); await expect(page.locator('#log .m:not(.me)').last()).toContainText('기다리겠습니다.'); await expect(page.locator('#log')).not.toContainText('[[wait');
-  await expect(chip).toContainText(ko('watch.goal')); await expect(chip).toHaveAttribute('title', '결과 확인하기');
+  await expect(chip).toContainText('결과 확인하기'); await expect(page.locator('#roomW .wchip')).toHaveCount(0); await expect(page.locator('#peopleBtn .waits .faces > *')).toHaveCount(1); await page.locator('#peopleBtn').click();
   await chip.locator('[data-wx]').click(); await expect(chip).toHaveCount(0);
-  await ask(); await expect(chip).toContainText(ko('status.working'), { timeout: 8000 });
+  await expect(page.locator('#peopleBtn .waits')).toBeHidden(); await ask();
 
   app.release('hold-watch');
-  await expect(page.locator('#log .m.me').last()).toContainText('빌드가 끝났습니다. 오류 0개.', { timeout: 15000 });
-  await expect(page.locator('#log .m.me').last()).toContainText('결과 확인하기');
+  const got = page.locator('#log [data-mail="done"]').last(); await expect(got.locator('[data-part="text"]')).toContainText('빌드가 끝났습니다. 오류 0개.', { timeout: 15000 });
+  await expect(got.locator('[data-part="notes"]')).toContainText('결과 확인하기');
   await expect(page.locator('#log .m:not(.me)').last()).toContainText('빌드 결과를 받았습니다.', { timeout: 15000 });
   await expect(chip).toHaveCount(0);
   // 토론은 받는 쪽이 될 수 없다
@@ -396,7 +392,7 @@ test('채팅으로 시켜서 기다리기: 기다리는 것이 입력칸 위에 
   expect((await post(page, `/api/rooms/${d}/watch`, { subject: work })).status()).toBe(400);
 });
 
-test('⋯ 메뉴로 기다리기와 넘기기: 대화를 고르고 할 일을 적으면 입력칸 위에 보이고, 끝나면 받은 AI가 일한다', async ({ page }) => {
+test('⋯ 메뉴로 기다리기와 넘기기: 대화를 고르고 할 일을 적으면 대화상대에 보이고, 끝나면 받은 AI가 일한다', async ({ page }) => {
   app.rules([{ tool: 'claude', match: '넘겨받아 배포 노트 쓰기', reply: '배포 노트를 썼습니다.\n\n[[done: 검사 맡긴 대화]]' }, { tool: 'claude', match: '검사 결과 정리하기', reply: '검사 결과를 정리했습니다.\n\n[[done: 검사 맡긴 대화]]' }, { tool: 'claude', match: '검사 돌려줘', hold: 'hold-btn', reply: '검사가 끝났습니다. 실패 0개.' }]);
   app.hold('hold-btn');
   const mk = title => newRoom(page, { mode: 'solo', cwd: app.proj('alpha-web'), title, seats: [{ cli: 'claude' }] });
@@ -404,15 +400,15 @@ test('⋯ 메뉴로 기다리기와 넘기기: 대화를 고르고 할 일을 �
   await newRoom(page, { mode: 'debate', cwd: app.proj('alpha-web'), title: '받지 못하는 토론', seats: [{ cli: 'claude' }, { cli: 'codex' }] });
   await post(page, `/api/rooms/${work}/message`, { text: '검사 돌려줘' });
   await gotoApp(page, app); await openProject(page, 'alpha-web'); await openRoomRow(page, '정리하는 대화');
-  const dlg = page.locator('#watchDlg'), chip = page.locator('#roomW .wchip'), pick = async (item, name, task) => {
+  const dlg = page.locator('#watchDlg'), chip = page.locator('#watchOn [data-w]'), pick = async (item, name, task) => {
     await page.locator('#roomMore').click(); await page.locator('.ctx [data-act="extra"]', { hasText: item }).click(); await expect(dlg).toBeVisible(); await expect(dlg.locator('#wdGo')).toBeDisabled();
     await dlg.locator('#wdQ').fill(name); await dlg.locator('[data-pick]', { hasText: name }).click(); await dlg.locator('#wdTask').fill(task); await dlg.locator('#wdGo').click(); await expect(dlg).toBeHidden(); };
   await pick(ko('act.watch'), '검사 맡긴', '검사 결과 정리하기');
-  await expect(chip).toContainText(ko('watch.goal')); await expect(chip).toContainText('검사 맡긴 대화'); await expect(chip).toHaveAttribute('title', '검사 결과 정리하기');
+  await expect(chip).toContainText('검사 맡긴 대화'); await expect(chip).toContainText('검사 결과 정리하기');
   // 넘기기: 토론은 고를 수 없다
   await openRoomRow(page, '검사 맡긴 대화'); await page.locator('#roomMore').click(); await page.locator('.ctx [data-act="extra"]', { hasText: ko('act.give') }).click();
   await dlg.locator('#wdQ').fill('받지 못하는'); await expect(dlg.locator('[data-pick]')).toHaveCount(0); await dlg.locator('#wdClose').click();
-  await pick(ko('act.give'), '노트 쓰는', '넘겨받아 배포 노트 쓰기'); await expect(chip).toContainText(ko('watch.giving')); await expect(chip).toContainText('노트 쓰는 대화');
+  await pick(ko('act.give'), '노트 쓰는', '넘겨받아 배포 노트 쓰기'); await expect(chip).toContainText('노트 쓰는 대화'); if (!await chip.isVisible()) await page.locator('#peopleBtn').click();
   await chip.locator('[data-wx]').click(); await expect(chip).toHaveCount(0);
   await pick(ko('act.give'), '노트 쓰는', '넘겨받아 배포 노트 쓰기'); await expect(chip).toHaveCount(1);
   app.release('hold-btn');

@@ -293,9 +293,9 @@ for (const [box, ta, room] of [[$('#agentQ'), $('#agentIn'), false], [$('#roomQ'
 }
 // ---------- 지켜보기: 이 대화가 다른 대화를 지켜본다. 그 대화가 일을 다 마치면(백그라운드 작업까지) 마지막 답이 이 대화에 들어온다. 열린 세션과 1:1 채널이 같이 쓴다 (lib/watch.mjs, 거는 창은 watch.js) ----------
 function drawWatches(box, list = []) {
-  if (box.id === 'roomW' && curState?.coach) return drawPlan(box, list); box.classList.remove('cplan');
+  if (box.id === 'roomW') { if (curState?.coach) { drawWaitFor(); return drawPlan(box, list); } drawWaitFor(list); list = []; } box.classList.remove('cplan'); // 채팅은 참가자 단추에 보인다 (watch.js의 drawWaitFor). 여기에는 열린 세션만
   // task = 끝나면 할 일이 있는 것. 무엇을 하려고 기다리는지 보인다. give = 이 대화가 끝나면 저쪽에 넘기는 것
-  const html = list.map(w => { const off = esc(tr(w.give ? 'watch.giveCancel' : w.task != null ? 'watch.cancel' : 'watch.stop')); return `<span class="wchip" data-w="${esc(w.id)}" title="${esc(w.task || tr(w.busy ? 'watch.busyTitle' : 'watch.idleTitle'))}">${esc(tr(w.give ? 'watch.giving' : w.task != null ? w.stay && !w.busy ? 'coach.landing' : w.goal ? 'watch.goal' : 'watch.waiting' : 'watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy && !w.give ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="${off}" title="${off}">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`; }).join('');
+  const html = list.map(w => { const off = esc(tr(w.give ? 'watch.giveCancel' : w.task != null ? 'watch.cancel' : 'watch.stop')); return `<span class="wchip" data-w="${esc(w.id)}" title="${esc(w.task || tr(w.busy ? 'watch.busyTitle' : 'watch.idleTitle'))}">${esc(tr(w.give ? 'watch.giving' : w.task != null ? w.stay && !w.busy ? 'coach.landing' : 'watch.waiting' : 'watch.watching'))} <b>${esc(w.title ?? w.subject)}</b>${w.busy && !w.give ? ` · ${esc(tr('status.working'))}` : ''}<button type="button" data-wx aria-label="${off}" title="${off}">${qIcon('M6 6l12 12M18 6L6 18')}</button></span>`; }).join('');
   if (box.drawn === html) return; box.drawn = html; box.innerHTML = html; box.hidden = !html;
 }
 $('#agentActs').addEventListener('click', e => {

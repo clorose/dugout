@@ -37,26 +37,36 @@ $('#wdForm').onsubmit = async e => {
   if (wd !== w) return; $('#wdGo').disabled = false;
   if (r.error) { $('#wdErr').textContent = r.error; return; } watchDlg.close();
 };
-// 걸거나 뺀다. 입력칸 위의 줄도 바로 고친다
+// 걸거나 뺀다. 화면도 바로 고친다
 async function sendWatch({ id, room }, body) {
   const r = await api(`/api/${room ? 'rooms' : 'sessions'}/${encodeURIComponent(id)}/watch`, { json: body }).then(x => x.json()).catch(() => ({ error: tr('common.netError') }));
   if (r.watches && id === (room ? current : currentAgent)) drawWatches($(room ? '#roomW' : '#agentW'), r.watches);
   return r;
 }
-for (const [box, room] of [['#roomW', true], ['#agentW', false]]) $(box).addEventListener('click', async e => {
+for (const [box, room] of [['#roomW', true], ['#watchOn', true], ['#agentW', false]]) $(box).addEventListener('click', async e => {
   const x = e.target.closest('[data-wx]'); if (!x) return;
   const r = await sendWatch({ id: room ? current : currentAgent, room }, { op: 'remove', watch: x.closest('[data-w]').dataset.w }); if (r.error) popup(r.error);
 });
-// ---------- 보는 중 ----------
-// 이 채팅이 끝나기를 기다리는 대화들 (lib/watch.mjs의 watchedBy). 위쪽 참가자 단추에 얼굴로 뜨고, 누르면 대화상대 칸에 무엇을 하려고 기다리는지 나온다
+// ---------- 기다리는 중 · 보는 중 ----------
+// 기다리는 중 = 이 채팅이 기다리는 대화와, 끝나면 넘길 대화(give). 보는 중 = 이 채팅이 끝나기를 기다리는 대화 (lib/watch.mjs의 watchView, watchedBy)
+// 둘 다 위쪽 참가자 단추에 얼굴로 뜨고(시계, 눈), 누르면 대화상대 칸에 할 일과 함께 나온다. 기다리는 것은 거기서 취소한다. 열린 세션은 참가자 단추가 없어 입력칸 위에 보인다 (drawWatches)
 const watcherOf = w => { const x = itemOf(w.id), cli = w.cli ?? x?.agent ?? x?.members?.[0]?.cli; return { cli, label: w.label ?? AGENT_LABEL[cli] ?? cli ?? '', title: w.coach ? tr('coach.title') : (x?.source ? watchName(x) : x?.title) ?? w.title ?? w.id }; };
-const watcherFace = (w, cls) => { const { cli, label } = watcherOf(w); return w.coach ? `<span class="cface ${cls}">${COACH_SVG}</span>` : av(cli, label, cls); };
-function drawWatchers(l) {
-  l ??= []; // 예전 버전의 기기에 이어진 채널은 안 준다
-  const b = $('#peopleBtn'), box = $('#watchBy'), on = l.length > 0, name = [tr('chat.people'), on && tr('watch.seenN', { n: l.length })].filter(Boolean).join(' · ');
-  b.title = name; b.setAttribute('aria-label', name); b.querySelector('.seen').hidden = !on; b.querySelector('.cnt').hidden = on && curState?.members?.length === 1 && curState.mode !== 'group'; // 혼자면 얼굴로 충분하다
-  b.querySelector('.seen .faces').innerHTML = l.slice(0, 3).map(w => watcherFace(w, 'sm')).join(''); b.querySelector('.seen .more').textContent = l.length > 3 ? `+${l.length - 3}` : '';
-  const html = on ? `<h2>${esc(tr('watch.seen'))}</h2>${l.map(w => { const what = w.tasks.join(' · ') || tr('watch.seenAnswer'); return `<button type="button" class="person" data-watcher="${esc(w.id)}" title="${esc(what)}">${watcherFace(w, '')}<span class="name">${esc(watcherOf(w).title)}<small>${esc(what)}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`; }).join('')}` : '';
-  box.hidden = !on; if (box.now !== html) box.innerHTML = box.now = html; // 같으면 그대로 둔다. 누르는 중인 줄이 바뀌지 않게
+const watcherFace = (w, cls) => { const { cli, label } = watcherOf(w); return w.coach ? `<span class="cface ${cls}">${COACH_SVG}</span>` : av(cli, label || watcherOf(w).title, cls); };
+const around = { waits: [], by: [] }, sameBox = (box, html) => { box.hidden = !html; if (box.now !== html) box.innerHTML = box.now = html; }; // 같으면 그대로 둔다. 누르는 중인 줄이 바뀌지 않게
+function drawAround() {
+  const { waits, by } = around, b = $('#peopleBtn'), max = waits.length && by.length ? 1 : 3, name = [tr('chat.people'), waits.length && tr('watch.waitN', { n: waits.length }), by.length && tr('watch.seenN', { n: by.length })].filter(Boolean).join(' · ');
+  b.title = name; b.setAttribute('aria-label', name); b.querySelector('.cnt').hidden = waits.length + by.length > 0 && curState?.members?.length === 1 && curState.mode !== 'group'; // 혼자면 얼굴로 충분하다
+  for (const [cls, l] of [['.waits', waits], ['.by', by]]) { const x = b.querySelector(cls); x.hidden = !l.length; x.querySelector('.faces').innerHTML = l.slice(0, max).map(w => watcherFace(w, 'sm')).join(''); x.querySelector('.more').textContent = l.length > max ? `+${l.length - max}` : ''; }
 }
-$('#watchBy').onclick = e => { const b = e.target.closest('[data-watcher]'); if (!b) return; if (!wide()) openSide(null); goTalk(b.dataset.watcher); };
+// 무엇을 기다리는지 한 줄: 몇 턴째 · 머지를 기다리는지 · 끝나면 할 일
+const waitWhat = w => [w.turns && tr('watch.turns', { done: w.done ?? 0, n: w.turns }), w.stay && !w.busy && tr('coach.landing'), w.task?.trim() ? w.give ? w.task.trim() : tr('watch.then', { task: w.task.trim() }) : !w.turns && tr('watch.watching')].filter(Boolean).join(' · ');
+function drawWaitFor(list = []) {
+  around.waits = list.map(w => ({ ...w, wid: w.id, id: w.subject })); drawAround();
+  const row = w => { const what = waitWhat(w), off = esc(tr(w.give ? 'watch.giveCancel' : w.task != null ? 'watch.cancel' : 'watch.stop')); return `<div class="person" data-w="${esc(w.wid)}"><button type="button" class="wgo" data-go="${esc(w.id)}" title="${esc(what)}">${watcherFace(w, '')}<span class="name">${esc(watcherOf(w).title)}<small>${esc(what)}</small></span></button><button type="button" data-wx aria-label="${off}" title="${off}">${esc(tr('common.cancel'))}</button></div>`; };
+  sameBox($('#watchOn'), [['watch.wait', around.waits.filter(w => !w.give)], ['watch.giving', around.waits.filter(w => w.give)]].map(([k, l]) => l.length ? `<h2>${esc(tr(k))}</h2>${l.map(row).join('')}` : '').join(''));
+}
+function drawWatchers(l) {
+  around.by = l ?? []; drawAround(); // 예전 버전의 기기에 이어진 채널은 안 준다
+  sameBox($('#watchBy'), around.by.length ? `<h2>${esc(tr('watch.seen'))}</h2>${around.by.map(w => { const what = w.tasks.join(' · ') || tr('watch.seenAnswer'); return `<button type="button" class="person" data-go="${esc(w.id)}" data-watcher="${esc(w.id)}" title="${esc(what)}">${watcherFace(w, '')}<span class="name">${esc(watcherOf(w).title)}<small>${esc(what)}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`; }).join('')}` : '');
+}
+for (const box of ['#watchOn', '#watchBy']) $(box).onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; if (!wide()) openSide(null); goTalk(b.dataset.go); };
