@@ -269,8 +269,8 @@ test('방: 첫 답을 하다가 중단해도 다음 말은 그 대화에 이어�
   postToInbox(dir, '몇까지 했어?'); start(); await until(() => ais().length === 1, '이어서 한 답');
   const args = mine().filter(c => c.start)[1].start; assert.equal(args[args.indexOf('--resume') + 1], 'S1'); assert.ok(!args.includes('--fork-session'));
   const said = mine().filter(c => c.say)[1].say; assert.ok(said.includes('앞의 부탁') && said.includes('몇까지 했어?') && !koRe('dbt.toSolo').test(said), said);
-  // 끊긴 자리에 Claude Code가 채우는 문장은 AI의 답이 아니라고 그다음 말에 한 번만 알린다
-  assert.match(said, koRe('dbt.cut')); postToInbox(dir, '그다음 말'); await until(() => ais().length === 2, '그다음 답'); assert.doesNotMatch(mine().filter(c => c.say).at(-1).say, koRe('dbt.cut'));
+  // 사용자가 중단했다고 그다음 말 바로 앞에서 한 번만 알린다
+  assert.equal(said.split(ko('dbt.cut')).length, 2); assert.ok(said.indexOf('앞의 부탁') < said.indexOf(ko('dbt.cut')) && said.indexOf(ko('dbt.cut')) < said.indexOf('몇까지 했어?'), said); postToInbox(dir, '그다음 말'); await until(() => ais().length === 2, '그다음 답'); assert.doesNotMatch(mine().filter(c => c.say).at(-1).say, koRe('dbt.cut'));
   await releaseIdle(dir);
 });
 

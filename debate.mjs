@@ -43,7 +43,7 @@ import { roleBlock, chairRoles, hideBlind, missedBlind, roleFrom, turnRule, plan
 import { carriedNote, isStyle, pickedFiles, roomCommand, parseCommand, cmd } from './lib/engine.mjs';
 import { proposalLabel, sinceClear, packedEvent } from './lib/room.mjs';
 import {
-  ROOT, newRoomId, isRoom, markOwn, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry, cutNote,
+  ROOT, newRoomId, isRoom, markOwn, loadState, saveState, createRoom, loadHistory, appendHistory, fmtEntry, fmtSince,
   applyControl, drainInbox, nextInbox, listInbox, takeInbox, backInbox, whenOf, hasInbox, isHeld, postToInbox, acquireLock, releaseLock, cliOf, makeMember, relabel, takeTask, docTarget,
 } from './lib/room.mjs';
 import { nextOut } from './lib/queue-order.mjs';
@@ -382,9 +382,9 @@ async function promptFor(me, others) {
     const brief = me.unbriefed ? `${soloBriefing(me)}\n\n` : ''; delete me.unbriefed; // 새 대화를 명령으로 시작했으면 규칙은 그다음 말에 알린다
     if (me.sessionId) {
       // 지난 답을 하는 도중에 바뀐 권한은 그 답보다 앞에 적혀 있어서 따로 알린다
-      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + history.slice(history.findLastIndex(isSummed) + 1).map(fmtEntry).join('\n\n') + cutNote(me, history.slice(last + 1)) + tellVisuals(me) + tellCommit(me) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me); // 첫 답을 하다가 끊겼다
+      const last = history.findLastIndex(e => e.kind === 'ai' && e.id === me.id); if (last < 0) return brief + fmtSince(history.slice(history.findLastIndex(isSummed) + 1)).join('\n\n') + tellVisuals(me) + tellCommit(me) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me); // 첫 답을 하다가 끊겼다
       const from = history.findLastIndex((e, i) => i < last && e.kind === 'user');
-      return brief + [...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1).filter(e => !isSummed(e))].map(fmtEntry).join('\n\n') + cutNote(me, history.slice(last + 1)) + tellVisuals(me) + tellCommit(me) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me);
+      return brief + fmtSince([...history.slice(from + 1, last).filter(e => e.event === 'perm'), ...history.slice(last + 1).filter(e => !isSummed(e))]).join('\n\n') + tellVisuals(me) + tellCommit(me) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me);
     }
     return `${soloBriefing(me)}\n\n${await handOver(me)}`;
   }
@@ -406,7 +406,7 @@ async function promptFor(me, others) {
     }
   } else {
     const since = history.slice(history.findLastIndex(e => e.kind === 'ai' && e.id === me.id) + 1);
-    text = [...missedBlind(me, members, history), ...since].map(fmtEntry).join('\n\n') + cutNote(me, since) + `\n\n${tt('dbt.now', { names: members.map(m => m.label).join(', ') })}`;
+    text = [...missedBlind(me, members, history).map(fmtEntry), ...fmtSince(since)].join('\n\n') + `\n\n${tt('dbt.now', { names: members.map(m => m.label).join(', ') })}`;
   }
   return [text, roleBlock(me, others, !me.sessionId), statusBlock()].filter(Boolean).join('\n\n');
 }

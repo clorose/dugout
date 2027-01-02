@@ -606,3 +606,11 @@ test('자동 승인 보류 사유 분류: 명령·경로·AI 원문에서 정해
   assert.deepEqual(askRiskKinds({ what: 'echo hi > /tmp/out.txt', cwd }), [], '/tmp 경로는 작업 폴더 밖 오탐을 내지 않는다');
   assert.deepEqual(askRiskKinds({ what: `cat ${cwd}/README.md`, cwd }), [], '작업 폴더 내부 경로는 오탐을 내지 않는다');
 });
+
+// [Reg][DT] 끊긴 까닭은 어느 AI에게나 마지막 것 하나만, 사용자의 다음 말 앞에 알린다
+test('fmtSince: 중단과 오류를 가려 마지막 것만 제자리에 적고, 합의로 끝난 것은 그대로 둔다', async () => {
+  const { fmtSince } = await import('../lib/room.mjs'), say = text => ({ kind: 'user', text }), end = status => ({ kind: 'end', status, text: '끝', proposal: null }), note = k => `${ko('tag.notice')} ${ko(k)}`, me = t => `${ko('tag.user')}\n${t}`;
+  assert.deepEqual(fmtSince([say('하나'), end('aborted'), say('둘'), end('error'), say('셋')]), [me('하나'), me('둘'), note('dbt.cutError'), me('셋')]);
+  assert.deepEqual(fmtSince([say('하나'), end('error'), end('aborted'), say('둘')]), [me('하나'), note('dbt.cut'), me('둘')]);
+  assert.deepEqual(fmtSince([end('consensus'), say('하나')]), [`${ko('tag.notice')} ${ko('dbt.ended', { text: '끝' })}`, me('하나')]);
+});
