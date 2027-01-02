@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const tmp = mkdtempSync(join(tmpdir(), 'lycao-conflict-')), root = join(tmp, 'root'); mkdirSync(root); mkdirSync(join(tmp, 'home'));
@@ -83,4 +83,58 @@ test('AI가 커밋하지 않고 끝내면 세 번까지만 부탁하고, 끝까�
 test('머지 화면에서 뺀 파일은 커밋하지 않아도 머지하고, 사용자가 하나로 묶겠다고 고르면 묶는다', async () => {
   const a = loose(); a.commit('b.txt'); assert.equal((await mergeOrAsk(a.dir, { skip: ['c.txt'] }, { send: a.send })).asked, undefined); assert.deepEqual(a.log(), ['b.txt', '처음']); assert.equal(a.said.length, 0);
   const b = loose(); await mergeOrAsk(b.dir, { title: '하나로', one: true }, { send: b.send }); assert.deepEqual(b.log(), ['하나로', '처음']);
+});
+
+// ---------- 부탁한 횟수, 이유 남기기, 누가 머지했는지 ----------
+const { ko, koRe } = await import('./_ko.mjs'), fails = c => R.loadHistory(c.dir).filter(e => e.event === 'merge-failed'), mergeFile = c => join(root, 'merges', `${basename(c.dir)}.json`), DAY = 86_400_000;
+const patch = (c, f) => { const m = JSON.parse(readFileSync(mergeFile(c), 'utf8')); f(m); writeFileSync(mergeFile(c), JSON.stringify(m)); };
+const done = (c, more = { merge: { title: 'x' } }) => c.add({ kind: 'ai', id: 'claude', text: '끝', ...more });
+// loose()에 main과 부딪치는 변경까지 커밋한다. 커밋 부탁 다음에 충돌 부탁이 온다
+let k = 0; const bump = c => { writeFileSync(join(c.src, 'a.txt'), `메인 ${++k}\n`); git(c.src, 'commit', '-qam', 'main'); };
+const collide = c => { c.commit('b.txt'); c.commit('c.txt'); writeFileSync(join(c.cwd, 'a.txt'), '채팅\n'); c.commit('a.txt'); bump(c); };
+const settle = c => { spawnSync('git', ['-C', c.cwd, 'merge', 'main']); writeFileSync(join(c.cwd, 'a.txt'), `둘 ${++k}\n`); git(c.cwd, 'commit', '-qam', '충돌 해결'); };
+
+test('커밋 부탁과 충돌 해결 부탁은 따로 세 번씩 센다', async () => {
+  // [L2·BV] [Seq]
+  const c = loose(); await mergeOrAsk(c.dir, {}, { send: c.send }); for (let i = 0; i < 2; i++) { done(c); await c.tick(); } assert.equal(c.said.length, 3);
+  collide(c); done(c); await c.tick(); assert.equal(c.said.length, 4); assert.match(c.said[3], koRe('conflict.ask')); // 커밋 부탁을 다 썼어도 충돌은 처음이다
+  for (let i = 5; i <= 6; i++) { settle(c); bump(c); done(c); await c.tick(); assert.equal(c.said.length, i); } assert.equal(fails(c).length, 0);
+  settle(c); bump(c); done(c); await c.tick(); assert.equal(c.said.length, 6); assert.equal(fails(c).length, 1); assert.equal(pendingMerge(c.dir), null);
+});
+test('부탁한 횟수를 한 수로 적은 예전 파일도 그 종류의 횟수로 읽는다', async () => {
+  // [Reg] { tries, commit } = 커밋 부탁, { tries, tip } = 충돌 부탁
+  const old = tries => m => { delete m.asked; m.tries = tries; };
+  const a = loose(); await mergeOrAsk(a.dir, {}, { send: a.send }); patch(a, old(2)); done(a); await a.tick(); assert.equal(a.said.length, 2); done(a); await a.tick(); assert.equal(a.said.length, 2); assert.equal(fails(a).length, 1);
+  const b = loose(); await mergeOrAsk(b.dir, {}, { send: b.send }); patch(b, old(3)); collide(b); done(b); await b.tick(); assert.equal(b.said.length, 2); assert.match(b.said[1], koRe('conflict.ask')); // 커밋 부탁의 횟수는 충돌에 세지 않는다
+  const c = await clash(); patch(c, old(3)); c.solve('둘\n'); c.main('또\n'); done(c); await c.tick(); assert.equal(c.said.length, 1); assert.equal(fails(c).length, 1);
+});
+
+test('하루가 지나도록 끝나지 않으면 이유를 남기고 그만 기다린다. 하루가 안 됐으면 계속 기다린다', async () => {
+  // [L2·BV]
+  const c = loose(); await mergeOrAsk(c.dir, {}, { send: c.send }); patch(c, m => { m.at = Date.now() - DAY + 60_000; }); await c.tick(); assert.ok(pendingMerge(c.dir)); assert.equal(fails(c).length, 0);
+  patch(c, m => { m.at = Date.now() - DAY - 1000; }); await c.tick(); assert.equal(pendingMerge(c.dir), null); assert.equal(fails(c).length, 1); assert.ok(fails(c)[0].text.includes(ko('merge.waitOver'))); assert.deepEqual(c.log(), ['처음']); await c.tick(); assert.equal(fails(c).length, 1);
+});
+test('커밋은 끝났는데 사용자가 다른 말을 했고 AI가 머지하자는 줄을 잊었으면 머지하지 않고 이유를 남긴다', async () => {
+  const c = loose(); await mergeOrAsk(c.dir, {}, { send: c.send }); c.add({ kind: 'user', text: '점심 먹고 올게' }); c.commit('b.txt'); done(c, {}); await c.tick(); assert.ok(pendingMerge(c.dir)); assert.equal(fails(c).length, 0); // [L3·Neg] 아직 남은 파일이 있다
+  c.commit('c.txt'); done(c, {}); await c.tick(); assert.deepEqual(c.log(), ['처음']); assert.equal(pendingMerge(c.dir), null); assert.equal(fails(c).length, 1); assert.ok(fails(c)[0].text.includes(ko('merge.notAsked')));
+});
+for (const [name, act] of [['머지하지 말라고 함', c => c.add({ kind: 'user', text: '머지하지 마' })], ['직접 머지함', c => mergeOrAsk(c.dir, { title: '하나로', one: true }, { send: c.send })], ['직접 버림', c => E.roomCommand(c.dir, { name: '버리기', args: '' })]]) for (const late of [false, true]) test(`사용자가 그만두게 한 것은 조용히 거둔다 (${name}${late ? ', 하루 지남' : ''})`, async () => {
+  // [Prio] 하루가 지난 것보다 사용자가 그만두게 한 것이 먼저다
+  const c = loose(); await mergeOrAsk(c.dir, {}, { send: c.send }); c.add({ kind: 'user', text: '점심 먹고 올게' }); await act(c); if (late && pendingMerge(c.dir)) patch(c, m => { m.at = Date.now() - DAY - 1000; }); await c.tick();
+  assert.equal(pendingMerge(c.dir), null); assert.equal(fails(c).length, 0); assert.equal(c.said.length, 1);
+});
+
+const first = t => t.split('\n')[0], WHO = { manager: 'mgr.title', hq: 'hq.title' };
+// 부탁한 말의 첫 줄이 누가 머지했다고 적었는지. by가 없으면 사용자가 눌렀다
+const names = (text, kind, by) => { const fill = { n: 2, into: 'main', into2: 'main' }; assert.equal(first(text), by ? ko(`${kind}.askBy`, { ...fill, who: ko(WHO[by]) }) : ko(`${kind}.ask`, fill)); };
+for (const by of ['manager', 'hq', undefined]) test(`부탁하는 말에 누가 머지했는지 적는다 (${by ?? '사용자'})`, async () => {
+  // [DT] 커밋 부탁과 충돌 부탁, 이어서 다시 부탁할 때도
+  const c = loose(); await mergeOrAsk(c.dir, {}, { send: c.send, by }); names(c.said[0], 'uncommitted', by); done(c); await c.tick(); names(c.said[1], 'uncommitted', by); collide(c); done(c); await c.tick(); names(c.said[2], 'conflict', by);
+});
+test('브리핑의 답장·지시와 감독의 승인은 저마다 자기가 머지했다고 적는다', async () => {
+  const { reply } = await import('../lib/briefing.mjs'), { dispatch } = await import('../lib/dispatch.mjs'), C = await import('../lib/commander.mjs');
+  const a = loose(); await reply({ kind: 'room', id: basename(a.dir) }, '머지해', { send: a.send }); names(a.said[0], 'uncommitted', 'hq');
+  const b = loose(), { results } = await dispatch([{ path: b.src, text: '머지해', merge: true, target: { id: basename(b.dir) } }], { send: b.send, sendSession: async () => assert.fail() }); assert.equal(results[0].ok, true, results[0].text); names(b.said[0], 'uncommitted', 'hq');
+  // 켜져 있는 프로세스가 있으면 말은 받은 함에만 들어간다. AI를 띄우지 않게 이 시험이 잠금을 쥔다
+  const c = loose(), id = basename(c.dir); writeFileSync(join(c.dir, 'room.lock'), String(process.pid)); C.addJob({ id: 'j1', at: Date.now(), status: 'held', action: 'merge', mark: 'm', target: { kind: 'room', id } }); await C.approve('j1', { read: async () => ({ busy: false, mark: 'm' }) }); names(R.listInbox(c.dir)[0].text, 'uncommitted', 'manager');
 });
