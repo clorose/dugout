@@ -31,6 +31,11 @@ test('Codex: 권한과 모델을 차례마다 넘기고, 기본 모델로 돌아
   assert.deepEqual(notes().filter(n => /^thread/.test(n.method)).map(n => n.method), ['thread/resume'], '스레드는 하나'); await s.close();
 });
 
+test('Codex: 명령 직전의 훅이 걸리지 않으면 lycao를 거치지 않고 실행되는 권한을 쓰지 않는다', async () => {
+  start(); const s = openCodex({ bin, cwd: tmp, perm: 'auto', env: { LYCAO_FAKE_NO_HOOK: '1' } }); await s.turn('안녕', 5000); await s.set({ perm: 'full' }); await s.turn('안녕', 5000);
+  assert.deepEqual(notes().filter(n => n.method === 'turn/start').map(n => [n.approvalPolicy, n.approvalsReviewer]), [['on-request', 'user'], ['untrusted', 'user']]); await s.close();
+});
+
 // 근거: 2026-12-24·26에 agy 1.6.3과 주고받은 줄. 일하는 중에 말을 하나 더 보내면 앞의 것이 거기서 끝나고 뒤의 것이 이어받는다
 test('Antigravity: 생각이 한 일에 오고, 일하는 중에 넣은 말을 읽고 답한다. 쓴 양은 둘을 더한다', async () => {
   const agy = join(tmp, 'agy-push'); writeFileSync(agy, `#!/usr/bin/env node
@@ -98,6 +103,7 @@ const T = { threadId: 'T' }, cx = (method, p) => out({ method, params: { ...T, .
 const use = () => cx('thread/tokenUsage/updated', { turnId: 'u' + n, tokenUsage: { total: { inputTokens: 100 * n, cachedInputTokens: 0, outputTokens: 10 * n }, last: { inputTokens: 100, cachedInputTokens: 0, outputTokens: 10 } } });
 require('readline').createInterface({ input: process.stdin }).on('line', l => { const e = JSON.parse(l); if (!e.method || e.id == null) return; const ok = result => out({ id: e.id, result });
   if (e.method === 'thread/start') return ok({ thread: { id: 'T' }, sandbox: { type: 'workspaceWrite', writableRoots: [] } });
+  if (e.method === 'hooks/list') return ok({ data: [{ hooks: [{ key: '/<session-flags>/config.toml:pre_tool_use:0:0', command: JSON.parse(process.argv.find(a => a.startsWith('hooks.PreToolUse=')).match(/command=("[^"]*")/)[1]), enabled: true, trustStatus: 'trusted' }] }] });
   if (e.method === 'session/new') return ok({ sessionId: 'S', configOptions: [] });
   if (e.method === 'session/set_mode') mode = e.params.modeId;
   if (e.method === 'turn/interrupt') { ok({}); use(); return cx('turn/completed', { turn: { id: 'u' + n, status: 'interrupted' } }); }

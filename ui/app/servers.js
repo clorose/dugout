@@ -62,7 +62,7 @@ async function loadServers() {
   clearTimeout(srvPoll); if (SRV.list.some(s => s.starting)) srvPoll = setTimeout(loadServers, 1000); // 켜는 중이면 켜질 때까지 자주 본다
 }
 // ---------- 열린 채팅이 없는 워크트리 (lib/worktree.mjs의 idleWorktrees) ----------
-// 프로젝트 화면의 워크트리 탭에 보인다 (coach.js의 treeTab)
+// 프로젝트 화면의 코드 탭에 보인다 (code.js의 codeDirs). 채팅 열기를 누르면 새 워크트리를 만들지 않고 그 폴더에서 바로 일하는 채널을 만든다 (create.js의 openNew)
 const IDLE = new Map(), IDLE_EVERY = 30_000; // 프로젝트 → { list, at }
 async function loadIdle() {
   const p = PROJECT, had = IDLE.get(p); if (!p || (had && Date.now() - had.at < IDLE_EVERY)) return;
@@ -71,11 +71,11 @@ async function loadIdle() {
   mine.list = r.worktrees; mine.home = r.home; mine.swept = r.swept; if (p === PROJECT) renderDash();
 }
 $('#dashList').addEventListener('click', e => { const b = e.target.closest('[data-wtopen]'); if (b) openNew(b.dataset.wtopen, 'solo', true); });
-// 남은 워크트리 지우기. 잃는 것이 있으면 무엇인지 적는다. 커밋은 브랜치에 남는다
+// 워크트리 지우기. 잃는 것이 있으면 무엇인지 적는다. 커밋은 브랜치에 남는다
 $('#dashList').addEventListener('click', async e => {
   const b = e.target.closest('[data-wtdel]'); if (!b || b.disabled) return; const p = PROJECT, w = IDLE.get(p)?.list?.find(x => x.path === b.dataset.wtdel); if (!w) return;
   const lost = w.files && !w.gone ? tr('wt.delFiles', { n: w.files }) : '', text = [lost, tr('wt.delKeep')].filter(Boolean).join('\n'); b.disabled = true;
-  if (await popup(text, { title: tr('wt.delTitle', { name: w.branch ?? w.head }), ok: tr('act.delete'), danger: true })) { const r = await api('/api/projects/worktrees/remove', { json: { name: p, path: w.path } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') })); if (r.error) popup(r.error); else { const x = IDLE.get(p); if (x?.list) x.list = x.list.filter(y => y !== w); renderDash(); } IDLE.has(p) && (IDLE.get(p).at = 0); loadIdle(); }
+  if (await popup(text, { title: tr('wt.delTitle', { name: w.branch ?? w.head }), ok: tr('act.delete'), danger: true })) { const r = await api('/api/projects/worktrees/remove', { json: { name: p, path: w.path } }).then(r => r.json()).catch(() => ({ error: tr('common.netError') })); if (r.error) popup(r.error); else { const x = IDLE.get(p); if (x?.list) x.list = x.list.filter(y => y !== w); const c = codeOf(p); c.folders = c.folders?.filter(y => y.path !== w.path) ?? null; renderDash(); } IDLE.has(p) && (IDLE.get(p).at = 0); loadIdle(); }
   if (b.isConnected) b.disabled = false;
 });
 // ---------- 서버 하나: 로그를 보고, 켜고 끄고, 그 로그로 AI에게 일을 시킨다 ----------
@@ -214,7 +214,7 @@ function renderDash() {
   if ($('#dashList .armed, #dashList .aerr:not(:empty), #dashList .acts button:disabled, #dashList [data-rowsrv]:disabled, #dashList [data-stopalltemp]:disabled')) return;
     let html, n;
   if (PROJECT) {
-    // 프로젝트: 코치와 탭(채팅·서버·워크트리)은 coach.js가 그린다
+    // 프로젝트: 코치와 탭(채팅·토론·서버·코드)은 coach.js가 그린다
     n = '';
     setHead(PROJECT, n, '', PROJECT);
     $('#projNew').hidden = false;

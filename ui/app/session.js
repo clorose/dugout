@@ -51,15 +51,15 @@ async function openAgent(id) {
 let HIST = null, histBusy = false;
 // AI의 말은 라이카오 채팅(core.js의 msg)과 같은 모양이다: 로고, 이름과 시각, 그 아래에 생각과 답. 한 번에 이어서 한 말은 처음에만 로고와 이름을 붙인다
 //   took = 그 차례에 걸린 초. 채널처럼 이름 옆에 적는다
-const aiRow = (inner, { cont, who, ts, took, note = '', attrs = '' }) => `<div class="turn m ${cont ? 'cont' : ''}" ${attrs}><div class="gut">${cont ? ts ? hmShort(ts) : '' : av(HIST?.cli ?? who, who)}</div><div class="body">${cont ? '' : `<div class="head"><span class="name">${esc(who)}</span>${ts ? `<span class="time">${hm(ts)}</span>` : ''}${took ? `<span class="time took" title="${esc(tr('room.took'))}">${esc(tookText(took))}</span>` : ''}${note ? `<span class="time">${esc(note)}</span>` : ''}</div>`}${inner}</div></div>`;
+const aiRow = (inner, { cont, who, cli, ts, took, note = '', attrs = '' }) => `<div class="turn m ${cont ? 'cont' : ''}" ${attrs}><div class="gut">${cont ? ts ? hmShort(ts) : '' : av(cli ?? HIST?.cli ?? who, who)}</div><div class="body">${cont ? '' : `<div class="head"><span class="name">${esc(who)}</span>${ts ? `<span class="time">${hm(ts)}</span>` : ''}${took ? `<span class="time took" title="${esc(tr('room.took'))}">${esc(tookText(took))}</span>` : ''}${note ? `<span class="time">${esc(note)}</span>` : ''}</div>`}${inner}</div></div>`;
 const dayRow = (t, p) => t.ts && (!p?.ts || !sameDay(t.ts, p.ts)) ? `<div class="tday">${dayLabel(t.ts)}</div>` : '';
 const turnHtml = (t, p, who, took) => {
   const day = dayRow(t, p), mine = t.role === 'user';
-  const same = p && !day && !p.took && (p.role === 'user') === mine, branch = t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? t.branch : '';
+  const same = p && !day && !p.took && (p.role === 'user') === mine && p.who === t.who, branch = t.branch && !['main', 'master', 'HEAD', p?.branch].includes(t.branch) ? t.branch : '';
   const canQ = !t.uuid && !$('#agentIn').disabled && !$('#agentView > footer').hidden;
   const acts = `<span class="macts">${canQ ? `<button type="button" class="qte" data-quote aria-label="${esc(tr('act.reply'))}" title="${esc(tr('act.replyTo'))}">${ICON.quote}</button>` : ''}<button type="button" class="cpy" data-copy aria-label="${esc(tr('act.copy'))}" title="${esc(tr('act.copy'))}">${ICON.copy}</button>${t.uuid ? `<button type="button" class="tdel" aria-label="${esc(tr('act.deleteTurn'))}" title="${esc(tr('act.deleteTurn'))}">${ICON.trash}</button>` : ''}${t.usage ? `<small>${esc(usageText(t.usage))}</small>` : ''}</span>`;
   const attrs = t.uuid ? `data-uuid="${esc(t.uuid)}"` : '';
-  if (!mine) return day + aiRow(`<div class="text">${md(t.text, HIST?.orca ? { orca: HIST.orca } : t.vis && HIST?.arch ? { id: HIST.id, map: t.vis, url: archVisUrl } : undefined)}</div>${acts}`, { cont: same, who, ts: t.ts, took, note: branch, attrs });
+  if (!mine) return day + aiRow(`<div class="text">${md(t.text, HIST?.orca ? { orca: HIST.orca } : t.vis && HIST?.arch ? { id: HIST.id, map: t.vis, url: archVisUrl } : undefined)}</div>${acts}`, { cont: same, who: t.who ?? who, cli: t.cli, ts: t.ts, took, note: branch, attrs });
   return `${day}<div class="turn mine ${same ? 'cont' : ''}" ${attrs}>${same ? '' : `<div class="lbl">${[t.ts ? hm(t.ts) : '', esc(branch)].filter(Boolean).join(' · ')}</div>`}<div class="text">${userBubbleHtml(t.text, t.images)}</div>${acts}</div>`;
 };
 // 답장을 보낸 뒤 AI가 답하는 동안 맨 아래에 "답하는 중…"을 띄운다 (보낸 직후는 세션 상태가 늦게 바뀌어서 보낸 시각도 본다)
@@ -86,7 +86,7 @@ function turnsHtml(items, who) {
     const prev = items.slice(0, i).findLast(x => x.role !== 'hook'); // 생각도 AI가 한 말로 친다. 생각이 먼저면 로고와 이름이 생각 위에 붙는다
     if (!isWork(items[i])) { out.push(turnHtml(items[i], prev?.role === 'compact' ? null : prev, who, tookAt(i))); continue; }
     const at = i, run = [items[i]]; while (isWork(items[i + 1])) run.push(items[++i]);
-    const day = dayRow(run[0], prev); out.push(day + aiRow(thinkHtml(run), { cont: !day && !!prev && !prev.took && !['user', 'compact'].includes(prev.role), who, ts: run[0].ts, took: tookAt(at) }));
+    const day = dayRow(run[0], prev); out.push(day + aiRow(thinkHtml(run), { cont: !day && !!prev && !prev.took && !['user', 'compact'].includes(prev.role) && prev.who === run[0].who, who: run[0].who ?? who, cli: run[0].cli, ts: run[0].ts, took: tookAt(at) }));
   }
   return out;
 }
@@ -340,7 +340,7 @@ function open(id, go = true) {
   $('#chat').classList.toggle('coach', isCoach(id)); if (isCoach(id) && $('#people').dataset.view === 'who') openSide(null);
   current = id; currentAgent = null; autoscroll = true; logTop = 0; markSel();
   input.value = DRAFTS[id] ?? ''; grow(); syncSend();
-  lastView = null; PROG = null; PART.err = null; delete LOGAT[id]; if (logOf !== id) clearRoom(id); // 위쪽 단추보다 먼저. 앞 채널의 단추가 새 채널에 걸리지 않게
+  lastView = null; PROG = null; PART.err = null; delete LOGAT[id]; delete LOGEND[id]; closeChatFind(false); if (logOf !== id) clearRoom(id); // 위쪽 단추보다 먼저. 앞 채널의 단추가 새 채널에 걸리지 않게
   $('#roomActs').innerHTML = ''; renderRoomActs();
   const had = VIEWS.get(id); if (had && logOf !== id) { applyView(had); logOf = id; } // 한 번 연 채팅은 보던 것을 바로 보이고 달라진 것만 받는다
   linkRoom(id);

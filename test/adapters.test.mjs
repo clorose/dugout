@@ -284,9 +284,9 @@ const CODEX_ARGS = [
   ['이어 가기(토론)', { sessionId: 'T1' }, a => {
     assert.deepEqual(a.slice(0, 3), ['exec', 'resume', 'T1']);
     assert.ok(!a.includes('-s'), 'resume는 -s를 받지 않는다');
-    assert.equal(after(a, '-c'), 'sandbox_mode="read-only"');
+    assert.ok(a.includes('sandbox_mode="read-only"'));
   }],
-  ['이어 가기(1:1 작업)', { sessionId: 'T1', write: true }, a => assert.deepEqual(a.slice(0, 3), ['exec', 'resume', 'T1']) || assert.equal(after(a, '-c'), 'sandbox_mode="workspace-write"')],
+  ['이어 가기(1:1 작업)', { sessionId: 'T1', write: true }, a => assert.deepEqual(a.slice(0, 3), ['exec', 'resume', 'T1']) || assert.ok(a.includes('sandbox_mode="workspace-write"'))],
   ['모델 지정(새 세션)', { model: 'gpt-5.1' }, a => assert.equal(after(a, '-m'), 'gpt-5.1')],
   ['모델 지정(이어 가기)', { sessionId: 'T1', model: 'gpt-5.1' }, a => assert.equal(after(a, '-m'), 'gpt-5.1')],
 ];
@@ -642,6 +642,19 @@ test('Codex: 모델마다 되는 노력 수준만 낮은 것부터 준다', asyn
   const f = join(HOME, '.codex', 'models_cache.json'), was = existsSync(f) ? readFileSync(f, 'utf8') : null;
   writeFileSync(f, JSON.stringify({ models: [{ slug: 'a', visibility: 'list', supported_reasoning_levels: [{ effort: 'high' }, { effort: 'low' }, { effort: 'persistent' }] }] }));
   try { assert.deepEqual((await codex.models())[0].efforts, ['low', 'high']); } finally { was == null ? rmSync(f) : writeFileSync(f, was); }
+});
+
+// 근거: code.claude.com/docs/en/settings-reference의 modelSettings·effortLevel, model-config의 기본 노력 수준
+test('Claude: 고르지 않았을 때의 노력 수준은 모델마다 저장한 값, 없으면 모델의 기본이고, 맨 위 effortLevel은 최신 모델에 쓰지 않는다', async () => {
+  const dir = mkdtempSync(join(TMP, 'claude-set-')), was = process.env.DUGOUT_CLAUDE_DIR; process.env.DUGOUT_CLAUDE_DIR = dir;
+  const set = s => writeFileSync(join(dir, 'settings.json'), JSON.stringify(s)), of = async () => Object.fromEntries((await claude.models()).map(m => [m.id, m.effort]));
+  try {
+    assert.deepEqual([claude.usual(), (await of()).opus], [{ model: null, effort: null }, 'medium']); // 설정 파일이 없다
+    set({ model: 'opus[1m]', effortLevel: 'high', modelSettings: { 'claude-sonnet-5-6': { effortLevel: 'low' } } });
+    assert.deepEqual([claude.usual(), await of()], [{ model: 'opus', effort: 'medium' }, { fable: 'medium', opus: 'medium', sonnet: 'low', haiku: 'medium' }]);
+    set({ model: 'claude-opus-4-8', effortLevel: 'high' }); assert.deepEqual(claude.usual(), { model: 'claude-opus-4-8', effort: 'high' });
+    set({ model: 'claude-opus-4-8' }); assert.equal(claude.usual().effort, null);
+  } finally { if (was == null) delete process.env.DUGOUT_CLAUDE_DIR; else process.env.DUGOUT_CLAUDE_DIR = was; }
 });
 
 // ---------- 권한 ----------

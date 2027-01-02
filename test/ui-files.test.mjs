@@ -15,6 +15,11 @@ test('화면 파일이 package.json의 files에 모두 있다', () => {
   const pack = JSON.parse(readFileSync(at('package.json'), 'utf8')).files;
   for (const f of ['index.html', 'app.css', ...files]) assert.ok(pack.includes(`ui/${f}`), `files에 없다: ui/${f}`);
 });
+// 서버와 AI가 쓰는 파일도 같다. 빠지면 저장소에서는 잘 돌고, 설치한 앱에서만 AI가 답하지 못한다
+test('엔진 코드와 AI에게 보내는 글이 package.json의 files에 모두 있다', () => {
+  const pack = new Set(JSON.parse(readFileSync(at('package.json'), 'utf8')).files), need = ['lib', 'adapters', 'discord', 'locales'].flatMap(d => readdirSync(at(d), { recursive: true }).filter(f => /\.(mjs|json)$/.test(f) || d === 'locales' && /^prompts.*\.md$/.test(f)).map(f => `${d}/${f}`));
+  assert.ok(need.length > 100); assert.deepEqual(need.filter(f => !pack.has(f)), []);
+});
 // 화면 스크립트는 모두 한 전역을 쓴다. 두 파일이 같은 이름을 const·let으로 만들면 뒤의 파일이 통째로 안 돈다
 test('화면 스크립트끼리 이름이 겹치지 않는다', () => {
   const all = [...html.matchAll(/<script src="\/(app\/[^"]+)"/g)].map(m => readFileSync(at(`ui/${m[1]}`), 'utf8')), seen = new Map();

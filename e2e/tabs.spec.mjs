@@ -57,3 +57,17 @@ test('폰: 목록으로 나갔다가 다른 채팅을 열어도 쌓이고, 가�
   expect((await ids(page)).length).toBe(5); await expect(tab(page, 5)).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test('탭이 넘치면 끝까지 밀리고 그 자리에 머문다. 끝에서 더 당기면 끝 표시가 나왔다가 놓으면 사라진다', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'ko-KR' }), page = await ctx.newPage();
+  try {
+    await gotoApp(page, app); for (let n = 21; n <= 26; n++) await page.evaluate(i => open(i), id(n)); await expect(page.locator('.tab')).toHaveCount(6);
+    const row = page.locator('#tabRow'), left = () => row.evaluate(b => Math.round(b.scrollWidth - b.clientWidth - b.scrollLeft)), c = await ctx.newCDPSession(page), touch = (type, x) => c.send('Input.dispatchTouchEvent', { type, touchPoints: x == null ? [] : [{ x, y: 24 }] });
+    for (const [end, at, from, to] of [['r', 9999, 300, 60], ['l', 0, 60, 300]]) {
+      await row.evaluate((b, x) => { b.scrollLeft = x; }, at); await page.evaluate(() => new Promise(r => setTimeout(r, 100))); expect(await left() <= 1).toBe(end === 'r');
+      await touch('touchStart', from); for (let i = 1; i <= 8; i++) await touch('touchMove', from + (to - from) * i / 8);
+      await expect(page.locator('#tabs')).toHaveClass(/pulled/); await expect(page.locator('#tabs')).toHaveAttribute('data-end', end);
+      await touch('touchEnd'); await expect(page.locator('#tabs')).not.toHaveClass(/pulled/); expect(await left() <= 1).toBe(end === 'r');
+    }
+  } finally { await ctx.close(); }
+});

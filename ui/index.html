@@ -96,6 +96,7 @@
     <header>
       <button class="icon-btn" id="agentBack" aria-label="목록으로" data-i18n-aria="nav.backToList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
       <div class="ah"><div class="hl" id="agentTitle"></div><small id="agentSub"></small></div>
+      <button type="button" class="rotb" id="rotAgent" hidden></button>
       <div id="agentActs"></div>
       <button type="button" class="icon-btn paneX" data-pane-close aria-label="화면 닫기" title="화면 닫기 (Esc)" data-i18n-aria="common.closePane" data-i18n-title="common.closePaneEsc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
@@ -112,6 +113,28 @@
       </div>
       <div id="agentErr" role="alert"></div>
     </footer>
+  </section>
+
+  <section id="codeView" hidden>
+    <header>
+      <button type="button" class="icon-btn" id="codeBack" aria-label="목록으로" data-i18n-aria="nav.backToList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="ah"><div><b id="codeName"></b><i class="cddot" id="codeDot" title="저장하지 않음" data-i18n-title="code.unsaved" hidden></i></div><small id="codeSub"></small></div>
+      <span id="codeRo" hidden></span>
+      <button type="button" class="icon-btn" id="codeFindBtn" aria-label="파일에서 찾기" title="파일에서 찾기" data-i18n-aria="code.inFile" data-i18n-title="code.inFile" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+      <button type="button" class="btn ghost sm" id="codeBack2" data-i18n="code.cancel" hidden>편집으로 돌아가기</button>
+      <button type="button" class="btn ghost sm" id="codeUndo" data-i18n="code.undo" hidden>되돌리기</button>
+      <button type="button" class="btn sm" id="codeSave" hidden><span data-i18n="code.save">저장</span> <kbd data-mod="S">⌘S</kbd></button>
+      <button type="button" class="icon-btn paneX" data-pane-close aria-label="화면 닫기" title="화면 닫기 (Esc)" data-i18n-aria="common.closePane" data-i18n-title="common.closePaneEsc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div id="codeFind" class="findbar" role="search" hidden>
+      <input id="codeFq" type="search" placeholder="파일에서 찾기" aria-label="파일에서 찾기" data-i18n-placeholder="code.inFile" data-i18n-aria="code.inFile" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <small id="codeFn" role="status"></small>
+      <button type="button" class="pv" data-find="-1" aria-label="이전" title="이전 (Shift+Enter)" data-i18n-aria="code.findPrev" data-i18n-title="code.findPrev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+      <button type="button" class="nx" data-find="1" aria-label="다음" title="다음 (Enter)" data-i18n-aria="code.findNext" data-i18n-title="code.findNext"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button type="button" data-find="0" aria-label="닫기" title="닫기" data-i18n-aria="common.close" data-i18n-title="common.close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <p id="codeNote" role="status" hidden></p>
+    <div id="codeBody"></div>
   </section>
 
   <section id="srvView" hidden>
@@ -177,11 +200,18 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
       </button>
       <div class="ah"><div class="hl" id="title"></div></div>
-      <div id="roomTok" class="tok-pill" hidden><button type="button" id="tokOpen" aria-controls="people" aria-expanded="false"><span id="tokNow"></span><span id="tokSum"></span></button></div>
+      <div id="roomTok" class="tok-pill" hidden><button type="button" id="tokOpen" aria-controls="people" aria-expanded="false"><span id="tokNow"></span><span class="rotb" id="rotRoom" tabindex="-1" hidden></span><span id="tokSum"></span></button></div>
       <div id="roomActs"></div>
       <button type="button" id="peopleBtn" aria-controls="people" aria-expanded="false" title="대화상대" data-i18n-title="chat.people" hidden><span class="faces"></span><span class="cnt"></span><span class="seen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg><span class="faces"></span><span class="more"></span></span></button>
       <button type="button" class="icon-btn paneX" data-pane-close aria-label="닫기" data-i18n-aria="common.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
+    <div id="chatFind" class="findbar" role="search" hidden>
+      <input id="chatFq" type="search" placeholder="채팅에서 찾기" aria-label="채팅에서 찾기" data-i18n-placeholder="chat.find" data-i18n-aria="chat.find" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <small id="chatFn" role="status"></small>
+      <button type="button" class="pv" data-cf="-1" aria-label="이전" title="이전 메시지" data-i18n-aria="chat.findOlder" data-i18n-title="chat.findOlder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+      <button type="button" class="nx" data-cf="1" aria-label="다음" title="다음 메시지" data-i18n-aria="chat.findNewer" data-i18n-title="chat.findNewer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button type="button" data-cf="0" aria-label="닫기" title="닫기" data-i18n-aria="common.close" data-i18n-title="common.close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
     <div class="logbox"><div id="log"><div class="placeholder" data-i18n="chat.placeholder">왼쪽에서 채널을 선택하거나 새로 만드세요</div></div></div>
     <div class="endbar"><button type="button" class="to-end" id="logEnd" aria-label="맨 아래로" data-i18n-aria="common.toBottom" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button></div>
     <footer>
@@ -267,6 +297,7 @@
       <div id="setPane-chat" role="tabpanel" aria-labelledby="setTab-chat" hidden>
         <div class="set-row"><b id="lbSend" data-i18n="set.afterSend">메시지 전송 후</b><div class="theme two" id="sendSeg" role="group" aria-labelledby="lbSend"><button type="button" data-down="1" data-i18n="set.sendDown">최신 대화로 내리기</button><button type="button" data-down="0" data-i18n="set.sendStay">현재 위치 유지</button></div></div>
         <div class="set-row"><div><b id="lbSum" data-i18n="set.tokSum">누적 토큰 표시</b><small class="set-note" data-i18n="set.tokSumDesc">채팅 상단 '현재' 옆에 이 채팅에서 지금까지 사용한 토큰 합계를 표시합니다. /clear를 해도 유지되며, 이 기기에만 적용됩니다.</small></div><div class="theme two" id="sumSeg" role="group" aria-labelledby="lbSum"><button type="button" data-toksum="0" data-i18n="set.noteOff">끔</button><button type="button" data-toksum="1" data-i18n="set.noteOn">켬</button></div></div>
+        <div class="set-row"><div><b id="lbRot" data-i18n="set.rot">Rot 지수 신호등</b><small class="set-note" data-i18n="set.rotDesc">채팅 상단 '현재' 옆에 대화 상태를 초록(좋음)·노랑(초기, 주의)·빨강(심각)으로 표시합니다. 누르면 이유가 표시되며, 이 기기에만 적용됩니다.</small></div><div class="theme two" id="rotSeg" role="group" aria-labelledby="lbRot"><button type="button" data-rotlight="0" data-i18n="set.noteOff">끔</button><button type="button" data-rotlight="1" data-i18n="set.noteOn">켬</button></div></div>
       </div>
       <div id="setPane-brief" role="tabpanel" aria-labelledby="setTab-brief" hidden>
         <div class="set-row"><div><b id="lbRest" data-i18n="set.rest">브리핑에 표시할 채팅</b><small class="set-note" data-i18n="set.restDesc">요약을 열 때 기본으로 선택되는 채팅도 이 설정을 따릅니다. 번호는 브리핑에 표시되는 채팅에만 붙습니다.</small></div><div class="theme two" id="restSeg" role="group" aria-labelledby="lbRest"><button type="button" data-rest="0" data-i18n="set.restLive">활동 중만</button><button type="button" data-rest="1" data-i18n="set.restAll">대기 중 포함</button></div></div>
@@ -280,7 +311,8 @@
         <div class="set-row"><div><b id="lbFmt" data-i18n="fmt.title">커밋 형식</b><small class="set-note" data-i18n="fmt.desc">모든 채팅의 AI와 lycao가 이 형식으로 커밋하며, 프로젝트 기본 형식보다 우선합니다. '없음'을 선택하면 프로젝트 형식을 따릅니다.</small></div><div class="theme" id="fmtSeg" role="group" aria-labelledby="lbFmt"><button type="button" data-fmt="off" data-i18n="fmt.off">없음</button><button type="button" data-fmt="file" data-i18n="fmt.file">파일</button><button type="button" data-fmt="text" data-i18n="fmt.text">직접 입력</button></div>
           <form id="fmtForm" hidden><div id="fmtFile"><input id="fmtPath" class="set-sel" autocomplete="off" spellcheck="false" placeholder="~/.config/git/commit-template.txt" aria-label="파일 경로" data-i18n-aria="fmt.path"><small class="set-note" id="fmtReal"></small><pre id="fmtBody" tabindex="0"></pre></div><textarea id="fmtText" class="set-sel" rows="6" spellcheck="false" placeholder="<이모지> <Type>: <제목>" data-i18n-placeholder="fmt.hint" aria-label="커밋 형식" data-i18n-aria="fmt.title"></textarea><div class="fmt-end"><span class="err-text" id="fmtErr" role="alert"></span><span id="fmtOk" role="status"></span><button type="submit" class="btn sm" data-i18n="common.save">저장</button></div></form></div>
         <div class="set-row"><div><b id="lbGit" data-i18n="set.git">AI의 직접 머지·푸시 막기</b><small class="set-note" data-i18n="set.gitDesc">AI가 git으로 기본 브랜치에 직접 머지하거나 푸시하면 막고, lycao의 머지·푸시를 사용하게 합니다. Codex와 Antigravity는 lycao에 승인을 요청한 명령만 막습니다.</small></div><div class="theme two" id="owngitSeg" role="group" aria-labelledby="lbGit"><button type="button" data-owngit="0" data-i18n="set.noteOff">끔</button><button type="button" data-owngit="1" data-i18n="set.noteOn">켬</button></div></div>
-        <div class="set-row"><div><b id="lbTree" data-i18n="set.tree">남은 워크트리 자동 정리</b><small class="set-note" data-i18n="set.treeDesc">연결된 채팅이 없는 워크트리를 3일 이상 사용하지 않았고, 모든 커밋이 기본 브랜치에 반영되어 있으며 커밋 전 변경 파일이 없으면 폴더를 자동 삭제합니다. Orca나 AI가 생성한 워크트리도 포함되며, 브랜치는 유지됩니다.</small></div><div class="theme two" id="owntreeSeg" role="group" aria-labelledby="lbTree"><button type="button" data-owntree="0" data-i18n="set.noteOff">끔</button><button type="button" data-owntree="1" data-i18n="set.noteOn">켬</button></div></div>
+        <div class="set-row"><div><b id="lbTree" data-i18n="set.tree">안 쓰는 워크트리 자동 정리</b><small class="set-note" data-i18n="set.treeDesc">연결된 채팅이 없는 워크트리를 3일 이상 사용하지 않았고, 모든 커밋이 기본 브랜치에 반영되어 있으며 커밋 전 변경 파일이 없으면 폴더를 자동 삭제합니다. Orca나 AI가 생성한 워크트리도 포함되며, 브랜치는 유지됩니다.</small></div><div class="theme two" id="owntreeSeg" role="group" aria-labelledby="lbTree"><button type="button" data-owntree="0" data-i18n="set.noteOff">끔</button><button type="button" data-owntree="1" data-i18n="set.noteOn">켬</button></div></div>
+        <div class="set-row"><div><b id="lbCodeTab" data-i18n="set.codeTab">코드 탭에서 파일 보기·수정</b><small class="set-note" data-i18n="set.codeTabDesc">프로젝트의 코드 탭에서 파일을 열고 간단히 수정합니다. 끄면 워크트리 목록만 표시합니다.</small></div><div class="theme two" id="owncodeSeg" role="group" aria-labelledby="lbCodeTab"><button type="button" data-owncode="0" data-i18n="set.noteOff">끔</button><button type="button" data-owncode="1" data-i18n="set.noteOn">켬</button></div></div>
         <div class="set-row"><div><b id="lbTest" data-i18n="set.test">테스트를 lycao로 실행</b><small class="set-note" data-i18n="set.testDesc">AI가 테스트를 직접 실행하지 않고 lycao에 맡기게 합니다. lycao는 변경과 관련된 테스트만 실행하고, 전체 테스트는 사용자가 요청했을 때만 실행합니다. 이미 통과했고 코드가 그대로인 테스트는 건너뜁니다.</small></div><div class="theme two" id="owntestSeg" role="group" aria-labelledby="lbTest"><button type="button" data-owntest="0" data-i18n="set.noteOff">끔</button><button type="button" data-owntest="1" data-i18n="set.noteOn">켬</button></div></div>
       </div>
       <div id="setPane-orca" role="tabpanel" aria-labelledby="setTab-orca" hidden>
@@ -481,6 +513,9 @@
 <script src="/app/hq.js"></script>
 <script src="/app/dispatch.js"></script>
 <script src="/app/fileview.js"></script>
+<script src="/app/code.js"></script>
+<script src="/app/find.js"></script>
+<script src="/app/trash.js"></script>
 <script src="/app/search.js"></script>
 <script src="/app/merge.js"></script>
 <script src="/app/tidy.js"></script>

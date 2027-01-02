@@ -65,7 +65,7 @@ function showTab() {
 // 양 끝: 더 있으면 흐리게, 화면 밖에 새 답이 있으면 몇 개인지 적고 누르면 그 채팅으로 간다
 function tabEdges() {
   const b = $('#tabRow'), l = b.scrollLeft, r = l + b.clientWidth, out = { L: [], R: [] };
-  $('#tabs').classList.toggle('ml', l > 2); $('#tabs').classList.toggle('mr', r < b.scrollWidth - 2);
+  $('#tabs').classList.toggle('more-l', l > 2); $('#tabs').classList.toggle('more-r', r < b.scrollWidth - 2);
   for (const el of b.querySelectorAll('.tab.unseen')) { if (el.offsetLeft + el.offsetWidth / 2 > r) out.R.push(el); else if (el.offsetLeft + el.offsetWidth / 2 < l) out.L.push(el); }
   for (const k of ['L', 'R']) {
     const e = $(`#tab${k}`), n = out[k].length, w = `<span>${esc(tr('tabs.new', { n }))}</span>`; e.hidden = !n; if (!n) continue;
@@ -108,7 +108,29 @@ $('#tabRow').addEventListener('keydown', e => {
   }
   e.preventDefault(); const l = [...$('#tabRow').children], to = l[(l.indexOf(t) + (e.key === 'ArrowRight' ? 1 : l.length - 1)) % l.length]; to.querySelector('.tgo').focus();
 });
-$('#tabRow').addEventListener('wheel', e => { if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); $('#tabRow').scrollLeft += e.deltaY; }, { passive: false });
+$('#tabRow').addEventListener('wheel', e => {
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); const b = $('#tabRow'), was = b.scrollLeft; b.scrollLeft += e.deltaY;
+  if (b.scrollLeft === was && b.scrollWidth > b.clientWidth) { tabPull(-Math.sign(e.deltaY) * 60); clearTimeout(pullEnd); pullEnd = setTimeout(() => tabPull(0), 120); }
+}, { passive: false });
+// 끝에서 더 당기면 줄이 뻑뻑하게 조금 따라오고 그쪽 가장자리가 불룩해진다. 놓으면 돌아간다. px = 끝을 지나 더 당긴 만큼 (+ 왼쪽 끝, - 오른쪽 끝)
+let pullEnd = 0;
+function tabPull(px) {
+  const t = $('#tabs'), far = Math.sign(px) * 40 * (1 - 1 / (Math.abs(px) / 70 + 1)); // 당길수록 덜 따라오고 40px을 넘지 않는다
+  t.classList.toggle('pulled', !!px); if (px) t.dataset.end = px > 0 ? 'l' : 'r'; t.style.setProperty('--pull', far.toFixed(1)); t.style.setProperty('--bulge', Math.abs(far).toFixed(1));
+}
+// 끝에서 바깥으로 당기기 시작하면 브라우저 대신 여기서 움직인다. 맡겨 두면 움직임을 띄엄띄엄 알려 줘서 끊겨 보인다. 아이폰은 스스로 튕긴다
+if (!CSS.supports('-webkit-touch-callout', 'none')) {
+  const b = $('#tabRow'); let g = null; const end = () => { if (g) tabPull(0); g = null; };
+  b.addEventListener('touchstart', e => { end(); if (e.touches.length === 1) { const t = e.touches[0]; g = { x: t.clientX, y: t.clientY, at: b.scrollLeft, own: null }; } }, { passive: true });
+  b.addEventListener('touchmove', e => {
+    if (!g || document.querySelector('.tab.sortable-ghost')) return end();
+    const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y, max = b.scrollWidth - b.clientWidth;
+    if (g.own === null) { if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return; if (Math.abs(dy) > Math.abs(dx)) { g = null; return; } g.own = e.cancelable && (dx > 0 ? g.at <= 1 : g.at >= max - 1); }
+    const want = g.at - dx, to = Math.min(max, Math.max(0, want)); if (g.own) { e.preventDefault(); b.scrollLeft = to; }
+    tabPull(g.own || (to !== want && Math.abs(b.scrollLeft - to) < 2) ? to - want : 0);
+  }, { passive: false });
+  for (const ev of ['touchend', 'touchcancel']) b.addEventListener(ev, end);
+}
 $('#tabRow').addEventListener('scroll', () => { peekTab(null); tabEdges(); }, { passive: true });
 if (matchMedia('(hover:hover)').matches) { $('#tabRow').addEventListener('mouseover', e => peekTab(e.target.closest('.tab'))); $('#tabRow').addEventListener('mouseleave', () => peekTab(null)); }
 for (const k of ['L', 'R']) $(`#tab${k}`).onclick = e => { const t = TABS.find(t => t.id === e.currentTarget.dataset.to); if (t) toTab(t); };

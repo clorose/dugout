@@ -19,7 +19,7 @@ Object.assign(process.env, { HOME: join(tmp, 'home'), LYCAO_ROOT: ROOT, DUGOUT_R
 test.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const { homeFiles, pickFiles, keepFiles, dropFiles, showFile } = await import('../lib/home-files.mjs');
-const { restoreTrash, listTrash, purgeTrash, trashRoom } = await import('../lib/trash.mjs');
+const { restoreTrash, listTrash, purgeTrash, trashRoom, viewTrash, readTrash } = await import('../lib/trash.mjs');
 const { takeMarks } = await import('../lib/marks.mjs');
 const { postRelay, runRelays, hasRelays } = await import('../lib/relay.mjs');
 const C = await import('../lib/coach.mjs'), R = await import('../lib/room.mjs');
@@ -439,4 +439,21 @@ test('[추가4] 버리다 실패한 뒤', () => {
   const d = repo({ 'a.dat': 'a1\n', '.gitattributes': '*.dat filter=bad\n' }); put(d, 'a.dat', 'a2\n'); put(d, 'n.js', 'n\n');
   git(d, 'config', 'filter.bad.clean', 'cat'); git(d, 'config', 'filter.bad.smudge', 'false'); git(d, 'config', 'filter.bad.required', 'true');
   assert.throws(() => dropFiles(d, all(d))); assert.deepEqual(temps(d), []);
+});
+
+// ---------- 휴지통에서 눌러 보기 ----------
+test('휴지통: 버린 파일의 목록을 쪽으로 나눠 주고 내용을 보여 준다. 지운 파일은 지우기 전 내용이고, 휴지통 밖의 파일은 열지 않는다', () => {
+  const d = repo({ 'app.js': '1\n', 'old/gone.txt': '지우기 전\n' });
+  put(d, 'app.js', '2\n'); del(d, 'old/gone.txt'); put(d, '.env', 'KEY=fake\n'); for (let i = 0; i < 120; i++) put(d, `many/f${i}.txt`, `${i}`);
+  const { id } = dropFiles(d, homeFiles(d)), dir = join(ROOT, '.trash', id), all = viewTrash(id);
+  assert.deepEqual([all.n, all.page, all.pages, all.files.length], [123, 1, 2, 100]);
+  assert.equal(new Set([...all.files, ...viewTrash(id, { page: 2 }).files].map(f => f.file)).size, 123);
+  assert.equal(viewTrash(id, { page: 99 }).page, 2);
+  assert.deepEqual(viewTrash(id, { q: 'GONE' }).files, [{ file: 'old/gone.txt', status: 'D' }]);
+  const text = f => readTrash(id, f).text;
+  assert.deepEqual([text('app.js'), text('old/gone.txt'), text('.env'), text('many/f7.txt')], ['2\n', '지우기 전\n', 'KEY=fake\n', '7']);
+  assert.equal(text(join(dir, 'files', 'old/gone.txt')), '지우기 전\n');
+  symlinkSync(join(d, 'app.js'), join(dir, 'files', 'link.js'));
+  for (const f of ['../files.json', join(d, 'app.js'), 'link.js', '', 'none.txt']) assert.ok(readTrash(id, f).no, f);
+  for (const bad of ['..', '../root', 'none']) { assert.throws(() => viewTrash(bad)); assert.throws(() => readTrash(bad, 'app.js')); }
 });

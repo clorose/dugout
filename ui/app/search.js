@@ -43,9 +43,8 @@ async function goSaid(x) {
   const id = x.room, log = $('#log'); open(id);
   for (let i = 0; i < 100 && current === id && !(logOf === id && lastView); i++) await new Promise(r => setTimeout(r, 100));
   if (current !== id || !lastView) return;
-  const h = lastView.history, at = h.findIndex(e => e.ts >= x.ts); if (at < 0) return;
-  autoscroll = false; showFrom(h, at - 10); await loadPart(h.slice(backTo(h, at - 10))); if (current !== id) return;
-  drawLog(lastView); const el = log.querySelector(x.ask ? `[data-said-ask="${CSS.escape(x.uuid.split(/[:#]/)[1])}"]` : `[data-said-at="${x.ts}"]`); if (!el) return;
+  if (!await showAround(x.ts, () => current === id)) return;
+  const el = log.querySelector(x.ask ? `[data-said-ask="${CSS.escape(x.uuid.split(/[:#]/)[1])}"]` : `[data-said-at="${x.ts}"]`); if (!el) return;
   if (el.nodeName === 'DETAILS') el.open = true; el.scrollIntoView({ block: 'center' }); autoscroll = false; logTop = log.scrollTop; flash(el);
 }
 $('#dashQ').oninput = e => {
@@ -63,7 +62,7 @@ function checkUi(v) {
   if (!v) return; if (!UI_VER) { UI_VER = v; return; } if (v === UI_VER) return;
   // 화면 파일이 바뀐 것은 옛 서버가 먼저 알아채고, 곧 새 서버로 바뀌느라 잠깐 꺼진다. 그 사이에 새로고침하면 빈 화면이 되므로, 조금 기다렸다가 서버가 답하면 한다
   const ready = async () => { await new Promise(r => setTimeout(r, 1000)); await until(async () => (await api('/api/adapters')).ok); };
-  const typing = () => [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(t => t.offsetParent && t.value.trim()) || !!ctxMenu || !!PLAN;
+  const typing = () => [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(t => t.offsetParent && t.value.trim() && !t.closest('#codeView')) || codeLeft() || !!ctxMenu || !!PLAN;
   const reload = () => { keepPlace(); location.reload(); };
   if (uiNext) return;
   if (!typing()) { uiNext = true; ready().then(() => { uiNext = false; if (typing()) checkUi(v); else reload(); }); return; } // 기다리는 사이에 쓰기 시작했으면 알림으로 바꾼다
@@ -104,7 +103,8 @@ async function refresh() {
   renderDash();
   look(); noteNew(DASHDATA); drawLoad(DASHDATA.load);
   if (current && esBeat && Date.now() - esBeat > ES_QUIET) linkRoom(current, Date.now());
-  if (PROJECT) { loadIdle(); await loadServers(); }
+  if (PROJECT) { loadIdle(); loadCode(); await loadServers(); }
+  if (currentCode) pollCode();
   if (FILTER === 'debates') await loadDebates();
   if (FILTER === 'archive') await loadArchive();
   if (FILTER === 'trash') await loadTrash();
@@ -158,12 +158,13 @@ function blankPane() {
 function showPane(id) {
   closeFile(false);
   if (id !== 'srvView') currentSrv = null;
+  if (id !== 'codeView') currentCode = null;
   if (id !== 'agentView') currentArch = null;
   if (id !== 'firstView' && !$('#firstView').hidden) leaveFirst();
-  for (const s of ['firstView', 'emptyView', 'hqView', 'agentView', 'srvView', 'newView', 'chat']) $('#' + s).hidden = s !== id;
+  for (const s of ['firstView', 'emptyView', 'hqView', 'agentView', 'srvView', 'codeView', 'newView', 'chat']) $('#' + s).hidden = s !== id;
   if (id !== 'chat') openSide(null);
 }
-const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentArch && r.dataset.arch === currentArch) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
+const markSel = () => { for (const r of document.querySelectorAll('#dashList .dr')) r.classList.toggle('sel', (!!current && r.dataset.id === current) || (!!currentAgent && r.dataset.agent === currentAgent) || (!!currentArch && (r.dataset.arch === currentArch || `trash:${r.dataset.trash}` === currentArch)) || (!!currentSrv && srvList().some(x => x.id === r.dataset.sid && isSrv(x)))); renderDash(); }; // 붙들어 둔 줄이 바뀌므로 목록도 다시 그린다
 
 // 토론에서 바꾼 파일을 원래 폴더로 옮기거나 두고 가는 버튼 (채널 화면 위쪽). 옮기지 않으면 지워지므로 먼저 묻는다. 1:1의 머지는 merge.js
 async function rowAct(b) {
@@ -212,6 +213,7 @@ function roomMenu(b) { // 막 열어서 대화를 아직 못 읽었을 수 있�
   const id = current, was = moreWas; moreWas = false; closeAgentMenu(); if (was) return;
   const r = b.getBoundingClientRect(), solo = (itemOf(id) ?? curState)?.mode === 'solo';
   showCtx({ dataset: { id }, title: itemOf(id)?.title ?? curState?.title ?? '' }, r.right, r.bottom + 6, [
+    { label: tr('chat.find'), sub: /Mac|iP/.test(navigator.platform) ? '⌘F' : 'Ctrl+F', run: () => openChatFind() },
     ...(solo && mergeable(itemOf(id)) ? [{ label: tr('merge.open'), sub: tr('merge.menuSub', { files: itemOf(id).files, commits: itemOf(id).commits }), run: () => openMerge(id) }] : []),
     ...(itemOf(id)?.canPull ? [{ label: tr('pull.menu'), sub: itemOf(id).behind ? tr('pull.count', itemOf(id).behind) : tr('pull.zero'), run: () => openPull(id) }] : []),
     ...debateActs(id, solo),
@@ -255,6 +257,7 @@ $('#dashBody').onclick = e => {
   if (sb) { const x = srvList().find(x => x.id === r.dataset.sid); if (x && !sb.disabled) rowSrv(sb, x); return; }
   if (r?.dataset.sid) { const x = srvList().find(x => x.id === r.dataset.sid); if (x) openServer(x); }
   else if (r?.dataset.arch) openArch(r.dataset.arch);
+  else if (r?.dataset.trash && !e.target.closest('.acts')) openTrash(r.dataset.trash);
   else if (r?.dataset.agent) openAgent(r.dataset.agent);
   else if (r?.dataset.id) open(r.dataset.id);
 };

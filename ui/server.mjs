@@ -9,7 +9,7 @@ import '../lib/move-root.mjs'; // 데이터 폴더를 정하는 다른 모듈보
 import http from 'node:http';
 import { homedir } from 'node:os';
 import { spawn, execFile } from 'node:child_process';
-import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, renameSync, rmSync, existsSync, watchFile, unwatchFile } from 'node:fs';
+import { readFileSync, realpathSync, readdirSync, statSync, writeFileSync, mkdirSync, renameSync, rmSync, existsSync, watchFile, unwatchFile } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGzip, gzipSync, constants } from 'node:zlib';
@@ -17,9 +17,9 @@ import { commandsOf, forgetCommands } from '../lib/commands.mjs';
 import { adapters, BASE } from '../adapters/index.mjs';
 import {
   ROOT, newRoomId, isRoom, loadState, saveState, createRoom, loadHistory, appendHistory, applyControlIfIdle, markSeen, seenAt, INDEX,
-  postToInbox, listInbox, takeInbox, slotInbox, moveInbox, groupInbox, nowInbox, isHeld, stopRoom, postControl, answerAsk, stopTask, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
+  postToInbox, listInbox, takeInbox, slotInbox, moveInbox, groupInbox, isHeld, postControl, answerAsk, stopTask, hasInbox, lockHolder, isBusy, hasTask, postTask, docTarget, cliOf,
 } from '../lib/room.mjs';
-import { ensureRunner } from '../lib/runner.mjs';
+import { ensureRunner, sendNow, stopAndGo } from '../lib/runner.mjs';
 import { roomCommand, pickedFiles, workerOf } from '../lib/engine.mjs';
 import { asksOf, cancelAsk } from '../lib/ask.mjs';
 import { openGroup, branchGroup } from '../lib/group.mjs';
@@ -27,7 +27,7 @@ import { reviewTarget, openReview } from '../lib/review.mjs';
 import { openWorkspace, openOf } from '../lib/workspace.mjs';
 import { mergeView, mergeFileDiff, writeTitle, openTree } from '../lib/merge.mjs';
 import { makeWorktree, workDir, discardWorktree, idleWorktrees, dirtyCount, treeState, intoOf, mainOf } from '../lib/worktree.mjs';
-import { counted, forget, gapOf, homeOf, topOf } from '../lib/branch.mjs';
+import { counted, forget, gapOf, hasCommit, homeOf, topOf } from '../lib/branch.mjs';
 import { pullRoom, pullView, setAutoPull } from '../lib/pull.mjs';
 import { animalName } from '../lib/animal-name.mjs';
 import { modelSettings, editModels } from '../lib/models.mjs';
@@ -48,15 +48,17 @@ import { canCoach, catchUp, coachLeft, coaches, homeLeft, homeView, noteShown, o
 import { homeNow } from '../lib/home-folder.mjs';
 import { dropFiles, homeFiles, keepFiles, showFile } from '../lib/home-files.mjs';
 import { freeHome, keptText } from '../lib/tidy.mjs';
-import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, stopHeld, deliver } from '../lib/queue.mjs';
+import { say, sayNow, take, slot, move, setGroup, setWhen, whenOf, passing, queueOf, heldOf, deliver } from '../lib/queue.mjs';
 import { peerRooms, relayRoom, peerUpload } from '../lib/peer-rooms.mjs';
+import { canCloud, cloudView, giveCloud } from '../lib/cloud-give.mjs';
 import { watchView, watchedBy, giveWork, addWatch, removeWatch, checkWatches, hasWatches, watchedRooms, roomAnswer, tellRoom, waitsFromHq } from '../lib/watch.mjs';
+import { findInRoom } from '../lib/room-find.mjs';
 import { adopt, pastChats, earlier, markMoved } from '../lib/adopt.mjs';
-import { rotOf } from '../lib/rot.mjs';
+import { rotOf, score } from '../lib/rot.mjs';
 import { withAgents } from '../lib/subagents.mjs';
 import { roomRing, ringOf, insideOf, fileOf, claudeCap } from '../lib/context.mjs';
 import { orcaLinkOn, setOrcaLink, chatVisual } from '../lib/orca-chat.mjs';
-import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSessionTask, setSessionOptions, hideSession, hiddenSessions, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
+import { sessionFile, liveSessions, collectSessions, sessionDetail, sessionHistory, sessionOfMark, keyToSession, closeSession, stopSession, stopSessionTask, setSessionOptions, hideSession, hiddenSessions, markSessionSeen, markSessionUnseen, CLIS } from '../lib/live.mjs';
 import { openSessions } from '../lib/sessions.mjs';
 import { syncArchive, listArchive, archivedTurns, removeArchived, setArchive, searchArchive } from '../lib/archive.mjs';
 import { pastShown } from '../lib/past.mjs';
@@ -70,6 +72,7 @@ import { ackLoad, loadNow, stopLoad, tickLoad } from '../lib/load.mjs';
 import { projectOrder, moveProject, removeProject, removedProjects, withoutRemoved, addProject, projectPaths, resolveProjectPath } from '../lib/projects.mjs';
 import { lite, markOf, sameUpTo } from '../lib/lite-history.mjs';
 import { moveTrees } from '../lib/move-trees.mjs';
+import { codeChanges, codeFind, codeFolder, codeFolders, codeList, codeRead, codeSave } from '../lib/code.mjs';
 import { sweepTrees, sweptTrees, removeTree } from '../lib/tree-sweep.mjs';
 import { codeSince, releaseOld } from '../lib/code-stamp.mjs';
 import { compactIdle, packOf } from '../lib/idle-compact.mjs';
@@ -77,6 +80,7 @@ import { formatView, setFormat } from '../lib/commit-format.mjs';
 import { setTag, setTagName, setTimes, setIgnored, timesOf, loadTags } from '../lib/tags.mjs';
 import { setTitle, linkTitle, loadTitles } from '../lib/titles.mjs';
 import { saveUpload, uploadPath, MAX_UPLOAD } from '../lib/uploads.mjs';
+import { smallImage } from '../lib/small.mjs';
 import { shownPath, shownHeaders, framed, isMedia, sendMedia, withLocalImages } from '../lib/visuals.mjs';
 import { findFile, readFile as openedFile } from '../lib/files.mjs';
 import { loadChangelog } from '../lib/changelog.mjs';
@@ -87,7 +91,7 @@ import { fetchSkill, installSkill, listSkills, lookRepo, removeSkill, setSkill }
 import { aiVersions, autoUpdateAi, updateAi } from '../lib/ai-update.mjs';
 import { usageNow } from '../lib/usage.mjs';
 import { SUPPORTED_LOCALES, clearI18nCache, resolveLocale, saveLocalePref, withLocale, requestLocale, noteSeenLocale, tt } from '../lib/i18n.mjs';
-import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash } from '../lib/trash.mjs';
+import { purgeTrash, trashRoom, listTrash, restoreTrash, deleteTrash, emptyTrash, readTrash, viewTrash } from '../lib/trash.mjs';
 import { createHash } from 'node:crypto';
 import { tilde, untilde, groupRoots, rootsLocked, addRoot, removeRoot, initRoots, under, isDir, byName, subdirs, checkCwd, ASKS, SCAN_SKIP, makeFolder } from '../lib/folders.mjs';
 
@@ -120,9 +124,12 @@ setInterval(() => {
 // 세션의 대기열. sent = 보냈지만 AI가 아직 안 읽은 말 (waiting에도 나오면 한 번만)
 const queueView = (id, d) => { const sent = d ? passing(id, d.turns?.items, d.working) : []; return { queue: queueOf(id), held: heldOf(id), when: whenOf(), watches: watchView(id), ...(d && { sent, waiting: (d.waiting ?? []).filter(w => !sent.includes(w)) }) }; };
 // 컨텍스트 창: 안에 든 것과 Rot 지수. max = 화면이 아는 한 번에 담을 수 있는 크기
+//   only=rot = 신호등이 쓸 지수만(안에 든 것은 읽지 않는다), used = 기록을 읽지 않는 AI가 쓴 양. 찬 정도로만 센다
 async function contextOf(file, url) {
+  const q = url.searchParams, max = Number(q.get('max')), used = Number(q.get('used')); if (used > 0 && max > 0) return { rot: score({ pct: Math.min(100, used / max * 100) }) };
   if (!file) return {};
-  const max = Number(url.searchParams.get('max')), n = ringOf(file)?.input ?? 0, [inside, rot] = await Promise.all([insideOf(file), rotOf(file, max > 0 ? n / max * 100 : 0)]);
+  if (q.get('only') === 'rot') return { rot: await rotOf(file, max > 0 ? (ringOf(file)?.input ?? 0) / max * 100 : 0) };
+  const n = ringOf(file)?.input ?? 0, [inside, rot] = await Promise.all([insideOf(file), rotOf(file, max > 0 ? n / max * 100 : 0)]);
   return { ...inside, rot };
 }
 // 때가 된 세션에 기다리던 말을 보낸다 (lib/queue.mjs)
@@ -353,10 +360,12 @@ async function handle(req, res) {
   if (req.method === 'DELETE' && p === '/api/trash') {
     try { return json(res, 200, emptyTrash()); } catch (e) { return json(res, 400, { error: e.message }); }
   }
-  const tm = p.match(/^\/api\/trash\/([^/]+)(?:\/(restore))?$/);
+  const tm = p.match(/^\/api\/trash\/([^/]+)(?:\/(restore|file))?$/);
   if (tm) {
     const id = decodeURIComponent(tm[1]), act = tm[2];
     try {
+      if (req.method === 'GET' && !act) return json(res, 200, viewTrash(id, { q: url.searchParams.get('q') ?? '', page: Number(url.searchParams.get('page')) }));
+      if (req.method === 'GET' && act === 'file') return sendFile(req, res, url, { read: (path, from) => readTrash(id, path, from) });
       if (req.method === 'POST' && act === 'restore') return json(res, 200, restoreTrash(id));
       if (req.method === 'DELETE' && !act) return json(res, 200, deleteTrash(id));
     } catch (e) { return json(res, 400, { error: e.message }); }
@@ -370,7 +379,7 @@ async function handle(req, res) {
     for (const r of rooms) if (r.landed) noteLanded(r.id); // 다른 곳에서 합친 채팅은 물음을 거둔다
     const active = new Set([...d.waiting, ...d.merge, ...d.working, ...d.recent, ...d.archived, ...sessions].map(x => x.projectName).concat(servers.map(s => s.project)).filter(Boolean));
     const order = await projectOrder(active);
-    for (const x of [...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions]) if (x.source !== 'peer' && x.source !== 'remote' && !x.host) { const g = gapOf(untilde(x.at ?? x.project ?? '')); for (const k of ['behind', 'ahead']) if (g?.[k]) x[k] = { n: g[k], base: g.base }; } // 채팅 줄의 'n커밋 뒤'와 'main에 없는 커밋 n개'
+    for (const x of [...d.waiting, ...d.merge, ...d.working, ...d.recent, ...sessions]) if (x.source !== 'peer' && x.source !== 'remote' && !x.host) { const g = gapOf(untilde(x.at ?? x.project ?? '')); for (const k of ['behind', 'ahead']) if (g?.[k]) x[k] = { n: g[k], base: g.base }; if (x.pullStuck && hasCommit(untilde(x.at ?? x.project ?? ''), x.pullStuck) !== false) delete x.pullStuck; } // 채팅 줄의 'n커밋 뒤'와 'main에 없는 커밋 n개'
     // 숨긴 채팅의 워크트리는 워크트리 탭에 안 나오므로 거기 남은 것을 그 줄에 적는다. 원래 폴더의 것은 코치 줄의 '정리'에 나온다
     for (const x of away) if (!['peer', 'remote'].includes(x.source) && !x.host && x.project) { const at = untilde(x.project), t = topOf(at); if (t?.tree) { const files = dirtyCount(t.top), g = gapOf(at); if (files || g?.ahead) x.left = { files, commits: g?.ahead ?? 0, base: g?.base }; } }
     return json(res, 200, { ...d, hidden: withoutRemoved(away, off), coaches: coaches(), servers: withOwner(servers, sessions), order, projectPaths: projectPaths(), hq: headquarters({ rooms, sessions, servers, order }), nos: Object.fromEntries(numbers()), waits: waitsFromHq(), hqLog: hqLog(), removed: [...off], tagNames: loadTags().names, times: timesOf(), ignored: loadTags().ignored, jobs: jobs(), load: loadNow(), manager: { ...managerState(), error: mgrError }, ui: uiVersion(), code: codeReady(), appVersion: loadChangelog().version });
@@ -392,7 +401,8 @@ async function handle(req, res) {
   if (req.method === 'GET' && p.startsWith('/api/upload/')) {
     const name = decodeURIComponent(p.slice(12)), f = uploadPath(name), far = f ? null : await peerUpload(name); if (!f && !far) return json(res, 404, { error: tt('err.noImage') });
     const type = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[name.split('.').pop()];
-    res.writeHead(200, { 'content-type': type, 'cache-control': 'max-age=86400', 'x-content-type-options': 'nosniff' }); return res.end(far ?? readFileSync(f));
+    const less = await smallImage(f, url.searchParams.get('small'));
+    res.writeHead(200, { 'content-type': less?.type ?? type, 'cache-control': 'max-age=86400', 'x-content-type-options': 'nosniff' }); return res.end(less?.buf ?? far ?? readFileSync(f));
   }
   // 태그 달기·떼기 (회색 = 보관). { id, color: 'red'… | null }
   if (req.method === 'POST' && p === '/api/tag') {
@@ -451,6 +461,26 @@ async function handle(req, res) {
     const name = url.searchParams.get('name') ?? '', away = [], chats = [...indexedRooms(), ...await liveSessions(away), ...away]; // 숨긴 채팅도 열려 있다
     const at = await folderOf(name, chats);
     return json(res, 200, { home: at ? await homeLeft(at) : null, worktrees: at ? (await idleWorktrees(untilde(at), chats.map(x => x.at ?? x.project).filter(Boolean).map(untilde))).map(w => ({ ...w, path: tilde(w.path) })) : [], swept: at ? sweptTrees(mainOf(untilde(at))).map(x => ({ branch: x.branch ?? x.head, at: x.at })) : [] });
+  }
+  // 프로젝트의 코드 탭 (lib/code.mjs). GET name = 폴더들, +dir = 그 폴더의 파일 목록, +file = 그 파일(raw=1이면 그림 자체, had = 화면이 가진 것의 hash). POST { name, dir, file, text, base, hash } = 저장
+  if (p === '/api/projects/code' && (req.method === 'GET' || req.method === 'POST')) {
+    const b = req.method === 'POST' ? await readBody(req) : null, q = k => String((b ? b[k] : url.searchParams.get(k)) ?? '');
+    try {
+      const away = [], chats = [...indexedRooms(), ...await liveSessions(away), ...away], found = await folderOf(q('name'), chats); if (!found) throw new Error(tt('coach.noFolder', { project: q('name') }));
+      const at = untilde(found);
+      if (!b && !q('dir')) { const real = x => { try { return realpathSync(untilde(x)); } catch { return null; } }, used = chats.map(x => ({ id: x.id, title: x.title, at: real(x.at ?? x.project ?? '') })).filter(x => x.at && x.title); return json(res, 200, { folders: (await codeFolders(at)).map(w => { const r = real(w.path); return { ...w, path: tilde(w.path), chats: w.home ? [] : used.filter(x => x.at === r || x.at.startsWith(r + '/')).map(({ id, title }) => ({ id, title })) }; }) }); }
+      const w = await codeFolder(at, untilde(q('dir')));
+      if (b) return json(res, 200, await codeSave(w, b.file, b));
+      const ac = new AbortController(); res.on('close', () => ac.abort()); // 화면이 그만두면 git도 끈다
+      if (q('find')) { // 한 줄에 하나씩, 찾는 대로 보낸다
+        res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' }); await codeFind(w, q('find'), x => { if (!res.destroyed) res.write(`${JSON.stringify(x)}\n`); }, { only: q('only') === '1', signal: ac.signal }).catch(() => {}); return res.end();
+      }
+      if (q('changes')) return json(res, 200, await codeChanges(w, { signal: ac.signal }));
+      if (!q('file')) return json(res, 200, { lists: Object.fromEntries(await Promise.all(url.searchParams.getAll('at').slice(0, 50).map(async d => [d, await codeList(w, d).catch(e => ({ error: e.message }))]))) });
+      const f = await codeRead(w, q('file'), q('had'));
+      if (q('raw') === '1') { if (f.kind !== 'image') return json(res, 404, { error: tt('err.noImage') }); res.writeHead(200, { ...shownHeaders(`x.${f.ext}`), 'cache-control': 'no-cache' }); return res.end(f.buf); }
+      const { buf, ...o } = f; return json(res, 200, o);
+    } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if (req.method === 'POST' && p === '/api/projects/worktrees/remove') {
     try {
@@ -537,7 +567,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && act === 'options') { const { model, effort } = await readBody(req); return json(res, 200, await setSessionOptions(id, { model, effort })); }
       if (req.method === 'POST' && act === 'title') { const b = await readBody(req), s = (await collectSessions()).find(x => x.id === id); if (!s) return json(res, 404, { error: tt('err.noSession') }); if (!sessionFile(id)) await sessionDetail(id).catch(() => null); return json(res, 200, { title: setTitle(id, b.title, s, sessionFile(id)) }); }
       if (req.method === 'POST' && act === 'keys') return json(res, 200, await keyToSession(id, (await readBody(req)).key));
-      if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopHeld(id));
+      if (req.method === 'POST' && act === 'stop') return json(res, 200, await stopSession(id));
       if (req.method === 'POST' && act === 'stop-task') return json(res, 200, await stopSessionTask(id, (await readBody(req)).task));
       if (req.method === 'POST' && act === 'close') return json(res, 200, await closeSession(id));
       if (req.method === 'POST' && act === 'hide') { const b = await readBody(req); return json(res, 200, hideSession(id, b?.on !== false)); }
@@ -656,6 +686,8 @@ async function handle(req, res) {
     return json(res, 200, await listModels(ad));
   }
 
+  // 새 채팅을 클라우드에서 시작하기 전에 보여 줄 것 (lib/cloud.mjs)
+  if (req.method === 'GET' && p === '/api/cloud') { try { return json(res, 200, cloudView(checkCwd(url.searchParams.get('cwd') ?? ''))); } catch (e) { return json(res, 400, { error: e.message }); } }
   if (req.method === 'POST' && p === '/api/rooms') {
     const b = await readBody(req);
     const text = b.text?.trim();
@@ -678,6 +710,7 @@ async function handle(req, res) {
     try {
       // 작업 폴더를 안 고르면 방 폴더 (다른 방 기록을 읽지 않게). 1:1 작업은 폴더가 있어야 한다
       if (b.mode === 'solo' && !b.cwd?.trim()) throw new Error(tt('err.soloNeedsCwd'));
+      if (b.mode === 'solo' && b.cloud) { canCloud(seats[0].cli); cloudView(checkCwd(b.cwd.trim())); }
       const cwd = review ? review.cwd : b.cwd?.trim() ? checkCwd(b.cwd.trim()) : dirOf(id);
       const files = b.mode !== 'solo' && !review && b.cwd?.trim() && Array.isArray(b.files) && b.files.length ? pickedFiles(cwd, b.files) : [];
       const wt = b.mode === 'solo' && !(b.here === true && homeOf(cwd)) ? makeWorktree(cwd, id, { name: autoTitle ? title : null }) : null; // here = 이미 있는 워크트리에서 바로 일한다
@@ -689,7 +722,8 @@ async function handle(req, res) {
           chair: b.mode !== 'solo' && b.chair && adapters[String(b.chair).split(':')[0]] ? b.chair : null,
         });
       } catch (e) { if (wt) discardWorktree(wt); throw e; }
-      if (wt) { st.worktree = wt; saveState(dirOf(id), st); }
+      if (b.mode === 'solo' && b.cloud) st.members[0].cloud = { skip: Array.isArray(b.cloud.skip) ? b.cloud.skip.map(String) : [] };
+      if (wt) st.worktree = wt; if (wt || b.cloud) saveState(dirOf(id), st);
       if (review) { openReview(dirOf(id), st, review); saveState(dirOf(id), st); }
       if (files.length) openWorkspace(dirOf(id), st, cwd, files); // 고른 파일만 복사해 놓고 토론한다
     } catch (e) { return json(res, 400, { error: e.message }); }
@@ -711,18 +745,20 @@ async function handle(req, res) {
   return roomRoute(req, res, url);
 }
 // 답에 띄운 그림·HTML 하나 (f = 찾은 파일, 없으면 404)
-function sendShown(req, res, f, name) {
+async function sendShown(req, res, f, name) {
   const html = f && name.endsWith('.html'), dest = req.headers['sec-fetch-dest'];
   if (f && isMedia(name) && sendMedia(req, res, f)) return;
   if (!f || isMedia(name) || (html && dest && dest !== 'iframe')) return json(res, 404, { error: tt('err.noImage') });
+  const less = html ? null : await smallImage(f, new URL(req.url, 'http://x').searchParams.get('small'));
+  if (less) { res.writeHead(200, { ...shownHeaders(name), 'content-type': less.type }); return res.end(less.buf); }
   res.writeHead(200, shownHeaders(name)); return res.end(html ? framed(readFileSync(f, 'utf8'), readFileSync(join(here, 'app.css'), 'utf8')) : readFileSync(f));
 }
 // 답 속 링크로 연 파일 (lib/files.mjs). raw=1이면 그림·HTML 자체를, 아니면 이름과 글을 준다. where = 그 대화의 폴더, 없으면(다른 기기의 대화) 열지 않는다
 function sendFile(req, res, url, where) {
   const q = url.searchParams, dest = req.headers['sec-fetch-dest'];
   if (!where) return json(res, 200, { no: 'far' });
-  const from = q.get('from'), base = from && findFile(from, where); // 연 문서 안의 링크는 그 문서가 있는 폴더에서 찾는다
-  const f = openedFile(q.get('path'), { ...where, from: base && !base.no ? base.full : null });
+  const from = q.get('from'), base = from && !where.read && findFile(from, where); // 연 문서 안의 링크는 그 문서가 있는 폴더에서 찾는다
+  const f = where.read ? where.read(q.get('path'), from) : openedFile(q.get('path'), { ...where, from: base && !base.no ? base.full : null });
   if (q.get('raw') !== '1') { const { buf, ...o } = f; return json(res, 200, f.kind === 'html' ? { ...o, text: undefined } : o); }
   if (['audio', 'video'].includes(f.kind) && sendMedia(req, res, f.full)) return;
   if (f.kind === 'image') { res.writeHead(200, { ...shownHeaders(`x.${f.ext}`), 'cache-control': 'no-cache' }); return res.end(f.buf); }
@@ -739,7 +775,7 @@ async function roomRoute(req, res, url) {
     const id = decodeURIComponent(sv[1]), name = decodeURIComponent(sv[2]); return sendShown(req, res, safeId(id) && shownPath(dirOf(id), name), name);
   }
 
-  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|unask|join|leave|delete|model|perm|answer|role|summary|doc|work|merge|pull|discard|switch|title|context|commands|watch|before|part|left|file|vsc)$/);
+  const m = p.match(/^\/api\/rooms\/([^/]+)\/(events|seen|message|queue|stop|stop-task|unask|join|leave|delete|model|perm|cloud|answer|role|summary|doc|work|merge|pull|discard|switch|title|context|commands|watch|before|part|find|left|file|vsc)$/);
   if (m && safeId(decodeURIComponent(m[1]))) {
     const id = decodeURIComponent(m[1]); const action = m[2]; const dir = dirOf(id);
     if (!isRoom(dir)) return json(res, 404, { error: tt('err.noRoom') });
@@ -800,10 +836,11 @@ async function roomRoute(req, res, url) {
     // 다른 곳에서 옮겨 온 채널의 앞 대화 (lib/adopt.mjs)
     // 줄여 보낸 앞쪽 말의 전문 (lib/lite-history.mjs)
     if (req.method === 'GET' && action === 'part') { const n = k => Math.max(0, Math.trunc(Number(url.searchParams.get(k))) || 0); return json(res, 200, { items: loadHistory(dir).slice(n('from'), n('to')) }); }
+    if (req.method === 'GET' && action === 'find') { const ac = new AbortController(); res.on('close', () => ac.abort()); return json(res, 200, await findInRoom(id, dir, url.searchParams.get('q'), { signal: ac.signal })); }
     if (req.method === 'GET' && action === 'before') { const at = url.searchParams.get('at'); return json(res, 200, await earlier(id, at == null ? null : Number(at)).catch(() => null) ?? { items: [], start: 0 }); }
     // 1:1 채널만 다른 대화의 답을 받는다 (토론에 넣으면 토론이 새로 시작된다). 넘기기(give)는 토론도 된다
     if (req.method === 'POST' && action === 'watch') { try { const b = await readBody(req); if (!['remove', 'give'].includes(b.op) && loadState(dir)?.mode !== 'solo') return json(res, 400, { error: tt('err.badRequest') }); setWatch(id, b); return json(res, 200, { watches: watchView(id) }); } catch (e) { return json(res, 400, { error: e.message }); } }
-    if (req.method === 'POST' && action === 'queue') { try { const b = await readBody(req); let r = {}; if (b.op === 'move') moveInbox(dir, b.item, b.before); else if (b.op === 'take') r = { slot: slotInbox(dir, b.item), text: takeInbox(dir, b.item) }; else if (b.op === 'group') groupInbox(dir, b.item, b.g); else if (b.op === 'now') { nowInbox(dir, b.item); ensureRunner(dir); } else if (b.op === 'when') setWhen(b.when); return json(res, 200, { ...r, queue: listInbox(dir), held: isHeld(dir), when: whenOf() }); } catch (e) { return json(res, 400, { error: e.message }); } }
+    if (req.method === 'POST' && action === 'queue') { try { const b = await readBody(req); let r = {}; if (b.op === 'move') moveInbox(dir, b.item, b.before); else if (b.op === 'take') r = { slot: slotInbox(dir, b.item), text: takeInbox(dir, b.item) }; else if (b.op === 'group') groupInbox(dir, b.item, b.g); else if (b.op === 'now') sendNow(dir, b.item); else if (b.op === 'when') setWhen(b.when); return json(res, 200, { ...r, queue: listInbox(dir), held: isHeld(dir), when: whenOf() }); } catch (e) { return json(res, 400, { error: e.message }); } }
     if (req.method === 'POST' && (action === 'join' || action === 'leave')) {
       const b = await readBody(req);
       // join의 who는 CLI 이름 (같은 CLI를 또 넣을 수 있다), leave의 who는 참가자 ID
@@ -829,6 +866,19 @@ async function roomRoute(req, res, url) {
       } else postControl(dir, 'model', b.who, b.model);
       applyControlIfIdle(dir);
       return json(res, 200, { ok: true });
+    }
+    // 클라우드 (lib/cloud.mjs): 보낼 것 보기(GET), 전환(POST { on, skip }), 일만 맡기기(POST { give: 글, skip })
+    if (action === 'cloud' && ['GET', 'POST'].includes(req.method)) {
+      try {
+        const st = loadState(dir), m = st?.members[0]; if (st?.mode !== 'solo' || st.coach) throw new Error(tt('cloud.soloOnly'));
+        if (req.method === 'GET') return json(res, 200, cloudView(st.cwd));
+        const b = await readBody(req), skip = Array.isArray(b.skip) ? b.skip.map(String) : [], model = typeof b.model === 'string' && b.model ? b.model : null;
+        if (b.give !== undefined) return json(res, 201, { id: giveCloud(dir, id, { text: b.give, skip, model }) });
+        if (b.on && st.given) throw new Error(tt('cloud.soloOnly'));
+        if (b.on) { canCloud(b.cli ?? cliOf(m)); cloudView(st.cwd); if (b.cli && b.cli !== cliOf(m)) postControl(dir, 'swap', m.id, model, { cli: b.cli }); else if (model !== (m.model ?? null)) postControl(dir, 'model', m.id, model); }
+        postControl(dir, 'cloud', null, null, { on: b.on === true, skip }); applyControlIfIdle(dir);
+        return json(res, 200, { ok: true });
+      } catch (e) { return json(res, 400, { error: e.message }); }
     }
     if (req.method === 'POST' && action === 'perm') {
       const b = await readBody(req), st = loadState(dir), m = st?.members.find(m => m.id === b.who);
@@ -897,7 +947,7 @@ async function roomRoute(req, res, url) {
       const nid = newRoomId(title);
       try { createRoom(dirOf(nid), { title, with: src?.model ? `${cli}:${src.model}` : cli, mode: 'solo', cwd: d.cwd }); }
       catch (e) { return json(res, 400, { error: e.message }); }
-      const inherit = !!(src?.sessionId && adapters[cli].canFork && resolve(st.cwd) === resolve(d.cwd));
+      const inherit = !!(src?.sessionId && !src.cloud && adapters[cli].canFork && resolve(st.cwd) === resolve(d.cwd));
       const ns = loadState(dirOf(nid));
       ns.from = { room: id, doc: d.ts };
       if (inherit) Object.assign(ns.members[0], { sessionId: src.sessionId, fork: true });
@@ -946,7 +996,7 @@ async function roomRoute(req, res, url) {
     }
     if (req.method === 'POST' && action === 'unask') return json(res, 200, { ok: cancelAsk(dir, String((await readBody(req))?.id ?? '')) }); // 다른 채팅에 물은 것을 거둔다 (lib/ask.mjs)
     if (req.method === 'POST' && action === 'stop') {
-      dropMerge(dir); return json(res, 200, { ok: !!stopRoom(dir) }); // 중단하면 해결 뒤 이어서 머지하기로 한 것도 거둔다
+      dropMerge(dir); return json(res, 200, { ok: !!stopAndGo(dir) }); // 중단하면 해결 뒤 이어서 머지하기로 한 것도 거둔다
     }
   }
   json(res, 404, { error: 'not found' });

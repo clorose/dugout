@@ -19,7 +19,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !e.isComposing && escStop(e)) { e.preventDefault(); return; }
   if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.key === '/') { e.preventDefault(); if (inHq()) return $('#hqQ').focus(); screen('list'); $('#dashQ').focus(); }
-  else if (e.key === 'Escape' && (!$('#chat').hidden || !$('#agentView').hidden || !$('#srvView').hidden) && !ctxMenu && !profile) { if (wide() && isCoach(current)) return; showDash(); screen('list'); }
+  else if (e.key === 'Escape' && (!$('#chat').hidden || !$('#agentView').hidden || !$('#srvView').hidden || !$('#codeView').hidden) && !ctxMenu && !profile) { if (wide() && isCoach(current)) return; showDash(); screen('list'); }
   else if (e.key === 'j' || e.key === 'k') {
     const rows = [...document.querySelectorAll('#dashList .dr')]; if (!rows.length) return;
     const i = rows.findIndex(r => r.classList.contains('sel'));
@@ -63,7 +63,7 @@ drawSendDown();
 const TIME_PICKS = { read: ['minute', [0, 5, 15, 30, 60]], stale: ['hour', [0, 3, 6, 12, 24, 72]], auto: ['day', [0, 1, 2, 7, 14, 30]] };
 function drawTimes() {
   for (const b of document.querySelectorAll('#pullSeg [data-pullset]')) b.setAttribute('aria-pressed', String(Number(b.dataset.pullset) === TIMES().pull));
-  for (const k of ['test', 'git', 'tree']) for (const b of document.querySelectorAll(`#own${k}Seg [data-own${k}]`)) b.setAttribute('aria-pressed', String(Number(b.dataset['own' + k]) === TIMES()[k]));
+  for (const k of ['test', 'git', 'tree', 'code']) for (const b of document.querySelectorAll(`#own${k}Seg [data-own${k}]`)) b.setAttribute('aria-pressed', String(Number(b.dataset['own' + k]) === TIMES()[k]));
   for (const b of document.querySelectorAll('#restSeg [data-rest]')) b.setAttribute('aria-pressed', String(Number(b.dataset.rest) === TIMES().rest));
   for (const b of document.querySelectorAll('#clockSeg [data-clock]')) b.setAttribute('aria-pressed', String(Number(b.dataset.clock) === clockOf()));
   for (const s of document.querySelectorAll('[data-time]')) {
@@ -78,7 +78,7 @@ async function saveTime(k, v) {
   drawTimes(); renderSet(true);
 }
 $('#pullSeg').onclick = e => { const b = e.target.closest('[data-pullset]'); if (b) saveTime('pull', Number(b.dataset.pullset)); };
-for (const k of ['test', 'git', 'tree']) $(`#own${k}Seg`).onclick = e => { const b = e.target.closest(`[data-own${k}]`); if (b) saveTime(k, Number(b.dataset['own' + k])); };
+for (const k of ['test', 'git', 'tree', 'code']) $(`#own${k}Seg`).onclick = e => { const b = e.target.closest(`[data-own${k}]`); if (b) saveTime(k, Number(b.dataset['own' + k])); };
 $('#restSeg').onclick = e => { const b = e.target.closest('[data-rest]'); if (b) saveTime('rest', Number(b.dataset.rest)); };
 $('#setPane-brief').addEventListener('change', e => { const s = e.target.closest('[data-time]'); if (s) saveTime(s.dataset.time, Number(s.value)); });
 $('#clockSeg').onclick = async e => {
@@ -167,7 +167,7 @@ $('#send').onclick = async () => {
   }
   const text = raw, slot = DRAFTS[slotKey(id)];
   input.value = ''; delete DRAFTS[id]; delete DRAFTS[slotKey(id)]; grow(); syncSend();
-  if (sendDown()) { autoscroll = true; logTop = 0; $('#log').scrollTop = $('#log').scrollHeight; } else autoscroll = false;
+  if (sendDown()) { toNow(); autoscroll = true; logTop = 0; $('#log').scrollTop = $('#log').scrollHeight; } else autoscroll = false;
   const r = await post('message', { text, slot, ...(curState?.coach && DASHDATA && { talks: projTalks(curState.coach).flat().map(x => x.id) }) });
   if (r.error) DRAFTS[slotKey(id)] = slot;
   if (r.error && current !== id) DRAFTS[id] = raw;
@@ -210,7 +210,7 @@ function showProfile(who, anchor) {
       closeProfile();
     };
   }
-  const btn = profile.querySelector('.mp-btn'), show = c => drawPickBtn(btn, c);
+  const btn = profile.querySelector('.mp-btn'), show = c => drawPickBtn(btn, { ...c, dft: true });
   show(memberCur(m));
   btn.onclick = () => openPick(btn, { cur: BTN.get(btn), apply: async n => { const r = await post('model', { who, model: joinModel(n.model, n.effort) }); if (!r.error) show(n); return r.error ?? ''; } });
 }
@@ -234,17 +234,18 @@ const ctxLimit = (m, window, input = 0) => window || (/gemini|agy|1m|1000k/i.tes
 // 얼마나 찼는지 보이는 동그라미. 색은 levelOf가 정한다 (.ring.warn, .ring.hot)
 const levelOf = pct => pct >= 85 ? 'hot' : pct >= 70 ? 'warn' : '';
 function ringSvg(pct) { const r = 7, c = 2 * Math.PI * r, off = c * (1 - pct / 100); return `<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="${r}"/><circle class="fg" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>`; }
-// cap = 사용자가 정한 압축 크기 (Claude의 autoCompactWindow). cli = 이 컴퓨터에 기록이 있는 AI. Claude는 안에 든 것까지, Claude와 Codex는 Rot 지수를 물어볼 수 있다
+// cap = 사용자가 정한 압축 크기 (Claude의 autoCompactWindow). cli = 이 컴퓨터에 기록이 있는 AI. Claude는 안에 든 것까지 물어볼 수 있다. 없으면(다른 기기의 대화) 찬 정도만 보인다
 function renderCtxRing(el, input, model, window, cap, cli) {
   if (!el) return;
-  if (!input) { el.hidden = true; RING.delete(el); if (MP?.btn === el) closePick(); return; }
+  if (!input) { el.hidden = true; RING.delete(el); ROT.delete(el); drawRot(el); if (MP?.btn === el) closePick(); return; }
   const lim = Math.min(ctxLimit(model, window, input), cap || Infinity), pct = Math.min(100, Math.round((input / lim) * 100));
-  el.hidden = false; RING.set(el, { input, lim, cli });
+  el.hidden = false; RING.set(el, { input, lim, cli, draw: [input, model, window, cap, cli] });
   for (const k of ['warn', 'hot']) el.classList.toggle(k, levelOf(pct) === k);
   el.title = tr('tok.ctx', { pct, in: tok(input), lim: tok(lim) });
   el.setAttribute('aria-label', el.title);
-  syncHtml(el, ringSvg(pct));
+  syncHtml(el, ringSvg(pct)); rotLight(el); drawRot(el);
 }
+const drawRing = el => { const r = RING.get(el); if (r) renderCtxRing(el, ...r.draw); };
 const canCloseAgent = x => x && (x.source === 'tmux' || x.source === 'pty' || (x.source === 'peer' && ['tmux', 'pty'].includes(x.via)) || (x.source === 'orca' && x.kind === 'terminal'));
 // 읽은 답이 남아 있을 때만 안 읽음으로 되돌릴 수 있다
 const canUnread = x => x.id && !x.archived && !isNew(x) && x.status !== 'working' && !!x.reply && (x.source ? !!timeOf(x) : x.last?.kind !== 'user');
@@ -461,7 +462,7 @@ const CTX_ROW = '.dr[data-id], .dr[data-agent], .dr[data-sid]';
 }
 document.addEventListener('mousedown', e => { if (ctxMenu && !ctxMenu.contains(e.target)) closeCtx(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(true); });
-const syncEnd = (box, btn) => { if (box && btn) btn.hidden = box.scrollHeight - box.scrollTop - box.clientHeight < 240; };
+const syncEnd = (box, btn) => { if (box && btn) btn.hidden = !(box.id === 'log' && LOGEND[current] != null) && box.scrollHeight - box.scrollTop - box.clientHeight < 240; };
 // 스크롤 신호는 한 박자 늦게 온다. 위로 올린 직후에 새 말이 그려져도 끌려 내려가지 않게, 마지막 신호 때의 자리(top)보다 올라가 있는지 직접 본다
 const rolledUp = (l, top) => l.scrollTop < top - 1 && l.scrollHeight - l.scrollTop - l.clientHeight >= 60;
 // 맨 아래를 따라가는 것은 위로 올렸을 때만 그만둔다. 멀리 있다는 것만으로 그만두면, 맨 아래로 내려가는 도중에 그림이 뜨거나 답이 길어질 때 거기서 멈춘다
@@ -469,7 +470,7 @@ let logTop = 0;
 const logLow = () => autoscroll && !rolledUp($('#log'), logTop);
 // 내린 자리를 바로 적는다. 진행 상황이 짧아지면 자리도 같이 올라가는데, 적지 않으면 곧이어 길어질 때 사용자가 올린 것으로 안다
 const followLog = () => { if (logLow()) logDown(); };
-$('#log').onscroll = () => { const l = $('#log'); if (rolledUp(l, logTop)) autoscroll = false; else if (l.scrollHeight - l.scrollTop - l.clientHeight < 60) autoscroll = true; logTop = l.scrollTop; syncEnd(l, $('#logEnd')); };
+$('#log').onscroll = () => { const l = $('#log'); if (rolledUp(l, logTop)) autoscroll = false; else if (l.scrollHeight - l.scrollTop - l.clientHeight < 60) autoscroll = LOGEND[current] == null; logTop = l.scrollTop; syncEnd(l, $('#logEnd')); };
 let agentTop = 0, agentAtEnd = true;
 $('#agentBody').addEventListener('scroll', () => {
   const l = $('#agentBody'), near = l.scrollHeight - l.scrollTop - l.clientHeight < 40;
@@ -512,7 +513,7 @@ function slideEnd(box) {
   const near = box.scrollHeight - box.clientHeight * 1.5; if (box.scrollTop < near) box.scrollTop = near;
   box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
 }
-$('#logEnd').onclick = () => { autoscroll = true; logTop = 0; slideEnd($('#log')); };
+$('#logEnd').onclick = () => { toNow(); autoscroll = true; logTop = 0; slideEnd($('#log')); };
 $('#agentEnd').onclick = () => { agentPin = null; agentAtEnd = true; agentTop = 0; slideEnd($('#agentBody')); };
 // 오른쪽 칸 하나를 둘이 나눠 쓴다: 토큰 단추 = 사용량(use), 참가자 단추 = 대화상대(who). 연 단추를 다시 누르면 닫는다
 function openSide(view) {

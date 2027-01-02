@@ -52,6 +52,7 @@ import { startsWithAny, tt } from './lib/i18n.mjs';
 import { prompt } from './lib/prompts.mjs';
 import { permOf, askWhy, askRiskKinds } from './lib/perm.mjs';
 import { openTree, hasWork } from './lib/merge.mjs';
+import { commitFirst } from './lib/conflict.mjs';
 import { ours, takeMarks } from './lib/marks.mjs';
 import { loadTitles, setTitle } from './lib/titles.mjs';
 import { keepPast } from './lib/past.mjs';
@@ -59,6 +60,8 @@ import { postRelay, tooMany } from './lib/relay.mjs';
 import { newAsk } from './lib/ask.mjs';
 import { runGroup } from './lib/group.mjs';
 import { coachLook, coachNow } from './lib/coach.mjs';
+import { openCloud } from './lib/cloud.mjs';
+import { gaveBack } from './lib/cloud-give.mjs';
 import { keepVisuals, moreVisuals, readyVisuals } from './lib/visuals.mjs';
 import { withEffort } from './lib/effort.mjs';
 import { ensureRunner } from './lib/runner.mjs';
@@ -120,13 +123,16 @@ const COACH_RULES = 7; // 코치 지침(locales/prompts/*/coach.md)이 크게 �
 // 1:1 작업 방: 토론 규칙과 JSON 블록 없이, 사용자 요청대로 작업 폴더에서 일한다
 function soloBriefing(me) {
   if (state.coach) { delete me.coachSaw; me.coachRules = COACH_RULES; delete me.formatTold; return prompt('coach', { project: state.coach, cwd: state.cwd }) + tellFormat(me); }
+  if (me.cloud) { Object.assign(me, { visuals: true, commitFree: true, testTold: true }); for (const k of ['mergeTold', 'titleTold', 'relayTold', 'formatTold']) delete me[k]; return prompt('cloud', { name: me.label }) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellFormat(me); } // 이 기기의 폴더와 그림 폴더는 거기에 없다
   const wt = state.worktree, read = me.perm === 'read'; if (!read) me.visuals = true; me.commitFree = true; delete me.mergeTold; delete me.titleTold; delete me.relayTold; delete me.testTold; delete me.formatTold;
   return prompt('solo', { name: me.label, cwd: state.cwd, read, write: !read, branch: wt && !wt.from ? wt.branch : '', moved: wt?.from ?? '', tree: wt?.branch, repo: wt?.repo, visuals: read ? '' : visualGuide() }) + tellTitle(me) + tellMerge(me) + tellRelay(me) + tellTest(me) + tellFormat(me);
 }
 // 2027-01-01 전의 안내는 커밋하지 말라고 했다(lycao가 하나로 묶었다). 그때 시작한 대화에 거둔다고 한 번 알린다. 커밋하는 법은 말하지 않는다. 사용자와 프로젝트가 정한다
 const tellCommit = me => { if (state.coach || me.commitFree || me.perm === 'read' || !openTree(state)) return ''; me.commitFree = true; unstageCarried(state.worktree); return `\n\n${tt('sys.commitFree')}`; };
 // 한 단위의 일이 끝나면 합치자고 묻는 법 (lib/merge.mjs). 새 대화의 규칙에도, 이 기능이 생기기 전에 시작한 대화에도 한 번 알린다
-const tellMerge = me => { if (state.coach || me.mergeTold || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = true; return `\n\n${prompt('merge-ask')}`; };
+//   안내가 크게 바뀌면 MERGE_RULES를 올려 하던 대화에도 다시 알린다. 클라우드의 AI는 커밋하지 않는다 (locales/prompts/*/cloud.md)
+const MERGE_RULES = 2;
+const tellMerge = me => { if (state.coach || me.mergeTold === MERGE_RULES || me.perm === 'read' || !openTree(state)) return ''; me.mergeTold = MERGE_RULES; return `\n\n${prompt('merge-ask', { commit: !me.cloud })}`; };
 // 다른 대화를 기다리거나 일을 넘기는 법과 푸시를 맡기는 법 (lib/relay.mjs). 한 번만 알린다. 안내가 크게 바뀌면 RELAY_RULES를 올려 다시 알린다
 const RELAY_RULES = 5;
 const tellRelay = me => { if (state.coach || me.relayTold === RELAY_RULES) return ''; me.relayTold = RELAY_RULES; return `\n\n${prompt('relay')}`; };
@@ -152,6 +158,14 @@ const tellTitle = me => { const title = titleNow(), first = !!state.autoTitle &&
 function saidBy(raw) {
   const { text, merge, title, relays } = takeMarks(raw, { coach: !!state.coach }), wt = merge && openTree(state);
   return { title, relays, said: { text: text || (relays ? tt(relays.every(r => r.op === 'push') ? 'push.only' : relays.every(r => r.op === 'ask') ? 'ask.only' : relays.every(r => r.op === 'done') ? 'relay.doneOnly' : 'relay.only') : merge ? tt('merge.ready') : title ? tt('sys.titled', { title }) : text), ...(wt && hasWork(wt) && { merge: { title: merge } }) } };
+}
+// 커밋하지 않고 머지하자고 했으면 버튼을 띄우지 않고 그 AI에게 먼저 커밋하게 한다. 눌러야 실패를 알게 되지 않게. 안내(merge-ask.md)를 놓쳤을 때만 걸린다
+//   한 번만 돌려보낸다. 또 그러면 버튼을 띄우고, 누르면 lib/conflict.mjs가 맡는다. 일을 넘기거나 푸시하는 답(relays)은 lib/relay.mjs가 알린다
+function holdMerge(me, said, relays) {
+  const again = state.commitFirst; delete state.commitFirst;
+  if (!said.merge || again || relays || me.cloud || me.perm === 'read' || hasInbox(dir)) return;
+  const text = commitFirst(dir, openTree(state)); if (!text) return;
+  delete said.merge; state.commitFirst = true; postToInbox(dir, text);
 }
 function relay(list = []) {
   for (const x of list.filter(x => x.op === 'done')) postRelay(roomId(), x); list = list.filter(x => x.op !== 'done'); // 그만 기다리는 것은 많이 주고받았어도 받는다
@@ -422,12 +436,16 @@ const freshGate = () => { defied = null; gitGuard.reset(); };
 function warnDefied(me) { const d = defied; freshGate(); add({ kind: 'end', status: 'error', event: 'defied', cmds: d.cmds, text: tt('end.defied', { name: me.label, n: d.n }), ...takeSteps() }); }
 async function liveFor(me) {
   if (!solo || !me.adapter.live) return null;
-  if (live?.member === me && live.s.alive) return live.s;
+  if (live?.member === me && live.s.alive && live.cloud === (me.cloud ?? null)) return live.s; // 로컬과 클라우드를 바꾸면 cloud가 새것이 된다 (lib/room.mjs)
   await closeLive();
+  if (me.cloud) {
+    const s = openCloud({ bin: me.adapter.bin, cwd: state.cwd, sessionId: me.sessionId, model: me.model, perm: me.perm, cloud: me.cloud, keep: dir, onStep: watched, onCloud: (_, id) => { if (id) me.sessionId = id; save(); } });
+    live = { s, member: me, model: me.model ?? null, perm: permOf(me.adapter, me.perm), cloud: me.cloud }; return s;
+  }
   const perm = permOf(me.adapter, me.perm), { sandbox, cwd } = where(me);
-  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), guard: { check: (command, cwd) => timesOf().git ? gitGuard.check(command, cwd) : null }, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onSession: id => { state.session = id; save(); }, // session = 지금 켜 둔 대화. 답하는 동안에도 서브에이전트의 기록을 찾는다 (lib/subagents.mjs)
+  const s = me.adapter.live({ cwd: cwd ?? state.cwd, sessionId: me.sessionId, fork: me.fork, model: me.model, perm, sandbox, visuals: readyVisuals(dir), guard: { where: { repo: state.worktree?.repo ?? state.cwd, tree: state.worktree?.path ?? null }, check: (command, cwd) => timesOf().git ? gitGuard.check(command, cwd) : null, denied: gitGuard.denied }, onAsk: q => asked(me, q), onAskGone: noAsk, onTurn: r => spoke(me, r), onHook: why => hooked(me, why), onSelf: on => selfTurn(me, on), onTasks: () => { state.tasks = live?.s.tasks ?? []; save(); }, onSession: id => { state.session = id; save(); }, // session = 지금 켜 둔 대화. 답하는 동안에도 서브에이전트의 기록을 찾는다 (lib/subagents.mjs)
     onStep: watched, onCompact: packed, onPacking: on => { if (on === !!state.packing) return; state.packing = on ? Date.now() : null; save(); } });
-  live = { s, member: me, model: me.model ?? null, perm };
+  live = { s, member: me, model: me.model ?? null, perm, cloud: null };
   return s;
 }
 // 대화를 압축했다. 압축하려고 연 차례면 차례가 끝난 뒤 쓴 토큰과 함께 적고(asked = 사용자가 시켰다), 일하다가 Claude가 스스로 한 것이면 바로 적는다
@@ -440,7 +458,7 @@ async function packTurn(run, more = {}) {
 }
 // 쉬는 대화 압축 (lib/idle-compact.mjs). 못 줄여도 대화는 그대로라서 알리지 않고, 같은 답에 두 번 하지 않는다. 끝나면 AI를 바로 끈다
 async function idleCompact({ at }) {
-  const me = members[0]; if (state.idleTried === at) return;
+  const me = members[0]; if (state.idleTried === at || me.cloud) return;
   Object.assign(state, { idleTried: at, compacting: true, status: 'running', speaking: me.id }); save();
   try { const s = await liveFor(me); if (s) await packTurn(async () => { const r = await s.turn('/compact', 300_000); if (r.sessionId) me.sessionId = r.sessionId; return r; }, { idle: restMin(cliOf(me)) }); } catch {}
   Object.assign(state, { compacting: false, speaking: null }); lastActive = 0; save();
@@ -475,7 +493,7 @@ async function feed() {
   const s = live?.s, a = state.asking?.[0]; if (feeding || !s || (!a && !(s.push && s.sessionId))) return;
   const l = isHeld(dir) ? [] : listInbox(dir); if (!l.length) return;
   if (a) return byWords(a, l);
-  const now = l.find(x => x.now), out = now ? [now] : nextOut(l); if (isClear(out[0].text)) return; // 하던 일을 마친 뒤에 비운다
+  const now = l.find(x => x.now), out = now ? [now] : nextOut(l); if (isClear(out[0].text)) return; // 하던 일을 마친 뒤에 비운다. 지금 보내기를 누르면 lib/runner.mjs의 sendNow가 멈추고 비운다
   if (!now && (held || out.some(x => x.end) || whenOf() !== 'gap' || out[0].text.startsWith('/') || stepAt <= Math.min(...out.map(x => x.at)))) return;
   feeding = true;
   const got = out.filter(x => { try { takeInbox(dir, x.id); return true; } catch { return false; } });
@@ -497,8 +515,8 @@ function wasRead(l) {
 }
 // 읽지 않은 말은 대기열로 되돌린다
 function unsend(l = state.sent ?? []) { const got = notSent(l); if (got.length) { backInbox(dir, got); save(); } }
-// 차례가 끝났는데 아직 안 읽었다. 사용자가 멈췄으면 다시 시작하지 않게 대화에만 남긴다
-async function settleSent() { while (feeding) await new Promise(r => setTimeout(r, 50)); if (aborted) wasRead(state.sent ?? []); else unsend(); }
+// 차례가 끝났는데 아직 안 읽었다. 사용자가 멈췄어도 대기열로 되돌려 다음에 보낸다
+async function settleSent() { while (feeding) await new Promise(r => setTimeout(r, 50)); unsend(); }
 // 선택지나 계획을 내밀고 기다리는 동안 온 말은 그 답이다. 도구를 써도 되는지 묻는 것은 말로 답하지 않는다
 function byWords(a, l) {
   if (!a.kind || l[0].text.trim().startsWith('/')) return;
@@ -515,7 +533,7 @@ function takeSteps(reply) { progress = null; clearTimeout(progressTimer); progre
 rmSync(PROGRESS, { force: true }); // 지난 프로세스가 갑자기 꺼지며 남긴 것
 // 시키지 않았는데 스스로 한 말 (뒤에서 돌리던 명령이 끝났을 때 등)
 function spoke(me, { text, usage = null }) {
-  const { said, title, relays } = saidBy(text);
+  const { said, title, relays } = saidBy(text); holdMerge(me, said, relays);
   lastActive = Date.now(); if (!progress) state.turn++;
   add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: tookFrom(progress?.at), usage, ...doing.take(text) }); retitle(me, title); relay(relays); saidAt = Date.now();
   if (progress) { progress.turn = ++state.turn; saveProgress(); } // 차례가 아직 안 끝났다. 남은 답은 다음 번호로 이어진다
@@ -609,7 +627,7 @@ async function speak(me, others, again = null) {
       // 답하기 전에 끊겨도 그 대화는 남아 있다. 다음 말은 거기에 이어서 한다
       const begun = live?.member === me ? live.s.sessionId : null, keep = () => { if (begun) { me.sessionId = begun; delete me.fork; save(); } };
       if (live?.member === me) await closeLive(); // 다시 부를 때는 새로 띄운다
-      if (aborted || e.timeout || defied) { keep(); throw e; }
+      if (aborted || e.timeout || defied || me.cloud) { keep(); throw e; } // 클라우드에는 이미 보낸 말이라 다시 보내면 두 번 한다
       if (!existsSync(state.cwd)) { keep(); throw noFolder(); } // 폴더가 없으면 AI 실행 파일이 없다는 오류(ENOENT)로 나온다. 다시 불러도 되지 않고, 앞 대화와의 연결은 멀쩡하다
       if (attempt < RETRY_WAIT.length) {
         add({ kind: 'system', event: 'retry', text: tt('sys.retry', { name: me.label, sec: RETRY_WAIT[attempt], msg: e.message.slice(0, 200) }), ...takeSteps() });
@@ -720,7 +738,10 @@ async function soloTurn() {
   const { res, done } = /^\/compact(\s|$)/.test(cmd ?? '') ? await packTurn(() => speak(me, []), { asked: true }) : { res: await speak(me, []) };
   me.sessionId = res.sessionId; if (state.coach) await lookUp(me, res);
   const { said, title, relays } = saidBy(res.text?.trim() || (cmd ? tt('sys.ranCommand', { cmd: cmd.split(/\s/)[0] }) : tt('sys.emptyReply')));
+  if (!done) holdMerge(me, said, relays);
   if (done) takeSteps(); else add({ kind: 'ai', id: me.id, cli: me.cli, label: me.label, turn: state.turn, ...said, took: tookFrom(t0), usage: res.usage?.input ? res.usage : null, ...takeSteps(res.text) });
+  if (res.note) add({ kind: 'system', event: 'cloud-note', text: res.note });
+  if (state.given) gaveBack(state.given, roomId(), { title: state.title, text: said.text, files: res.got, note: res.note });
   if (!done) { retitle(me, title); relay(relays); }
   state.speaking = null; save();
   if (state.worktree) reportChanges();
@@ -873,7 +894,7 @@ try {
     if (solo) {
       state.status = 'running'; save();
       try { await soloTurn(); }
-      catch (e) { state.speaking = null; if (aborted) { endRound('aborted'); break; } if (defied) warnDefied(members[0]); else endRound('error', tt('end.replyFailed', { name: members[0].label, msg: e.message.slice(0, 300) })); }
+      catch (e) { state.speaking = null; if (aborted) { endRound('aborted'); break; } if (defied) warnDefied(members[0]); else { endRound('error', tt('end.replyFailed', { name: members[0].label, msg: e.message.slice(0, 300) })); if (state.given) gaveBack(state.given, roomId(), { title: state.title, text: e.message.slice(0, 300) }); } }
       continue;
     }
     // 새 토론은 제안 없이 시작 (이전 결론은 기록에 남아 있다)

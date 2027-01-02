@@ -45,7 +45,7 @@ const permNow = m => { const l = permsIn(m); return l.includes(m.perm) ? m.perm 
 function syncRoomPerm(state) {
   const m = state?.mode === 'solo' && !isFar(current) ? state.members?.[0] : null, now = m && permNow(m);
   if (permSent && (permSent.room !== current || permSent.id !== m?.id || permSent.was !== now)) permSent = null;
-  drawPermBtn($('#roomPerm'), permSent?.perm ?? now);
+  drawPermBtn($('#roomPerm'), m?.cloud ? null : permSent?.perm ?? now); // 클라우드에서는 거기 컨테이너 안에서만 움직여 권한을 고르지 않는다
 }
 $('#roomPerm').onclick = e => {
   const m = curState?.members?.[0], room = current; if (!m) return;

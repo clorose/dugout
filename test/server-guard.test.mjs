@@ -52,8 +52,10 @@ const ROUTES = [
   ['GET', '/'], ['GET', '/avatars/claude.png'], ['GET', '/vendor/sortable.min.js'], ['GET', '/vendor/highlight.min.js'], ['GET', '/app.css'], ['GET', '/app/core.js'],
   ['GET', '/api/adapters'], ['GET', '/api/setup'], ['GET', '/api/usage'], ['GET', '/api/changelog'], ['GET', '/api/update'], ['POST', '/api/update'],
   ['GET', '/api/i18n'], ['POST', '/api/i18n'],
-  ['GET', '/api/trash'], ['DELETE', '/api/trash'], ['POST', '/api/trash/old-room/restore'], ['DELETE', '/api/trash/old-room'],
+  ['GET', '/api/trash'], ['GET', '/api/trash/old-room'], ['GET', '/api/trash/old-room/file'], ['DELETE', '/api/trash'], ['POST', '/api/trash/old-room/restore'], ['DELETE', '/api/trash/old-room'],
+  ['GET', '/api/cloud'], ['GET', '/api/rooms/x/cloud'], ['POST', '/api/rooms/x/cloud'],
   ['GET', '/api/dashboard'], ['POST', '/api/load'], ['POST', '/api/stall'],
+  ['GET', '/api/projects/code'], ['POST', '/api/projects/code'],
   ['GET', '/api/skills'], ['POST', '/api/skills'], ['GET', '/api/ai-update'], ['POST', '/api/ai-update'], ['POST', '/api/folders/new'], ['POST', '/api/folders/finder'],
   ['POST', '/api/upload'], ['GET', '/api/upload/20261215-090507-0a1b2c3d.png'],
   ['POST', '/api/tag'], ['POST', '/api/tag-name'], ['POST', '/api/times'], ['POST', '/api/ignore'], ['GET', '/api/commit-format'], ['POST', '/api/commit-format'],
@@ -74,7 +76,7 @@ const ROUTES = [
   ['POST', '/api/rooms'],
   ['GET', `/api/rooms/${R}/events`], ['POST', `/api/rooms/${R}/seen`], ['POST', `/api/rooms/${R}/message`], ['POST', `/api/rooms/${R}/queue`], ['POST', `/api/rooms/${R}/stop`], ['POST', `/api/rooms/${R}/unask`], ['POST', `/api/rooms/${R}/vsc`],
   ['POST', `/api/rooms/${R}/join`], ['POST', `/api/rooms/${R}/leave`], ['POST', `/api/rooms/${R}/delete`], ['POST', `/api/rooms/${R}/model`], ['POST', `/api/rooms/${R}/perm`], ['POST', `/api/rooms/${R}/answer`], ['POST', `/api/rooms/${R}/role`],
-  ['POST', `/api/rooms/${R}/summary`], ['GET', `/api/rooms/${R}/context`], ['GET', `/api/rooms/${R}/file?path=a.md`], ['GET', `/api/rooms/${R}/commands`], ['GET', `/api/rooms/${R}/part?from=0&to=1`], ['GET', `/api/rooms/${R}/shown/0123456789abcdef.html`], ['GET', `/api/rooms/${R}/doc?ts=1`], ['POST', `/api/rooms/${R}/work`], ['GET', `/api/rooms/${R}/pull`], ['POST', `/api/rooms/${R}/pull`], ['GET', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/discard`], ['POST', `/api/rooms/${R}/switch`], ['POST', `/api/rooms/${R}/title`], ['POST', `/api/rooms/${R}/watch`], ['GET', `/api/rooms/${R}/before`],
+  ['POST', `/api/rooms/${R}/summary`], ['GET', `/api/rooms/${R}/context`], ['GET', `/api/rooms/${R}/file?path=a.md`], ['GET', `/api/rooms/${R}/commands`], ['GET', `/api/rooms/${R}/part?from=0&to=1`], ['GET', `/api/rooms/${R}/find?q=a`], ['GET', `/api/rooms/${R}/shown/0123456789abcdef.html`], ['GET', `/api/rooms/${R}/doc?ts=1`], ['POST', `/api/rooms/${R}/work`], ['GET', `/api/rooms/${R}/pull`], ['POST', `/api/rooms/${R}/pull`], ['GET', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/merge`], ['POST', `/api/rooms/${R}/discard`], ['POST', `/api/rooms/${R}/switch`], ['POST', `/api/rooms/${R}/title`], ['POST', `/api/rooms/${R}/watch`], ['GET', `/api/rooms/${R}/before`],
 ];
 const pathOf = p => encodeURI(p).split('?')[0], plain = p => p.split('?')[0];
 
@@ -150,7 +152,7 @@ test('상태를 바꾸는 라우트는 GET으로 부르면 없는 경로이고 �
 
 // [L2·EP·invalid] 없는 경로와 받지 않는 메서드
 test('없는 경로와 받지 않는 메서드는 404 JSON으로 답한다', { timeout: 10000 }, async t => {
-  for (const [method, path] of [['GET', '/api/no-such-route'], ['GET', '/index.html'], ['GET', '/../lib/guard.mjs'], ['GET', '/avatars/../../package.json'], ['GET', '/app/../server.mjs'], ['GET', '/app/none.js'], ['PUT', '/api/aliases'], ['PATCH', '/api/manager'], ['DELETE', '/api/rooms/guard-room'], ['POST', '/'], ['GET', '/api/trash/guard-room'], ['POST', '/api/trash/guard-room']])
+  for (const [method, path] of [['GET', '/api/no-such-route'], ['GET', '/index.html'], ['GET', '/../lib/guard.mjs'], ['GET', '/avatars/../../package.json'], ['GET', '/app/../server.mjs'], ['GET', '/app/none.js'], ['PUT', '/api/aliases'], ['PATCH', '/api/manager'], ['DELETE', '/api/rooms/guard-room'], ['POST', '/'], ['PUT', '/api/trash/guard-room'], ['POST', '/api/trash/guard-room']])
     await t.test(`${method} ${path}`, async () => {
       const res = await ask(method, path);
       assert.equal(res.status, 404); assert.equal(typeof res.json?.error, 'string');

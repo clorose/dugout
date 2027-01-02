@@ -165,6 +165,8 @@ function dayLabel(ts) {
 // 붙인 그림 "[이미지/Image/画像/图片: …/uploads/이름]"을 작은 그림으로 보여 준다 (lib/uploads.mjs). 누르면 크게 연다
 //   한 번 뜬 그림의 크기는 기억해서 다시 그릴 때 처음부터 그 자리를 차지하게 한다. 안 그러면 그릴 때마다 대화 길이가 바뀌어 보던 자리가 밀린다 (크기를 적는 곳은 input.js stickEnd)
 const IMG_SIZE = {}; // 파일 이름 → style
+// 채팅에는 화면 크기만큼 줄인 그림을 넣는다 (lib/small.mjs). 원본은 누르면 연다
+const smallUrl = (u, px) => `${u}${u.includes('?') ? '&' : '?'}small=${px}`;
 const imgSize = (w, h, big) => { const k = big ? Math.min(1, 640 / w, 480 / h) : Math.min(1, 240 / w, 180 / h); return `width:${Math.round(w * k)}px;height:auto;aspect-ratio:${w}/${h}`; };
 // 폰에서는 그림과 HTML을 누르기 전에 불러오지 않는다 (밖의 신호로 볼 때 느리고 데이터를 쓴다). 한 번 누른 것은 다시 그려도 보인다
 const TAPPED = new Set(), later = (key, name, html) => wide() || TAPPED.has(key) ? html : `<button type="button" class="later" data-later="${esc(key)}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4 4 3 3-2.5 4 3.5"/></svg><span>${name}</span><small>${esc(tr('vis.tap'))}</small></button>`;
@@ -172,7 +174,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-later]'); if (!b) return; TAPPED.add(b.dataset.later);
   if (b.closest('#log')) drawLog(lastView); else if (HIST) { const l = $('#agentBody'), top = l.scrollTop; drawTurns(HIST.who); l.scrollTop = top; }
 });
-const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g, (_, n) => later(n, esc(tr('chat.pastedImage')), `<a class="upimg" href="${apiUrl(`/api/upload/${n}`)}" target="_blank" rel="noopener"><img src="${apiUrl(`/api/upload/${n}`)}" alt="${esc(tr('chat.pastedImage'))}" loading="lazy"${IMG_SIZE[n] ? ` style="${IMG_SIZE[n]}"` : ''} data-up="${n}"></a>`));
+const withImgs = h => h.replace(/\[(?:이미지|Image|画像|图片): [^\]\s]*\/uploads\/(\d{8}-\d{6}-[0-9a-f]{8}\.(?:png|jpg|gif|webp))\]/g, (_, n) => later(n, esc(tr('chat.pastedImage')), `<a class="upimg" href="${apiUrl(`/api/upload/${n}`)}" target="_blank" rel="noopener"><img src="${smallUrl(apiUrl(`/api/upload/${n}`), 480)}" alt="${esc(tr('chat.pastedImage'))}" loading="lazy"${IMG_SIZE[n] ? ` style="${IMG_SIZE[n]}"` : ''} data-up="${n}"></a>`));
 // 답을 화면에 그린다: 표, 링크, 목록(들여쓰기), 인용, 구분선, 제목, 굵게, 코드. 먼저 esc하므로 답에 든 태그는 글자로만 보인다.
 // 링크는 http(s)만 건다. 주소 뒤에 바로 붙은 한글은 주소로 보지 않는다
 // 답에 띄운 그림과 HTML (lib/visuals.mjs). HTML은 틀 안에 가둬서 보여 주고, 높이는 그 안에서 알려 준 대로 맞춘다
@@ -189,7 +191,7 @@ function visHtml(vis, title, path) {
   if (v?.no) return `<div class="visno">${name} · ${esc(tr(`vis.${v.no}`))}</div>`;
   if (SOUND.test(v)) return visMedia(vis.id, v, name, url); // media.js
   return /\.html?$/i.test(v) ? visFig(vis.id, v, name, url)
-    : later(v, name, `<a class="upimg made" href="${url(vis.id, v)}" target="_blank" rel="noopener"><img src="${url(vis.id, v)}" alt="${name}" loading="lazy"${IMG_SIZE[v] ? ` style="${IMG_SIZE[v]}"` : ''} data-up="${v}"></a>`);
+    : later(v, name, `<a class="upimg made" href="${url(vis.id, v)}" target="_blank" rel="noopener"><img src="${smallUrl(url(vis.id, v), 1280)}" alt="${name}" loading="lazy"${IMG_SIZE[v] ? ` style="${IMG_SIZE[v]}"` : ''} data-up="${v}"></a>`);
 }
 //   파일 링크([이름](경로))는 이름만 보이고, 누르면 그 파일을 연다 (fileview.js). 연 문서를 그릴 때는 vis = { doc: true }: 제목 크기를 나누고 문서 속 그림을 띄운다
 const isPath = t => /^file:\/\//i.test(t) || (!/^(?:[a-z][a-z0-9+-]*:(?!\d)|\/\/|#)/i.test(t) && (/\.\w{1,10}(?:#.*|:[\d:-]+)?$/.test(t) || (t.includes('/') && (/^(?:~|\.{1,2})?\//.test(t) || !/\s/.test(t)))));

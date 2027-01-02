@@ -38,3 +38,11 @@ test('기록이 바뀌면 다시 읽고, 없으면 null. Codex는 압축과 찬 
   assert.equal(await rotOf(join(tmp, 'none.jsonl'), 50), null); assert.equal(await rotOf(null, 50), null); assert.equal((await rotOf(p, NaN)).score, 14);
   assert.deepEqual((await rotOf(put('rollout-1.jsonl', [{ timestamp: 't', type: 'compacted', payload: {} }, { type: 'event_msg', payload: { type: 'x', text: '"type":"compacted"' } }]), 0)).why, [{ k: 'compact', n: 1 }]);
 });
+// 신호등이 늘 물어보므로 늘어난 만큼만 읽는다. 어디서 끊어 읽어도 한 번에 읽은 것과 같아야 한다
+test('기록이 조금씩 늘어도 한 번에 읽은 것과 같다: 글자 가운데에서 끊긴 줄, 새 파일로 바뀐 기록', async () => {
+  const all = Buffer.from([use('Read', { file_path: '/w/가나.js' }), use('Read', { file_path: '/w/가나.js' }), compact, done('ok', false), use('Read', { file_path: '/w/다.js' }), use('Read', { file_path: '/w/다.js' }), use('Read', { file_path: '/w/다.js' }), ...Array.from({ length: 35 }, (_, i) => done(i % 3 ? 'Exit code 2' : 'ok', !!(i % 3)))].map(x => JSON.stringify(x) + '\n').join('')), p = join(tmp, 'grow.jsonl');
+  writeFileSync(p, ''); for (let i = 0; i < all.length; i += 97) { appendFileSync(p, all.subarray(i, i + 97)); await rotOf(p, 90); }
+  const whole = join(tmp, 'whole.jsonl'); writeFileSync(whole, all); assert.deepEqual(await rotOf(p, 90), await rotOf(whole, 90)); assert.ok((await rotOf(p, 90)).why.length >= 4);
+  const many = await Promise.all([1, 2, 3].map(() => rotOf(p, 90))); assert.deepEqual(many[2], many[0]); // 함께 물어도 두 번 세지 않는다
+  writeFileSync(p, JSON.stringify(compact) + '\n'); assert.deepEqual((await rotOf(p, 0)).why, [{ k: 'compact', n: 1 }]); // 줄었으면 처음부터
+});

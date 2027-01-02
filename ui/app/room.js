@@ -288,6 +288,8 @@ function renderRoom(view, first = 0) {
       html.push(gitBox(e, { ic: 'merge', cls: e.ok ? 'off' : 'off wait', head: `<button type="button" class="tlk chk${e.ok ? '' : ' no'}" data-talk="${esc(e.talk)}">${esc(e.text)}</button>` }));
     } else if (GIT_EV.has(e.event)) {
       html.push(gitHtml(history, i));
+    } else if (e.event === 'gave' && e.talk) { // 클라우드에 맡긴 일. 누르면 그 채팅이 열린다
+      html.push(gitBox(e, { ic: 'merge', cls: 'off', head: `<button type="button" class="tlk chk" data-talk="${esc(e.talk)}">${esc(e.text)}</button>` }));
     } else if (e.event === 'branched') { // 분기한 그룹 채팅의 첫 줄
       const of = state.split?.room; html.push(sys(e.text)); if (of) html.push(`<div class="forked"><button type="button" class="btn ghost sm" data-chatgo="${esc(of)}">${esc(tr('grp.openChat'))}</button></div>`);
     } else if (e.event === 'hook') {
@@ -302,7 +304,7 @@ function renderRoom(view, first = 0) {
     }
   }
   html.push(...talks.map(askTalkHtml));
-  if (html.length && state.mode !== 'solo') html.push(docOffer(view));
+  if (html.length && state.mode !== 'solo' && !view.mid) html.push(docOffer(view));
   return html.length ? [...html, '<div id="liveSlot" hidden></div>', ...asks] : state.coach ? [coachEmpty(state.coach)] : [`<div class="placeholder">${esc(group ? tr('grp.start') : state.mode === 'solo' ? tr('room.startSolo', { name: state.members[0]?.label ?? '' }) : tr('room.startDebate'))}</div>`];
 }
 
@@ -361,6 +363,8 @@ function drawTok(view) {
   $('#roomTok').hidden = !(all.input || all.output);
   say($('#tokNow'), 'now', now); say($('#tokSum'), 'sum', all); $('#tokSum').hidden = !on;
 }
+const drawRotSeg = () => { for (const b of document.querySelectorAll('#rotSeg [data-rotlight]')) b.setAttribute('aria-pressed', String((b.dataset.rotlight === '1') === rotOn())); };
+$('#rotSeg').onclick = e => { const b = e.target.closest('[data-rotlight]'); if (!b) return; try { localStorage.setItem('dugout:rotlight', b.dataset.rotlight); } catch {} drawRotSeg(); for (const el of [...RING.keys()]) drawRing(el); };
 const drawTokSum = () => { for (const b of document.querySelectorAll('#sumSeg [data-toksum]')) b.setAttribute('aria-pressed', String((b.dataset.toksum === '1') === tokSumOn())); };
 $('#sumSeg').onclick = e => { const b = e.target.closest('[data-toksum]'); if (!b) return; try { localStorage.setItem('dugout:toksum', b.dataset.toksum); } catch {} drawTokSum(); drawTok(lastView); drawUsage(lastView); };
 drawTokSum();
@@ -394,9 +398,26 @@ $('#log').addEventListener('scroll', () => loadEarly(), { passive: true });
 $('#log').addEventListener('click', e => { if (e.target.closest('[data-early]')) loadEarly(true); });
 $('#log').addEventListener('click', async e => { const b = e.target.closest('[data-askx]'); if (!b) return; b.disabled = true; const r = await post('unask', { id: b.dataset.askx }); if (r?.error) { b.disabled = false; popup(r.error); } });
 // 긴 채널을 처음부터 다 그리면 열 때와 창 크기를 바꿀 때 화면이 멈춘다. 마지막 LOGN개만 그리고, 위로 올리면 앞쪽을 이어 그린다
-const LOGN = 60, LOGAT = {}; // LOGAT = 채널 id → 그리기 시작한 말의 시각
+const LOGN = 60, LOGAT = {}, LOGEND = {}; // LOGAT = 채널 id → 그리기 시작한 말의 시각, LOGEND = 그리기를 멈춘 말의 시각(옛날 말을 찾아갔을 때만. 내리면 이어 그린다)
 const backTo = (h, i) => { i = Math.max(0, i); while (i > 0 && h[i - 1].ts === h[i].ts) i--; return i; }, showFrom = (h, i) => { i = backTo(h, i); LOGAT[current] = h[i]?.ts; return i; };
 const firstOf = h => { const i = LOGAT[current] == null ? -1 : h.findIndex(e => e.ts >= LOGAT[current]); return i < 0 ? showFrom(h, h.length - LOGN) : i; };
+const endOf = h => { const i = LOGEND[current] == null ? -1 : h.findIndex(e => e.ts >= LOGEND[current]); if (i < 0) delete LOGEND[current]; return i < 0 ? h.length : i; };
+const midOf = v => { const to = endOf(v.history), ts = v.history[to]?.ts; return ts == null ? v : { ...v, mid: true, running: true, history: v.history.slice(0, to), asks: v.asks?.filter(a => a.at < ts), state: { ...v.state, asking: [] } }; }; // 지금 하는 일과 물음은 맨 아래에서만 보인다
+// 그 말의 앞뒤만 그린다. 아주 긴 채팅에서도 처음부터 끝까지 그리지 않는다 → 그 말이 있는지
+async function showAround(ts, still = () => true) {
+  const id = current; for (let i = 0; i < 1000 && lastView?.state?.from && !isCut(lastView) && ts < (partOf(lastView).history[0]?.ts ?? 0); i++) { // 옮겨 오기 전의 말
+    const e = EARLY[id] ??= { items: [], start: null }; if (e.start === 0) break; if (e.busy) { await new Promise(r => setTimeout(r, 50)); continue; } e.busy = true; const r = await api(`/api/rooms/${encodeURIComponent(id)}/before${e.start == null ? '' : `?at=${e.start}`}`).then(x => x.json()).catch(() => null); e.busy = false; if (!r?.items) return false; e.items = [...r.items, ...e.items]; e.start = r.start; if (!still()) return false;
+  }
+  const h = partOf(lastView).history, at = h.findIndex(e => e.ts >= ts); if (at < 0) return false; autoscroll = false; const a = showFrom(h, at - LOGN / 3), b = h[at + LOGN / 2]; if (b && b.ts > ts) LOGEND[id] = b.ts; else delete LOGEND[id];
+  for (let i = 0; i < 100 && PART.busy.has(id); i++) await new Promise(r => setTimeout(r, 50)); await loadPart(h.slice(a, endOf(h))); if (current !== id || !still()) return false;
+  drawLog(lastView); return true;
+}
+function toNow() { if (LOGEND[current] == null) return; delete LOGEND[current]; delete LOGAT[current]; if (lastView) drawLog(lastView); } // 지금 대화로 돌아온다
+function moreDown() {
+  const log = $('#log'), id = current; if (!lastView || LOGEND[id] == null || PART.busy.has(id) || log.scrollHeight - log.scrollTop - log.clientHeight > 600) return;
+  const h = partOf(lastView).history, i = endOf(h), b = h[i + LOGN]; if (b) LOGEND[id] = b.ts; else delete LOGEND[id]; if (b && endOf(h) <= i) delete LOGEND[id]; const top = log.scrollTop; drawLog(lastView); log.scrollTop = logTop = top;
+}
+$('#log').addEventListener('scroll', () => moreDown(), { passive: true });
 const partOf = view => { const cut = isCut(view) ? cutOf(view.history) : -1; return cut < 0 ? withEarly(view) : { ...view, history: view.history.slice(cut) }; };
 // 앞쪽 말은 긴 값이 빠진 채(lite) 온다. 그릴 말들의 전문을 받아 채운다 → 다 채웠나
 const PART = { busy: new Set(), err: null }; // busy = 받는 중인 채널, err = 못 받은 채널
@@ -417,9 +438,9 @@ function moreLog() {
   return true;
 }
 function drawLog(view) {
-  const log = $('#log'), v = partOf(view), first = firstOf(v.history);
+  const log = $('#log'), v = midOf(partOf(view)), first = firstOf(v.history); log.classList.toggle('mid', !!v.mid);
   patchParts(log, [first ? partHtml(v.history.slice(Math.max(0, first - LOGN), first)) : earlyHtml(view), ...renderRoom(v, first)].filter(Boolean), liveEl);
-  markLast(log); placeLive();
+  markLast(log); placeLive(); repaintChatFind();
   const id = current, left = v.history.slice(first); if (left.some(e => e.lite) && !PART.busy.has(id) && PART.err !== id) loadPart(left).then(() => { if (current !== id) return; const low = logLow(), gap = log.scrollHeight - log.scrollTop; drawLog(lastView); log.scrollTop = low ? log.scrollHeight : log.scrollHeight - gap; });
 }
 function applyView(view) {
@@ -429,7 +450,7 @@ function applyView(view) {
   $('#typing').textContent = !running ? ''
     : state.asking?.length ? tr(state.asking[0].kind ? 'room.waitingYou' : 'room.askingYou', { name: labelOf(state.asking[0].who) })
     : state.task && state.speaking ? tr('room.writingDocBy', { name: labelOf(state.speaking) })
-    : state.compacting ? tr('room.compacting') : state.packing ? tr('room.packing') : state.mode === 'group' ? state.speaking ? tr('grp.reading', { name: labelOf(state.speaking) }) : '' : state.speaking ? tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
+    : state.compacting ? tr('room.compacting') : state.packing ? tr('room.packing') : state.mode === 'group' ? state.speaking ? tr('grp.reading', { name: labelOf(state.speaking) }) : '' : state.speaking ? state.members[0]?.cloud ? tr('cloud.working') : tr(state.mode === 'solo' ? 'room.workingByName' : 'room.typingByName', { name: labelOf(state.speaking) }) : state.mode === 'solo' ? tr('room.working') : tr('room.debating');
   $('#stop').hidden = !running;
   input.disabled = false;
   syncSend();

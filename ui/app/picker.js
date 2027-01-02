@@ -33,9 +33,18 @@ function effortsOf(cli, model, l = modelsIn(cli)) {
   return x ? x.efforts ?? [] : (l[0]?.efforts ?? []).filter(e => l.every(m => m.efforts?.includes(e)));
 }
 
+// 노력 수준을 고르지 않았을 때 켜지는 것. 모르면 null (다른 기기의 채팅이면 그 기기의 설정을 모른다)
+const defaultOf = (cli, model) => itemOf(current)?.source === 'peer' ? null : (model ? modelsIn(cli).find(m => m.id === model || modelName(cli, model) === m.name)?.effort : null) ?? (usualOf(cli).model === model ? usualOf(cli).effort : null) ?? null;
+// "기본(중간)", 모르면 "기본", 노력 수준이 없는 모델이면 빈 글자
+const defaultText = (cli, model, key = 'effort.default') => { const e = defaultOf(cli, model); return e ? tr(`${key}Of`, { level: effortName(e) }) : effortsOf(cli, model).length ? tr(key) : ''; };
+
+const ICON_CLOUD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 19a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 10.5a4.3 4.3 0 0 1-.5 8.5z"/></svg>';
+const ICON_LAPTOP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10H5zM3 19h18"/></svg>';
 const BTN = new Map(); // 버튼 → 지금 보일 것. 목록이 늦게 와도 이름을 다시 쓴다
 const redrawPicks = () => { for (const [b, v] of BTN) if (b.isConnected) drawPickBtn(b, v); else BTN.delete(b); };
-const pickFace = v => { const name = v.name ?? modelName(v.cli, v.model, v.list); return `${av(v.cli, name, 'sm')}<span class="nm">${esc(name)}</span>${v.effort ? `<span class="ef">${esc(effortName(v.effort))}</span>` : ''}${v.off ? '' : ICON_DOWN}`; };
+// dft = 노력 수준을 고르지 않았으면 기본이 무엇인지 보인다 (열린 세션은 비어 있으면 모르는 것이라 붙이지 않는다)
+const faceEffort = v => v.effort ? effortName(v.effort) : v.dft ? defaultText(v.cli, v.model) : '';
+const pickFace = v => { const name = v.name ?? modelName(v.cli, v.model, v.list), ef = faceEffort(v); return `${av(v.cli, name, 'sm')}<span class="nm">${esc(name)}</span>${ef ? `<span class="ef">${esc(ef)}</span>` : ''}${v.cloud ? `<span class="cl" role="img" aria-label="${esc(tr('cloud.cloud'))}" title="${esc(tr('cloud.cloud'))}">${ICON_CLOUD}</span>` : ''}${v.off ? '' : ICON_DOWN}`; };
 // v = { cli, model, effort, list, off(고를 수 없는 까닭) } | null(숨긴다)
 function drawPickBtn(btn, v) {
   btn.hidden = !v; if (!v) { BTN.delete(btn); if (MP?.btn === btn) closePick(); return; }
@@ -43,7 +52,7 @@ function drawPickBtn(btn, v) {
   const name = v.name ?? modelName(v.cli, v.model, v.list), html = pickFace(v);
   if (btn.dataset.h !== html) { btn.innerHTML = html; btn.dataset.h = html; }
   btn.disabled = !!v.off; btn.title = v.off ?? tr('common.pickModel');
-  btn.setAttribute('aria-label', [tr('common.pickModel'), name, v.effort && effortName(v.effort)].filter(Boolean).join(', '));
+  btn.setAttribute('aria-label', [tr('common.pickModel'), name, faceEffort(v)].filter(Boolean).join(', '));
 }
 
 let MP = null; // 떠 있는 창 { btn, el, cur: { cli, model, effort }, tab, clis, def, apply, busy, next, err }
@@ -55,21 +64,22 @@ function closePick(back) {
 // clis = 고를 수 있는 AI, list = 모델 목록(없으면 그 AI의 목록), def = '기본 모델'도 고를 수 있다, apply({ cli, model, effort }, before) → 오류 글 | ''
 //   own = 대화가 아니라 기능에 쓸 모델을 고른다 (openFnPick), fresh = 아직 만들지 않은 채널의 자리라 넘겨받을 대화가 없다, drop = 그 자리를 뺀다 (null = 지금은 못 뺀다)
 //   multi = 누를 때마다 하나씩 추가하고 닫기 버튼으로 닫는다 { onAdd({ cli, model, effort }), onEffort?(effort, added), closeOnAdd? }
-function openPick(btn, { cur, clis = [cur.cli], list, def = true, apply, own = null, fresh = false, drop, multi = null }) {
+function openPick(btn, { cur, clis = [cur.cli], list, def = true, apply, own = null, fresh = false, drop, multi = null, cloud = null }) {
   if (MP?.btn === btn) return closePick(true);
   closePick();
   const el = document.createElement('div');
   el.className = 'mp'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', tr('common.pickModel'));
   el.innerHTML = `<input type="search" class="mp-q" placeholder="${esc(tr(clis.length > 1 ? 'pick.searchAll' : 'pick.search'))}" aria-label="${esc(tr('pick.search'))}" autocomplete="off" spellcheck="false"><div class="mp-b">${clis.length > 1 ? '<div class="mp-r" role="tablist" aria-orientation="vertical"></div>' : ''}<div class="mp-l"></div></div><div class="mp-f"></div>`;
   (btn.closest('dialog') ?? document.body).append(el); btn.setAttribute('aria-expanded', 'true');
-  MP = { btn, el, cur: { ...cur }, tab: cur.cli, clis, list, def, apply, own, fresh, drop, multi, added: null, busy: false, err: '' };
+  MP = { btn, el, cur: { ...cur }, was: { ...cur }, tab: cur.cli, clis, list, def, apply, own, fresh, drop, multi, added: null, busy: false, err: '', cloud: cloud && { ...cloud, pick: !!cloud.on, skip: new Set(cloud.skip ?? []), view: null } };
+  if (cloud) { el.insertAdjacentHTML('afterbegin', '<div class="mp-c" role="radiogroup"></div>'); if (cloud.on && !cloud.fresh) el.querySelector('.mp-c').hidden = false; if (MP.cloud.pick && MP.cloud.fresh) loadCloud(); }
   paintPick(); placePick();
   el.querySelector('.mp-l .on')?.scrollIntoView({ block: 'nearest' });
   if (matchMedia('(pointer:fine)').matches) el.querySelector('.mp-q').focus(); // 폰에서는 자판이 창을 가리지 않게
 }
 function placePick() {
   const { btn, el } = MP, r = btn.getBoundingClientRect(), up = r.top - 12, down = innerHeight - r.bottom - 12, below = down > up;
-  el.style.maxHeight = `${Math.min(440, Math.max(up, down))}px`;
+  el.style.maxHeight = `${Math.min(MP.cloud?.pick ? 600 : 440, Math.max(up, down))}px`;
   el.style.left = `${Math.max(8, Math.min(r.left, innerWidth - el.offsetWidth - 8))}px`;
   el.style.top = below ? `${r.bottom + 6}px` : ''; el.style.bottom = below ? '' : `${innerHeight - r.top + 6}px`;
 }
@@ -78,6 +88,7 @@ const isCur = (cli, id) => { const c = MP.cur, l = inPick(cli); return !MP.own?.
 function paintPick() {
   if (MP.menu) return; // 권한 메뉴 (perm.js)도 이 창을 쓴다
   const { el, cur, tab, clis, def, err, own, fresh, drop, multi, added } = MP, q = el.querySelector('.mp-q').value.trim().toLowerCase();
+  const cl = MP.cloud, pend = cl?.pick && !cl.on; if (cl) { el.classList.toggle('cloud', cl.pick); paintWhere(); }
   const rail = el.querySelector('.mp-r'), list = el.querySelector('.mp-l'), foot = el.querySelector('.mp-f');
   const row = (cli, x) => {
     if (multi) return `<button type="button" class="mp-m" data-cli="${cli}" data-m="${esc(x.id)}">${q && clis.length > 1 ? av(cli, x.name, 'sm') : ''}<span>${esc(x.name)}</span><i class="mp-plus" aria-hidden="true">+</i></button>`;
@@ -101,7 +112,7 @@ function paintPick() {
     const pinMine = mine.length && mine.length < l.length;
     return top + (pinMine ? `<p>${esc(tr('set.tabModels'))}</p>${mine.map(x => row(cli, x)).join('')}<p>${esc(tr('pick.rest'))}</p>` : '') + (pinMine ? l.filter(x => !mine.includes(x)) : l).map(x => row(cli, x)).join('') + (own && !l.length ? `<p>${esc(tr('pick.noModel'))}</p>` : '');
   };
-  if (rail) rail.innerHTML = clis.map(c => `<button type="button" role="tab" data-tab="${c}" aria-selected="${c === tab && !q}" aria-label="${esc(aiOf(c).label)}" title="${esc(aiOf(c).label)}">${av(c, aiOf(c).label, 'sm')}</button>`).join('');
+  if (rail) rail.innerHTML = clis.filter(c => !cl?.pick || CLOUD_AIS.includes(c)).map(c => `<button type="button" role="tab" data-tab="${c}" aria-selected="${c === tab && !q}" aria-label="${esc(aiOf(c).label)}" title="${esc(aiOf(c).label)}">${av(c, aiOf(c).label, 'sm')}</button>`).join('');
   const on = document.activeElement, keep = !list.contains(on) ? null : on.dataset.follow != null ? '[data-follow]' : `[data-cli="${on.dataset.cli}"][data-m="${CSS.escape(on.dataset.m)}"]`, top = list.scrollTop;
   list.innerHTML = (q ? clis.map(rows).join('') : rows(tab)) || `<p>${esc(tr('pick.noModel'))}</p>`;
   list.scrollTop = top;
@@ -112,13 +123,47 @@ function paintPick() {
     : own && (own.following || !cur.model) || (own || fresh) && !q && tab !== cur.cli ? [] : effortsOf(cur.cli, cur.model, inPick(cur.cli));
   const at = steps.indexOf(cur.effort), had = foot.contains(on) ? on.dataset.e : null;
   const other = !multi && !q && !own && !fresh && tab !== cur.cli;
-  foot.innerHTML = (other ? `<p class="mp-n">${esc(tr('pick.swapNote', { name: aiOf(tab).label }))}</p>` : steps.length ? `<div class="mp-e"><b>${esc(tr('effort.title'))}</b><span class="v">${esc(cur.effort ? effortName(cur.effort) : tr('effort.default'))}</span>${(def || own || multi) && cur.effort ? `<button type="button" class="mp-d" data-e="">${esc(tr('effort.reset'))}</button>` : ''}</div>
+  foot.innerHTML = (other ? `<p class="mp-n">${esc(tr('pick.swapNote', { name: aiOf(tab).label }))}</p>` : steps.length ? `<div class="mp-e"><b>${esc(tr('effort.title'))}</b><span class="v">${esc(cur.effort ? effortName(cur.effort) : defaultText(cur.cli, cur.model ?? usualOf(cur.cli).model ?? null) || tr('effort.default'))}</span>${(def || own || multi) && cur.effort ? `<button type="button" class="mp-d" data-e="">${esc(tr('effort.reset'))}</button>` : ''}</div>
     <div class="mp-s" role="radiogroup" aria-label="${esc(tr('effort.title'))}">${steps.map((e, i) => `<button type="button" role="radio" data-e="${e}" aria-checked="${i === at}" tabindex="${i === Math.max(0, at) ? 0 : -1}" class="${i <= at ? 'fill' : ''}${i === at ? ' at' : ''}" aria-label="${esc(effortName(e))}" title="${esc(effortName(e))}"></button>`).join('')}</div>` : '')
     + (drop !== undefined ? `<button type="button" class="mp-x" data-drop${drop ? '' : ' disabled'}>${esc(tr('new.dropSeat'))}</button>` : '')
     + (err ? `<p class="mp-err" role="alert">${esc(err)}</p>` : '')
     + (multi ? `<div class="mp-acts"><button type="button" class="mp-close" data-close>${esc(tr('common.close'))}</button></div>` : '');
+  if (cl) foot.insertAdjacentHTML('beforeend', cloudFoot());
   foot.hidden = !foot.innerHTML;
   if (had != null) (foot.querySelector(`[data-e="${had}"]`) ?? foot.querySelector('.at'))?.focus();
+}
+// ---------- 로컬과 클라우드 (lib/cloud.mjs) ----------
+// cloud = { on: 지금 클라우드인가, fresh: 새 채팅이라 고르기만 한다, load() → 보낼 것, move({ on, skip, cli, model }), give({ skip, model }), url }
+const CLOUD_AIS = ['claude'];
+function paintWhere() {
+  const c = MP.cloud, box = MP.el.querySelector('.mp-c'); box.setAttribute('aria-label', `${tr('cloud.local')}, ${tr('cloud.cloud')}`);
+  const had = box.contains(document.activeElement) ? document.activeElement.dataset.where : null;
+  box.innerHTML = [['local', ICON_LAPTOP], ['cloud', ICON_CLOUD]].map(([k, i]) => `<button type="button" role="radio" data-where="${k}" aria-checked="${c.pick === (k === 'cloud')}">${i}<span>${esc(tr(`cloud.${k}`))}</span></button>`).join('');
+  if (had) box.querySelector(`[data-where="${had}"]`).focus();
+}
+function loadCloud() {
+  const p = MP, c = p.cloud; c.view = null; c.load().catch(() => ({ error: tr('common.netError') })).then(v => { if (MP !== p) return; c.view = v; paintPick(); placePick(); });
+}
+function pickWhere(cloud) {
+  const p = MP, c = p.cloud; if (p.busy || c.pick === cloud) return; c.pick = cloud; p.err = '';
+  if (cloud && !CLOUD_AIS.includes(p.cur.cli)) { const n = { cli: CLOUD_AIS[0], model: null, effort: null }; if (c.fresh) p.apply(n, p.cur); Object.assign(p, { cur: n, tab: n.cli }); }
+  else if (!cloud && !c.fresh && !c.on) Object.assign(p, { cur: { ...p.was }, tab: p.was.cli });
+  if (c.fresh) c.changed(cloud ? [...c.skip] : null);
+  if (cloud && !c.on) loadCloud(); paintPick(); placePick();
+}
+// 보낼 것과 누르는 단추. 눌러야 보낸다
+function cloudFoot() {
+  const { cloud: c, busy } = MP, btn = (k, key, main = true) => `<button type="button" class="${main ? 'mp-close' : 'mp-give'}" data-cloud="${k}"${busy || c.view?.error ? ' disabled' : ''}>${esc(tr(key))}</button>`;
+  if (c.on && !c.fresh) return c.pick ? (c.url ? `<div class="mp-go"><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(tr('cloud.open'))}</a></div>` : '') : `<div class="mp-go"><span></span>${btn('home', 'cloud.home')}</div>`;
+  if (!c.pick) return '';
+  const v = c.view; if (!v) return `<div class="mp-go"><span>${esc(tr('common.loading'))}</span></div>`; if (v.error) return `<p class="mp-err" role="alert">${esc(v.error)}</p>`;
+  const row = (k, html) => `<dt>${esc(tr(`cloud.${k}`))}</dt><dd>${html}</dd>`;
+  return `<dl class="mp-send">${c.fresh ? '' : row('talk', esc(tr('cloud.talkWhat')))}${row('code', esc(v.changed ? tr('cloud.codeWhat', { n: v.changed }) : tr('cloud.codeClean')))}${v.fresh.length ? row('fresh', v.fresh.map(f => `<label><input type="checkbox" data-fresh="${esc(f)}"${c.skip.has(f) ? '' : ' checked'}><span>${esc(f)}</span></label>`).join('')) : ''}</dl>${v.secret ? `<p class="mp-n">${esc(tr('cloud.secret', { n: v.secret }))}</p>` : ''}<div class="mp-go"><span>${esc(tr('cloud.where'))}</span>${c.fresh ? '' : btn('give', 'cloud.give', false) + btn('move', 'cloud.move')}</div>`;
+}
+async function cloudDo(k) {
+  const p = MP, c = p.cloud; if (p.busy) return; Object.assign(p, { busy: true, err: '' }); paintPick();
+  const o = { skip: [...c.skip], cli: p.cur.cli, model: joinModel(p.cur.model, p.cur.effort) }, r = await (k === 'give' ? c.give(o) : c.move({ ...o, on: k === 'move' })).catch(() => ({ error: tr('common.netError') }));
+  if (MP !== p) return; p.busy = false; if (!r.error) return closePick(true); p.err = r.error; paintPick(); placePick();
 }
 async function addMulti(next) {
   const p = MP; if (p.busy) return;
@@ -152,7 +197,8 @@ async function setMultiEffort(effort) {
   paintPick(); placePick();
 }
 async function choose(next) {
-  const p = MP, before = p.cur; if (p.busy) { p.next = next; return; } // 바꾸는 중에 또 누르면 마지막에 누른 것만 이어서 바꾼다
+  const p = MP, before = p.cur; if (p.cloud?.pick && !p.cloud.on && !p.cloud.fresh) { if (next.effort && !effortsOf(next.cli, next.model, inPick(next.cli)).includes(next.effort)) next.effort = null; Object.assign(p, { cur: next, tab: next.cli }); return paintPick(); } // 전환을 누를 때 같이 바꾼다
+  if (p.busy) { p.next = next; return; } // 바꾸는 중에 또 누르면 마지막에 누른 것만 이어서 바꾼다
   // 옮겨 간 모델이 그 노력 수준을 모르면 기본으로 돌린다
   if (next.effort && !effortsOf(next.cli, next.model, inPick(next.cli)).includes(next.effort)) next.effort = null;
   if (!p.own?.following && next.cli === before.cli && (next.model ?? '') === (before.model ?? '') && next.effort === before.effort) return;
@@ -167,7 +213,7 @@ async function choose(next) {
 // 내 모델에 등록한 것만이 아니라 로그인된 AI의 모델을 모두 고를 수 있다
 const curOf = id => { const i = String(id ?? '').indexOf(':'); return i < 0 ? null : { cli: id.slice(0, i), ...splitModel(id.slice(i + 1)) }; };
 function fnFace(id, follow) {
-  const c = curOf(id); if (c) return pickFace({ ...c, name: mineOf(id)?.name });
+  const c = curOf(id); if (c) return pickFace({ ...c, name: mineOf(id)?.name, dft: true });
   const base = follow && mineOf(MINE.base); return base ? pickFace({ cli: base.cli, name: tr('set.follow', { name: fullName(base) }) }) : `<span class="nm">${esc(tr('common.pickModel'))}</span>${ICON_DOWN}`;
 }
 // sel = 지금 고른 모델의 id. 없으면 기본 모델을 따른다(follow)    set(id | null, name) → 오류 글 | ''
@@ -193,14 +239,16 @@ function keepPick() {
 document.addEventListener('click', e => {
   if (!MP?.el.contains(e.target)) return;
   const d = e.target.closest('button')?.dataset; if (!d) return;
-  if (d.tab) { MP.tab = d.tab; MP.added = null; MP.el.querySelector('.mp-q').value = ''; paintPick(); MP.el.querySelector(`[data-tab="${d.tab}"]`).focus(); placePick(); }
+  if (d.where) pickWhere(d.where === 'cloud');
+  else if (d.cloud) cloudDo(d.cloud);
+  else if (d.tab) { MP.tab = d.tab; MP.added = null; MP.el.querySelector('.mp-q').value = ''; paintPick(); MP.el.querySelector(`[data-tab="${d.tab}"]`).focus(); placePick(); }
   else if (d.close !== undefined) closePick(true);
   else if (d.follow !== undefined) followBase();
   else if (d.drop !== undefined) MP.drop();
   else if (d.cli) MP.multi ? addMulti({ cli: d.cli, model: d.m || null }) : choose({ cli: d.cli, model: d.m || null, effort: d.cli === MP.cur.cli ? MP.cur.effort : null });
   else if (d.e !== undefined) MP.multi ? setMultiEffort(d.e || null) : choose({ ...MP.cur, effort: d.e || null });
 });
-document.addEventListener('input', e => { if (MP?.el.contains(e.target)) { paintPick(); MP.el.querySelector('.mp-l').scrollTop = 0; } });
+document.addEventListener('input', e => { if (MP?.el.contains(e.target) && e.target.dataset.fresh != null) { const s = MP.cloud.skip, f = e.target.dataset.fresh; e.target.checked ? s.delete(f) : s.add(f); MP.cloud.changed?.([...s]); return; } if (MP?.el.contains(e.target)) { paintPick(); MP.el.querySelector('.mp-l').scrollTop = 0; } });
 document.addEventListener('mousedown', e => { if (MP && !MP.el.contains(e.target) && !MP.btn.contains(e.target)) closePick(); });
 addEventListener('resize', () => MP && placePick());
 // 화살표로 모델을 오르내리고, 노력 수준은 좌우로 옮긴다
@@ -222,7 +270,7 @@ function syncRoomModel(state, lastUsage) {
   const m = state?.mode === 'solo' ? state.members?.[0] : null; if (!m) return drawPickBtn($('#roomModel'), null);
   const { model, effort } = splitModel(m.model);
   const cli = cliOf(m.id), used = model ?? (cli === lastUsage?.cli ? lastUsage.model : null), u = used ? {} : usualOf(cli);
-  drawPickBtn($('#roomModel'), { cli, model: used ?? u.model ?? null, effort: effort ?? u.effort ?? null });
+  drawPickBtn($('#roomModel'), { cli, model: used ?? u.model ?? null, effort, dft: true, cloud: !!m.cloud });
 }
 // 고를 수 있는 AI: 로그인한 것과 지금 쓰는 것, 어댑터 순서대로
 function pickClis(cli) {
@@ -234,7 +282,10 @@ $('#roomModel').onclick = e => {
   const m = curState?.members?.[0]; if (!m) return;
   const clis = pickClis(cliOf(m.id));
   // 바꾸면 참가자 ID가 달라질 수 있어서 누를 때마다 지금 참가자에게 보낸다
-  openPick(e.currentTarget, { cur: memberCur(m), clis, apply: async n => (await post('model', { who: curState.members[0].id, cli: n.cli, model: joinModel(n.model, n.effort) })).error ?? '' });
+  const room = current, far = isFar(room), sid = String(m.sessionId ?? '');
+  const cloud = far || curState.coach ? null : { on: !!m.cloud, url: m.cloud && sid.startsWith('session_') ? `https://claude.ai/code/${sid}` : '', load: () => api(`/api/rooms/${encodeURIComponent(room)}/cloud`).then(r => r.json()), move: o => post('cloud', o),
+    give: async o => { const box = $('#input'), text = box.value.trim(), r = await post('cloud', { ...o, give: text }); if (!r.error && current === room) { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); } return r; } };
+  openPick(e.currentTarget, { cur: memberCur(m), clis, cloud, apply: async n => (await post('model', { who: curState.members[0].id, cli: n.cli, model: joinModel(n.model, n.effort) })).error ?? '' });
 };
 
 // ---------- 열린 세션 ----------

@@ -162,6 +162,16 @@ test('모델을 고른 뒤 초점이 창 밖에 있어도 Esc는 모델 창만 �
   await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press('Escape'); await expect(page.locator('.mp')).toHaveCount(0); await expect(page.locator('#chat')).toBeVisible();
 });
 
+// 근거: 사용자 요구. 노력 수준을 고르지 않았으면 기본이 무엇인지 보이고, 고르면 고른 것만 보인다
+test('채팅의 모델 버튼: 고르지 않은 노력 수준은 기본이 무엇인지 보인다', async ({ page }) => {
+  const r = await post(page, '/api/rooms', { mode: 'solo', cwd: app.proj('alpha-web'), title: '기본 노력', seats: [{ cli: 'claude', model: 'opus' }] }), { id } = await r.json();
+  const ef = page.locator('#roomModel .ef'), dft = ko('effort.defaultOf', { level: ko('effort.medium') });
+  await gotoApp(page, app); await page.evaluate(i => open(i), id); await expect(ef).toHaveText(dft);
+  await page.locator('#roomModel').click(); await expect(page.locator('.mp-e .v')).toHaveText(dft);
+  await page.locator('.mp-s [data-e="high"]').click(); await expect(ef).toHaveText(ko('effort.high'));
+  await page.locator('.mp-e [data-e=""]').click(); await expect(ef).toHaveText(dft);
+});
+
 // 근거: 사용자 요구. 기본 모델이면 무엇이 켜지는지 이름이 보여야 한다. 그 AI의 설정에 적힌 것이고, 모르면 이름 없이 '기본 모델'이다
 test('새 채널: 기본 모델 옆에 실제로 켜지는 모델 이름이 나온다', async ({ page }) => {
   await page.route('**/api/adapters', async r => { const l = await (await r.fetch()).json(), of = id => l.find(a => a.id === id); of('claude').usual = { model: 'opus', effort: null }; of('codex').usual = { model: 'gpt-7-test', effort: 'low' }; await r.fulfill({ json: l }); });
