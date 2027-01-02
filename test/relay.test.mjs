@@ -54,6 +54,15 @@ test('기다리기: 끝나면 합쳐도 된다고 적은 것을 묻지 않고 �
   writeFileSync(join(b.cwd, 'game.txt'), 'g\n'); assert.deepEqual(W.changes(wt).map(x => x.file), ['game.txt']);
 });
 
+test('기다리기: 턴 수를 적으면 그만큼만 보고, 머지하거나 목적을 묻지 않고 끝낸다', async () => {
+  for (const [text, task] of [['구경하기 | turns: 1', '구경하기'], ['turns: 1', ''], ['| turns: 1', '']]) {
+    const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'); user(b, '한 턴만 봐'); postRelay(b.id, { op: 'wait', to: '모델', text }); await run([talk(a, '모델'), talk(b, '게임')]);
+    assert.deepEqual(watchesOf(b.id).map(w => [w.task, w.turns, w.goal]), [[task, 1, undefined]]); assert.deepEqual(await check(), []); await new Promise(r => setTimeout(r, 5));
+    writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); commit(a, 'feat: 모델'); ai(a, '다 깎았습니다', { ts: Date.now(), merge: { title: 'feat: 모델' } });
+    const [[to, said], ...rest] = await check(); assert.equal(to, b.id); assert.equal(rest.length, 0); assert.match(said, /다 깎았습니다/); assert.doesNotMatch(said, /\[\[done/); assert.equal(existsSync(join(src, 'm.txt')), false); assert.deepEqual(watchesOf(b.id), []);
+  }
+});
+
 test('기다리기: 묻고 멈춘 것이나 안 합친 것도 그대로 알리고, 다시 기다리면 새 답이 올 때만 깨운다', async () => {
   const src = repo(), a = chan(src, '모델'), b = chan(src, '게임'), wait = () => addWatch(b.id, a.id, { task: '넣기' });
   writeFileSync(join(a.cwd, 'm.txt'), 'm\n'); ai(a, '색은 어떻게 할까요?'); wait();

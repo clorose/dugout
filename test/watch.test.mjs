@@ -287,3 +287,32 @@ test('보는 중: 기다리는 대화마다 한 줄이고 할 일이 함께 나�
   ]);
   assert.deepEqual(watchedBy('seen-ui'), []); fresh();
 });
+
+// ---------- 턴 수 ----------
+// [Reg] 1턴만 보라고 했는데 백그라운드 작업이 도는 동안 끝나지 않던 버그
+test('턴 수를 정하면 답이 그만큼 끝났을 때 백그라운드 작업이 남아 있어도 알리고 끝낸다', async () => {
+  const { createRoom, saveState, loadState, loadHistory, appendHistory } = await import('../lib/room.mjs');
+  for (const turns of [1, 2]) {
+    const { sent, deps } = fresh(), id = `turn-a${turns}`, me = `turn-b${turns}`, mk = x => { const dir = join(ROOT, x); createRoom(dir, { title: x, cwd: ROOT, mode: 'solo', with: 'claude' }); return dir; }, a = mk(id); mk(me);
+    const ai = text => appendHistory(a, loadHistory(a), { kind: 'ai', id: 'claude', text }), check = () => checkWatches(watchedRooms(), { ...deps, ask: async () => ({ text: '깨움', stay: false, open: false }) });
+    ai('지켜보기 전의 답'); await new Promise(r => setTimeout(r, 5)); addWatch(me, id, { task: '', turns }); await new Promise(r => setTimeout(r, 5));
+    writeFileSync(join(a, 'room.lock'), String(process.pid)); saveState(a, { ...loadState(a), status: 'running', tasks: [{ what: '시험' }] });
+    await check(); assert.deepEqual([sent.length, watchesOf(me)[0].done], [0, 0], '지켜보기 전의 답은 세지 않는다');
+    for (let i = 1; i <= turns; i++) { assert.equal(sent.length, 0); ai(`답 ${i}`); await check(); if (i < turns) assert.deepEqual(watchesOf(me).map(w => [w.done, w.turns]), [[i, turns]]); }
+    assert.deepEqual(sent, [[me, '깨움']]); assert.deepEqual(watchesOf(me), []); await check(); assert.equal(sent.length, 1);
+  }
+});
+// [Fault] 답 없이 오류로 끝난 턴도 센다. 답 뒤에 오는 끝 표시는 같은 턴이다
+test('답 없이 끝난 턴도 한 턴으로, 답과 끝 표시는 합쳐 한 턴으로 센다', async () => {
+  const { createRoom, loadHistory, appendHistory } = await import('../lib/room.mjs');
+  const { sent, deps } = fresh(), a = join(ROOT, 'turn-e'), add = e => appendHistory(a, loadHistory(a), e); for (const x of ['turn-e', 'turn-f']) createRoom(join(ROOT, x), { title: x, cwd: ROOT, mode: 'solo', with: 'claude' });
+  addWatch('turn-f', 'turn-e', { task: '', turns: 2 }); await new Promise(r => setTimeout(r, 5)); const check = () => checkWatches(watchedRooms(), { ...deps, ask: async () => ({ text: '깨움' }) });
+  add({ kind: 'user', text: '해 줘' }); add({ kind: 'ai', id: 'claude', text: '답' }); add({ kind: 'end', status: 'error', text: '오류' }); await check(); assert.deepEqual([sent.length, watchesOf('turn-f')[0].done], [0, 1]);
+  add({ kind: 'user', text: '또' }); add({ kind: 'end', status: 'aborted', text: '중단' }); await check(); assert.equal(sent.length, 1);
+});
+// [ST] 열린 세션: 일하는 중이나 허락을 기다리는 중에는 세지 않고, 같은 답을 두 번 세지 않는다
+test('열린 세션도 답이 바뀔 때마다 한 턴으로 세고, 셸이 돌아도 끝낸다', async () => {
+  const { sent, deps } = fresh(), t = Date.now(), at = (ts, st = {}) => checkWatches([B, A({ status: 'idle', state: 'done', reply: { ts }, ...st })], deps); addWatch(B.id, 'orca:a', { turns: 2 });
+  await at(t - 1000); await at(t + 1000, { status: 'working' }); await at(t + 1000, { state: 'blocked' }); assert.equal(watchesOf(B.id)[0].done, 0);
+  await at(t + 2000, { shell: true }); await at(t + 2000, { shell: true }); assert.deepEqual([sent.length, watchesOf(B.id)[0].done], [0, 1]); await at(t + 3000, { shell: true }); assert.equal(sent.length, 1); assert.deepEqual(watchesOf(B.id), []);
+});
