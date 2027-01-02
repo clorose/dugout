@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, gotoApp, refreshNow, ago, overflowX, watchErrors } from './_server.mjs';
-import { ko, koRe, promptPart } from '../test/_ko.mjs';
+import { ko, koPart, koRe, promptPart } from '../test/_ko.mjs';
 
 let app, srvPid, permId, mergeId; const M = 60_000, H = 60 * M;
 const FULL = ['원인을 찾았습니다.', '1. 주문 번호가 바뀌었습니다', '2. 재시도가 두 번 갑니다', '번호를 고정할까요?'].join('\n\n');
@@ -23,12 +23,15 @@ test.beforeAll(async () => {
   } });
   app.rules([
     { tool: 'claude', match: '빌드해 줘', ask: { tool: 'Bash', input: { command: 'pnpm build' } }, reply: '빌드했습니다.', denied: '하지 않았습니다.' },
+    { tool: 'claude', match: koPart('uncommitted.first'), hold: 'commit', reply: '다 만들었습니다.\n\n[[merge: 📝 Docs: 변경 기록 추가]]' },
     { tool: 'claude', match: '마무리해 줘', reply: '다 만들었습니다.\n\n[[merge: 📝 Docs: 변경 기록 추가]]', write: { file: 'NOTE.md', text: '기록\n' } },
     { tool: 'claude', match: '오래 걸리는 일', hold: 'long', reply: '다 했습니다.' },
     { tool: 'codex', match: '확인해', reply: '이어서 했습니다.\n\n[[done: 긴 작업]]' }, { tool: 'codex', reply: '이어서 했습니다.' }, { tool: 'claude', reply: '했습니다.' },
   ]);
-  permId = await make('delta-app', '빌드 확인', '빌드해 줘'); mergeId = await make('delta-app', '변경 기록', '마무리해 줘');
-  await expect.poll(() => lastAi(mergeId), { timeout: 20_000 }).toContain('다 만들었습니다.');
+  app.hold('commit'); permId = await make('delta-app', '빌드 확인', '빌드해 줘'); mergeId = await make('delta-app', '변경 기록', '마무리해 줘');
+  const n = koPart('uncommitted.first'), asked = () => app.aiCalls().some(c => c.prompt.includes(n)); await expect.poll(asked, { timeout: 20_000 }).toBe(true); // 커밋해야 머지를 묻는다
+  const at = app.state(mergeId).worktree.path; app.git(at, 'add', '-A'); app.git(at, 'commit', '-qm', '📝 Docs: 변경 기록 추가'); app.release('commit');
+  await expect.poll(() => app.history(mergeId).filter(e => e.kind === 'ai').length, { timeout: 20_000 }).toBe(2);
   await expect.poll(() => app.history(permId).some(e => e.event === 'ask'), { timeout: 20_000 }).toBe(true);
 });
 test.afterAll(async () => { const { left } = await app.stop(); expect(left).toEqual([]); });
