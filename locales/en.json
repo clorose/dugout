@@ -2332,7 +2332,7 @@
   "dbt.cutError": "The previous turn was cut short by an error. Answer the request right below.",
   "dbt.newRules": "The instructions have changed. Follow the ones below instead of the earlier ones.",
   "dbt.visuals": "The lycao screen can show images and HTML inside replies.",
-  "dbt.emptyAgain": "Your reply on the last turn was empty. If a command was refused, do not try it again; write your message for this turn using only what you have read so far. Say so for anything you could not check.",
+  "dbt.emptyAgain": "Write your message for this turn using only what you have confirmed (do not retry refused commands).",
   "dbt.chairLast": "[Request] The maximum number of rounds has been reached. This time you must set end to true and write the conclusion.",
   "dbt.chairAsk": "[Request] Decide the next step and answer with only the JSON block. Current participants: {names}",
   "dbt.chairWait": "You cannot end yet. Participants who may speak next: {names}",
