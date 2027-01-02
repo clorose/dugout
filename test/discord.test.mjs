@@ -171,7 +171,7 @@ test('채널에서 시작해 결론까지, 이어 말하기, 재접속, 재시�
   assert.deepEqual(done.allowed_mentions.users, ['1']);
   assert.ok(!existsSync(join(WIZORD, 'codex-made.txt')));
   d.user(tk, '!참가자'); await said(tk, koRe('eng.taskOwner', { name: 'Codex' }));
-  d.user(tk, '!merge'); await said(tk, koRe('merge.uncommitted', { n: '1' })); await commitIn('codex-made.txt'); // 대신 묶어 커밋하지 않는다
+  d.user(tk, '!merge'); await said(tk, koRe('uncommitted.asked', { n: '1' })); await until(() => inThread(tk).filter(m => m.content.startsWith('<@1> 📝')).length === 2, '커밋 부탁을 받은 차례 끝', 20000); await commitIn('codex-made.txt'); // 대신 묶어 커밋하지 않고 AI에게 부탁한다
   d.user(tk, '!merge'); await said(tk, koRe('eng.merged', { into: 'main', n: '1' }));
   assert.ok(existsSync(join(WIZORD, 'codex-made.txt')));
   assert.equal(git('log', '-1', '--format=%s'), 'codex-made.txt');
