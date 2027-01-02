@@ -617,7 +617,7 @@ async function speak(me, others, again = null) {
       if (s) {
         // 답하는 동안에도 모델·권한 바꾸기와 허락 요청의 답을 받는다
         startProgress(me);
-        const tick = setInterval(() => { control(null, ['model', 'perm', 'answer', 'stoptask']); syncLive(); feed(); }, 500);
+        const tick = setInterval(() => { control(null, ['model', 'perm', 'answer', 'stoptask', 'tree', 'heard']); syncLive(); feed(); }, 500);
         try { const res = await s.turn(prompt, LIMIT); if (aborted) throw new Error(tt('end.aborted')); delete me.fork; return res; } // 중단하라는 신호를 받고 빈 답으로 차례를 끝내는 CLI가 있다 (Antigravity)
         finally { clearInterval(tick); await settleSent(); lastActive = Date.now(); }
       }
@@ -718,6 +718,7 @@ function control(onLeave, only) {
   for (const ev of applyControl(dir, state, history, { echo, only })) {
     if (ev.op === 'answer') { answered(ev); continue; }
     if (ev.op === 'stoptask') { stopTask(ev); continue; }
+    if (ev.op === 'tree') { save(); continue; }
     if (ev.op !== 'leave') ev.member.adapter = getAdapter(ev.member.cli);
     if (ev.op === 'swap') continue; // 1:1 작업에는 찬반이 없다
     else { delete state.votes[ev.member.id]; onLeave?.(ev.index); }
