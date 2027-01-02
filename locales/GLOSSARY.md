@@ -79,4 +79,4 @@
 
 클로드어 전수 교정을 마칠 때마다 기준 커밋을 여기에 기록합니다. 다음 교정은 마지막 기준 커밋 이후(`git diff <해시>..HEAD`)부터 점검합니다.
 
-- `c14858b` (2027-01-02): `12789cf..c14858b` 전수 교정 (`locales/ko.json` 146개 키, `locales/prompts/ko/` 4개 파일, `ui/index.html`)
+- `e40bd51` (2027-01-02): `12789cf..e40bd51` 전수 교정 및 장황한 안내 문구 24개 축약 (`locales/ko.json`, `locales/prompts/ko/`, `ui/index.html`, `README-ko.md`)
