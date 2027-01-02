@@ -191,3 +191,33 @@ require('readline').createInterface({ input: process.stdin }).on('line', l => { 
   await s.turn('해 줘', 5000); await s.close();
   assert.deepEqual(readFileSync(out, 'utf8').trim().split('\n').map(l => JSON.parse(l)), [['policy', 'untrusted'], ['main', 'accept'], ['push', 'decline'], ['kid', 'accept'], ['kidpush', 'decline'], ['tool', 'accept']]); assert.deepEqual(asks, []);
 });
+
+// 근거: 사용자가 정한 것: MCP 도구는 전체 액세스면 묻지 않고 허락, 읽기 전용이면 거절, 나머지는 사용자에게 묻는다. 하위 에이전트의 것은 전체 액세스에서만 허락한다
+const PARAMS = { title: '새 일정', when: { day: '2027-01-02', hours: [9, 18] }, memo: '첫 줄\n둘째 줄', force: false };
+const mcpCli = join(tmp, 'codex-mcp'); writeFileSync(mcpCli, `#!/usr/bin/env node
+const put = o => console.log(JSON.stringify(o)), log = o => require('fs').appendFileSync(${JSON.stringify(LOG)}, JSON.stringify(o) + '\\n'), T = { threadId: 'T' };
+require('readline').createInterface({ input: process.stdin }).on('line', l => { const e = JSON.parse(l);
+  if (!e.method) { log({ result: e.result ?? null, error: !!e.error }); put({ method: 'item/completed', params: { ...T, item: { type: 'agentMessage', id: 'm', phase: 'final_answer', text: '답' } } }); return put({ method: 'turn/completed', params: { ...T, turn: { id: 'u', status: 'completed' } } }); }
+  if (e.id == null) return; put({ id: e.id, result: e.method === 'thread/start' ? { thread: { id: 'T' }, sandbox: { type: 'workspaceWrite', writableRoots: [] } } : {} });
+  if (e.method !== 'turn/start') return; put({ method: 'turn/started', params: { ...T, turn: { id: 'u' } } }); const how = e.params.input[0].text;
+  put({ id: 'q1', method: 'mcpServer/elicitation/request', params: { threadId: how === 'kid' ? 'K' : 'T', turnId: 'u', serverName: 'calendar', mode: 'form', message: '써도 될까요?', requestedSchema: { type: 'object', properties: {} }, _meta: how === 'own' ? null : { codex_approval_kind: 'mcp_tool_call', tool_name: 'add_event', tool_params: ${JSON.stringify(PARAMS)} } } }); });
+`, { mode: 0o755 });
+// → { got: Codex가 받은 답, asks: 사용자에게 온 물음 }
+const mcpTurn = async (t, perm, how, act) => { start(); const asks = [], s = openCodex({ bin: mcpCli, cwd: tmp, perm, onAsk: q => { asks.push(q); act?.(s, q); } }); t.after(() => s.kill()); await s.turn(how, 5000); await s.close(); return { got: notes()[0], asks }; };
+const answers = yes => (s, q) => s.answer(q.id, yes);
+
+for (const [perm, action] of [['full', 'accept'], ['read', 'decline']]) test(`Codex MCP 도구: ${perm}이면 묻지 않고 ${action}`, async t => {
+  const { got, asks } = await mcpTurn(t, perm, 'main', answers(perm === 'read')); assert.equal(got.result.action, action); assert.deepEqual(asks, []); // [DT]
+});
+for (const perm of ['ask', 'edit', 'auto']) test(`Codex MCP 도구: ${perm}이면 도구 이름과 넘기는 값을 모두 보이며 묻고, 답한 대로 돌려준다`, async t => {
+  for (const yes of [true, false]) { const { got, asks } = await mcpTurn(t, perm, 'main', answers(yes)); assert.equal(got.result.action, yes ? 'accept' : 'decline'); assert.equal(asks.length, 1); for (const x of ['calendar', 'add_event']) assert.ok(asks[0].tool.includes(x), x); assert.deepEqual(JSON.parse(asks[0].input.command), PARAMS); } // [DT]
+});
+for (const perm of ['read', 'ask', 'edit', 'auto', 'full']) test(`Codex MCP 도구: 하위 에이전트의 것은 묻지 않고 전체 액세스에서만 허락한다 (${perm})`, async t => {
+  const { got, asks } = await mcpTurn(t, perm, 'kid', answers(true)); assert.equal(got.result.action, perm === 'full' ? 'accept' : 'decline'); assert.deepEqual(asks, []); // [DT] [L3·Neg]
+});
+test('Codex MCP 도구: 묻는 중에 권한을 바꾸면 전체 액세스는 허락, 읽기 전용은 거절로 답한다', async t => {
+  for (const [perm, action] of [['full', 'accept'], ['read', 'decline']]) { const { got } = await mcpTurn(t, 'ask', 'main', s => s.set({ perm })); assert.equal(got.result.action, action); } // [ST]
+});
+test('Codex MCP 도구: MCP 서버가 스스로 묻는 것은 전체 액세스여도 도구 승인으로 치지 않는다', async t => {
+  const { got, asks } = await mcpTurn(t, 'full', 'own'); assert.notEqual(got.result?.action, 'accept'); assert.deepEqual(asks, []); // [L3·Neg]
+});
